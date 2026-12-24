@@ -162,16 +162,13 @@ func PrepareRefreshRotation(in PrepareRotationInput) PrepareRotationPlan {
 		max(in.ActiveRefreshRow.RotationCounter, 0) == max(in.Row.RotationCounter, 0)+1 &&
 		(in.NextRefreshHash == "" || in.ActiveRefreshRow.TokenHash == "" || SameText(in.NextRefreshHash, in.ActiveRefreshRow.TokenHash)) {
 		rot := CheckRotation(RotationRequest{
-			ClientID:    in.ClientID,
-			NowMs:       in.NowMs,
-			Token:       &StoredRefresh{ClientID: in.ActiveRefreshRow.ClientID, ExpiresAt: in.ActiveRefreshRow.ExpiresAt, Used: false},
-			WindowCount: windowCount,
-			WindowEndMs: windowEnd,
+			ClientID: in.ClientID,
+			NowMs:    in.NowMs,
+			Token:    &StoredRefresh{ClientID: in.ActiveRefreshRow.ClientID, ExpiresAt: in.ActiveRefreshRow.ExpiresAt, Used: false},
 		})
-		if rot.Action == "slow_down" {
-			retryAfter := max(rot.RetryAfterSec, 1)
+		if rot.Action != "rotate" {
 			return PrepareRotationPlan{
-				Refusal: &RotationResultView{OK: false, Error: "slow_down", RetryAfterSec: retryAfter, GrantID: in.ActiveRefreshRow.GrantID, ClientID: in.ActiveRefreshRow.ClientID},
+				Refusal: &RotationResultView{OK: false, Error: "invalid_grant"},
 			}
 		}
 		userID := cmp.Or(in.ActiveRefreshRow.UserID, TokenOwner)

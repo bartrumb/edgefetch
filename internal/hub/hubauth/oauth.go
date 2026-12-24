@@ -480,11 +480,31 @@ func (m *Manager) grantRoomLocked(userID string, nowMs int64) bool {
 
 func (m *Manager) issueAccessTokenLocked(g *OAuthGrant, nowMs int64, fixedToken string) string {
 	overlapEnd := nowMs + hubrules.AccessOverlapGraceMs
+	// Keep strictly at most 1 prior unexpired access token (the most recent one) during the 60s rotation overlap window,
+	// evicting any older overlapped tokens to match Worker SQLite's single prev_access_hash column.
+	bestHash := ""
+	var bestCreatedAt, bestExpiresAt int64
 	for hash, at := range m.st.AccessTokens {
 		if at.ExpiresAt <= nowMs {
 			delete(m.st.AccessTokens, hash)
-		} else if at.GrantID == g.GrantID && at.ExpiresAt > overlapEnd {
-			// Keep the previous unexpired access token alive for the 60s rotation overlap window.
+			continue
+		}
+		if at.GrantID != g.GrantID {
+			continue
+		}
+		if bestHash == "" || at.CreatedAt > bestCreatedAt || (at.CreatedAt == bestCreatedAt && at.ExpiresAt > bestExpiresAt) {
+			bestHash, bestCreatedAt, bestExpiresAt = hash, at.CreatedAt, at.ExpiresAt
+		}
+	}
+	for hash, at := range m.st.AccessTokens {
+		if at.GrantID != g.GrantID {
+			continue
+		}
+		if hash != bestHash {
+			delete(m.st.AccessTokens, hash)
+			continue
+		}
+		if at.ExpiresAt > overlapEnd {
 			at.ExpiresAt = overlapEnd
 			m.st.AccessTokens[hash] = at
 		}
@@ -789,7 +809,7 @@ func (m *Manager) checkRotation(token, clientID string, confidential bool) (OAut
 		}
 	}
 	request := hubrules.RotationRequest{ClientID: clientID, NowMs: nowMs, Token: stored}
-	if g != nil {
+	if g != nil && !graceHit {
 		window := m.loginFails[rotationBucket+g.GrantID]
 		request.WindowCount, request.WindowEndMs = window.Count, window.ResetAt
 	}
@@ -865,7 +885,8 @@ func (m *Manager) HandleRevoke(w http.ResponseWriter, r *http.Request) {
 		oauthRefuse(w, isHTTPS, finish, &hubrules.OAuthError{Status: http.StatusBadRequest, Outcome: "invalid_request", Code: "invalid_request", Description: err.Error()})
 		return
 	}
-	if clientID := strings.TrimSpace(params["client_id"]); clientID != "" {
+	clientID := strings.TrimSpace(params["client_id"])
+	if clientID != "" {
 		if _, _, clientErr := m.verifyConfidentialClient(clientID, params["client_secret"]); clientErr != nil {
 			if hasBasic {
 				w.Header().Set("WWW-Authenticate", `Basic realm="oauth"`)
@@ -876,14 +897,33 @@ func (m *Manager) HandleRevoke(w http.ResponseWriter, r *http.Request) {
 	}
 	if tok := strings.TrimSpace(params["token"]); tok != "" {
 		m.mu.Lock()
+		var targetGrantID, targetClientID string
 		if strings.HasPrefix(tok, "efa_") {
 			if at, ok := m.st.AccessTokens[sha256B64URL(tok)]; ok {
-				m.revokeGrantLocked(at.GrantID)
-				_ = m.saveLocked()
+				targetGrantID, targetClientID = at.GrantID, at.ClientID
 			}
 		} else if g, stored := m.storedRefreshLocked(tok); stored != nil {
-			m.revokeGrantLocked(g.GrantID)
-			_ = m.saveLocked()
+			targetGrantID, targetClientID = g.GrantID, g.ClientID
+		}
+		if targetGrantID != "" {
+			if clientID == "" && targetClientID != "" {
+				if ownerClient, ok := m.st.Clients[targetClientID]; ok && ownerClient.ClientSecretHash != "" {
+					m.mu.Unlock()
+					if hasBasic {
+						w.Header().Set("WWW-Authenticate", `Basic realm="oauth"`)
+					}
+					oauthRefuse(w, isHTTPS, finish, hubrules.VerifyClientSecret(&hubrules.Client{
+						ClientID:                ownerClient.ClientID,
+						TokenEndpointAuthMethod: ownerClient.TokenEndpointAuthMethod,
+						ClientSecretHash:        ownerClient.ClientSecretHash,
+					}, targetClientID, ""))
+					return
+				}
+			}
+			if clientID == "" || targetClientID == "" || clientID == targetClientID {
+				m.revokeGrantLocked(targetGrantID)
+				_ = m.saveLocked()
+			}
 		}
 		m.mu.Unlock()
 	}

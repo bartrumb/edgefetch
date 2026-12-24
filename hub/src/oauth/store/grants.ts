@@ -2,7 +2,7 @@
 import type { OAuthStore } from '../types';
 import { normalizeRoleForUser, type OAuthDb } from './schema';
 
-export function grantMethods(db: OAuthDb): Pick<OAuthStore, 'listGrants' | 'revokeGrant' | 'revokeByTokenHash'> {
+export function grantMethods(db: OAuthDb): Pick<OAuthStore, 'listGrants' | 'revokeGrant' | 'revokeByTokenHash' | 'findTokenClient'> {
   const { ensureMultiUserColumns, sql } = db;
 
   return {
@@ -92,6 +92,17 @@ export function grantMethods(db: OAuthDb): Pick<OAuthStore, 'listGrants' | 'revo
         sql.exec('DELETE FROM oauth_tokens WHERE grant_id = ?', row.grant_id);
         sql.exec('DELETE FROM oauth_grant_rate_limits WHERE grant_id = ?', row.grant_id);
       }
+    },
+    findTokenClient(tokenHash) {
+      ensureMultiUserColumns();
+      const row = sql
+        .exec<{ grant_id: string; client_id: string }>(
+          "SELECT grant_id, client_id FROM oauth_tokens WHERE token_hash = ? OR (kind = 'access' AND prev_access_hash = ?) LIMIT 1",
+          tokenHash,
+          tokenHash,
+        )
+        .toArray()[0];
+      return row?.grant_id ? { grantId: row.grant_id, clientId: row.client_id ?? '' } : null;
     },
   };
 }

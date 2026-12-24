@@ -26,13 +26,15 @@ RUN apk add --no-cache \
       chromium \
       chromium-swiftshader \
       font-noto \
+      font-wqy-zenhei \
       poppler-utils \
       ttf-freefont \
       tzdata \
     && addgroup -g 65532 -S edgefetch \
     && adduser -u 65532 -S -G edgefetch -h /tmp edgefetch \
     && mkdir -p /tmp /var/cache/fontconfig \
-    && chmod 1777 /tmp /var/cache/fontconfig
+    && chmod 1777 /tmp /var/cache/fontconfig \
+    && fc-cache -f
 
 COPY --from=build /out/edgefetch /edgefetch
 USER 65532:65532

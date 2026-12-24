@@ -37,14 +37,14 @@ export async function handleRegister(c: OAuthEndpointContext): Promise<Response>
       return oauthRefuse(span, refusal, cors);
     }
     const clientId = `mcp_${randomUrlToken(18)}`;
-    const clientSecret = `efs_${randomUrlToken(32)}`;
-    const clientSecretHash = await sha256Base64Url(clientSecret);
+    const wantsSecret = /"client_secret_(?:post|basic)"/.test(body.text);
+    const clientSecret = wantsSecret ? `efs_${randomUrlToken(32)}` : undefined;
+    const clientSecretHash = clientSecret ? await sha256Base64Url(clientSecret) : undefined;
     const { client, refusal, reply, diagnostic } = readRegistration(site, body.text, {
       logRejected,
       userAgent,
       clientId,
-      clientSecret,
-      clientSecretHash,
+      ...(clientSecret && clientSecretHash ? { clientSecret, clientSecretHash } : {}),
       now,
     });
     if (refusal) {

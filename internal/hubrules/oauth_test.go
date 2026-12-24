@@ -566,9 +566,11 @@ func TestV2913ConfidentialClientRulesAndGrace(t *testing.T) {
 	gracePlan := PrepareRefreshRotation(PrepareRotationInput{
 		ClientID: "mcp_gem1", ConfidentialClient: true, NowMs: usedAt + 5_000,
 		NextRefreshHash: "h_r1", Row: usedRow, ActiveRefreshRow: activeRow,
+		// Even at the 6th rotation/min ceiling, an idempotent 30s grace replay must succeed without 429 slow_down.
+		RLRow: &RefreshRateWindow{Count: MaxRotations, ResetAt: usedAt + 60_000},
 	})
 	if !gracePlan.GraceReplay || gracePlan.Proceed || gracePlan.EndGrantID != "" || gracePlan.Result == nil || !gracePlan.Result.GraceHit {
-		t.Fatalf("expected zero-write GraceReplay plan, got %+v", gracePlan)
+		t.Fatalf("expected zero-write GraceReplay plan even at MaxRotations, got %+v", gracePlan)
 	}
 	expiredGrace := PrepareRefreshRotation(PrepareRotationInput{
 		ClientID: "mcp_gem1", ConfidentialClient: true, NowMs: usedAt + ConfidentialRefreshGraceMs + 1,

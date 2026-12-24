@@ -303,6 +303,13 @@ test('v2.9.13 Gemini Web confidential OAuth lifecycle, 60s overlap, 30s idempote
   assert.equal((await callMcp('/mcp', tok2_0.access_token)).status, 200, 'A2_0 valid during overlap before revoke');
   assert.equal((await callMcp('/mcp', tok2_1.access_token)).status, 200, 'A2_1 valid before revoke');
 
+  // 11a. Omitted client_id cannot revoke a confidential client's token (401); unrelated client_id is a 200 no-op.
+  const anonRev = await callOAuth('/oauth/revoke', form({ token: tok2_0.access_token }));
+  assert.equal(anonRev.status, 401, 'omitted client_id must be rejected for confidential client token');
+  const crossRev = await callOAuth('/oauth/revoke', form({ token: tok2_0.access_token, client_id: 'mcp_other_public' }));
+  assert.equal(crossRev.status, 200, 'cross-client revoke returns 200 no-op per RFC 7009');
+  assert.equal((await callMcp('/mcp', tok2_1.access_token)).status, 200, 'grant remains alive after rejected/cross-client revokes');
+
   const revOverlap = await callOAuth(
     '/oauth/revoke',
     form({
@@ -315,6 +322,21 @@ test('v2.9.13 Gemini Web confidential OAuth lifecycle, 60s overlap, 30s idempote
   assert.equal((db.prepare('SELECT COUNT(*) AS c FROM oauth_tokens').get() as { c: number }).c, 0);
   assert.equal((await callMcp('/mcp', tok2_0.access_token)).status, 401);
   assert.equal((await callMcp('/mcp', tok2_1.access_token)).status, 401);
+
+  // 12. Public DCR ("none") still succeeds cleanly without minting or storing a client_secret.
+  const pubRegRes = await callOAuth('/oauth/register', {
+    method: 'POST',
+    headers: { 'cf-connecting-ip': '198.51.100.78' },
+    body: JSON.stringify({
+      client_name: 'PublicPKCE',
+      token_endpoint_auth_method: 'none',
+      redirect_uris: ['http://127.0.0.1:4321/cb'],
+    }),
+  });
+  assert.equal(pubRegRes.status, 201);
+  const pubReg = (await pubRegRes.json()) as { client_id: string; client_secret?: string };
+  assert.equal(pubReg.client_secret, undefined);
+  assert.equal((await store.getClient(pubReg.client_id))?.clientSecretHash, undefined);
   } finally {
     Date.now = origDateNow;
   }

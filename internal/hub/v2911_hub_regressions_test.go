@@ -177,4 +177,46 @@ func TestV2911HubContractsAndRegressions(t *testing.T) {
 	if strings.Contains(strField(rpcResp.Result.Content[0]["text"]), "_mcpImageData") {
 		t.Fatalf("internal _mcpImageData must not leak into JSON text block: %s", rpcResp.Result.Content[0]["text"])
 	}
+
+	// 6. Larger-than-40KB PNG must be reassembled in full (never truncated), and >2 MiB auto-image falls back cleanly.
+	bigPNG := make([]byte, 64*1024)
+	copy(bigPNG, pngBytes)
+	bigPNGB64 := base64.StdEncoding.EncodeToString(bigPNG)
+	bigArtID := h.persistArtifact(ctx, bigPNGB64, "owner", "public")
+	bigReq := httptest.NewRequest(http.MethodPost, "/mcp", strings.NewReader(`{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"read_artifact","arguments":{"artifactId":"`+bigArtID+`"}}}`))
+	bigReq.Header.Set("Content-Type", "application/json")
+	bigReq.Header.Set("MCP-Protocol-Version", "2025-11-25")
+	bigRec := httptest.NewRecorder()
+	h.HandleMCP(bigRec, bigReq)
+	var bigResp struct {
+		Result struct {
+			Content []map[string]any `json:"content"`
+		} `json:"result"`
+	}
+	if err := json.Unmarshal(bigRec.Body.Bytes(), &bigResp); err != nil {
+		t.Fatalf("unmarshal big image MCP reply: %v", err)
+	}
+	if len(bigResp.Result.Content) < 2 || bigResp.Result.Content[1]["type"] != "image" || bigResp.Result.Content[1]["data"] != bigPNGB64 {
+		t.Fatalf("expected full %d-char base64 image block without truncation, got content=%d", len(bigPNGB64), len(bigResp.Result.Content))
+	}
+
+	hugePNG := make([]byte, 2*1024*1024+1024)
+	copy(hugePNG, pngBytes)
+	hugeArtID := h.persistArtifact(ctx, base64.StdEncoding.EncodeToString(hugePNG), "owner", "public")
+	hugeReq := httptest.NewRequest(http.MethodPost, "/mcp", strings.NewReader(`{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"read_artifact","arguments":{"artifactId":"`+hugeArtID+`"}}}`))
+	hugeReq.Header.Set("Content-Type", "application/json")
+	hugeReq.Header.Set("MCP-Protocol-Version", "2025-11-25")
+	hugeRec := httptest.NewRecorder()
+	h.HandleMCP(hugeRec, hugeReq)
+	var hugeResp struct {
+		Result struct {
+			Content []map[string]any `json:"content"`
+		} `json:"result"`
+	}
+	if err := json.Unmarshal(hugeRec.Body.Bytes(), &hugeResp); err != nil {
+		t.Fatalf("unmarshal huge image MCP reply: %v", err)
+	}
+	if len(hugeResp.Result.Content) != 1 || hugeResp.Result.Content[0]["type"] != "text" {
+		t.Fatalf("expected >2 MiB auto image read to fall back to text page, got %+v", hugeResp.Result.Content)
+	}
 }

@@ -78,6 +78,14 @@ test('read_artifact returns native MCP image block without leaking internal fiel
     assert.equal(imgReply.result.content[1]!.mimeType, 'image/png');
     assert.equal(typeof imgReply.result.content[1]!.data, 'string');
 
+    // ASCII-valid GIF header/body must still emit base64 in _mcpImageData (never raw UTF-8 text).
+    const asciiGif = new TextEncoder().encode('GIF89aABCDEF123456');
+    const gifArt = await writeArtifactToR2({ bucket, rawBytes: asciiGif });
+    const gifReply = await callMcp({ artifactId: gifArt.blobSha256, format: 'image' });
+    assert.equal(gifReply.result.isError, undefined);
+    assert.equal(gifReply.result.content[1]!.mimeType, 'image/gif');
+    assert.equal(gifReply.result.content[1]!.data, Buffer.from(asciiGif).toString('base64'));
+
     // 2. formatFallback when markdown falls back to raw + offsetClamped when offset > totalChars
     const clamped = await readArtifactPage({ bucket, blobSha256: txtArt.blobSha256, format: 'markdown', offset: 9999, limit: 100 });
     assert.ok(clamped.ok);

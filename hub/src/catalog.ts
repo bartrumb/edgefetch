@@ -244,10 +244,11 @@ const runVisibility = ({ userId, summary }: Run) =>
 export async function getCatalogStatus({ catalogId, ...caller }: Caller & { catalogId: string }): Promise<Answer> {
   return withRun(caller, { catalogId }, async (run) => {
     const { visibility } = runVisibility(run);
-    return {
-      status: 200,
-      body: { ...run.summary, ...(visibility ? { visibility } : {}) },
-    };
+    const body: Record<string, unknown> = { ...run.summary, ...(visibility ? { visibility } : {}) };
+    if (typeof body.artifactId === 'string' && body.artifactId.includes('/')) {
+      delete body.artifactId;
+    }
+    return { status: 200, body };
   });
 }
 
@@ -451,9 +452,15 @@ export async function executeCatalogCall(params: Caller & {
         outBody.returned = returned;
         outBody.hasMore = hasMore;
         if (hasMore) {
+          const nextFields = run.summary.fields ?? (typeof payload.fields === 'string' ? payload.fields : undefined);
           outBody.nextCall = {
             tool: 'catalog',
-            arguments: { catalogId: run.summary.catalogId, offset: returned, limit: inlineLimit },
+            arguments: {
+              catalogId: run.summary.catalogId,
+              offset: returned,
+              limit: inlineLimit,
+              ...(nextFields ? { fields: nextFields } : {}),
+            },
           };
         }
       }

@@ -354,7 +354,7 @@ func readWanted(in SearchInput) wanted {
 	_ = json.Unmarshal(in.Payload, &p) // MakePlan has read it
 	explicitPrivate := strings.EqualFold(strings.TrimSpace(p.Visibility), "private")
 	uid := strings.TrimSpace(in.UserID)
-	tenantCache := in.Private && !explicitPrivate && uid != "" && uid != "owner"
+	tenantCache := in.Private && !explicitPrivate && uid != "" && uid != "owner" && uid != "anonymous"
 	w := wanted{
 		StartedAt: in.NowMs, Private: in.Private, TenantCache: tenantCache, CacheName: in.CacheName, IsUnpaced: in.IsUnpaced, Vars: in.Vars, HasBinding: in.HasBinding,
 		RerankModel: in.RerankModel, HasRerankKey: in.HasRerankKey, CollectionsChosen: in.CollectionsChosen,

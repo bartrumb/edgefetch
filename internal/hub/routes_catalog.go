@@ -104,10 +104,11 @@ func (h *RouteHandler) ExecuteCatalog(ctx context.Context, payload map[string]an
 		body["returned"] = page.Returned
 		body["hasMore"] = page.HasMore
 		if page.HasMore {
-			body["nextCall"] = map[string]any{
-				"tool":      "catalog",
-				"arguments": map[string]any{"catalogId": run.sum.CatalogID, "offset": page.Returned, "limit": inlineLimit},
+			nextArgs := map[string]any{"catalogId": run.sum.CatalogID, "offset": page.Returned, "limit": inlineLimit}
+			if run.sum.Fields != "" {
+				nextArgs["fields"] = run.sum.Fields
 			}
+			body["nextCall"] = map[string]any{"tool": "catalog", "arguments": nextArgs}
 		}
 	}
 	return body, status

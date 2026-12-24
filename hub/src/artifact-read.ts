@@ -4,7 +4,7 @@ import {
   readArtifactSetText,
   scanArtifactSet,
 } from './artifact-set';
-import { encodeBodyForWire } from './bytes';
+import { bytesToBase64, encodeBodyForWire } from './bytes';
 import { cleanMarkdown } from './clean-markdown';
 import { type Checkpoint, cleanPage } from './markdown-checks';
 import { getActiveCallerAuthContext } from './oauth';
@@ -61,6 +61,7 @@ interface ArtifactDocument {
   totalBytes: number;
   bodyEncoding: 'utf-8' | 'base64';
   imageMimeType?: string;
+  imageBase64?: string;
   checkpoints?: Checkpoint[];
   /** Only the first 4 MB of the stored Markdown are in `text`. */
   sourceTruncated?: true;
@@ -184,6 +185,7 @@ async function loadDocument(params: ArtifactLookup, { kind, sha, notFound }: Art
   const { body: text, bodyEncoding } = encodeBodyForWire(raw.bytes);
   const { contentSha256, retention } = raw;
   const imageMimeType = sniffImageMime(raw.bytes) ?? undefined;
+  const imageBase64 = imageMimeType ? (bodyEncoding === 'base64' ? text : bytesToBase64(raw.bytes)) : undefined;
   return {
     ok: true,
     doc: {
@@ -194,7 +196,7 @@ async function loadDocument(params: ArtifactLookup, { kind, sha, notFound }: Art
       text,
       totalBytes: raw.bytes.byteLength,
       bodyEncoding,
-      ...(imageMimeType ? { imageMimeType } : {}),
+      ...(imageMimeType ? { imageMimeType, imageBase64 } : {}),
     },
   };
 }
@@ -245,10 +247,10 @@ export async function readArtifactPage(
 
   const found = await loadDocument(params, asked);
   if (!found.ok) return found;
-  const { text, checkpoints: _, imageMimeType, ...about } = found.doc;
+  const { text, checkpoints: _, imageMimeType, imageBase64, ...about } = found.doc;
   if (params.allowImageBlock) {
     if (params.format === 'image') {
-      if (!imageMimeType || found.doc.totalBytes > MAX_EXPLICIT_IMAGE_BYTES) {
+      if (!imageMimeType || !imageBase64 || found.doc.totalBytes > MAX_EXPLICIT_IMAGE_BYTES) {
         return {
           ok: false,
           status: 400,
@@ -269,12 +271,12 @@ export async function readArtifactPage(
           nextOffset: null,
           hasMore: false,
           note: 'Returned as a native MCP image content block; pass format:"raw" to inspect raw base64 text.',
-          _mcpImageData: text,
+          _mcpImageData: imageBase64,
           _mcpImageMimeType: imageMimeType,
         },
       };
     }
-    if (params.format === undefined && offset === 0 && imageMimeType && found.doc.totalBytes <= MAX_AUTO_IMAGE_BYTES) {
+    if (params.format === undefined && offset === 0 && imageMimeType && imageBase64 && found.doc.totalBytes <= MAX_AUTO_IMAGE_BYTES) {
       return {
         ok: true,
         page: {
@@ -287,7 +289,7 @@ export async function readArtifactPage(
           nextOffset: null,
           hasMore: false,
           note: 'Returned as a native MCP image content block; pass format:"raw" to inspect raw base64 text.',
-          _mcpImageData: text,
+          _mcpImageData: imageBase64,
           _mcpImageMimeType: imageMimeType,
         },
       };

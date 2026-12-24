@@ -51,10 +51,14 @@ func (h *RouteHandler) cutHTMLFields(ctx context.Context, out map[string]any, re
 		cutAt := byteOffsetOfUTF16(raw, req.MaxChars)
 		out[field] = raw[:cutAt]
 		out["htmlTruncated"] = true
-		out["htmlTotalChars"] = total
-		if !req.Ephemeral && strField(out["htmlArtifactId"]) == "" {
+		totalKey, artifactKey := "htmlTotalChars", "htmlArtifactId"
+		if field == "rawHtml" {
+			totalKey, artifactKey = "rawHtmlTotalChars", "rawHtmlArtifactId"
+		}
+		out[totalKey] = total
+		if !req.Ephemeral && strField(out[artifactKey]) == "" {
 			if id := h.persistArtifact(ctx, raw, ownerID, firstNonEmpty(req.Visibility, "public")); id != "" {
-				out["htmlArtifactId"] = id
+				out[artifactKey] = id
 			}
 		}
 	}

@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-func TestV2911JobsStrictPayUnverifiedMarksIncomplete(t *testing.T) {
+func TestJobsStrictPayUnverifiedMarksIncomplete(t *testing.T) {
 	call := State{Name: "jobs", ID: json.RawMessage(`1`)}
 	raw := json.RawMessage(`{"ok":true,"strictPay":true,"payUnverifiedCount":4,"coverage":"full","complete":true}`)
 	ans := Finish(call, Outcome{Status: 200}, raw)

@@ -16,7 +16,7 @@ import { NodeFsR2Bucket } from './stubs/cf-storage-mocks.ts';
 import { createMemoryOAuthStore, createTestHubEngine } from './support/stores.ts';
 
 async function withBucket(fn: (bucket: R2Bucket) => Promise<void>): Promise<void> {
-  const dir = mkdtempSync(join(tmpdir(), 'ef-v2911-'));
+  const dir = mkdtempSync(join(tmpdir(), 'ef-artifact-catalog-'));
   try {
     await fn(new NodeFsR2Bucket(dir) as unknown as R2Bucket);
   } finally {

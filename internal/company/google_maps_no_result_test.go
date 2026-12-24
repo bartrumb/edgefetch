@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-func TestV2911GoogleMapsNoResultWhenPlaceRejected(t *testing.T) {
+func TestGoogleMapsNoResultWhenPlaceRejected(t *testing.T) {
 	built, err := Build(context.Background(), Request{Name: "Cloudflare", Domain: "cloudflare.com"}, Fetchers{
 		Page: func(context.Context, string) *HomepageInput {
 			return &HomepageInput{

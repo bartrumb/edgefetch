@@ -5,7 +5,7 @@ import (
 	"time"
 )
 
-func TestV2914FetchURLMaxCharsAndDNSTopLevelOutcome(t *testing.T) {
+func TestFetchURLMaxCharsAndDNSTopLevelOutcome(t *testing.T) {
 	now := time.Unix(1_700_000_000, 0)
 	plan := NewPlan(Call{
 		Args: map[string]any{

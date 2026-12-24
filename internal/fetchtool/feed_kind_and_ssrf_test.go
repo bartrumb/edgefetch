@@ -6,7 +6,7 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/classify"
 )
 
-func TestV2911FeedKindXMLAndSSRFDiagnostics(t *testing.T) {
+func TestFeedKindXMLAndSSRFDiagnostics(t *testing.T) {
 	// 1. Explicit kind:"feed" on RSS/Atom/XML URLs routes to text with an XML Accept header.
 	for _, u := range []string{
 		"https://blog.cloudflare.com/rss/",

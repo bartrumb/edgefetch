@@ -2,7 +2,7 @@ package catalog
 
 import "testing"
 
-func TestV2911LeanSKUQueryFieldsRankingAndEmptyReason(t *testing.T) {
+func TestLeanSKUQueryFieldsRankingAndEmptyReason(t *testing.T) {
 	skuA, skuB := "SKU-BOOT-01", "SKU-SOCK-99"
 	vendor, ptype := "TrailCo", "Footwear"
 	avail := true

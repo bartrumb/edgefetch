@@ -11,7 +11,7 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/hub/hubstore"
 )
 
-func TestV2912ScrapeHTMLFormatsRawArtifactAndExactContinuation(t *testing.T) {
+func TestScrapeHTMLFormatsRawArtifactAndExactContinuation(t *testing.T) {
 	// Multilingual HTML (non-ASCII UTF-8 French/Russian/emoji) reproducing example.com HTML truncation.
 	fullHTML := `<html lang="en"><body><main><p lang="fr">Il ne s’agit pas d’un service ; son utilisation à des fins de test ou de surveillance est à éviter.</p><p lang="ru">Этот домен предназначен для использования в иллюстративных примерах.</p><p>Tail ✅</p></main></body></html>`
 

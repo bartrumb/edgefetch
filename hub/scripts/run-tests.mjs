@@ -131,9 +131,9 @@ const suiteSpecs = [
   ['test/twin-redirect-trust.test.ts', 'twin-redirect-trust.test.mjs'],
   ['test/unused-code.test.ts', 'unused-code.test.mjs'],
   ['test/upstream-failure-honesty.test.ts', 'upstream-failure-honesty.test.mjs'],
-  ['test/v2911-contracts.test.ts', 'v2911-contracts.test.mjs'],
-  ['test/v2912-contracts.test.ts', 'v2912-contracts.test.mjs'],
-  ['test/v2913-gemini-oauth.test.ts', 'v2913-gemini-oauth.test.mjs'],
+  ['test/artifact-catalog-sticky-node.test.ts', 'artifact-catalog-sticky-node.test.mjs'],
+  ['test/raw-relay-artifact-and-search-cache.test.ts', 'raw-relay-artifact-and-search-cache.test.mjs'],
+  ['test/gemini-confidential-oauth.test.ts', 'gemini-confidential-oauth.test.mjs'],
 ];
 
 // A suite missing from the list above would silently never run, here or in CI.

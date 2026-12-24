@@ -13,7 +13,7 @@ import (
 	"github.com/coder/websocket"
 )
 
-func TestV2914ObserveDoesNotTakeUnrequestedScreenshot(t *testing.T) {
+func TestObserveDoesNotTakeUnrequestedScreenshot(t *testing.T) {
 	var shotCalls atomic.Int32
 	cdpSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		conn, err := websocket.Accept(w, r, nil)
@@ -77,7 +77,7 @@ func TestV2914ObserveDoesNotTakeUnrequestedScreenshot(t *testing.T) {
 	}
 }
 
-func TestV2915ClickByTextResolvesVisibleInteractiveElement(t *testing.T) {
+func TestClickByTextResolvesVisibleInteractiveElement(t *testing.T) {
 	var textEvaluations, clickDispatches atomic.Int32
 	cdpSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		conn, err := websocket.Accept(w, r, nil)
@@ -179,5 +179,8 @@ func TestV2915ClickByTextResolvesVisibleInteractiveElement(t *testing.T) {
 		Actions:   []InteractAction{{Type: "click", Text: "Next", All: true}},
 	}); err != nil {
 		t.Fatalf("Execute click by text with All:true: %v", err)
+	}
+	if textEvaluations.Load() != 3 || clickDispatches.Load() != 2 {
+		t.Fatalf("expected 3 text lookups and 2 click dispatches total, got text=%d click=%d", textEvaluations.Load(), clickDispatches.Load())
 	}
 }

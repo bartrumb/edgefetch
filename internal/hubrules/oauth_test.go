@@ -455,7 +455,7 @@ func TestApplyBasicClientAuth(t *testing.T) {
 	}
 }
 
-func TestV2913ConfidentialClientRulesAndGrace(t *testing.T) {
+func TestConfidentialClientRulesAndGrace(t *testing.T) {
 	hubOrigin := "https://hub.example.com"
 	allowed := []string{
 		"oauth-redirect.googleusercontent.com",

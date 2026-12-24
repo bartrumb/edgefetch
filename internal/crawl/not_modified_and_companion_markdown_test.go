@@ -14,7 +14,7 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/classify"
 )
 
-func TestV2914NotModifiedScrapeSkipsAuxiliaryLlmsFetch(t *testing.T) {
+func TestNotModifiedScrapeSkipsAuxiliaryLlmsFetch(t *testing.T) {
 	var llmsHits atomic.Int32
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
@@ -55,7 +55,7 @@ func TestV2914NotModifiedScrapeSkipsAuxiliaryLlmsFetch(t *testing.T) {
 	}
 }
 
-func TestV2915ColdCompanionMarkdownUsesLinkAlternateWithoutGuessed404OrSelfPause(t *testing.T) {
+func TestColdCompanionMarkdownUsesLinkAlternateWithoutGuessed404OrSelfPause(t *testing.T) {
 	var guessedMdHits, indexMdHits atomic.Int32
 	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {

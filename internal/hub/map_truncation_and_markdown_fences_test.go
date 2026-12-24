@@ -12,7 +12,7 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/hub/hubstore"
 )
 
-func TestV2914MapReportsTruncationAndUnexpandedSitemaps(t *testing.T) {
+func TestMapReportsTruncationAndUnexpandedSitemaps(t *testing.T) {
 	rte := newRouteTestEnv(t, nil)
 	rte.mu.Lock()
 	rte.mockHandler = func(rq crawl.Request, _ crawl.Options) crawl.Result {
@@ -53,7 +53,7 @@ func TestV2914MapReportsTruncationAndUnexpandedSitemaps(t *testing.T) {
 	}
 }
 
-func TestV2914MarkdownSyntheticFencesAndRawFormatOnMdArtifact(t *testing.T) {
+func TestMarkdownSyntheticFencesAndRawFormatOnMdArtifact(t *testing.T) {
 	codeBlock := "```go\n" + strings.Repeat("fmt.Println(\"hello\")\n", 40) + "```\n"
 	htmlDoc := "<html><body><main><h1>Code</h1><pre><code>" + strings.Repeat("fmt.Println(\"hello\")\n", 40) + "</code></pre></main></body></html>"
 
@@ -97,7 +97,7 @@ func TestV2914MarkdownSyntheticFencesAndRawFormatOnMdArtifact(t *testing.T) {
 	}
 }
 
-func TestV2914InteractClickNavigationOmitsFalseRedirect(t *testing.T) {
+func TestInteractClickNavigationOmitsFalseRedirect(t *testing.T) {
 	rte := newRouteTestEnv(t, nil)
 	rte.mu.Lock()
 	rte.hasBrowser = true

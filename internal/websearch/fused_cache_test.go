@@ -4,7 +4,7 @@ import (
 	"testing"
 )
 
-func TestV2914FusedSearchCacheSkipsEdgeMapAndRerankWithTenantIsolation(t *testing.T) {
+func TestFusedSearchCacheSkipsEdgeMapAndRerankWithTenantIsolation(t *testing.T) {
 	fusedStore := map[string]FusedCacheSnapshot{}
 	provStore := map[string][]Item{}
 	var nodeCalls, rerankCalls, providerCalls int
@@ -135,7 +135,7 @@ func TestV2914FusedSearchCacheSkipsEdgeMapAndRerankWithTenantIsolation(t *testin
 	}
 }
 
-func TestV2915FusedSearchCacheWithDefaultCollectionBoundAndLimitParsing(t *testing.T) {
+func TestFusedSearchCacheWithDefaultCollectionBoundAndLimitParsing(t *testing.T) {
 	// 1. Search limit alias accepts numeric and string-encoded integers, and gives invalid_argument on bad types.
 	for _, tc := range []struct {
 		payload string

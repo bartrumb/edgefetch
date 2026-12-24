@@ -116,7 +116,11 @@ func InspectCallerToken(method, path, authorization, apiKey, origin, scopeOverri
 		out.PreviousUsed = match == 1
 	}
 	if origin != "" {
-		out.WWWAuthenticate = BearerChallenge(origin)
+		if match < 0 && (token != "" || strings.TrimSpace(authorization) != "" || strings.TrimSpace(apiKey) != "") {
+			out.WWWAuthenticate = InvalidTokenChallenge(origin)
+		} else {
+			out.WWWAuthenticate = BearerChallenge(origin)
+		}
 	}
 	if keyPrefix != "" {
 		out.ScopeDeniedAuthenticate = CallerKeyScopeChallenge(scope)
@@ -214,7 +218,7 @@ func CallerKeyPrefix(token string) string {
 // CallerKeyScope is the scope that a caller key needs for a path.
 func CallerKeyScope(path string) string {
 	switch {
-	case path == "/mcp" || strings.HasPrefix(path, "/mcp/"):
+	case strings.TrimRight(path, "/") == "/mcp" || strings.HasPrefix(path, "/mcp/"):
 		return "mcp"
 	case path == "/agents":
 		return "admin-read"

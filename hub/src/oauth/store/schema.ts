@@ -1,4 +1,5 @@
 /** The OAuth tables, their column upgrades, and the user checks that the store's parts share. */
+import type { GitHubAuthEnv } from '../../github-auth';
 import { signInSettings } from '../../github-auth';
 import { callCoreWasm } from '../../wasm-bridge';
 import { callerAuthAls } from '../caller-context';
@@ -9,6 +10,8 @@ export const OAUTH_SQLITE_SCHEMA = `
     client_id TEXT PRIMARY KEY,
     client_name TEXT NOT NULL,
     redirect_uris_json TEXT NOT NULL,
+    token_endpoint_auth_method TEXT NOT NULL DEFAULT 'none',
+    client_secret_hash TEXT,
     created_at INTEGER NOT NULL
   );
   CREATE TABLE IF NOT EXISTS oauth_codes (
@@ -35,6 +38,8 @@ export const OAUTH_SQLITE_SCHEMA = `
     user_role TEXT NOT NULL DEFAULT 'owner',
     used_at INTEGER,
     rotation_counter INTEGER NOT NULL DEFAULT 0,
+    prev_access_hash TEXT,
+    prev_access_expires_at INTEGER,
     created_at INTEGER NOT NULL,
     expires_at INTEGER NOT NULL
   );
@@ -122,6 +127,8 @@ export function normalizeLiveUserRow(userId: string, r: LiveUserSqlRow | undefin
 /** What every part of the store works with. */
 export interface OAuthDb {
   sql: SqlStorageLike;
+  /** Returns the active request's GitHub auth env, falling back to the Durable Object env when called over DO RPC. */
+  getGitHubAuthEnv: () => GitHubAuthEnv | undefined;
   /** Creates the tables and adds missing columns, once; a no-op after it has succeeded. */
   ensureMultiUserColumns: () => void;
   /** Turns owners that the pinned founder did not approve back into members; returns how many. */
@@ -129,7 +136,8 @@ export interface OAuthDb {
 }
 
 /** Opens the store's database: upgrades the schema and demotes unapproved owners before anything is read. */
-export function openOAuthDb(sql: SqlStorageLike): OAuthDb {
+export function openOAuthDb(sql: SqlStorageLike, defaultGitHubAuthEnv?: GitHubAuthEnv): OAuthDb {
+  const getGitHubAuthEnv = (): GitHubAuthEnv | undefined => callerAuthAls.getStore()?.githubAuthEnv ?? defaultGitHubAuthEnv;
   let multiUserMigrated = false;
   const ensureMultiUserColumns = () => {
     if (multiUserMigrated) return;
@@ -144,17 +152,22 @@ export function openOAuthDb(sql: SqlStorageLike): OAuthDb {
         }
       };
       const existingByTable: Record<string, Set<string>> = {
+        oauth_clients: readExistingCols('oauth_clients'),
         oauth_codes: readExistingCols('oauth_codes'),
         oauth_tokens: readExistingCols('oauth_tokens'),
         users: readExistingCols('users'),
       };
-      const alterSpecs: Array<{ table: 'oauth_codes' | 'oauth_tokens' | 'users'; col: string; ddl: string }> = [
+      const alterSpecs: Array<{ table: 'oauth_clients' | 'oauth_codes' | 'oauth_tokens' | 'users'; col: string; ddl: string }> = [
+        { table: 'oauth_clients', col: 'token_endpoint_auth_method', ddl: "ALTER TABLE oauth_clients ADD COLUMN token_endpoint_auth_method TEXT NOT NULL DEFAULT 'none'" },
+        { table: 'oauth_clients', col: 'client_secret_hash', ddl: 'ALTER TABLE oauth_clients ADD COLUMN client_secret_hash TEXT' },
         { table: 'oauth_codes', col: 'user_id', ddl: "ALTER TABLE oauth_codes ADD COLUMN user_id TEXT NOT NULL DEFAULT 'owner'" },
         { table: 'oauth_codes', col: 'user_role', ddl: "ALTER TABLE oauth_codes ADD COLUMN user_role TEXT NOT NULL DEFAULT 'owner'" },
         { table: 'oauth_tokens', col: 'user_id', ddl: "ALTER TABLE oauth_tokens ADD COLUMN user_id TEXT NOT NULL DEFAULT 'owner'" },
         { table: 'oauth_tokens', col: 'user_role', ddl: "ALTER TABLE oauth_tokens ADD COLUMN user_role TEXT NOT NULL DEFAULT 'owner'" },
         { table: 'oauth_tokens', col: 'used_at', ddl: 'ALTER TABLE oauth_tokens ADD COLUMN used_at INTEGER' },
         { table: 'oauth_tokens', col: 'rotation_counter', ddl: 'ALTER TABLE oauth_tokens ADD COLUMN rotation_counter INTEGER NOT NULL DEFAULT 0' },
+        { table: 'oauth_tokens', col: 'prev_access_hash', ddl: 'ALTER TABLE oauth_tokens ADD COLUMN prev_access_hash TEXT' },
+        { table: 'oauth_tokens', col: 'prev_access_expires_at', ddl: 'ALTER TABLE oauth_tokens ADD COLUMN prev_access_expires_at INTEGER' },
         { table: 'users', col: 'promoted_by_owner_id', ddl: 'ALTER TABLE users ADD COLUMN promoted_by_owner_id TEXT' },
         { table: 'users', col: 'session_epoch', ddl: 'ALTER TABLE users ADD COLUMN session_epoch INTEGER NOT NULL DEFAULT 1' },
         { table: 'users', col: 'disabled', ddl: 'ALTER TABLE users ADD COLUMN disabled INTEGER NOT NULL DEFAULT 0' },
@@ -171,7 +184,8 @@ export function openOAuthDb(sql: SqlStorageLike): OAuthDb {
           // Column already exists
         }
       }
-      sql.exec('SELECT user_id FROM oauth_tokens LIMIT 1');
+      sql.exec('SELECT token_endpoint_auth_method, client_secret_hash FROM oauth_clients LIMIT 1');
+      sql.exec('SELECT user_id, prev_access_hash, prev_access_expires_at FROM oauth_tokens LIMIT 1');
       // Purge any corrupted/pre-lineage refresh or access rows missing a valid non-empty grant_id on upgrade.
       sql.exec("DELETE FROM oauth_tokens WHERE grant_id IS NULL OR TRIM(grant_id) = ''");
       sql.exec(
@@ -184,7 +198,7 @@ export function openOAuthDb(sql: SqlStorageLike): OAuthDb {
   };
   const demoteUnapprovedOwnersSqlite = (explicitPinnedOwnerId?: string | null): number => {
     ensureMultiUserColumns();
-    const env = callerAuthAls.getStore()?.githubAuthEnv;
+    const env = getGitHubAuthEnv();
     const pinnedOwnerId = explicitPinnedOwnerId?.trim() || (env?.GITHUB_OWNER_ID ? signInSettings(env).ownerId : '');
     if (!pinnedOwnerId) return 0;
     const staleOwners = sql
@@ -222,5 +236,5 @@ export function openOAuthDb(sql: SqlStorageLike): OAuthDb {
   ensureMultiUserColumns();
   demoteUnapprovedOwnersSqlite();
 
-  return { sql, ensureMultiUserColumns, demoteUnapprovedOwnersSqlite };
+  return { sql, getGitHubAuthEnv, ensureMultiUserColumns, demoteUnapprovedOwnersSqlite };
 }

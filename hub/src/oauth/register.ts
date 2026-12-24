@@ -1,3 +1,4 @@
+import { sha256Base64Url } from '../bytes';
 import { clientRateLimitKey, readBodyTextCapped } from '../safe-input';
 import { type OAuthEndpointContext, oauthJson, oauthRefuse, withOAuthAuditSpan } from './context';
 import { randomUrlToken } from './encoding';
@@ -36,7 +37,16 @@ export async function handleRegister(c: OAuthEndpointContext): Promise<Response>
       return oauthRefuse(span, refusal, cors);
     }
     const clientId = `mcp_${randomUrlToken(18)}`;
-    const { client, refusal, reply, diagnostic } = readRegistration(site, body.text, { logRejected, userAgent, clientId, now });
+    const clientSecret = `efs_${randomUrlToken(32)}`;
+    const clientSecretHash = await sha256Base64Url(clientSecret);
+    const { client, refusal, reply, diagnostic } = readRegistration(site, body.text, {
+      logRejected,
+      userAgent,
+      clientId,
+      clientSecret,
+      clientSecretHash,
+      now,
+    });
     if (refusal) {
       if (logRejected && diagnostic) {
         console.warn(JSON.stringify({ msg: 'edgefetch.oauth_register_rejected', ...diagnostic }));
@@ -44,9 +54,16 @@ export async function handleRegister(c: OAuthEndpointContext): Promise<Response>
       return oauthRefuse(span, refusal, cors);
     }
 
-    const { clientName, redirectUris, applicationType } = client;
+    const { clientName, redirectUris, applicationType, tokenEndpointAuthMethod, clientSecretHash: storedHash } = client;
     // Anyone can get here, so this writes no hub event: it could push out all others.
-    await deps.store.putClient({ clientId, clientName, redirectUris, createdAt: now });
+    await deps.store.putClient({
+      clientId,
+      clientName,
+      redirectUris,
+      ...(tokenEndpointAuthMethod && tokenEndpointAuthMethod !== 'none' ? { tokenEndpointAuthMethod } : {}),
+      ...(tokenEndpointAuthMethod && tokenEndpointAuthMethod !== 'none' && storedHash ? { clientSecretHash: storedHash } : {}),
+      createdAt: now,
+    });
     span.setAttributes({
       'oauth.client_id': clientId,
       'oauth.redirect_uri_count': redirectUris.length,

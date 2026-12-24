@@ -454,3 +454,127 @@ func TestApplyBasicClientAuth(t *testing.T) {
 		}
 	}
 }
+
+func TestV2913ConfidentialClientRulesAndGrace(t *testing.T) {
+	hubOrigin := "https://hub.example.com"
+	allowed := []string{
+		"oauth-redirect.googleusercontent.com",
+		"oauth-redirect-sandbox.googleusercontent.com",
+		"oauth-redirect-test.googleusercontent.com",
+	}
+
+	// ServerMetadata advertises none + client_secret_post + client_secret_basic.
+	meta := ServerMetadata(hubOrigin)
+	wantMethods := []string{"none", "client_secret_post", "client_secret_basic"}
+	if got, _ := meta["token_endpoint_auth_methods_supported"].([]string); !reflect.DeepEqual(got, wantMethods) {
+		t.Fatalf("token_endpoint_auth_methods_supported = %v, want %v", got, wantMethods)
+	}
+	if got, _ := meta["revocation_endpoint_auth_methods_supported"].([]string); !reflect.DeepEqual(got, wantMethods) {
+		t.Fatalf("revocation_endpoint_auth_methods_supported = %v, want %v", got, wantMethods)
+	}
+
+	// ParseResource accepts trailing slash on /mcp/ and canonicalizes to /mcp.
+	if res, ok := ParseResource("https://hub.example.com/mcp/", hubOrigin); !ok || res != "https://hub.example.com/mcp" {
+		t.Fatalf("ParseResource(/mcp/) = %q, %v", res, ok)
+	}
+
+	// Registration retains client_secret_post and only exposes client_secret when minted.
+	geminiBody := `{
+		"client_name": "Gemini",
+		"token_endpoint_auth_method": "client_secret_post",
+		"redirect_uris": ["https://oauth-redirect.googleusercontent.com/r/user_bound_custom-mcp-1"]
+	}`
+	client, refused := ReadRegistration(geminiBody, hubOrigin, allowed)
+	if refused != nil || client.EffectiveAuthMethod() != "client_secret_post" || !client.NeedsSecret() {
+		t.Fatalf("unexpected confidential client: %+v refused=%+v", client, refused)
+	}
+	client.ClientID = "mcp_gem1"
+	client.ClientSecret = "efs_plain_secret_value"
+	client.ClientSecretHash = "hash_abc"
+	reply := client.RegistrationReply(1_700_000_000_000)
+	if reply["token_endpoint_auth_method"] != "client_secret_post" || reply["client_secret"] != "efs_plain_secret_value" || reply["client_secret_expires_at"] != int64(0) {
+		t.Fatalf("unexpected confidential RegistrationReply: %+v", reply)
+	}
+
+	// VerifyClientSecret enforces exact clientId + hash match for confidential clients, skips public clients.
+	if err := VerifyClientSecret(&client, "mcp_gem1", "hash_abc"); err != nil {
+		t.Fatalf("expected valid secret accepted, got %+v", err)
+	}
+	if err := VerifyClientSecret(&client, "mcp_gem1", ""); err == nil || err.Status != 401 || err.Code != "invalid_client" {
+		t.Fatalf("expected 401 invalid_client for missing secret, got %+v", err)
+	}
+	if err := VerifyClientSecret(&client, "mcp_gem1", "wrong_hash"); err == nil || err.Status != 401 || err.Code != "invalid_client" {
+		t.Fatalf("expected 401 invalid_client for wrong secret, got %+v", err)
+	}
+	pub := Client{ClientID: "mcp_pub", ClientName: "CLI"}
+	if err := VerifyClientSecret(&pub, "mcp_pub", ""); err != nil {
+		t.Fatalf("expected public client accepted without secret, got %+v", err)
+	}
+
+	// ApplyBasicClientAuth extracts and URL-unescapes client_secret and detects conflicts.
+	basicParams := map[string]string{}
+	basicHdr := "Basic " + base64.StdEncoding.EncodeToString([]byte(url.QueryEscape("mcp_gem1")+":"+url.QueryEscape("efs_a+b/c=1")))
+	if err := ApplyBasicClientAuth(basicParams, basicHdr); err != nil {
+		t.Fatalf("ApplyBasicClientAuth failed: %v", err)
+	}
+	if basicParams["client_id"] != "mcp_gem1" || basicParams["client_secret"] != "efs_a+b/c=1" {
+		t.Fatalf("unexpected basicParams: %+v", basicParams)
+	}
+	conflictParams := map[string]string{"client_secret": "other_secret"}
+	if err := ApplyBasicClientAuth(conflictParams, basicHdr); err == nil {
+		t.Fatalf("expected conflict error when Basic secret differs from body secret")
+	}
+
+	// InspectCallerToken emits error="invalid_token" when a rejected token is presented, and bare BearerChallenge otherwise.
+	noTok := InspectCallerToken("POST", "/mcp", "", "", hubOrigin, "", []string{"owner-secret-0123456789abcdef"})
+	if strings.Contains(noTok.WWWAuthenticate, "error=") || !strings.Contains(noTok.WWWAuthenticate, "resource_metadata=") {
+		t.Fatalf("unauthenticated challenge should omit error=, got %q", noTok.WWWAuthenticate)
+	}
+	badTok := InspectCallerToken("POST", "/mcp/", "Bearer efa_expired_token", "", hubOrigin, "", []string{"owner-secret-0123456789abcdef"})
+	if badTok.KeyScope != "mcp" || !strings.Contains(badTok.WWWAuthenticate, `error="invalid_token"`) || !strings.Contains(badTok.WWWAuthenticate, "resource_metadata=") {
+		t.Fatalf("expired bearer challenge should include invalid_token and mcp scope, got %+v", badTok)
+	}
+
+	// SummarizeRejectedTokenRequest strips control chars and never leaks secrets.
+	diag := SummarizeRejectedTokenRequest("refresh_token", "mcp_gem1", "client_secret_post", "Gemini\r\nAgent", &OAuthError{Status: 401, Outcome: "invalid_client", Code: "invalid_client", Description: "Client authentication failed"})
+	if diag["msg"] != "edgefetch.oauth_token_rejected" || diag["reason"] != "invalid_client" || diag["userAgent"] != "GeminiAgent" {
+		t.Fatalf("unexpected token rejection diag: %+v", diag)
+	}
+
+	// Confidential refresh grace window: accepts R_k inside 30s, rejects public clients and >30s replays.
+	usedAt := int64(100_000)
+	usedRow := &StoredRefreshRow{
+		TokenHash: "h_r0", GrantID: "grant_g1", Kind: "refresh_used", ClientID: "mcp_gem1", ClientName: "Gemini",
+		ScopesJSON: `["crawl:read","crawl:fetch"]`, Resource: "https://hub.example.com/mcp", UserID: "owner", UserRole: "owner",
+		UsedAt: &usedAt, RotationCounter: 0, CreatedAt: 1_000, ExpiresAt: 9_000_000,
+	}
+	activeRow := &StoredRefreshRow{
+		TokenHash: "h_r1", GrantID: "grant_g1", Kind: "refresh", ClientID: "mcp_gem1", ClientName: "Gemini",
+		ScopesJSON: `["crawl:read","crawl:fetch"]`, Resource: "https://hub.example.com/mcp", UserID: "owner", UserRole: "owner",
+		RotationCounter: 1, CreatedAt: 1_000, ExpiresAt: 9_000_000,
+	}
+	hint := CheckActiveRefreshWithGrace(usedRow, activeRow, true, usedAt+5_000, 1, usedAt+60_000)
+	if hint == nil || !hint.GraceHit || hint.RotationCounter != 0 {
+		t.Fatalf("expected grace hint inside 30s for confidential client, got %+v", hint)
+	}
+	if CheckActiveRefreshWithGrace(usedRow, activeRow, false, usedAt+5_000, 1, usedAt+60_000) != nil {
+		t.Fatalf("public client must never receive grace hint")
+	}
+	if CheckActiveRefreshWithGrace(usedRow, activeRow, true, usedAt+ConfidentialRefreshGraceMs+1, 1, usedAt+60_000) != nil {
+		t.Fatalf("expired grace window must return nil hint")
+	}
+	gracePlan := PrepareRefreshRotation(PrepareRotationInput{
+		ClientID: "mcp_gem1", ConfidentialClient: true, NowMs: usedAt + 5_000,
+		NextRefreshHash: "h_r1", Row: usedRow, ActiveRefreshRow: activeRow,
+	})
+	if !gracePlan.GraceReplay || gracePlan.Proceed || gracePlan.EndGrantID != "" || gracePlan.Result == nil || !gracePlan.Result.GraceHit {
+		t.Fatalf("expected zero-write GraceReplay plan, got %+v", gracePlan)
+	}
+	expiredGrace := PrepareRefreshRotation(PrepareRotationInput{
+		ClientID: "mcp_gem1", ConfidentialClient: true, NowMs: usedAt + ConfidentialRefreshGraceMs + 1,
+		NextRefreshHash: "h_r1", Row: usedRow, ActiveRefreshRow: activeRow,
+	})
+	if expiredGrace.GraceReplay || expiredGrace.EndGrantID != "grant_g1" || expiredGrace.Refusal == nil || !expiredGrace.Refusal.ReplayDetected {
+		t.Fatalf("expected replay revocation past 30s grace window, got %+v", expiredGrace)
+	}
+}

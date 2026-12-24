@@ -77,11 +77,17 @@ export {
  */
 export async function handleOAuthRoute(request: Request, url: URL, deps: OAuthHandlerDeps): Promise<Response | null> {
   const path = url.pathname;
-  const isDiscovery =
-    path === '/.well-known/oauth-protected-resource' ||
-    path === '/.well-known/oauth-protected-resource/mcp' ||
-    path === '/.well-known/oauth-authorization-server' ||
-    path === '/.well-known/openid-configuration';
+  const trimmedPath = path.length > 1 ? path.replace(/\/+$/, '') : path;
+  const isResourceMeta =
+    trimmedPath === '/.well-known/oauth-protected-resource' ||
+    trimmedPath === '/.well-known/oauth-protected-resource/mcp';
+  const isServerMeta =
+    trimmedPath === '/.well-known/oauth-authorization-server' ||
+    trimmedPath === '/.well-known/oauth-authorization-server/mcp' ||
+    trimmedPath === '/.well-known/openid-configuration' ||
+    trimmedPath === '/.well-known/openid-configuration/mcp' ||
+    trimmedPath === '/mcp/.well-known/openid-configuration';
+  const isDiscovery = isResourceMeta || isServerMeta;
   const isOAuth =
     path === '/oauth/register' || path === '/oauth/authorize' || path === '/oauth/token' || path === '/oauth/revoke';
 
@@ -96,10 +102,10 @@ export async function handleOAuthRoute(request: Request, url: URL, deps: OAuthHa
   const now = deps.now ? deps.now() : Date.now();
   const base: OAuthRequestContext = { request, url, path, origin, cors, now, deps };
 
-  if (path === '/.well-known/oauth-protected-resource' || path === '/.well-known/oauth-protected-resource/mcp') {
+  if (isResourceMeta) {
     return handleMetadata(base, 'resource');
   }
-  if (path === '/.well-known/oauth-authorization-server' || path === '/.well-known/openid-configuration') {
+  if (isServerMeta) {
     return handleMetadata(base, 'server');
   }
 

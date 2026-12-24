@@ -169,10 +169,12 @@ type loginBucket struct {
 
 // OAuthClient represents a dynamically registered RFC 7591 OAuth client.
 type OAuthClient struct {
-	ClientID     string   `json:"clientId"`
-	ClientName   string   `json:"clientName"`
-	RedirectURIs []string `json:"redirectUris"`
-	CreatedAt    int64    `json:"createdAt"`
+	ClientID                string   `json:"clientId"`
+	ClientName              string   `json:"clientName"`
+	RedirectURIs            []string `json:"redirectUris"`
+	TokenEndpointAuthMethod string   `json:"tokenEndpointAuthMethod,omitempty"`
+	ClientSecretHash        string   `json:"clientSecretHash,omitempty"`
+	CreatedAt               int64    `json:"createdAt"`
 }
 
 type oauthCodeRecord struct {
@@ -201,6 +203,7 @@ type OAuthGrant struct {
 	CurrentGen        int      `json:"currentGen"`
 	RefreshSecretHash string   `json:"refreshSecretHash"`
 	UsedSecretHash    string   `json:"usedSecretHash,omitempty"`
+	LastUsedAt        int64    `json:"lastUsedAt,omitempty"`
 	Revoked           bool     `json:"revoked"`
 	CreatedAt         int64    `json:"createdAt"`
 	ExpiresAt         int64    `json:"expiresAt"`

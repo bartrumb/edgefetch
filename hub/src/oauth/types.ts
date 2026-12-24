@@ -79,6 +79,8 @@ export interface OAuthClientRecord {
   clientId: string;
   clientName: string;
   redirectUris: string[];
+  tokenEndpointAuthMethod?: 'none' | 'client_secret_post' | 'client_secret_basic';
+  clientSecretHash?: string;
   createdAt: number;
 }
 
@@ -125,11 +127,13 @@ export interface ActiveRefreshToken {
   clientId: string;
   userId: string;
   limited: boolean;
+  graceHit?: boolean;
 }
 
 export interface RotateRefreshParams {
   refreshHash: string;
   clientId: string;
+  confidentialClient?: boolean;
   nextAccessHash: string;
   nextRefreshHash: string;
   now: number;
@@ -144,6 +148,7 @@ export interface RotateRefreshParams {
 export type RotateRefreshResult =
   | {
       ok: true;
+      graceHit?: boolean;
       grantId: string;
       clientId: string;
       clientName: string;
@@ -194,8 +199,12 @@ export interface OAuthStore extends CallerKeyStoreMethods {
     accessExpiresAt: number;
     refreshExpiresAt: number;
   }): Promise<void> | void;
-  /** The grant of a refresh token that was not used yet. `limited`: it was refreshed too often lately. */
-  getRefreshTokenLineageHint(refreshHash: string, now: number): Promise<ActiveRefreshToken | null> | ActiveRefreshToken | null;
+  /** The grant of a refresh token that was not used yet (or inside the confidential-client grace window). `limited`: it was refreshed too often lately. */
+  getRefreshTokenLineageHint(
+    refreshHash: string,
+    now: number,
+    confidentialClient?: boolean,
+  ): Promise<ActiveRefreshToken | null> | ActiveRefreshToken | null;
   rotateRefreshToken(params: RotateRefreshParams): Promise<RotateRefreshResult> | RotateRefreshResult;
   listGrants(now: number, userId?: string): Promise<OAuthGrantSummary[]> | OAuthGrantSummary[];
   revokeGrant(grantId: string, userId?: string): Promise<boolean> | boolean;

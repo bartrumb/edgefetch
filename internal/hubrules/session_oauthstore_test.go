@@ -272,10 +272,10 @@ func TestPrepareRefreshRotationAndActiveHint(t *testing.T) {
 	live := &User{UserID: "gh_200", Role: "owner", AdmittedVia: "allowlist"}
 
 	// Active hint checks
-	if got := CheckActiveRefresh(row, now+60_000, 0, 0); got != nil {
+	if got := CheckActiveRefreshWithGrace(row, nil, false, now+60_000, 0, 0); got != nil {
 		t.Fatalf("expired active refresh must be nil: %+v", got)
 	}
-	hint := CheckActiveRefresh(row, now, MaxRotations, now+30_000)
+	hint := CheckActiveRefreshWithGrace(row, nil, false, now, MaxRotations, now+30_000)
 	if hint == nil || !hint.Limited || hint.GrantID != "grant_abc" || hint.UserID != "gh_200" {
 		t.Fatalf("rate-limited active hint mismatch: %+v", hint)
 	}

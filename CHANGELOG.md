@@ -4,6 +4,30 @@ All notable changes to EdgeFetch are documented in this file. This project adher
 
 ## [Unreleased]
 
+## [2.9.13] - 2026-12-24
+
+### Fixed
+- **Confidential OAuth 2.1 client registration (`client_secret_post` / `client_secret_basic`) and RFC 7009 revocation auth.**
+  `/.well-known/oauth-authorization-server` now advertises `["none", "client_secret_post", "client_secret_basic"]`,
+  `POST /oauth/register` mints and returns `client_secret` (`efs_...`, `client_secret_expires_at: 0`, SHA-256 hash stored only)
+  for confidential clients such as Gemini Web's custom MCP connector, `POST /oauth/token` verifies `client_secret` before
+  consuming single-use authorization codes or rotating grants (returning `401 invalid_client` without burning the code or grant),
+  and `POST /oauth/revoke` enforces matching `client_secret` when a confidential client authenticates.
+- **60-second access-token rotation overlap and 30-second confidential-client concurrent refresh grace.** Refresh rotation now
+  keeps the prior unexpired access token usable for up to 60 seconds (in the existing `<= 3` SQLite row budget via
+  `prev_access_hash` / `prev_access_expires_at`) and serves deterministic idempotent `(access_token, refresh_token)` replies
+  when an authenticated confidential client retries the immediately preceding refresh token within 30 seconds — eliminating
+  false-positive replay revocation cascades under distributed OAuth refresh brokers while keeping 0 ms replay revocation for
+  public (`"none"`) clients and out-of-window replays.
+- **RFC 6750 `error="invalid_token"` challenge, `/mcp/` path-suffixed discovery, and DO `githubAuthEnv` wiring.** Rejected
+  non-empty Bearer tokens now return `WWW-Authenticate: Bearer error="invalid_token", ..., resource_metadata=...` to trigger
+  silent client refresh (while unauthenticated 401s omit `error=`), both hubs serve path-suffixed discovery metadata
+  (`/.well-known/oauth-authorization-server/mcp`, `/.well-known/openid-configuration/mcp`,
+  `/mcp/.well-known/openid-configuration`) and trailing-slash `/mcp/`, and `AgentHubDO` passes `env` into
+  `createSqliteOAuthStore` so GitHub auth settings stay available across Durable Object RPC.
+- **Secret-free token-endpoint rejection diagnostics.** When `EDGEFETCH_OAUTH_REGISTER_LOG` is enabled, refused `/oauth/token`
+  calls emit structured `edgefetch.oauth_token_rejected` warnings with zero codes, tokens, secrets, or verifiers.
+
 ## [2.9.12] - 2026-12-24
 
 ### Fixed

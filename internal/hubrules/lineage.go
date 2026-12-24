@@ -45,6 +45,7 @@ type ActiveRefreshHint struct {
 	ClientID        string `json:"clientId"`
 	UserID          string `json:"userId"`
 	Limited         bool   `json:"limited"`
+	GraceHit        bool   `json:"graceHit,omitempty"`
 }
 
 // RefreshRotationPlanInput describes a refresh_token request and any active hint row.

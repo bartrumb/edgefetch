@@ -14,7 +14,7 @@ export function hubOAuthStore(hub: Hub): OAuthStore {
     putCode: (c) => hub().oauthPutCode(c),
     consumeCode: (h, now) => hub().oauthConsumeCode(h, now),
     putTokenPair: (p) => hub().oauthPutTokenPair(p),
-    getRefreshTokenLineageHint: (h, now) => hub().oauthGetRefreshTokenLineageHint(h, now),
+    getRefreshTokenLineageHint: (h, now, confidentialClient) => hub().oauthGetRefreshTokenLineageHint(h, now, confidentialClient),
     rotateRefreshToken: (p) => hub().oauthRotateRefreshToken(p),
     listGrants: (now, userId) => hub().oauthListGrants(now, userId),
     revokeGrant: (id, userId) => hub().oauthRevokeGrant(id, userId),

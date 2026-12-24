@@ -19,6 +19,7 @@ const (
 
 // StoredRefreshRow is a refresh or refresh_used row read from oauth_tokens.
 type StoredRefreshRow struct {
+	TokenHash       string `json:"token_hash,omitempty"`
 	GrantID         string `json:"grant_id"`
 	Kind            string `json:"kind"`
 	ClientID        string `json:"client_id"`
@@ -39,9 +40,40 @@ type RefreshRateWindow struct {
 	ResetAt int64 `json:"reset_at"`
 }
 
-// CheckActiveRefresh decides whether a stored unused refresh row is active and rate-limited.
-func CheckActiveRefresh(row *StoredRefreshRow, nowMs int64, windowCount int, windowEnd int64) *ActiveRefreshHint {
-	if row == nil || row.GrantID == "" || row.ExpiresAt <= nowMs {
+// CheckActiveRefreshWithGrace decides whether a stored refresh row is active and rate-limited,
+// including the 30-second idempotent concurrent-refresh grace window for authenticated confidential
+// clients presenting the immediately preceding refresh token.
+func CheckActiveRefreshWithGrace(row, activeRefreshRow *StoredRefreshRow, confidentialClient bool, nowMs int64, windowCount int, windowEnd int64) *ActiveRefreshHint {
+	if row == nil || row.GrantID == "" {
+		return nil
+	}
+	if row.Kind == "refresh_used" || row.UsedAt != nil {
+		if !confidentialClient || row.UsedAt == nil || nowMs < *row.UsedAt || nowMs-*row.UsedAt > ConfidentialRefreshGraceMs {
+			return nil
+		}
+		if activeRefreshRow == nil || activeRefreshRow.Kind != "refresh" || activeRefreshRow.UsedAt != nil || activeRefreshRow.ExpiresAt <= nowMs {
+			return nil
+		}
+		if activeRefreshRow.GrantID != row.GrantID || activeRefreshRow.ClientID != row.ClientID || max(activeRefreshRow.RotationCounter, 0) != max(row.RotationCounter, 0)+1 {
+			return nil
+		}
+		rot := CheckRotation(RotationRequest{
+			ClientID:    row.ClientID,
+			NowMs:       nowMs,
+			Token:       &StoredRefresh{ClientID: activeRefreshRow.ClientID, ExpiresAt: activeRefreshRow.ExpiresAt, Used: false},
+			WindowCount: windowCount,
+			WindowEndMs: windowEnd,
+		})
+		return &ActiveRefreshHint{
+			GrantID:         activeRefreshRow.GrantID,
+			RotationCounter: max(row.RotationCounter, 0),
+			ClientID:        row.ClientID,
+			UserID:          cmp.Or(activeRefreshRow.UserID, TokenOwner),
+			Limited:         rot.Action == "slow_down",
+			GraceHit:        true,
+		}
+	}
+	if row.ExpiresAt <= nowMs {
 		return nil
 	}
 	rot := CheckRotation(RotationRequest{
@@ -64,13 +96,16 @@ func CheckActiveRefresh(row *StoredRefreshRow, nowMs int64, windowCount int, win
 type PrepareRotationInput struct {
 	Settings                Settings           `json:"settings"`
 	ClientID                string             `json:"clientId"`
+	ConfidentialClient      bool               `json:"confidentialClient,omitempty"`
 	NowMs                   int64              `json:"now"`
 	RefreshExpiresAt        int64              `json:"refreshExpiresAt"`
 	ExpectedRotationCounter *int64             `json:"expectedRotationCounter,omitempty"`
 	UpgradeLegacyGrantID    string             `json:"upgradeLegacyGrantId,omitempty"`
 	ClaimedGrantID          string             `json:"claimedGrantId,omitempty"`
 	ClaimedGeneration       *int64             `json:"claimedGeneration,omitempty"`
+	NextRefreshHash         string             `json:"nextRefreshHash,omitempty"`
 	Row                     *StoredRefreshRow  `json:"row,omitempty"`
+	ActiveRefreshRow        *StoredRefreshRow  `json:"activeRefreshRow,omitempty"`
 	EarlierRow              *StoredRefreshRow  `json:"earlierRow,omitempty"`
 	RLRow                   *RefreshRateWindow `json:"rlRow,omitempty"`
 	LiveUser                *User              `json:"liveUser,omitempty"`
@@ -79,6 +114,7 @@ type PrepareRotationInput struct {
 // RotationResultView mirrors the RotateRefreshResult returned by the OAuth store.
 type RotationResultView struct {
 	OK              bool     `json:"ok"`
+	GraceHit        bool     `json:"graceHit,omitempty"`
 	Error           string   `json:"error,omitempty"`
 	Message         string   `json:"message,omitempty"`
 	RetryAfterSec   int64    `json:"retryAfterSec,omitempty"`
@@ -96,6 +132,7 @@ type RotationResultView struct {
 // PrepareRotationPlan is Go's complete decision for rotateRefreshToken before SQLite writes.
 type PrepareRotationPlan struct {
 	Proceed              bool                `json:"proceed"`
+	GraceReplay          bool                `json:"graceReplay,omitempty"`
 	EndGrantID           string              `json:"endGrantId,omitempty"`
 	Refusal              *RotationResultView `json:"refusal,omitempty"`
 	UserID               string              `json:"userId,omitempty"`
@@ -112,6 +149,64 @@ type PrepareRotationPlan struct {
 
 // PrepareRefreshRotation runs all replay, expiry, rate-limit, counter, live-user, and next-row rules in Go.
 func PrepareRefreshRotation(in PrepareRotationInput) PrepareRotationPlan {
+	windowCount, windowEnd := 0, int64(0)
+	if in.RLRow != nil {
+		windowCount, windowEnd = in.RLRow.Count, in.RLRow.ResetAt
+	}
+	if in.ConfidentialClient && in.Row != nil && (in.Row.Kind == "refresh_used" || in.Row.UsedAt != nil) &&
+		in.Row.UsedAt != nil && in.NowMs >= *in.Row.UsedAt && in.NowMs-*in.Row.UsedAt <= ConfidentialRefreshGraceMs &&
+		in.ActiveRefreshRow != nil && in.ActiveRefreshRow.Kind == "refresh" && in.ActiveRefreshRow.UsedAt == nil &&
+		in.ActiveRefreshRow.ExpiresAt > in.NowMs &&
+		in.ActiveRefreshRow.GrantID == in.Row.GrantID &&
+		in.ActiveRefreshRow.ClientID == in.ClientID && in.Row.ClientID == in.ClientID &&
+		max(in.ActiveRefreshRow.RotationCounter, 0) == max(in.Row.RotationCounter, 0)+1 &&
+		(in.NextRefreshHash == "" || in.ActiveRefreshRow.TokenHash == "" || SameText(in.NextRefreshHash, in.ActiveRefreshRow.TokenHash)) {
+		rot := CheckRotation(RotationRequest{
+			ClientID:    in.ClientID,
+			NowMs:       in.NowMs,
+			Token:       &StoredRefresh{ClientID: in.ActiveRefreshRow.ClientID, ExpiresAt: in.ActiveRefreshRow.ExpiresAt, Used: false},
+			WindowCount: windowCount,
+			WindowEndMs: windowEnd,
+		})
+		if rot.Action == "slow_down" {
+			retryAfter := max(rot.RetryAfterSec, 1)
+			return PrepareRotationPlan{
+				Refusal: &RotationResultView{OK: false, Error: "slow_down", RetryAfterSec: retryAfter, GrantID: in.ActiveRefreshRow.GrantID, ClientID: in.ActiveRefreshRow.ClientID},
+			}
+		}
+		userID := cmp.Or(in.ActiveRefreshRow.UserID, TokenOwner)
+		userRole := NormalizeUserRole(userID, in.ActiveRefreshRow.UserRole)
+		if userID != TokenOwner {
+			if in.LiveUser == nil || in.LiveUser.Disabled {
+				return PrepareRotationPlan{
+					EndGrantID: in.ActiveRefreshRow.GrantID,
+					Refusal:    &RotationResultView{OK: false, Error: "invalid_grant"},
+				}
+			}
+			userRole = NormalizeUserRole(userID, in.LiveUser.Role)
+		}
+		var scopes []string
+		_ = json.Unmarshal([]byte(in.ActiveRefreshRow.ScopesJSON), &scopes)
+		if scopes == nil {
+			scopes = []string{}
+		}
+		return PrepareRotationPlan{
+			Proceed:     false,
+			GraceReplay: true,
+			Result: &RotationResultView{
+				OK:              true,
+				GraceHit:        true,
+				GrantID:         in.ActiveRefreshRow.GrantID,
+				ClientID:        in.ActiveRefreshRow.ClientID,
+				ClientName:      in.ActiveRefreshRow.ClientName,
+				Scopes:          scopes,
+				Resource:        in.ActiveRefreshRow.Resource,
+				UserID:          userID,
+				UserRole:        userRole,
+				RotationCounter: max(in.ActiveRefreshRow.RotationCounter, 0),
+			},
+		}
+	}
 	var token *StoredRefresh
 	var grantID, clientID string
 	if in.Row != nil {
@@ -131,10 +226,6 @@ func PrepareRefreshRotation(in PrepareRotationInput) PrepareRotationPlan {
 	}
 	if token == nil || grantID == "" {
 		return PrepareRotationPlan{Refusal: &RotationResultView{OK: false, Error: "invalid_grant"}}
-	}
-	windowCount, windowEnd := 0, int64(0)
-	if in.RLRow != nil {
-		windowCount, windowEnd = in.RLRow.Count, in.RLRow.ResetAt
 	}
 	rot := CheckRotation(RotationRequest{
 		ClientID:    in.ClientID,

@@ -15,13 +15,14 @@ type callerError string
 func (e callerError) Error() string { return string(e) }
 
 const (
-	errNotJSONObject    = callerError("Request body must be a JSON object")
-	errInvalidJSON      = callerError("Invalid JSON")
-	errRepeated         = callerError("A parameter is given more than once")
-	errInvalidForm      = callerError("Invalid form")
-	errInvalidBasicAuth = callerError("Invalid HTTP Basic credentials")
-	errConflictClientID = callerError("Conflicting client_id in Authorization header and request body")
-	errNoSecret         = callerError("Owner token secret is not configured on hub")
+	errNotJSONObject        = callerError("Request body must be a JSON object")
+	errInvalidJSON          = callerError("Invalid JSON")
+	errRepeated             = callerError("A parameter is given more than once")
+	errInvalidForm          = callerError("Invalid form")
+	errInvalidBasicAuth     = callerError("Invalid HTTP Basic credentials")
+	errConflictClientID     = callerError("Conflicting client_id in Authorization header and request body")
+	errConflictClientSecret = callerError("Conflicting client_secret in Authorization header and request body")
+	errNoSecret             = callerError("Owner token secret is not configured on hub")
 
 	maxBasicAuthEncodedBytes = 4096
 )
@@ -91,12 +92,18 @@ func ReadForm(contentType, body string) (map[string]string, error) {
 	return out, nil
 }
 
-// ApplyBasicClientAuth extracts client_id from an RFC 6749 section 2.3.1 HTTP Basic Authorization header for token
-// requests when a client authenticates via client_secret_basic or sends Basic base64(client_id:). If client_id is
-// also present in params, the two values must match.
+// HasBasicAuthScheme reports whether authorization uses the HTTP Basic scheme.
+func HasBasicAuthScheme(authorization string) bool {
+	header := strings.TrimSpace(authorization)
+	return len(header) >= 5 && strings.EqualFold(header[:5], "basic") && (len(header) == 5 || header[5] == ' ' || header[5] == '\t')
+}
+
+// ApplyBasicClientAuth extracts client_id (and optional client_secret) from an RFC 6749 section 2.3.1 HTTP Basic
+// Authorization header for token and revocation requests. If client_id or client_secret is also present in params,
+// the values must match.
 func ApplyBasicClientAuth(params map[string]string, authorization string) error {
 	header := strings.TrimSpace(authorization)
-	if len(header) < 5 || !strings.EqualFold(header[:5], "basic") || (len(header) > 5 && header[5] != ' ' && header[5] != '\t') {
+	if !HasBasicAuthScheme(header) {
 		return nil
 	}
 	if params == nil {
@@ -110,7 +117,7 @@ func ApplyBasicClientAuth(params map[string]string, authorization string) error 
 	if err != nil {
 		return errInvalidBasicAuth
 	}
-	rawID, _, ok := strings.Cut(string(raw), ":")
+	rawID, rawSecret, ok := strings.Cut(string(raw), ":")
 	if !ok {
 		return errInvalidBasicAuth
 	}
@@ -126,6 +133,17 @@ func ApplyBasicClientAuth(params map[string]string, authorization string) error 
 		return errConflictClientID
 	} else if existing == "" {
 		params["client_id"] = clientID
+	}
+	if rawSecret != "" {
+		unescapedSecret, sErr := url.QueryUnescape(rawSecret)
+		if sErr != nil || !utf8.ValidString(unescapedSecret) || strings.ContainsFunc(unescapedSecret, func(r rune) bool { return r < 0x20 || r == 0x7F }) {
+			return errInvalidBasicAuth
+		}
+		if existingSec := params["client_secret"]; existingSec != "" && existingSec != unescapedSecret {
+			return errConflictClientSecret
+		} else if existingSec == "" {
+			params["client_secret"] = unescapedSecret
+		}
 	}
 	return nil
 }

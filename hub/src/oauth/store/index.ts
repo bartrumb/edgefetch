@@ -1,4 +1,5 @@
 import { createSqliteCallerKeyMethods } from '../../caller-keys';
+import type { GitHubAuthEnv } from '../../github-auth';
 import type { HubUserRecord, OAuthStore, SqlStorageLike } from '../types';
 import { clientMethods } from './clients';
 import { codeMethods } from './codes';
@@ -9,8 +10,8 @@ import { type AccessTokenLookup, tokenMethods } from './tokens';
 import { userMethods } from './users';
 
 /** SQLite-backed `OAuthStore` living inside `AgentHubDO` (requires zero separate KV namespaces). */
-export function createSqliteOAuthStore(sql: SqlStorageLike): OAuthStore & AccessTokenLookup {
-  const db = openOAuthDb(sql);
+export function createSqliteOAuthStore(sql: SqlStorageLike, defaultGitHubAuthEnv?: GitHubAuthEnv): OAuthStore & AccessTokenLookup {
+  const db = openOAuthDb(sql, defaultGitHubAuthEnv);
   const { demoteUnapprovedOwnersSqlite } = db;
 
   return {

@@ -156,7 +156,7 @@ export class AgentHubDO extends DurableObject<Env> {
       siteStats: createSqliteSiteStatsStore(this.ctx.storage.sql),
       ...(selfHost ? { selfHost } : {}),
     });
-    this.oauth = createSqliteOAuthStore(this.ctx.storage.sql as unknown as SqlStorageLike);
+    this.oauth = createSqliteOAuthStore(this.ctx.storage.sql as unknown as SqlStorageLike, env);
     this.mcpVault = createSqliteMcpVaultStore(this.ctx.storage.sql as unknown as SqlStorageLike);
     this.apiKeyVault = createSqliteApiKeyRows(this.ctx.storage.sql as unknown as SqlStorageLike);
     this.activity = createSqliteActivityStore(this.ctx.storage.sql as unknown as SqlStorageLike);
@@ -417,8 +417,8 @@ export class AgentHubDO extends DurableObject<Env> {
   }): Promise<void> {
     await this.oauth.putTokenPair(p);
   }
-  async oauthGetRefreshTokenLineageHint(h: string, now: number): Promise<ActiveRefreshToken | null> {
-    return await this.oauth.getRefreshTokenLineageHint(h, now);
+  async oauthGetRefreshTokenLineageHint(h: string, now: number, confidentialClient?: boolean): Promise<ActiveRefreshToken | null> {
+    return await this.oauth.getRefreshTokenLineageHint(h, now, confidentialClient);
   }
   async oauthRotateRefreshToken(params: RotateRefreshParams): Promise<RotateRefreshResult> {
     return await this.oauth.rotateRefreshToken(params);

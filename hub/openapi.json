@@ -4977,7 +4977,7 @@
           "includeScreenshots": {
             "type": "boolean",
             "default": false,
-            "description": "Return per-action screenshots (from screenshot actions and observe actions with screenshot:true). MCP responses return them as stored-artifact refs in actionScreenshotArtifacts; read each with read_artifact({ artifactId, format: \"raw\" })."
+            "description": "Return per-action screenshots (from screenshot actions and observe actions with screenshot:true). MCP responses return them as stored-artifact refs in actionScreenshotArtifacts; read each with read_artifact({ artifactId, format: \"image\" }) for a native MCP image block or format: \"raw\" for base64."
           },
           "actions": {
             "type": "array",
@@ -8406,7 +8406,7 @@
           "includeScreenshots": {
             "type": "boolean",
             "default": false,
-            "description": "Return per-action screenshots (from screenshot actions and observe actions with screenshot:true). MCP responses return them as stored-artifact refs in actionScreenshotArtifacts; read each with read_artifact({ artifactId, format: \"raw\" })."
+            "description": "Return per-action screenshots (from screenshot actions and observe actions with screenshot:true). MCP responses return them as stored-artifact refs in actionScreenshotArtifacts; read each with read_artifact({ artifactId, format: \"image\" }) for a native MCP image block or format: \"raw\" for base64."
           },
           "actions": {
             "type": "array",
@@ -8549,9 +8549,10 @@
             "type": "string",
             "enum": [
               "raw",
-              "markdown"
+              "markdown",
+              "image"
             ],
-            "description": "Optional output format (\"raw\" default for raw artifacts: the stored bytes as-is, no Markdown fence, so joined pages reproduce a JSON body exactly; \"markdown\" reads derived clean Markdown when available)."
+            "description": "Optional output format (\"raw\" returns stored bytes as-is with no Markdown fence; \"markdown\" reads derived clean Markdown when available; \"image\" returns a native MCP image content block for PNG/JPEG/GIF/WebP artifacts up to 4 MiB, and omitting format at offset 0 auto-returns native image blocks for images up to 2 MiB)."
           },
           "retention": {
             "type": "string",

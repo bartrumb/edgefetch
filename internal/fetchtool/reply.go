@@ -418,6 +418,7 @@ func (r Result) page(c map[string]any, p Plan) {
 			c["bodyOmitted"] = true
 			c["hasMore"] = false
 			if artifactID != "" && (whole > 0 || r.BodyOmitted) {
+				c["offset"], c["nextOffset"] = 0, 0
 				c["nextCall"] = map[string]any{
 					"tool":      "read_artifact",
 					"arguments": map[string]any{"artifactId": artifactID, "offset": 0},

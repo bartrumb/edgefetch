@@ -1032,7 +1032,8 @@ describe('more redirects, and private results', () => {
       assert.equal(catPost.headers.get('cache-control'), 'private, no-store');
       const catBody = await catPost.json();
       assert.equal(catBody.visibility, 'private');
-      assert.ok(catBody.artifactId?.startsWith('private/owner/catalog/'), `expected private/owner/catalog/ artifactId, got ${catBody.artifactId}`);
+      assert.match(String(catBody.artifactId), /^[0-9a-f]{64}$/, `expected 64-hex content-addressed artifactId, got ${catBody.artifactId}`);
+      assert.equal(String(catBody.artifactId).includes('private/'), false);
 
       const r2 = await h.mf.getR2Bucket('ARTIFACTS');
       const listed = await r2.list();

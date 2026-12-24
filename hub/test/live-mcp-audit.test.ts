@@ -371,6 +371,7 @@ test('read_artifact gives the same 404 for a missing artifact everywhere', async
     status: 404,
     via: 'hub',
     error: 'artifact_not_found',
+    retryable: false,
     message: 'Artifact was not found or has expired.',
   });
 });

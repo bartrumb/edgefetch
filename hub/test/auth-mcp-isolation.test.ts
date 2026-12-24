@@ -3818,7 +3818,9 @@ test('the OAuth grant cap never evicts others, and member data stays private', a
     });
     assert.equal(aliceCat.status, 200);
     const aliceCatBody = (await aliceCat.json()) as { catalogId: string; artifactId?: string };
-    assert.match(String(aliceCatBody.artifactId), /^private\/gh_201\/catalog\//);
+    assert.match(String(aliceCatBody.artifactId), /^[0-9a-f]{64}$/, 'catalog artifactId must be a 64-hex content-addressed SHA-256');
+    assert.equal(String(aliceCatBody.artifactId).includes('gh_201'), false);
+    assert.equal(String(aliceCatBody.artifactId).includes('/'), false);
 
     assert.equal(
       (await dispatch(`/v1/catalog/${aliceCatBody.catalogId}`, { headers: { authorization: `Bearer ${aliceBearer}` } })).status,

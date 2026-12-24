@@ -25,6 +25,7 @@ export function readArtifactTool(c: RouteContext): NonNullable<McpServerDeps['re
   const { env } = c;
 
   return async ({ blobSha256, retention, format, offset, limit, userId, visibility }) => {
+    const t0 = Date.now();
     const res = await readArtifactPage({
       bucket: env.ARTIFACTS!,
       ...(env.META ? { metaDb: env.META } : {}),
@@ -38,7 +39,7 @@ export function readArtifactTool(c: RouteContext): NonNullable<McpServerDeps['re
       limit,
     });
     return res.ok
-      ? { ok: true as const, page: res.page as unknown as Record<string, unknown> }
+      ? { ok: true as const, page: { via: 'hub', durationMs: Math.max(0, Date.now() - t0), ...(res.page as unknown as Record<string, unknown>) } }
       : {
           ok: false as const,
           status: res.status,

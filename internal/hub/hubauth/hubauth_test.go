@@ -903,7 +903,7 @@ func TestOAuthTokenAcceptsBasicAuthClientIDAndRejectsConflict(t *testing.T) {
 	_ = dupRes.Body.Close()
 }
 
-func TestV2913GeminiConfidentialOAuthLifecycle(t *testing.T) {
+func TestGeminiConfidentialOAuthLifecycle(t *testing.T) {
 	now := time.Unix(1_700_000_000, 0)
 	callerTok := "ef_caller_secret_token_gem_123456789"
 	relayHosts := []string{
@@ -991,7 +991,7 @@ func TestV2913GeminiConfidentialOAuthLifecycle(t *testing.T) {
 	}
 
 	// 3. Issue authorization code.
-	verifier, challenge := pkcePair("gemini-v2913-verifier-abcdefghijklmnopqrstuvwxyz-012345")
+	verifier, challenge := pkcePair("gemini-oauth-verifier-abcdefghijklmnopqrstuvwxyz-012345")
 	redir := "https://oauth-redirect.googleusercontent.com/r/user_bound_custom-mcp-gem1"
 	q := url.Values{
 		"response_type": {"code"}, "client_id": {clientID}, "redirect_uri": {redir},

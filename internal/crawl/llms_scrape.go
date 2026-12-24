@@ -175,16 +175,11 @@ func shouldDiscoverLlms(r Request, opts Options) bool {
 	return r.Kind == classify.KindScrape || r.Kind == classify.KindRender
 }
 
-// runAuxiliaryFetch executes a polite secondary GET (`/llms.txt` or `<url>.md`) through `runRequestWithRedirects` so
-// URL policy (`c.allow`), per-host locks, per-host pacing, `robots.txt`, and manual redirect hops are strictly enforced.
-func (c *Crawler) runAuxiliaryFetch(ctx context.Context, targetURL, accept string, maxBytes int, opts Options) (Result, []byte, bool) {
-	return c.runAuxiliaryFetchProbe(ctx, targetURL, accept, maxBytes, opts, false, SameHost)
-}
-
-// runAuxiliaryFetchProbe is runAuxiliaryFetch with metadataProbe set for small discovery files (`/llms.txt`): such a
-// probe skips the between-requests pause (as the `/robots.txt` check does) and does not extend it for the next
-// request, so a first-visit scrape no longer waits ~1 s before and after each probe. Origin-requested penalties,
-// robots.txt, the circuit breaker and a declared Crawl-delay still apply.
+// runAuxiliaryFetchProbe executes a polite secondary GET (`/llms.txt` or companion `.md`) through
+// `runRequestWithRedirects` so URL policy (`c.allow`), per-host locks, `robots.txt`, and manual redirect hops
+// are strictly enforced. When metadataProbe is true, it skips the between-requests pause (as the `/robots.txt`
+// check does) and does not extend it for the next request, while still honouring origin-requested penalties,
+// robots.txt, the circuit breaker and any declared Crawl-delay.
 func (c *Crawler) runAuxiliaryFetchProbe(ctx context.Context, targetURL, accept string, maxBytes int, opts Options, metadataProbe bool, redirectsTo string) (Result, []byte, bool) {
 	parsed, err := url.Parse(targetURL)
 	if err != nil {
@@ -345,11 +340,31 @@ func headerFoldValue(hdrs map[string]string, name string) string {
 	return ""
 }
 
+func companionMaxBytes(optMax int) int {
+	const maxCompanionBytes = 2 << 20
+	if optMax > 0 && optMax < maxCompanionBytes {
+		return optMax
+	}
+	return maxCompanionBytes
+}
+
+func sameHostHTTPS(candURL, pageURL string) bool {
+	cu, err1 := url.Parse(strings.TrimSpace(candURL))
+	pu, err2 := url.Parse(strings.TrimSpace(pageURL))
+	if err1 != nil || err2 != nil || cu.Scheme != "https" || cu.User != nil || cu.Host == "" || pu.Host == "" {
+		return false
+	}
+	return cu.Port() == pu.Port() && strings.EqualFold(politeness.CanonicalHost(cu.Hostname()), politeness.CanonicalHost(pu.Hostname()))
+}
+
 func (c *Crawler) tryFetchCompanionMarkdown(ctx context.Context, mdURL string, opts Options) (companionMarkdownFetch, bool) {
 	if mdURL == "" {
 		return companionMarkdownFetch{}, false
 	}
-	res, raw, ok := c.runAuxiliaryFetch(ctx, mdURL, "text/markdown", opts.MaxBytes, opts)
+	// Companion `.md` enrichment runs on behalf of the page that was just fetched; like `/llms.txt`,
+	// treat it as a metadata probe so it honours SSRF, robots.txt, Crawl-delay, 429/Retry-After,
+	// and circuit-breaker penalties without adding an artificial ~2s self-pause after its own HTML fetch.
+	res, raw, ok := c.runAuxiliaryFetchProbe(ctx, mdURL, "text/markdown", companionMaxBytes(opts.MaxBytes), opts, true, SameHost)
 	if !ok || res.Status != 200 {
 		return companionMarkdownFetch{}, false
 	}
@@ -439,43 +454,59 @@ func (c *Crawler) enrichResult(ctx context.Context, r Request, opts Options, raw
 			targetForLlms = r.URL
 		}
 		disc := c.discoverHostLlms(ctx, targetForLlms, opts)
-		if disc != nil {
-			preferMd := !isOriginMarkdown && (r.PreferLlmsMarkdown == nil || *r.PreferLlmsMarkdown)
-			candidate := disc.CompanionMdURL
-			if candidate == "" && preferMd && disc.Found {
-				candidate = extract.CandidateCompanionMarkdownURL(targetForLlms)
+		preferMd := !isOriginMarkdown && (r.PreferLlmsMarkdown == nil || *r.PreferLlmsMarkdown)
+		htmlAlt := ""
+		if preferMd && len(rawBody) > 0 && !extract.IsPDFBytes(rawBody) {
+			headPrefix := rawBody[:min(len(rawBody), 64<<10)]
+			if alt := extract.ExtractHTMLMarkdownAlternateURL(string(headPrefix), targetForLlms); sameHostHTTPS(alt, targetForLlms) {
+				htmlAlt = alt
 			}
-			if preferMd && candidate != "" {
-				if comp, ok := c.tryFetchCompanionMarkdown(ctx, candidate, opts); ok {
-					disc.CompanionMdURL = candidate
-					disc.CompanionContentType = comp.contentType
-					disc.CompanionETag = comp.etag
-					disc.CompanionLastModified = comp.lastModified
-					disc.CompanionCacheControl = comp.cacheControl
-					disc.CompanionCacheStatus = comp.cacheStatus
-					disc.CompanionAge = comp.age
-					disc.CompanionSHA256 = comp.sha256
-					originLastMod := res.LastModified
-					if originLastMod == "" {
-						originLastMod = headerFoldValue(res.ResponseHeaders, "last-modified")
+		}
+		candidate := ""
+		if disc != nil {
+			candidate = disc.CompanionMdURL
+		}
+		if candidate == "" && htmlAlt != "" {
+			candidate = htmlAlt
+		}
+		if candidate == "" && preferMd && disc != nil && disc.Found {
+			candidate = extract.CandidateCompanionMarkdownURL(targetForLlms)
+		}
+		if preferMd && candidate != "" {
+			if comp, ok := c.tryFetchCompanionMarkdown(ctx, candidate, opts); ok {
+				if disc == nil {
+					disc = &extract.LlmsDiscovery{Found: false}
+				}
+				disc.CompanionMdURL = candidate
+				disc.CompanionContentType = comp.contentType
+				disc.CompanionETag = comp.etag
+				disc.CompanionLastModified = comp.lastModified
+				disc.CompanionCacheControl = comp.cacheControl
+				disc.CompanionCacheStatus = comp.cacheStatus
+				disc.CompanionAge = comp.age
+				disc.CompanionSHA256 = comp.sha256
+				originLastMod := res.LastModified
+				if originLastMod == "" {
+					originLastMod = headerFoldValue(res.ResponseHeaders, "last-modified")
+				}
+				originT, okOrigin := ParseHTTPOrRFC3339Time(originLastMod)
+				compT, okComp := ParseHTTPOrRFC3339Time(comp.lastModified)
+				if okOrigin && okComp && originT.After(compT) {
+					disc.CompanionStale = true
+				} else {
+					disc.UsedCompanionMd = true
+					mdBody := comp.body
+					if r.Query != "" {
+						mdBody = extract.RerankPassages(mdBody, r.Query, 24_000)
 					}
-					originT, okOrigin := ParseHTTPOrRFC3339Time(originLastMod)
-					compT, okComp := ParseHTTPOrRFC3339Time(comp.lastModified)
-					if okOrigin && okComp && originT.After(compT) {
-						disc.CompanionStale = true
-					} else {
-						disc.UsedCompanionMd = true
-						mdBody := comp.body
-						if r.Query != "" {
-							mdBody = extract.RerankPassages(mdBody, r.Query, 24_000)
-						}
-						if r.RedactPII {
-							mdBody = extract.RedactPII(mdBody)
-						}
-						res.Markdown = mdBody
+					if r.RedactPII {
+						mdBody = extract.RedactPII(mdBody)
 					}
+					res.Markdown = mdBody
 				}
 			}
+		}
+		if disc != nil {
 			res.Llms = disc
 		}
 	}

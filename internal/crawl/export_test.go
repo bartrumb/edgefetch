@@ -35,3 +35,8 @@ func ExecuteCallWithSink(ctx context.Context, c *Crawler, call FetchCall, log *s
 func NewHandler(c *Crawler, allow func(*url.URL) error) http.Handler {
 	return NewAuthenticatedHandler(c, allow, "")
 }
+
+// runAuxiliaryFetch is a test helper wrapping runAuxiliaryFetchProbe with metadataProbe=false.
+func (c *Crawler) runAuxiliaryFetch(ctx context.Context, targetURL, accept string, maxBytes int, opts Options) (Result, []byte, bool) {
+	return c.runAuxiliaryFetchProbe(ctx, targetURL, accept, maxBytes, opts, false, SameHost)
+}

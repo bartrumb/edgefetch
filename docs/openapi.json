@@ -5014,6 +5014,10 @@
                 "value": {
                   "type": "string"
                 },
+                "text": {
+                  "type": "string",
+                  "description": "Visible text/label of a link, button, or interactive control to click or hover when selector and ref are omitted (also accepted as an alias for value on fill/type)."
+                },
                 "key": {
                   "type": "string"
                 },
@@ -8448,6 +8452,10 @@
                 },
                 "value": {
                   "type": "string"
+                },
+                "text": {
+                  "type": "string",
+                  "description": "Visible text/label of a link, button, or interactive control to click or hover when selector and ref are omitted (also accepted as an alias for value on fill/type)."
                 },
                 "key": {
                   "type": "string"

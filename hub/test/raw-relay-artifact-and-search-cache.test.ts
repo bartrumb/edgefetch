@@ -13,7 +13,7 @@ import { NodeFsR2Bucket, NodeSqliteD1Database } from './stubs/cf-storage-mocks.t
 import { createTestHubEngine } from './support/stores.ts';
 
 async function withBucket(fn: (bucket: R2Bucket) => Promise<void>): Promise<void> {
-  const dir = mkdtempSync(join(tmpdir(), 'ef-v2912-'));
+  const dir = mkdtempSync(join(tmpdir(), 'ef-raw-relay-'));
   try {
     await fn(new NodeFsR2Bucket(dir) as unknown as R2Bucket);
   } finally {
@@ -253,7 +253,7 @@ test('executeSearchCall caches OAuth member RRF queries (including 0-hit Brave) 
   }
 });
 
-test('v2.9.14 fused search cache skips live edge-map node and OpenRouter rerank calls on warm repeat', async () => {
+test('fused search cache skips live edge-map node and OpenRouter rerank calls on warm repeat', async () => {
   resetSearchProviderPacingForTests();
   const db = new NodeSqliteD1Database(':memory:');
   let providerCalls = 0;
@@ -309,15 +309,17 @@ test('v2.9.14 fused search cache skips live edge-map node and OpenRouter rerank 
   };
 
   try {
+    const searchDb = new NodeSqliteD1Database(':memory:');
     const env = {
       META: db as unknown as D1Database,
+      SEARCH: searchDb as unknown as D1Database,
       SERPER_API_KEY: 'test-serper-key',
       BRAVE_API_KEY: 'test-brave-key',
       OPENROUTER_API_KEY: 'test-openrouter-key',
       SEARCH_RERANK_MODEL: 'cohere/rerank-5-fast',
     };
     const r1 = await executeSearchCall({
-      payload: { query: 'search site:edgefetch.dev', maxResults: 5 },
+      payload: { query: 'search site:edgefetch.dev', limit: 5 },
       env,
       askNode,
       userId: 'gh_alice',
@@ -330,7 +332,7 @@ test('v2.9.14 fused search cache skips live edge-map node and OpenRouter rerank 
     assert.equal(providerCalls, 2);
 
     const r2 = await executeSearchCall({
-      payload: { query: 'search site:edgefetch.dev', maxResults: 5 },
+      payload: { query: 'search site:edgefetch.dev', limit: 5 },
       env,
       askNode,
       userId: 'gh_alice',
@@ -353,7 +355,7 @@ test('v2.9.14 fused search cache skips live edge-map node and OpenRouter rerank 
   }
 });
 
-test('v2.9.14 readArtifactPage honors format=raw on md: artifacts and sets syntheticFences on fence-repaired pages', async () => {
+test('readArtifactPage honors format=raw on md: artifacts and sets syntheticFences on fence-repaired pages', async () => {
   await withBucket(async (bucket) => {
     const md = '```ts\n' + 'const x = 1;\n'.repeat(30) + '```\n';
     const mdId = await storeMarkdown({ bucket, userId: 'owner', privateOnly: false, markdown: md });

@@ -90,8 +90,10 @@ type Search struct {
 	Scores  []float64    `json:"scores,omitempty"`
 	Results []Result     `json:"results,omitempty"`
 	// TextVia is what read the pages for include_raw_content.
-	TextVia       string `json:"textVia,omitempty"`
-	FusedCacheKey string `json:"fusedCacheKey,omitempty"`
+	TextVia         string              `json:"textVia,omitempty"`
+	FusedCacheKey   string              `json:"fusedCacheKey,omitempty"`
+	FusedCacheAsked bool                `json:"fusedCacheAsked,omitempty"`
+	PendingFused    *FusedCacheSnapshot `json:"pendingFused,omitempty"`
 
 	health *Health
 }
@@ -342,18 +344,19 @@ func StartSearch(h *Health, in SearchInput) (*Search, SearchAction) {
 		health:  h,
 	}
 	var act SearchAction
-	if s.isCaching() && len(in.Collections) == 0 && !want.CollectionsChosen {
-		s.FusedCacheKey = buildFusedCacheKey(plan, want, strings.TrimSpace(in.UserID))
-		s.start(&act, &openCall{Kind: toFusedCache, Provider: "__fused__"}, SearchCall{
-			Cache: &CacheCall{Provider: "__fused__", Key: s.FusedCacheKey, MaxAgeMs: plan.CacheMaxAgeMs},
-		})
-		return s, act
-	}
 	for i, c := range in.Collections {
 		s.Collections = append(s.Collections, List{Provider: "collection:" + c.Name})
 		s.start(&act, &openCall{Kind: toCollection, Slot: i}, SearchCall{Collection: &CollectionCall{
 			Key: c.Key, Query: cmp.Or(plan.EdgeMap.FilterTerms, plan.Query), Limit: plan.MaxResults * 3,
 		}})
+	}
+	if s.isCaching() && !want.CollectionsChosen {
+		s.FusedCacheKey = buildFusedCacheKey(plan, want, strings.TrimSpace(in.UserID))
+		s.FusedCacheAsked = true
+		s.start(&act, &openCall{Kind: toFusedCache, Provider: "__fused__"}, SearchCall{
+			Cache: &CacheCall{Provider: "__fused__", Key: s.FusedCacheKey, MaxAgeMs: plan.CacheMaxAgeMs},
+		})
+		return s, act
 	}
 	s.startSiteMaps(&act)
 	s.goOn(in.NowMs, &act)
@@ -496,6 +499,24 @@ func (s *Search) isWaitingFor(kind callKind) bool {
 
 // goOn moves the search forward until it has to wait.
 func (s *Search) goOn(now int64, act *SearchAction) {
+	if s.isWaitingFor(toFusedCache) {
+		return
+	}
+	if s.PendingFused != nil {
+		if s.isWaitingFor(toCollection) {
+			return
+		}
+		snap := s.PendingFused
+		s.PendingFused = nil
+		if !hasCollectionHits(s.Collections) {
+			s.FusedCacheAsked = false
+			s.applyFusedSnapshot(snap, act)
+		}
+	}
+	if s.FusedCacheAsked {
+		s.FusedCacheAsked = false
+		s.startSiteMaps(act)
+	}
 	if s.Phase == asksSources {
 		s.sendQueued(now, act)
 		s.askProviders(now, act)
@@ -566,12 +587,17 @@ func (s *Search) askProviders(now int64, act *SearchAction) {
 	}
 }
 
-func (s *Search) fusedCacheReplied(ev SearchEvent, act *SearchAction) {
-	if !ev.CacheHit || ev.StoredFused == nil {
-		s.startSiteMaps(act)
-		return
+func hasCollectionHits(cols []List) bool {
+	return slices.ContainsFunc(cols, func(l List) bool { return len(l.Items) > 0 })
+}
+
+func (s *Search) fusedCacheReplied(ev SearchEvent, _ *SearchAction) {
+	if ev.CacheHit && ev.StoredFused != nil {
+		s.PendingFused = ev.StoredFused
 	}
-	snap := ev.StoredFused
+}
+
+func (s *Search) applyFusedSnapshot(snap *FusedCacheSnapshot, act *SearchAction) {
 	s.Results = slices.Clone(snap.Results)
 	var viaParts []string
 	for _, m := range snap.Maps {
@@ -612,7 +638,7 @@ func (s *Search) fusedCacheReplied(ev SearchEvent, act *SearchAction) {
 }
 
 func (s *Search) maybeStoreFused(act *SearchAction) {
-	if s.FusedCacheKey == "" || !s.isCaching() || len(s.errors()) > 0 || (s.Rerank != nil && s.Rerank.Fallback != "") {
+	if s.FusedCacheKey == "" || !s.isCaching() || s.Want.CollectionsChosen || hasCollectionHits(s.Collections) || len(s.errors()) > 0 || (s.Rerank != nil && s.Rerank.Fallback != "") {
 		return
 	}
 	ttl := s.Plan.CacheTTLMs

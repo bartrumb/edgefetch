@@ -280,6 +280,10 @@ func (st *actionStep) namesNoElement() bool {
 	return strings.TrimSpace(st.act.Selector) == "" && st.act.Ref <= 0
 }
 
+func (st *actionStep) namesNoPointerTarget() bool {
+	return st.namesNoElement() && strings.TrimSpace(st.act.Text) == ""
+}
+
 // jsString quotes s as a JavaScript string literal.
 func jsString(s string) string {
 	b, _ := json.Marshal(s)
@@ -339,8 +343,8 @@ func (s *retainedSession) noteStepTarget(target string) {
 }
 
 func (st *actionStep) click(ctx context.Context) error {
-	if st.namesNoElement() {
-		return errors.New("click action requires selector or ref")
+	if st.namesNoPointerTarget() {
+		return errors.New("click action requires selector, ref, or text")
 	}
 	tracker := newActionNavTracker(st.sess)
 	checked := 0
@@ -355,7 +359,7 @@ func (st *actionStep) click(ctx context.Context) error {
 
 // dispatchClick clicks with a real mouse event, or from JavaScript for `all` and where the DOM domain does not answer.
 func (st *actionStep) dispatchClick(ctx context.Context) error {
-	if st.act.All && st.act.Ref <= 0 {
+	if st.act.All && st.act.Ref <= 0 && strings.TrimSpace(st.act.Selector) != "" {
 		return st.clickFromJS(ctx, `(() => {
 			const els = document.querySelectorAll(%s);
 			if (!els || els.length === 0) return "selector_not_found";
@@ -402,8 +406,8 @@ func (st *actionStep) clickFromJS(ctx context.Context, script string) error {
 }
 
 func (st *actionStep) hover(ctx context.Context) error {
-	if st.namesNoElement() {
-		return errors.New("hover action requires selector or ref")
+	if st.namesNoPointerTarget() {
+		return errors.New("hover action requires selector, ref, or text")
 	}
 	tgt, err := resolveActionTarget(ctx, st.cdp, st.sess, st.act)
 	if err == nil && tgt.legacy {

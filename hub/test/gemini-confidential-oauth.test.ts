@@ -14,7 +14,7 @@ import {
 import type { SqlStorageLike } from '../src/oauth/types.ts';
 import { ACTIVITY_SQLITE_SCHEMA, createSqliteActivityStore } from '../src/activity-log.ts';
 
-test('v2.9.13 Gemini Web confidential OAuth lifecycle, 60s overlap, 30s idempotent grace, DO env fallback, and invalid_token challenge', async () => {
+test('Gemini Web confidential OAuth lifecycle, 60s overlap, 30s idempotent grace, DO env fallback, and invalid_token challenge', async () => {
   const OWNER = 'test-owner-secret-0123456789abcdef';
   const SESSION_SECRET = 'test-session-secret-0123456789abcdef';
   const origin = 'https://hub.example.com';

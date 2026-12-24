@@ -28,9 +28,12 @@ export function jobsTool(c: RouteContext): NonNullable<McpServerDeps['executeJob
   const { askNode } = c;
 
   return async ({ args, principal, userId }) => {
-    return inPlaces(takePlaces(SCRAPE_LIMIT, userId), SCRAPE_LIMIT.message, () =>
+    const t0 = Date.now();
+    const out = await inPlaces(takePlaces(SCRAPE_LIMIT, userId), SCRAPE_LIMIT.message, () =>
       askNode({ path: '/v1/jobs', payload: args, userId, source: `mcp-jobs:${principal}` }),
     );
+    const via = 'via' in out && typeof out.via === 'string' ? { via: out.via } : {};
+    return { status: out.status, body: { ...via, durationMs: Math.max(0, Date.now() - t0), ...out.body } };
   };
 }
 
@@ -42,7 +45,9 @@ export function companyTool(c: RouteContext): NonNullable<McpServerDeps['execute
 
 export function salariesTool(c: RouteContext): NonNullable<McpServerDeps['executeSalaries']> {
   return async ({ args, principal, userId }) => {
-    return makeVerticalExecutors(c, `mcp:${principal}`, userId).salaries(args);
+    const t0 = Date.now();
+    const out = await makeVerticalExecutors(c, `mcp:${principal}`, userId).salaries(args);
+    return { status: out.status, body: { via: 'hub', durationMs: Math.max(0, Date.now() - t0), ...out.body } };
   };
 }
 

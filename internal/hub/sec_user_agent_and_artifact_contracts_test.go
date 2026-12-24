@@ -18,7 +18,7 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/jobs"
 )
 
-func TestV2911HubContractsAndRegressions(t *testing.T) {
+func TestSECUserAgentAndArtifactContracts(t *testing.T) {
 	// 1. SEC EDGAR User-Agent must not contain parenthesized (+https://...) URL while preserving contact.
 	var gotSECUa, gotOtherUA string
 	h := NewRouteHandler(RouteDeps{

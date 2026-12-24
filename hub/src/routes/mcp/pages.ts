@@ -31,8 +31,9 @@ export function scrapeTool(c: RouteContext): NonNullable<McpServerDeps['executeS
 
 /** Has a node do the work of `/v1/<name>` for a tool of the same name. */
 async function asked(c: RouteContext, name: string, payload: object, userId: string, principal: string, more: Partial<NodeCall> = {}) {
+  const t0 = Date.now();
   const out = await c.askNode({ path: `/v1/${name}`, payload, userId, source: `mcp-${name}:${principal}`, ...more } as NodeCall);
-  return { status: out.status, body: { via: out.via, ...out.body } };
+  return { status: out.status, body: { via: out.via, durationMs: Math.max(0, Date.now() - t0), ...out.body } };
 }
 
 export function extractTool(c: RouteContext): NonNullable<McpServerDeps['executeExtract']> {

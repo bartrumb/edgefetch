@@ -14,8 +14,7 @@ internal/extract/adapters/<category>/<id>/
   README.md         generated
 ```
 
-`npm run adapter:compile` checks all of them and writes `internal/extract/manifests/compiled.json`. The Go binary embeds
-that file, and so does the WebAssembly module that the Cloudflare hub runs, so both give the same result.
+`npm run adapter:compile` checks all of them and writes `internal/extract/manifests/compiled.json` and `compiled.json.gz`. The Go binary embeds `compiled.json.gz`, and so does the WebAssembly module that the Cloudflare hub runs, so both give the same result.
 
 It needs Go as well as Node.js: `hub/scripts/compile-adapters.mjs` only reads the YAML, and `internal/adaptercompile` checks
 every rule and writes the files, the JSON Schema included.
@@ -90,7 +89,7 @@ candidates, the route that won, the URL that will be fetched and the HTML routes
 
 ## Generated files
 
-`bash scripts/generate.sh --list` names the generated files: both `compiled.json` files, `adapter.schema.json`
+`bash scripts/generate.sh --list` names the generated files: `compiled.json` (and `compiled.json.gz`), `providers/compiled.json`, `adapter.schema.json`
 and every adapter `README.md`. Pull requests must not change them, and the *Generated Files Guard*
 check fails if they do. This keeps adapter pull requests from conflicting with each other. CI generates them before it runs
 the tests.

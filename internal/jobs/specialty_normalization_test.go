@@ -2,7 +2,7 @@ package jobs
 
 import "testing"
 
-func TestV2911EngineerSpecialtyNormalizationAndCounts(t *testing.T) {
+func TestEngineerSpecialtyNormalizationAndCounts(t *testing.T) {
 	cases := []struct {
 		title      string
 		wantFamily string

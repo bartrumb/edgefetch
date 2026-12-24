@@ -4,7 +4,7 @@ import (
 	"testing"
 )
 
-func TestV2911PrivateTenantCacheAndDocTwinDedup(t *testing.T) {
+func TestPrivateTenantCacheAndDocTwinDedup(t *testing.T) {
 	// 1. OAuth member (Private=true, UserID="gh_alice", no explicit visibility:"private") caches under private:gh_alice:...
 	// while another user gh_bob and explicit visibility:"private" stay completely isolated.
 	cacheStore := map[string][]Item{}
@@ -75,7 +75,7 @@ func TestV2911PrivateTenantCacheAndDocTwinDedup(t *testing.T) {
 	}
 }
 
-func TestV2912OAuthRRFZeroHitProviderCachesCleanly(t *testing.T) {
+func TestOAuthRRFZeroHitProviderCachesCleanly(t *testing.T) {
 	type cachedEntry struct {
 		items []Item
 		ttlMs int64

@@ -2,8 +2,10 @@ package websearch
 
 import (
 	"encoding/json"
+	"fmt"
 	"math"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/bartrumb/edgefetch/v2/internal/extract"
@@ -125,42 +127,78 @@ type Plan struct {
 	Unhonored []string `json:"unhonored,omitempty"`
 }
 
+// flexFloat accepts both JSON numbers (5) and trimmed numeric strings ("5") so MCP clients
+// that serialize untyped or aliased numeric parameters as strings still parse cleanly.
+type flexFloat float64
+
+func (f *flexFloat) UnmarshalJSON(b []byte) error {
+	var n float64
+	if err := json.Unmarshal(b, &n); err == nil {
+		*f = flexFloat(n)
+		return nil
+	}
+	var s string
+	if err := json.Unmarshal(b, &s); err == nil {
+		s = strings.TrimSpace(s)
+		if s == "" {
+			return fmt.Errorf("expected number, got empty string")
+		}
+		v, err := strconv.ParseFloat(s, 64)
+		if err != nil || math.IsNaN(v) || math.IsInf(v, 0) {
+			return fmt.Errorf("expected number, got %q", s)
+		}
+		*f = flexFloat(v)
+		return nil
+	}
+	return fmt.Errorf("expected number")
+}
+
+func firstFlexFloat(vs ...*flexFloat) *float64 {
+	for _, v := range vs {
+		if v != nil {
+			f := float64(*v)
+			return &f
+		}
+	}
+	return nil
+}
+
 // searchPayload is the subset of the request body that shapes a search. Hub-only options (collections, raw content,
 // visibility) are read by the hub.
 type searchPayload struct {
-	Query                  *string  `json:"query"`
-	Q                      *string  `json:"q"`
-	MaxResults             *float64 `json:"maxResults"`
-	MaxResultsSnake        *float64 `json:"max_results"`
-	Limit                  *float64 `json:"limit"`
-	IncludeDomains         any      `json:"includeDomains"`
-	IncludeDomainsSnake    any      `json:"include_domains"`
-	ExcludeDomains         any      `json:"excludeDomains"`
-	ExcludeDomainsSnake    any      `json:"exclude_domains"`
-	TimeRange              any      `json:"timeRange"`
-	TimeRangeSnake         any      `json:"time_range"`
-	Mode                   any      `json:"mode"`
-	Federate               *bool    `json:"federate"`
-	Providers              any      `json:"providers"`
-	Sources                any      `json:"sources"`
-	Wikipedia              *bool    `json:"wikipedia"`
-	Lang                   any      `json:"lang"`
-	NoCache                *bool    `json:"noCache"`
-	MaxAgeMs               *float64 `json:"maxAgeMs"`
-	MaxAgeMsSnake          *float64 `json:"max_age_ms"`
-	IncludeAnswer          any      `json:"includeAnswer"`
-	IncludeAnswerSnake     any      `json:"include_answer"`
-	IncludeRawContent      any      `json:"includeRawContent"`
-	IncludeRawContentSnake any      `json:"include_raw_content"`
-	Country                any      `json:"country"`
-	Language               any      `json:"language"`
-	Category               any      `json:"category"`
-	Diversity              *bool    `json:"diversity"`
-	BudgetUSD              *float64 `json:"budgetUsd"`
-	Topic                  any      `json:"topic"`
-	Detail                 any      `json:"detail"`
-	CacheTTL               *float64 `json:"cacheTtl"`
-	TimeoutMs              *float64 `json:"timeoutMs"`
+	Query                  *string    `json:"query"`
+	Q                      *string    `json:"q"`
+	MaxResults             *flexFloat `json:"maxResults"`
+	MaxResultsSnake        *flexFloat `json:"max_results"`
+	Limit                  *flexFloat `json:"limit"`
+	IncludeDomains         any        `json:"includeDomains"`
+	IncludeDomainsSnake    any        `json:"include_domains"`
+	ExcludeDomains         any        `json:"excludeDomains"`
+	ExcludeDomainsSnake    any        `json:"exclude_domains"`
+	TimeRange              any        `json:"timeRange"`
+	TimeRangeSnake         any        `json:"time_range"`
+	Mode                   any        `json:"mode"`
+	Federate               *bool      `json:"federate"`
+	Providers              any        `json:"providers"`
+	Sources                any        `json:"sources"`
+	Wikipedia              *bool      `json:"wikipedia"`
+	Lang                   any        `json:"lang"`
+	NoCache                *bool      `json:"noCache"`
+	MaxAgeMs               *flexFloat `json:"maxAgeMs"`
+	MaxAgeMsSnake          *flexFloat `json:"max_age_ms"`
+	IncludeAnswer          any        `json:"includeAnswer"`
+	IncludeAnswerSnake     any        `json:"include_answer"`
+	IncludeRawContent      any        `json:"includeRawContent"`
+	IncludeRawContentSnake any        `json:"include_raw_content"`
+	Country                any        `json:"country"`
+	Language               any        `json:"language"`
+	Category               any        `json:"category"`
+	Diversity              *bool      `json:"diversity"`
+	BudgetUSD              *flexFloat `json:"budgetUsd"`
+	Topic                  any        `json:"topic"`
+	Detail                 any        `json:"detail"`
+	CacheTTL               *flexFloat `json:"cacheTtl"`
+	TimeoutMs              *flexFloat `json:"timeoutMs"`
 }
 
 // DefaultCacheMaxAgeMs bounds a cached result's age when the request names no max_age_ms.
@@ -185,6 +223,10 @@ func MakePlan(in PlanInput) Plan {
 	var p searchPayload
 	if len(in.Payload) > 0 {
 		if err := json.Unmarshal(in.Payload, &p); err != nil {
+			var probe map[string]json.RawMessage
+			if json.Unmarshal(in.Payload, &probe) == nil && probe != nil {
+				return Plan{Status: 400, Error: "invalid_argument", Message: "invalid search parameter: " + err.Error()}
+			}
 			return Plan{Status: 400, Error: "invalid_payload", Message: "search body must be a JSON object"}
 		}
 	}
@@ -200,12 +242,9 @@ func MakePlan(in PlanInput) Plan {
 		return Plan{Status: 400, Error: "invalid_query", Message: "query must be 1..500 characters"}
 	}
 	out := Plan{OK: true, Query: query, MaxResults: DefaultMaxResults, Inputs: map[string]Input{}}
-	for _, v := range []*float64{p.MaxResultsSnake, p.MaxResults, p.Limit} {
-		if v != nil {
-			if !math.IsNaN(*v) && !math.IsInf(*v, 0) {
-				out.MaxResults = min(MaxMaxResults, max(1, int(math.Floor(*v))))
-			}
-			break
+	if v := firstFlexFloat(p.MaxResultsSnake, p.MaxResults, p.Limit); v != nil {
+		if !math.IsNaN(*v) && !math.IsInf(*v, 0) {
+			out.MaxResults = min(MaxMaxResults, max(1, int(math.Floor(*v))))
 		}
 	}
 	out.IncludeDomains = normalizeDomainList(firstNonNil(p.IncludeDomainsSnake, p.IncludeDomains))
@@ -400,19 +439,19 @@ func MakePlan(in PlanInput) Plan {
 	out.Diversity = p.Diversity == nil || *p.Diversity
 	detail, _ := p.Detail.(string)
 	out.Detail = NormalizeDetail(detail)
-	if p.TimeoutMs != nil && *p.TimeoutMs > 0 && !math.IsInf(*p.TimeoutMs, 0) {
-		out.TimeoutMs = int(min(60_000, max(1_000, *p.TimeoutMs)))
+	if p.TimeoutMs != nil && *p.TimeoutMs > 0 && !math.IsInf(float64(*p.TimeoutMs), 0) {
+		out.TimeoutMs = int(min(60_000, max(1_000, float64(*p.TimeoutMs))))
 	}
-	if p.BudgetUSD != nil && *p.BudgetUSD >= 0 && !math.IsInf(*p.BudgetUSD, 0) {
-		out.BudgetUSD = *p.BudgetUSD
+	if p.BudgetUSD != nil && *p.BudgetUSD >= 0 && !math.IsInf(float64(*p.BudgetUSD), 0) {
+		out.BudgetUSD = float64(*p.BudgetUSD)
 		if out.BudgetUSD == 0 {
 			out.BudgetUSD = 1e-12 // a zero budget allows only free providers
 		}
 	}
 	applyHealthAndBudgets(&out, in)
 	out.CacheTTLMs = ClassTTLMs(out.Class)
-	if p.CacheTTL != nil && !math.IsNaN(*p.CacheTTL) && !math.IsInf(*p.CacheTTL, 0) {
-		out.CacheTTLMs = min(MaxCacheTTLMs, max(0, int64(*p.CacheTTL*1000)))
+	if p.CacheTTL != nil && !math.IsNaN(float64(*p.CacheTTL)) && !math.IsInf(float64(*p.CacheTTL), 0) {
+		out.CacheTTLMs = min(MaxCacheTTLMs, max(0, int64(float64(*p.CacheTTL)*1000)))
 	}
 	out.CacheKeys = map[string]string{}
 	for _, ph := range append(slices.Clone(out.Phases), out.Fallback) {
@@ -425,7 +464,7 @@ func MakePlan(in PlanInput) Plan {
 	out.CacheMaxAgeMs = DefaultCacheMaxAgeMs
 	if p.NoCache != nil && *p.NoCache {
 		out.CacheMaxAgeMs = 0
-	} else if v := firstFloat(p.MaxAgeMsSnake, p.MaxAgeMs); v != nil && !math.IsNaN(*v) && !math.IsInf(*v, 0) {
+	} else if v := firstFlexFloat(p.MaxAgeMsSnake, p.MaxAgeMs); v != nil && !math.IsNaN(*v) && !math.IsInf(*v, 0) {
 		out.CacheMaxAgeMs = max(0, int64(math.Floor(*v)))
 	}
 
@@ -549,15 +588,6 @@ func ExtractEdgeMap(query string, includeDomains []string) EdgeMapSpec {
 }
 
 func firstNonNil(vals ...any) any {
-	for _, v := range vals {
-		if v != nil {
-			return v
-		}
-	}
-	return nil
-}
-
-func firstFloat(vals ...*float64) *float64 {
 	for _, v := range vals {
 		if v != nil {
 			return v

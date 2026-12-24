@@ -310,6 +310,24 @@ test('v2.9.13 Gemini Web confidential OAuth lifecycle, 60s overlap, 30s idempote
   assert.equal(crossRev.status, 200, 'cross-client revoke returns 200 no-op per RFC 7009');
   assert.equal((await callMcp('/mcp', tok2_1.access_token)).status, 200, 'grant remains alive after rejected/cross-client revokes');
 
+  // 11b. Confidential 30s grace replay succeeds even when the per-grant refresh rate limit is at MaxRotations (6).
+  const grantRow = db.prepare(`SELECT grant_id FROM oauth_tokens WHERE kind = 'refresh' LIMIT 1`).get() as { grant_id: string };
+  db.prepare(`INSERT OR REPLACE INTO oauth_grant_rate_limits (grant_id, count, reset_at) VALUES (?, 6, ?)`).run(
+    grantRow.grant_id,
+    clockMs + 60_000,
+  );
+  const graceAtMax = await callOAuth(
+    '/oauth/token',
+    form({
+      grant_type: 'refresh_token',
+      refresh_token: tok2_0.refresh_token,
+      client_id: reg.client_id,
+      client_secret: reg.client_secret,
+    }),
+  );
+  assert.equal(graceAtMax.status, 200, 'confidential 30s grace replay must not 429 at MaxRotations');
+  assert.deepEqual(await graceAtMax.json(), tok2_1);
+
   const revOverlap = await callOAuth(
     '/oauth/revoke',
     form({
@@ -323,12 +341,12 @@ test('v2.9.13 Gemini Web confidential OAuth lifecycle, 60s overlap, 30s idempote
   assert.equal((await callMcp('/mcp', tok2_0.access_token)).status, 401);
   assert.equal((await callMcp('/mcp', tok2_1.access_token)).status, 401);
 
-  // 12. Public DCR ("none") still succeeds cleanly without minting or storing a client_secret.
+  // 12. Public DCR ("none") still succeeds cleanly without minting or storing a client_secret (even if client_name mentions client_secret_post).
   const pubRegRes = await callOAuth('/oauth/register', {
     method: 'POST',
     headers: { 'cf-connecting-ip': '198.51.100.78' },
     body: JSON.stringify({
-      client_name: 'PublicPKCE',
+      client_name: 'PublicPKCE client_secret_post',
       token_endpoint_auth_method: 'none',
       redirect_uris: ['http://127.0.0.1:4321/cb'],
     }),
@@ -337,6 +355,18 @@ test('v2.9.13 Gemini Web confidential OAuth lifecycle, 60s overlap, 30s idempote
   const pubReg = (await pubRegRes.json()) as { client_id: string; client_secret?: string };
   assert.equal(pubReg.client_secret, undefined);
   assert.equal((await store.getClient(pubReg.client_id))?.clientSecretHash, undefined);
+
+  // 13. Escaped JSON Unicode in token_endpoint_auth_method ("client_secret\u005fpost") still mints and stores a client_secret.
+  const escRegRes = await callOAuth('/oauth/register', {
+    method: 'POST',
+    headers: { 'cf-connecting-ip': '198.51.100.79' },
+    body: '{"client_name":"EscapedConf","token_endpoint_auth_method":"client_secret\\u005fpost","redirect_uris":["http://127.0.0.1:4321/cb"]}',
+  });
+  assert.equal(escRegRes.status, 201);
+  const escReg = (await escRegRes.json()) as { client_id: string; client_secret?: string; token_endpoint_auth_method: string };
+  assert.equal(escReg.token_endpoint_auth_method, 'client_secret_post');
+  assert.ok(escReg.client_secret?.startsWith('efs_'), 'escaped client_secret_post must mint efs_ secret');
+  assert.ok((await store.getClient(escReg.client_id))?.clientSecretHash, 'escaped client_secret_post must persist clientSecretHash');
   } finally {
     Date.now = origDateNow;
   }

@@ -58,11 +58,9 @@ func CheckActiveRefreshWithGrace(row, activeRefreshRow *StoredRefreshRow, confid
 			return nil
 		}
 		rot := CheckRotation(RotationRequest{
-			ClientID:    row.ClientID,
-			NowMs:       nowMs,
-			Token:       &StoredRefresh{ClientID: activeRefreshRow.ClientID, ExpiresAt: activeRefreshRow.ExpiresAt, Used: false},
-			WindowCount: windowCount,
-			WindowEndMs: windowEnd,
+			ClientID: row.ClientID,
+			NowMs:    nowMs,
+			Token:    &StoredRefresh{ClientID: activeRefreshRow.ClientID, ExpiresAt: activeRefreshRow.ExpiresAt, Used: false},
 		})
 		return &ActiveRefreshHint{
 			GrantID:         activeRefreshRow.GrantID,

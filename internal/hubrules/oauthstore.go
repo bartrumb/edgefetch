@@ -40,13 +40,9 @@ type RefreshRateWindow struct {
 	ResetAt int64 `json:"reset_at"`
 }
 
-// CheckActiveRefresh decides whether a stored unused refresh row is active and rate-limited.
-func CheckActiveRefresh(row *StoredRefreshRow, nowMs int64, windowCount int, windowEnd int64) *ActiveRefreshHint {
-	return CheckActiveRefreshWithGrace(row, nil, false, nowMs, windowCount, windowEnd)
-}
-
-// CheckActiveRefreshWithGrace extends CheckActiveRefresh with the 30-second idempotent concurrent-refresh grace
-// window for authenticated confidential clients presenting the immediately preceding refresh token.
+// CheckActiveRefreshWithGrace decides whether a stored refresh row is active and rate-limited,
+// including the 30-second idempotent concurrent-refresh grace window for authenticated confidential
+// clients presenting the immediately preceding refresh token.
 func CheckActiveRefreshWithGrace(row, activeRefreshRow *StoredRefreshRow, confidentialClient bool, nowMs int64, windowCount int, windowEnd int64) *ActiveRefreshHint {
 	if row == nil || row.GrantID == "" {
 		return nil

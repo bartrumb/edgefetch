@@ -351,10 +351,10 @@ func companionMaxBytes(optMax int) int {
 func sameHostHTTPS(candURL, pageURL string) bool {
 	cu, err1 := url.Parse(strings.TrimSpace(candURL))
 	pu, err2 := url.Parse(strings.TrimSpace(pageURL))
-	if err1 != nil || err2 != nil || cu.Scheme != "https" || cu.Host == "" || pu.Host == "" {
+	if err1 != nil || err2 != nil || cu.Scheme != "https" || cu.User != nil || cu.Host == "" || pu.Host == "" {
 		return false
 	}
-	return strings.EqualFold(politeness.CanonicalHost(cu.Hostname()), politeness.CanonicalHost(pu.Hostname()))
+	return cu.Port() == pu.Port() && strings.EqualFold(politeness.CanonicalHost(cu.Hostname()), politeness.CanonicalHost(pu.Hostname()))
 }
 
 func (c *Crawler) tryFetchCompanionMarkdown(ctx context.Context, mdURL string, opts Options) (companionMarkdownFetch, bool) {
@@ -457,7 +457,8 @@ func (c *Crawler) enrichResult(ctx context.Context, r Request, opts Options, raw
 		preferMd := !isOriginMarkdown && (r.PreferLlmsMarkdown == nil || *r.PreferLlmsMarkdown)
 		htmlAlt := ""
 		if preferMd && len(rawBody) > 0 && !extract.IsPDFBytes(rawBody) {
-			if alt := extract.ExtractHTMLMarkdownAlternateURL(string(rawBody), targetForLlms); sameHostHTTPS(alt, targetForLlms) {
+			headPrefix := rawBody[:min(len(rawBody), 64<<10)]
+			if alt := extract.ExtractHTMLMarkdownAlternateURL(string(headPrefix), targetForLlms); sameHostHTTPS(alt, targetForLlms) {
 				htmlAlt = alt
 			}
 		}

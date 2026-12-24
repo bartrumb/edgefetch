@@ -359,7 +359,7 @@ func (st *actionStep) click(ctx context.Context) error {
 
 // dispatchClick clicks with a real mouse event, or from JavaScript for `all` and where the DOM domain does not answer.
 func (st *actionStep) dispatchClick(ctx context.Context) error {
-	if st.act.All && st.act.Ref <= 0 {
+	if st.act.All && st.act.Ref <= 0 && strings.TrimSpace(st.act.Selector) != "" {
 		return st.clickFromJS(ctx, `(() => {
 			const els = document.querySelectorAll(%s);
 			if (!els || els.length === 0) return "selector_not_found";

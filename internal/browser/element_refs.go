@@ -482,7 +482,10 @@ func resolveActionTargetByText(ctx context.Context, cdp *cdpConn, sid, wantText 
 			const cs = window.getComputedStyle ? window.getComputedStyle(el) : null;
 			if (cs && (cs.display === "none" || cs.visibility === "hidden" || cs.pointerEvents === "none")) return false;
 			const rects = el.getClientRects ? el.getClientRects() : [];
-			return rects.length > 0 || el.offsetWidth > 0 || el.offsetHeight > 0;
+			for (const r of rects) {
+				if (r.width > 0 || r.height > 0) return true;
+			}
+			return el.offsetWidth > 0 || el.offsetHeight > 0;
 		};
 		const selector = 'a[href],button,summary,input[type="submit"],input[type="button"],input[type="reset"],[role="button"],[role="link"],[role="tab"],[role="menuitem"],[onclick]';
 		const els = document.querySelectorAll ? document.querySelectorAll(selector) : [];

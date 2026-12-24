@@ -171,4 +171,13 @@ func TestV2915ClickByTextResolvesVisibleInteractiveElement(t *testing.T) {
 	}); err == nil || !strings.Contains(err.Error(), "selector, ref, or text") {
 		t.Fatalf("expected selector, ref, or text error, got %v", err)
 	}
+
+	// 4. Click with All:true and Text (no Selector) resolves by text instead of crashing querySelectorAll("").
+	if _, err := r.Execute(context.Background(), Task{
+		URL:       "https://app.example.com/",
+		WaitForMs: 1,
+		Actions:   []InteractAction{{Type: "click", Text: "Next", All: true}},
+	}); err != nil {
+		t.Fatalf("Execute click by text with All:true: %v", err)
+	}
 }

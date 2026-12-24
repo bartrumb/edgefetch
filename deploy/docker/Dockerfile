@@ -1,7 +1,7 @@
 # Minimal Distroless Dockerfile (~9 MB, `linux/amd64` + `linux/arm64`, zero OS shell).
 # Supports `--mode=server` (default), `--mode=agent` (`ghcr.io/bartrumb/edgefetch-agent:lite`), `--mode=hub`,
 # and one-shot CLI (`docker run --rm ghcr.io/bartrumb/edgefetch-agent:lite scrape https://example.com`).
-FROM --platform=$BUILDPLATFORM golang:1.27-alpine@sha256:70bd7ddea8b6cbe5d6943cde279d6b67feb10cc924fb9100d1d8757c1575b280 AS build
+FROM --platform=$BUILDPLATFORM golang:1.27-alpine@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa AS build
 ARG TARGETARCH
 ARG BUILD_VERSION=2.9.13
 WORKDIR /src

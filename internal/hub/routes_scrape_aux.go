@@ -270,8 +270,11 @@ func (h *RouteHandler) ExecuteInteract(ctx context.Context, payload map[string]a
 	}
 	h.mem.mu.Unlock()
 
-	if ar, ok := scOut["actionResults"]; ok && scOut["actions"] == nil {
-		scOut["actions"] = ar
+	if ar, ok := scOut["actionResults"]; ok {
+		if scOut["actions"] == nil {
+			scOut["actions"] = ar
+		}
+		delete(scOut, "actionResults")
 	}
 	scOut["sessionId"] = sessionID
 	scOut["closed"] = closeReq

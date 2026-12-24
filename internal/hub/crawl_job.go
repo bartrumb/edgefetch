@@ -128,7 +128,8 @@ func (h *RouteHandler) startCrawl(ctx context.Context, payload map[string]any, h
 		return nil, problem, http.StatusBadRequest
 	}
 	hdr = hdr.Clone()
-	rec := AsyncJobRecord{Kind: "crawl", ID: id, OwnerID: ownerID, Status: jobRunning, Total: 1, CollectionID: opts.CollectionID, RootURL: opts.root.String(), Visibility: opts.Visibility}
+	md := opts.MaxDepth
+	rec := AsyncJobRecord{Kind: "crawl", ID: id, OwnerID: ownerID, Status: jobRunning, Total: 1, CollectionID: opts.CollectionID, RootURL: opts.root.String(), Visibility: opts.Visibility, Limit: opts.Limit, MaxDepth: &md}
 	return h.runJob(ctx, rec, wait, func(ctx context.Context, job *liveJob) {
 		h.crawlSite(ctx, job, opts, hdr, ownerID)
 	})
@@ -334,6 +335,8 @@ func asyncJobReply(rec AsyncJobRecord, offset, limit int) map[string]any {
 	record := crawljob.Record{
 		ID: rec.ID, UserID: rec.OwnerID, RootURL: rec.RootURL, Status: rec.Status, CollectionID: rec.CollectionID,
 		Private:   rec.Visibility == "private",
+		Limit:     rec.Limit,
+		MaxDepth:  rec.MaxDepth,
 		Counts:    crawljob.Counts{Discovered: rec.Total, Fetched: rec.Completed, Failed: rec.Failed},
 		CreatedAt: rec.CreatedAtMs, UpdatedAt: rec.UpdatedAtMs,
 	}

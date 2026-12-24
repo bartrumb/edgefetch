@@ -92,13 +92,15 @@ type DiscoveredATSBoard struct {
 
 // NormalizedPay holds standardized compensation bounds, currency, period, and basis.
 type NormalizedPay struct {
-	Min      *float64  `json:"min"`
-	Max      *float64  `json:"max"`
-	Currency string    `json:"currency"`
-	Period   PayPeriod `json:"period"`
-	Interval string    `json:"interval,omitempty"`
-	Basis    PayBasis  `json:"basis"`
-	Raw      string    `json:"raw,omitempty"`
+	Min             *float64  `json:"min"`
+	Max             *float64  `json:"max"`
+	Currency        string    `json:"currency"`
+	Period          PayPeriod `json:"period"`
+	Interval        string    `json:"interval,omitempty"`
+	Basis           PayBasis  `json:"basis"`
+	Raw             string    `json:"raw,omitempty"`
+	CurrencyAssumed bool      `json:"currencyAssumed,omitempty"`
+	currencyAssumed bool
 }
 
 // StructuredJobPosting holds single-posting metadata extracted from JSON-LD or ATS APIs.

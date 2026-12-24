@@ -17,6 +17,7 @@
       <span class="chip" id="viewer-pill">{{viewer}}</span>
       <span class="chip" title="Cloudflare Content Signals in robots.txt">Content Signals: honored (ai-input)</span>
       <span class="muted" id="last-poll">Live (15s)</span>
+      <button type="button" class="chip" id="clock-fmt-btn" title="Switch between 24-hour (military) and 12-hour (AM/PM) time">Time: 24h</button>
       <button type="button" id="refresh-btn">Refresh</button>
       <form method="post" action="/admin/logout" style="margin:0">
         <input type="hidden" name="csrf" value="{{csrf}}">

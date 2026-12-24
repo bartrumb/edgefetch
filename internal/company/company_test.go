@@ -649,3 +649,25 @@ func TestHostMatchesDomain(t *testing.T) {
 		}
 	}
 }
+
+func TestMergeRecordsSECSkippedSource(t *testing.T) {
+	in := MergeInput{
+		Name:               "Acme Widgets",
+		Domain:             "acmewidgets.com",
+		WikidataEntityJSON: wdEntities(acmeEntity()),
+		SECSkippedReason:   "sec_contact_not_configured",
+	}
+	p := Merge(in)
+	if len(p.SkippedSources) != 1 || p.SkippedSources[0] != (SkippedSource{Source: "sec_edgar", Reason: "sec_contact_not_configured"}) {
+		t.Fatalf("expected sec_edgar skipped source, got %+v", p.SkippedSources)
+	}
+	foundWarn := false
+	for _, w := range p.Warnings {
+		if w == "sec_edgar_skipped:sec_contact_not_configured" {
+			foundWarn = true
+		}
+	}
+	if !foundWarn {
+		t.Fatalf("expected sec_edgar_skipped warning, got %v", p.Warnings)
+	}
+}

@@ -44,6 +44,24 @@ el('copy-mcp-btn').addEventListener('click', async () => {
 
 el('refresh-btn').addEventListener('click', loadState);
 
+const syncClockFmtBtn = () => {
+  const b = el('clock-fmt-btn');
+  if (b) b.textContent = use12HourClock ? 'Time: 12h AM/PM' : 'Time: 24h';
+};
+syncClockFmtBtn();
+if (el('clock-fmt-btn')) {
+  el('clock-fmt-btn').addEventListener('click', () => {
+    use12HourClock = !use12HourClock;
+    try { localStorage.setItem(CLOCK_STORE, use12HourClock ? '12h' : '24h'); } catch (e) {}
+    syncClockFmtBtn();
+    if (lastStateData) renderState(lastStateData, true);
+    else {
+      if (lastPollTs) el('last-poll').textContent = 'Updated ' + fmtClockShort(lastPollTs);
+      renderLogs();
+    }
+  });
+}
+
 if (el('tracker-refresh-btn')) {
   el('tracker-refresh-btn').addEventListener('click', async () => {
     const btn = el('tracker-refresh-btn');

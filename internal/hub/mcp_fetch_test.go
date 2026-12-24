@@ -57,7 +57,10 @@ func TestTextLeftOutOfAReplyCanBeRead(t *testing.T) {
 				var text strings.Builder
 				for next := any(0); next != nil; {
 					pg := callMCPTool(t, hubURL, "read_artifact", map[string]any{"artifactId": res["artifactId"], "offset": next})
-					part, _ := pg["content"].(string)
+					if _, hasContent := pg["content"]; hasContent {
+						t.Fatalf("MCP read_artifact must not emit top-level content key: %.300v", pg)
+					}
+					part, _ := pg["text"].(string)
 					if part == "" {
 						t.Fatalf("read_artifact at %v: %.300v", next, pg)
 					}

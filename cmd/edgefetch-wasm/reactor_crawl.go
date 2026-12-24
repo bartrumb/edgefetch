@@ -213,6 +213,7 @@ func crawlStatus(payload json.RawMessage) (any, error) {
 		p.Record.Private = opts.Private
 		p.Record.CollectionID = opts.CollectionID
 		p.Record.Limit = opts.Limit
+		p.Record.MaxDepth = opts.MaxDepth
 	}
 	record, ended := crawljob.Settle(p.Record, p.Stored, p.Now)
 	var offset, limit int

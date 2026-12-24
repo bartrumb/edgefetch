@@ -212,6 +212,17 @@ func TestPlanRawFallback(t *testing.T) {
 	}
 }
 
+func TestSingleHTMLPageIncludesScrapeHint(t *testing.T) {
+	htmlGot := Plan{IncludeBody: true, InlineChars: 100}.Finish(200, []Result{{Status: 200, Outcome: "ok", ContentType: "text/html; charset=utf-8"}}, nil, now)
+	if hint, _ := htmlGot.Fields["hint"].(string); !strings.Contains(hint, "scrape") || !strings.Contains(hint, "extract") {
+		t.Fatalf("expected scrape/extract hint on 200 HTML fetch_url, got %+v", htmlGot.Fields)
+	}
+	jsonGot := Plan{IncludeBody: true, InlineChars: 100}.Finish(200, []Result{{Status: 200, Outcome: "ok", ContentType: "application/json"}}, nil, now)
+	if _, hasHint := jsonGot.Fields["hint"]; hasHint {
+		t.Fatalf("JSON fetch_url must not emit HTML scrape hint, got %+v", jsonGot.Fields)
+	}
+}
+
 func TestAutoKindSVGAndStructuredTextAssets(t *testing.T) {
 	for _, tc := range []struct {
 		u          string

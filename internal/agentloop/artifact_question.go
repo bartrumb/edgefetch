@@ -48,7 +48,7 @@ func StartQuestion(in QuestionInput) (*Question, ResearchAction, *AgentRefusal) 
 		ID: in.AgentID, UserID: in.UserID, ThreadID: in.AgentID, Status: StatusProcessing, Prompt: qa.Question,
 		ArtifactID: qa.ArtifactID, Effort: qa.Effort, MaxSteps: qa.MaxSteps, MaxPages: qa.MaxPages,
 		ZeroDataRetention: in.ZeroDataRetention,
-		URLs:              []string{}, RoutedAdapters: []string{}, Sources: []AgentSourceRef{{URL: "artifact://" + qa.ArtifactID}},
+		URLs:              []string{}, RoutedAdapters: []string{}, CandidateAdapters: []string{}, Sources: []AgentSourceRef{{URL: "artifact://" + qa.ArtifactID}},
 		LLMUsed: true, LLMInfo: in.LLM.Info, Trace: []AgentTraceSpan{},
 		CreatedAt: in.NowMs, UpdatedAt: in.NowMs, ExpiresAt: in.NowMs + agentRunTTLMs,
 	}

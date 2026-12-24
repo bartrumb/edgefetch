@@ -5292,6 +5292,10 @@
             "maxItems": 10,
             "description": "Optional company domains (e.g. [\"cloudflare.com\", \"stripe.com\"]) to probe /careers and /jobs for official job-board discovery."
           },
+          "boardUrl": {
+            "type": "string",
+            "description": "Optional explicit ATS board or careers page https:// URL to read directly (useful when a company operates multiple or regional boards, e.g. \"https://boards.greenhouse.io/cloudflare\")."
+          },
           "remote": {
             "type": "boolean",
             "description": "When true, keep only remote-eligible roles."
@@ -5387,7 +5391,7 @@
               "type": "string"
             },
             "maxItems": 50,
-            "description": "Alias for verify when mode=\"verify\"."
+            "description": "In search mode, explicit job-board or careers page URLs to read directly; when mode=\"verify\", alias for verify."
           },
           "exclude": {
             "type": "array",
@@ -5560,6 +5564,11 @@
             "type": "boolean",
             "default": true,
             "description": "Include Google Maps place details when Google Maps is connected."
+          },
+          "includeMarkdown": {
+            "type": "boolean",
+            "default": false,
+            "description": "Include the rendered markdown summary alongside the structured profile fields (omitted by default on MCP to keep payloads compact)."
           }
         },
         "additionalProperties": false
@@ -5607,6 +5616,11 @@
             "type": "boolean",
             "default": false,
             "description": "Run a fresh jobs search first to collect new observations."
+          },
+          "includeMarkdown": {
+            "type": "boolean",
+            "default": false,
+            "description": "Include the rendered markdown table alongside the structured percentile objects (omitted by default on MCP to keep payloads compact)."
           }
         },
         "required": [
@@ -6044,7 +6058,7 @@
           },
           "llm": {
             "type": "object",
-            "description": "Optional BYO-LLM configuration (e.g. { provider: \"openai\"|\"anthropic\"|\"gemini\"|\"ollama\", model, baseUrl, apiKey }).",
+            "description": "Optional BYO-LLM configuration. Examples: { \"provider\": \"openai\", \"model\": \"gpt-4o-mini\", \"apiKey\": \"sk-...\" }, { \"provider\": \"anthropic\", \"model\": \"claude-3-5-haiku-latest\", \"apiKey\": \"sk-ant-...\" }, or { \"provider\": \"ollama\", \"model\": \"qwen2.5:7b\", \"baseUrl\": \"http://127.0.0.1:11434/v1\" }.",
             "properties": {
               "provider": {
                 "type": "string"
@@ -8087,7 +8101,7 @@
       },
       "McpTool_CrawlInput": {
         "title": "Site Crawl (Run / Poll Status / Cancel) (MCP crawl)",
-        "description": "Crawls multiple pages of a website breadth-first (respecting robots.txt and path filters) and indexes them into a searchable collection. Small crawls (limit <= 5) wait up to 25 seconds to return completed pages directly; larger or background crawls return a crawlId that you can poll or cancel by calling crawl with { crawlId }.",
+        "description": "Crawls multiple pages of a website breadth-first (respecting robots.txt and path filters) and indexes them into a searchable collection (collectionId defaults to crawlId). Small crawls (limit <= 5, unless async:true) wait up to 25 seconds and return completed data inline; larger crawls (including the default limit of 25) return status:\"queued\" and a crawlId to poll or cancel with { crawlId }. Replies echo the crawl's configured limit and maxDepth (with pageLimit for status pagination).",
         "type": "object",
         "properties": {
           "url": {
@@ -8325,7 +8339,7 @@
       },
       "McpTool_InteractInput": {
         "title": "Interact with Page in Sandboxed Headless Browser (MCP interact)",
-        "description": "Opens a page in a sandboxed headless browser and executes interactive steps (observe, click, fill, type, press, select, hover, scroll, wait, navigate, screenshot), returning rendered Markdown, per-action URL/DOM change telemetry, warnings when clicks have no effect, optional screenshots, and a sessionId when keepSession is true.",
+        "description": "Opens a page in a sandboxed headless browser and executes interactive steps (observe, click, fill, type, press, select, hover, scroll, wait, navigate, screenshot), returning rendered Markdown, per-action URL/DOM change telemetry in `actions`, warnings when clicks have no effect, optional screenshots, and a sessionId when keepSession is true.",
         "type": "object",
         "properties": {
           "url": {
@@ -8480,7 +8494,7 @@
       },
       "McpTool_ReadArtifactInput": {
         "title": "Read Paged Crawl Artifact (MCP read_artifact)",
-        "description": "Reads a character slice of a stored response artifact by artifactId (a 64-character hex SHA-256 from fetch_url/fetch_batch/scrape, an `md:<sha256>` markdownArtifactId from scrape, or a `set:<sha256>` large download) using offset and limit paging. Inline text is capped at 40000 characters unless allowLarge:true; when capped the reply carries nextOffset and an artifactId to page with read_artifact.",
+        "description": "Reads a character slice of a stored response artifact by artifactId (a 64-character hex SHA-256 from fetch_url/fetch_batch/scrape, an `md:<sha256>` markdownArtifactId from scrape, or a `set:<sha256>` large download) using offset and limit paging. Returns ok, artifactId, format, offset, limit, totalChars, nextOffset, hasMore, and text. Inline text is capped at 40000 characters unless allowLarge:true; when capped the reply carries nextOffset and an artifactId to page with read_artifact.",
         "type": "object",
         "properties": {
           "artifactId": {
@@ -8616,6 +8630,10 @@
             "maxItems": 10,
             "description": "Optional company domains (e.g. [\"cloudflare.com\", \"stripe.com\"]) to probe /careers and /jobs for official job-board discovery."
           },
+          "boardUrl": {
+            "type": "string",
+            "description": "Optional explicit ATS board or careers page https:// URL to read directly (useful when a company operates multiple or regional boards, e.g. \"https://boards.greenhouse.io/cloudflare\")."
+          },
           "remote": {
             "type": "boolean",
             "description": "When true, keep only remote-eligible roles."
@@ -8711,7 +8729,7 @@
               "type": "string"
             },
             "maxItems": 50,
-            "description": "Alias for verify when mode=\"verify\"."
+            "description": "In search mode, explicit job-board or careers page URLs to read directly; when mode=\"verify\", alias for verify."
           },
           "exclude": {
             "type": "array",
@@ -8802,13 +8820,18 @@
             "type": "boolean",
             "default": true,
             "description": "Include Google Maps place details when Google Maps is connected."
+          },
+          "includeMarkdown": {
+            "type": "boolean",
+            "default": false,
+            "description": "Include the rendered markdown summary alongside the structured profile fields (omitted by default on MCP to keep payloads compact)."
           }
         },
         "additionalProperties": false
       },
       "McpTool_SalariesInput": {
         "title": "Salary Ranges from Employer Postings (MCP salaries)",
-        "description": "Aggregates employer-posted pay ranges for a job title from official ATS job postings EdgeFetch has seen (p10/p25/median/p75/p90, by seniority, location, and company, with sample postings). Runs a fresh jobs search when data is thin or refresh=true. Ranges are posted by employers, not self-reported estimates.",
+        "description": "Aggregates employer-posted pay ranges for a job title from official ATS job postings EdgeFetch has seen (p10/p25/median/p75/p90, by seniority, location, and company, with sample postings). Returns ok:true with midpoint/min/max set to null when matched is 0, and includes top-level `parsed` ({ rawTitle, titleFamily, seniority, senioritySource, refreshedBecause }) showing title normalization and why a live jobs refresh ran. Ranges are posted by employers, not self-reported estimates.",
         "type": "object",
         "properties": {
           "title": {
@@ -8851,6 +8874,11 @@
             "type": "boolean",
             "default": false,
             "description": "Run a fresh jobs search first to collect new observations."
+          },
+          "includeMarkdown": {
+            "type": "boolean",
+            "default": false,
+            "description": "Include the rendered markdown table alongside the structured percentile objects (omitted by default on MCP to keep payloads compact)."
           }
         },
         "required": [
@@ -8979,7 +9007,7 @@
       },
       "McpTool_AgentInput": {
         "title": "Autonomous Research & Structured Data Agent (MCP agent)",
-        "description": "Runs a multi-step LLM-guided web research and semantic JSON-Schema extraction agent using either a configured server LLM or a caller-supplied BYO-LLM (OpenAI, Anthropic, Gemini, OpenRouter, Ollama, or Workers AI), returning synthesized answers or schema-validated JSON. With artifactId it answers the prompt from that one stored artifact instead, with verified quotes and their offsets, so a large file never has to be read here.",
+        "description": "Runs a multi-step LLM-guided web research and semantic JSON-Schema extraction agent using either a configured server LLM or a caller-supplied BYO-LLM (OpenAI, Anthropic, Gemini, OpenRouter, Ollama, or Workers AI), returning synthesized answers in `markdown` (free-text mode) or schema-validated JSON in `data` (schema mode omits `markdown`), along with usedAdapters (adapters/connectors that extracted sources) and candidateAdapters (pre-fetch router candidates). With artifactId it answers the prompt from that one stored artifact instead, with verified quotes and their offsets, so a large file never has to be read here.",
         "type": "object",
         "properties": {
           "prompt": {
@@ -9077,7 +9105,7 @@
           },
           "llm": {
             "type": "object",
-            "description": "Optional BYO-LLM configuration (e.g. { provider: \"openai\"|\"anthropic\"|\"gemini\"|\"ollama\", model, baseUrl, apiKey }).",
+            "description": "Optional BYO-LLM configuration. Examples: { \"provider\": \"openai\", \"model\": \"gpt-4o-mini\", \"apiKey\": \"sk-...\" }, { \"provider\": \"anthropic\", \"model\": \"claude-3-5-haiku-latest\", \"apiKey\": \"sk-ant-...\" }, or { \"provider\": \"ollama\", \"model\": \"qwen2.5:7b\", \"baseUrl\": \"http://127.0.0.1:11434/v1\" }.",
             "properties": {
               "provider": {
                 "type": "string"

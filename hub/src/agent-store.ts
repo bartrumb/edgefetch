@@ -41,6 +41,7 @@ export interface AgentRunRecord {
   llmUsed: boolean;
   llmInfo?: Record<string, unknown>;
   routedAdapters: string[];
+  candidateAdapters?: string[];
   sources: Array<{ url: string; title?: string; via?: string; extractorId?: string }>;
   data?: unknown;
   markdown?: string;

@@ -149,6 +149,9 @@ func SalaryObservationFromJob(rec StructuredJobRecord, seenAtMs int64) (SalaryOb
 	if !isISO4217Shape(cur) {
 		return zero, false
 	}
+	if cur == "USD" && (rec.Pay.currencyAssumed || rec.Pay.CurrencyAssumed) && hasOnlyNonUSLocations(rec.Locations) {
+		return zero, false
+	}
 	period := PayPeriod(strings.ToLower(strings.TrimSpace(string(rec.Pay.Period))))
 	factor := AnnualizationFactor(period)
 	if factor == 0 {
@@ -203,6 +206,40 @@ func SalaryObservationFromJob(rec StructuredJobRecord, seenAtMs int64) (SalaryOb
 		Source:         strings.ToLower(SanitizeJobFieldPlain(rec.Source, 64)),
 		SeenAt:         seenAtMs,
 	}, true
+}
+
+// finalizeAssumedPayForLocations promotes an internal currencyAssumed flag to the JSON-serialized
+// CurrencyAssumed field when an exclusively non-US job posting defaulted to USD, so the guard survives
+// JSON round-trips between nodes, scrape replies, and salary ingestion without changing US pay payloads.
+func finalizeAssumedPayForLocations(pay *NormalizedPay, locations []string) *NormalizedPay {
+	if pay == nil {
+		return nil
+	}
+	if strings.EqualFold(strings.TrimSpace(pay.Currency), "USD") && pay.currencyAssumed && hasOnlyNonUSLocations(locations) {
+		copied := *pay
+		copied.CurrencyAssumed = true
+		return &copied
+	}
+	return pay
+}
+
+func finalizeStructuredJobRecords(recs []StructuredJobRecord) []StructuredJobRecord {
+	for i := range recs {
+		recs[i].Pay = finalizeAssumedPayForLocations(recs[i].Pay, recs[i].Locations)
+	}
+	return recs
+}
+
+func finalizeATSFormattedResult(res *ATSFormattedResult) *ATSFormattedResult {
+	if res == nil {
+		return nil
+	}
+	finalizeStructuredJobRecords(res.Jobs)
+	if res.JobPosting != nil {
+		res.JobPosting.Pay = finalizeAssumedPayForLocations(res.JobPosting.Pay, res.JobPosting.JobLocation)
+		res.JobPosting.BaseSalary = finalizeAssumedPayForLocations(res.JobPosting.BaseSalary, res.JobPosting.JobLocation)
+	}
+	return res
 }
 
 // SalaryObservationsFromJobs maps SalaryObservationFromJob over recs, returning accepted observations
@@ -679,6 +716,10 @@ func NormalizeLocationBucket(loc string) (bucket, country string) {
 		if i == metroIdx {
 			continue
 		}
+		if cleaned[i] == "ca" && metroIdx >= 0 && metro.country == "CA" {
+			explicit = "CA"
+			break
+		}
 		if c := salaryRegionCountry(cleaned[i]); c != "" {
 			explicit = c
 			break
@@ -741,6 +782,31 @@ func formatRemoteLocationRaw(raw string) string {
 		return trimmed
 	}
 	return SanitizeJobFieldPlain("Remote ("+trimmed+")", 200)
+}
+
+// hasOnlyNonUSLocations reports whether a posting lists at least one recognized non-US country and no US location.
+// Used to avoid attributing unlabelled "$" or omitted-currency ranges (e.g. Ashby "Canada - Remote") to USD.
+func hasOnlyNonUSLocations(locations []string) bool {
+	sawUS, sawNonUS := false, false
+	seen := 0
+	for _, l := range locations {
+		for _, part := range salaryLocationListSep.Split(l, -1) {
+			if seen >= 25 {
+				return sawNonUS && !sawUS
+			}
+			if strings.TrimSpace(part) == "" {
+				continue
+			}
+			seen++
+			_, c := NormalizeLocationBucket(part)
+			if c == "US" {
+				sawUS = true
+			} else if c != "" {
+				sawNonUS = true
+			}
+		}
+	}
+	return sawNonUS && !sawUS
 }
 
 func locationBucketForRecord(rec StructuredJobRecord, cur string) (bucket, country, raw string) {
@@ -1352,12 +1418,14 @@ type SalaryReport struct {
 	Query        SalaryQuery       `json:"query"`
 	Matched      int               `json:"matched"`
 	Postings     int               `json:"postings"`
+	DedupedFrom  int               `json:"dedupedFrom,omitempty"`
 	Currency     string            `json:"currency"`
-	Basis        string            `json:"basis"`
+	CurrencyNote string            `json:"currencyNote,omitempty"`
+	Basis        string            `json:"basis,omitempty"`
 	Currencies   map[string]int    `json:"currencies"`
-	Midpoint     SalaryStats       `json:"midpoint"`
-	Min          SalaryStats       `json:"min"`
-	Max          SalaryStats       `json:"max"`
+	Midpoint     *SalaryStats      `json:"midpoint"`
+	Min          *SalaryStats      `json:"min"`
+	Max          *SalaryStats      `json:"max"`
 	BySeniority  []SalaryBreakdown `json:"bySeniority"`
 	ByLocation   []SalaryBreakdown `json:"byLocation"`
 	TopCompanies []SalaryBreakdown `json:"topCompanies"`
@@ -1622,7 +1690,9 @@ func AggregateSalaries(obs []SalaryObservation, q SalaryQuery) SalaryReport {
 	}
 	sort.Strings(others)
 	if len(others) > 0 {
-		notes = append(notes, "excluded postings in other currencies ("+strings.Join(others, ", ")+"); pass currency to view them")
+		msg := "excluded postings in other currencies (" + strings.Join(others, ", ") + "); pass currency to view them"
+		rep.CurrencyNote = msg
+		notes = append(notes, msg)
 	}
 
 	// 5. Basis.
@@ -1645,6 +1715,9 @@ func AggregateSalaries(obs []SalaryObservation, q SalaryQuery) SalaryReport {
 		}
 	}
 	rep.Postings = len(sel)
+	if rep.Postings > 0 {
+		rep.DedupedFrom = rep.Postings
+	}
 
 	// 6. Cluster collapse.
 	clusters := map[string]*salaryCluster{}
@@ -1704,9 +1777,16 @@ func AggregateSalaries(obs []SalaryObservation, q SalaryQuery) SalaryReport {
 			coLabel[ck] = c.rep.Company
 		}
 	}
-	rep.Midpoint = ComputeSalaryStats(mids)
-	rep.Min = ComputeSalaryStats(mins)
-	rep.Max = ComputeSalaryStats(maxs)
+	if rep.Matched > 0 {
+		mid := ComputeSalaryStats(mids)
+		minS := ComputeSalaryStats(mins)
+		maxS := ComputeSalaryStats(maxs)
+		rep.Midpoint = &mid
+		rep.Min = &minS
+		rep.Max = &maxS
+	} else {
+		rep.Basis = ""
+	}
 	rep.BySeniority = buildSalaryBreakdown(bySen, nil, 0)
 	rep.ByLocation = buildSalaryBreakdown(byLoc, nil, salaryTopN)
 	rep.TopCompanies = buildSalaryBreakdown(byCo, coLabel, salaryTopN)
@@ -1816,16 +1896,16 @@ func FormatSalaryReportMarkdown(rep SalaryReport) string {
 		sb.WriteString(" at " + salaryMDText(rep.Query.Company, 120))
 	}
 	sb.WriteString("\n\n")
-	if rep.Matched == 0 {
+	if rep.Matched == 0 || rep.Midpoint == nil || rep.Min == nil || rep.Max == nil {
 		sb.WriteString("No employer-posted pay ranges matched.\n")
 	} else {
 		sb.WriteString(strconv.Itoa(rep.Matched) + " observations (" + strconv.Itoa(rep.Postings) +
 			" postings) from official ATS boards; annualized " + rep.Currency + ", basis " + rep.Basis + ".\n\n")
 		sb.WriteString("| " + rep.Currency + " / year | P10 | P25 | Median | P75 | P90 | Mean |\n")
 		sb.WriteString("| --- | ---: | ---: | ---: | ---: | ---: | ---: |\n")
-		sb.WriteString(salaryStatsRow("Midpoint", rep.Midpoint))
-		sb.WriteString(salaryStatsRow("Range min", rep.Min))
-		sb.WriteString(salaryStatsRow("Range max", rep.Max))
+		sb.WriteString(salaryStatsRow("Midpoint", *rep.Midpoint))
+		sb.WriteString(salaryStatsRow("Range min", *rep.Min))
+		sb.WriteString(salaryStatsRow("Range max", *rep.Max))
 		writeGroup := func(heading string, rows []SalaryBreakdown) {
 			if len(rows) == 0 {
 				return

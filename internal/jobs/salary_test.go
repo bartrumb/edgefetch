@@ -5,6 +5,7 @@ import (
 	"math"
 	"strings"
 	"testing"
+	"time"
 )
 
 func fp(v float64) *float64 { return &v }
@@ -379,8 +380,21 @@ func TestAggregateSalariesFiltersAndBasis(t *testing.T) {
 		t.Fatalf("company filter: %d", rep5.Matched)
 	}
 	empty := AggregateSalaries(nil, SalaryQuery{TitleFamily: "astronaut"})
-	if empty.Matched != 0 || empty.Sample == nil || empty.BySeniority == nil || !strings.Contains(empty.Markdown, "No employer-posted") {
-		t.Fatalf("empty report: %+v", empty)
+	if empty.Matched != 0 || empty.Midpoint != nil || empty.Min != nil || empty.Max != nil || empty.Basis != "" || empty.Sample == nil || empty.BySeniority == nil || !strings.Contains(empty.Markdown, "No employer-posted") {
+		t.Fatalf("empty report must have nil stats and empty basis: %+v", empty)
+	}
+	rawEmpty, err := json.Marshal(empty)
+	if err != nil {
+		t.Fatalf("marshal empty salary report: %v", err)
+	}
+	sEmpty := string(rawEmpty)
+	for _, want := range []string{`"midpoint":null`, `"min":null`, `"max":null`} {
+		if !strings.Contains(sEmpty, want) {
+			t.Fatalf("expected %s in empty salary JSON, got %s", want, sEmpty)
+		}
+	}
+	if strings.Contains(sEmpty, `"basis":`) {
+		t.Fatalf("empty salary JSON must omit basis, got %s", sEmpty)
 	}
 }
 
@@ -468,5 +482,109 @@ func TestSalaryRemoteLocationLabelPreservesRemoteContext(t *testing.T) {
 	rep := AggregateSalaries([]SalaryObservation{legacy}, SalaryQuery{TitleFamily: "forward deployed engineer", LocationBucket: "remote", NowMs: nowMs})
 	if rep.Matched != 1 || rep.Sample[0].Location != "Remote (San Francisco)" {
 		t.Fatalf("expected legacy remote sample location 'Remote (San Francisco)', got %+v", rep.Sample)
+	}
+}
+
+func TestAggregateSalariesDedupedFromAndCurrencyNote(t *testing.T) {
+	nowMs := parseSalaryTimeMs("2026-12-23")
+	obs := []SalaryObservation{
+		obsFixture("https://x.example/1", "Acme", "software engineer", "senior", "metro:new-york", "US", "USD", 180000, 220000, nowMs),
+		obsFixture("https://x.example/2", "Acme", "software engineer", "senior", "metro:austin", "US", "USD", 180000, 220000, nowMs),
+		obsFixture("https://x.example/3", "Acme", "software engineer", "senior", "metro:london", "GB", "GBP", 110000, 130000, nowMs),
+	}
+	rep := AggregateSalaries(obs, SalaryQuery{TitleFamily: "software engineer", NowMs: nowMs})
+	if rep.Matched != 1 || rep.Postings != 2 || rep.DedupedFrom != 2 {
+		t.Fatalf("expected matched=1 postings=2 dedupedFrom=2, got matched=%d postings=%d dedupedFrom=%d", rep.Matched, rep.Postings, rep.DedupedFrom)
+	}
+	if !strings.Contains(rep.CurrencyNote, "GBP 1") {
+		t.Fatalf("expected currencyNote mentioning GBP 1, got %q", rep.CurrencyNote)
+	}
+}
+
+func TestSalaryRejectsAssumedUSDOnExclusivelyNonUSLocation(t *testing.T) {
+	// 1. Ashby job in Canada with empty currencyCode defaults to assumed USD -> must survive JSON/PageReply round-trip and be rejected.
+	ashbyCanada := `{"jobs":[{"id":"ca1","title":"Senior Software Engineer","jobUrl":"https://jobs.ashbyhq.com/example/ca1","location":"Canada - Remote","isListed":true,` +
+		`"compensation":{"summaryComponents":[{"compensationType":"Salary","interval":"1 YEAR","currencyCode":"","minValue":150000,"maxValue":180000}]}}]}`
+	parsed := FormatATSResponse("https://jobs.ashbyhq.com/example", ashbyCanada, "https://jobs.ashbyhq.com/example", nil, time.Unix(1_790_000_000, 0))
+	if parsed == nil || len(parsed.Jobs) != 1 || parsed.Jobs[0].Pay == nil || !parsed.Jobs[0].Pay.CurrencyAssumed {
+		t.Fatalf("expected 1 parsed Ashby job with CurrencyAssumed=true, got %+v", parsed)
+	}
+	rawBody, err := json.Marshal(map[string]any{"jobs": parsed.Jobs})
+	if err != nil {
+		t.Fatalf("marshal jobs: %v", err)
+	}
+	var bodyMap map[string]any
+	if err := json.Unmarshal(rawBody, &bodyMap); err != nil {
+		t.Fatalf("unmarshal jobs: %v", err)
+	}
+	reply := PageReplyFromBody(200, bodyMap)
+	if len(reply.Jobs) != 1 || reply.Jobs[0].Pay == nil || !reply.Jobs[0].Pay.CurrencyAssumed {
+		t.Fatalf("expected CurrencyAssumed to survive PageReplyFromBody JSON round-trip, got %+v", reply.Jobs)
+	}
+	if _, ok := SalaryObservationFromJob(reply.Jobs[0], 100); ok {
+		t.Fatalf("expected assumed USD on Canada-only Ashby posting to be rejected after JSON round-trip")
+	}
+
+	// 2. JSON-LD JobPosting in Toronto with omitted currency must also mark CurrencyAssumed and be rejected after JSON round-trip.
+	jsonLDHTML := `<html><head><script type="application/ld+json">{
+		"@context":"https://schema.org","@type":"JobPosting","title":"Senior Software Engineer",
+		"hiringOrganization":{"@type":"Organization","name":"NorthCo"},
+		"jobLocation":{"@type":"Place","address":{"@type":"PostalAddress","addressLocality":"Toronto","addressCountry":"CA"}},
+		"baseSalary":{"@type":"MonetaryAmount","value":{"@type":"QuantitativeValue","minValue":150000,"maxValue":180000,"unitText":"YEAR"}}
+	}</script></head><body></body></html>`
+	jp := ExtractJobPostingJSONLD(jsonLDHTML, "https://northco.example/jobs/1", "")
+	if jp == nil || jp.Pay == nil || !jp.Pay.CurrencyAssumed {
+		t.Fatalf("expected JSON-LD omitted currency in Toronto to mark CurrencyAssumed=true, got %+v", jp)
+	}
+	jpRaw, _ := json.Marshal(map[string]any{"jobPosting": jp})
+	var jpBody map[string]any
+	_ = json.Unmarshal(jpRaw, &jpBody)
+	jpReply := PageReplyFromBody(200, jpBody)
+	if jpReply.JobPosting == nil || jpReply.JobPosting.Pay == nil || !jpReply.JobPosting.Pay.CurrencyAssumed {
+		t.Fatalf("expected JSON-LD CurrencyAssumed to survive PageReplyFromBody round-trip, got %+v", jpReply.JobPosting)
+	}
+	if _, ok := SalaryObservationFromJob(StructuredJobRecord{
+		URL: jpReply.JobPosting.URL, Title: jpReply.JobPosting.Title, Company: jpReply.JobPosting.HiringOrganization,
+		Locations: jpReply.JobPosting.JobLocation, Pay: jpReply.JobPosting.Pay, Source: "json-ld",
+	}, 100); ok {
+		t.Fatalf("expected JSON-LD omitted-currency Canada posting to be rejected after JSON round-trip")
+	}
+
+	// 3. Explicit USD on Canada-only posting is accepted (and does not set CurrencyAssumed).
+	ashbyCanadaExplicitUSD := strings.Replace(ashbyCanada, `"currencyCode":""`, `"currencyCode":"USD"`, 1)
+	parsedUSD := FormatATSResponse("https://jobs.ashbyhq.com/example", ashbyCanadaExplicitUSD, "https://jobs.ashbyhq.com/example", nil, time.Unix(1_790_000_000, 0))
+	if parsedUSD == nil || len(parsedUSD.Jobs) != 1 || parsedUSD.Jobs[0].Pay.CurrencyAssumed {
+		t.Fatalf("expected 1 parsed explicit-USD Ashby job with CurrencyAssumed=false, got %+v", parsedUSD)
+	}
+	if o, ok := SalaryObservationFromJob(parsedUSD.Jobs[0], 100); !ok || o.Currency != "USD" {
+		t.Fatalf("expected explicit USD on Canada posting to be accepted, got ok=%v %+v", ok, o)
+	}
+
+	// 4. Explicit CAD on Canada-only posting is accepted.
+	ashbyCanadaCAD := strings.Replace(ashbyCanada, `"currencyCode":""`, `"currencyCode":"CAD"`, 1)
+	parsedCAD := FormatATSResponse("https://jobs.ashbyhq.com/example", ashbyCanadaCAD, "https://jobs.ashbyhq.com/example", nil, time.Unix(1_790_000_000, 0))
+	if parsedCAD == nil || len(parsedCAD.Jobs) != 1 {
+		t.Fatalf("expected 1 parsed CAD Ashby job, got %+v", parsedCAD)
+	}
+	if o, ok := SalaryObservationFromJob(parsedCAD.Jobs[0], 100); !ok || o.Currency != "CAD" {
+		t.Fatalf("expected explicit CAD on Canada posting to be accepted, got ok=%v %+v", ok, o)
+	}
+
+	// 5. Free-text unlabelled "$" range on Toronto-only job is rejected, while "USD" in context is accepted.
+	textUnlabelled := ParsePayFromText("Annual base salary: $140,000 - $170,000 per year.")
+	if textUnlabelled == nil || !textUnlabelled.currencyAssumed {
+		t.Fatalf("expected unlabelled $ prose pay to mark currencyAssumed=true, got %+v", textUnlabelled)
+	}
+	rec := StructuredJobRecord{URL: "https://boards.example.com/acme/jobs/ca2", Title: "Senior Software Engineer", Company: "Acme", Source: "greenhouse", Locations: []string{"Toronto, Canada"}, Pay: textUnlabelled}
+	if _, ok := SalaryObservationFromJob(rec, 100); ok {
+		t.Fatalf("expected unlabelled $ prose pay on Toronto-only posting to be rejected")
+	}
+	textExplicitUSD := ParsePayFromText("Annual base salary: $140,000 - $170,000 USD per year.")
+	if textExplicitUSD == nil || textExplicitUSD.currencyAssumed {
+		t.Fatalf("expected explicit USD prose pay to mark currencyAssumed=false, got %+v", textExplicitUSD)
+	}
+	rec.Pay = textExplicitUSD
+	if o, ok := SalaryObservationFromJob(rec, 100); !ok || o.Currency != "USD" {
+		t.Fatalf("expected explicit USD prose pay on Toronto posting to be accepted, got ok=%v %+v", ok, o)
 	}
 }

@@ -43,6 +43,7 @@ type MergeInput struct {
 	WikidataLabelsJSON  string         `json:"wikidataLabelsJson,omitempty"`
 	SECSubmissionsJSON  string         `json:"secSubmissionsJson,omitempty"`
 	SECCompanyFactsJSON string         `json:"secCompanyFactsJson,omitempty"`
+	SECSkippedReason    string         `json:"secSkippedReason,omitempty"`
 	GitHubOrgJSON       string         `json:"githubOrgJson,omitempty"`
 	ATS                 *ATSSummary    `json:"ats,omitempty"`
 	PlacesJSON          string         `json:"placesJson,omitempty"`
@@ -106,34 +107,41 @@ type Hiring struct {
 	SampleRoles []string `json:"sampleRoles,omitempty"`
 }
 
+// SkippedSource explains why a planned enrichment source did not contribute to the profile.
+type SkippedSource struct {
+	Source string `json:"source"`
+	Reason string `json:"reason"`
+}
+
 // Profile is the merged company profile. FieldSources maps a field key (e.g. "name", "headquarters",
 // "industry.sic", "socials.linkedin") to the single source id that supplied it; Sources lists every
 // source that contributed at least one field.
 type Profile struct {
-	Name         string            `json:"name,omitempty"`
-	LegalName    string            `json:"legalName,omitempty"`
-	Domain       string            `json:"domain,omitempty"`
-	Website      string            `json:"website,omitempty"`
-	Description  string            `json:"description,omitempty"`
-	Logo         string            `json:"logo,omitempty"`
-	Founded      int               `json:"founded,omitempty"`
-	Headquarters *Location         `json:"headquarters,omitempty"`
-	Industry     *Industry         `json:"industry,omitempty"`
-	Employees    *Employees        `json:"employees,omitempty"`
-	Ticker       string            `json:"ticker,omitempty"`
-	Exchange     string            `json:"exchange,omitempty"`
-	Listings     []Listing         `json:"listings,omitempty"`
-	CIK          string            `json:"cik,omitempty"`
-	Revenue      *Revenue          `json:"revenue,omitempty"`
-	Socials      *Socials          `json:"socials,omitempty"`
-	GitHub       *GitHubSummary    `json:"github,omitempty"`
-	Hiring       *Hiring           `json:"hiring,omitempty"`
-	Place        *Place            `json:"place,omitempty"`
-	WikidataID   string            `json:"wikidataId,omitempty"`
-	FieldSources map[string]string `json:"fieldSources"`
-	Sources      []string          `json:"sources"`
-	Warnings     []string          `json:"warnings,omitempty"`
-	Markdown     string            `json:"markdown"`
+	Name           string            `json:"name,omitempty"`
+	LegalName      string            `json:"legalName,omitempty"`
+	Domain         string            `json:"domain,omitempty"`
+	Website        string            `json:"website,omitempty"`
+	Description    string            `json:"description,omitempty"`
+	Logo           string            `json:"logo,omitempty"`
+	Founded        int               `json:"founded,omitempty"`
+	Headquarters   *Location         `json:"headquarters,omitempty"`
+	Industry       *Industry         `json:"industry,omitempty"`
+	Employees      *Employees        `json:"employees,omitempty"`
+	Ticker         string            `json:"ticker,omitempty"`
+	Exchange       string            `json:"exchange,omitempty"`
+	Listings       []Listing         `json:"listings,omitempty"`
+	CIK            string            `json:"cik,omitempty"`
+	Revenue        *Revenue          `json:"revenue,omitempty"`
+	Socials        *Socials          `json:"socials,omitempty"`
+	GitHub         *GitHubSummary    `json:"github,omitempty"`
+	Hiring         *Hiring           `json:"hiring,omitempty"`
+	Place          *Place            `json:"place,omitempty"`
+	WikidataID     string            `json:"wikidataId,omitempty"`
+	FieldSources   map[string]string `json:"fieldSources"`
+	Sources        []string          `json:"sources"`
+	SkippedSources []SkippedSource   `json:"skippedSources,omitempty"`
+	Warnings       []string          `json:"warnings,omitempty"`
+	Markdown       string            `json:"markdown"`
 }
 
 const (

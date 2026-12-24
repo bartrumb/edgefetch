@@ -182,6 +182,14 @@ func (m *merger) readSEC() {
 		m.warn("sec_uncorroborated")
 		m.facts = nil
 	}
+	if cik != "" && m.sub == nil && m.facts == nil && (m.in.SECSkippedReason != "" || m.in.SECSubmissionsJSON != "" || m.in.SECCompanyFactsJSON != "") {
+		reason := m.in.SECSkippedReason
+		if reason == "" {
+			reason = "invalid_response"
+		}
+		m.p.SkippedSources = append(m.p.SkippedSources, SkippedSource{Source: "sec_edgar", Reason: reason})
+		m.warn("sec_edgar_skipped:" + reason)
+	}
 }
 
 func (m *merger) mergeWebsite() {

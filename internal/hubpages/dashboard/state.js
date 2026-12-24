@@ -33,7 +33,7 @@ function renderLogs() {
   }).join('');
 }
 
-function renderState(data) {
+function renderState(data, keepPollTs) {
   lastStateData = data;
   const agents = data.agents || [];
   const affinities = data.affinities || [];
@@ -41,7 +41,8 @@ function renderState(data) {
   const mcpClients = data.mcpClients || [];
   latestEvents = data.events || [];
 
-  el('last-poll').textContent = 'Updated ' + new Date().toLocaleTimeString([], { hour12: false });
+  if (!keepPollTs || !lastPollTs) lastPollTs = Date.now();
+  el('last-poll').textContent = 'Updated ' + fmtClockShort(lastPollTs);
   el('site-count').textContent = data.connected;
   el('conn-pill').textContent = data.connected + ' site' + (data.connected === 1 ? '' : 's') + ' online';
 
@@ -104,7 +105,10 @@ function renderState(data) {
     }
     if (trkVer) trkVer.textContent = 'version: ' + (trk.version || 'none');
     if (trkCnt) trkCnt.textContent = 'hostCount: ' + Number(trk.hostCount || 0);
-    if (trkFet) trkFet.textContent = 'fetchedAt: ' + (trk.fetchedAt ? new Date(trk.fetchedAt).toISOString() : 'never');
+    if (trkFet) {
+      trkFet.textContent = 'fetchedAt: ' + (trk.fetchedAt ? fmtDateTime(trk.fetchedAt) : 'never');
+      trkFet.title = trk.fetchedAt ? new Date(trk.fetchedAt).toISOString() : '';
+    }
   } else if (trkCard && (!data.viewer || data.viewer.role !== 'owner')) {
     trkCard.style.display = 'none';
   }
@@ -204,8 +208,8 @@ function renderState(data) {
           '<div class="kv"><span>Version</span><strong>' + esc(verDetail) + '</strong></div>' +
           '<div class="kv"><span>Capabilities</span><strong><code>' + esc(capsDetail) + '</code></strong></div>' +
           '<div class="kv"><span>Public IP</span><strong><code>' + esc(fmtIp(a.publicIp)) + '</code>' + esc(ipNote) + '</strong></div>' +
-          '<div class="kv"><span>Connected</span><strong>' + esc(relTime(a.connectedAt)) + '</strong></div>' +
-          '<div class="kv"><span>Last Job</span><strong>' + esc(relTime(a.lastJobAt)) + '</strong></div>' +
+          '<div class="kv"><span>Connected</span><strong title="' + esc(fmtDateTime(a.connectedAt)) + '">' + esc(relTime(a.connectedAt)) + '</strong></div>' +
+          '<div class="kv"><span>Last Job</span><strong title="' + esc(fmtDateTime(a.lastJobAt)) + '">' + esc(relTime(a.lastJobAt)) + '</strong></div>' +
           '<div class="kv"><span>Jobs OK / Err</span><strong>' + Number(a.jobsOk) + ' / ' + Number(a.jobsErr) + '</strong></div>' +
         '</div>';
       }).join('')
@@ -222,7 +226,7 @@ function renderState(data) {
           '<td><span class="badge ' + (c.authType === 'oauth' ? 'lvl-info' : 'cat') + '">' + esc(CLIENT_AUTH_LABELS[c.authType] || c.authType) + '</span></td>' +
           '<td>' + Number(c.calls) + '</td>' +
           '<td><code>' + esc(c.lastMethod) + '</code></td>' +
-          '<td>' + esc(relTime(c.lastSeenAt)) + '</td></tr>'
+          '<td title="' + esc(fmtDateTime(c.lastSeenAt)) + '">' + esc(relTime(c.lastSeenAt)) + '</td></tr>'
         ).join('')
       : '<tr><td colspan="5" class="muted">No MCP calls recorded yet</td></tr>';
   }
@@ -276,7 +280,7 @@ function renderState(data) {
             '<td><span class="badge ' + (u.role === 'owner' ? 'lvl-info' : 'cat') + '">' + esc(u.role) + '</span></td>' +
             '<td><strong>' + totalTok + '</strong> <span class="muted">(' + activeTok + ' active / ' + usedTok + ' used)</span></td>' +
             '<td>' + gCount + '</td>' +
-            '<td>' + esc(relTime(u.lastLoginAt)) + '</td>' +
+            '<td title="' + esc(fmtDateTime(u.lastLoginAt)) + '">' + esc(relTime(u.lastLoginAt)) + '</td>' +
           '</tr>';
         }).join('')
       : '<tr><td colspan="5" class="muted">No GitHub users registered yet</td></tr>';

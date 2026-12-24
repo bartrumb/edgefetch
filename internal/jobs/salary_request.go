@@ -20,12 +20,13 @@ const (
 
 // SalaryRequest is what a caller asks of `salaries`.
 type SalaryRequest struct {
-	Title    string      `json:"title"`
-	Location string      `json:"location,omitempty"`
-	Company  string      `json:"company,omitempty"`
-	Refresh  bool        `json:"refresh"` // run a jobs search first, however many ranges are stored
-	SinceMs  int64       `json:"sinceMs"` // older ranges do not count
-	Query    SalaryQuery `json:"query"`
+	Title           string      `json:"title"`
+	Location        string      `json:"location,omitempty"`
+	Company         string      `json:"company,omitempty"`
+	SenioritySource string      `json:"senioritySource,omitempty"`
+	Refresh         bool        `json:"refresh"` // run a jobs search first, however many ranges are stored
+	SinceMs         int64       `json:"sinceMs"` // older ranges do not count
+	Query           SalaryQuery `json:"query"`
 }
 
 // ReadSalaryRequest checks a call of `salaries`.
@@ -38,8 +39,13 @@ func ReadSalaryRequest(payload map[string]any, nowMs int64) (*SalaryRequest, *ca
 	if family == "" {
 		return nil, callerinput.Refuse("unrecognized_title", fmt.Sprintf("Could not normalize title %q.", title))
 	}
+	senioritySource := ""
+	if seniority != "" {
+		senioritySource = "title"
+	}
 	if asked := callerinput.Text(payload["seniority"]); asked != "" {
 		seniority = asked
+		senioritySource = "explicit"
 	}
 	days := defaultSalaryAgeDays
 	if asked, ok := callerinput.Number(payload["maxAgeDays"]); ok && asked > 0 {
@@ -48,7 +54,7 @@ func ReadSalaryRequest(payload map[string]any, nowMs int64) (*SalaryRequest, *ca
 	location := firstRunes(callerinput.Text(payload["location"]), 200)
 	company := firstRunes(callerinput.Text(payload["company"]), 120)
 	return &SalaryRequest{
-		Title: title, Location: location, Company: company,
+		Title: title, Location: location, Company: company, SenioritySource: senioritySource,
 		Refresh: payload["refresh"] == true,
 		SinceMs: nowMs - int64(days)*24*60*60*1000,
 		Query: SalaryQuery{
@@ -59,20 +65,45 @@ func ReadSalaryRequest(payload map[string]any, nowMs int64) (*SalaryRequest, *ca
 	}, nil
 }
 
+// SalaryParsed surfaces how the hub normalized the caller's title/filters and why a live refresh ran.
+type SalaryParsed struct {
+	RawTitle         string `json:"rawTitle"`
+	TitleFamily      string `json:"titleFamily"`
+	Seniority        string `json:"seniority,omitempty"`
+	SenioritySource  string `json:"senioritySource,omitempty"`
+	LocationBucket   string `json:"locationBucket,omitempty"`
+	RefreshedBecause string `json:"refreshedBecause,omitempty"`
+}
+
 // SalaryAnswer is the reply to a call of `salaries`.
 type SalaryAnswer struct {
 	OK bool `json:"ok"`
 	SalaryReport
-	Refreshed bool   `json:"refreshed"`
-	Source    string `json:"source"`
+	Parsed    SalaryParsed `json:"parsed"`
+	Refreshed bool         `json:"refreshed"`
+	Source    string       `json:"source"`
 }
 
 // Answer makes the reply from the stored pay ranges. needsSearch is set when a jobs search should look for more first;
 // refreshed says that one was run.
 func (r *SalaryRequest) Answer(stored []SalaryObservation, refreshed bool) (answer SalaryAnswer, needsSearch bool) {
 	report := AggregateSalaries(stored, r.Query)
+	parsed := SalaryParsed{
+		RawTitle:        r.Title,
+		TitleFamily:     report.Query.TitleFamily,
+		Seniority:       report.Query.Seniority,
+		SenioritySource: r.SenioritySource,
+		LocationBucket:  report.Query.LocationBucket,
+	}
+	if refreshed {
+		if r.Refresh {
+			parsed.RefreshedBecause = "requested"
+		} else {
+			parsed.RefreshedBecause = "thin"
+		}
+	}
 	answer = SalaryAnswer{
-		OK: true, SalaryReport: report, Refreshed: refreshed,
+		OK: true, SalaryReport: report, Parsed: parsed, Refreshed: refreshed,
 		Source: "employer-posted pay ranges from official ATS job boards seen by EdgeFetch jobs searches",
 	}
 	return answer, !refreshed && (r.Refresh || report.Matched < salaryRefreshBelow)

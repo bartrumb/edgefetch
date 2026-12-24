@@ -203,7 +203,7 @@ func (c *call) addFallbackLeads(body map[string]any, coverage JobsCoverage) {
 		if r := c.webSearch(WebSearchRequest{Query: plan.Query, MaxResults: plan.Limit}); r.backendDown() {
 			warnings = append(warnings, FallbackSearchWarningBackendUnavailable)
 		} else {
-			leads = BuildUnverifiedLeads(r.Hits, plan.Limit)
+			leads = BuildUnverifiedLeadsForCompany(r.Hits, plan.Limit, c.in.company, c.in.domains)
 		}
 		body["unverifiedLeads"] = leads
 	}

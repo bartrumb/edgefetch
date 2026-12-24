@@ -541,3 +541,40 @@ func TestSearchReturnsErrorWhenAllAttemptedExternalProvidersFail(t *testing.T) {
 		t.Fatalf("mixed fail providerErrors = %+v, want both serper upstream_error and brave budget_exceeded", errs)
 	}
 }
+
+func TestSearchEchoesModeAndZeroHitProviderTrace(t *testing.T) {
+	hub := &testHub{t: t, answer: func(h *testHub, c SearchCall) SearchEvent {
+		if c.Provider != nil && c.Provider.Provider == "brave" {
+			return SearchEvent{Status: 200, Body: `{"web":{"results":[]}}`}
+		}
+		return hitsOf(h, c)
+	}}
+	reply := hub.run(searchFor(`{"query":"edgefetch","mode":"rrf","trace":true}`, "serper", "brave"))
+	if reply.Status != 200 || reply.Body["ok"] != true {
+		t.Fatalf("reply: status=%d body=%+v", reply.Status, reply.Body)
+	}
+	if reply.Body["mode"] != "rrf" {
+		t.Fatalf("expected top-level mode=rrf, got %#v", reply.Body["mode"])
+	}
+	raw, err := json.Marshal(reply.Body["trace"])
+	if err != nil {
+		t.Fatalf("marshal trace: %v", err)
+	}
+	var steps []map[string]any
+	if err := json.Unmarshal(raw, &steps); err != nil {
+		t.Fatalf("unmarshal trace: %v", err)
+	}
+	foundBraveZero := false
+	for _, st := range steps {
+		if st["step"] == "brave" {
+			hitsVal, hasHits := st["hits"]
+			if !hasHits || hitsVal != float64(0) {
+				t.Fatalf("expected brave step to serialize hits:0, got %#v", st)
+			}
+			foundBraveZero = true
+		}
+	}
+	if !foundBraveZero {
+		t.Fatalf("expected brave step in trace, got %s", string(raw))
+	}
+}

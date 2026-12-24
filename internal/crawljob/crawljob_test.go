@@ -350,9 +350,19 @@ func TestCrawlJobHelpersAndBatchFormatting(t *testing.T) {
 	if b := StepBudget(60_000, false, 0); b.Stop || b.StepSeconds != StepSeconds {
 		t.Fatalf("StepBudget full=%+v", b)
 	}
-	opts := ParseStoredOptions(`{"visibility":"private","collectionId":"c1","limit":10,"trace":[{"step":"a"}],"errorStatus":503}`, "owner")
-	if !opts.Private || opts.AllowedKeyPrefix != "private/owner/" || opts.Limit != 10 || len(opts.Trace) != 1 || opts.ErrorStatus == nil || *opts.ErrorStatus != 503 {
+	opts := ParseStoredOptions(`{"visibility":"private","collectionId":"c1","limit":10,"maxDepth":1,"trace":[{"step":"a"}],"errorStatus":503}`, "owner")
+	if !opts.Private || opts.AllowedKeyPrefix != "private/owner/" || opts.Limit != 10 || opts.MaxDepth == nil || *opts.MaxDepth != 1 || len(opts.Trace) != 1 || opts.ErrorStatus == nil || *opts.ErrorStatus != 503 {
 		t.Fatalf("opts=%+v", opts)
+	}
+	md1 := 1
+	stEcho := StatusReply(Record{ID: "crw_echo", UserID: "owner", Status: "completed", Limit: 2, MaxDepth: &md1}, 0, 25, 1)
+	if stEcho["limit"] != 2 || stEcho["maxDepth"] != 1 || stEcho["pageLimit"] != 25 {
+		t.Fatalf("StatusReply must echo crawl limit=2, maxDepth=1 and pageLimit=25; got %+v", stEcho)
+	}
+	md0 := 0
+	stZero := StatusReply(Record{ID: "crw_zero", UserID: "owner", Status: "completed", Limit: 1, MaxDepth: &md0}, 0, 25, 1)
+	if stZero["limit"] != 1 || stZero["maxDepth"] != 0 {
+		t.Fatalf("StatusReply must echo maxDepth=0; got %+v", stZero)
 	}
 	if off, lim := ParseRangeQuery("5", "10", nil, nil); off != 5 || lim != 10 {
 		t.Fatalf("ParseRangeQuery=%d,%d", off, lim)

@@ -45,6 +45,7 @@ interface Answer {
   reply: Message;
   fill?: boolean;
   remove?: string[];
+  rename?: Record<string, string>;
   set?: Record<string, unknown>;
   private?: boolean;
   event?: HubEventInput;
@@ -116,7 +117,18 @@ async function callTool(call: NonNullable<Step['call']>, caller: Caller, deps: M
     body: body && call.view ? viewOf(body, call.view) : body,
   });
   if (answer.fill) {
-    const shown = Object.fromEntries(Object.entries(body ?? {}).filter(([field]) => !answer.remove?.includes(field)));
+    const src = body ?? {};
+    const shown: Record<string, unknown> = {};
+    for (const [field, value] of Object.entries(src)) {
+      if (answer.rename?.[field]) continue;
+      if (!answer.remove?.includes(field)) shown[field] = value;
+    }
+    if (answer.rename) {
+      for (const [field, target] of Object.entries(answer.rename)) {
+        if (!(field in src)) continue;
+        if (src[target] === undefined || src[target] === null) shown[target] = src[field];
+      }
+    }
     (answer.reply.result as { content: Array<{ text: string }> }).content[0]!.text = JSON.stringify({ ...shown, ...answer.set }, null, 2);
   }
   return answer;

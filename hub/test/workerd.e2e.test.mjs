@@ -627,7 +627,9 @@ test('storage with and without its bindings, migrations and conditional uploads'
       const mcpPageJson = await mcpPageRes.json();
       assert.equal(mcpPageJson.result?.isError, undefined);
       const parsedPage = JSON.parse(mcpPageJson.result.content[0].text);
-      assert.equal(parsedPage.content, 'R2BatchData!');
+      assert.equal(parsedPage.ok, true);
+      assert.equal('content' in parsedPage, false);
+      assert.equal(parsedPage.text, 'R2BatchData!');
       assert.equal(parsedPage.nextOffset, 18);
 
       // Verify /fetch automatically tracked all 5 fetched pages in META D1 AND re-running a manifest creates zero duplicate rows!

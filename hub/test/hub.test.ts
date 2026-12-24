@@ -3599,7 +3599,7 @@ test('storage, ingest, activity log, workflows and MCP routes', async () => {
     assert.ok((await sqlAct.listEvents(10)).length >= 3);
     assert.ok((await sqlAct.listPortalEvents(5, 5))!.length >= 3);
     assert.equal((await sqlAct.listMcpClients())[0]?.calls, 2);
-    // Hubs up to 2.9.7 stored a caller key as an OAuth client; opening the log again corrects it, and only it.
+    // Hubs up to 2.9.8 stored a caller key as an OAuth client; opening the log again corrects it, and only it.
     await sqlAct.recordMcpCall({ principal: 'key:old', authType: 'oauth', userAgent: 'ua', method: 'ping', now: 202 });
     await sqlAct.recordMcpCall({ principal: 'oauth:app', authType: 'oauth', userAgent: 'ua', method: 'ping', now: 203 });
     doSqlite.exec(ACTIVITY_SQLITE_SCHEMA);

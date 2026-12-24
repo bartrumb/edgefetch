@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 )
 
 func TestFindRelevantAdaptersAndSpeed(t *testing.T) {
@@ -165,5 +166,26 @@ func TestBuildBudgetFinalAnswerMessage(t *testing.T) {
 	m := BuildBudgetFinalAnswerMessage()
 	if m.Role != "user" || !strings.Contains(m.Content, "cannot call any more tools") || !strings.Contains(m.Content, "Cite the source URLs") {
 		t.Fatalf("unexpected budget final message: %+v", m)
+	}
+}
+
+func TestStepsSummaryTruncatesMultiByteUTF8Safely(t *testing.T) {
+	longUTF8 := strings.Repeat("日本語テスト", 20)
+	out := FormatPublicAgentResponse(AgentRunRecord{
+		ID:     "agt_utf8",
+		Status: StatusCompleted,
+		Trace: []AgentTraceSpan{
+			{Kind: "tool_call", Name: "web_search", Status: "ok", Input: map[string]any{"query": longUTF8}},
+			{Kind: "tool_call", Name: "scrape_url", Status: "ok", Input: map[string]any{"url": "https://example.com/" + longUTF8}},
+		},
+	}, false)
+	summary, _ := out["stepsSummary"].([]string)
+	if len(summary) != 2 {
+		t.Fatalf("expected 2 stepsSummary entries, got %#v", out["stepsSummary"])
+	}
+	for _, entry := range summary {
+		if !utf8.ValidString(entry) || !strings.HasSuffix(entry, "...") {
+			t.Fatalf("expected valid UTF-8 truncated summary, got %q", entry)
+		}
 	}
 }

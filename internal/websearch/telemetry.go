@@ -36,7 +36,7 @@ type TraceStep struct {
 	Step    string  `json:"step"`
 	Code    string  `json:"code,omitempty"`
 	Ms      int64   `json:"ms,omitempty"`
-	Hits    int     `json:"hits,omitempty"`
+	Hits    *int    `json:"hits,omitempty"`
 	CostUSD float64 `json:"costUsd,omitempty"`
 	Cached  bool    `json:"cached,omitempty"`
 }
@@ -60,7 +60,12 @@ func Summarize(in SummaryInput) Summary {
 		}
 		s.CostUSD += c.CostUSD
 		s.Providers = append(s.Providers, c)
-		s.Trace = append(s.Trace, TraceStep{Step: c.Provider, Code: c.Code, Ms: c.Ms, Hits: c.Hits, CostUSD: c.CostUSD, Cached: c.Cached})
+		step := TraceStep{Step: c.Provider, Code: c.Code, Ms: c.Ms, CostUSD: c.CostUSD, Cached: c.Cached}
+		if !c.Skipped {
+			hits := c.Hits
+			step.Hits = &hits
+		}
+		s.Trace = append(s.Trace, step)
 	}
 	if in.RerankModel != "" {
 		code := ""

@@ -428,15 +428,18 @@ func (s *ATSPreFetchSpec) formatWorkableJob(rawBody, origURL string, htmlToMD HT
 				maxP = &st
 			}
 			cur := "USD"
-			if sc, okC := salObj["salary_currency"].(string); okC && sc != "" {
-				cur = strings.ToUpper(sc)
+			currencyAssumed := true
+			if sc, okC := salObj["salary_currency"].(string); okC && strings.TrimSpace(sc) != "" {
+				cur = strings.ToUpper(strings.TrimSpace(sc))
+				currencyAssumed = false
 			}
 			pay = &NormalizedPay{
-				Min:      minP,
-				Max:      maxP,
-				Currency: cur,
-				Period:   PayPeriodYear,
-				Basis:    PayBasisBase,
+				Min:             minP,
+				Max:             maxP,
+				Currency:        cur,
+				Period:          PayPeriodYear,
+				Basis:           PayBasisBase,
+				currencyAssumed: currencyAssumed,
 			}
 		}
 	}

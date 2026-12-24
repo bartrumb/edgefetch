@@ -197,3 +197,36 @@ func TestSummarizeHiring(t *testing.T) {
 		t.Error("no jobs must give no summary")
 	}
 }
+
+func TestExecuteCompanyReportsSECSkippedWithoutContact(t *testing.T) {
+	var calls [][]crawl.Request
+	h := mapTestSite{
+		"https://examplecorp.com/": {ContentType: "text/html", Body: `<html><head><title>Examplecorp</title></head><body><h1>Examplecorp</h1></body></html>`},
+	}.handler(t, &calls)
+	apis := &fakeAPIs{replies: map[string]string{
+		wikidataAPI + "wbsearchentities": `{"search":[{"id":"Q2","label":"Examplecorp","description":"American company"}]}`,
+		wikidataAPI + "wbgetentities": `{"entities":{"Q2":{"id":"Q2","labels":{"en":{"value":"Examplecorp"}},"claims":{` +
+			`"P856":[{"rank":"normal","mainsnak":{"snaktype":"value","datavalue":{"type":"string","value":"https://examplecorp.com/"}}}],` +
+			`"P5531":[{"rank":"normal","mainsnak":{"snaktype":"value","datavalue":{"type":"string","value":"0001477333"}}}]}}}}`,
+	}}
+	h.pubCli = &http.Client{Transport: apis}
+	h.deps.Getenv = func(string) string { return "" }
+
+	out, status := h.ExecuteCompany(context.Background(), map[string]any{"name": "Examplecorp", "domain": "examplecorp.com", "includeHiring": false}, http.Header{}, "owner")
+	if status != http.StatusOK || out["ok"] != true {
+		t.Fatalf("status=%d out=%v", status, out)
+	}
+	for _, r := range apis.asked {
+		if r.URL.Host == "data.sec.gov" {
+			t.Errorf("should not call data.sec.gov when SEC_CONTACT is unset")
+		}
+	}
+	skipped, _ := out["skippedSources"].([]any)
+	if len(skipped) != 1 {
+		t.Fatalf("expected 1 skippedSource, got %#v", out["skippedSources"])
+	}
+	entry, _ := skipped[0].(map[string]any)
+	if entry["source"] != "sec_edgar" || entry["reason"] != "sec_contact_not_configured" {
+		t.Fatalf("unexpected skippedSource entry: %#v", entry)
+	}
+}

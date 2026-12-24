@@ -63,9 +63,14 @@ function syncPaneTabs() {
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
 let latestEvents = [];
 let lastStateData = null;
+let lastPollTs = 0;
 let showFullIps = false;
 let activeCat = 'all';
 const openEventIds = new Set();
+
+const CLOCK_STORE = 'ef_admin_clock';
+let use12HourClock = false;
+try { use12HourClock = localStorage.getItem(CLOCK_STORE) === '12h'; } catch (e) {}
 
 const relTime = (ts) => {
   if (!ts) return 'never';
@@ -77,7 +82,14 @@ const relTime = (ts) => {
   return sec < 60 ? sec + 's ago' : sec < 3600 ? Math.round(sec / 60) + 'm ago' : Math.round(sec / 3600) + 'h ago';
 };
 
+const fmtClockShort = (ts) => new Date(ts).toLocaleTimeString([], { hour12: use12HourClock, hour: '2-digit', minute: '2-digit', second: '2-digit' });
+
 const fmtClock = (ts) => {
   const d = new Date(ts);
-  return d.toLocaleTimeString([], { hour12: false }) + '.' + String(d.getMilliseconds()).padStart(3, '0');
+  const ms = String(d.getMilliseconds()).padStart(3, '0');
+  const t = fmtClockShort(ts);
+  const ampm = /\s?[AP]M$/i.exec(t);
+  return ampm ? t.slice(0, ampm.index) + '.' + ms + ampm[0] : t + '.' + ms;
 };
+
+const fmtDateTime = (ts) => (ts ? new Date(ts).toLocaleString([], { hour12: use12HourClock }) : 'never');

@@ -68,6 +68,17 @@ func (p *htmlPage) dropInvisibleElements() string {
 	if indexFoldASCIIExtract(html, "math/tex") >= 0 {
 		html = replaceHTMLTagBlocksLinearFullDocGo(html, "script", mathScriptToTeX, maxHTMLScanCharsFullDocGo)
 	}
+	// Keep accessible multi-word diagram descriptions from <svg role="img" aria-label="..."> (deduplicating
+	// responsive pairs) before stripping remaining SVG/script/style blocks.
+	if indexFoldASCIIExtract(html, "<svg") >= 0 && indexFoldASCIIExtract(html, "aria-label") >= 0 {
+		lastSVGCaption := ""
+		html = replaceHTMLTagBlocksLinearFullDocGo(html, "svg", func(full, attrs, _ string) string {
+			if c := svgAccessibleDiagramCaption(attrs, &lastSVGCaption); c != "" {
+				return c
+			}
+			return full
+		}, maxHTMLScanCharsFullDocGo)
+	}
 	// The big blocks go first, so that the searches below do not read megabytes of script.
 	html = stripHTMLTagsLinearFullDocGo(html, []string{
 		"head", "svg", "template", "canvas",
@@ -85,6 +96,31 @@ func (p *htmlPage) dropInvisibleElements() string {
 		}, maxHTMLScanCharsFullDocGo)
 	}
 	return html
+}
+
+// svgAccessibleDiagramCaption preserves a multi-word accessible `aria-label` description from an inline
+// `<svg role="img">` diagram (>= 6 words), deduplicating consecutive identical labels used by responsive
+// wide/tall SVG pairs, and strips all other SVG markup including raw `<text>` labels.
+func svgAccessibleDiagramCaption(attrStr string, lastCaption *string) string {
+	attrs := parseTagAttrsFullDocGo(attrStr)
+	if strings.EqualFold(strings.TrimSpace(attrs["aria-hidden"]), "true") {
+		return ""
+	}
+	if !strings.EqualFold(strings.TrimSpace(attrs["role"]), "img") {
+		return ""
+	}
+	caption := strings.Join(strings.Fields(decodeHTMLEntitiesSafeDOM(strings.TrimSpace(attrs["aria-label"]))), " ")
+	if caption == "" || countTextWordsFullDocGo(caption) < 6 {
+		return ""
+	}
+	if lastCaption != nil {
+		if caption == *lastCaption {
+			return ""
+		}
+		*lastCaption = caption
+	}
+	esc := strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;", `"`, "&quot;").Replace(caption)
+	return "<p>" + esc + "</p>"
 }
 
 // mathScriptToTeX keeps the formula of a MathJax `<script type="math/tex">` and drops every other script.

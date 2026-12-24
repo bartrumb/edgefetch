@@ -238,7 +238,7 @@ func ParsePublicJobFeedRecords(feedID, rawBody string) []StructuredJobRecord {
 				Snippet:       snippet,
 			})
 		}
-		return out
+		return finalizeStructuredJobRecords(out)
 
 	case "himalayas":
 		data, _ := SafeJSONParse(rawBody).(map[string]any)
@@ -292,15 +292,18 @@ func ParsePublicJobFeedRecords(feedID, rawBody string) []StructuredJobRecord {
 					effMax = minSal
 				}
 				cur := "USD"
+				currencyAssumed := true
 				if cs, okC := j["currency"].(string); okC && strings.TrimSpace(cs) != "" {
 					cur = strings.ToUpper(strings.TrimSpace(cs))
+					currencyAssumed = false
 				}
 				pay = &NormalizedPay{
-					Min:      minSal,
-					Max:      effMax,
-					Currency: cur,
-					Period:   PayPeriodYear,
-					Basis:    PayBasisBase,
+					Min:             minSal,
+					Max:             effMax,
+					Currency:        cur,
+					Period:          PayPeriodYear,
+					Basis:           PayBasisBase,
+					currencyAssumed: currencyAssumed,
 				}
 			}
 			var postedAt *string
@@ -334,7 +337,7 @@ func ParsePublicJobFeedRecords(feedID, rawBody string) []StructuredJobRecord {
 				Snippet:       snippet,
 			})
 		}
-		return out
+		return finalizeStructuredJobRecords(out)
 
 	case "workingnomads":
 		items, _ := SafeJSONParse(rawBody).([]any)
@@ -381,7 +384,7 @@ func ParsePublicJobFeedRecords(feedID, rawBody string) []StructuredJobRecord {
 				Snippet:       snippet,
 			})
 		}
-		return out
+		return finalizeStructuredJobRecords(out)
 	default:
 		return out
 	}
@@ -565,7 +568,7 @@ func ParseSmartRecruitersBoardScrape(origURL, markdown, rawHTML string, links []
 	for _, k := range order {
 		out = append(out, byURL[k])
 	}
-	return out
+	return finalizeStructuredJobRecords(out)
 }
 
 // ParseBuiltInMarkdownCards extracts BuiltIn job cards and inline compensation from scraped BuiltIn Markdown.
@@ -608,7 +611,7 @@ func ParseBuiltInMarkdownCards(biMD string, maxCards int, wantRemoteFalse bool) 
 			Snippet:       trimSnippetUTF16(StripTagsPlain(cardCtx), 200),
 		})
 	}
-	return out
+	return finalizeStructuredJobRecords(out)
 }
 
 func hasKey[V any](m map[string]V, k string) bool {

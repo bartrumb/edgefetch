@@ -229,7 +229,7 @@ func StartResearch(in ResearchInput) (*Research, ResearchAction, *AgentRefusal) 
 		ID: in.AgentID, UserID: in.UserID, ThreadID: in.AgentID, Status: StatusProcessing, Prompt: in.Prompt,
 		URLs: append([]string{}, in.SeedURLs...), StrictConstrainToURLs: in.StrictConstrainToURLs,
 		Effort: effort, MaxSteps: maxSteps, MaxPages: maxPages, ZeroDataRetention: in.ZeroDataRetention,
-		RoutedMCPs: in.RoutedMCPs, LLMUsed: in.LLM != nil, RoutedAdapters: []string{}, Sources: []AgentSourceRef{},
+		RoutedMCPs: in.RoutedMCPs, LLMUsed: in.LLM != nil, RoutedAdapters: []string{}, CandidateAdapters: []string{}, Sources: []AgentSourceRef{},
 		CreatedAt: r.now, UpdatedAt: r.now, ExpiresAt: r.now + agentRunTTLMs,
 	}
 	if in.LLM != nil {
@@ -239,11 +239,14 @@ func StartResearch(in ResearchInput) (*Research, ResearchAction, *AgentRefusal) 
 		r.Record.Visibility = "private"
 	}
 	for _, slug := range in.RoutedMCPs {
-		r.route("mcp:" + slug)
+		id := "mcp:" + slug
+		r.route(id)
+		r.addCandidate(id)
 	}
 	preview := make([]map[string]any, len(matches))
 	for i, m := range matches {
 		r.route(m.ID)
+		r.addCandidate(m.ID)
 		preview[i] = map[string]any{"id": m.ID, "category": m.Category, "score": m.Score}
 	}
 	r.Record.Trace = []AgentTraceSpan{{
@@ -539,6 +542,12 @@ func (r *Research) touchMCP() {
 func (r *Research) route(id string) {
 	if id != "" && !slices.Contains(r.Record.RoutedAdapters, id) {
 		r.Record.RoutedAdapters = append(r.Record.RoutedAdapters, id)
+	}
+}
+
+func (r *Research) addCandidate(id string) {
+	if id != "" && !slices.Contains(r.Record.CandidateAdapters, id) {
+		r.Record.CandidateAdapters = append(r.Record.CandidateAdapters, id)
 	}
 }
 

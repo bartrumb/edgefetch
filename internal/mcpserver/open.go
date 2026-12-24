@@ -119,17 +119,19 @@ type Call struct {
 
 // State is what Finish needs to know about a call. Hubs only pass it on.
 type State struct {
-	ID            json.RawMessage `json:"id"`
-	Name          string          `json:"name"`
-	Action        string          `json:"action,omitempty"`
-	Fields        object          `json:"fields,omitempty"` // of every result in this version
-	Echo          object          `json:"echo,omitempty"`   // fields of the call that the reply repeats
-	PagedArtifact string          `json:"pagedArtifact,omitempty"`
-	Warning       string          `json:"warning,omitempty"`
-	Unknown       string          `json:"unknown,omitempty"` // names of arguments that the tool does not have
-	Principal     string          `json:"principal"`
-	AuthType      string          `json:"authType"`
-	LoggedArgs    string          `json:"loggedArgs"`
+	ID              json.RawMessage `json:"id"`
+	Name            string          `json:"name"`
+	Action          string          `json:"action,omitempty"`
+	Fields          object          `json:"fields,omitempty"` // of every result in this version
+	Echo            object          `json:"echo,omitempty"`   // fields of the call that the reply repeats
+	ArtifactID      string          `json:"artifactId,omitempty"`
+	PagedArtifact   string          `json:"pagedArtifact,omitempty"`
+	IncludeMarkdown bool            `json:"includeMarkdown,omitempty"`
+	Warning         string          `json:"warning,omitempty"`
+	Unknown         string          `json:"unknown,omitempty"` // names of arguments that the tool does not have
+	Principal       string          `json:"principal"`
+	AuthType        string          `json:"authType"`
+	LoggedArgs      string          `json:"loggedArgs"`
 }
 
 // Open reads a request and decides what each message in it gets.

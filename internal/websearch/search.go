@@ -871,7 +871,7 @@ func (s *Search) reply(now int64) *SearchReply {
 	}
 
 	sum := SummaryInput{Mode: s.Plan.Mode, Class: s.Plan.Class, Cache: s.Sources.Cache, Calls: s.Calls, TotalMs: now - s.Want.StartedAt, ResultCount: len(results)}
-	body := map[string]any{"ok": true, "query": s.Plan.Query, "cached": s.Sources.Cached, "results": results, "class": s.Plan.Class}
+	body := map[string]any{"ok": true, "query": s.Plan.Query, "mode": s.Plan.Mode, "cached": s.Sources.Cached, "results": results, "class": s.Plan.Class}
 	attributes := map[string]any{
 		"search.prompt_injection_flagged": flagged, "search.mode": s.Plan.Mode, "search.query_length": len([]rune(s.Plan.Query)),
 		"search.cached": s.Sources.Cached, "search.result_count": len(s.Results),

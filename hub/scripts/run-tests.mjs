@@ -107,6 +107,7 @@ const suiteSpecs = [
   ['test/job-records.test.ts', 'job-records.test.mjs'],
   ['test/node-page.test.ts', 'node-page.test.mjs'],
   ['test/mcp-schema-parity.test.ts', 'mcp-schema-parity.test.mjs'],
+  ['test/mcp-provider-conformance.test.ts', 'mcp-provider-conformance.test.mjs'],
   ['test/mcp-session-redeploy.test.ts', 'mcp-session-redeploy.test.mjs'],
   ['test/adapter-dev.test.ts', 'adapter-dev.test.mjs'],
   ['test/template-prompt-injection-guard.test.ts', 'template-prompt-injection-guard.test.mjs'],

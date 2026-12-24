@@ -224,6 +224,9 @@ export function createAskNode(deps: NodeDeps): AskNode {
           setBodyVia?: string;
           setSessionId?: string;
           deleteSession?: boolean;
+          deleteActionResults?: boolean;
+          replaceUnverifiedLeads?: boolean;
+          unverifiedLeads?: unknown[];
           appendedFailed?: unknown[];
         }>('node_shape_reply', {
           path,
@@ -233,6 +236,14 @@ export function createAskNode(deps: NodeDeps): AskNode {
           sessionId: typeof body.sessionId === 'string' ? body.sessionId : '',
           keepSession: Boolean(payload.keepSession || plan.keepsSession),
           hasFailedResults: Array.isArray(body.failedResults),
+          hasActions: Array.isArray(body.actions),
+          ...(path === '/v1/jobs' && Array.isArray(body.unverifiedLeads)
+            ? {
+                unverifiedLeads: body.unverifiedLeads,
+                ...(typeof payload.company === 'string' ? { company: payload.company } : {}),
+                ...(Array.isArray(payload.domains) ? { domains: payload.domains.filter((d): d is string => typeof d === 'string') } : {}),
+              }
+            : {}),
           refused,
         });
         if (shaped.appendedFailed?.length && Array.isArray(body.failedResults)) {
@@ -244,6 +255,8 @@ export function createAskNode(deps: NodeDeps): AskNode {
         }
         if (shaped.setSessionId) body.sessionId = shaped.setSessionId;
         else if (shaped.deleteSession) delete body.sessionId;
+        if (shaped.deleteActionResults) delete body.actionResults;
+        if (shaped.replaceUnverifiedLeads) body.unverifiedLeads = shaped.unverifiedLeads ?? [];
         const { via } = shaped;
         if (shaped.setBodyVia) body.via = shaped.setBodyVia;
         await logFetches(result);

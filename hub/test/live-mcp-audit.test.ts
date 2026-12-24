@@ -561,8 +561,10 @@ test('a JSON batch fetch stores the exact body, to be read in pages', async () =
   let offset: number | null = 0;
   while (offset !== null) {
     const pg = await callTool('read_artifact', { artifactId, offset, limit: 4093 });
+    assert.equal(pg.ok, true);
+    assert.equal('content' in pg, false, 'MCP read_artifact must not emit top-level content key');
     assert.equal(pg.format, 'raw');
-    joined += String(pg.content);
+    joined += String(pg.text);
     offset = pg.nextOffset as number | null;
   }
   assert.equal(joined, jsonBody);
@@ -607,7 +609,9 @@ test('read_artifact limits a page to 40000 characters unless allowLarge is set',
   const deps = makeArtifactMcpDeps(bucket, secret);
 
   const capped = await callMcpTool(deps, secret, 'read_artifact', { artifactId: blobSha256, limit: 262144 });
-  const content = capped.content as string;
+  assert.equal(capped.ok, true);
+  assert.equal('content' in capped, false, 'MCP read_artifact must not emit top-level content key');
+  const content = capped.text as string;
   assert.ok(content.length <= 40_000, `expected <= 40000 chars, got ${content.length}`);
   assert.equal(capped.nextOffset, content.length);
   assert.equal(capped.hasMore, true);
@@ -619,14 +623,16 @@ test('read_artifact limits a page to 40000 characters unless allowLarge is set',
   let next = capped.nextOffset as number | null;
   while (next !== null) {
     const pg = await callMcpTool(deps, secret, 'read_artifact', { artifactId: blobSha256, offset: next, limit: 262144 });
-    assert.ok((pg.content as string).length <= 40_000);
-    joined += pg.content as string;
+    assert.equal('content' in pg, false);
+    assert.ok((pg.text as string).length <= 40_000);
+    joined += pg.text as string;
     next = pg.nextOffset as number | null;
   }
   assert.equal(joined, doc);
 
   const large = await callMcpTool(deps, secret, 'read_artifact', { artifactId: blobSha256, limit: 262144, allowLarge: true });
-  assert.equal((large.content as string).length, 262144);
+  assert.equal('content' in large, false);
+  assert.equal((large.text as string).length, 262144);
   assert.equal(large.limitClamped, undefined);
 
   // The cap is documented on every affected tool and allowLarge is in each inputSchema.

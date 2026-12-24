@@ -448,9 +448,12 @@ func TestSmallMCPCrawlAnswersWithPages(t *testing.T) {
 	var calls [][]crawl.Request
 	h := mapTestSite{"https://docs.example.com/": jobTestPage("Home")}.handler(t, &calls)
 	t.Cleanup(h.Close)
-	out, st := h.crawlForMCP(context.Background(), map[string]any{"url": "https://docs.example.com/", "limit": float64(2), "sitemap": "skip"}, http.Header{}, "owner")
+	out, st := h.crawlForMCP(context.Background(), map[string]any{"url": "https://docs.example.com/", "limit": float64(2), "maxDepth": float64(1), "sitemap": "skip"}, http.Header{}, "owner")
 	if data, _ := out["data"].([]map[string]any); st != http.StatusOK || len(data) != 1 || out["status"] != jobCompleted {
 		t.Fatalf("small crawl: %d %v", st, out)
+	}
+	if out["limit"] != 2 || out["maxDepth"] != 1 {
+		t.Fatalf("small crawl must echo configured limit=2 and maxDepth=1, got limit=%v maxDepth=%v", out["limit"], out["maxDepth"])
 	}
 	out, st = h.crawlForMCP(context.Background(), map[string]any{"url": "https://docs.example.com/", "limit": float64(2), "sitemap": "skip", "async": true}, http.Header{}, "owner")
 	if st != http.StatusAccepted || out["status"] != jobQueued || strField(out["crawlId"]) == "" {

@@ -80,9 +80,15 @@ func (h *RouteHandler) ExecuteCompany(ctx context.Context, payload map[string]an
 	} else if key := strings.TrimSpace(h.getenv("GOOGLE_MAPS_API_KEY")); key != "" {
 		fetch.Places = func(ctx context.Context, query string) string { return h.searchPlaces(ctx, key, query) }
 	}
+	c, _ := relayCallerOf(ctx)
+	secDisabledReason := ""
+	if strings.TrimSpace(firstNonEmpty(c.SECContact, h.getenv("SEC_CONTACT"))) == "" {
+		secDisabledReason = "sec_contact_not_configured"
+	}
 	profile, err := company.Build(ctx, company.Request{
 		Name: strField(payload["name"]), Domain: strField(payload["domain"]),
 		IncludeHiring: optionalBool(payload["includeHiring"]), IncludePlaces: optionalBool(payload["includePlaces"]),
+		SECDisabledReason: secDisabledReason,
 	}, fetch)
 	if err != nil {
 		status = http.StatusBadRequest

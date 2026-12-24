@@ -128,7 +128,7 @@ func TestDashboardValues(t *testing.T) {
 	page := dashboard("member")
 	for _, want := range []string{
 		"@bob (member)", `const CSRF = "token-1";`, `const HUB_ORIGIN = "https://hub.example.com";`, `const MCP_SLUG = "edgefetch";`,
-		`<option value="auto">`, `<option value="agent" selected>`,
+		`<option value="auto">`, `<option value="agent" selected>`, `id="clock-fmt-btn"`, `ef_admin_clock`,
 	} {
 		if !strings.Contains(page, want) {
 			t.Errorf("no %s", want)

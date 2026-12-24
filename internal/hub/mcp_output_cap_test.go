@@ -54,7 +54,13 @@ func TestMCPReadArtifactClampsLimitUnlessAllowLarge(t *testing.T) {
 		t.Fatalf("read_artifact failed: %+v", res)
 	}
 	page := decodeMCPToolText(t, res)
-	content, _ := page["content"].(string)
+	if _, hasContent := page["content"]; hasContent {
+		t.Fatalf("MCP read_artifact must not emit top-level content key (collides with CallToolResult.content)")
+	}
+	if page["ok"] != true {
+		t.Fatalf("MCP read_artifact must set ok=true; got %v", page["ok"])
+	}
+	content, _ := page["text"].(string)
 	if len(content) > extract.MCPSafeInlineChars {
 		t.Fatalf("read_artifact returned %d chars without allowLarge; want <= %d", len(content), extract.MCPSafeInlineChars)
 	}
@@ -68,7 +74,10 @@ func TestMCPReadArtifactClampsLimitUnlessAllowLarge(t *testing.T) {
 
 	resLarge := callToolAs(t, rte.handler, fullScopeMCPPrincipal(), "read_artifact", map[string]any{"artifactId": artID, "limit": 262144, "allowLarge": true})
 	large := decodeMCPToolText(t, resLarge)
-	if got := len(large["content"].(string)); got <= extract.MCPSafeInlineChars {
+	if _, hasContent := large["content"]; hasContent {
+		t.Fatalf("MCP read_artifact allowLarge must not emit top-level content key")
+	}
+	if got := len(large["text"].(string)); got <= extract.MCPSafeInlineChars {
 		t.Fatalf("allowLarge:true should return more than the safe cap; got %d", got)
 	}
 	if _, has := large["limitClamped"]; has {

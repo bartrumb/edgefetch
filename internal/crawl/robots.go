@@ -69,12 +69,13 @@ func parseRobotsCacheTTL(header http.Header) time.Duration {
 }
 
 type robotsCheckResult struct {
-	allowed     bool
-	distressed  bool
-	dnsNotFound bool
-	ssrfBlocked bool
-	fetched     bool
-	reason      string
+	allowed          bool
+	distressed       bool
+	dnsNotFound      bool
+	ssrfBlocked      bool
+	ssrfAddressClass string
+	fetched          bool
+	reason           string
 }
 
 func (c *Crawler) checkRobots(ctx context.Context, hs *politeness.HostState, rawURL string) (allowed, distressed, fetched bool, reason string) {
@@ -111,9 +112,10 @@ func (c *Crawler) checkRobotsDetailed(ctx context.Context, hs *politeness.HostSt
 	}
 	if entry.SSRFBlocked {
 		return robotsCheckResult{
-			ssrfBlocked: true,
-			fetched:     fetched,
-			reason:      "blocked by SSRF policy: non-public target address",
+			ssrfBlocked:      true,
+			ssrfAddressClass: classify.SSRFAddressClass(entry.Reason),
+			fetched:          fetched,
+			reason:           "blocked by SSRF policy: non-public target address",
 		}
 	}
 	if entry.Distressed {
@@ -265,10 +267,14 @@ func (c *Crawler) fetchRobotsWithUA(ctx context.Context, target *url.URL, userAg
 				}, 0
 			}
 			if isSSRFBlockError(err) {
+				reason := "blocked by SSRF policy: non-public target address"
+				if cls := classify.SSRFAddressClass(err.Error()); cls != "" {
+					reason = "blocked by SSRF policy (" + cls + "): non-public target address"
+				}
 				return &politeness.RobotsEntry{
 					Distressed:  true,
 					SSRFBlocked: true,
-					Reason:      "blocked by SSRF policy: non-public target address",
+					Reason:      reason,
 					ExpiresAt:   c.Now().Add(politeness.RobotsDistressTTL),
 				}, 0
 			}

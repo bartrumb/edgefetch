@@ -28,6 +28,13 @@ func focusOnQuery(out map[string]any, query string, records []jobs.JSONRecordChu
 		}
 	}
 	ranked := passages.Rank(chunks, query, focusPassages)
+	positive := ranked[:0]
+	for _, c := range ranked {
+		if c.Score > 0 {
+			positive = append(positive, c)
+		}
+	}
+	ranked = positive
 	if len(ranked) == 0 {
 		return
 	}

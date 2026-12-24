@@ -4,7 +4,7 @@ import {
   readArtifactSetText,
   scanArtifactSet,
 } from './artifact-set';
-import { encodeBodyForWire } from './bytes';
+import { bytesToBase64, encodeBodyForWire } from './bytes';
 import { cleanMarkdown } from './clean-markdown';
 import { type Checkpoint, cleanPage } from './markdown-checks';
 import { getActiveCallerAuthContext } from './oauth';
@@ -23,9 +23,30 @@ interface ArtifactLookup {
   metaDb?: D1Database;
   blobSha256: string;
   retention?: ArtifactRetention;
-  format?: 'raw' | 'markdown';
+  format?: 'raw' | 'markdown' | 'image';
   userId?: string;
   visibility?: ArtifactVisibility;
+  /** When true (MCP read_artifact), image artifacts can return native MCP image content blocks. */
+  allowImageBlock?: boolean;
+}
+
+const MAX_AUTO_IMAGE_BYTES = 2 * 1024 * 1024;
+const MAX_EXPLICIT_IMAGE_BYTES = 4 * 1024 * 1024;
+
+function sniffImageMime(bytes: Uint8Array): string | null {
+  if (bytes.byteLength >= 8 && bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47 && bytes[4] === 0x0d && bytes[5] === 0x0a && bytes[6] === 0x1a && bytes[7] === 0x0a) {
+    return 'image/png';
+  }
+  if (bytes.byteLength >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) {
+    return 'image/jpeg';
+  }
+  if (bytes.byteLength >= 6 && bytes[0] === 0x47 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x38 && (bytes[4] === 0x37 || bytes[4] === 0x39) && bytes[5] === 0x61) {
+    return 'image/gif';
+  }
+  if (bytes.byteLength >= 12 && bytes[0] === 0x52 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x46 && bytes[8] === 0x57 && bytes[9] === 0x45 && bytes[10] === 0x42 && bytes[11] === 0x50) {
+    return 'image/webp';
+  }
+  return null;
 }
 
 type ReadFailure = { ok: false; status: number; via?: 'hub'; error: string; message?: string };
@@ -39,6 +60,8 @@ interface ArtifactDocument {
   text: string;
   totalBytes: number;
   bodyEncoding: 'utf-8' | 'base64';
+  imageMimeType?: string;
+  imageBase64?: string;
   checkpoints?: Checkpoint[];
   /** Only the first 4 MB of the stored Markdown are in `text`. */
   sourceTruncated?: true;
@@ -161,23 +184,45 @@ async function loadDocument(params: ArtifactLookup, { kind, sha, notFound }: Art
 
   const { body: text, bodyEncoding } = encodeBodyForWire(raw.bytes);
   const { contentSha256, retention } = raw;
-  return { ok: true, doc: { blobSha256: sha, contentSha256, retention, format: 'raw', text, totalBytes: raw.bytes.byteLength, bodyEncoding } };
+  const imageMimeType = sniffImageMime(raw.bytes) ?? undefined;
+  const imageBase64 = imageMimeType ? (bodyEncoding === 'base64' ? text : bytesToBase64(raw.bytes)) : undefined;
+  return {
+    ok: true,
+    doc: {
+      blobSha256: sha,
+      contentSha256,
+      retention,
+      format: 'raw',
+      text,
+      totalBytes: raw.bytes.byteLength,
+      bodyEncoding,
+      ...(imageMimeType ? { imageMimeType, imageBase64 } : {}),
+    },
+  };
 }
 
 interface ArtifactPage {
   blobSha256: string;
   contentSha256: string;
   retention: ArtifactRetention;
-  format: 'raw' | 'markdown';
+  format: 'raw' | 'markdown' | 'image';
+  requestedFormat?: 'markdown';
+  formatFallback?: 'raw_no_derived_markdown';
   totalChars: number;
   totalBytes: number;
   offset: number;
+  requestedOffset?: number;
+  offsetClamped?: true;
   limit: number;
   nextOffset: number | null;
   hasMore: boolean;
   bodyEncoding: 'utf-8' | 'base64';
+  mimeType?: string;
+  note?: string;
   sourceTruncated?: true;
-  content: string;
+  content?: string;
+  _mcpImageData?: string;
+  _mcpImageMimeType?: string;
 }
 
 export async function readArtifactPage(
@@ -187,20 +232,87 @@ export async function readArtifactPage(
   if ('ok' in asked) return asked;
   const { offset, limit } = asked;
   if (asked.kind === 'set') {
+    if (params.format === 'image') {
+      return { ok: false, status: 400, via: 'hub', error: 'not_an_image', message: 'Artifact set cannot be returned as an image block.' };
+    }
     const set = await readArtifactSetText({ ...setLookupOf(params, asked.sha), offset, limit });
     if (!set.ok) return set;
     const { base, text, totalChars, totalBytes, contentSha256, retention } = set;
     const { start, end, ...place } = pageBounds(text, base, totalChars, offset, limit);
     const content = text.slice(start - base, end - base);
     const kind = { format: 'raw', bodyEncoding: 'utf-8' } as const;
-    return { ok: true, page: { blobSha256: `set:${asked.sha}`, contentSha256, retention, ...kind, totalChars, totalBytes, ...place, content } };
+    const clamp = offset > totalChars ? { requestedOffset: offset, offsetClamped: true as const } : {};
+    return { ok: true, page: { blobSha256: `set:${asked.sha}`, contentSha256, retention, ...kind, totalChars, totalBytes, ...place, ...clamp, content } };
   }
 
   const found = await loadDocument(params, asked);
   if (!found.ok) return found;
-  const { text, checkpoints: _, ...about } = found.doc;
+  const { text, checkpoints: _, imageMimeType, imageBase64, ...about } = found.doc;
+  if (params.allowImageBlock) {
+    if (params.format === 'image') {
+      if (!imageMimeType || !imageBase64 || found.doc.totalBytes > MAX_EXPLICIT_IMAGE_BYTES) {
+        return {
+          ok: false,
+          status: 400,
+          via: 'hub',
+          error: 'not_an_image',
+          message: 'Artifact is not a supported image (PNG, JPEG, GIF, WebP) or exceeds the 4 MiB inline image limit.',
+        };
+      }
+      return {
+        ok: true,
+        page: {
+          ...about,
+          format: 'image',
+          mimeType: imageMimeType,
+          totalChars: text.length,
+          offset: 0,
+          limit,
+          nextOffset: null,
+          hasMore: false,
+          note: 'Returned as a native MCP image content block; pass format:"raw" to inspect raw base64 text.',
+          _mcpImageData: imageBase64,
+          _mcpImageMimeType: imageMimeType,
+        },
+      };
+    }
+    if (params.format === undefined && offset === 0 && imageMimeType && imageBase64 && found.doc.totalBytes <= MAX_AUTO_IMAGE_BYTES) {
+      return {
+        ok: true,
+        page: {
+          ...about,
+          format: 'image',
+          mimeType: imageMimeType,
+          totalChars: text.length,
+          offset: 0,
+          limit,
+          nextOffset: null,
+          hasMore: false,
+          note: 'Returned as a native MCP image content block; pass format:"raw" to inspect raw base64 text.',
+          _mcpImageData: imageBase64,
+          _mcpImageMimeType: imageMimeType,
+        },
+      };
+    }
+  }
   const { start, end, ...place } = pageBounds(text, 0, text.length, offset, limit);
-  return { ok: true, page: { ...about, totalChars: text.length, ...place, content: sliceOf(found.doc, start, end) } };
+  const fallback =
+    params.format === 'markdown' && asked.kind !== 'markdown' && found.doc.format === 'raw'
+      ? { requestedFormat: 'markdown' as const, formatFallback: 'raw_no_derived_markdown' as const }
+      : {};
+  const clamp = offset > text.length ? { requestedOffset: offset, offsetClamped: true as const } : {};
+  return {
+    ok: true,
+    page: {
+      ...about,
+      ...fallback,
+      totalChars: text.length,
+      ...place,
+      ...clamp,
+      ...(imageMimeType ? { mimeType: imageMimeType } : {}),
+      content: sliceOf(found.doc, start, end),
+    },
+  };
 }
 
 /** The page's place in the document, never inside a surrogate pair. `text` holds the document from `base` on, at least up to the page. */
@@ -347,5 +459,5 @@ export async function handleArtifactGetRequest(params: {
     sourceTruncated: Boolean(page.sourceTruncated),
     nextOffset: page.nextOffset,
   });
-  return new Response(page.content, { status: 200, headers });
+  return new Response(page.content ?? '', { status: 200, headers });
 }

@@ -1008,7 +1008,8 @@ test('agent streams, job changes, batch scrapes, MCP replies and catalogs stay p
     assert.equal(catPost.headers.get('cache-control'), 'private, no-store');
     const catBody = (await catPost.json()) as { catalogId: string; artifactId?: string; visibility?: string };
     assert.equal(catBody.visibility, 'private');
-    assert.ok(catBody.artifactId?.startsWith('private/owner/catalog/'), `expected private/owner/catalog/ key, got ${catBody.artifactId}`);
+    assert.match(String(catBody.artifactId), /^[0-9a-f]{64}$/, `expected 64-hex content-addressed artifactId, got ${catBody.artifactId}`);
+    assert.equal(String(catBody.artifactId).includes('private/'), false);
 
     const catGet = await hubWorker.fetch(
       new Request(`https://hub.example.com/v1/catalog/${catBody.catalogId}`, { headers: { authorization: `Bearer ${ownerTok}` } }),

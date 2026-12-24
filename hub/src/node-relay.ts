@@ -49,6 +49,8 @@ export interface RelayOptions {
   needsBrowser?: boolean;
   /** Only this node. */
   site?: string;
+  /** Prefer the node with warm sticky affinity for this host (falls back to fleet order if busy/offline). */
+  stickyHost?: string;
   /** The web searches this request needs are private to its caller. */
   privateSearches?: boolean;
   /** Whose private files `largeFiles` are. Absent for a public request of the owner. */

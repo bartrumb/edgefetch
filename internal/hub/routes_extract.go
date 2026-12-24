@@ -48,6 +48,7 @@ func (h *RouteHandler) HandleExtract(w http.ResponseWriter, r *http.Request) {
 // `budgetMs` ends the reading early and `maxPerHost` limits the pages of one host, for a caller that would rather have
 // some pages soon. The pages left out are in `failedResults`.
 func (h *RouteHandler) ExecuteExtract(ctx context.Context, payload map[string]any, hdr http.Header, ownerID string) (outBody map[string]any, outVia string, outStatus int) {
+	started := time.Now()
 	ctx, span, _ := otel.StartChildSpan(ctx, h.deps.OtelExporter, "edgefetch.extract", 1, nil)
 	statusOut := http.StatusOK
 	defer func() {
@@ -144,7 +145,7 @@ func (h *RouteHandler) ExecuteExtract(ctx context.Context, payload map[string]an
 	if len(adapters) > 0 {
 		describeAnswer(ctx, span, map[string]any{"edgefetch.adapter_id": strings.Join(adapters, ",")})
 	}
-	out := map[string]any{"ok": true, "results": results, "failedResults": failed}
+	out := map[string]any{"ok": true, "durationMs": time.Since(started).Milliseconds(), "results": results, "failedResults": failed}
 	if len(allTrace) > 0 {
 		out["trace"] = allTrace
 		if bypassHost := crawl.RobotsBypassHostFromTrace(allTrace); bypassHost != "" {
@@ -165,9 +166,10 @@ var reHeadingStart = regexp.MustCompile(`^#{1,6}\s`)
 
 // readPage is what a scrape of one URL returned.
 type readPage struct {
-	out    map[string]any
-	via    string
-	status int
+	out        map[string]any
+	via        string
+	status     int
+	durationMs int64
 }
 
 // readPages scrapes the URLs, several hosts at a time and the pages of one host in order. A page there was no time for
@@ -203,7 +205,9 @@ func (h *RouteHandler) readPages(ctx context.Context, urls []string, req ScrapeR
 					continue
 				}
 				if ctx.Err() == nil {
+					pStart := time.Now()
 					pages[i].out, pages[i].via, pages[i].status = h.ExecuteScrape(ctx, req.forURL(urls[i]), hdr, ownerID)
+					pages[i].durationMs = time.Since(pStart).Milliseconds()
 				}
 				if okVal, _ := pages[i].out["ok"].(bool); !okVal && ctx.Err() != nil {
 					pages[i] = pageNotRead("not_fetched", "The time for this call ran out before the page was read.")
@@ -236,7 +240,18 @@ func failedExtract(rawURL string, page readPage) map[string]any {
 }
 
 func extractedPage(rawURL string, page readPage) map[string]any {
-	item := map[string]any{"url": rawURL, "status": firstPositive(intAny(page.out["status"]), page.status), "cached": page.out["cached"] == true}
+	item := map[string]any{
+		"url":        rawURL,
+		"status":     firstPositive(intAny(page.out["status"]), page.status),
+		"cached":     page.out["cached"] == true,
+		"durationMs": page.durationMs,
+	}
+	if page.out["revalidated"] == true {
+		item["revalidated"] = true
+	}
+	if origSt := intAny(page.out["originStatus"]); origSt > 0 {
+		item["originStatus"] = origSt
+	}
 	if trace, ok := page.out["trace"].([]crawl.TraceStep); ok && len(trace) > 0 {
 		item["trace"] = trace
 	}
@@ -251,9 +266,16 @@ func extractedPage(rawURL string, page readPage) map[string]any {
 			item[k] = v
 		}
 	}
-	for _, k := range []string{"extractorId", "contentState", "contentSource", "renderedVia"} {
+	for _, k := range []string{"extractorId", "contentState", "contentSource", "renderedVia", "sourceUsed", "sourceUrl", "etag"} {
 		if v := strField(page.out[k]); v != "" {
 			item[k] = v
+		}
+	}
+	if strField(item["etag"]) == "" {
+		if meta, ok := page.out["metadata"].(map[string]any); ok {
+			if etag := strField(meta["etag"]); etag != "" {
+				item["etag"] = etag
+			}
 		}
 	}
 	return item

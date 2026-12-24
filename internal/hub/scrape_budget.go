@@ -30,6 +30,38 @@ func (h *RouteHandler) cutToMaxChars(ctx context.Context, out map[string]any, re
 		room -= utf16Len(strField(out["markdown"]))
 	}
 	h.cutListsAndJSON(ctx, out, req, room, ownerID)
+	if req.DefaultMaxChars == 0 {
+		h.cutHTMLFields(ctx, out, req, ownerID)
+	}
+}
+
+func (h *RouteHandler) cutHTMLFields(ctx context.Context, out map[string]any, req ScrapeRequest, ownerID string) {
+	if req.MaxChars <= 0 {
+		return
+	}
+	for _, field := range []string{"html", "rawHtml"} {
+		raw, ok := out[field].(string)
+		if !ok {
+			continue
+		}
+		total := utf16Len(raw)
+		if total <= req.MaxChars {
+			continue
+		}
+		cutAt := byteOffsetOfUTF16(raw, req.MaxChars)
+		out[field] = raw[:cutAt]
+		out["htmlTruncated"] = true
+		totalKey, artifactKey := "htmlTotalChars", "htmlArtifactId"
+		if field == "rawHtml" {
+			totalKey, artifactKey = "rawHtmlTotalChars", "rawHtmlArtifactId"
+		}
+		out[totalKey] = total
+		if !req.Ephemeral && strField(out[artifactKey]) == "" {
+			if id := h.persistArtifact(ctx, raw, ownerID, firstNonEmpty(req.Visibility, "public")); id != "" {
+				out[artifactKey] = id
+			}
+		}
+	}
 }
 
 func (h *RouteHandler) cutListsAndJSON(ctx context.Context, out map[string]any, req ScrapeRequest, room int, ownerID string) {
@@ -68,6 +100,10 @@ func (h *RouteHandler) cutMarkdown(ctx context.Context, out map[string]any, req 
 	if !req.Ephemeral {
 		if id := h.persistArtifact(ctx, md, ownerID, firstNonEmpty(req.Visibility, "public")); id != "" {
 			out["markdownArtifactId"] = id
+			out["nextCall"] = map[string]any{
+				"tool":      "read_artifact",
+				"arguments": map[string]any{"artifactId": id, "offset": count(*next)},
+			}
 		}
 	}
 }

@@ -102,6 +102,12 @@ func (h *RouteHandler) scrapeEnvelope(in scrapeEnvelopeInput) map[string]any {
 		"rendered": in.Rendered || in.RenderedVia != "", "metadata": meta,
 		"markdown": in.Markdown, "text": in.Text, "links": nonNilStrings(in.Links), "images": in.Images,
 	}
+	if in.Status > 0 {
+		out["originStatus"] = in.Status
+	}
+	if cleanETag := extract.SanitizeScrapedMetadataField(in.ETag, 256); cleanETag != "" {
+		out["etag"] = cleanETag
+	}
 	if in.Title != "" {
 		out["title"] = in.Title
 		meta["title"] = in.Title

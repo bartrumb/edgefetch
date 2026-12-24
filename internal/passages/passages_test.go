@@ -96,9 +96,27 @@ func TestRankPrefersMatchesAndPenalizesBoilerplate(t *testing.T) {
 
 func TestQueryTerms(t *testing.T) {
 	got := QueryTerms("What is the Pricing, pricing? a b c1")
-	want := []string{"what", "is", "the", "pricing", "c1"}
+	want := []string{"pricing", "c1"}
 	if strings.Join(got, ",") != strings.Join(want, ",") {
 		t.Errorf("QueryTerms = %v, want %v", got, want)
+	}
+	// All-stopword fallback preserves terms rather than returning empty.
+	if fb := QueryTerms("what is this"); strings.Join(fb, ",") != "what,is,this" {
+		t.Errorf("all-stopword fallback = %v, want [what is this]", fb)
+	}
+	// camelCase and snake_case identifiers expand to match hyphenated/spaced prose.
+	camel := QueryTerms("IfNoneMatch HTMLParser rate_limit")
+	for _, expected := range []string{"ifnonematch", "if", "none", "match", "htmlparser", "html", "parser", "rate_limit", "rate", "limit"} {
+		found := false
+		for _, tok := range camel {
+			if tok == expected {
+				found = true
+				break
+			}
+		}
+		if !found {
+			t.Errorf("expected %q in QueryTerms(%q), got %v", expected, "IfNoneMatch HTMLParser rate_limit", camel)
+		}
 	}
 }
 

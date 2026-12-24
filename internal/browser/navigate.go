@@ -340,9 +340,13 @@ func readDocumentHTML(ctx context.Context, cdp *cdpConn, sessionID string) (html
 			const hasAttrFn = Element.prototype.hasAttribute;
 			const getAttrFn = Element.prototype.getAttribute;
 			const setAttrFn = Element.prototype.setAttribute;
+			const removeAttrFn = Element.prototype.removeAttribute;
 			const querySelectorFn = Element.prototype.querySelector;
 			const htmlHiddenGetter = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "hidden")?.get;
 			const htmlStyleGetter = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "style")?.get;
+			const inputCheckedGetter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "checked")?.get;
+			const inputTypeGetter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "type")?.get;
+			const optionSelectedGetter = Object.getOwnPropertyDescriptor(HTMLOptionElement.prototype, "selected")?.get;
 			const CHALLENGE_DESC_SEL = '[id*="challenge" i], [id*="turnstile" i], [id*="captcha" i], .cf-turnstile, .h-captcha, .g-recaptcha, .px-captcha, [class*="awswaf" i], [data-sitekey], [data-turnstile-callback], [src*="turnstile" i], [src*="captcha" i], [src*="hcaptcha" i], [src*="recaptcha" i], [src*="awswaf" i], [src*="_incapsula_resource" i], [src*="challenge-platform" i], [src*="perimeterx" i]';
 
 			const hasChallengeSrc = (srcVal) => {
@@ -410,6 +414,16 @@ func readDocumentHTML(ctx context.Context, cdp *cdpConn, sessionID string) (html
 				const nowInBody = inBody || tag === "body";
 				if (inBody && isHiddenBodySubtree(node, tag, insideClosedDetails)) return null;
 				const copy = cloneNodeFn.call(node, false);
+				if (tag === "input" && inputCheckedGetter) {
+					const itype = String(inputTypeGetter ? inputTypeGetter.call(node) : (getAttrFn.call(node, "type") || "")).toLowerCase();
+					if (itype === "checkbox" || itype === "radio") {
+						if (inputCheckedGetter.call(node)) setAttrFn.call(copy, "checked", "");
+						else removeAttrFn.call(copy, "checked");
+					}
+				} else if (tag === "option" && optionSelectedGetter) {
+					if (optionSelectedGetter.call(node)) setAttrFn.call(copy, "selected", "");
+					else removeAttrFn.call(copy, "selected");
+				}
 				let childClosedDetails = insideClosedDetails;
 				if (tag === "details") {
 					if (!hasAttrFn.call(node, "open")) childClosedDetails = true;

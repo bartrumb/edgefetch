@@ -13,6 +13,7 @@ import (
 func ProjectLeanCatalogRecord(rec CatalogRecord) LeanCatalogRecord {
 	var minP, maxP *float64
 	var currency *string
+	var primarySKU *string
 	available := false
 	var fallbackVariantImg *string
 
@@ -31,6 +32,10 @@ func ProjectLeanCatalogRecord(rec CatalogRecord) LeanCatalogRecord {
 		if currency == nil && v.Currency != nil && *v.Currency != "" {
 			cp := *v.Currency
 			currency = &cp
+		}
+		if primarySKU == nil && v.SKU != nil && strings.TrimSpace(*v.SKU) != "" {
+			cp := strings.TrimSpace(*v.SKU)
+			primarySKU = &cp
 		}
 		if v.Available != nil && *v.Available {
 			available = true
@@ -58,6 +63,7 @@ func ProjectLeanCatalogRecord(rec CatalogRecord) LeanCatalogRecord {
 		Title:        rec.Title,
 		Vendor:       rec.Vendor,
 		ProductType:  rec.ProductType,
+		SKU:          primarySKU,
 		Available:    available,
 		PriceMin:     minP,
 		PriceMax:     maxP,
@@ -66,6 +72,7 @@ func ProjectLeanCatalogRecord(rec CatalogRecord) LeanCatalogRecord {
 		VariantCount: len(rec.Variants),
 		PublishedAt:  rec.PublishedAt,
 		UpdatedAt:    rec.UpdatedAt,
+		MatchedIn:    rec.MatchedIn,
 	}
 }
 

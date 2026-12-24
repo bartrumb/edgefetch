@@ -367,6 +367,10 @@ func (h *RouteHandler) scrapeAllowed(ctx context.Context, r scrapeRun, span *ote
 		}
 		if hit, status, via := h.checkScrapeCache(ctx, r.req.cacheURL(r.u, r.opts), r.ownerID, maxAgeMs, ifNoneMatch); status != 0 {
 			if hit != nil && status == http.StatusOK {
+				if r.req.DiscoverLlmsTxt != nil && !*r.req.DiscoverLlmsTxt && !r.opts.wants("llmsTxt") {
+					delete(hit, "llms")
+					delete(hit, "llmsTxt")
+				}
 				keepPage(ctx, hit, false)
 				h.cutToMaxChars(ctx, hit, r.req, r.ownerID)
 				if !r.req.skipFormatProjection {
@@ -375,7 +379,7 @@ func (h *RouteHandler) scrapeAllowed(ctx context.Context, r scrapeRun, span *ote
 			}
 			return &scrapeAnswer{body: hit, via: via, status: status}
 		}
-	case r.req.MaxAgeMs != nil && maxAgeMs == 0:
+	case maxAgeMs == 0:
 		known, knownETag = h.peekScrapeCacheForRevalidation(ctx, r.req.cacheURL(r.u, r.opts), r.ownerID)
 		if fromAdapterAPI(known) { // its ETag belongs to the API, not to the page
 			known, knownETag = nil, ""
@@ -457,12 +461,13 @@ func (h *RouteHandler) scrapePage(ctx context.Context, r scrapeRun, known map[st
 	started := time.Now()
 	u, interactSpec := r.u, r.interact()
 	// The query is not sent: the hub needs the whole page for the other formats, and picks the passages itself.
+	discoverLlms := r.req.DiscoverLlmsTxt == nil || *r.req.DiscoverLlmsTxt || r.opts.wants("llmsTxt")
 	call := crawl.FetchCall{
 		MaxSeconds: defaultScrapeSeconds,
-		Options:    crawl.Options{Concurrency: 1, IncludeBody: true, RespectRobots: crawl.Bool(r.respectRobots), DiscoverLlms: crawl.Bool(true)},
+		Options:    crawl.Options{Concurrency: 1, IncludeBody: true, RespectRobots: crawl.Bool(r.respectRobots), DiscoverLlms: crawl.Bool(discoverLlms)},
 		Requests: []crawl.Request{{
 			ID: "scrape-1", URL: u, Kind: r.kind(), IfNoneMatch: knownETag,
-			DiscoverLlms: crawl.Bool(true), RenderMode: r.req.RenderMode, Mobile: r.req.Mobile, Interact: interactSpec,
+			DiscoverLlms: crawl.Bool(discoverLlms), RenderMode: r.req.RenderMode, Mobile: r.req.Mobile, Interact: interactSpec,
 			StoreLarge: interactSpec == nil,
 		}},
 	}
@@ -492,9 +497,17 @@ func (h *RouteHandler) scrapePage(ctx context.Context, r scrapeRun, known map[st
 	if res.Status == http.StatusNotModified && known != nil {
 		body := cloneMap(known)
 		delete(body, "_originEtag")
+		if r.req.DiscoverLlmsTxt != nil && !*r.req.DiscoverLlmsTxt && !r.opts.wants("llmsTxt") {
+			delete(body, "llms")
+			delete(body, "llmsTxt")
+		}
 		body["ok"], body["cached"], body["revalidated"] = true, true, true
 		body["originStatus"] = http.StatusNotModified
 		body["status"], body["via"] = http.StatusOK, "cache:r2-d1"
+		body["durationMs"] = time.Since(started).Milliseconds()
+		if strField(body["etag"]) == "" && knownETag != "" {
+			body["etag"] = knownETag
+		}
 		keepPage(ctx, body, false)
 		h.cutToMaxChars(ctx, body, r.req, r.ownerID)
 		return &scrapeAnswer{body: body, via: "cache:r2-d1", status: http.StatusOK}
@@ -530,6 +543,7 @@ func (h *RouteHandler) scrapePage(ctx context.Context, r scrapeRun, known map[st
 	}
 
 	out, finalVia := h.buildExtractedScrapeOutput(ctx, u, res, rawBody, via, r.opts, r.req, r.hdr, r.ownerID)
+	out["durationMs"] = time.Since(started).Milliseconds()
 	if len(res.Trace) > 0 {
 		out["trace"] = res.Trace
 	}
@@ -575,8 +589,13 @@ func (h *RouteHandler) failedPageAnswer(ctx context.Context, r scrapeRun, res cr
 	if len(res.Trace) > 0 {
 		body["trace"] = res.Trace
 	}
-	if r.req.interactSpec != nil && res.SessionID != "" {
-		body["_backendSessionId"] = res.SessionID
+	if r.req.interactSpec != nil {
+		if res.SessionID != "" {
+			body["_backendSessionId"] = res.SessionID
+		}
+		if len(res.ActionResults) > 0 {
+			body["actionResults"] = res.ActionResults
+		}
 	}
 	outcome := fmt.Sprint(body["outcome"])
 	return &scrapeAnswer{body: body, via: via, status: status, problem: firstNonEmpty(outcome, res.Problem), outcome: outcome}
@@ -645,6 +664,10 @@ func largeTextScrapeOutput(u string, res crawl.Result, start, via string, maxCha
 		"markdown": md, "text": md, "metadata": map[string]any{"sourceURL": u, "contentType": res.ContentType},
 		"contentSha256": set.ContentSHA256, "artifactId": set.ID, "artifactSet": set,
 		"truncated": true, "totalChars": set.Bytes, "nextOffset": next, "remainingChars": set.Bytes - next,
+		"nextCall": map[string]any{
+			"tool":      "read_artifact",
+			"arguments": map[string]any{"artifactId": set.ID, "offset": next},
+		},
 		"warnings": []string{fetchtool.LargeTextHint + " Other formats and filters were not applied."},
 	}
 	if len(res.Trace) > 0 {
@@ -785,6 +808,13 @@ func (h *RouteHandler) buildExtractedScrapeOutput(
 	if isPDF { // a node names the Markdown it made of the file
 		in.ContentType = "application/pdf"
 		in.Title = firstNonEmpty(in.Title, extract.ExtractPDFTitle(in.Markdown, finalURL))
+		if contentSHA == "" {
+			if res.Artifact != nil && res.Artifact.ContentSHA256 != "" {
+				contentSHA = res.Artifact.ContentSHA256
+			} else if in.Markdown != "" {
+				contentSHA = sha256HexStr(in.Markdown)
+			}
+		}
 	}
 	in.Text = firstNonEmpty(in.Text, in.Markdown)
 	out := h.scrapeEnvelope(in)

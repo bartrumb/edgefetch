@@ -4,7 +4,7 @@
   "info": {
     "title": "EdgeFetch Hub API",
     "summary": "Self-hosted web scraping, search, browser automation, and MCP coordinator for AI agents.",
-    "version": "2.9.10",
+    "version": "2.9.11",
     "description": "EdgeFetch Hub coordinates polite outbound-only Go worker nodes (HTTP/2, Headless Chromium, Poppler PDF/OCR, and built-in keyless site adapters) with strict RFC 9309 robots.txt and Content-Signal compliance, D1 FTS5 hybrid search, R2 content-addressed artifacts, self-hosted OAuth 2.1 PKCE, and Streamable HTTP Model Context Protocol (`POST /mcp`).",
     "contact": {
       "name": "EdgeFetch",
@@ -4708,7 +4708,12 @@
             "type": "integer",
             "minimum": 0,
             "default": 0,
-            "description": "Return a cached scrape result if fetched with the same options within maxAgeMs milliseconds. When maxAgeMs is explicitly set to 0 and a stored ETag validator exists, conditionally revalidates against the origin via If-None-Match (returning cached:true, revalidated:true, originStatus:304 when unchanged); pass noCache:true to force an unconditional re-fetch."
+            "description": "Return a cached scrape result if fetched with the same options within maxAgeMs milliseconds. When maxAgeMs is 0 (the default) and a stored ETag validator exists, conditionally revalidates against the origin via If-None-Match (returning cached:true, revalidated:true, originStatus:304 when unchanged); pass noCache:true to force an unconditional re-fetch."
+          },
+          "noCache": {
+            "type": "boolean",
+            "default": false,
+            "description": "Bypass cached responses and conditional ETag revalidation to force an unconditional origin fetch."
           },
           "redactPii": {
             "type": "boolean",
@@ -4972,7 +4977,7 @@
           "includeScreenshots": {
             "type": "boolean",
             "default": false,
-            "description": "Return per-action screenshots (from screenshot actions and observe actions with screenshot:true). MCP responses return them as stored-artifact refs in actionScreenshotArtifacts; read each with read_artifact({ artifactId, format: \"raw\" })."
+            "description": "Return per-action screenshots (from screenshot actions and observe actions with screenshot:true). MCP responses return them as stored-artifact refs in actionScreenshotArtifacts; read each with read_artifact({ artifactId, format: \"image\" }) for a native MCP image block or format: \"raw\" for base64."
           },
           "actions": {
             "type": "array",
@@ -5544,7 +5549,23 @@
           },
           "query": {
             "type": "string",
-            "description": "Optional keyword filter across title, handle, vendor, tags, and SKUs when paging catalogId."
+            "description": "Optional keyword filter across title, handle, SKU, productType, vendor, variant title, and tags when paging catalogId (ranks primary visible matches ahead of tag-only matches and populates matchedIn)."
+          },
+          "queryFields": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "title",
+                "handle",
+                "sku",
+                "productType",
+                "vendor",
+                "variantTitle",
+                "tags"
+              ]
+            },
+            "description": "Optional subset of fields to search when query is set (defaults to all searchable fields)."
           },
           "target": {
             "type": "string",
@@ -7824,7 +7845,12 @@
             "type": "integer",
             "minimum": 0,
             "default": 0,
-            "description": "Return a cached scrape result if fetched with the same options within maxAgeMs milliseconds. When maxAgeMs is explicitly set to 0 and a stored ETag validator exists, conditionally revalidates against the origin via If-None-Match (returning cached:true, revalidated:true, originStatus:304 when unchanged); pass noCache:true to force an unconditional re-fetch."
+            "description": "Return a cached scrape result if fetched with the same options within maxAgeMs milliseconds. When maxAgeMs is 0 (the default) and a stored ETag validator exists, conditionally revalidates against the origin via If-None-Match (returning cached:true, revalidated:true, originStatus:304 when unchanged); pass noCache:true to force an unconditional re-fetch."
+          },
+          "noCache": {
+            "type": "boolean",
+            "default": false,
+            "description": "Bypass cached responses and conditional ETag revalidation to force an unconditional origin fetch."
           },
           "redactPii": {
             "type": "boolean",
@@ -8380,7 +8406,7 @@
           "includeScreenshots": {
             "type": "boolean",
             "default": false,
-            "description": "Return per-action screenshots (from screenshot actions and observe actions with screenshot:true). MCP responses return them as stored-artifact refs in actionScreenshotArtifacts; read each with read_artifact({ artifactId, format: \"raw\" })."
+            "description": "Return per-action screenshots (from screenshot actions and observe actions with screenshot:true). MCP responses return them as stored-artifact refs in actionScreenshotArtifacts; read each with read_artifact({ artifactId, format: \"image\" }) for a native MCP image block or format: \"raw\" for base64."
           },
           "actions": {
             "type": "array",
@@ -8523,9 +8549,10 @@
             "type": "string",
             "enum": [
               "raw",
-              "markdown"
+              "markdown",
+              "image"
             ],
-            "description": "Optional output format (\"raw\" default for raw artifacts: the stored bytes as-is, no Markdown fence, so joined pages reproduce a JSON body exactly; \"markdown\" reads derived clean Markdown when available)."
+            "description": "Optional output format (\"raw\" returns stored bytes as-is with no Markdown fence; \"markdown\" reads derived clean Markdown when available; \"image\" returns a native MCP image content block for PNG/JPEG/GIF/WebP artifacts up to 4 MiB, and omitting format at offset 0 auto-returns native image blocks for images up to 2 MiB)."
           },
           "retention": {
             "type": "string",
@@ -9022,7 +9049,23 @@
           },
           "query": {
             "type": "string",
-            "description": "Optional keyword filter across title, handle, vendor, tags, and SKUs when paging catalogId."
+            "description": "Optional keyword filter across title, handle, SKU, productType, vendor, variant title, and tags when paging catalogId (ranks primary visible matches ahead of tag-only matches and populates matchedIn)."
+          },
+          "queryFields": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "title",
+                "handle",
+                "sku",
+                "productType",
+                "vendor",
+                "variantTitle",
+                "tags"
+              ]
+            },
+            "description": "Optional subset of fields to search when query is set (defaults to all searchable fields)."
           },
           "target": {
             "type": "string",

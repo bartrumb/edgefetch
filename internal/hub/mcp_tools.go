@@ -2,6 +2,7 @@ package hub
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"net/http"
 	"strings"
@@ -129,11 +130,147 @@ func (h *RouteHandler) artifactForMCP(ctx context.Context, name string, args map
 		}
 		return mcpReply(http.StatusOK, found)
 	}
+	if req.Format == "image" {
+		if strings.HasPrefix(strings.ToLower(strings.TrimSpace(req.ArtifactID)), "set:") {
+			return mcpReply(http.StatusBadRequest, map[string]any{
+				"ok":        false,
+				"error":     "not_an_image",
+				"retryable": false,
+				"message":   "Artifact set cannot be returned as an image block.",
+			})
+		}
+		req.Offset = 0
+	}
 	page, status, code := h.readArtifact(ctx, req)
 	if page == nil || status != http.StatusOK {
 		return mcpReply(max(status, http.StatusBadRequest), map[string]any{"error": firstNonEmpty(code, "artifact_not_found")})
 	}
+	if req.Format == "image" || (req.Format == "" && req.Offset == 0) {
+		if mime, ok := sniffImageBase64(page.Content); ok {
+			maxBytes := 2 * 1024 * 1024
+			if req.Format == "image" {
+				maxBytes = 4 * 1024 * 1024
+			}
+			// Base64 expands 3 bytes to 4 chars; allow a tiny margin for whitespace/padding.
+			maxB64Chars := ((maxBytes+2)/3)*4 + 16
+			tooLarge := page.TotalChars > maxB64Chars
+			fullB64 := ""
+			if !tooLarge {
+				if !page.Truncated && page.Offset == 0 {
+					fullB64 = page.Content
+				} else {
+					var sb strings.Builder
+					sb.Grow(page.TotalChars)
+					off := 0
+					for {
+						chunkReq := req
+						chunkReq.Offset = off
+						chunkReq.Limit = 256 << 10
+						chunk, cst, _ := h.readArtifact(ctx, chunkReq)
+						if chunk == nil || cst != http.StatusOK || len(chunk.Content) == 0 {
+							tooLarge = true
+							break
+						}
+						if sb.Len()+len(chunk.Content) > maxB64Chars {
+							tooLarge = true
+							break
+						}
+						sb.WriteString(chunk.Content)
+						if !chunk.Truncated || chunk.NextOffset == nil || *chunk.NextOffset <= off {
+							break
+						}
+						off = *chunk.NextOffset
+					}
+					fullB64 = sb.String()
+				}
+			}
+			if !tooLarge {
+				cleanB64 := stripBase64Whitespace(fullB64)
+				if rawBytes, valid := decodedImageLen(cleanB64); valid && rawBytes <= maxBytes {
+					out := map[string]any{
+						"artifactId":        page.ArtifactID,
+						"format":            "image",
+						"mimeType":          mime,
+						"totalChars":        page.TotalChars,
+						"offset":            0,
+						"hasMore":           false,
+						"nextOffset":        nil,
+						"note":              `Returned as a native MCP image content block; pass format:"raw" to inspect raw base64 text.`,
+						"_mcpImageData":     cleanB64,
+						"_mcpImageMimeType": mime,
+					}
+					return mcpReply(http.StatusOK, out)
+				}
+			}
+		}
+		if req.Format == "image" {
+			return mcpReply(http.StatusBadRequest, map[string]any{
+				"ok":        false,
+				"error":     "not_an_image",
+				"retryable": false,
+				"message":   "Artifact is not a supported image (PNG, JPEG, GIF, WebP) or exceeds the 4 MiB inline image limit.",
+			})
+		}
+	}
 	return mcpReply(status, page)
+}
+
+func stripBase64Whitespace(s string) string {
+	if !strings.ContainsAny(s, " \t\r\n") {
+		return s
+	}
+	var sb strings.Builder
+	sb.Grow(len(s))
+	for i := range len(s) {
+		switch s[i] {
+		case ' ', '\t', '\r', '\n':
+		default:
+			sb.WriteByte(s[i])
+		}
+	}
+	return sb.String()
+}
+
+func decodedImageLen(cleanB64 string) (int, bool) {
+	if len(cleanB64) < 16 || len(cleanB64)%4 != 0 {
+		return 0, false
+	}
+	n := base64.StdEncoding.DecodedLen(len(cleanB64))
+	if strings.HasSuffix(cleanB64, "==") {
+		n -= 2
+	} else if strings.HasSuffix(cleanB64, "=") {
+		n--
+	}
+	return n, n >= 12
+}
+
+func sniffImageBase64(s string) (mime string, ok bool) {
+	trimmed := strings.TrimSpace(s)
+	if len(trimmed) < 16 {
+		return "", false
+	}
+	headLen := min(len(trimmed), 24)
+	headLen -= headLen % 4
+	if headLen < 16 {
+		return "", false
+	}
+	head, err := base64.StdEncoding.DecodeString(trimmed[:headLen])
+	if err != nil || len(head) < 12 {
+		return "", false
+	}
+	switch {
+	case len(head) >= 8 && head[0] == 0x89 && head[1] == 0x50 && head[2] == 0x4e && head[3] == 0x47 && head[4] == 0x0d && head[5] == 0x0a && head[6] == 0x1a && head[7] == 0x0a:
+		mime = "image/png"
+	case head[0] == 0xff && head[1] == 0xd8 && head[2] == 0xff:
+		mime = "image/jpeg"
+	case head[0] == 0x47 && head[1] == 0x49 && head[2] == 0x46 && head[3] == 0x38 && (head[4] == 0x37 || head[4] == 0x39) && head[5] == 0x61:
+		mime = "image/gif"
+	case head[0] == 0x52 && head[1] == 0x49 && head[2] == 0x46 && head[3] == 0x46 && head[8] == 0x57 && head[9] == 0x45 && head[10] == 0x42 && head[11] == 0x50:
+		mime = "image/webp"
+	default:
+		return "", false
+	}
+	return mime, true
 }
 
 func (h *RouteHandler) crawlToolForMCP(ctx context.Context, args map[string]any, hdr http.Header, owner string) (map[string]any, int) {

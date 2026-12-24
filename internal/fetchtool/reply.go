@@ -33,22 +33,24 @@ const inlineCapHint = "Output is cut for MCP clients; call read_artifact with th
 
 // Result is what the reply depends on of a crawl.Result.
 type Result struct {
-	ID             string            `json:"id"`
-	URL            string            `json:"url"`
-	FinalURL       string            `json:"finalUrl"`
-	Kind           string            `json:"kind"`
-	Outcome        string            `json:"outcome"`
-	BlockedReason  string            `json:"blockedReason"`
-	Problem        string            `json:"problem"`
-	Status         int               `json:"status"`
-	ContentType    string            `json:"contentType"`
-	Headers        json.RawMessage   `json:"headers"`
-	PaymentHeaders map[string]string `json:"paymentHeaders"`
-	WAF            json.RawMessage   `json:"waf"`
-	RetryAfter     string            `json:"retryAfter"`
-	Truncated      bool              `json:"truncated"`
-	BodyOmitted    bool              `json:"bodyOmitted"`
-	Artifact       struct {
+	ID                  string            `json:"id"`
+	URL                 string            `json:"url"`
+	FinalURL            string            `json:"finalUrl"`
+	Kind                string            `json:"kind"`
+	Outcome             string            `json:"outcome"`
+	BlockedReason       string            `json:"blockedReason"`
+	BlockedPhase        string            `json:"blockedPhase"`
+	BlockedAddressClass string            `json:"blockedAddressClass"`
+	Problem             string            `json:"problem"`
+	Status              int               `json:"status"`
+	ContentType         string            `json:"contentType"`
+	Headers             json.RawMessage   `json:"headers"`
+	PaymentHeaders      map[string]string `json:"paymentHeaders"`
+	WAF                 json.RawMessage   `json:"waf"`
+	RetryAfter          string            `json:"retryAfter"`
+	Truncated           bool              `json:"truncated"`
+	BodyOmitted         bool              `json:"bodyOmitted"`
+	Artifact            struct {
 		BlobSHA256 string `json:"blobSha256"`
 	} `json:"artifact"`
 	ArtifactSet struct {
@@ -131,11 +133,37 @@ func (reply *Reply) single(r Result) {
 	}
 	if outcome == "blocked" {
 		reply.IsError = true
+		if r.Status == 0 || r.Status == statusForbidden {
+			reply.Fields["httpStatus"] = statusForbidden
+		}
+	}
+	if r.Status > 0 && c["status"] != 0 {
+		reply.Fields["originStatus"] = r.Status
+	}
+	if r.Status == 304 {
+		reply.Fields["revalidated"] = true
+	}
+	if etag, _ := c["etag"].(string); etag != "" {
+		reply.Fields["etag"] = etag
+	}
+	if nextCall, ok := c["nextCall"]; ok && nextCall != nil {
+		reply.Fields["nextCall"] = nextCall
 	}
 	if why := c["blocked"]; why != nil && (outcome == "blocked" || outcome == "skip") {
 		reply.Fields["blocked"] = why
 		if outcome == "blocked" {
 			reply.Fields["outcome"] = outcome
+			if whyMap, ok := why.(map[string]any); ok {
+				if reason, _ := whyMap["reason"].(string); reason != "" && reply.Fields["error"] == nil {
+					reply.Fields["error"] = reason
+				}
+				if reply.Fields["retryable"] == nil {
+					reply.Fields["retryable"] = whyMap["retryable"] == true
+				}
+				if msg, _ := whyMap["message"].(string); msg != "" && reply.Fields["message"] == nil {
+					reply.Fields["message"] = msg
+				}
+			}
 		}
 	}
 	if !reply.IsError && outcome == "ok" && (mediaType(r.ContentType) == "text/html" || mediaType(r.ContentType) == "application/xhtml+xml") {
@@ -185,6 +213,10 @@ func (r Result) change(autoKind bool, p Plan, now time.Time) map[string]any {
 		r.Problem, c["problem"] = problem, problem
 	}
 	r.filterHeaders(c)
+	if r.Status == 304 {
+		c["originStatus"] = 304
+		c["revalidated"] = true
+	}
 	if r.Artifact.BlobSHA256 != "" {
 		c["artifactId"] = r.Artifact.BlobSHA256
 	}
@@ -217,6 +249,14 @@ func (r Result) filterHeaders(c map[string]any) {
 	}
 	var headers map[string]string
 	_ = json.Unmarshal(r.Headers, &headers)
+	for k, v := range headers {
+		if strings.EqualFold(k, "etag") {
+			if trimmed := strings.TrimSpace(v); trimmed != "" {
+				c["etag"] = trimmed
+			}
+			break
+		}
+	}
 	safe := extract.FilterSafeResponseHeaders(headers)
 	if currency := headers[extract.CartCurrencyHeader]; currency != "" {
 		if safe == nil {
@@ -241,6 +281,9 @@ func (r *Result) correctOutcome(autoKind bool, c map[string]any) {
 		r.Outcome, r.Problem, c["problem"] = "ok", "", nil
 	case arrived && r.Outcome == "skip" && autoKind && (r.BodyLength > 0 || r.Artifact.BlobSHA256 != "") && isText(r.ContentType):
 		// The kind was our guess, so a different kind of text is what the caller wants.
+		r.Outcome, r.Problem, c["problem"] = "ok", "", nil
+	case arrived && r.Outcome == "skip" && r.Kind == "feed" && (r.BodyLength > 0 || r.Artifact.BlobSHA256 != "") && isXMLAccept(r.ContentType):
+		// Explicit kind="feed" on an RSS/Atom/XML endpoint that returned valid XML.
 		r.Outcome, r.Problem, c["problem"] = "ok", "", nil
 	}
 	if autoKind && r.Outcome == "ok" && r.Kind == "page" {
@@ -320,8 +363,17 @@ func (r *Result) explainFailure(c map[string]any, now time.Time) {
 // block describes a page that the node refused to read. Nothing that came with the refusal is for the caller.
 func (r *Result) block(c map[string]any, reason, message string) {
 	r.Outcome = "blocked"
+	blocked := map[string]any{"reason": reason, "retryable": false, "message": message}
+	if reason == "ssrf" {
+		if phase := strings.TrimSpace(r.BlockedPhase); phase != "" {
+			blocked["phase"] = phase
+		}
+		if cls := strings.TrimSpace(r.BlockedAddressClass); cls != "" {
+			blocked["addressClass"] = cls
+		}
+	}
 	maps.Copy(c, map[string]any{
-		"blockedReason": reason, "problem": message, "blocked": map[string]any{"reason": reason, "retryable": false, "message": message},
+		"blockedReason": reason, "problem": message, "blocked": blocked,
 		"body": nil, "artifact": nil, "artifactId": nil,
 	})
 }
@@ -352,14 +404,34 @@ func (r Result) page(c map[string]any, p Plan) {
 	if !p.IncludeBody {
 		shown = 0
 	}
+	artifactID := r.Artifact.BlobSHA256
+	if r.ArtifactSet.ID != "" && r.Truncated {
+		artifactID = r.ArtifactSet.ID
+	}
 	switch {
 	case r.ArtifactSet.ID != "" && r.Truncated:
 		// The body is only the start of a long file that the hub keeps whole. Offsets count in all of it.
 		whole = r.ArtifactSet.Chars
 		c["artifactId"], c["hint"] = r.ArtifactSet.ID, LargeTextHint
 	case shown == 0: // left out by the node or on request
+		if !p.IncludeBody && !p.Batch {
+			c["bodyOmitted"] = true
+			c["hasMore"] = false
+			if artifactID != "" && (whole > 0 || r.BodyOmitted) {
+				c["offset"], c["nextOffset"] = 0, 0
+				c["nextCall"] = map[string]any{
+					"tool":      "read_artifact",
+					"arguments": map[string]any{"artifactId": artifactID, "offset": 0},
+				}
+			}
+			return
+		}
 		if r.Artifact.BlobSHA256 != "" && (whole > 0 || r.BodyOmitted) {
 			c["offset"], c["nextOffset"], c["hasMore"] = 0, 0, true
+			c["nextCall"] = map[string]any{
+				"tool":      "read_artifact",
+				"arguments": map[string]any{"artifactId": r.Artifact.BlobSHA256, "offset": 0},
+			}
 		}
 		return
 	case shown == whole:
@@ -372,6 +444,12 @@ func (r Result) page(c map[string]any, p Plan) {
 	}
 	c["offset"], c["nextOffset"], c["hasMore"] = 0, shown, true
 	c["bodyOriginalChars"], c["bodyPreviewTruncated"] = whole, true
+	if artifactID != "" {
+		c["nextCall"] = map[string]any{
+			"tool":      "read_artifact",
+			"arguments": map[string]any{"artifactId": artifactID, "offset": shown},
+		}
+	}
 }
 
 // BlockedInfo is the `blocked` detail of a page that did not arrive: what stopped it and what to try instead.

@@ -1277,6 +1277,13 @@ func NormalizeTitleFamily(title string) (family string, seniority string) {
 	if hasSeniorManager && len(rest) > 0 && rest[len(rest)-1] != "manager" {
 		rest = append(append([]string(nil), rest...), "manager")
 	}
+	if len(rest) == 1 && rest[0] == "engineer" && headIdx+1 < len(clauses) {
+		if next := trimSalaryConnectors(clauses[headIdx+1].rest); len(next) > 0 {
+			if spec := classifyEngineerSpecialty(next); spec != "" {
+				rest = strings.Fields(spec)
+			}
+		}
+	}
 	family = canonicalSalaryFamily(rest)
 	if strings.HasSuffix(family, " manager") {
 		fw := strings.Fields(family)
@@ -1308,6 +1315,83 @@ func NormalizeTitleFamily(title string) (family string, seniority string) {
 		best = SeniorityUnspecified
 	}
 	return family, best
+}
+
+// classifyEngineerSpecialty turns a trailing specialization clause on a bare "Engineer, <specialty>" title
+// (e.g. "Sr. Engineer, Design Quality Assurance", "Senior Engineer, Mechanical", "Senior Engineer, AI Engineering")
+// into its distinct engineering family instead of collapsing it into generic "software engineer".
+// Location or generic team clauses return "" so "Senior Engineer, Austin" still normalizes normally.
+func classifyEngineerSpecialty(words []string) string {
+	joined := strings.Join(words, " ")
+	has := func(target string) bool {
+		for _, w := range words {
+			if w == target {
+				return true
+			}
+		}
+		return false
+	}
+	switch {
+	case has("qa") || has("quality") || strings.Contains(joined, "quality assurance") || has("verification") || has("validation"):
+		return "qa engineer"
+	case has("mechanical"):
+		return "mechanical engineer"
+	case has("electrical"):
+		return "electrical engineer"
+	case has("hardware"):
+		return "hardware engineer"
+	case has("firmware"):
+		return "firmware engineer"
+	case has("robotics"):
+		return "robotics engineer"
+	case has("embedded"):
+		return "embedded engineer"
+	case has("civil"):
+		return "civil engineer"
+	case has("structural"):
+		return "structural engineer"
+	case has("industrial"):
+		return "industrial engineer"
+	case has("manufacturing"):
+		return "manufacturing engineer"
+	case has("aerospace"):
+		return "aerospace engineer"
+	case has("chemical"):
+		return "chemical engineer"
+	case has("optical"):
+		return "optical engineer"
+	case has("thermal"):
+		return "thermal engineer"
+	case has("biomedical"):
+		return "biomedical engineer"
+	case has("materials"):
+		return "materials engineer"
+	case has("ai") || has("ml") || strings.Contains(joined, "machine learning") || strings.Contains(joined, "deep learning") || has("llm"):
+		return "machine learning engineer"
+	case has("data"):
+		return "data engineer"
+	case has("security") || has("appsec") || has("infosec") || has("cybersecurity"):
+		return "security engineer"
+	case has("sre") || strings.Contains(joined, "site reliability"):
+		return "site reliability engineer"
+	case has("devops"):
+		return "devops engineer"
+	case has("platform"):
+		return "platform engineer"
+	case has("infrastructure") || has("infra"):
+		return "infrastructure engineer"
+	case has("frontend") || strings.Contains(joined, "front end"):
+		return "frontend engineer"
+	case has("backend") || strings.Contains(joined, "back end"):
+		return "backend engineer"
+	case has("fullstack") || strings.Contains(joined, "full stack"):
+		return "fullstack engineer"
+	case has("mobile") || has("ios") || has("android"):
+		return "mobile engineer"
+	case has("systems"):
+		return "systems engineer"
+	}
+	return ""
 }
 
 var salaryQueryNoise = map[string]bool{
@@ -1413,12 +1497,21 @@ type SalarySample struct {
 	Postings       int       `json:"postings"`
 }
 
+// SalaryCounts breaks down how raw observations collapse into unique URLs, filtered postings, and deduplicated clusters.
+type SalaryCounts struct {
+	RawObservations int `json:"rawObservations"`
+	UniqueURLs      int `json:"uniqueUrls"`
+	DedupedPostings int `json:"dedupedPostings"`
+	MatchedClusters int `json:"matchedClusters"`
+}
+
 // SalaryReport is the AggregateSalaries result. All statistics are in Currency, annualized.
 type SalaryReport struct {
 	Query        SalaryQuery       `json:"query"`
 	Matched      int               `json:"matched"`
 	Postings     int               `json:"postings"`
 	DedupedFrom  int               `json:"dedupedFrom,omitempty"`
+	Counts       *SalaryCounts     `json:"counts,omitempty"`
 	Currency     string            `json:"currency"`
 	CurrencyNote string            `json:"currencyNote,omitempty"`
 	Basis        string            `json:"basis,omitempty"`
@@ -1748,6 +1841,12 @@ func AggregateSalaries(obs []SalaryObservation, q SalaryQuery) SalaryReport {
 		list = append(list, clusters[k])
 	}
 	rep.Matched = len(list)
+	rep.Counts = &SalaryCounts{
+		RawObservations: len(obs),
+		UniqueURLs:      len(uniq),
+		DedupedPostings: rep.Postings,
+		MatchedClusters: rep.Matched,
+	}
 
 	// 7. Statistics.
 	mids := make([]float64, 0, len(list))

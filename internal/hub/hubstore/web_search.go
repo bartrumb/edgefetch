@@ -69,7 +69,8 @@ type SearchParams struct {
 	Collections       []websearch.StoredCollection `json:"-"`
 	CollectionsChosen bool                         `json:"-"`
 	// Private keeps this search out of the cache that all users share.
-	Private bool `json:"-"`
+	Private bool   `json:"-"`
+	UserID  string `json:"-"`
 }
 
 func (p SearchParams) payload() (json.RawMessage, error) {
@@ -216,7 +217,7 @@ func ExecuteWebSearch(ctx context.Context, cfg SearchConfig, p SearchParams) (*w
 			MonthCaps: cfg.MonthCaps, MonthSpentUSD: spend.month(now), SpendKnown: true, EnvDefaultMode: cfg.EnvDefaultMode,
 			BraveDisabled: cfg.BraveDisabled, DefaultMode: cfg.DefaultMode, HasCollectionSearch: cfg.CollectionIndex != nil,
 		},
-		Collections: p.Collections, CollectionsChosen: p.CollectionsChosen, Private: p.Private, CacheName: "cache:memory", Vars: cfg.vars(),
+		Collections: p.Collections, CollectionsChosen: p.CollectionsChosen, Private: p.Private, UserID: p.UserID, CacheName: "cache:memory", Vars: cfg.vars(),
 		RerankModel: cfg.RerankModel, HasRerankKey: strings.TrimSpace(cfg.OpenRouterAPIKey) != "",
 	})
 	ended, isOver := make(chan outcome), make(chan struct{})

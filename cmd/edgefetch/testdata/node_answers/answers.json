@@ -45,6 +45,7 @@
           "contentSha256": "<id>",
           "contentState": "active",
           "contentType": "text/html; charset=utf-8",
+          "durationMs": "<volatile>",
           "favicon": "https://parity.example.com/favicon.ico",
           "finalUrl": "https://parity.example.com/page",
           "markdown": "# Parity Page\n\nFirst paragraph with a [link](https://parity.example.com/next) and an\n\n![One](https://parity.example.com/img/one.png)\n\nimage.\n\n## Details\n\n- one\n- two\n\n| Name | Value |\n| --- | --- |\n| alpha | 1 |\n\n```\ngo test ./...\n```",
@@ -58,6 +59,7 @@
             "wordCount": 36
           },
           "ok": true,
+          "originStatus": 200,
           "pipelineVersion": 52,
           "rendered": false,
           "sourceUrl": "https://parity.example.com/page",
@@ -95,8 +97,12 @@
               }
             ],
             "contentState": "active",
+            "durationMs": "<volatile>",
+            "originStatus": 200,
             "rawContent": "# Parity Page\n\nFirst paragraph with a [link](https://parity.example.com/next) and an\n\n![One](https://parity.example.com/img/one.png)\n\nimage.\n\n## Details\n\n- one\n- two\n\n| Name | Value |\n| --- | --- |\n| alpha | 1 |\n\n```\ngo test ./...\n```",
             "raw_content": "# Parity Page\n\nFirst paragraph with a [link](https://parity.example.com/next) and an\n\n![One](https://parity.example.com/img/one.png)\n\nimage.\n\n## Details\n\n- one\n- two\n\n| Name | Value |\n| --- | --- |\n| alpha | 1 |\n\n```\ngo test ./...\n```",
+            "sourceUrl": "https://parity.example.com/page",
+            "sourceUsed": "origin_html",
             "status": 200,
             "title": "Parity Page",
             "url": "https://parity.example.com/page"
@@ -134,6 +140,7 @@
       "body": {
         "content": [
           {
+            "durationMs": "<volatile>",
             "failedResults": [],
             "ok": true,
             "query": "first paragraph rule",
@@ -149,8 +156,12 @@
                   }
                 ],
                 "contentState": "active",
+                "durationMs": "<volatile>",
                 "matchedQueryTerms": 3,
+                "originStatus": 200,
                 "score": 0.863,
+                "sourceUrl": "https://parity.example.com/docs/a",
+                "sourceUsed": "origin_html",
                 "status": 200,
                 "title": "Doc A",
                 "url": "https://parity.example.com/docs/a"
@@ -254,6 +265,7 @@
             "contentSha256": "<id>",
             "contentState": "active",
             "contentType": "text/html; charset=utf-8",
+            "durationMs": "<volatile>",
             "favicon": "https://parity.example.com/favicon.ico",
             "finalUrl": "https://parity.example.com/page",
             "markdown": "# Parity Page\n\nFirst paragraph with a [link](https://parity.example.com/next) and an\n\n![One](https://parity.example.com/img/one.png)\n\nimage.\n\n## Details\n\n- one\n- two\n\n| Name | Value |\n| --- | --- |\n| alpha | 1 |\n\n```\ngo test ./...\n```",
@@ -267,6 +279,7 @@
               "wordCount": 36
             },
             "ok": true,
+            "originStatus": 200,
             "pipelineVersion": 52,
             "rendered": false,
             "sourceUrl": "https://parity.example.com/page",
@@ -382,6 +395,7 @@
       "status": 200,
       "contentType": "application/json",
       "body": {
+        "durationMs": "<volatile>",
         "failedResults": [],
         "ok": true,
         "query": "first paragraph rule",
@@ -397,8 +411,12 @@
               }
             ],
             "contentState": "active",
+            "durationMs": "<volatile>",
             "matchedQueryTerms": 3,
+            "originStatus": 200,
             "score": 0.863,
+            "sourceUrl": "https://parity.example.com/docs/a",
+            "sourceUsed": "origin_html",
             "status": 200,
             "title": "Doc A",
             "url": "https://parity.example.com/docs/a"
@@ -414,8 +432,12 @@
               }
             ],
             "contentState": "active",
+            "durationMs": "<volatile>",
             "matchedQueryTerms": 2,
+            "originStatus": 200,
             "score": 0.5754,
+            "sourceUrl": "https://parity.example.com/docs/b",
+            "sourceUsed": "origin_html",
             "status": 200,
             "title": "Doc B",
             "url": "https://parity.example.com/docs/b"
@@ -535,6 +557,7 @@
           "signals": [],
           "source": "html"
         },
+        "durationMs": "<volatile>",
         "extractorId": "schema-faq-howto",
         "favicon": "https://sources.example.org/favicon.ico",
         "finalUrl": "https://sources.example.org/faq",
@@ -547,6 +570,7 @@
           "wordCount": 52
         },
         "ok": true,
+        "originStatus": 200,
         "pipelineVersion": 52,
         "records": [
           {
@@ -668,6 +692,7 @@
           ],
           "source": "html"
         },
+        "durationMs": "<volatile>",
         "extractorId": "shopify",
         "favicon": "https://shop.example.org/favicon.ico",
         "finalUrl": "https://shop.example.org/collections/bikes",
@@ -680,6 +705,7 @@
           "wordCount": 68
         },
         "ok": true,
+        "originStatus": 200,
         "pagination": {
           "hasMore": false,
           "limit": 50,
@@ -775,6 +801,7 @@
           ],
           "source": "html"
         },
+        "durationMs": "<volatile>",
         "extractorId": "shopify",
         "favicon": "https://shop.example.org/favicon.ico",
         "finalUrl": "https://shop.example.org/products/cargo-bike",
@@ -789,6 +816,7 @@
           "wordCount": 72
         },
         "ok": true,
+        "originStatus": 200,
         "pipelineVersion": 52,
         "product": {
           "availability": "InStock",
@@ -908,6 +936,7 @@
           ],
           "source": "html"
         },
+        "durationMs": "<volatile>",
         "extractorId": "woocommerce",
         "favicon": "https://woo.example.org/favicon.ico",
         "finalUrl": "https://woo.example.org/product/tool-kit/",
@@ -921,6 +950,7 @@
           "wordCount": 49
         },
         "ok": true,
+        "originStatus": 200,
         "pipelineVersion": 52,
         "records": [
           {
@@ -1020,6 +1050,13 @@
           "description": "A tiny widget.",
           "sourceURL": "https://www.npmjs.com/package/parity-widget",
           "title": "parity-widget@1.2.0"
+        },
+        "nextCall": {
+          "arguments": {
+            "artifactId": "md:<id>",
+            "offset": 58
+          },
+          "tool": "read_artifact"
         },
         "nextOffset": 58,
         "ok": true,
@@ -1201,6 +1238,7 @@
         "contentSha256": "<id>",
         "contentState": "active",
         "contentType": "text/html; charset=utf-8",
+        "durationMs": "<volatile>",
         "favicon": "https://parity.example.com/favicon.ico",
         "finalUrl": "https://parity.example.com/options",
         "markdown": "# Options\n\nIntro for jane.doe@example.com about the plan.\n\nBuy the premium plan today.\n\nThe last paragraph explains refunds and returns in detail.\n\n[Download](https://parity.example.com/file.zip)\n\n![One](https://parity.example.com/img/one.png)",
@@ -1212,6 +1250,7 @@
           "wordCount": 39
         },
         "ok": true,
+        "originStatus": 200,
         "pipelineVersion": 52,
         "rendered": false,
         "sourceUrl": "https://parity.example.com/options",
@@ -1241,6 +1280,7 @@
         "contentSha256": "<id>",
         "contentState": "active",
         "contentType": "text/html; charset=utf-8",
+        "durationMs": "<volatile>",
         "favicon": "https://parity.example.com/favicon.ico",
         "finalUrl": "https://parity.example.com/options",
         "markdown": "# Options\n\nIntro for jane.doe@example.com about the plan.\n\nThe last paragraph explains refunds and returns in detail.\n\n[Download](https://parity.example.com/file.zip)\n\n![One](https://parity.example.com/img/one.png)",
@@ -1252,6 +1292,7 @@
           "wordCount": 34
         },
         "ok": true,
+        "originStatus": 200,
         "pipelineVersion": 52,
         "rendered": false,
         "sourceUrl": "https://parity.example.com/options",
@@ -1271,6 +1312,7 @@
         "contentSha256": "<id>",
         "contentState": "active",
         "contentType": "text/html; charset=utf-8",
+        "durationMs": "<volatile>",
         "favicon": "https://parity.example.com/favicon.ico",
         "finalUrl": "https://parity.example.com/page",
         "markdown": "[Home](https://parity.example.com/)\n\n# Parity Page\n\nFirst paragraph with a [link](https://parity.example.com/next) and an\n\n![One](https://parity.example.com/img/one.png)\n\nimage.\n\n## Details\n\n- one\n- two\n\n| Name | Value |\n| --- | --- |\n| alpha | 1 |\n\n```\ngo test ./...\n```\n\nfooter text",
@@ -1284,6 +1326,7 @@
           "wordCount": 43
         },
         "ok": true,
+        "originStatus": 200,
         "pipelineVersion": 52,
         "rendered": false,
         "sourceUrl": "https://parity.example.com/page",
@@ -1303,6 +1346,7 @@
         "contentSha256": "<id>",
         "contentState": "active",
         "contentType": "text/html; charset=utf-8",
+        "durationMs": "<volatile>",
         "favicon": "https://parity.example.com/favicon.ico",
         "finalUrl": "https://parity.example.com/options",
         "markdown": "# Options\n\nIntro for jane.doe@example.com about the plan.\n\nBuy the premium plan today.\n\nThe last paragraph explains refunds and returns in detail.\n\n[Download](https://parity.example.com/file.zip)\n\n![One](https://parity.example.com/img/one.png)",
@@ -1314,6 +1358,7 @@
           "wordCount": 39
         },
         "ok": true,
+        "originStatus": 200,
         "pipelineVersion": 52,
         "rendered": false,
         "sourceUrl": "https://parity.example.com/options",
@@ -1334,6 +1379,7 @@
         "contentSha256": "<id>",
         "contentState": "active",
         "contentType": "text/html; charset=utf-8",
+        "durationMs": "<volatile>",
         "favicon": "https://parity.example.com/favicon.ico",
         "finalUrl": "https://parity.example.com/page",
         "html": "<!doctype html><html lang=\"en\"><head><title>Parity Page</title><meta name=\"description\" content=\"A page for parity.\"><meta property=\"og:title\" content=\"Parity Page OG\"><link rel=\"canonical\" href=\"https://parity.example.com/page\"></head><body><nav><a href=\"/\">Home</a></nav><main><article><h1>Parity Page</h1><p>First paragraph with a <a href=\"https://parity.example.com/next\">link</a> and an <img src=\"/img/one.png\" alt=\"One\"> image.</p><h2>Details</h2><ul><li>one</li><li>two</li></ul><table><tr><th>Name</th><th>Value</th></tr><tr><td>alpha</td><td>1</td></tr></table><pre><code>go test ./...</code></pre></article></main><footer>footer text</footer></body></html>",
@@ -1347,6 +1393,7 @@
           "wordCount": 36
         },
         "ok": true,
+        "originStatus": 200,
         "pipelineVersion": 52,
         "rendered": false,
         "sourceUrl": "https://parity.example.com/page",
@@ -1366,6 +1413,7 @@
         "contentSha256": "<id>",
         "contentState": "active",
         "contentType": "text/html; charset=utf-8",
+        "durationMs": "<volatile>",
         "favicon": "https://parity.example.com/favicon.ico",
         "finalUrl": "https://parity.example.com/page",
         "images": [
@@ -1385,6 +1433,7 @@
           "wordCount": 36
         },
         "ok": true,
+        "originStatus": 200,
         "pipelineVersion": 52,
         "rendered": false,
         "sourceUrl": "https://parity.example.com/page",
@@ -1404,6 +1453,7 @@
         "contentSha256": "<id>",
         "contentState": "active",
         "contentType": "text/html; charset=utf-8",
+        "durationMs": "<volatile>",
         "favicon": "https://parity.example.com/favicon.ico",
         "finalUrl": "https://parity.example.com/options",
         "markdown": "Buy the premium plan today.",
@@ -1415,6 +1465,7 @@
           "wordCount": 5
         },
         "ok": true,
+        "originStatus": 200,
         "pipelineVersion": 52,
         "rendered": false,
         "sourceUrl": "https://parity.example.com/options",
@@ -1617,6 +1668,7 @@
         "contentSha256": "<id>",
         "contentState": "active",
         "contentType": "text/html; charset=utf-8",
+        "durationMs": "<volatile>",
         "favicon": "https://sources.example.org/favicon.ico",
         "finalUrl": "https://sources.example.org/jobs/wheel-builder",
         "jobPosting": {
@@ -1657,6 +1709,7 @@
           "wordCount": 125
         },
         "ok": true,
+        "originStatus": 200,
         "pipelineVersion": 52,
         "rendered": false,
         "sourceUrl": "https://sources.example.org/jobs/wheel-builder",
@@ -1676,6 +1729,7 @@
         "contentSha256": "<id>",
         "contentState": "active",
         "contentType": "application/json",
+        "durationMs": "<volatile>",
         "favicon": "https://parity.example.com/favicon.ico",
         "finalUrl": "https://parity.example.com/data.json",
         "markdown": "# parity\n\n```json\n{\n  \"items\": [\n    1,\n    2,\n    3\n  ],\n  \"name\": \"parity\",\n  \"nested\": {\n    \"ok\": true\n  }\n}\n```",
@@ -1686,6 +1740,7 @@
           "wordCount": 11
         },
         "ok": true,
+        "originStatus": 200,
         "pipelineVersion": 52,
         "rendered": false,
         "sourceUrl": "https://parity.example.com/data.json",
@@ -1705,6 +1760,7 @@
         "contentSha256": "<id>",
         "contentState": "active",
         "contentType": "application/json",
+        "durationMs": "<volatile>",
         "favicon": "https://parity.example.com/favicon.ico",
         "finalUrl": "https://parity.example.com/data.json",
         "jsonText": "{\"name\":\"parity\",\"items\":[1,2,3],\"nested\":{\"ok\":true}}",
@@ -1715,6 +1771,7 @@
           "wordCount": 11
         },
         "ok": true,
+        "originStatus": 200,
         "pipelineVersion": 52,
         "rendered": false,
         "sourceUrl": "https://parity.example.com/data.json",
@@ -1734,6 +1791,7 @@
         "contentSha256": "<id>",
         "contentState": "active",
         "contentType": "application/json",
+        "durationMs": "<volatile>",
         "favicon": "https://parity.example.com/favicon.ico",
         "finalUrl": "https://parity.example.com/list.json",
         "jsonText": "[{\"name\": \"alpha\", \"kind\": \"tool\"}, {\"name\": \"beta\", \"kind\": \"toy\"}, {\"name\": \"gamma\", \"kind\": \"tool\"}]",
@@ -1744,6 +1802,7 @@
           "wordCount": 17
         },
         "ok": true,
+        "originStatus": 200,
         "pipelineVersion": 52,
         "recordCount": 3,
         "rendered": false,
@@ -1765,6 +1824,7 @@
         "contentSha256": "<id>",
         "contentState": "active",
         "contentType": "text/html; charset=utf-8",
+        "durationMs": "<volatile>",
         "favicon": "https://parity.example.com/favicon.ico",
         "finalUrl": "https://parity.example.com/options",
         "metadata": {
@@ -1775,6 +1835,7 @@
           "wordCount": 39
         },
         "ok": true,
+        "originStatus": 200,
         "pipelineVersion": 52,
         "rendered": false,
         "sourceUrl": "https://parity.example.com/options",
@@ -1797,6 +1858,7 @@
         "contentSha256": "<id>",
         "contentState": "active",
         "contentType": "text/html; charset=utf-8",
+        "durationMs": "<volatile>",
         "favicon": "https://parity.example.com/favicon.ico",
         "finalUrl": "https://parity.example.com/product",
         "json": {
@@ -1814,6 +1876,7 @@
           "wordCount": 13
         },
         "ok": true,
+        "originStatus": 200,
         "pipelineVersion": 52,
         "rendered": false,
         "sourceUrl": "https://parity.example.com/product",
@@ -1856,6 +1919,7 @@
         "contentSha256": "<id>",
         "contentState": "active",
         "contentType": "application/json",
+        "durationMs": "<volatile>",
         "favicon": "https://parity.example.com/favicon.ico",
         "finalUrl": "https://parity.example.com/list.json",
         "markdown": "## alpha [1]\n- **kind**: tool\n\n---\n\n## beta [2]\n- **kind**: toy\n\n---\n\n## gamma [3]\n- **kind**: tool",
@@ -1866,6 +1930,7 @@
           "wordCount": 17
         },
         "ok": true,
+        "originStatus": 200,
         "pipelineVersion": 52,
         "recordCount": 3,
         "rendered": false,
@@ -1891,6 +1956,7 @@
         "contentSha256": "<id>",
         "contentState": "active",
         "contentType": "text/html; charset=utf-8",
+        "durationMs": "<volatile>",
         "favicon": "https://parity.example.com/favicon.ico",
         "finalUrl": "https://parity.example.com/options",
         "html": "<!doctype html><html lang=\"en\"><head><title>Options</title></head><body><main><h1>Options</h1><p class=\"intro\">Intro for jane.doe@example.com about the plan.</p><div class=\"promo\"><p>Buy the premium plan today.</p></div><p>The last paragraph explains refunds and returns in detail.</p><a class=\"dl\" href=\"/file.zip\" data-size=\"12\">Download</a><img src=\"/img/one.png\" alt=\"One\"></main></body></html>",
@@ -1911,6 +1977,7 @@
           "wordCount": 39
         },
         "ok": true,
+        "originStatus": 200,
         "pipelineVersion": 52,
         "rendered": false,
         "sourceUrl": "https://parity.example.com/options",
@@ -1930,6 +1997,7 @@
         "contentSha256": "<id>",
         "contentState": "active",
         "contentType": "text/html; charset=utf-8",
+        "durationMs": "<volatile>",
         "favicon": "https://docs.parity.example.net/favicon.ico",
         "finalUrl": "https://docs.parity.example.net/guide",
         "llms": {
@@ -1965,6 +2033,7 @@
           "wordCount": 7
         },
         "ok": true,
+        "originStatus": 200,
         "pipelineVersion": 52,
         "rendered": false,
         "sourceUrl": "https://docs.parity.example.net/guide",
@@ -1984,6 +2053,7 @@
         "contentSha256": "<id>",
         "contentState": "active",
         "contentType": "text/html; charset=utf-8",
+        "durationMs": "<volatile>",
         "favicon": "https://parity.example.com/favicon.ico",
         "finalUrl": "https://parity.example.com/options",
         "llms": {
@@ -2001,6 +2071,7 @@
           "wordCount": 39
         },
         "ok": true,
+        "originStatus": 200,
         "pipelineVersion": 52,
         "rendered": false,
         "sourceUrl": "https://parity.example.com/options",
@@ -2030,6 +2101,7 @@
         "contentSha256": "<id>",
         "contentState": "active",
         "contentType": "text/html; charset=utf-8",
+        "durationMs": "<volatile>",
         "favicon": "https://parity.example.com/favicon.ico",
         "finalUrl": "https://parity.example.com/page",
         "markdown": "# Parity Page\n\nFirst paragraph with a [link](https://parity.example.com/next) and an\n\n![One](https://parity.example.com/img/one.png)\n\nimage.\n\n## Details\n\n- one\n- two\n\n| Name | Value |\n| --- | --- |\n| alpha | 1 |\n\n```\ngo test ./...\n```",
@@ -2043,6 +2115,7 @@
           "wordCount": 36
         },
         "ok": true,
+        "originStatus": 200,
         "pipelineVersion": 52,
         "rendered": false,
         "sourceUrl": "https://parity.example.com/page",
@@ -2062,6 +2135,7 @@
         "contentSha256": "<id>",
         "contentState": "active",
         "contentType": "text/html; charset=utf-8",
+        "durationMs": "<volatile>",
         "favicon": "https://parity.example.com/favicon.ico",
         "finalUrl": "https://parity.example.com/page",
         "links": [
@@ -2078,6 +2152,7 @@
           "wordCount": 36
         },
         "ok": true,
+        "originStatus": 200,
         "pipelineVersion": 52,
         "rendered": false,
         "sourceUrl": "https://parity.example.com/page",
@@ -2097,6 +2172,7 @@
         "contentSha256": "<id>",
         "contentState": "active",
         "contentType": "text/html; charset=utf-8",
+        "durationMs": "<volatile>",
         "favicon": "https://parity.example.com/favicon.ico",
         "finalUrl": "https://parity.example.com/long",
         "markdown": "# Long\n\nParagraph 1 tells one more thing about the long page, so that it needs two parts.\n\nParagraph 2 tells one more thing about the long page, so that it needs two parts.",
@@ -2108,8 +2184,16 @@
           "title": "Long",
           "wordCount": 321
         },
+        "nextCall": {
+          "arguments": {
+            "artifactId": "md:<id>",
+            "offset": 172
+          },
+          "tool": "read_artifact"
+        },
         "nextOffset": 172,
         "ok": true,
+        "originStatus": 200,
         "pipelineVersion": 52,
         "remainingChars": 1505,
         "rendered": false,
@@ -2166,6 +2250,7 @@
         "contentSha256": "<id>",
         "contentState": "active",
         "contentType": "text/html; charset=utf-8",
+        "durationMs": "<volatile>",
         "favicon": "https://parity.example.com/favicon.ico",
         "finalUrl": "https://parity.example.com/options",
         "markdown": "# Options\n\nIntro for jane.doe@example.com about the plan.\n\nBuy the premium plan today.\n\nThe last paragraph explains refunds and returns in detail.\n\n[Download](https://parity.example.com/file.zip)\n\n![One](https://parity.example.com/img/one.png)",
@@ -2177,6 +2262,7 @@
           "wordCount": 39
         },
         "ok": true,
+        "originStatus": 200,
         "pipelineVersion": 52,
         "rendered": false,
         "sourceUrl": "https://parity.example.com/options",
@@ -2193,8 +2279,10 @@
       "contentType": "application/json",
       "body": {
         "cached": false,
+        "contentSha256": "<id>",
         "contentState": "active",
         "contentType": "application/pdf",
+        "durationMs": "<volatile>",
         "favicon": "https://parity.example.com/favicon.ico",
         "finalUrl": "https://parity.example.com/report.pdf",
         "markdown": "Parity report page one.\nIt explains the first topic with enough words to be read as text.\nA second line makes sure that this page is not taken for a scan.\n\nParity report page two.\nIt explains the second topic and ends the report.",
@@ -2205,6 +2293,7 @@
           "wordCount": 44
         },
         "ok": true,
+        "originStatus": 200,
         "pdfEngine": "pure-go",
         "pipelineVersion": 52,
         "rendered": false,
@@ -2222,8 +2311,10 @@
       "contentType": "application/json",
       "body": {
         "cached": false,
+        "contentSha256": "<id>",
         "contentState": "active",
         "contentType": "application/pdf",
+        "durationMs": "<volatile>",
         "favicon": "https://parity.example.com/favicon.ico",
         "finalUrl": "https://parity.example.com/scan.pdf",
         "markdown": "# Scanned letter\n\nThe OCR service read this letter from the picture of the page, so that the answer has more than one hundred characters of text.",
@@ -2239,6 +2330,7 @@
           "pagesOcred": 1
         },
         "ok": true,
+        "originStatus": 200,
         "pdfEngine": "pymupdf-tesseract-ocr",
         "pipelineVersion": 52,
         "rendered": false,
@@ -2256,8 +2348,10 @@
       "contentType": "application/json",
       "body": {
         "cached": false,
+        "contentSha256": "<id>",
         "contentState": "active",
         "contentType": "application/pdf",
+        "durationMs": "<volatile>",
         "favicon": "https://parity.example.com/favicon.ico",
         "finalUrl": "https://parity.example.com/scan.pdf",
         "markdown": "Scan",
@@ -2268,6 +2362,7 @@
           "wordCount": 1
         },
         "ok": true,
+        "originStatus": 200,
         "pdfEngine": "pure-go",
         "pipelineVersion": 52,
         "rendered": false,
@@ -2288,6 +2383,7 @@
         "contentSha256": "<id>",
         "contentState": "active",
         "contentType": "text/html; charset=utf-8",
+        "durationMs": "<volatile>",
         "favicon": "https://parity.example.com/favicon.ico",
         "finalUrl": "https://parity.example.com/page",
         "markdown": "[Home](https://parity.example.com/)\n\n# Parity Page\n\nFirst paragraph with a [link](https://parity.example.com/next) and an\n\n![One](https://parity.example.com/img/one.png)\n\nimage.\n\n## Details\n\n- one\n- two\n\n| Name | Value |\n| --- | --- |\n| alpha | 1 |\n\n```\ngo test ./...\n```\n\nfooter text",
@@ -2301,6 +2397,7 @@
           "wordCount": 43
         },
         "ok": true,
+        "originStatus": 200,
         "pipelineVersion": 52,
         "rendered": false,
         "sourceUrl": "https://parity.example.com/page",
@@ -2329,6 +2426,7 @@
           ],
           "source": "html"
         },
+        "durationMs": "<volatile>",
         "favicon": "https://sources.example.org/favicon.ico",
         "finalUrl": "https://sources.example.org/story",
         "markdown": "# A hydrated story\n\nThe workshop repairs old bicycles and lends tools to neighbours who want to learn how a wheel is built by hand The workshop repairs old bicycles and lends tools to neighbours who want to learn how a wheel is built by hand The workshop repairs old bicycles and lends tools to neighbours who want to learn how a wheel is built by hand The workshop repairs old bicycles and lends tools to neighbours who want to learn how a wheel is built by hand The workshop repairs old bicycles and lends tools to neighbours who want to learn how a wheel is built by hand The workshop repairs old bicycles and lends tools to neighbours who want to learn how",
@@ -2341,6 +2439,7 @@
           "wordCount": 123
         },
         "ok": true,
+        "originStatus": 200,
         "pipelineVersion": 52,
         "rendered": false,
         "sourceUrl": "https://sources.example.org/story",
@@ -2361,6 +2460,7 @@
         "contentSha256": "<id>",
         "contentState": "active",
         "contentType": "text/markdown",
+        "durationMs": "<volatile>",
         "favicon": "https://sources.example.org/favicon.ico",
         "finalUrl": "https://sources.example.org/guide",
         "markdown": "# Guide\n\nThis is the Markdown copy of the guide. The workshop repairs old bicycles and lends tools to neighbours who want to learn how a wheel is built by hand The workshop repairs old bicycles and lends tools to neighbours who want to learn how a wheel is built.",
@@ -2375,6 +2475,7 @@
         },
         "ok": true,
         "originSha256": "<id>",
+        "originStatus": 200,
         "pipelineVersion": 52,
         "rendered": false,
         "sourceUrl": "https://sources.example.org/guide.md",
@@ -2394,6 +2495,7 @@
         "contentSha256": "<id>",
         "contentState": "active",
         "contentType": "text/html; charset=utf-8",
+        "durationMs": "<volatile>",
         "favicon": "https://sources.example.org/favicon.ico",
         "finalUrl": "https://sources.example.org/article",
         "markdown": "# Building a wheel\n\nThe workshop repairs old bicycles and lends tools to neighbours who want to learn how a wheel is built by hand The workshop repairs old bicycles and lends tools to neighbours who want to learn how a wheel is built by hand The workshop repairs old bicycles and lends tools to neighbours who want to learn how a wheel is built by hand The workshop repairs old bicycles and lends tools to neighbours who want to learn how a wheel is built by hand The workshop repairs old bicycles and.\n\nThe workshop repairs old bicycles and lends tools to neighbours who want to learn how a wheel is built by hand The workshop repairs old bicycles and lends tools to neighbours who want to learn how a wheel is built by hand The workshop repairs old bicycles and lends tools to neighbours who want to learn how a wheel is built by hand The workshop repairs old bicycles and lends.",
@@ -2410,6 +2512,7 @@
           "wordCount": 163
         },
         "ok": true,
+        "originStatus": 200,
         "pipelineVersion": 52,
         "rendered": false,
         "sourceUrl": "https://sources.example.org/article",
@@ -2431,6 +2534,7 @@
         "contentSource": "meta-description",
         "contentState": "active",
         "contentType": "text/html; charset=utf-8",
+        "durationMs": "<volatile>",
         "favicon": "https://sources.example.org/favicon.ico",
         "finalUrl": "https://sources.example.org/about",
         "markdown": "# About the workshop\n\nThe workshop repairs old bicycles and lends tools to neighbours who want to learn how a wheel is built by hand The workshop repairs old bicycles and lends tools to neighbours who want to.",
@@ -2444,6 +2548,7 @@
           "wordCount": 37
         },
         "ok": true,
+        "originStatus": 200,
         "pipelineVersion": 52,
         "rendered": false,
         "sourceUrl": "https://sources.example.org/about",
@@ -2465,6 +2570,7 @@
         "contentState": "active",
         "contentType": "text/html; charset=utf-8",
         "crossOriginCanonical": true,
+        "durationMs": "<volatile>",
         "favicon": "https://sources.example.org/favicon.ico",
         "finalUrl": "https://sources.example.org/moved",
         "markdown": "# Tools\n\nSee [the guide](https://sources.example.org/guide) and [more](https://sources.example.org/more/). The workshop repairs old bicycles and lends tools to neighbours who want to learn how a wheel is built by hand The workshop repairs old bicycles and lends tools to neighbours who want to learn how a wheel is built by hand The workshop repairs old bicycles and lends tools to neighbours who want to learn how a wheel is built by hand The workshop repairs old bicycles and lends tools to neighbours who want to learn how a wheel is built by hand The workshop repairs old bicycles and.",
@@ -2478,6 +2584,7 @@
           "wordCount": 106
         },
         "ok": true,
+        "originStatus": 200,
         "pipelineVersion": 52,
         "rendered": false,
         "sourceUrl": "https://sources.example.org/moved",
@@ -2494,8 +2601,10 @@
       "contentType": "application/json",
       "body": {
         "cached": false,
+        "contentSha256": "<id>",
         "contentState": "active",
         "contentType": "application/pdf",
+        "durationMs": "<volatile>",
         "favicon": "https://parity.example.com/favicon.ico",
         "finalUrl": "https://parity.example.com/report.pdf",
         "markdown": "Parity report page one.\nIt explains the first topic with enough words to be read as text.\nA second line makes sure that this page is not taken for a scan.\n\nParity report page two.\nIt explains the second topic and ends the report.",
@@ -2506,6 +2615,7 @@
           "wordCount": 44
         },
         "ok": true,
+        "originStatus": 200,
         "pdfEngine": "pure-go",
         "pipelineVersion": 52,
         "rendered": false,
@@ -2523,8 +2633,10 @@
       "contentType": "application/json",
       "body": {
         "cached": false,
+        "contentSha256": "<id>",
         "contentState": "active",
         "contentType": "application/pdf",
+        "durationMs": "<volatile>",
         "favicon": "https://parity.example.com/favicon.ico",
         "finalUrl": "https://parity.example.com/report.pdf",
         "markdown": "Parity report page one.\nIt explains the first topic with enough words to be read as text.\nA second line makes sure that this page is not taken for a scan.\n\n[This PDF continues. Reading stopped after page 1. Set maxPages to read up to 500.]",
@@ -2535,6 +2647,7 @@
           "wordCount": 46
         },
         "ok": true,
+        "originStatus": 200,
         "pdfEngine": "pure-go",
         "pipelineVersion": 52,
         "rendered": false,
@@ -2586,8 +2699,10 @@
       "contentType": "application/json",
       "body": {
         "cached": false,
+        "contentSha256": "<id>",
         "contentState": "active",
         "contentType": "application/pdf",
+        "durationMs": "<volatile>",
         "favicon": "https://parity.example.com/favicon.ico",
         "finalUrl": "https://parity.example.com/report.pdf",
         "markdown": "<!-- page 1 -->\n\nParity report page one.\nIt explains the first topic with enough words to be read as text.\nA second line makes sure that this page is not taken for a scan.\n\n<!-- page 2 -->\n\nParity report page two.\nIt explains the second topic and ends the report.",
@@ -2598,6 +2713,7 @@
           "wordCount": 44
         },
         "ok": true,
+        "originStatus": 200,
         "pages": [
           "Parity report page one.\nIt explains the first topic with enough words to be read as text.\nA second line makes sure that this page is not taken for a scan.",
           "Parity report page two.\nIt explains the second topic and ends the report."
@@ -2622,6 +2738,7 @@
         "contentSha256": "<id>",
         "contentState": "active",
         "contentType": "text/plain; charset=utf-8",
+        "durationMs": "<volatile>",
         "favicon": "https://parity.example.com/favicon.ico",
         "finalUrl": "https://parity.example.com/notes.txt",
         "markdown": "Plain text notes.\nSecond line.",
@@ -2631,6 +2748,7 @@
           "wordCount": 5
         },
         "ok": true,
+        "originStatus": 200,
         "pipelineVersion": 52,
         "rendered": false,
         "sourceUrl": "https://parity.example.com/notes.txt",
@@ -2649,6 +2767,7 @@
         "contentSha256": "<id>",
         "contentState": "active",
         "contentType": "text/html; charset=utf-8",
+        "durationMs": "<volatile>",
         "favicon": "https://parity.example.com/favicon.ico",
         "finalUrl": "https://parity.example.com/product",
         "markdown": "# Blue Widget\n\nA small blue widget for the workshop. It fits every bench.",
@@ -2661,6 +2780,7 @@
           "wordCount": 13
         },
         "ok": true,
+        "originStatus": 200,
         "pipelineVersion": 52,
         "product": {
           "availability": "InStock",
@@ -2707,6 +2827,7 @@
         "contentSha256": "<id>",
         "contentState": "active",
         "contentType": "text/html; charset=utf-8",
+        "durationMs": "<volatile>",
         "favicon": "https://parity.example.com/favicon.ico",
         "finalUrl": "https://parity.example.com/long",
         "markdown": "# Long\n\nParagraph 1 tells one more thing about the long page, so that it needs two parts.\n\nParagraph 2 tells one more thing about the long page, so that it needs two parts.\n\nParagraph 3 tells one more thing about the long page, so that it needs two parts.\n\nParagraph 4 tells one more thing about the long page, so that it needs two parts.\n\nParagraph 5 tells one more thing about the long page, so that it needs two parts.\n\nParagraph 6 tells one more thing about the long page, so that it needs two parts.\n\nParagraph 7 tells one more thing about the long page, so that it needs two parts.\n\nParagraph 8 tells one more thing about the long page, so that it needs two parts.\n\nParagraph 9 tells one more thing about the long page, so that it needs two parts.\n\nParagraph 10 tells one more thing about the long page, so that it needs two parts.\n\nParagraph 11 tells one more thing about the long page, so that it needs two parts.\n\nParagraph 12 tells one more thing about the long page, so that it needs two parts.\n\nParagraph 13 tells one more thing about the long page, so that it needs two parts.\n\nParagraph 14 tells one more thing about the long page, so that it needs two parts.\n\nParagraph 15 tells one more thing about the long page, so that it needs two parts.\n\nParagraph 16 tells one more thing about the long page, so that it needs two parts.\n\nParagraph 17 tells one more thing about the long page, so that it needs two parts.\n\n...\n\n## Long\nParagraph 17 tells one more thing about the long page, so that it needs two parts.\n\nParagraph 18 tells one more thing about the long page, so that it needs two parts.\n\nParagraph 19 tells one more thing about the long page, so that it needs two parts.\n\nParagraph 20 tells one more thing about the long page, so that it needs two parts.",
@@ -2718,6 +2839,7 @@
           "wordCount": 321
         },
         "ok": true,
+        "originStatus": 200,
         "pipelineVersion": 52,
         "queryFiltered": true,
         "rendered": false,
@@ -2742,28 +2864,15 @@
             "recordId": "2",
             "score": 0.9808,
             "text": "## beta [2]\n- **kind**: toy"
-          },
-          {
-            "heading": "alpha [1]",
-            "ordinal": 0,
-            "recordId": "1",
-            "score": 0,
-            "text": "## alpha [1]\n- **kind**: tool"
-          },
-          {
-            "heading": "gamma [3]",
-            "ordinal": 2,
-            "recordId": "3",
-            "score": 0,
-            "text": "## gamma [3]\n- **kind**: tool"
           }
         ],
         "contentSha256": "<id>",
         "contentState": "active",
         "contentType": "application/json",
+        "durationMs": "<volatile>",
         "favicon": "https://parity.example.com/favicon.ico",
         "finalUrl": "https://parity.example.com/list.json",
-        "markdown": "## alpha [1]\n- **kind**: tool\n\n---\n\n## beta [2]\n- **kind**: toy\n\n---\n\n## gamma [3]\n- **kind**: tool",
+        "markdown": "## beta [2]\n- **kind**: toy",
         "metadata": {
           "contentType": "application/json",
           "favicon": "https://parity.example.com/favicon.ico",
@@ -2771,6 +2880,7 @@
           "wordCount": 17
         },
         "ok": true,
+        "originStatus": 200,
         "pipelineVersion": 52,
         "queryFiltered": true,
         "rendered": false,
@@ -2791,6 +2901,7 @@
         "contentSha256": "<id>",
         "contentState": "active",
         "contentType": "text/html; charset=utf-8",
+        "durationMs": "<volatile>",
         "favicon": "https://parity.example.com/favicon.ico",
         "finalUrl": "https://parity.example.com/options",
         "markdown": "# Options\n\nIntro for jane.doe@example.com about the plan.\n\nBuy the premium plan today.\n\nThe last paragraph explains refunds and returns in detail.\n\n[Download](https://parity.example.com/file.zip)\n\n![One](https://parity.example.com/img/one.png)",
@@ -2802,6 +2913,7 @@
           "wordCount": 39
         },
         "ok": true,
+        "originStatus": 200,
         "pipelineVersion": 52,
         "rawBase64": "PCFkb2N0eXBlIGh0bWw+PGh0bWwgbGFuZz0iZW4iPjxoZWFkPjx0aXRsZT5PcHRpb25zPC90aXRsZT48L2hlYWQ+PGJvZHk+PG1haW4+PGgxPk9wdGlvbnM8L2gxPjxwIGNsYXNzPSJpbnRybyI+SW50cm8gZm9yIGphbmUuZG9lQGV4YW1wbGUuY29tIGFib3V0IHRoZSBwbGFuLjwvcD48ZGl2IGNsYXNzPSJwcm9tbyI+PHA+QnV5IHRoZSBwcmVtaXVtIHBsYW4gdG9kYXkuPC9wPjwvZGl2PjxwPlRoZSBsYXN0IHBhcmFncmFwaCBleHBsYWlucyByZWZ1bmRzIGFuZCByZXR1cm5zIGluIGRldGFpbC48L3A+PGEgY2xhc3M9ImRsIiBocmVmPSIvZmlsZS56aXAiIGRhdGEtc2l6ZT0iMTIiPkRvd25sb2FkPC9hPjxpbWcgc3JjPSIvaW1nL29uZS5wbmciIGFsdD0iT25lIj48L21haW4+PC9ib2R5PjwvaHRtbD4=",
         "rendered": false,
@@ -2822,6 +2934,7 @@
         "contentSha256": "<id>",
         "contentState": "active",
         "contentType": "text/html; charset=utf-8",
+        "durationMs": "<volatile>",
         "favicon": "https://parity.example.com/favicon.ico",
         "finalUrl": "https://parity.example.com/page",
         "metadata": {
@@ -2834,6 +2947,7 @@
           "wordCount": 36
         },
         "ok": true,
+        "originStatus": 200,
         "pipelineVersion": 52,
         "rawHtml": "<!doctype html><html lang=\"en\"><head><title>Parity Page</title><meta name=\"description\" content=\"A page for parity.\"><meta property=\"og:title\" content=\"Parity Page OG\"><link rel=\"canonical\" href=\"https://parity.example.com/page\"></head><body><nav><a href=\"/\">Home</a></nav><main><article><h1>Parity Page</h1><p>First paragraph with a <a href=\"https://parity.example.com/next\">link</a> and an <img src=\"/img/one.png\" alt=\"One\"> image.</p><h2>Details</h2><ul><li>one</li><li>two</li></ul><table><tr><th>Name</th><th>Value</th></tr><tr><td>alpha</td><td>1</td></tr></table><pre><code>go test ./...</code></pre></article></main><footer>footer text</footer></body></html>",
         "rendered": false,
@@ -2854,6 +2968,7 @@
         "contentSha256": "<id>",
         "contentState": "active",
         "contentType": "text/html; charset=utf-8",
+        "durationMs": "<volatile>",
         "favicon": "https://parity.example.com/favicon.ico",
         "finalUrl": "https://parity.example.com/options",
         "html": "<!doctype html><html lang=\"en\"><head><title>Options</title></head><body><main><h1>Options</h1><p class=\"intro\">Intro for [REDACTED_EMAIL] about the plan.</p><div class=\"promo\"><p>Buy the premium plan today.</p></div><p>The last paragraph explains refunds and returns in detail.</p><a class=\"dl\" href=\"/file.zip\" data-size=\"12\">Download</a><img src=\"/img/one.png\" alt=\"One\"></main></body></html>",
@@ -2869,6 +2984,7 @@
           "wordCount": 36
         },
         "ok": true,
+        "originStatus": 200,
         "pipelineVersion": 52,
         "rendered": false,
         "sourceUrl": "https://parity.example.com/options",
@@ -2888,6 +3004,7 @@
         "contentSha256": "<id>",
         "contentState": "active",
         "contentType": "application/rss+xml",
+        "durationMs": "<volatile>",
         "favicon": "https://parity.example.com/favicon.ico",
         "finalUrl": "https://parity.example.com/feed.xml",
         "markdown": "# Parity Feed\n\nFeed for parity.\n\n## [First post](https://parity.example.com/page)\n\n*Mon, 30 Nov 2026 10:00:00 GMT*\n\nThe first post.",
@@ -2899,6 +3016,7 @@
           "wordCount": 23
         },
         "ok": true,
+        "originStatus": 200,
         "pipelineVersion": 52,
         "rendered": false,
         "sourceUrl": "https://parity.example.com/feed.xml",
@@ -2944,6 +3062,7 @@
           "signals": [],
           "source": "html"
         },
+        "durationMs": "<volatile>",
         "extractorId": "schema-event",
         "favicon": "https://sources.example.org/favicon.ico",
         "finalUrl": "https://sources.example.org/events/open-evening",
@@ -2958,6 +3077,7 @@
           "wordCount": 27
         },
         "ok": true,
+        "originStatus": 200,
         "pipelineVersion": 52,
         "records": [
           {
@@ -2998,6 +3118,7 @@
         "contentSha256": "<id>",
         "contentState": "active",
         "contentType": "text/html; charset=utf-8",
+        "durationMs": "<volatile>",
         "favicon": "https://parity.example.com/favicon.ico",
         "finalUrl": "https://parity.example.com/long",
         "metadata": {
@@ -3008,6 +3129,7 @@
           "wordCount": 321
         },
         "ok": true,
+        "originStatus": 200,
         "pipelineVersion": 52,
         "rendered": false,
         "sourceUrl": "https://parity.example.com/long",
@@ -3028,6 +3150,7 @@
         "contentSha256": "<id>",
         "contentState": "active",
         "contentType": "text/html; charset=utf-8",
+        "durationMs": "<volatile>",
         "favicon": "https://parity.example.com/favicon.ico",
         "finalUrl": "https://parity.example.com/product",
         "markdown": "# Blue Widget\n\nA small blue widget for the workshop. It fits every bench.",
@@ -3040,6 +3163,7 @@
           "wordCount": 13
         },
         "ok": true,
+        "originStatus": 200,
         "pipelineVersion": 52,
         "rendered": false,
         "sourceUrl": "https://parity.example.com/product",
@@ -3066,6 +3190,7 @@
           "signals": [],
           "source": "html"
         },
+        "durationMs": "<volatile>",
         "extractorId": "wordpress-rest",
         "favicon": "https://sources.example.org/favicon.ico",
         "finalUrl": "https://sources.example.org/blog/post",
@@ -3082,6 +3207,7 @@
           "wordCount": 92
         },
         "ok": true,
+        "originStatus": 200,
         "pipelineVersion": 52,
         "rendered": false,
         "sourceUrl": "https://sources.example.org/wp-json/wp/v2/posts/42",
@@ -3109,6 +3235,7 @@
         "contentSha256": "<id>",
         "contentState": "active",
         "contentType": "text/html; charset=utf-8",
+        "durationMs": "<volatile>",
         "favicon": "https://sources.example.org/favicon.ico",
         "finalUrl": "https://sources.example.org/jobs/thin",
         "jobPosting": {
@@ -3149,6 +3276,7 @@
           "wordCount": 95
         },
         "ok": true,
+        "originStatus": 200,
         "pipelineVersion": 52,
         "rendered": false,
         "sourceUrl": "https://sources.example.org/jobs/thin",
@@ -3234,6 +3362,7 @@
       "contentType": "application/json",
       "body": {
         "data": {
+          "durationMs": "<volatile>",
           "failedResults": [],
           "ok": true,
           "results": [
@@ -3254,12 +3383,17 @@
                 }
               ],
               "contentState": "active",
+              "durationMs": "<volatile>",
+              "originStatus": 200,
+              "sourceUrl": "https://parity.example.com/page",
+              "sourceUsed": "origin_html",
               "status": 200,
               "title": "Parity Page",
               "url": "https://parity.example.com/page"
             }
           ]
         },
+        "durationMs": "<volatile>",
         "failedResults": [],
         "ok": true,
         "results": [
@@ -3280,6 +3414,10 @@
               }
             ],
             "contentState": "active",
+            "durationMs": "<volatile>",
+            "originStatus": 200,
+            "sourceUrl": "https://parity.example.com/page",
+            "sourceUsed": "origin_html",
             "status": 200,
             "title": "Parity Page",
             "url": "https://parity.example.com/page"
@@ -3332,6 +3470,7 @@
           "contentSha256": "<id>",
           "contentState": "active",
           "contentType": "text/html; charset=utf-8",
+          "durationMs": "<volatile>",
           "favicon": "https://parity.example.com/favicon.ico",
           "finalUrl": "https://parity.example.com/page",
           "markdown": "# Parity Page\n\nFirst paragraph with a [link](https://parity.example.com/next) and an\n\n![One](https://parity.example.com/img/one.png)\n\nimage.\n\n## Details\n\n- one\n- two\n\n| Name | Value |\n| --- | --- |\n| alpha | 1 |\n\n```\ngo test ./...\n```",
@@ -3345,6 +3484,7 @@
             "wordCount": 36
           },
           "ok": true,
+          "originStatus": 200,
           "pipelineVersion": 52,
           "rendered": false,
           "sourceUrl": "https://parity.example.com/page",

@@ -236,6 +236,7 @@ func FinishRun(in FinishRunInput) (FinishRunOutput, error) {
 	origin, _ := in.RunSummary["origin"].(string)
 	collection, _ := in.RunSummary["collection"].(string)
 	visibility, _ := in.RunSummary["visibility"].(string)
+	fields, _ := in.RunSummary["fields"].(string)
 
 	summary["catalogId"] = catalogID
 	summary["createdAt"] = createdAt
@@ -245,6 +246,9 @@ func FinishRun(in FinishRunInput) (FinishRunOutput, error) {
 	}
 	if visibility != "" {
 		summary["visibility"] = visibility
+	}
+	if fields != "" && summary["fields"] == nil {
+		summary["fields"] = fields
 	}
 	if in.BeforeProducts != nil {
 		nowProducts := 0
@@ -257,6 +261,24 @@ func FinishRun(in FinishRunInput) (FinishRunOutput, error) {
 		}
 	}
 	summary["diff"] = nil
+	if summary["emptyReason"] == nil {
+		nowProducts := 0
+		if n, ok := summary["products"].(float64); ok {
+			nowProducts = int(n)
+		} else if n, ok := summary["products"].(int); ok {
+			nowProducts = n
+		}
+		stStr, _ := summary["status"].(string)
+		platStr, _ := summary["platform"].(string)
+		reasonStr, _ := summary["reason"].(string)
+		if (stStr == string(StatusComplete) || summary["status"] == StatusComplete) && nowProducts == 0 {
+			summary["emptyReason"] = "endpoint_returned_empty_array"
+			summary["note"] = "The storefront catalog endpoint returned HTTP 200 with an empty product array (0 products)."
+		} else if platStr == "unknown" || reasonStr == "unsupported_storefront" {
+			summary["emptyReason"] = "unsupported_storefront"
+			summary["note"] = "Neither Shopify (/products.json) nor WooCommerce Store API (/wp-json/wc/store/v1/products) was detected on this origin."
+		}
+	}
 
 	isShared := visibility == "" && (in.UserID == "owner" || in.UserID == "anonymous")
 	obj := storagekeys.Object{Kind: "catalog", JobID: catalogID}

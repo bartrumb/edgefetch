@@ -62,6 +62,8 @@ type Plan struct {
 	Private bool           `json:"private"`
 	// Site is the node the request must go to, or "".
 	Site string `json:"site"`
+	// StickyHost is the single target hostname for /v1/scrape or /v1/extract when Site is empty, so consecutive reads prefer the warm node.
+	StickyHost string `json:"stickyHost,omitempty"`
 	// KeepsSession is set when the request goes on in a browser session of that node.
 	KeepsSession bool `json:"keepsSession"`
 	NeedsBrowser bool `json:"needsBrowser"`
@@ -142,6 +144,29 @@ func Read(payload map[string]any, caller Caller) Plan {
 	}
 
 	p.Site = strings.ToLower(callerinput.Text(payload["site"]))
+	if p.Site == "" && p.ReadsPages && len(p.PageURLs) > 0 {
+		commonHost := ""
+		for _, raw := range p.PageURLs {
+			text, _ := raw.(string)
+			u, ok := weburl.Parse(text, "")
+			if !ok || u == nil {
+				commonHost = ""
+				break
+			}
+			h := strings.TrimRight(strings.ToLower(u.Hostname()), ".")
+			if h == "" {
+				commonHost = ""
+				break
+			}
+			if commonHost == "" {
+				commonHost = h
+			} else if commonHost != h {
+				commonHost = ""
+				break
+			}
+		}
+		p.StickyHost = commonHost
+	}
 	p.NeedsBrowser = needsBrowser(payload)
 	p.TakesCached = takesCached(payload)
 	p.AllowsSearch = caller.Path == "/v1/jobs" || caller.Path == "/v1/company"
@@ -319,6 +344,7 @@ type ShapeReplyInput struct {
 type ShapeReplyOutput struct {
 	Via                    string                `json:"via"`
 	SetBodyVia             string                `json:"setBodyVia,omitempty"`
+	RewriteResultsVia      string                `json:"rewriteResultsVia,omitempty"`
 	SetSessionID           string                `json:"setSessionId,omitempty"`
 	DeleteSession          bool                  `json:"deleteSession,omitempty"`
 	DeleteActionResults    bool                  `json:"deleteActionResults,omitempty"`
@@ -342,6 +368,9 @@ func ShapeReply(in ShapeReplyInput) ShapeReplyOutput {
 	out := ShapeReplyOutput{Via: via}
 	if in.BodyVia == "local-hub" {
 		out.SetBodyVia = via
+	}
+	if in.Path == "/v1/scrape" || in.Path == "/v1/extract" {
+		out.RewriteResultsVia = via
 	}
 	if in.Path == "/v1/interact" {
 		if in.SessionID != "" && in.KeepSession {

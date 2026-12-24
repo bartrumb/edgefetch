@@ -16,6 +16,7 @@ interface Plan {
   site?: string;
   /** How much of a page that failed Go gets to see. */
   errorPageChars: number;
+  batch?: boolean;
   maxSeconds: number;
   requests: Item[];
   options: Item;
@@ -91,6 +92,9 @@ function fetchReply(plan: Plan, res: McpExecuteFetchResult): ToolOutcome {
     const all = results.map((item, i) => changed(item, changes[i]!, shown));
     for (const { index, result } of plan.refused) all.splice(index, 0, result); // in ascending order
     reply.results = all;
+    if (!plan.batch && all.length === 1 && all[0]?.nextCall !== undefined) {
+      fields.nextCall = all[0].nextCall;
+    }
   }
   if (!reply.trace) recordRobotsBypass(results.flatMap((item) => item.trace ?? []));
   return { failed: isError, body: { ...fields, via: res.via, ...timings, ...reply, ...(summary ? { summary } : {}) } };
@@ -118,6 +122,12 @@ function changed(item: Item, changes: Item, shown: number): Item {
     const end = /[\ud800-\udbff]/.test(out.body.charAt(changes.nextOffset - 1)) ? changes.nextOffset - 1 : changes.nextOffset;
     out.body = out.body.slice(0, end);
     out.nextOffset = (out.body as string).length;
+    if (out.nextCall && typeof out.nextCall === 'object') {
+      const nextCall = out.nextCall as { arguments?: Record<string, unknown> };
+      if (nextCall.arguments && typeof nextCall.arguments.offset === 'number') {
+        nextCall.arguments = { ...nextCall.arguments, offset: out.nextOffset };
+      }
+    }
   }
   return out;
 }

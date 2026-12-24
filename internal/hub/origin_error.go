@@ -59,10 +59,17 @@ func originErrorResponse(u string, res crawl.Result, rawBody string, now time.Ti
 		if status == 0 {
 			status = http.StatusForbidden
 		}
+		blocked := map[string]any{"reason": "ssrf", "retryable": false, "message": classify.SSRFBlockedMessage}
+		if phase := firstNonEmpty(res.BlockedPhase, classify.SSRFPhase(problem, 0, false)); phase != "" {
+			blocked["phase"] = phase
+		}
+		if cls := firstNonEmpty(res.BlockedAddressClass, classify.SSRFAddressClass(problem)); cls != "" {
+			blocked["addressClass"] = cls
+		}
 		return map[string]any{
 			"ok": false, "url": u, "outcome": "blocked", "error": "blocked", "retryable": false, "status": status,
 			"message": classify.SSRFBlockedMessage,
-			"blocked": map[string]any{"reason": "ssrf", "retryable": false, "message": classify.SSRFBlockedMessage},
+			"blocked": blocked,
 		}, http.StatusForbidden
 	}
 

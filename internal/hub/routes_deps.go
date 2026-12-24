@@ -59,14 +59,20 @@ type ArtifactSliceRequest struct {
 }
 
 type ArtifactSlicePage struct {
-	ArtifactID    string `json:"artifactId"`
-	Content       string `json:"content"`
-	Format        string `json:"format"`
-	TotalChars    int    `json:"totalChars"`
-	ReturnedChars int    `json:"returnedChars"`
-	Offset        int    `json:"offset"`
-	Truncated     bool   `json:"truncated"`
-	NextOffset    *int   `json:"nextOffset,omitempty"`
+	ArtifactID      string `json:"artifactId"`
+	Content         string `json:"content,omitempty"`
+	Format          string `json:"format"`
+	RequestedFormat string `json:"requestedFormat,omitempty"`
+	FormatFallback  string `json:"formatFallback,omitempty"`
+	TotalChars      int    `json:"totalChars"`
+	ReturnedChars   int    `json:"returnedChars"`
+	Offset          int    `json:"offset"`
+	RequestedOffset *int   `json:"requestedOffset,omitempty"`
+	OffsetClamped   bool   `json:"offsetClamped,omitempty"`
+	Truncated       bool   `json:"truncated"`
+	NextOffset      *int   `json:"nextOffset,omitempty"`
+	MimeType        string `json:"mimeType,omitempty"`
+	Note            string `json:"note,omitempty"`
 }
 
 // ArtifactDocument is a whole artifact opened for one caller. Slice returns the bytes [start, end) as read_artifact
@@ -491,6 +497,10 @@ func (h *RouteHandler) readArtifact(ctx context.Context, req ArtifactSliceReques
 			return nil, http.StatusNotFound, "artifact_not_found"
 		}
 		pg := &ArtifactSlicePage{ArtifactID: set.ID, Content: text, Format: "raw", TotalChars: set.Index.Bytes, ReturnedChars: len(text), Offset: start}
+		if req.Offset > set.Index.Bytes {
+			reqOff := req.Offset
+			pg.RequestedOffset, pg.OffsetClamped = &reqOff, true
+		}
 		if end := start + len(text); end < set.Index.Bytes {
 			pg.Truncated, pg.NextOffset = true, &end
 		}
@@ -498,6 +508,10 @@ func (h *RouteHandler) readArtifact(ctx context.Context, req ArtifactSliceReques
 	}
 	if h.deps.ReadArtifactPage != nil {
 		pg, st, code, _ := h.deps.ReadArtifactPage(ctx, req)
+		if pg != nil && req.Offset > pg.TotalChars && !pg.OffsetClamped {
+			reqOff := req.Offset
+			pg.RequestedOffset, pg.OffsetClamped = &reqOff, true
+		}
 		return pg, st, code
 	}
 	md, st, code := h.memoryArtifact(req)
@@ -505,10 +519,15 @@ func (h *RouteHandler) readArtifact(ctx context.Context, req ArtifactSliceReques
 		return nil, st, code
 	}
 	cut := artifactpage.Cut(len(md), req.Offset, artifactpage.Limit(req.Limit), func(i int) bool { return !utf8.RuneStart(md[i]) })
-	return &ArtifactSlicePage{
+	pg := &ArtifactSlicePage{
 		ArtifactID: req.ArtifactID, Content: md[cut.Start:cut.End], Format: firstNonEmpty(req.Format, "markdown"), TotalChars: len(md),
 		ReturnedChars: cut.End - cut.Start, Offset: cut.Start, Truncated: cut.Next != nil, NextOffset: cut.Next,
-	}, http.StatusOK, ""
+	}
+	if req.Offset > len(md) {
+		reqOff := req.Offset
+		pg.RequestedOffset, pg.OffsetClamped = &reqOff, true
+	}
+	return pg, http.StatusOK, ""
 }
 
 // openSet resolves a `set:` ID. isSet is false for any other ID; set is nil when the caller cannot have it.

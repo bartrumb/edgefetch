@@ -593,15 +593,84 @@ func splitOversized(blockText string, maxLen int) []safeUnit {
 	return units
 }
 
-// QueryTerms are the distinct lowercase terms of at least two characters in a query, at most twelve.
-func QueryTerms(query string) []string {
-	seen := map[string]bool{}
-	var out []string
-	for _, t := range reTerm.FindAllString(strings.ToLower(query), -1) {
-		if runeLen(t) >= 2 && !seen[t] {
-			seen[t] = true
-			out = append(out, t)
+var queryStopwords = map[string]bool{
+	"a": true, "an": true, "the": true, "and": true, "or": true, "for": true, "with": true, "that": true,
+	"this": true, "from": true, "what": true, "how": true, "does": true, "do": true, "did": true, "is": true,
+	"are": true, "was": true, "were": true, "be": true, "been": true, "being": true, "into": true, "when": true,
+	"where": true, "which": true, "who": true, "whom": true, "why": true, "about": true, "of": true, "to": true,
+	"in": true, "on": true, "at": true, "by": true, "as": true, "it": true, "its": true, "can": true, "could": true,
+	"should": true, "would": true, "will": true, "may": true, "might": true, "have": true, "has": true, "had": true,
+	"their": true, "there": true, "these": true, "those": true, "your": true, "our": true,
+}
+
+// expandIdentifierTerms splits camelCase, PascalCase, acronym boundaries (HTMLParser -> html, parser), and
+// snake_case before lowercasing so identifier queries like `IfNoneMatch` match `If-None-Match` and vice versa.
+func expandIdentifierTerms(text string) []string {
+	raw := reTerm.FindAllString(text, -1)
+	out := make([]string, 0, len(raw))
+	for _, tok := range raw {
+		lower := strings.ToLower(tok)
+		out = append(out, lower)
+		parts := splitIdentifierParts(tok)
+		if len(parts) > 1 {
+			for _, p := range parts {
+				lp := strings.ToLower(p)
+				if lp != "" && lp != lower {
+					out = append(out, lp)
+				}
+			}
 		}
+	}
+	return out
+}
+
+func splitIdentifierParts(tok string) []string {
+	var parts []string
+	for _, seg := range strings.Split(tok, "_") {
+		if seg == "" {
+			continue
+		}
+		rs := []rune(seg)
+		start := 0
+		for i := 1; i < len(rs); i++ {
+			prev, cur := rs[i-1], rs[i]
+			nextLower := i+1 < len(rs) && unicode.IsLower(rs[i+1])
+			splitHere := (unicode.IsLower(prev) && unicode.IsUpper(cur)) ||
+				(unicode.IsUpper(prev) && unicode.IsUpper(cur) && nextLower) ||
+				(unicode.IsLetter(prev) && unicode.IsDigit(cur)) ||
+				(unicode.IsDigit(prev) && unicode.IsLetter(cur))
+			if splitHere {
+				parts = append(parts, string(rs[start:i]))
+				start = i
+			}
+		}
+		if start < len(rs) {
+			parts = append(parts, string(rs[start:]))
+		}
+	}
+	return parts
+}
+
+// QueryTerms are the distinct lowercase terms of at least two characters in a query, at most twelve.
+// Common English filler stopwords are filtered before the 12-term cap (falling back to unfiltered terms when
+// every query word is a stopword), and camelCase/snake_case identifiers are split into searchable sub-terms.
+func QueryTerms(query string) []string {
+	expanded := expandIdentifierTerms(query)
+	seen := map[string]bool{}
+	var all, content []string
+	for _, t := range expanded {
+		if runeLen(t) < 2 || seen[t] {
+			continue
+		}
+		seen[t] = true
+		all = append(all, t)
+		if !queryStopwords[t] {
+			content = append(content, t)
+		}
+	}
+	out := content
+	if len(out) == 0 {
+		out = all
 	}
 	if len(out) > 12 {
 		out = out[:12]
@@ -609,9 +678,9 @@ func QueryTerms(query string) []string {
 	return out
 }
 
-// Tokens are the lowercase terms of a chunk's heading and text.
+// Tokens are the lowercase terms of a chunk's heading and text, including camelCase/snake_case sub-tokens.
 func Tokens(c Chunk) []string {
-	return reTerm.FindAllString(strings.ToLower(c.Heading+" "+c.Text), -1)
+	return expandIdentifierTerms(c.Heading + " " + c.Text)
 }
 
 // boilerplateWeight down-weights legal notices, footers, JSON-LD and link-farm chunks so they never outrank content.

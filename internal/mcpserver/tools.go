@@ -189,7 +189,7 @@ func lookup(args map[string]json.RawMessage) object {
 	}
 	out := object{"blobSha256": strings.ToLower(id)}
 	for name, values := range map[string][]string{
-		"retention": {"stored", "transient"}, "format": {"markdown", "raw"}, "visibility": {"private", "public"},
+		"retention": {"stored", "transient"}, "format": {"markdown", "raw", "image"}, "visibility": {"private", "public"},
 	} {
 		if value := textOf(args[name]); slices.Contains(values, value) {
 			out[name] = value

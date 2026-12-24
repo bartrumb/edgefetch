@@ -254,8 +254,12 @@ func (r *requestRun) checkTarget(ctx context.Context, target *url.URL, hop int) 
 	}
 	res := r.failed(ssrfProblemFromAllowErr(err))
 	res.Outcome, res.BlockedReason, res.Attempts = classify.OutcomeBlockedSSRF, "ssrf", r.attempts
+	res.BlockedPhase = classify.SSRFPhase(err.Error(), hop, false)
+	res.BlockedAddressClass = classify.SSRFAddressClass(err.Error())
 	if isSchemeDowngradeRedirect(r.req.URL, hop, target, r.c.allow) {
 		res.Outcome, res.BlockedReason = classify.Outcome("blocked"), "scheme_downgrade"
+		res.BlockedPhase = "redirect"
+		res.BlockedAddressClass = ""
 		res.Problem = "HTTPS-to-HTTP redirect downgrade is not permitted"
 	}
 	return &earlyEnd{res: r.finish(ctx, res)}
@@ -380,6 +384,10 @@ func (r *requestRun) obeyRobots(ctx context.Context, hs *politeness.HostState, h
 		}
 		res := r.failed(robots.reason)
 		res.Outcome, res.BlockedReason = robots.refusal(disallowed)
+		if robots.ssrfBlocked {
+			res.BlockedPhase = "robots"
+			res.BlockedAddressClass = robots.ssrfAddressClass
+		}
 		res.Attempts, res.Timing = r.attempts, Timing{RobotsMs: tookMs}
 		return tookMs, &earlyEnd{res: r.finish(ctx, res)}
 	}
@@ -415,6 +423,9 @@ func (r *requestRun) fetchHop(ctx context.Context, hs *politeness.HostState, pag
 	res.ID, res.URL = r.req.ID, r.req.URL
 	if hop > 0 && !isRedirectStatus(res.Status) {
 		res.FinalURL = pageURL
+	}
+	if hop > 0 && res.BlockedReason == "ssrf" && (res.BlockedPhase == "" || res.BlockedPhase == "target") {
+		res.BlockedPhase = "redirect"
 	}
 	return res, location, body
 }

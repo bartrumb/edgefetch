@@ -326,10 +326,23 @@ func (r *catalogRun) finish() {
 	askedForLess := r.plan.CallerExplicitMaxPages && r.sum.Reason == "max_pages_reached" && len(r.records) > 0
 	r.sum.OK = r.sum.Status == catalog.StatusComplete || askedForLess
 	r.sum.DurationMs, r.sum.UpdatedAt = time.Since(r.started).Milliseconds(), isoTime(time.Now())
+	if r.sum.Status == catalog.StatusComplete && len(r.records) == 0 {
+		r.sum.EmptyReason = "endpoint_returned_empty_array"
+		r.sum.Note = "The storefront catalog endpoint returned HTTP 200 with an empty product array (0 products)."
+	} else if r.sum.Platform == "unknown" || r.sum.Reason == "unsupported_storefront" {
+		r.sum.EmptyReason = "unsupported_storefront"
+		r.sum.Note = "Neither Shopify (/products.json) nor WooCommerce Store API (/wp-json/wc/store/v1/products) was detected on this origin."
+	}
 	hashes := catalog.BuildSnapshotHashBundle(r.records)
+	ndjson := catalog.SerializeRecordsNDJSON(r.records)
 	if r.handOver != nil {
-		r.handOver(catalog.SerializeRecordsNDJSON(r.records), hashes)
+		r.handOver(ndjson, hashes)
 		return
+	}
+	if ndjson != "" {
+		if id := r.h.persistArtifact(context.Background(), ndjson, r.ownerKey, firstNonEmpty(r.sum.Visibility, "public")); id != "" {
+			r.sum.ArtifactID = id
+		}
 	}
 	if products, old, ok := r.h.catSt.lastComplete(r.ownerKey, r.sum); ok {
 		if warning, previous, shrunk := catalog.EvaluateShrinkGuard(products, len(r.records)); shrunk {

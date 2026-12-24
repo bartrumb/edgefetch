@@ -36,7 +36,8 @@ func ReadCall(in map[string]any) Call {
 	call := Call{CatalogID: id, Filter: CatalogRecordFilter{
 		Cursor: text(in["cursor"]), Vendors: texts(in["vendor"]), ProductTypes: texts(in["productType"]), Tags: texts(in["tag"]),
 		AvailableOnly: isTrueFlag(in["availableOnly"]) || isTrueFlag(in["inStockOnly"]),
-		MinPrice:      number(in["minPrice"]), MaxPrice: number(in["maxPrice"]), Query: text(in["query"]),
+		MinPrice:      number(in["minPrice"]), MaxPrice: number(in["maxPrice"]),
+		Query: text(in["query"]), QueryFields: texts(in["queryFields"]),
 	}}
 	if n := wholeNumber(in["offset"]); n != nil {
 		call.Filter.Offset = max(*n, 0)
@@ -48,7 +49,7 @@ func ReadCall(in map[string]any) Call {
 		call.Filter.Fields, call.WantsRecords = fields, true
 	}
 	for _, name := range []string{
-		"offset", "cursor", "limit", "vendor", "productType", "tag", "availableOnly", "inStockOnly", "minPrice", "maxPrice", "query",
+		"offset", "cursor", "limit", "vendor", "productType", "tag", "availableOnly", "inStockOnly", "minPrice", "maxPrice", "query", "queryFields",
 	} {
 		call.WantsRecords = call.WantsRecords || in[name] != nil
 	}

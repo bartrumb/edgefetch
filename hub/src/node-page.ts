@@ -27,6 +27,7 @@ export interface NodeRequestPlan {
   forNode: Record<string, unknown>;
   private: boolean;
   site: string;
+  stickyHost?: string;
   keepsSession: boolean;
   needsBrowser: boolean;
   browserIfProblem?: string;

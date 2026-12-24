@@ -169,6 +169,7 @@ export function createAskNode(deps: NodeDeps): AskNode {
       needsBrowser: plan.needsBrowser,
       ...(search && isPrivate ? { privateSearches: true } : {}),
       ...(plan.site ? { site: plan.site } : {}),
+      ...(plan.stickyHost ? { stickyHost: plan.stickyHost } : {}),
       ...(largeFilesOf ? { largeFilesOf } : {}),
     };
 
@@ -222,6 +223,7 @@ export function createAskNode(deps: NodeDeps): AskNode {
         const shaped = callCoreWasm<{
           via: string;
           setBodyVia?: string;
+          rewriteResultsVia?: string;
           setSessionId?: string;
           deleteSession?: boolean;
           deleteActionResults?: boolean;
@@ -302,6 +304,13 @@ export function createAskNode(deps: NodeDeps): AskNode {
         }
         const { via } = shaped;
         if (shaped.setBodyVia) body.via = shaped.setBodyVia;
+        if (shaped.rewriteResultsVia && Array.isArray(body.results)) {
+          for (const item of body.results) {
+            if (item && typeof item === 'object' && !Array.isArray(item) && (item as Record<string, unknown>).via === 'local-hub') {
+              (item as Record<string, unknown>).via = shaped.rewriteResultsVia;
+            }
+          }
+        }
         await logFetches(result);
         const retryAfter = res.headers.get('retry-after');
         return {

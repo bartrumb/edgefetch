@@ -154,9 +154,18 @@ func (h *RouteHandler) companyAPI(ctx context.Context, apiURL string) string {
 		return ""
 	}
 	agentName := "EdgeFetch-Company-Profile (+https://github.com/bartrumb/edgefetch)"
-	// SEC EDGAR asks every client to name a contact.
+	// SEC EDGAR asks every client to name a contact and its Akamai WAF rejects parenthesized URL tokens like `(+https://...)`.
 	c, _ := relayCallerOf(ctx)
-	if contact := strings.Join(strings.Fields(firstNonEmpty(c.SECContact, h.getenv("SEC_CONTACT"))), " "); contact != "" {
+	contact := strings.Join(strings.Fields(firstNonEmpty(c.SECContact, h.getenv("SEC_CONTACT"))), " ")
+	host := strings.ToLower(u.Hostname())
+	isSEC := host == "sec.gov" || strings.HasSuffix(host, ".sec.gov")
+	if isSEC {
+		if contact != "" {
+			agentName = "EdgeFetch " + contact[:min(len(contact), 200)]
+		} else {
+			agentName = "EdgeFetch"
+		}
+	} else if contact != "" {
 		agentName += " " + contact[:min(len(contact), 200)]
 	}
 	req.Header.Set("User-Agent", agentName)
@@ -215,9 +224,11 @@ func summarizeHiring(jobsOut map[string]any) *company.ATSSummary {
 			}
 		}
 		for _, l := range j.Locations {
-			if l != "" {
-				locations[l]++
+			clean := strings.TrimSpace(l)
+			if clean == "" || isWorkplaceModeLabel(clean) {
+				continue
 			}
+			locations[clean]++
 		}
 		if i < 8 && j.Title != "" {
 			sum.SampleRoles = append(sum.SampleRoles, j.Title)
@@ -247,6 +258,14 @@ func summarizeHiring(jobsOut map[string]any) *company.ATSSummary {
 	}
 	sum.OpenRoles = max(sum.OpenRoles, len(found))
 	return sum
+}
+
+func isWorkplaceModeLabel(s string) bool {
+	switch strings.ToLower(strings.TrimSpace(s)) {
+	case "hybrid", "remote", "on-site", "onsite", "on site", "in-office", "in office", "flexible":
+		return true
+	}
+	return false
 }
 
 // recordSalaries remembers the pay ranges of a jobs answer for the salaries tool.

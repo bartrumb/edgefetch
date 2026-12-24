@@ -98,7 +98,7 @@ func readPage(ref, rawHTML, pageURL, extractorID string) *DeclarativePostFetchRe
 			res = sanitizePostFetchResultDeclHTMLWithOpts(read(page, id), true)
 		} else {
 			params, _ := matchDeclarativeRoute(route.Match, page.u, page.host, rawParts)
-			res = executeDSLV2HTMLRouteGo(route, page, params, id, true)
+			res = executeDSLV2HTMLRoute(route, page, params, id, true)
 		}
 		if res != nil && strings.TrimSpace(res.Markdown) != "" {
 			return res

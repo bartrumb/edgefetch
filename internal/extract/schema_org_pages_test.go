@@ -529,7 +529,7 @@ func TestSchemaSoftwareAppSiteWideJSONLDYieldsToArticle(t *testing.T) {
 	if strings.Contains(articleDoc.Markdown, "Schema Type") {
 		t.Fatalf("(a) article markdown must not render an app card:\n%s", articleDoc.Markdown)
 	}
-	if words := countWordsSchemaGo(articleDoc.Markdown); words < 240 {
+	if words := countWordsSchema(articleDoc.Markdown); words < 240 {
 		t.Fatalf("(a) expected >= 240 article words, got %d", words)
 	}
 
@@ -588,7 +588,7 @@ func TestSchemaSoftwareAppSiteWideJSONLDYieldsToArticle(t *testing.T) {
 		t.Fatalf("saved edgefetch.dev/concepts/search/ HTML must yield nil from schema-software-app, got %+v", got)
 	}
 	efArticle := ExtractHTMLDocumentFull(efSearchHTML, FullExtractOptions{BaseURL: efSearchURL, OnlyMainContent: true, IncludeImages: true})
-	efWords := countWordsSchemaGo(efArticle.Markdown)
+	efWords := countWordsSchema(efArticle.Markdown)
 	t.Logf("edgefetch.dev/concepts/search/ saved HTML: after fix words=%d chars=%d (before fix: ~55 words)", efWords, len(efArticle.Markdown))
 	if efWords < 650 {
 		t.Fatalf("expected full search docs article (>= 650 words), got %d words", efWords)
@@ -650,7 +650,7 @@ func TestSchemaSoftwareAppHomepageKeepsMainBody(t *testing.T) {
 	if strings.Count(res.Markdown, "# EdgeFetch\n") != 1 {
 		t.Fatalf("expected a single H1 title:\n%s", res.Markdown)
 	}
-	if words := countWordsSchemaGo(res.Markdown); words < 250 {
+	if words := countWordsSchema(res.Markdown); words < 250 {
 		t.Fatalf("expected homepage main body kept (>= 250 words), got %d:\n%s", words, res.Markdown)
 	}
 

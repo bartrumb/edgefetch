@@ -524,7 +524,7 @@ func (c *Crawler) enrichResult(ctx context.Context, r Request, opts Options, raw
 
 	// Step 2: When the caller sets `opts.MaxInlineBodyBytes` (e.g. Hub's 4 MiB WASM input budget) and `rawBody`
 	// exceeds that inline limit, run full native Go extraction in OS memory here on the Go node so the Worker
-	// isolate never receives or parses the >4 MiB raw body (while R2 sink still uploads the raw artifact!).
+	// isolate never receives or parses the >4 MiB raw body (while R2 sink still uploads the raw artifact).
 	if opts.MaxInlineBodyBytes > 0 && len(rawBody) > opts.MaxInlineBodyBytes && !wantBase64 {
 		c.offloadOverBudgetDocumentOnNode(r, opts, rawBody, onlyMain, wantMarkdown, wantText, wantLinks, wantImages, wantBranding, wantRecords, isOriginMarkdown, res)
 		return
@@ -722,7 +722,7 @@ func (c *Crawler) offloadOverBudgetDocumentOnNode(
 				text = extract.RedactPII(text)
 			}
 		}
-		// Never truncate Markdown mid-document/mid-fence before the Hub's authoritative sanitizer pass!
+		// Never truncate Markdown mid-document/mid-fence before the Hub's authoritative sanitizer pass.
 		// If the extracted Markdown itself exceeds `opts.MaxInlineBodyBytes`, omit it cleanly and set
 		// `MarkdownOverBudget = true` so the Hub returns a clear warning with the stored R2 artifact.
 		if opts.MaxInlineBodyBytes > 0 && len(md) > opts.MaxInlineBodyBytes {

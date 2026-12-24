@@ -185,7 +185,7 @@ export async function handleLogout(c: AdminSignInContext): Promise<Response | nu
         span.setStatus(false, refusal.error);
         return adminJson({ error: refusal.error }, refusal.status);
       }
-      // Server-side revocation of this exact admin session cookie: revoke both `csrf` AND JWT `jti`!
+      // Server-side revocation of this admin session cookie: revoke both `csrf` and JWT `jti`.
       const nowRevoke = Date.now();
       const csrfHash = await sha256Base64Url(session.csrf);
       await deps.oauthStore.recordAuthFailure(`revoked_admin:${csrfHash}`, nowRevoke, plan.ttlMs!, 1);

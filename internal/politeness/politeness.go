@@ -594,7 +594,7 @@ func canonicalizeRobotsTarget(norm string) string {
 		queryPart = norm[q:]
 		hasQuery = true
 	}
-	// Fast SIMD check: if pathPart starts with '/', has no "//", no "/.", and no ';', nothing changes!
+	// Fast byte-scan precheck: if pathPart starts with '/', has no "//", no "/.", and no ';', nothing changes.
 	needsClean := pathPart == "" ||
 		pathPart[0] != '/' ||
 		strings.IndexByte(pathPart, ';') >= 0 ||

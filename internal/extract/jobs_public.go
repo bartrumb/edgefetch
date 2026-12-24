@@ -104,7 +104,7 @@ func readTaleoPage(page *htmlExtractContextDeclHTML, extractorID string) *Declar
 		return nil
 	}
 	if len(rawHTML) > jobsPublicMaxHTMLBytes*4 {
-		rawHTML = truncateUTF8SafeFullDocGo(rawHTML, jobsPublicMaxHTMLBytes*4)
+		rawHTML = truncateUTF8Safe(rawHTML, jobsPublicMaxHTMLBytes*4)
 	}
 	if commonHasNegativeShell("", rawHTML, "", page.baseURL, &jobsPublicNegShellOpts) {
 		return nil
@@ -237,7 +237,7 @@ func jobsPublicLinearHTMLToText(rawHTMLOrText string, maxChars int) string {
 		return ""
 	}
 	if len(trimmed) > 131_072 {
-		trimmed = truncateUTF8SafeFullDocGo(trimmed, 131_072)
+		trimmed = truncateUTF8Safe(trimmed, 131_072)
 	}
 	if strings.IndexByte(trimmed, '&') >= 0 {
 		trimmed = stdhtml.UnescapeString(trimmed)

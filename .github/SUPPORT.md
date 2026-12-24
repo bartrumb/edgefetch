@@ -6,8 +6,8 @@ Need help deploying EdgeFetch, debugging an extraction edge case, or contributin
 
 - **Questions, Setup Help & Architecture Q&A:** Open a thread in [GitHub Discussions](https://github.com/bartrumb/edgefetch/discussions).
 - **Reproducible Bugs & Extraction Regressions:** Open a [Bug Report Issue](https://github.com/bartrumb/edgefetch/issues/new?template=bug_report.yml).
-- **New Public Provider / ATS Adapter Requests:** Open an [Extractor / Adapter Request](https://github.com/bartrumb/edgefetch/issues/new?template=adapter_request.yml) or see [CONTRIBUTING.md](CONTRIBUTING.md).
-- **Security Vulnerabilities (SSRF, Auth, Sandbox):** **Never open a public issue.** Report privately via [GitHub Security Advisories](https://github.com/bartrumb/edgefetch/security/advisories/new) (see [SECURITY.md](SECURITY.md)).
+- **New Public Provider / ATS Adapter Requests:** Open an [Extractor / Adapter Request](https://github.com/bartrumb/edgefetch/issues/new?template=extractor_request.yml) or see [CONTRIBUTING.md](CONTRIBUTING.md).
+- **Security Vulnerabilities (SSRF, Auth, Sandbox):** **Never open a public issue.** Report privately via [GitHub Security Advisories](https://github.com/bartrumb/edgefetch/security/advisories/new) (see [SECURITY.md](../SECURITY.md)).
 
 ---
 

@@ -22,8 +22,8 @@ const (
 // text is added below the card when the card holds less than half of the page's words, without the blocks the card
 // already has.
 func appendPageTextToThinSiteMarkdown(siteMD, pageMD string) string {
-	pageWords := countTextWordsFullDocGo(pageMD)
-	if pageWords < minPageTextWords || countTextWordsFullDocGo(siteMD)*2 >= pageWords {
+	pageWords := countTextWords(pageMD)
+	if pageWords < minPageTextWords || countTextWords(siteMD)*2 >= pageWords {
 		return siteMD
 	}
 	page := strings.TrimSpace(pageMD)
@@ -34,7 +34,7 @@ func appendPageTextToThinSiteMarkdown(siteMD, pageMD string) string {
 		}
 	}
 	page = withoutRepeatedBlocks(page, siteMD)
-	if countTextWordsFullDocGo(page) < minNewPageTextWords {
+	if countTextWords(page) < minNewPageTextWords {
 		return siteMD
 	}
 	return strings.TrimSpace(siteMD) + "\n\n" + pageTextHeading + "\n\n" + page
@@ -45,20 +45,20 @@ func appendPageTextToThinSiteMarkdown(siteMD, pageMD string) string {
 // pager below a result list, which is short text without a heading or paragraph.
 func articlesMissPageText(articlesHTML, pageHTML string) bool {
 	text := func(fragment string) string {
-		return stripHTMLTagsQuoteAwareLinearFullDocGo(fragment, " ", maxHTMLScanCharsFullDocGo)
+		return stripHTMLTagsQuoteAwareLinear(fragment, " ", maxHTMLScanChars)
 	}
-	words := countTextWordsUpToFullDocGo(text(articlesHTML), maxControlArticleWords)
+	words := countTextWordsUpTo(text(articlesHTML), maxControlArticleWords)
 	if words >= minArticleWords && (words >= maxControlArticleWords || !holdsOnlyControls(articlesHTML)) {
 		return false
 	}
 	need := max(minPageTextWords, 5*words)
-	return countTextWordsUpToFullDocGo(text(pageHTML), need) >= need
+	return countTextWordsUpTo(text(pageHTML), need) >= need
 }
 
 // holdsOnlyControls reports whether a fragment holds a form control but no heading or paragraph.
 func holdsOnlyControls(fragment string) bool {
-	return hasAnyOpenTagFoldASCIIFullDocGo(fragment, []string{"select", "button", "input"}) &&
-		!hasAnyOpenTagFoldASCIIFullDocGo(fragment, []string{"p", "h1", "h2", "h3", "h4", "h5", "h6"})
+	return hasAnyOpenTagFoldASCII(fragment, []string{"select", "button", "input"}) &&
+		!hasAnyOpenTagFoldASCII(fragment, []string{"p", "h1", "h2", "h3", "h4", "h5", "h6"})
 }
 
 // adapterOutputIsComplete reports whether a built-in adapter declares completeOutput.

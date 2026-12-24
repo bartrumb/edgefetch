@@ -448,7 +448,7 @@ func ExtractJobPostingJSONLD(rawHTML, baseURL, fallbackProse string) *Structured
 			curRaw, _ = sal["priceCurrency"].(string)
 		}
 		currency := SanitizeISOCurrencyCode(curRaw, "USD")
-		assumedCur := strings.TrimSpace(curRaw) == ""
+		assumedCur := SanitizeISOCurrencyCode(curRaw, "NONE") == "NONE"
 		var minVal, maxVal *float64
 		unitText := ""
 		switch vo := sal["value"].(type) {

@@ -4,6 +4,8 @@ All notable changes to EdgeFetch are documented in this file. This project adher
 
 ## [Unreleased]
 
+## [2.9.9] - 2026-12-23
+
 ### Added
 - **Provider-neutral MCP conformance and artifact-paging regression suites.** Added `internal/mcpserver/conformance_test.go`
   and `hub/test/mcp-provider-conformance.test.ts` validating output serialization invariants across all 20 canonical MCP tools
@@ -34,6 +36,18 @@ All notable changes to EdgeFetch are documented in this file. This project adher
 - **Lean MCP payloads for `company` and `salaries` with opt-in `includeMarkdown`.** MCP `company` and `salaries` now omit
   the duplicate rendered `markdown` summary by default while keeping all structured fields intact, and accept
   `includeMarkdown: true` when callers want the formatted Markdown included.
+
+### Changed
+- **Repository layout cleanup and `internal/extract` subsystem organization.** Moved community and release config files
+  (`CODE_OF_CONDUCT.md`, `CONTRIBUTING.md`, `SUPPORT.md`, `goreleaser.yaml`) into `.github/`, Dockerfiles and
+  `compose.agent.yaml` into `deploy/docker/`, and the shared wire-contract fixture into `internal/crawl/testdata/`;
+  split the three largest files in `internal/extract/` (`sanitize.go`, `declarative.go`, `html_doc_extract.go`) into
+  12 cohesive subsystem files and renamed legacy `*Go`-suffixed internal helpers; overhauled `README.md` with updated
+  architecture and terminal visuals, truthful governance wording, and `v2.9.9` real-page benchmarks.
+- **Faster parallel CI and deterministic recorded-fixture replay.** Rebalanced `go` and `go-extra` CI jobs (cutting
+  pull-request CI time from ~20 min to ~11 min with all 9 required checks and 100% of tests preserved), added
+  `RouteDeps.Now` clock injection so recorded `JobPosting` fixtures never fail on calendar rollover, and included
+  `.html`/`.js`/`.css` inputs in `hub/scripts/build-wasm.mjs` staleness checks.
 
 ### Fixed
 - **Responsive `<svg role="img">` diagrams and `aria-hidden="true"` paragraphs in HTML extraction.** Stripped
@@ -1076,7 +1090,7 @@ All notable changes to EdgeFetch are documented in this file. This project adher
   - P3 `ConditionSpec.fieldTypes` and P5 section link fan-out (#404);
   - a `formatDate` layout table with `date.min`/`date.max` (#406) and `output: isoPassThrough` (#410);
   - P7 `autoColumns.order: document` and `records.keepEmpty`, and P11 `recordLimit` on `autoColumns` sections (#408).
-- [`docs/adapters/MIGRATION.md`](docs/adapters/MIGRATION.md): the DSL v2 migration strategy, the byte-identical migration recipe, the extend-first primitive rule, and why pure-data adapters are easier to write and fix (#409).
+- `docs/adapters/MIGRATION.md` (retired after the pure-data migration completed): the DSL v2 migration strategy, the byte-identical migration recipe, the extend-first primitive rule, and why pure-data adapters are easier to write and fix (#409).
 
 ### Changed
 - **More adapters are pure-data `dsl: 2`.** Each migration produces byte-identical output to the Go formatter it replaces; the formatter is then deleted. The pure-data route share rose from 43.2% to 45.9% (514 of 1,121 routes) in batches 9–19 (#394, #397, #398, #400, #403, #404, #406, #407, #408, #410). Migrated in this release:

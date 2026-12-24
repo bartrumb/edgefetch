@@ -22,7 +22,7 @@ type flightReader struct {
 // ExtractNextRSCFlight extracts prose and structured records from Next.js App Router RSC Flight streams
 // (`self.__next_f.push([1, "..."])`), including `$` Flight chunk reference resolution, in linear O(N) time.
 func ExtractNextRSCFlight(rawHTML, baseURL string, htmlToMD func(frag, base string) (string, []string)) *HydratedFrameworkStateResult {
-	boundedHTML := sliceUTF8CleanBytesSchemaGo(rawHTML, maxHTMLScanBytesHydrateGo)
+	boundedHTML := sliceUTF8CleanBytesSchema(rawHTML, maxHTMLScanBytesHydrate)
 	stream := joinFlightPushes(boundedHTML)
 	if stream == "" {
 		return nil
@@ -39,8 +39,8 @@ func ExtractNextRSCFlight(rawHTML, baseURL string, htmlToMD func(frag, base stri
 
 	resolved := r.objects
 	if len(r.chunks) > 0 && len(r.objects) > 0 {
-		resolved = resolveFlightReferencesHydrateGo(r.objects, r.chunks, 2_500)
-		walkFlightProseStringsHydrateGo(resolved, func(s string) {
+		resolved = resolveFlightReferencesHydrate(r.objects, r.chunks, 2_500)
+		walkFlightProseStringsHydrate(resolved, func(s string) {
 			if len(s) >= 80 {
 				r.addProse(s, 25)
 			}
@@ -51,9 +51,9 @@ func ExtractNextRSCFlight(rawHTML, baseURL string, htmlToMD func(frag, base stri
 		r.injection.walk(object, 0)
 	}
 
-	out := r.document(resolved, extractHTMLTitleLinearHydrateGo(boundedHTML))
+	out := r.document(resolved, extractHTMLTitleLinearHydrate(boundedHTML))
 	if out != nil {
-		parts := append([]string{sliceUTF8CleanBytesSchemaGo(stream, 524_288)}, r.injection.texts()...)
+		parts := append([]string{sliceUTF8CleanBytesSchema(stream, 524_288)}, r.injection.texts()...)
 		out.RawDecodedStringsForPICheck = strings.Join(parts, "\n")
 	}
 	return out
@@ -61,13 +61,13 @@ func ExtractNextRSCFlight(rawHTML, baseURL string, htmlToMD func(frag, base stri
 
 // document builds the result from the prose, the records and the specification tables, or returns nil without any.
 func (r *flightReader) document(resolved []any, title string) *HydratedFrameworkStateResult {
-	var records *distilledRecordsResultHydrateGo
+	var records *distilledRecordsResultHydrate
 	var specs string
 	var specRecords []map[string]any
 	if len(resolved) > 0 {
 		records = distillRecords(resolved, r.baseURL, 250)
-		specs, specRecords = extractShimanoRSCSpecsHydrateGo(resolved)
-		if typedSpecs, typedRecords := extractShimanoTypenameSpecTableHydrateGo(resolved, r.chunks); typedSpecs != "" {
+		specs, specRecords = extractShimanoRSCSpecsHydrate(resolved)
+		if typedSpecs, typedRecords := extractShimanoTypenameSpecTableHydrate(resolved, r.chunks); typedSpecs != "" {
 			if specs != "" {
 				specs += "\n\n"
 			}
@@ -77,7 +77,7 @@ func (r *flightReader) document(resolved []any, title string) *HydratedFramework
 	}
 
 	var parts []string
-	if prose := strings.TrimSpace(strings.Join(r.prose, "\n\n")); countWordsSchemaGo(prose) >= 25 {
+	if prose := strings.TrimSpace(strings.Join(r.prose, "\n\n")); countWordsSchema(prose) >= 25 {
 		parts = append(parts, prose)
 	}
 	if specs != "" {
@@ -162,24 +162,24 @@ func skipControlAndSpace(s string, pos int) int {
 // addProse keeps a string that reads like text, rather than a URL, a class list or a message template.
 func (r *flightReader) addProse(raw string, minWords int) {
 	text := strings.TrimSpace(StripInvisibleSchemaChars(raw))
-	if len(text) < 80 || !containsWhitespaceHydrateGo(text[:80]) {
+	if len(text) < 80 || !containsWhitespaceHydrate(text[:80]) {
 		return
 	}
 	start := strings.ToLower(text[:16])
 	if strings.HasPrefix(start, "http://") || strings.HasPrefix(start, "https://") || strings.HasPrefix(start, "/_next/") {
 		return
 	}
-	if strings.IndexByte(text, '<') >= 0 && reHydrateHTMLTagHydrateGo.MatchString(text) {
-		text = convertHTMLFragmentHydrateGo(text, r.baseURL, r.htmlToMD)
+	if strings.IndexByte(text, '<') >= 0 && reHydrateHTMLTagHydrate.MatchString(text) {
+		text = convertHTMLFragmentHydrate(text, r.baseURL, r.htmlToMD)
 	} else {
-		isTemplate := strings.IndexByte(text, '{') >= 0 && strings.IndexByte(text, '`') < 0 && reI18nPlaceholderHydrateGo.MatchString(text)
-		if isTemplate || looksLikeStyleOrClassTokensHydrateGo(text) {
+		isTemplate := strings.IndexByte(text, '{') >= 0 && strings.IndexByte(text, '`') < 0 && reI18nPlaceholderHydrate.MatchString(text)
+		if isTemplate || looksLikeStyleOrClassTokensHydrate(text) {
 			return
 		}
 	}
-	text = neutralizeAllUnsafeMarkdownLinksLinearGo(StripInvisibleSchemaChars(text))
-	text = escapeDangerousAngleBracketsSchemaGo(text)
-	if countWordsSchemaGo(text) >= minWords && !r.seenProse[text] {
+	text = neutralizeAllUnsafeMarkdownLinksLinear(StripInvisibleSchemaChars(text))
+	text = escapeDangerousAngleBracketsSchema(text)
+	if countWordsSchema(text) >= minWords && !r.seenProse[text] {
 		r.seenProse[text] = true
 		r.prose = append(r.prose, text)
 	}
@@ -231,7 +231,7 @@ func (r *flightReader) readRows(stream string) {
 	pos := 0
 	for rows := 0; pos < len(stream) && rows < maxRows; rows++ {
 		// A text row states its length and has no trailing newline: reading to the next one would swallow later rows.
-		if id, body, next, ok := scanFlightTextRowHydrateGo(stream, pos); ok {
+		if id, body, next, ok := scanFlightTextRowHydrate(stream, pos); ok {
 			pos = next
 			r.addText(id, body)
 			continue
@@ -254,7 +254,7 @@ func (r *flightReader) addText(id, body string) {
 
 func (r *flightReader) readRow(line string) {
 	id, payload := "", line
-	if colon := strings.IndexByte(line, ':'); colon > 0 && colon <= 12 && isFlightChunkIDHydrateGo(line[:colon]) {
+	if colon := strings.IndexByte(line, ':'); colon > 0 && colon <= 12 && isFlightChunkIDHydrate(line[:colon]) {
 		id, payload = line[:colon], line[colon+1:]
 	}
 	if strings.HasPrefix(payload, "T") || strings.HasPrefix(payload, "t") {
@@ -276,7 +276,7 @@ func (r *flightReader) readRow(line string) {
 	if r.readObject(id, payload) {
 		return
 	}
-	if len(line) >= 80 && strings.IndexByte(line, '<') >= 0 && reHydrateHTMLTagHydrateGo.MatchString(line) {
+	if len(line) >= 80 && strings.IndexByte(line, '<') >= 0 && reHydrateHTMLTagHydrate.MatchString(line) {
 		r.injection.add(line)
 		r.addProse(line, 25)
 	}
@@ -299,7 +299,7 @@ func (r *flightReader) readObject(id, payload string) bool {
 		return true
 	}
 	if strings.Contains(payload, `"TableSpecContents":`) || strings.Contains(payload, `"SpecContent":`) {
-		if recovered := recoverShimanoRSCChunkObjectHydrateGo(payload); recovered != nil {
+		if recovered := recoverShimanoRSCChunkObjectHydrate(payload); recovered != nil {
 			r.objects = append(r.objects, recovered)
 		}
 	}

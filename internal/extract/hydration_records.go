@@ -7,7 +7,7 @@ import (
 	"strings"
 )
 
-type distilledRecordsResultHydrateGo struct {
+type distilledRecordsResultHydrate struct {
 	records    []map[string]any
 	markdown   string
 	returned   int
@@ -18,7 +18,7 @@ type distilledRecordsResultHydrateGo struct {
 }
 
 // addRecords copies the records and their paging data into the page result.
-func (out *HydratedFrameworkStateResult) addRecords(found *distilledRecordsResultHydrateGo) {
+func (out *HydratedFrameworkStateResult) addRecords(found *distilledRecordsResultHydrate) {
 	out.Records = found.records
 	out.Returned = found.returned
 	if found.hasTotal {
@@ -30,7 +30,7 @@ func (out *HydratedFrameworkStateResult) addRecords(found *distilledRecordsResul
 
 // distillRecords finds the array in page state that most looks like the page's list of things, and returns it as records
 // and a table. It returns nil when no array has at least three usable items.
-func distillRecords(root any, baseURL string, maxRecords int) *distilledRecordsResultHydrateGo {
+func distillRecords(root any, baseURL string, maxRecords int) *distilledRecordsResultHydrate {
 	if maxRecords <= 0 {
 		maxRecords = 250
 	}
@@ -50,7 +50,7 @@ func distillRecords(root any, baseURL string, maxRecords int) *distilledRecordsR
 	if len(records) < 3 {
 		return nil
 	}
-	found := &distilledRecordsResultHydrateGo{records: records, returned: len(records)}
+	found := &distilledRecordsResultHydrate{records: records, returned: len(records)}
 	found.readPaging(search.parent)
 	found.markdown = table.markdown() + found.pagingNote()
 	return found
@@ -83,8 +83,8 @@ func (s *recordSearch) walk(node any, parent map[string]any, key string, depth i
 			s.walk(item, nil, key, depth+1)
 		}
 	case map[string]any:
-		for _, k := range sortedMapKeysSchemaGo(typed) {
-			if !unsafeObjectKeysHydrateGo[k] && !skipWalkKeysHydrateGo[strings.ToLower(k)] {
+		for _, k := range sortedMapKeysSchema(typed) {
+			if !unsafeObjectKeysHydrate[k] && !skipWalkKeysHydrate[strings.ToLower(k)] {
 				s.walk(typed[k], typed, k, depth+1)
 			}
 		}
@@ -103,7 +103,7 @@ func (s *recordSearch) consider(items []any, parent map[string]any, key string) 
 func unwrapRecords(items []any) []map[string]any {
 	out := make([]map[string]any, 0, len(items))
 	for _, item := range items {
-		if u := unwrapRelayNodeHydrateGo(item); u != nil {
+		if u := unwrapRelayNodeHydrate(item); u != nil {
 			out = append(out, u)
 		}
 	}
@@ -112,7 +112,7 @@ func unwrapRecords(items []any) []map[string]any {
 
 // scoreRecordList judges a sample of the array. Records have a title, and most also have a link or some metadata.
 func scoreRecordList(items []any, key string) (score int, ok bool) {
-	if len(items) < 3 || len(items) > 500 || reNavContainerKeyHydrateGo.MatchString(key) {
+	if len(items) < 3 || len(items) > 500 || reNavContainerKeyHydrate.MatchString(key) {
 		return 0, false
 	}
 	sampleCount := min(len(items), 25)
@@ -125,7 +125,7 @@ func scoreRecordList(items []any, key string) (score int, ok bool) {
 	for _, item := range sample {
 		keys := 0
 		for k := range item {
-			if !unsafeObjectKeysHydrateGo[k] {
+			if !unsafeObjectKeysHydrate[k] {
 				keys++
 			}
 		}
@@ -133,16 +133,16 @@ func scoreRecordList(items []any, key string) (score int, ok bool) {
 		if keys < 2 {
 			continue
 		}
-		rawTitle := readCaseInsensitiveScalarHydrateGo(item, recordTitleKeysHydrateGo)
+		rawTitle := readCaseInsensitiveScalarHydrate(item, recordTitleKeysHydrate)
 		if title := SanitizeSchemaPlainField(rawTitle, 240); isRecordTitle(title) {
 			titles++
 			titleChars += len(title)
 		}
-		link := readCaseInsensitiveScalarHydrateGo(item, recordURLKeysHydrateGo)
-		if link != "" && (strings.HasPrefix(link, "https://") || strings.HasPrefix(link, "/") || reSlugLikeURLHydrateGo.MatchString(link)) {
+		link := readCaseInsensitiveScalarHydrate(item, recordURLKeysHydrate)
+		if link != "" && (strings.HasPrefix(link, "https://") || strings.HasPrefix(link, "/") || reSlugLikeURLHydrate.MatchString(link)) {
 			links++
 		}
-		if meta := readCaseInsensitiveScalarHydrateGo(item, recordMetaKeysHydrateGo); meta != "" && meta != rawTitle {
+		if meta := readCaseInsensitiveScalarHydrate(item, recordMetaKeysHydrate); meta != "" && meta != rawTitle {
 			withMeta++
 		}
 	}
@@ -161,7 +161,7 @@ func scoreRecordList(items []any, key string) (score int, ok bool) {
 	}
 
 	score = min(len(items), 100)*2 + withMeta*4 + links*2
-	if reRecordBonusKeyHydrateGo.MatchString(key) {
+	if reRecordBonusKeyHydrate.MatchString(key) {
 		score += 25
 	}
 	return score, true
@@ -172,7 +172,7 @@ func isRecordTitle(title string) bool {
 	return len(title) >= 2 && len(title) <= 220 &&
 		!strings.HasPrefix(lower, "http://") &&
 		!strings.HasPrefix(lower, "https://") &&
-		!reUUIDPrefixHydrateGo.MatchString(title)
+		!reUUIDPrefixHydrate.MatchString(title)
 }
 
 // recordRow holds the fields of one item that the result shows.
@@ -182,16 +182,16 @@ type recordRow struct {
 
 func readRecordRow(item map[string]any, baseURL string) (recordRow, bool) {
 	read := func(maxLen int, keys ...string) string {
-		return SanitizeSchemaPlainField(readCaseInsensitiveScalarHydrateGo(item, keys), maxLen)
+		return SanitizeSchemaPlainField(readCaseInsensitiveScalarHydrate(item, keys), maxLen)
 	}
-	row := recordRow{title: read(240, recordTitleKeysHydrateGo...)}
+	row := recordRow{title: read(240, recordTitleKeysHydrate...)}
 	if row.title == "" {
 		return row, false
 	}
-	link := readCaseInsensitiveScalarHydrateGo(item, recordURLKeysHydrateGo)
-	row.url = resolveCandidateRecordURLHydrateGo(link, baseURL)
-	if row.url == "" && link != "" && baseURL != "" && strings.Contains(link, "/") && reRelPathSlugHydrateGo.MatchString(link) {
-		row.url = resolveCandidateRecordURLHydrateGo("/"+link, baseURL)
+	link := readCaseInsensitiveScalarHydrate(item, recordURLKeysHydrate)
+	row.url = resolveCandidateRecordURLHydrate(link, baseURL)
+	if row.url == "" && link != "" && baseURL != "" && strings.Contains(link, "/") && reRelPathSlugHydrate.MatchString(link) {
+		row.url = resolveCandidateRecordURLHydrate("/"+link, baseURL)
 	}
 	row.location = read(140, "location", "locationName", "city", "workplaceType")
 	row.price = read(80, "price", "salary", "compensation")
@@ -231,7 +231,7 @@ func (t *recordTable) add(r recordRow) {
 			info = append(info, part)
 		}
 	}
-	t.rows = append(t.rows, [4]string{formatSafeMarkdownLinkSchemaGo(r.title, r.url), r.location, strings.Join(info, " · "), r.summary})
+	t.rows = append(t.rows, [4]string{formatSafeMarkdownLinkSchema(r.title, r.url), r.location, strings.Join(info, " · "), r.summary})
 	t.hasLocation = t.hasLocation || r.location != ""
 	t.hasInfo = t.hasInfo || len(info) > 0
 	t.hasSummary = t.hasSummary || r.summary != ""
@@ -260,11 +260,11 @@ func (t *recordTable) markdown() string {
 		}
 		rows[i] = cells
 	}
-	return formatGFMTableSchemaGo(headers, rows)
+	return formatGFMTableSchema(headers, rows)
 }
 
 // readPaging reads the total and the next cursor beside the array or in the usual paging objects there.
-func (found *distilledRecordsResultHydrateGo) readPaging(parent map[string]any) {
+func (found *distilledRecordsResultHydrate) readPaging(parent map[string]any) {
 	if parent == nil {
 		return
 	}
@@ -277,7 +277,7 @@ func (found *distilledRecordsResultHydrateGo) readPaging(parent map[string]any) 
 	}
 	for _, source := range []map[string]any{parent, paging} {
 		for _, key := range []string{"total", "totalCount", "total_count", "totalHits", "nbHits", "totalResults", "count", "found"} {
-			if number, ok := finiteNumberSchemaGo(source[key]); ok {
+			if number, ok := finiteNumberSchema(source[key]); ok {
 				if total := int(math.Floor(number)); total >= found.returned && total <= 10_000_000 {
 					found.total, found.hasTotal = total, true
 					break
@@ -301,7 +301,7 @@ func (found *distilledRecordsResultHydrateGo) readPaging(parent map[string]any) 
 	}
 }
 
-func (found *distilledRecordsResultHydrateGo) pagingNote() string {
+func (found *distilledRecordsResultHydrate) pagingNote() string {
 	if !found.truncated {
 		return ""
 	}

@@ -57,7 +57,7 @@ jobs:
       - name: Run Go vet, staticcheck & race test suite
         env:
           CPU_BUDGET_TESTS: '^(TestAdversarial2MiB10000ElementJSONCollectionPipeline|TestAdversarialDeeplyNestedAndOversizedParseJSON|TestAdversarial2MiB50000UnclosedHTMLTagsAndTables|TestAdversarial2MiBCSVStreamingCap|TestAdversarialScalarExpansionCappedAt64KiB|TestSelectAllReadersAreLinear|TestDSLJSLiteralCostIsLinear|TestJSObjectsScriptTagIsLinear|TestAdversarial240KBPerformanceBudget|TestRedactEmbeddedURLsLinear1MiBUnder15ms|TestRedactEmbeddedURLs90DiverseLeakVectorsAndLinear1MiB|TestLinearCPUBudgetsUnder40ms|TestCommunityNegativeShellsAndPerfBudget|TestCyclingComponentsPerfBudget|TestCyclingOEMsAdversarialUnclosedDiv100KLatencyAndCPSCQueryTerm|TestCyclingOEMsRegressionsAndPerfBudget|TestDevInfraHTMLAndCWSScan|TestDevInfraStreamingAndLatencyFixes|TestEduCanvasFalsePositiveAndEdlioLatency|TestFinanceSECCompanyFactsStreamingLatency|TestGovPreemptionsAndLatency|TestJobsParadoxOliviaLatency|TestResaleRegressionsAndPerfBudget|TestSecurityIntelHTMLExtractorsAndFixtures|TestSocialCreatorFixturesGoldenAndNegativeShells|TestStoreAddonsPreemptionAnd2MBPerfBudget|TestMultiPassEntitySanitizeMarkdownAndPerf|TestAmpChainAndCommentHardening|TestRobotsCanonicalPathBOMTruncationAndSub25msComplexity|TestYAMLAndSanitizerHardening|TestCyclingComponentsETRTOAndAllNineHTMLExtractors|TestCyclingOEMsFixturesGoldenAndNegative|TestDevInfraJSONAndTextFormatters|TestMediaLyricsFixturesGoldenAndNegativeShells|TestResaleFixturesGoldenAndNegativeShells|TestScholarlyHTMLExtractorsAndNegativeGuards|TestSecStreamingAndLatencyFixes|TestSecurityIntelJSONAndTextFormatters|TestStoreAddonsNegativeShellsAndLatencyBudget|TestTradeHTMLExtractorsAndGuardrails|TestTradeJSONAndXMLFormatters)$'
-          SINGLE_THREADED_TESTS: '^Test(AdaptersPassOnNothingHostile|AdaptersTakeTimeInLineWithThePage|AllPureDataRoutesV1ToV2ByteIdentical|ReplyStaysUnderTheInlineCap|AdapterGoldens|EveryAdapterCompiles|SchemaAndCompilerAgree|QuadraticPatternsStopWithACursor|DeclarativeManifestsCatalogIntegrity|HealthTransportManifestsAndCollisionGuards|IpArchivesManifestsParseAndRoutingGuards|LocalManifestSchemasValidationAndRouting|MoneyManifestsAndSamFpdsSeparation|RegulatorsHealthManifestsAndRoutingPrecedence|AllManifestsParseAndClaimDistinctPages|SocialCreatorManifestsAndRouting)$'
+          SINGLE_THREADED_TESTS: '^Test(AdaptersPassOnNothingHostile|AdaptersTakeTimeInLineWithThePage|AllPureDataRoutesV1ToV2ByteIdentical|ReplyStaysUnderTheInlineCap|AdapterGoldens|EveryAdapterCompiles|SchemaAndCompilerAgree|QuadraticPatternsStopWithACursor|DeclarativeManifestsCatalogIntegrity|HealthTransportManifestsAndCollisionGuards|IpArchivesManifestsParseAndRoutingGuards|LocalManifestSchemasValidationAndRouting|MoneyManifestsAndSamFpdsSeparation|RegulatorsHealthManifestsAndRoutingPrecedence|AllManifestsParseAndClaimDistinctPages|SocialCreatorManifestsAndRouting|ValidateDeclarativeManifestsOverlapHostingCatalogAndRedirects|EmbeddedCompiledBundleStrictDecode|CompiledManifestMatchOrderUnchanged|PageScreenAgreesWithExecute|HostlessExtractorsDoNotClaimProse|WhereAdapterNamesTheAdapterOfAURL)$'
         run: |
           go vet ./...
           go install honnef.co/go/tools/cmd/staticcheck@v0.8.2
@@ -65,8 +65,8 @@ jobs:
           go test -race -timeout 30m -skip "$CPU_BUDGET_TESTS|$SINGLE_THREADED_TESTS" ./...
           # These comparisons start no goroutines, so -race cannot find anything in them; it only made them ten times slower.
           set -o pipefail
-          go test -v -p 1 -count=1 -timeout 20m -run "$SINGLE_THREADED_TESTS" ./... | tee single-threaded.log | grep -E '^(--- |ok|FAIL|panic)'
-          test "$(grep -c '^--- PASS: ' single-threaded.log)" -eq 16
+          go test -v -p 1 -count=1 -timeout 20m -run "$SINGLE_THREADED_TESTS" ./internal/adaptercompile ./internal/artifactsearch ./internal/extract | tee single-threaded.log | grep -E '^(--- |ok|FAIL|panic)'
+          test "$(grep -c '^--- PASS: ' single-threaded.log)" -eq 22
           go test -v -race -count=1 -run "$CPU_BUDGET_TESTS" ./internal/mcpfed ./internal/politeness ./internal/extract ./internal/extract/dsl | tee cpu-budget.log
           test "$(grep -c '^--- PASS: ' cpu-budget.log)" -eq 41
 
@@ -148,7 +148,7 @@ jobs:
         with:
           distribution: goreleaser
           version: 'v2.20.3'
-          args: release --clean --skip=publish
+          args: release --config .github/goreleaser.yaml --clean --skip=publish
 
       - name: Mandatory Ed25519 Signing & Atomic GitHub Release Publish
         env:
@@ -275,7 +275,7 @@ jobs:
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
-          file: Dockerfile.agent
+          file: deploy/docker/Dockerfile.agent
           platforms: linux/amd64,linux/arm64
           build-args: BUILD_VERSION=${{ steps.meta.outputs.version }}
           push: true
@@ -293,7 +293,7 @@ jobs:
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
-          file: Dockerfile
+          file: deploy/docker/Dockerfile
           platforms: linux/amd64,linux/arm64
           build-args: BUILD_VERSION=${{ steps.meta.outputs.version }}
           push: true
@@ -311,7 +311,7 @@ jobs:
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
-          file: Dockerfile.all-in-one
+          file: deploy/docker/Dockerfile.all-in-one
           platforms: linux/amd64,linux/arm64
           build-args: BUILD_VERSION=${{ steps.meta.outputs.version }}
           push: true

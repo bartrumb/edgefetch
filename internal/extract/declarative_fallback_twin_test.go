@@ -32,19 +32,19 @@ func TestDeclarativeFallbackFetchURLRules(t *testing.T) {
 		"https://{host}/items/{id}",
 		`https://api.example.com/items\{id}`,
 	} {
-		if validTwinFallbackFetchURLGo(bad) {
+		if validTwinFallbackFetchURL(bad) {
 			t.Errorf("fallbackFetchUrl %q should be rejected", bad)
 		}
 	}
 	for _, good := range []string{"", "https://api.example.com/items/{id}/summary"} {
-		if !validTwinFallbackFetchURLGo(good) {
+		if !validTwinFallbackFetchURL(good) {
 			t.Errorf("fallbackFetchUrl %q should be accepted", good)
 		}
 	}
-	if !sameURLHostGo("https://api.example.com/a", "https://API.example.com/b") {
+	if !sameURLHost("https://api.example.com/a", "https://API.example.com/b") {
 		t.Error("same host should match case-insensitively")
 	}
-	if sameURLHostGo("https://api.example.com/a", "https://evil.example.net/a") {
+	if sameURLHost("https://api.example.com/a", "https://evil.example.net/a") {
 		t.Error("different hosts must not match")
 	}
 }

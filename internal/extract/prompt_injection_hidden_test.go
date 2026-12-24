@@ -31,7 +31,7 @@ func TestPromptInjectionHiddenText(t *testing.T) {
 	} {
 		got := DetectPromptInjection(c.markdown, c.html)
 		for _, id := range c.want {
-			if !got.Detected || !hasTriggerPIGo(got.Triggers, id) {
+			if !got.Detected || !hasTriggerPI(got.Triggers, id) {
 				t.Errorf("%s: want %s, got %+v", name, id, got)
 			}
 		}

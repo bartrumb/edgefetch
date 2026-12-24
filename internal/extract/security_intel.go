@@ -18,7 +18,7 @@ var secFinalizeOpts = finalizeDocOpts{MaxRecords: secMaxRecords}
 // formatMitreAttackBundle formats a MITRE ATT&CK STIX bundle, or the part of it that fits in secMaxTextBytes.
 func formatMitreAttackBundle(body string, _ map[string]string, pageURL string) (*DeclarativeFormattedDoc, bool) {
 	if len(body) > secMaxTextBytes {
-		body = truncateUTF8SafeFullDocGo(body, secMaxTextBytes)
+		body = truncateUTF8Safe(body, secMaxTextBytes)
 	}
 	doc, ok := secFormatMitreAttackSTIXBundle(strings.TrimPrefix(body, "\ufeff"), pageURL)
 	return finishFormattedDoc(doc, ok, secFinalizeOpts)

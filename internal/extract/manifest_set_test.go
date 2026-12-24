@@ -12,7 +12,7 @@ func EmbeddedCompiledManifestJSON() ([]byte, error) {
 func ValidateDeclarativeManifests(manifests []DeclarativeAdapterManifest) error {
 	for i := range manifests {
 		m := manifests[i]
-		if err := validateManifestRulesGo(&m); err != nil {
+		if err := validateManifestRules(&m); err != nil {
 			return err
 		}
 	}

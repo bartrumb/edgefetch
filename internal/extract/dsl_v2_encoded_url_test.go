@@ -15,14 +15,14 @@ func TestDSLEncodedHTTPSURLHook(t *testing.T) {
 		"https://127.0.0.1/x":            "",
 		"":                               "",
 	} {
-		if got := dslEncodedHTTPSURLHookGo(raw, page); got != want {
+		if got := dslEncodedHTTPSURLHook(raw, page); got != want {
 			t.Errorf("%q = %q, want %q", raw, got, want)
 		}
 	}
-	if got := dslEncodedHTTPSURLHookGo("next", "http://www.example.com/dir/page"); got != "https://www.example.com/dir/next" {
+	if got := dslEncodedHTTPSURLHook("next", "http://www.example.com/dir/page"); got != "https://www.example.com/dir/next" {
 		t.Errorf("a relative link on an http page = %q", got)
 	}
-	if got := dslEncodedHTTPSURLHookGo("http://127.0.0.1/x", "http://127.0.0.1/"); got != "" {
+	if got := dslEncodedHTTPSURLHook("http://127.0.0.1/x", "http://127.0.0.1/"); got != "" {
 		t.Errorf("a private host must stay refused, got %q", got)
 	}
 }

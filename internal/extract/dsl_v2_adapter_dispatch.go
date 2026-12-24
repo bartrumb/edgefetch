@@ -179,11 +179,11 @@ func FormatAdapterDSLV2TwinWithFetchURLAndParams(adapterID, rawBody, origURL, fe
 			}
 			merged := mergeParams(tm.params)
 			if spec := tm.route.DSLV2.Spec(); spec != nil {
-				return formatDSLV2TwinRouteWithFetchGo(*spec, rawBody, origURL, effFetch, merged)
+				return formatDSLV2TwinRouteWithFetch(*spec, rawBody, origURL, effFetch, merged)
 			}
 			if tm.route.Uses == "" {
 				if spec := m.DSLV2.Spec(); spec != nil {
-					return formatDSLV2TwinRouteWithFetchGo(*spec, rawBody, origURL, effFetch, merged)
+					return formatDSLV2TwinRouteWithFetch(*spec, rawBody, origURL, effFetch, merged)
 				}
 			}
 			params = merged
@@ -193,13 +193,13 @@ func FormatAdapterDSLV2TwinWithFetchURLAndParams(adapterID, rawBody, origURL, fe
 		params = mergeParams(nil)
 	}
 	if spec := m.DSLV2.Spec(); spec != nil {
-		if doc, ok := formatDSLV2TwinRouteWithFetchGo(*spec, rawBody, origURL, effFetch, params); ok && doc != nil {
+		if doc, ok := formatDSLV2TwinRouteWithFetch(*spec, rawBody, origURL, effFetch, params); ok && doc != nil {
 			return doc, true
 		}
 	}
 	for i := range m.Routes {
 		if spec := effectiveRouteDSLV2Spec(m, i); spec != nil {
-			if doc, ok := formatDSLV2TwinRouteWithFetchGo(*spec, rawBody, origURL, effFetch, params); ok && doc != nil {
+			if doc, ok := formatDSLV2TwinRouteWithFetch(*spec, rawBody, origURL, effFetch, params); ok && doc != nil {
 				return doc, true
 			}
 		}
@@ -215,7 +215,7 @@ func formatWithFirstJSONRoute(adapterID, body, pageURL string) (*DeclarativeForm
 	}
 	for i := range m.Routes {
 		if spec := effectiveRouteDSLV2Spec(m, i); spec != nil && (spec.Source.Kind == "" || spec.Source.Kind == "json") {
-			return formatDSLV2TwinRouteGo(*spec, body, pageURL, nil)
+			return formatDSLV2TwinRoute(*spec, body, pageURL, nil)
 		}
 	}
 	return nil, false

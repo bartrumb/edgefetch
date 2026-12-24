@@ -120,7 +120,7 @@ export function tokenMethods(db: OAuthDb): Pick<
       const globalRoom = callCoreWasm<TokenPairRoomPlan>('oauth_token_pair_room', { phase: 'global', quota, totalTokens });
       if (globalRoom.trimGlobalLimit) {
         if (globalRoom.trimGlobalScope === 'open') {
-          // Open-admission accounts may ONLY trim stale used markers from open-admission accounts — NEVER touching owner/allowlist tokens!
+          // Open-admission accounts only trim stale used markers from open-admission accounts, never owner/allowlist tokens.
           sql.exec(
             `DELETE FROM oauth_tokens
              WHERE token_hash IN (

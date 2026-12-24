@@ -10,36 +10,36 @@ import (
 // footnotes, math, callouts) into plain elements or finished Markdown. It runs before the conversion to Markdown.
 func standardizeHTMLElements(html string, stashCode, stashInline func(string) string) string {
 	html = unwrapCodeTables(html)
-	html = propagateSphinxPreLangLinearFullDocGo(html)
+	html = propagateSphinxPreLangLinear(html)
 	html = writeHighlightBlocks(html, stashCode)
 	html = markTaskCheckboxes(html)
 	html = writeFootnotes(html)
-	html = propagateVitePressPreLangLinearFullDocGo(html)
+	html = propagateVitePressPreLangLinear(html)
 	html = dropMathFallbackImages(html)
 	html = markDisplayMath(html)
 	html = writeMathML(html)
 	html = writeMathJaxContainers(html)
-	html = convertCalloutsLinearFullDocGo(html, stashInline)
+	html = convertCalloutsLinear(html, stashInline)
 	return pickBestPictureSource(html)
 }
 
 // unwrapCodeTables removes the line numbers of code that is laid out as a table, and then the table around the <pre>.
 func unwrapCodeTables(html string) string {
-	if !hasAnyExactOpenTagFoldASCIIFullDocGo(html, []string{"td"}) ||
+	if !hasAnyExactOpenTagFoldASCII(html, []string{"td"}) ||
 		!containsAnyFoldASCIIExtract(html, "lntd", "gutter", "hljs-ln-numbers", "blob-num") {
 		return html
 	}
-	html = replacePairedHTMLElementsLinearFullDocGo(html, []string{"td"}, func(full, _, attrs, inner string) string {
+	html = replacePairedHTMLElementsLinear(html, []string{"td"}, func(full, _, attrs, inner string) string {
 		if isLineNumberCell(attrs, inner) {
 			return ""
 		}
 		return full
-	}, maxHTMLScanCharsFullDocGo, 12000)
-	return replacePairedHTMLElementsLinearFullDocGo(html, []string{"table"}, func(full, _, _, inner string) string {
+	}, maxHTMLScanChars, 12000)
+	return replacePairedHTMLElementsLinear(html, []string{"table"}, func(full, _, _, inner string) string {
 		if !strings.Contains(asciiLowerExtractString(inner), "<pre") {
 			return full
 		}
-		content := strings.TrimSpace(replaceHTMLTagsQuoteAwareLinearFullDocGo(inner, func(t scannedTagFullDocGo) string {
+		content := strings.TrimSpace(replaceHTMLTagsQuoteAwareLinear(inner, func(t scannedTag) string {
 			if t.tagNameLower == "tbody" || t.tagNameLower == "tr" || t.tagNameLower == "td" {
 				return ""
 			}
@@ -49,15 +49,15 @@ func unwrapCodeTables(html string) string {
 			return "\n\n" + content + "\n\n"
 		}
 		return full
-	}, maxHTMLScanCharsFullDocGo, 65536)
+	}, maxHTMLScanChars, 65536)
 }
 
 func isLineNumberCell(attrs, inner string) bool {
-	if !hasClassTokenFullDocGo(attrs, "lntd") && !hasClassTokenFullDocGo(attrs, "gutter") &&
-		!hasClassTokenFullDocGo(attrs, "hljs-ln-numbers") && !hasClassTokenFullDocGo(attrs, "blob-num") {
+	if !hasClassToken(attrs, "lntd") && !hasClassToken(attrs, "gutter") &&
+		!hasClassToken(attrs, "hljs-ln-numbers") && !hasClassToken(attrs, "blob-num") {
 		return false
 	}
-	text := strings.TrimSpace(stripHTMLTagsQuoteAwareLinearFullDocGo(inner, "", 12000))
+	text := strings.TrimSpace(stripHTMLTagsQuoteAwareLinear(inner, "", 12000))
 	for i := 0; i < len(text); i++ {
 		if !isASCIIDigit(text[i]) && !isASCIIWhitespaceByte(text[i]) {
 			return false
@@ -75,25 +75,25 @@ func writeHighlightBlocks(html string, stashCode func(string) string) string {
 	}
 	var out []string
 	copied := 0
-	scanHTMLTagsLinearFullDocGo(html, func(tag scannedTagFullDocGo) bool {
+	scanHTMLTagsLinear(html, func(tag scannedTag) bool {
 		if tag.index < copied || tag.isClosing || tag.isSelfClosing || tag.tagNameLower != "div" ||
-			indexFoldASCIIExtract(tag.attrs, "highlight") < 0 || !hasClassTokenFullDocGo(tag.attrs, "highlight") {
+			indexFoldASCIIExtract(tag.attrs, "highlight") < 0 || !hasClassToken(tag.attrs, "highlight") {
 			return true
 		}
 		preAttrs, preInner, end, ok := solePreInDiv(html, tag.end)
 		if !ok {
 			return true
 		}
-		code := parseTagAttrsFullDocGo(tag.attrs)["data-snippet-clipboard-copy-content"]
+		code := parseTagAttrs(tag.attrs)["data-snippet-clipboard-copy-content"]
 		if strings.TrimSpace(code) == "" {
-			code = DecodeHTMLEntities(stripHTMLTagsQuoteAwareLinearFullDocGo(preInner, "", 100000))
+			code = DecodeHTMLEntities(stripHTMLTagsQuoteAwareLinear(preInner, "", 100000))
 		}
-		lang := inferCodeFenceLangFullDocGo(tag.attrs, preAttrs)
+		lang := inferCodeFenceLang(tag.attrs, preAttrs)
 		fence := "\n\n" + MakeSafeCodeFence(strings.TrimSpace(code), lang, false) + "\n\n"
 		out = append(out, html[copied:tag.index], stashCode(fence))
 		copied = end
 		return true
-	}, maxHTMLScanCharsFullDocGo, false)
+	}, maxHTMLScanChars, false)
 	if len(out) == 0 {
 		return html
 	}
@@ -107,7 +107,7 @@ func solePreInDiv(html string, pos int) (attrs, inner string, end int, ok bool) 
 	pos = skipASCIISpace(html, pos)
 	attrStart := pos + len(openPre)
 	if !hasPrefixFoldASCIIFullDoc(html[pos:], openPre) ||
-		(attrStart < len(html) && !isTagNameBoundaryByteFullDocGo(html[attrStart])) {
+		(attrStart < len(html) && !isTagNameBoundaryByte(html[attrStart])) {
 		return "", "", 0, false
 	}
 	attrLen := strings.IndexByte(html[attrStart:], '>')
@@ -115,7 +115,7 @@ func solePreInDiv(html string, pos int) (attrs, inner string, end int, ok bool) 
 		return "", "", 0, false
 	}
 	start := attrStart + attrLen + 1
-	closeAt := findNextValidCloseTagFoldGo(html, "</pre", start)
+	closeAt := findNextValidCloseTagFold(html, "</pre", start)
 	if closeAt < 0 || closeAt-start > 100000 {
 		return "", "", 0, false
 	}
@@ -138,11 +138,11 @@ func markTaskCheckboxes(html string) string {
 	if indexFoldASCIIExtract(html, "<input") < 0 || indexFoldASCIIExtract(html, "checkbox") < 0 {
 		return html
 	}
-	return replaceHTMLOpenTagsLinearFullDocGo(html, []string{"input"}, func(tag scannedTagFullDocGo) string {
+	return replaceHTMLOpenTagsLinear(html, []string{"input"}, func(tag scannedTag) string {
 		if indexFoldASCIIExtract(tag.attrs, "checkbox") < 0 {
 			return tag.rawTag
 		}
-		attrs := parseTagAttrsFullDocGo(tag.attrs)
+		attrs := parseTagAttrs(tag.attrs)
 		if !strings.EqualFold(strings.TrimSpace(attrs["type"]), "checkbox") {
 			return tag.rawTag
 		}
@@ -152,7 +152,7 @@ func markTaskCheckboxes(html string) string {
 			return "@@EFTASKX@@ "
 		}
 		return "@@EFTASKO@@ "
-	}, maxHTMLScanCharsFullDocGo)
+	}, maxHTMLScanChars)
 }
 
 // writeFootnotes writes footnote references and their definitions as `[^id]`.
@@ -179,11 +179,11 @@ func writeFootnoteReferences(html string) string {
 		}
 		sup := pos + rel
 		pos = sup + len("<sup")
-		if pos >= len(html) || !isTagNameBoundaryByteFullDocGo(html[pos]) {
+		if pos >= len(html) || !isTagNameBoundaryByte(html[pos]) {
 			continue
 		}
 		window := html[sup:min(sup+maxReference, len(html))]
-		loc := reSupFootnoteRefFullDocGo.FindStringSubmatchIndex(window)
+		loc := reSupFootnoteRef.FindStringSubmatchIndex(window)
 		if loc == nil || loc[0] != 0 {
 			continue
 		}
@@ -202,10 +202,10 @@ func writeFootnoteReferences(html string) string {
 }
 
 func footnoteReferenceID(supAttrs, anchorAttrs string) string {
-	href := strings.TrimSpace(parseTagAttrsFullDocGo(anchorAttrs)["href"])
+	href := strings.TrimSpace(parseTagAttrs(anchorAttrs)["href"])
 	id := trimAnyPrefixFold(href, "#fn:", "#user-content-fn-", "#footnote-")
 	if id == "" {
-		supID := strings.TrimSpace(parseTagAttrsFullDocGo(supAttrs)["id"])
+		supID := strings.TrimSpace(parseTagAttrs(supAttrs)["id"])
 		id = trimAnyPrefixFold(supID, "fnref:", "user-content-fnref-")
 	}
 	// A note that is referenced again has "-2" behind its name.
@@ -247,21 +247,21 @@ func footnoteName(id string) string {
 
 // writeFootnoteDefinitions rewrites `<section id="footnotes"><ol><li id="fn:1">...</li></ol></section>`.
 func writeFootnoteDefinitions(html string) string {
-	return replacePairedHTMLElementsLinearFullDocGo(html, []string{"section", "div"}, func(full, _, attrStr, inner string) string {
-		attrs := parseTagAttrsFullDocGo(attrStr)
+	return replacePairedHTMLElementsLinear(html, []string{"section", "div"}, func(full, _, attrStr, inner string) string {
+		attrs := parseTagAttrs(attrStr)
 		if !strings.Contains(strings.ToLower(attrs["id"]+" "+attrs["class"]), "footnote") ||
 			!strings.Contains(asciiLowerExtractString(inner), "<ol") {
 			return full
 		}
 		var notes []string
-		replacePairedHTMLElementsLinearFullDocGo(inner, []string{"li"}, func(_, _, itemAttrs, item string) string {
-			itemID := strings.TrimSpace(parseTagAttrsFullDocGo(itemAttrs)["id"])
+		replacePairedHTMLElementsLinear(inner, []string{"li"}, func(_, _, itemAttrs, item string) string {
+			itemID := strings.TrimSpace(parseTagAttrs(itemAttrs)["id"])
 			name := footnoteName(trimAnyPrefixFold(itemID, "fn:", "user-content-fn-", "footnote-"))
 			if name == "" {
 				name = strconv.Itoa(len(notes) + 1)
 			}
-			item = reFootnoteBackrefFullDocGo.ReplaceAllString(item, "")
-			if text := strings.TrimRight(cleanInlineHTMLFullDocGo(item), " \t\u21a9\uFE0E"); text != "" {
+			item = reFootnoteBackref.ReplaceAllString(item, "")
+			if text := strings.TrimRight(cleanInlineHTML(item), " \t\u21a9\uFE0E"); text != "" {
 				notes = append(notes, "[^"+name+"]: "+text)
 			}
 			return ""
@@ -270,7 +270,7 @@ func writeFootnoteDefinitions(html string) string {
 			return full
 		}
 		return "\n\n" + strings.Join(notes, "\n") + "\n\n"
-	}, maxHTMLScanCharsFullDocGo, 45000)
+	}, maxHTMLScanChars, 45000)
 }
 
 // dropMathFallbackImages removes the picture that MediaWiki adds to a formula.
@@ -278,12 +278,12 @@ func dropMathFallbackImages(html string) string {
 	if !strings.Contains(html, "mwe-math-fallback-image") {
 		return html
 	}
-	return replaceHTMLOpenTagsLinearFullDocGo(html, []string{"img"}, func(tag scannedTagFullDocGo) string {
+	return replaceHTMLOpenTagsLinear(html, []string{"img"}, func(tag scannedTag) string {
 		if strings.Contains(tag.attrs, "mwe-math-fallback-image") {
 			return ""
 		}
 		return tag.rawTag
-	}, maxHTMLScanCharsFullDocGo)
+	}, maxHTMLScanChars)
 }
 
 // markDisplayMath marks the <math> inside a block of KaTeX or MathJax, so that writeMathML writes it as a block.
@@ -291,8 +291,8 @@ func markDisplayMath(html string) string {
 	if !containsAnyFoldASCIIExtract(html, "katex-display", "mathjax_display") {
 		return html
 	}
-	return replacePairedHTMLElementsLinearFullDocGo(html, []string{"span", "div"}, func(full, _, attrs, _ string) string {
-		if !hasClassTokenFullDocGo(attrs, "katex-display") && !hasClassTokenFullDocGo(attrs, "mathjax_display") {
+	return replacePairedHTMLElementsLinear(html, []string{"span", "div"}, func(full, _, attrs, _ string) string {
+		if !hasClassToken(attrs, "katex-display") && !hasClassToken(attrs, "mathjax_display") {
 			return full
 		}
 		at := strings.Index(asciiLowerExtractString(full), "<math")
@@ -300,26 +300,26 @@ func markDisplayMath(html string) string {
 			return full
 		}
 		nameEnd := at + len("<math")
-		if nameEnd < len(full) && !isTagNameBoundaryByteFullDocGo(full[nameEnd]) {
+		if nameEnd < len(full) && !isTagNameBoundaryByte(full[nameEnd]) {
 			return full
 		}
 		return full[:at] + `<math data-ef-display="block"` + full[nameEnd:]
-	}, maxHTMLScanCharsFullDocGo, 16000)
+	}, maxHTMLScanChars, 16000)
 }
 
 func writeMathML(html string) string {
 	if indexFoldASCIIExtract(html, "<math") < 0 {
 		return html
 	}
-	return replacePairedHTMLElementsLinearFullDocGo(html, []string{"math"}, func(full, _, attrStr, inner string) string {
-		attrs := parseTagAttrsFullDocGo(attrStr)
-		tex := normalizeLatexSourceFullDocGo(mathMLSource(attrs, inner))
+	return replacePairedHTMLElementsLinear(html, []string{"math"}, func(full, _, attrStr, inner string) string {
+		attrs := parseTagAttrs(attrStr)
+		tex := normalizeLatexSource(mathMLSource(attrs, inner))
 		if tex == "" {
 			return full
 		}
 		isBlock := attrs["display"] == "block" || attrs["data-ef-display"] == "block" || strings.Contains(tex, "\n")
 		return markdownMath(tex, isBlock)
-	}, maxHTMLScanCharsFullDocGo, 24000)
+	}, maxHTMLScanChars, 24000)
 }
 
 // mathMLSource returns the LaTeX that a <math> element carries: in an annotation (KaTeX), in an attribute, or in the
@@ -327,8 +327,8 @@ func writeMathML(html string) string {
 func mathMLSource(attrs map[string]string, inner string) string {
 	annotation := ""
 	found := false
-	replacePairedHTMLElementsLinearFullDocGo(inner, []string{"annotation"}, func(_, _, annotationAttrs, text string) string {
-		if !found && strings.EqualFold(strings.TrimSpace(parseTagAttrsFullDocGo(annotationAttrs)["encoding"]), "application/x-tex") {
+	replacePairedHTMLElementsLinear(inner, []string{"annotation"}, func(_, _, annotationAttrs, text string) string {
+		if !found && strings.EqualFold(strings.TrimSpace(parseTagAttrs(annotationAttrs)["encoding"]), "application/x-tex") {
 			annotation = text
 			found = true
 		}
@@ -361,18 +361,18 @@ func writeMathJaxContainers(html string) string {
 	if indexFoldASCIIExtract(html, "<mjx-container") < 0 {
 		return html
 	}
-	return replacePairedHTMLElementsLinearFullDocGo(html, []string{"mjx-container"}, func(full, _, attrStr, _ string) string {
-		attrs := parseTagAttrsFullDocGo(attrStr)
+	return replacePairedHTMLElementsLinear(html, []string{"mjx-container"}, func(full, _, attrStr, _ string) string {
+		attrs := parseTagAttrs(attrStr)
 		source := attrs["data-latex"]
 		if source == "" {
 			source = attrs["data-math"]
 		}
-		tex := normalizeLatexSourceFullDocGo(source)
+		tex := normalizeLatexSource(source)
 		if tex == "" {
 			return full
 		}
 		return markdownMath(tex, attrs["display"] == "true" || attrs["display"] == "block")
-	}, maxHTMLScanCharsFullDocGo, 12000)
+	}, maxHTMLScanChars, 12000)
 }
 
 // pickBestPictureSource reduces a <picture> to its <img>. An <img> without a real src gets the largest image of the
@@ -381,32 +381,32 @@ func pickBestPictureSource(html string) string {
 	if indexFoldASCIIExtract(html, "<picture") < 0 {
 		return html
 	}
-	return replacePairedHTMLElementsLinearFullDocGo(html, []string{"picture"}, func(full, _, _, inner string) string {
+	return replacePairedHTMLElementsLinear(html, []string{"picture"}, func(full, _, _, inner string) string {
 		best := largestPictureSource(inner)
 		if best == "" {
 			return full
 		}
 		isFirst := true
-		return replaceHTMLOpenTagsLinearFullDocGo(inner, []string{"img"}, func(img scannedTagFullDocGo) string {
+		return replaceHTMLOpenTagsLinear(inner, []string{"img"}, func(img scannedTag) string {
 			if !isFirst {
 				return img.rawTag
 			}
 			isFirst = false
-			if !isLazyPlaceholderImageURLFullDocGo(parseTagAttrsFullDocGo(img.attrs)["src"]) {
+			if !isLazyPlaceholderImageURL(parseTagAttrs(img.attrs)["src"]) {
 				return img.rawTag
 			}
 			return `<img src="` + strings.ReplaceAll(best, `"`, "%22") + `" ` + img.attrs + `>`
 		}, 8000)
-	}, maxHTMLScanCharsFullDocGo, 8000)
+	}, maxHTMLScanChars, 8000)
 }
 
 func largestPictureSource(picture string) string {
 	best := ""
-	scanHTMLTagsLinearFullDocGo(picture, func(tag scannedTagFullDocGo) bool {
+	scanHTMLTagsLinear(picture, func(tag scannedTag) bool {
 		if tag.isClosing || tag.tagNameLower != "source" {
 			return true
 		}
-		attrs := parseTagAttrsFullDocGo(tag.attrs)
+		attrs := parseTagAttrs(tag.attrs)
 		srcset := attrs["srcset"]
 		if srcset == "" {
 			srcset = attrs["data-srcset"]

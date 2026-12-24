@@ -617,9 +617,9 @@ func twinSanitizerHooks(ext DeclarativeExtractSpec) *dsl.SanitizerHooks {
 		SanitizeMeta: SanitizeScrapedMeta,
 		SanitizeMarkdown: func(md string) string {
 			if usesFullMarkdownSanitizer {
-				return escapeDangerousRawHTMLOutsideFencesDeclGo(SanitizeScrapedMarkdown(md))
+				return escapeDangerousRawHTMLOutsideFencesDecl(SanitizeScrapedMarkdown(md))
 			}
-			return escapeDangerousRawHTMLOutsideFencesDeclGo(md)
+			return escapeDangerousRawHTMLOutsideFencesDecl(md)
 		},
 		IsSafePublicHTTPSURL: isSafePublicHTTPSFeedURL,
 	}
@@ -712,7 +712,7 @@ func runSingleHTMLRouteBothVersions(
 	host := strings.ToLower(strings.TrimSuffix(u.Hostname(), "."))
 	rawParts := splitNonEmptyEscapedSegments(u.EscapedPath())
 	if manifest.HashRoutes {
-		if hu, hp, okH := hashRouteAsPathGo(u); okH {
+		if hu, hp, okH := hashRouteAsPath(u); okH {
 			u = hu
 			rawParts = hp
 		}
@@ -1525,7 +1525,7 @@ func synthesizeMatchingURLForAdapter(m *DeclarativeAdapterManifest, matchSpec De
 		host := strings.ToLower(strings.TrimSuffix(u.Hostname(), "."))
 		rawParts := splitNonEmptyEscapedSegments(u.EscapedPath())
 		if m.HashRoutes {
-			if hu, hp, okH := hashRouteAsPathGo(u); okH {
+			if hu, hp, okH := hashRouteAsPath(u); okH {
 				u = hu
 				rawParts = hp
 			}

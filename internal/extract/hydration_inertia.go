@@ -19,7 +19,7 @@ const maxInertiaProps = 400
 
 func formatInertiaPage(inertiaObj map[string]any, baseURL string, htmlToMD func(frag, base string) (string, []string), rawHasUnicodeTag bool) *HydratedFrameworkStateResult {
 	rawComponent, _ := inertiaObj["component"].(string)
-	component := strings.TrimSpace(strings.ReplaceAll(preEscapeUntrustedInlineHydrateGo(rawComponent, 200), "`", " "))
+	component := strings.TrimSpace(strings.ReplaceAll(preEscapeUntrustedInlineHydrate(rawComponent, 200), "`", " "))
 	if component == "" {
 		return nil
 	}
@@ -33,9 +33,9 @@ func formatInertiaPage(inertiaObj map[string]any, baseURL string, htmlToMD func(
 		return nil
 	}
 
-	heading := preEscapeUntrustedInlineHydrateGo(p.title, 180)
+	heading := preEscapeUntrustedInlineHydrate(p.title, 180)
 	if heading == "" {
-		heading = preEscapeUntrustedInlineHydrateGo(strings.ReplaceAll(component, "/", " — "), 180)
+		heading = preEscapeUntrustedInlineHydrate(strings.ReplaceAll(component, "/", " — "), 180)
 	}
 	sections := append([]string{
 		"# " + strings.Join(strings.Fields(heading), " "),
@@ -62,14 +62,14 @@ func (p *inertiaPage) sections(obj map[string]any, depth int) []string {
 		return nil
 	}
 	var bullets, blocks []string
-	for _, key := range sortedMapKeysSchemaGo(obj) {
+	for _, key := range sortedMapKeysSchema(obj) {
 		p.visited++
 		if p.visited > maxInertiaProps {
 			break
 		}
 		value := obj[key]
 		lower := strings.ToLower(key)
-		if unsafeObjectKeysHydrateGo[key] || inertiaSkipPropKeysHydrateGo[lower] || value == nil || value == "" {
+		if unsafeObjectKeysHydrate[key] || inertiaSkipPropKeysHydrate[lower] || value == nil || value == "" {
 			continue
 		}
 		if auth, ok := value.(map[string]any); ok && lower == "auth" && auth["user"] == nil {
@@ -86,7 +86,7 @@ func (p *inertiaPage) sections(obj map[string]any, depth int) []string {
 				bullets = append(bullets, "- **"+label+"**: "+bullet)
 			}
 		case float64, int, int64, json.Number, bool:
-			if scalar := preEscapeUntrustedInlineHydrateGo(typed, 120); scalar != "" {
+			if scalar := preEscapeUntrustedInlineHydrate(typed, 120); scalar != "" {
 				bullets = append(bullets, "- **"+label+"**: "+scalar)
 			}
 		case []any:
@@ -125,16 +125,16 @@ func (p *inertiaPage) text(lowerKey, raw string) (bullet, block string) {
 			p.title = SanitizeScrapedMetadataField(clean, 180)
 		}
 	case "description", "summary", "excerpt":
-		if p.description == "" && len(clean) >= 20 && len(clean) <= 400 && !reAnyAlphaTagHydrateGo.MatchString(clean) {
+		if p.description == "" && len(clean) >= 20 && len(clean) <= 400 && !reAnyAlphaTagHydrate.MatchString(clean) {
 			p.description = SanitizeScrapedMetadataField(clean, 400)
 		}
 	case "body", "content", "markdown", "html", "descriptionhtml":
 		isProse = true
 	}
-	if isProse && containsWhitespaceHydrateGo(clean) {
+	if isProse && containsWhitespaceHydrate(clean) {
 		return "", p.richText(clean)
 	}
-	return preEscapeUntrustedInlineHydrateGo(clean, 300), ""
+	return preEscapeUntrustedInlineHydrate(clean, 300), ""
 }
 
 // richText converts HTML or text to Markdown without raw tags or unsafe links.
@@ -143,12 +143,12 @@ func (p *inertiaPage) richText(raw string) string {
 	if text == "" {
 		return ""
 	}
-	if strings.IndexByte(text, '<') >= 0 && reInertiaHTMLTagHydrateGo.MatchString(text) {
-		text = strings.TrimSpace(StripInvisibleSchemaChars(convertHTMLFragmentHydrateGo(text, p.baseURL, p.htmlToMD)))
+	if strings.IndexByte(text, '<') >= 0 && reInertiaHTMLTagHydrate.MatchString(text) {
+		text = strings.TrimSpace(StripInvisibleSchemaChars(convertHTMLFragmentHydrate(text, p.baseURL, p.htmlToMD)))
 	} else {
-		text = preEscapeLtDecodeEntitiesHydrateGo(text)
+		text = preEscapeLtDecodeEntitiesHydrate(text)
 	}
-	return strings.ReplaceAll(neutralizeAllUnsafeMarkdownLinksLinearGo(text), "<", "&lt;")
+	return strings.ReplaceAll(neutralizeAllUnsafeMarkdownLinksLinear(text), "<", "&lt;")
 }
 
 func isInertiaScalar(v any) bool {
@@ -169,7 +169,7 @@ func (p *inertiaPage) list(items []any) (bullet, block string) {
 			objects = append(objects, object)
 		} else if isInertiaScalar(item) {
 			scalarCount++
-			if s := preEscapeUntrustedInlineHydrateGo(item, 160); s != "" {
+			if s := preEscapeUntrustedInlineHydrate(item, 160); s != "" {
 				scalars = append(scalars, s)
 			}
 		}
@@ -191,8 +191,8 @@ func (p *inertiaPage) list(items []any) (bullet, block string) {
 // scalarColumns returns at most six keys of the first row that hold plain values.
 func scalarColumns(row map[string]any) []string {
 	var columns []string
-	for _, key := range sortedMapKeysSchemaGo(row) {
-		if !unsafeObjectKeysHydrateGo[key] && isInertiaScalar(row[key]) {
+	for _, key := range sortedMapKeysSchema(row) {
+		if !unsafeObjectKeysHydrate[key] && isInertiaScalar(row[key]) {
 			columns = append(columns, key)
 			if len(columns) == 6 {
 				break
@@ -223,7 +223,7 @@ func inertiaTable(rows []map[string]any, columns []string) string {
 func (p *inertiaPage) labelList(objects []map[string]any) string {
 	var lines []string
 	for _, object := range objects {
-		label := preEscapeUntrustedInlineHydrateGo(firstNonNilSchemaGo(object["title"], object["name"], object["label"], object["id"]), 160)
+		label := preEscapeUntrustedInlineHydrate(firstNonNilSchema(object["title"], object["name"], object["label"], object["id"]), 160)
 		if label == "" {
 			continue
 		}
@@ -244,7 +244,7 @@ var inertiaLabelMarkup = strings.NewReplacer("*", "", "_", "", "`", "", "[", "",
 
 // inertiaLabel makes a property name safe in a heading or in bold text.
 func inertiaLabel(key string) string {
-	label := strings.TrimLeft(preEscapeUntrustedInlineHydrateGo(key, 120), "# \t")
+	label := strings.TrimLeft(preEscapeUntrustedInlineHydrate(key, 120), "# \t")
 	if label = strings.TrimSpace(inertiaLabelMarkup.Replace(label)); label == "" {
 		return "field"
 	}
@@ -252,7 +252,7 @@ func inertiaLabel(key string) string {
 }
 
 func inertiaCell(value any) string {
-	cell := preEscapeUntrustedInlineHydrateGo(value, 160)
+	cell := preEscapeUntrustedInlineHydrate(value, 160)
 	if cell == "" {
 		return "-"
 	}

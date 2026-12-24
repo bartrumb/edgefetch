@@ -38,7 +38,7 @@ func SanitizeMarkdownPageSlice(
 		fence: RecognizeMarkdownFencesOptions{Harden: true, PreserveCrLf: true},
 	}
 	if rawSliceInput != rawFullMD {
-		page.text, _ = normalizeSliceLineEndingsSliceGo(stripHiddenCharacters(rawSliceInput))
+		page.text, _ = normalizeSliceLineEndingsSlice(stripHiddenCharacters(rawSliceInput))
 	}
 	if page.text == "" {
 		return ""
@@ -48,7 +48,7 @@ func SanitizeMarkdownPageSlice(
 	}
 
 	out := page.sanitize(allowPdfPageMarkers)
-	if safeOffset > 0 && (page.needsBlankLine || startsWithTopLevelFenceSliceGo(out)) {
+	if safeOffset > 0 && (page.needsBlankLine || startsWithTopLevelFenceSlice(out)) {
 		switch {
 		case strings.HasPrefix(out, "\n\n"):
 		case strings.HasPrefix(out, "\n"):
@@ -61,7 +61,7 @@ func SanitizeMarkdownPageSlice(
 }
 
 func stripHiddenCharacters(s string) string {
-	return stripInvisibleSmugglingCharsGo(stripAllNulBytesSliceGo(s))
+	return stripInvisibleSmugglingChars(stripAllNulBytesSlice(s))
 }
 
 // slicedDocument is the cleaned document that a page comes from.
@@ -78,22 +78,22 @@ func newSlicedDocument(raw string, offset int, checkpoints []MarkdownSliceCheckp
 		offset = len(stripHiddenCharacters(raw[:min(offset, len(raw))]))
 		checkpoints = nil // their positions are those of the raw text
 	}
-	text, isShorter := normalizeSliceLineEndingsSliceGo(visible)
+	text, isShorter := normalizeSliceLineEndingsSlice(visible)
 	if isShorter {
-		before, _ := normalizeSliceLineEndingsSliceGo(visible[:min(offset, len(visible))])
+		before, _ := normalizeSliceLineEndingsSlice(visible[:min(offset, len(visible))])
 		offset = len(before)
 	}
 	return slicedDocument{text: text, offset: min(offset, len(text)), checkpoints: checkpoints}
 }
 
 // firstLine returns the position of the line in which the page starts, and the state of the fence recognizer there.
-func (d slicedDocument) firstLine() (pos int, state mdFenceRecognizerStateGo) {
+func (d slicedDocument) firstLine() (pos int, state mdFenceRecognizerState) {
 	state.prevLineWasASCIIBlank = true
 	after := sort.Search(len(d.checkpoints), func(i int) bool { return d.checkpoints[i].Pos > d.offset })
 	if after > 0 {
 		cp := &d.checkpoints[after-1]
 		pos = cp.Pos
-		state = fromExportedFenceStateSliceGo(&MarkdownFenceRecognizerState{
+		state = fromExportedFenceStateSlice(&MarkdownFenceRecognizerState{
 			InFence:               cp.InFence,
 			FenceChar:             cp.FenceChar,
 			FenceLen:              cp.FenceLen,
@@ -108,7 +108,7 @@ func (d slicedDocument) firstLine() (pos int, state mdFenceRecognizerStateGo) {
 		if length < 0 || pos+length >= d.offset {
 			return pos, state
 		}
-		stepCanonicalMarkdownFenceLineGo(strings.TrimSuffix(d.text[pos:pos+length], "\r"), &state, true)
+		stepCanonicalMarkdownFenceLine(strings.TrimSuffix(d.text[pos:pos+length], "\r"), &state, true)
 		pos += length + 1
 	}
 }
@@ -127,9 +127,9 @@ func (p *markdownPage) continueFrom(doc slicedDocument) {
 	lineEnd := lineStart + len(line)
 	line, hasCR := strings.CutSuffix(line, "\r")
 
-	before := toExportedFenceStateSliceGo(state)
-	step := stepCanonicalMarkdownFenceLineGo(line, &state, true)
-	after := toExportedFenceStateSliceGo(state)
+	before := toExportedFenceStateSlice(state)
+	step := stepCanonicalMarkdownFenceLine(line, &state, true)
+	after := toExportedFenceStateSlice(state)
 	reopened := &ReopenedMarkdownFence{
 		Ch:           string(state.fenceChar),
 		Len:          state.fenceLen,
@@ -144,7 +144,7 @@ func (p *markdownPage) continueFrom(doc slicedDocument) {
 		(hasCR && doc.offset == lineEnd-1 && strings.HasPrefix(p.text, "\r\n"))
 
 	switch {
-	case step.kind == fenceStepOpenTrustedGo:
+	case step.kind == fenceStepOpenTrusted:
 		p.needsBlankLine = true
 		if isAtLineStart {
 			p.fence.InitialState = &before
@@ -155,11 +155,11 @@ func (p *markdownPage) continueFrom(doc slicedDocument) {
 			fence := strings.Repeat(reopened.Ch, reopened.EffectiveLen)
 			p.text = "\n" + fence + "\n" + fence
 		}
-	case step.kind == fenceStepCloseTrustedGo:
+	case step.kind == fenceStepCloseTrusted:
 		p.needsBlankLine = true
-		p.text = escapeLeadingTicksOrTildesSliceGo(head, 1) + rest
+		p.text = escapeLeadingTicksOrTildesSlice(head, 1) + rest
 		p.startAfterLine(after)
-	case before.InFence && step.kind == fenceStepInTrustedGo:
+	case before.InFence && step.kind == fenceStepInTrusted:
 		p.needsBlankLine = true
 		p.fence.InitialReopenedFence = reopened
 	case isAtLineStart:
@@ -168,7 +168,7 @@ func (p *markdownPage) continueFrom(doc slicedDocument) {
 		p.startAfterLine(after)
 	default:
 		body, hasCR := strings.CutSuffix(head, "\r")
-		body = escapeMidLineProseSliceHeadSliceGo(body)
+		body = escapeMidLineProseSliceHeadSlice(body)
 		if hasCR {
 			body += "\r"
 		}
@@ -193,11 +193,11 @@ func (p *markdownPage) sanitize(allowPdfPageMarkers bool) string {
 			_, segments = RecognizeAndHardenMarkdownFences(strings.Join(segments, ""), p.fence)
 		}
 	}
-	out := sanitizeSliceSegmentsSliceGo(segments, allowPdfPageMarkers)
+	out := sanitizeSliceSegmentsSlice(segments, allowPdfPageMarkers)
 	if strings.Contains(out, "```") || strings.Contains(out, "~~~") {
 		// Sanitizing the prose can make or break a fence.
 		_, segments = RecognizeAndHardenMarkdownFences(out, p.fence)
-		out = sanitizeSliceSegmentsSliceGo(segments, allowPdfPageMarkers)
+		out = sanitizeSliceSegmentsSlice(segments, allowPdfPageMarkers)
 	}
 	return out
 }
@@ -207,7 +207,7 @@ func closeCodeSpan(prose string) string {
 	if strings.IndexByte(prose, '`') < 0 {
 		return prose
 	}
-	ticks := openCodeSpanTicks(prose[findLastBlankParagraphStartSliceGo(prose):])
+	ticks := openCodeSpanTicks(prose[findLastBlankParagraphStartSlice(prose):])
 	if ticks == 0 {
 		return prose
 	}
@@ -270,14 +270,14 @@ func trailingBlankLinesStart(s string) int {
 	}
 }
 
-func stripAllNulBytesSliceGo(s string) string {
+func stripAllNulBytesSlice(s string) string {
 	if strings.IndexByte(s, 0) < 0 {
 		return s
 	}
 	return strings.ReplaceAll(s, "\x00", "")
 }
 
-func escapeLeadingTicksOrTildesSliceGo(head string, minRun int) string {
+func escapeLeadingTicksOrTildesSlice(head string, minRun int) string {
 	i := 0
 	for i < len(head) && (head[i] == ' ' || head[i] == '\t') {
 		i++
@@ -305,8 +305,8 @@ func escapeLeadingTicksOrTildesSliceGo(head string, minRun int) string {
 	return sb.String()
 }
 
-func escapeMidLineProseSliceHeadSliceGo(firstHeadBody string) string {
-	escapedBody := escapeLeadingTicksOrTildesSliceGo(firstHeadBody, 3)
+func escapeMidLineProseSliceHeadSlice(firstHeadBody string) string {
+	escapedBody := escapeLeadingTicksOrTildesSlice(firstHeadBody, 3)
 
 	// Escape `^([ \t]*)(?:([-+*])|(\d{1,9})([.)]))(?=[ \t]|$)`
 	ws := 0
@@ -345,7 +345,7 @@ func escapeMidLineProseSliceHeadSliceGo(firstHeadBody string) string {
 	if sp <= 3 && sp < len(escapedBody) && escapedBody[sp] == '[' {
 		bIdx := sp
 		tail := escapedBody[bIdx:]
-		qLimit := minIntSliceGo(len(tail), 1024)
+		qLimit := minIntSlice(len(tail), 1024)
 		closeIdx := -1
 		for q := 1; q < qLimit; q++ {
 			qc := tail[q]
@@ -360,14 +360,14 @@ func escapeMidLineProseSliceHeadSliceGo(firstHeadBody string) string {
 		}
 		if closeIdx < 0 && len(tail) < 1024 {
 			escapedBody = escapedBody[:bIdx] + `\` + tail
-		} else if closeIdx >= 0 && closeIdx+1 < len(tail) && tail[closeIdx+1] == ':' && isAsciiSpaceOrTabOnlySliceGo(tail, closeIdx+2, len(tail)) {
+		} else if closeIdx >= 0 && closeIdx+1 < len(tail) && tail[closeIdx+1] == ':' && isAsciiSpaceOrTabOnlySlice(tail, closeIdx+2, len(tail)) {
 			escapedBody = escapedBody[:bIdx] + tail[:closeIdx+1] + `\` + tail[closeIdx+1:]
 		}
 	}
 	return escapedBody
 }
 
-func findLastBlankParagraphStartSliceGo(s string) int {
+func findLastBlankParagraphStartSlice(s string) int {
 	tailParaStart := 0
 	pos := 0
 	n := len(s)
@@ -396,7 +396,7 @@ func findLastBlankParagraphStartSliceGo(s string) int {
 	return tailParaStart
 }
 
-func startsWithTopLevelFenceSliceGo(s string) bool {
+func startsWithTopLevelFenceSlice(s string) bool {
 	p := 0
 	for p < len(s) && p < 4 && (s[p] == ' ' || s[p] == '\t') {
 		p++
@@ -411,7 +411,7 @@ func startsWithTopLevelFenceSliceGo(s string) bool {
 	return s[p+1] == ch && s[p+2] == ch
 }
 
-func sanitizeSliceSegmentsSliceGo(segs []string, allowPdfPageMarkers bool) string {
+func sanitizeSliceSegmentsSlice(segs []string, allowPdfPageMarkers bool) string {
 	var sb strings.Builder
 	total := 0
 	for _, s := range segs {
@@ -423,10 +423,10 @@ func sanitizeSliceSegmentsSliceGo(segs []string, allowPdfPageMarkers bool) strin
 			sb.WriteString(seg)
 			continue
 		}
-		cleanProse := stripInvisibleSmugglingCharsGo(seg)
-		cleanProse = escapeGfmTaskListCheckboxesLinearGo(cleanProse)
-		cleanProse = neutralizeAllUnsafeMarkdownLinksLinearGo(cleanProse)
-		cleanProse = escapeAllResidualLtInProseLinearGo(cleanProse, allowPdfPageMarkers)
+		cleanProse := stripInvisibleSmugglingChars(seg)
+		cleanProse = escapeGfmTaskListCheckboxesLinear(cleanProse)
+		cleanProse = neutralizeAllUnsafeMarkdownLinksLinear(cleanProse)
+		cleanProse = escapeAllResidualLtInProseLinear(cleanProse, allowPdfPageMarkers)
 		sb.WriteString(cleanProse)
 	}
 	return sb.String()

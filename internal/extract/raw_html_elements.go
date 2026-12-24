@@ -52,21 +52,21 @@ type rawElementSpanDeclHTML struct {
 	end   int
 }
 
-func matchesRawElemSelectorStructDeclHTML(tag scannedTagFullDocGo, sel RawElementSelector) bool {
-	if tag.isClosing || tag.isSelfClosing || tag.isDeclaration || voidHTMLTagsFullDocGo[tag.tagNameLower] {
+func matchesRawElemSelectorStructDeclHTML(tag scannedTag, sel RawElementSelector) bool {
+	if tag.isClosing || tag.isSelfClosing || tag.isDeclaration || fullDocVoidHTMLTags[tag.tagNameLower] {
 		return false
 	}
 	if sel.Tag != "" && tag.tagNameLower != sel.Tag {
 		return false
 	}
-	if sel.Class != "" && !hasClassTokenFullDocGo(tag.attrs, strings.ToLower(sel.Class)) {
+	if sel.Class != "" && !hasClassToken(tag.attrs, strings.ToLower(sel.Class)) {
 		return false
 	}
 	if sel.ID != "" {
 		if indexFoldASCIIExtract(tag.attrs, "id") < 0 {
 			return false
 		}
-		attrs := parseTagAttrsFullDocGo(tag.attrs)
+		attrs := parseTagAttrs(tag.attrs)
 		if strings.TrimSpace(attrs["id"]) != sel.ID {
 			return false
 		}
@@ -75,7 +75,7 @@ func matchesRawElemSelectorStructDeclHTML(tag scannedTagFullDocGo, sel RawElemen
 		if indexFoldASCIIExtract(tag.attrs, sel.Attr) < 0 {
 			return false
 		}
-		attrs := parseTagAttrsFullDocGo(tag.attrs)
+		attrs := parseTagAttrs(tag.attrs)
 		if sel.Val != "" {
 			if !strings.EqualFold(strings.TrimSpace(attrs[sel.Attr]), sel.Val) {
 				return false
@@ -123,7 +123,7 @@ func extractFirstRawElementHTMLInternal(rawHTML string, allowBoundedFallback boo
 	if rawHTML == "" || len(selectors) == 0 {
 		return rawElementSpanDeclHTML{}, false
 	}
-	src := truncateUTF8SafeFullDocGo(rawHTML, HardMaxHTMLDocChars)
+	src := truncateUTF8Safe(rawHTML, HardMaxHTMLDocChars)
 	if !canAnyRawElemSelectorMatchDeclHTML(src, selectors...) {
 		return rawElementSpanDeclHTML{}, false
 	}
@@ -140,12 +140,12 @@ func extractFirstRawElementHTMLInternal(rawHTML string, allowBoundedFallback boo
 		innerContainerDepth = make(map[string]int, 8)
 	}
 
-	scanHTMLTagsLinearFullDocGo(src, func(tag scannedTagFullDocGo) bool {
+	scanHTMLTagsLinear(src, func(tag scannedTag) bool {
 		if tag.isDeclaration {
 			return true
 		}
 		tLower := tag.tagNameLower
-		isSelf := !tag.isClosing && (voidHTMLTagsFullDocGo[tLower] || tag.isSelfClosing)
+		isSelf := !tag.isClosing && (fullDocVoidHTMLTags[tLower] || tag.isSelfClosing)
 		if skipDepth > 0 {
 			if tLower == skipTag {
 				if tag.isClosing {

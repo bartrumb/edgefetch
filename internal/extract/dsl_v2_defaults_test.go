@@ -48,7 +48,7 @@ func TestValidateDSLV2DefaultsValidatesMergedBranches(t *testing.T) {
 	}
 	good := decode(`{"defaults":{"source":{"kind":"json"},"emit":{"titleTemplate":"{t}"},"section":{"limit":25}},
 		"variants":[{"when":{"isArray":"a"},"extract":{"emit":{"sections":[{"arrayPath":"a"}]}}},{"when":{"checkRootArray":true},"extract":{}}]}`)
-	if err := validateDSLV2SpecGo("t", good, 0); err != nil {
+	if err := validateDSLV2Spec("t", good, 0); err != nil {
 		t.Fatalf("valid defaults spec rejected: %v", err)
 	}
 	if good.Variants[0].Spec.Emit.Sections[0].Limit != 25 || good.Variants[1].Spec.Source.Kind != "json" {
@@ -61,11 +61,11 @@ func TestValidateDSLV2DefaultsValidatesMergedBranches(t *testing.T) {
 		`{"defaults":{"vars":{"v":{"regexExtract":{"pattern":"("}}}},"source":{"kind":"json"},"emit":{"titleTemplate":"T"}}`,
 	}
 	for i, raw := range bad {
-		if err := validateDSLV2SpecGo("t", decode(raw), 0); err == nil {
+		if err := validateDSLV2Spec("t", decode(raw), 0); err == nil {
 			t.Errorf("bad merged spec %d accepted", i)
 		}
 	}
-	if err := validateDSLV2SpecGo("t", dsl.Spec{Defaults: &dsl.DefaultsSpec{}, Source: dsl.SourceSpec{Kind: "json"}}, 0); err == nil {
+	if err := validateDSLV2Spec("t", dsl.Spec{Defaults: &dsl.DefaultsSpec{}, Source: dsl.SourceSpec{Kind: "json"}}, 0); err == nil {
 		t.Error("an unresolved defaults block must be rejected")
 	}
 }
@@ -91,11 +91,11 @@ func TestStrictValidatorAcceptsDefaults(t *testing.T) {
 		},
 		"variants": []any{map[string]any{"when": map[string]any{"isArray": "a"}, "extract": map[string]any{}}},
 	}
-	if err := validateValueAgainstReflectTypeGo(ok, ty, "dslV2"); err != nil {
+	if err := validateValueAgainstReflectTypePathStr(ok, ty, "dslV2"); err != nil {
 		t.Fatalf("defaults rejected: %v", err)
 	}
 	bad := map[string]any{"defaults": map[string]any{"variants": []any{}}}
-	if err := validateValueAgainstReflectTypeGo(bad, ty, "dslV2"); err == nil {
+	if err := validateValueAgainstReflectTypePathStr(bad, ty, "dslV2"); err == nil {
 		t.Error("unknown defaults key accepted")
 	}
 }

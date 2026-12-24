@@ -54,7 +54,7 @@ func TestApolloRouteSoftRedirectLeavesLiveProductPageActive(t *testing.T) {
 
 func TestApolloRouteSoftRedirectEdgeCases(t *testing.T) {
 	// Route keys carry the JSON unicode slash escape (backslash + "u002F"), exactly as Apollo serializes them.
-	const pre = `<script>window.__APOLLO_STATE__ = {"ROOT_QUERY":{"route({\"url\":\"` + apolloJSONSlashEscapeCSGo + `a-1.html\"})":{"__ref":"SimpleProduct:1"}},`
+	const pre = `<script>window.__APOLLO_STATE__ = {"ROOT_QUERY":{"route({\"url\":\"` + apolloJSONSlashEscape + `a-1.html\"})":{"__ref":"SimpleProduct:1"}},`
 	cases := []struct {
 		name string
 		html string

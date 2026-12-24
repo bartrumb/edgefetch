@@ -9,18 +9,18 @@ Bug reports, broken-page reports and adapter requests are welcome from everyone.
 - **A page wrongly reported as blocked**, or a block reported as a page. Attach the HTML if you can.
 - **How it runs on your machine**: macOS, FreeBSD, OpenWrt, a NAS, a Raspberry Pi.
 
-Report security problems privately, as [SECURITY.md](SECURITY.md) explains. Everyone taking part follows the
+Report security problems privately, as [SECURITY.md](../SECURITY.md) explains. Everyone taking part follows the
 [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## Sending code
 
-Pull requests from accounts that are not in [`.github/VOUCHED.td`](.github/VOUCHED.td) are stopped before CI runs,
+Pull requests from accounts that are not in [`VOUCHED.td`](VOUCHED.td) are stopped before CI runs,
 because CI handles credentials. Open an issue first, say what you want to change, and the maintainer will add you.
 
 A site adapter is a good first change. Adapters are YAML files without code. Pick a
 [`good first issue`](https://github.com/bartrumb/edgefetch/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22),
-comment on it, and follow [docs/ADAPTERS.md](docs/ADAPTERS.md). To have a coding agent write it, give the agent
-[docs/ADAPTER-AGENT-PROMPT.md](docs/ADAPTER-AGENT-PROMPT.md).
+comment on it, and follow [docs/ADAPTERS.md](../docs/ADAPTERS.md). To have a coding agent write it, give the agent
+[docs/ADAPTER-AGENT-PROMPT.md](../docs/ADAPTER-AGENT-PROMPT.md).
 
 ## Rules for changes
 
@@ -37,8 +37,8 @@ comment on it, and follow [docs/ADAPTERS.md](docs/ADAPTERS.md). To have a coding
 6. **Every request has a deadline**, and every body is read or closed.
 7. **A fix comes with a test** that failed before it. An adapter comes with a recorded fixture.
 
-[AGENTS.md](AGENTS.md) has the same rules in more detail for coding agents, and
-[docs/INTERNALS.md](docs/INTERNALS.md) explains how the parts work together.
+[AGENTS.md](../AGENTS.md) has the same rules in more detail for coding agents, and
+[docs/INTERNALS.md](../docs/INTERNALS.md) explains how the parts work together.
 
 ## Running the checks
 
@@ -69,6 +69,6 @@ npm run adapter:test
 ## License
 
 Sign off each commit (`git commit -s`) to certify the [Developer Certificate of Origin](https://developercertificate.org/).
-You license your change under the [MIT License](LICENSE), whichever part it touches. That lets it ship both in the MIT
-parts and in the hub, which is under [FSL-1.1](hub/LICENSE) and becomes MIT after two years. There is no separate
+You license your change under the [MIT License](../LICENSE), whichever part it touches. That lets it ship both in the MIT
+parts and in the hub, which is under [FSL-1.1](../hub/LICENSE) and becomes MIT after two years. There is no separate
 agreement to sign.

@@ -1,12 +1,12 @@
-# 1-Command Remote Edge Worker (`docker compose -f compose.agent.yaml up -d`)
+# 1-Command Remote Edge Worker (`docker compose -f deploy/docker/compose.agent.yaml up -d`)
 # Joins any Linux, macOS, Windows, NAS, Raspberry Pi, or VPS to your EdgeFetch Hub with zero inbound ports.
 services:
   edgefetch-agent:
-    image: ghcr.io/bartrumb/edgefetch-agent:2.9.8
+    image: ghcr.io/bartrumb/edgefetch-agent:2.9.9
     container_name: edgefetch-agent
     restart: unless-stopped
     security_opt:
-      - seccomp=./deploy/seccomp/chromium-sandbox.json
+      - seccomp=${EDGEFETCH_SECCOMP_PROFILE:-../seccomp/chromium-sandbox.json}
       - no-new-privileges:true
     environment:
       EDGEFETCH_HUB_URL: ${EDGEFETCH_HUB_URL:?Set EDGEFETCH_HUB_URL (e.g. https://edgefetch.example.com)}

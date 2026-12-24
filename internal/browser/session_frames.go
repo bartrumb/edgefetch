@@ -386,7 +386,7 @@ func (s *retainedSession) noteNetworkRequestWillBeSent(rawParams json.RawMessage
 			}
 			if _, exists := s.taintedNetReqs[ev.RequestID]; !exists {
 				if len(s.taintedNetReqs) >= maxSessionNetEntries {
-					// Never wipe taintedNetReqs on overflow; fail closed for the remainder of this navigation!
+					// Never wipe taintedNetReqs on overflow; fail closed for the remainder of this navigation.
 					s.taintedNetSaturated = true
 				} else {
 					s.taintedNetReqs[ev.RequestID] = true
@@ -571,7 +571,7 @@ func (s *retainedSession) expectHarnessNavigation(targetURL string) {
 	targetOrigin := canonicalURLOrigin(targetURL)
 	s.mu.Lock()
 	// IMPORTANT: Never clear s.frameTainted or s.redirectedCrossOrigin here when a step begins;
-	// taint is cleared ONLY in noteFrameNavigated once the new top-level document actually commits!
+	// taint is cleared only in noteFrameNavigated once the new top-level document actually commits.
 	if s.hasCommittedDoc || s.committedDocURL != "" {
 		s.stepRotated = true
 	}

@@ -12,7 +12,7 @@ import (
 	"unicode/utf8"
 )
 
-const maxMarkdownCSVRowsFmtGo = 1000
+const maxMarkdownCSVRowsFmt = 1000
 
 // FormattedPayloadDoc holds the formatted Markdown, extracted title/description metadata,
 // and optional parsed structured representation of a non-HTML payload (JSON, OpenAPI, Jupyter, vCard, iCalendar, Feed, CSV, Patch, Source).
@@ -37,7 +37,7 @@ type YouTubeWatchMeta struct {
 }
 
 var (
-	inertiaSkipPropKeysFmtGo = map[string]bool{
+	inertiaSkipPropKeysFmt = map[string]bool{
 		"errors":       true,
 		"flash":        true,
 		"ziggy":        true,
@@ -50,7 +50,7 @@ var (
 		"__inertia":    true,
 	}
 
-	rawSourceExtLangMapFmtGo = map[string]string{
+	rawSourceExtLangMapFmt = map[string]string{
 		"toml":    "toml",
 		"yaml":    "yaml",
 		"yml":     "yaml",
@@ -91,55 +91,55 @@ var (
 		"scss":    "scss",
 	}
 
-	reRichHTMLTagFmtGo           = newLazyRegexp(`(?i)<(?:p|div|ul|ol|li|h[1-6]|section|article|br|strong|em|a|table|blockquote)\b`)
-	reHTMLDocPrefixFmtGo         = newLazyRegexp(`(?i)^\s*<!doctype\s+html|^\s*<html`)
-	reBeginVCardFmtGo            = newLazyRegexp(`(?im)^BEGIN:VCARD\b`)
-	reBeginVCalendarFmtGo        = newLazyRegexp(`(?im)^BEGIN:VCALENDAR\b`)
-	reIcsDateFmtGo               = newLazyRegexp(`^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})(Z)?)?$`)
-	reIcsEscapeFmtGo             = newLazyRegexp(`\\([,;\\])`)
-	reIcsNewlineFmtGo            = newLazyRegexp(`(?i)\\n`)
-	reUnfoldLinesFmtGo           = newLazyRegexp(`\r?\n[ \t]`)
-	rePatchURLFmtGo              = newLazyRegexp(`(?i)\.(?:patch|diff)(?:$|[?#])`)
-	reFormatPatchFromFmtGo       = newLazyRegexp(`(?m)^From ([0-9a-f]{40})\b`)
-	reFormatPatchSubjFmtGo       = newLazyRegexp(`(?m)^Subject:`)
-	reDiffGitLineFmtGo           = newLazyRegexp(`(?m)^diff --git `)
-	reDiffGitAPrefixFmtGo        = newLazyRegexp(`(?m)^diff --git a/`)
-	reUnifiedMinusFmtGo          = newLazyRegexp(`(?m)^---\s+\S+`)
-	reUnifiedPlusFmtGo           = newLazyRegexp(`(?m)^\+\+\+\s+\S+`)
-	reUnifiedHunkFmtGo           = newLazyRegexp(`(?m)^@@\s+-`)
-	rePatchPrefixBracketFmtGo    = newLazyRegexp(`(?i)^(?:\[PATCH[^\]]*\]\s*)+`)
-	rePatchStatSeparatorFmtGo    = newLazyRegexp(`(?s)(?:^|\n)---\n.*$`)
-	reHexShaFmtGo                = newLazyRegexp(`(?i)^[0-9a-f]{7,40}$`)
-	reTomlNameFmtGo              = newLazyRegexp(`(?m)^\s*name\s*=\s*["']([^"'\r\n]+)["']`)
-	reTomlVersionFmtGo           = newLazyRegexp(`(?m)^\s*version\s*=\s*["']([^"'\r\n]+)["']`)
-	reTomlDescFmtGo              = newLazyRegexp(`(?ms)^\s*description\s*=\s*(?:"""(.*?)"""|'''(.*?)'''|["']([^"'\r\n]+)["'])`)
-	reFeedHTMLBlockFmtGo         = newLazyRegexp(`(?i)<(?:p|div|h[1-6]|ul|ol|li|a|pre|blockquote|br|table)\b`)
-	reBinaryAppMimeFmtGo         = newLazyRegexp(`(?i)^application/(?:x-)?(?:gzip|tar|gtar|zip|bzip2|xz|zstd|7z-compressed|rar|rar-compressed|octet-stream|wasm|java-archive|x-msdownload|x-executable|x-apple-diskimage|msword|vnd\.ms-|vnd\.openxmlformats)`)
-	reBinaryURLExtFmtGo          = newLazyRegexp(`(?i)\.(?:tar\.gz|tgz|gz|zip|7z|rar|bz2|xz|zst|wasm|exe|dll|dmg|iso|bin|whl|jar|png|jpe?g|gif|webp|avif|mp3|mp4|wav|ogg|webm|mov|woff2?|ttf|otf)$`)
-	reFigureSizePlainFmtGo       = newLazyRegexp(`^<Figure size .*>$`)
-	reTranscriptCuesFmtGo        = newLazyRegexp(`(?i)\[(?:music|applause|laughter)\]`)
-	reBoilerplateSchemaItemFmtGo = newLazyRegexp(`(?i)^(?:see full compatibility|learn more|specifications?|browser compatibility|see also|help improve mdn|report a problem(?: with this content)?|view on github|edit this page|skip to (?:main content|search|select language)|table of contents|in this article|on this page|back to top|read more|cookie preferences|privacy policy|terms of (?:use|service))$`)
-	reEntityPropNameFmtGo        = newLazyRegexp(`(?i)^(?:headername|directivename|packagename|modulename|libraryname|apiname|methodname|functionname|classname|interfacename|elementname|tagname|propertyname|attributename|eventname|commandname|toolname|productname|topic|subject)$`)
-	reHeaderTokenFmtGo           = newLazyRegexp(`^([A-Za-z][A-Za-z0-9-]+)(?:\b|\s|$)`)
-	reTitleSplitSepFmtGo         = newLazyRegexp(`\s+(?:[-–—|:]|·)\s+`)
-	reProseBlockSkipFmtGo        = newLazyRegexp(`^(?:#{1,6}\s|>|\||[-*]\s|\d+\.\s|!\[)`)
-	reMdH2H3FmtGo                = newLazyRegexp(`(?m)^#{2,3}[ \t]+(.+)$`)
-	reCamelSplitFmtGo            = newLazyRegexp(`([a-z0-9])([A-Z])`)
-	reSubHeading34FmtGo          = newLazyRegexp(`^#{3,4}[ \t]+(.+)$`)
-	reSkipSubHeadingFmtGo        = newLazyRegexp(`(?i)\b(?:directives?|examples?|syntax|specifications?|compatibility)\b`)
-	reDtBoldLineFmtGo            = newLazyRegexp("^\\*\\*(?:`([^`\\n]+)`|([^*:\\n]{2,80}))\\*\\*$")
-	reBulletOrNumLineFmtGo       = newLazyRegexp(`^(?:[-*]|\d+\.)[ \t]+(.+)$`)
-	reHeading14LineFmtGo         = newLazyRegexp(`^(#{1,4})[ \t]+(.+)$`)
-	reHTMLHeading14FmtGo         = newLazyRegexp(`(?is)<h([1-4])\b[^>]*>([\s\S]{0,400}?)</h[1-4]>`)
-	reVersionPropFmtGo           = newLazyRegexp(`(?i)^(?:version|latestversion|currentversion|release)$`)
-	reSemverHeadingFmtGo         = newLazyRegexp(`(?m)^#{1,2}[ \t]+[^\r\n#]{0,120}?\bv?(\d+\.\d+(?:\.\d+)?(?:-[0-9A-Za-z.-]+)?)\b`)
-	reSemverAnyFmtGo             = newLazyRegexp(`\bv?(\d+\.\d+(?:\.\d+)?(?:-[0-9A-Za-z.-]+)?)\b`)
-	reInstallPropFmtGo           = newLazyRegexp(`(?i)^(?:installcommand|install|installation)$`)
-	reInstallCmdFmtGo            = newLazyRegexp(`(?i)\b((?:pip3?|uv[ \t]+(?:pip[ \t]+install|add)|poetry[ \t]+add|conda[ \t]+install|npm[ \t]+(?:install|i|add|create)|pnpm[ \t]+(?:add|install|i|create)|yarn[ \t]+(?:add|create)|bun[ \t]+(?:add|install|i|create)|cargo[ \t]+(?:add|install)|go[ \t]+(?:get|install)|brew[ \t]+install|gem[ \t]+install|composer[ \t]+require|dotnet[ \t]+add[ \t]+package)[ \t]+[^\r\n` + "`" + `"'|;]{1,120})`)
-	reLicensePropFmtGo           = newLazyRegexp(`(?i)^(?:license|spdxlicense)$`)
-	reLicenseHeadingFmtGo        = newLazyRegexp(`(?i)(?:^|\n)(?:#{1,4}[ \t]*License|\*\*License\*\*|License[ \t]*:)[ \t]*\r?\n+([^\r\n#|]{2,120})`)
-	reLicenseSpdxFmtGo           = newLazyRegexp(`(?i)\b((?:MIT|Apache-2\.0|Apache[ \t]+Software[ \t]+License|BSD-[23]-Clause|BSD[ \t]+License|GPL-[23]\.0(?:-only|-or-later)?|LGPL-[23]\.[01]|MPL-2\.0|ISC|Unlicense)(?:[ \t]*\([^)\r\n]{1,40}\))?)\b`)
-	reFuzzySepRunsFmtGo          = newLazyRegexp(`(?:\\_|\\-)+|[_\s-]+`)
+	reRichHTMLTagFmt           = newLazyRegexp(`(?i)<(?:p|div|ul|ol|li|h[1-6]|section|article|br|strong|em|a|table|blockquote)\b`)
+	reHTMLDocPrefixFmt         = newLazyRegexp(`(?i)^\s*<!doctype\s+html|^\s*<html`)
+	reBeginVCardFmt            = newLazyRegexp(`(?im)^BEGIN:VCARD\b`)
+	reBeginVCalendarFmt        = newLazyRegexp(`(?im)^BEGIN:VCALENDAR\b`)
+	reIcsDateFmt               = newLazyRegexp(`^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})(Z)?)?$`)
+	reIcsEscapeFmt             = newLazyRegexp(`\\([,;\\])`)
+	reIcsNewlineFmt            = newLazyRegexp(`(?i)\\n`)
+	reUnfoldLinesFmt           = newLazyRegexp(`\r?\n[ \t]`)
+	rePatchURLFmt              = newLazyRegexp(`(?i)\.(?:patch|diff)(?:$|[?#])`)
+	reFormatPatchFromFmt       = newLazyRegexp(`(?m)^From ([0-9a-f]{40})\b`)
+	reFormatPatchSubjFmt       = newLazyRegexp(`(?m)^Subject:`)
+	reDiffGitLineFmt           = newLazyRegexp(`(?m)^diff --git `)
+	reDiffGitAPrefixFmt        = newLazyRegexp(`(?m)^diff --git a/`)
+	reUnifiedMinusFmt          = newLazyRegexp(`(?m)^---\s+\S+`)
+	reUnifiedPlusFmt           = newLazyRegexp(`(?m)^\+\+\+\s+\S+`)
+	reUnifiedHunkFmt           = newLazyRegexp(`(?m)^@@\s+-`)
+	rePatchPrefixBracketFmt    = newLazyRegexp(`(?i)^(?:\[PATCH[^\]]*\]\s*)+`)
+	rePatchStatSeparatorFmt    = newLazyRegexp(`(?s)(?:^|\n)---\n.*$`)
+	reHexShaFmt                = newLazyRegexp(`(?i)^[0-9a-f]{7,40}$`)
+	reTomlNameFmt              = newLazyRegexp(`(?m)^\s*name\s*=\s*["']([^"'\r\n]+)["']`)
+	reTomlVersionFmt           = newLazyRegexp(`(?m)^\s*version\s*=\s*["']([^"'\r\n]+)["']`)
+	reTomlDescFmt              = newLazyRegexp(`(?ms)^\s*description\s*=\s*(?:"""(.*?)"""|'''(.*?)'''|["']([^"'\r\n]+)["'])`)
+	reFeedHTMLBlockFmt         = newLazyRegexp(`(?i)<(?:p|div|h[1-6]|ul|ol|li|a|pre|blockquote|br|table)\b`)
+	reBinaryAppMimeFmt         = newLazyRegexp(`(?i)^application/(?:x-)?(?:gzip|tar|gtar|zip|bzip2|xz|zstd|7z-compressed|rar|rar-compressed|octet-stream|wasm|java-archive|x-msdownload|x-executable|x-apple-diskimage|msword|vnd\.ms-|vnd\.openxmlformats)`)
+	reBinaryURLExtFmt          = newLazyRegexp(`(?i)\.(?:tar\.gz|tgz|gz|zip|7z|rar|bz2|xz|zst|wasm|exe|dll|dmg|iso|bin|whl|jar|png|jpe?g|gif|webp|avif|mp3|mp4|wav|ogg|webm|mov|woff2?|ttf|otf)$`)
+	reFigureSizePlainFmt       = newLazyRegexp(`^<Figure size .*>$`)
+	reTranscriptCuesFmt        = newLazyRegexp(`(?i)\[(?:music|applause|laughter)\]`)
+	reBoilerplateSchemaItemFmt = newLazyRegexp(`(?i)^(?:see full compatibility|learn more|specifications?|browser compatibility|see also|help improve mdn|report a problem(?: with this content)?|view on github|edit this page|skip to (?:main content|search|select language)|table of contents|in this article|on this page|back to top|read more|cookie preferences|privacy policy|terms of (?:use|service))$`)
+	reEntityPropNameFmt        = newLazyRegexp(`(?i)^(?:headername|directivename|packagename|modulename|libraryname|apiname|methodname|functionname|classname|interfacename|elementname|tagname|propertyname|attributename|eventname|commandname|toolname|productname|topic|subject)$`)
+	reHeaderTokenFmt           = newLazyRegexp(`^([A-Za-z][A-Za-z0-9-]+)(?:\b|\s|$)`)
+	reTitleSplitSepFmt         = newLazyRegexp(`\s+(?:[-–—|:]|·)\s+`)
+	reProseBlockSkipFmt        = newLazyRegexp(`^(?:#{1,6}\s|>|\||[-*]\s|\d+\.\s|!\[)`)
+	reMdH2H3Fmt                = newLazyRegexp(`(?m)^#{2,3}[ \t]+(.+)$`)
+	reCamelSplitFmt            = newLazyRegexp(`([a-z0-9])([A-Z])`)
+	reSubHeading34Fmt          = newLazyRegexp(`^#{3,4}[ \t]+(.+)$`)
+	reSkipSubHeadingFmt        = newLazyRegexp(`(?i)\b(?:directives?|examples?|syntax|specifications?|compatibility)\b`)
+	reDtBoldLineFmt            = newLazyRegexp("^\\*\\*(?:`([^`\\n]+)`|([^*:\\n]{2,80}))\\*\\*$")
+	reBulletOrNumLineFmt       = newLazyRegexp(`^(?:[-*]|\d+\.)[ \t]+(.+)$`)
+	reHeading14LineFmt         = newLazyRegexp(`^(#{1,4})[ \t]+(.+)$`)
+	reHTMLHeading14Fmt         = newLazyRegexp(`(?is)<h([1-4])\b[^>]*>([\s\S]{0,400}?)</h[1-4]>`)
+	reVersionPropFmt           = newLazyRegexp(`(?i)^(?:version|latestversion|currentversion|release)$`)
+	reSemverHeadingFmt         = newLazyRegexp(`(?m)^#{1,2}[ \t]+[^\r\n#]{0,120}?\bv?(\d+\.\d+(?:\.\d+)?(?:-[0-9A-Za-z.-]+)?)\b`)
+	reSemverAnyFmt             = newLazyRegexp(`\bv?(\d+\.\d+(?:\.\d+)?(?:-[0-9A-Za-z.-]+)?)\b`)
+	reInstallPropFmt           = newLazyRegexp(`(?i)^(?:installcommand|install|installation)$`)
+	reInstallCmdFmt            = newLazyRegexp(`(?i)\b((?:pip3?|uv[ \t]+(?:pip[ \t]+install|add)|poetry[ \t]+add|conda[ \t]+install|npm[ \t]+(?:install|i|add|create)|pnpm[ \t]+(?:add|install|i|create)|yarn[ \t]+(?:add|create)|bun[ \t]+(?:add|install|i|create)|cargo[ \t]+(?:add|install)|go[ \t]+(?:get|install)|brew[ \t]+install|gem[ \t]+install|composer[ \t]+require|dotnet[ \t]+add[ \t]+package)[ \t]+[^\r\n` + "`" + `"'|;]{1,120})`)
+	reLicensePropFmt           = newLazyRegexp(`(?i)^(?:license|spdxlicense)$`)
+	reLicenseHeadingFmt        = newLazyRegexp(`(?i)(?:^|\n)(?:#{1,4}[ \t]*License|\*\*License\*\*|License[ \t]*:)[ \t]*\r?\n+([^\r\n#|]{2,120})`)
+	reLicenseSpdxFmt           = newLazyRegexp(`(?i)\b((?:MIT|Apache-2\.0|Apache[ \t]+Software[ \t]+License|BSD-[23]-Clause|BSD[ \t]+License|GPL-[23]\.0(?:-only|-or-later)?|LGPL-[23]\.[01]|MPL-2\.0|ISC|Unlicense)(?:[ \t]*\([^)\r\n]{1,40}\))?)\b`)
+	reFuzzySepRunsFmt          = newLazyRegexp(`(?:\\_|\\-)+|[_\s-]+`)
 )
 
 // DecodeHTMLEntities decodes decimal (`&#123;`), hexadecimal (`&#x1f600;`), and named (`&amp;`, `&lt;`, `&mdash;`, etc.)
@@ -212,7 +212,7 @@ func DecodeHTMLEntities(input string) string {
 					i = p + 1
 					continue
 				}
-				if mapped, ok := lookupHTML5NamedEntityNonASCIIGo(rawName); ok {
+				if mapped, ok := lookupHTML5NamedEntityNonASCII(rawName); ok {
 					sb.WriteString(mapped)
 					i = p + 1
 					continue
@@ -233,7 +233,7 @@ func DecodeMarkdownEntities(md string) string {
 	parts := SplitMarkdownByCodeFences(md)
 	for idx, part := range parts {
 		if idx%2 == 0 {
-			parts[idx] = stripInvisibleSmugglingCharsGo(DecodeHTMLEntities(part))
+			parts[idx] = stripInvisibleSmugglingChars(DecodeHTMLEntities(part))
 		}
 	}
 	return strings.Join(parts, "")
@@ -286,27 +286,27 @@ func MakeSafeCodeFence(code, lang string, preferTilde bool) string {
 // SplitMarkdownByCodeFences splits Markdown into alternating `[prose, codeFence, prose, codeFence, ...]` segments
 // (`idx % 2 == 1` is always a recognized top-level CommonMark fenced code block).
 func SplitMarkdownByCodeFences(rawMD string) []string {
-	return splitMarkdownByCodeFencesGo(rawMD)
+	return splitMarkdownByCodeFences(rawMD)
 }
 
-func safeDecodeURIComponentFmtGo(raw string) string {
+func safeDecodeURIComponentFmt(raw string) string {
 	if dec, err := url.PathUnescape(raw); err == nil {
 		return dec
 	}
 	return raw
 }
 
-func stripMarkdownLinksToLabelsLinearFmtGo(text string) string {
+func stripMarkdownLinksToLabelsLinearFmt(text string) string {
 	if text == "" || (!strings.Contains(text, "](") && strings.IndexByte(text, '<') < 0) {
 		return text
 	}
-	bounded := truncateUTF8SafeFullDocGo(text, maxHTMLScanCharsFullDocGo)
+	bounded := truncateUTF8Safe(text, maxHTMLScanChars)
 	lines := strings.Split(bounded, "\n")
 	for li, line := range lines {
 		if !strings.Contains(line, "](") {
 			continue
 		}
-		cursors := newMdLineCursorsGo()
+		cursors := newMdLineCursors()
 		var out strings.Builder
 		lastIdx := 0
 		i := 0
@@ -317,7 +317,7 @@ func stripMarkdownLinksToLabelsLinearFmtGo(text string) string {
 					i++
 					continue
 				}
-				tEnd, sEnd := scanCodeSpanEndLinearGo(line, i, cursors)
+				tEnd, sEnd := scanCodeSpanEndLinear(line, i, cursors)
 				if sEnd > 0 {
 					i = sEnd
 				} else {
@@ -326,11 +326,11 @@ func stripMarkdownLinksToLabelsLinearFmtGo(text string) string {
 				continue
 			}
 			if (ch == '!' || ch == '[') && !isBackslashEscapedAt(line, i) {
-				if tok := tryParseMarkdownLinkOrImageAtGo(line, i, cursors, true); tok != nil {
+				if tok := tryParseMarkdownLinkOrImageAt(line, i, cursors, true); tok != nil {
 					out.WriteString(line[lastIdx:i])
 					cleanLabel := tok.rawLabel
 					if strings.Contains(cleanLabel, "](") {
-						cleanLabel = stripMarkdownLinksToLabelsLinearFmtGo(cleanLabel)
+						cleanLabel = stripMarkdownLinksToLabelsLinearFmt(cleanLabel)
 					}
 					out.WriteString(cleanLabel)
 					i = tok.end
@@ -348,7 +348,7 @@ func stripMarkdownLinksToLabelsLinearFmtGo(text string) string {
 	return strings.Join(lines, "\n")
 }
 
-func jsonScalarToStringFmtGo(val any) string {
+func jsonScalarToStringFmt(val any) string {
 	switch v := val.(type) {
 	case nil:
 		return ""
@@ -372,7 +372,7 @@ func jsonScalarToStringFmtGo(val any) string {
 	}
 }
 
-func isScalarJSONValueFmtGo(val any) bool {
+func isScalarJSONValueFmt(val any) bool {
 	switch val.(type) {
 	case string, json.Number, bool, float64, float32, int, int64, int32, uint, uint64:
 		return true
@@ -388,8 +388,8 @@ func FormatInertiaPagePropsToMarkdown(props map[string]any, pageURL string) *For
 		return nil
 	}
 	rawComp, _ := props["component"].(string)
-	decodedComp := stripInvisibleSmugglingCharsGo(decodeMarkdownEntitiesEscapingLinkBracketsPreservingLtGo(stripInvisibleSmugglingCharsGo(rawComp)))
-	compClean := neutralizeAllUnsafeMarkdownLinksLinearGo(decodedComp)
+	decodedComp := stripInvisibleSmugglingChars(decodeMarkdownEntitiesEscapingLinkBracketsPreservingLt(stripInvisibleSmugglingChars(rawComp)))
+	compClean := neutralizeAllUnsafeMarkdownLinksLinear(decodedComp)
 	compClean = strings.NewReplacer("\r", " ", "\n", " ", "`", " ", "<", "&lt;").Replace(compClean)
 	component := strings.Join(strings.Fields(compClean), " ")
 	if component == "" {
@@ -406,16 +406,16 @@ func FormatInertiaPagePropsToMarkdown(props map[string]any, pageURL string) *For
 	visited := 0
 
 	preEscapeInline := func(val any, maxLen int) string {
-		rawStr := stripInvisibleSmugglingCharsGo(jsonScalarToStringFmtGo(val))
+		rawStr := stripInvisibleSmugglingChars(jsonScalarToStringFmt(val))
 		if strings.TrimSpace(rawStr) == "" {
 			return ""
 		}
-		decoded := stripInvisibleSmugglingCharsGo(decodeMarkdownEntitiesEscapingLinkBracketsPreservingLtGo(rawStr))
-		safe := escapeUnescapedMarkdownBracketsGo(decoded)
+		decoded := stripInvisibleSmugglingChars(decodeMarkdownEntitiesEscapingLinkBracketsPreservingLt(rawStr))
+		safe := escapeUnescapedMarkdownBrackets(decoded)
 		safe = strings.NewReplacer("\r\n", " ", "\n", " ", "\r", " ", "<", "&lt;").Replace(safe)
 		safe = strings.TrimSpace(safe)
 		if len(safe) > maxLen {
-			safe = truncateUTF8SafeFullDocGo(safe, maxLen)
+			safe = truncateUTF8Safe(safe, maxLen)
 		}
 		return safe
 	}
@@ -431,21 +431,21 @@ func FormatInertiaPagePropsToMarkdown(props map[string]any, pageURL string) *For
 	}
 
 	convertRichString := func(raw string) string {
-		cleaned := strings.TrimSpace(stripInvisibleSmugglingCharsGo(raw))
+		cleaned := strings.TrimSpace(stripInvisibleSmugglingChars(raw))
 		if cleaned == "" {
 			return ""
 		}
-		if reRichHTMLTagFmtGo.MatchString(cleaned) {
+		if reRichHTMLTagFmt.MatchString(cleaned) {
 			sub := ExtractHTMLDocumentFull(cleaned, FullExtractOptions{
 				BaseURL:         pageURL,
 				OnlyMainContent: false,
 				IncludeImages:   false,
 			})
-			conv := strings.TrimSpace(stripInvisibleSmugglingCharsGo(sub.Markdown))
-			return strings.ReplaceAll(neutralizeAllUnsafeMarkdownLinksLinearGo(conv), "<", "&lt;")
+			conv := strings.TrimSpace(stripInvisibleSmugglingChars(sub.Markdown))
+			return strings.ReplaceAll(neutralizeAllUnsafeMarkdownLinksLinear(conv), "<", "&lt;")
 		}
-		decoded := stripInvisibleSmugglingCharsGo(decodeMarkdownProseEntitiesPreservingLinksAndLtGo(cleaned))
-		return strings.ReplaceAll(neutralizeAllUnsafeMarkdownLinksLinearGo(decoded), "<", "&lt;")
+		decoded := stripInvisibleSmugglingChars(decodeMarkdownProseEntitiesPreservingLinksAndLt(cleaned))
+		return strings.ReplaceAll(neutralizeAllUnsafeMarkdownLinksLinear(decoded), "<", "&lt;")
 	}
 
 	var renderObjectFields func(obj map[string]any, depth int) []string
@@ -463,7 +463,7 @@ func FormatInertiaPagePropsToMarkdown(props map[string]any, pageURL string) *For
 			}
 			v := obj[k]
 			lower := strings.ToLower(k)
-			if inertiaSkipPropKeysFmtGo[lower] || v == nil || v == "" {
+			if inertiaSkipPropKeysFmt[lower] || v == nil || v == "" {
 				continue
 			}
 			if lower == "auth" {
@@ -477,7 +477,7 @@ func FormatInertiaPagePropsToMarkdown(props map[string]any, pageURL string) *For
 			}
 			switch vt := v.(type) {
 			case string:
-				clean := strings.TrimSpace(stripInvisibleSmugglingCharsGo(vt))
+				clean := strings.TrimSpace(stripInvisibleSmugglingChars(vt))
 				if clean == "" {
 					continue
 				}
@@ -498,7 +498,7 @@ func FormatInertiaPagePropsToMarkdown(props map[string]any, pageURL string) *For
 					bullets = append(bullets, "- **"+safeKey+"**: "+safeScalar)
 				}
 			case bool, float64, float32, int, int64, json.Number:
-				bullets = append(bullets, "- **"+safeKey+"**: "+jsonScalarToStringFmtGo(vt))
+				bullets = append(bullets, "- **"+safeKey+"**: "+jsonScalarToStringFmt(vt))
 			case []any:
 				if len(vt) == 0 {
 					continue
@@ -510,7 +510,7 @@ func FormatInertiaPagePropsToMarkdown(props map[string]any, pageURL string) *For
 				allScalars := true
 				allObjects := true
 				for _, it := range slice {
-					if !isScalarJSONValueFmtGo(it) {
+					if !isScalarJSONValueFmt(it) {
 						allScalars = false
 					}
 					if _, isObj := it.(map[string]any); !isObj {
@@ -531,7 +531,7 @@ func FormatInertiaPagePropsToMarkdown(props map[string]any, pageURL string) *For
 					firstRow := slice[0].(map[string]any)
 					var cols []string
 					for _, ck := range sortedMapKeys(firstRow) {
-						if isScalarJSONValueFmtGo(firstRow[ck]) {
+						if isScalarJSONValueFmt(firstRow[ck]) {
 							cols = append(cols, ck)
 							if len(cols) >= 6 {
 								break
@@ -581,7 +581,7 @@ func FormatInertiaPagePropsToMarkdown(props map[string]any, pageURL string) *For
 							}
 							desc := strings.Join(strings.Fields(rawDesc), " ")
 							if lbl != "" && desc != "" {
-								itemLines = append(itemLines, "- **"+lbl+"**: "+truncateUTF8SafeFullDocGo(desc, 400))
+								itemLines = append(itemLines, "- **"+lbl+"**: "+truncateUTF8Safe(desc, 400))
 							} else if lbl != "" {
 								itemLines = append(itemLines, "- "+lbl)
 							}
@@ -630,28 +630,28 @@ func FormatInertiaPagePropsToMarkdown(props map[string]any, pageURL string) *For
 	}
 }
 
-func extractPrimaryEntityNameForSchemaFmtGo(rawHTML string, doc ExtractedDocumentFull, propNameLower string) string {
+func extractPrimaryEntityNameForSchemaFmt(rawHTML string, doc ExtractedDocumentFull, propNameLower string) string {
 	candidate := ""
 	if doc.Markdown != "" {
 		for _, ln := range strings.Split(doc.Markdown, "\n") {
 			trimmed := strings.TrimSpace(ln)
 			if strings.HasPrefix(trimmed, "# ") {
 				h1 := strings.TrimSpace(trimmed[2:])
-				candidate = cleanHeadingPermalinksFullDocGo(strings.TrimSpace(strings.ReplaceAll(stripMarkdownLinksToLabelsLinearFmtGo(h1), "`", "")))
+				candidate = cleanHeadingPermalinks(strings.TrimSpace(strings.ReplaceAll(stripMarkdownLinksToLabelsLinearFmt(h1), "`", "")))
 				break
 			}
 		}
 	}
 	if candidate == "" && rawHTML != "" && strings.Contains(asciiLowerExtractString(rawHTML), "<h1") {
-		replacePairedHTMLElementsLinearFullDocGo(rawHTML, []string{"h1"}, func(_, _, _, inner string) string {
+		replacePairedHTMLElementsLinear(rawHTML, []string{"h1"}, func(_, _, _, inner string) string {
 			if candidate == "" {
-				candidate = cleanHeadingPermalinksFullDocGo(strings.TrimSpace(strings.ReplaceAll(cleanInlineHTMLFullDocGo(inner), "`", "")))
+				candidate = cleanHeadingPermalinks(strings.TrimSpace(strings.ReplaceAll(cleanInlineHTML(inner), "`", "")))
 			}
 			return ""
 		}, 65536, 1024)
 	}
 	if candidate == "" && doc.Title != "" {
-		parts := reTitleSplitSepFmtGo.Split(doc.Title, 2)
+		parts := reTitleSplitSepFmt.Split(doc.Title, 2)
 		if len(parts) > 0 {
 			candidate = strings.TrimSpace(parts[0])
 		}
@@ -660,14 +660,14 @@ func extractPrimaryEntityNameForSchemaFmtGo(rawHTML string, doc ExtractedDocumen
 		return ""
 	}
 	if propNameLower == "headername" {
-		if m := reHeaderTokenFmtGo.FindStringSubmatch(candidate); len(m) >= 2 {
+		if m := reHeaderTokenFmt.FindStringSubmatch(candidate); len(m) >= 2 {
 			return m[1]
 		}
 	}
 	return candidate
 }
 
-func singularizeSchemaStemFmtGo(word string) string {
+func singularizeSchemaStemFmt(word string) string {
 	if strings.HasSuffix(word, "ies") && len(word) > 4 {
 		return word[:len(word)-3] + "y"
 	}
@@ -680,7 +680,7 @@ func singularizeSchemaStemFmtGo(word string) string {
 	return word
 }
 
-func schemaPropPrimaryTypeFmtGo(propSpec any) string {
+func schemaPropPrimaryTypeFmt(propSpec any) string {
 	m, ok := propSpec.(map[string]any)
 	if !ok {
 		return ""
@@ -698,7 +698,7 @@ func schemaPropPrimaryTypeFmtGo(propSpec any) string {
 	return ""
 }
 
-func normalizeRecordAvailabilityFmtGo(v any) string {
+func normalizeRecordAvailabilityFmt(v any) string {
 	switch val := v.(type) {
 	case bool:
 		if val {
@@ -732,7 +732,7 @@ func normalizeRecordAvailabilityFmtGo(v any) string {
 	return ""
 }
 
-func isNumericTypeFmtGo(v any) bool {
+func isNumericTypeFmt(v any) bool {
 	switch v.(type) {
 	case int, int64, float64, float32, json.Number:
 		return true
@@ -740,7 +740,7 @@ func isNumericTypeFmtGo(v any) bool {
 	return false
 }
 
-func normalizeAlphaNumLowerFmtGo(s string) string {
+func normalizeAlphaNumLowerFmt(s string) string {
 	var sb strings.Builder
 	sb.Grow(len(s))
 	for i := 0; i < len(s); i++ {
@@ -754,7 +754,7 @@ func normalizeAlphaNumLowerFmtGo(s string) string {
 	return sb.String()
 }
 
-func lookupSchemaProductFieldFmtGo(lowerProp string, getProduct func() map[string]any) (any, bool) {
+func lookupSchemaProductFieldFmt(lowerProp string, getProduct func() map[string]any) (any, bool) {
 	var prodKey string
 	isInStockBool := false
 	switch lowerProp {
@@ -802,7 +802,7 @@ func lookupSchemaProductFieldFmtGo(lowerProp string, getProduct func() map[strin
 			return v, true
 		}
 	}
-	normProp := normalizeAlphaNumLowerFmtGo(lowerProp)
+	normProp := normalizeAlphaNumLowerFmt(lowerProp)
 	if normProp == "category" {
 		if cv, ok := prod["category"]; ok && cv != nil {
 			return cv, true
@@ -811,13 +811,13 @@ func lookupSchemaProductFieldFmtGo(lowerProp string, getProduct func() map[strin
 	}
 	if specsStr, ok := prod["specs"].(map[string]string); ok {
 		for sk, sv := range specsStr {
-			if normalizeAlphaNumLowerFmtGo(sk) == normProp && sv != "" {
+			if normalizeAlphaNumLowerFmt(sk) == normProp && sv != "" {
 				return sv, true
 			}
 		}
 	} else if specsAny, ok := prod["specs"].(map[string]any); ok {
 		for sk, sv := range specsAny {
-			if normalizeAlphaNumLowerFmtGo(sk) == normProp && sv != nil {
+			if normalizeAlphaNumLowerFmt(sk) == normProp && sv != nil {
 				return sv, true
 			}
 		}
@@ -825,14 +825,14 @@ func lookupSchemaProductFieldFmtGo(lowerProp string, getProduct func() map[strin
 	return nil, false
 }
 
-func extractSchemaArrayFieldFmtGo(propName, cleanMD, rawHTML string) []string {
+func extractSchemaArrayFieldFmt(propName, cleanMD, rawHTML string) []string {
 	lowName := strings.ToLower(propName)
 	if strings.Contains(lowName, "headings") || strings.Contains(lowName, "sections") || strings.Contains(lowName, "topics") {
 		var headings []string
-		for _, m := range reMdH2H3FmtGo.FindAllStringSubmatch(cleanMD, 40) {
+		for _, m := range reMdH2H3Fmt.FindAllStringSubmatch(cleanMD, 40) {
 			if len(m) >= 2 {
-				s := strings.TrimSpace(stripMarkdownLinksToLabelsLinearFmtGo(m[1]))
-				if s != "" && !reBoilerplateSchemaItemFmtGo.MatchString(s) {
+				s := strings.TrimSpace(stripMarkdownLinksToLabelsLinearFmt(m[1]))
+				if s != "" && !reBoilerplateSchemaItemFmt.MatchString(s) {
 					headings = append(headings, s)
 					if len(headings) >= 20 {
 						break
@@ -843,14 +843,14 @@ func extractSchemaArrayFieldFmtGo(propName, cleanMD, rawHTML string) []string {
 		return headings
 	}
 
-	spaced := strings.ToLower(reCamelSplitFmtGo.ReplaceAllString(propName, "$1 $2"))
+	spaced := strings.ToLower(reCamelSplitFmt.ReplaceAllString(propName, "$1 $2"))
 	var propStems []string
 	seenStem := make(map[string]bool)
 	for _, w := range strings.FieldsFunc(spaced, func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) }) {
 		if len(w) < 3 || w == "key" || w == "main" || w == "all" || w == "list" || w == "items" {
 			continue
 		}
-		for _, st := range []string{w, singularizeSchemaStemFmtGo(w)} {
+		for _, st := range []string{w, singularizeSchemaStemFmt(w)} {
 			if !seenStem[st] {
 				seenStem[st] = true
 				propStems = append(propStems, st)
@@ -859,7 +859,7 @@ func extractSchemaArrayFieldFmtGo(propName, cleanMD, rawHTML string) []string {
 	}
 
 	cleanCandidateItem := func(rawItem string) string {
-		s := stripMarkdownLinksToLabelsLinearFmtGo(rawItem)
+		s := stripMarkdownLinksToLabelsLinearFmt(rawItem)
 		s = strings.TrimSpace(s)
 		s = strings.TrimPrefix(strings.TrimSuffix(s, "**"), "**")
 		s = strings.TrimPrefix(strings.TrimSuffix(s, "*"), "*")
@@ -867,7 +867,7 @@ func extractSchemaArrayFieldFmtGo(propName, cleanMD, rawHTML string) []string {
 		return strings.TrimSpace(s)
 	}
 	isAcceptable := func(s string) bool {
-		return len(s) >= 2 && len(s) <= 240 && !reBoilerplateSchemaItemFmtGo.MatchString(s)
+		return len(s) >= 2 && len(s) <= 240 && !reBoilerplateSchemaItemFmt.MatchString(s)
 	}
 	lines := strings.Split(strings.ReplaceAll(cleanMD, "\r\n", "\n"), "\n")
 
@@ -876,15 +876,15 @@ func extractSchemaArrayFieldFmtGo(propName, cleanMD, rawHTML string) []string {
 		seen := make(map[string]bool)
 		for _, rawLine := range subset {
 			t := strings.TrimSpace(rawLine)
-			if sm := reSubHeading34FmtGo.FindStringSubmatch(t); len(sm) >= 2 {
+			if sm := reSubHeading34Fmt.FindStringSubmatch(t); len(sm) >= 2 {
 				c := cleanCandidateItem(sm[1])
-				if isAcceptable(c) && !reSkipSubHeadingFmtGo.MatchString(c) && !seen[c] {
+				if isAcceptable(c) && !reSkipSubHeadingFmt.MatchString(c) && !seen[c] {
 					seen[c] = true
 					dtOrSub = append(dtOrSub, c)
 				}
 				continue
 			}
-			if dm := reDtBoldLineFmtGo.FindStringSubmatch(t); len(dm) >= 3 {
+			if dm := reDtBoldLineFmt.FindStringSubmatch(t); len(dm) >= 3 {
 				rawDt := dm[1]
 				if rawDt == "" {
 					rawDt = dm[2]
@@ -904,7 +904,7 @@ func extractSchemaArrayFieldFmtGo(propName, cleanMD, rawHTML string) []string {
 		}
 		out := append([]string(nil), dtOrSub...)
 		for _, rawLine := range subset {
-			if bm := reBulletOrNumLineFmtGo.FindStringSubmatch(strings.TrimSpace(rawLine)); len(bm) >= 2 {
+			if bm := reBulletOrNumLineFmt.FindStringSubmatch(strings.TrimSpace(rawLine)); len(bm) >= 2 {
 				c := cleanCandidateItem(bm[1])
 				if len(c) >= 3 && isAcceptable(c) && !seen[c] {
 					seen[c] = true
@@ -922,13 +922,13 @@ func extractSchemaArrayFieldFmtGo(propName, cleanMD, rawHTML string) []string {
 		var collected []string
 		seen := make(map[string]bool)
 		for i := 0; i < len(lines); i++ {
-			hm := reHeading14LineFmtGo.FindStringSubmatch(strings.TrimSpace(lines[i]))
+			hm := reHeading14LineFmt.FindStringSubmatch(strings.TrimSpace(lines[i]))
 			if len(hm) < 3 {
 				continue
 			}
 			matchedRank := len(hm[1])
-			headingLower := strings.ToLower(stripMarkdownLinksToLabelsLinearFmtGo(hm[2]))
-			if reBoilerplateSchemaItemFmtGo.MatchString(headingLower) {
+			headingLower := strings.ToLower(stripMarkdownLinksToLabelsLinearFmt(hm[2]))
+			if reBoilerplateSchemaItemFmt.MatchString(headingLower) {
 				continue
 			}
 			stemHit := false
@@ -943,7 +943,7 @@ func extractSchemaArrayFieldFmtGo(propName, cleanMD, rawHTML string) []string {
 			}
 			var secLines []string
 			for j := i + 1; j < len(lines); j++ {
-				if nextHm := reHeading14LineFmtGo.FindStringSubmatch(strings.TrimSpace(lines[j])); len(nextHm) >= 3 && len(nextHm[1]) <= matchedRank {
+				if nextHm := reHeading14LineFmt.FindStringSubmatch(strings.TrimSpace(lines[j])); len(nextHm) >= 3 && len(nextHm[1]) <= matchedRank {
 					break
 				}
 				secLines = append(secLines, lines[j])
@@ -964,9 +964,9 @@ func extractSchemaArrayFieldFmtGo(propName, cleanMD, rawHTML string) []string {
 		lowRaw := asciiLowerExtractString(rawHTML)
 		if rawHTML != "" && strings.Contains(lowRaw, "<dl") && (strings.Contains(lowRaw, "<dt") || strings.Contains(lowRaw, "<code")) {
 			var htmlTerms []string
-			for _, loc := range reHTMLHeading14FmtGo.FindAllStringSubmatchIndex(rawHTML, 40) {
+			for _, loc := range reHTMLHeading14Fmt.FindAllStringSubmatchIndex(rawHTML, 40) {
 				hRank := int(rawHTML[loc[2]] - '0')
-				hText := strings.ToLower(cleanInlineHTMLFullDocGo(rawHTML[loc[4]:loc[5]]))
+				hText := strings.ToLower(cleanInlineHTML(rawHTML[loc[4]:loc[5]]))
 				stemHit := false
 				for _, st := range propStems {
 					if strings.Contains(hText, st) {
@@ -982,7 +982,7 @@ func extractSchemaArrayFieldFmtGo(propName, cleanMD, rawHTML string) []string {
 				if endSec > len(rawHTML) {
 					endSec = len(rawHTML)
 				}
-				scanHTMLTagsLinearFullDocGo(rawHTML[afterIdx:endSec], func(t scannedTagFullDocGo) bool {
+				scanHTMLTagsLinear(rawHTML[afterIdx:endSec], func(t scannedTag) bool {
 					if !t.isClosing && len(t.tagNameLower) == 2 && t.tagNameLower[0] == 'h' && int(t.tagNameLower[1]-'0') <= hRank {
 						endSec = afterIdx + t.index
 						return false
@@ -990,17 +990,17 @@ func extractSchemaArrayFieldFmtGo(propName, cleanMD, rawHTML string) []string {
 					return true
 				}, endSec-afterIdx, false)
 				secHTML := rawHTML[afterIdx:endSec]
-				replacePairedHTMLElementsLinearFullDocGo(secHTML, []string{"dt"}, func(_, _, _, dInner string) string {
+				replacePairedHTMLElementsLinear(secHTML, []string{"dt"}, func(_, _, _, dInner string) string {
 					codeTxt := ""
-					replacePairedHTMLElementsLinearFullDocGo(dInner, []string{"code"}, func(_, _, _, cInner string) string {
+					replacePairedHTMLElementsLinear(dInner, []string{"code"}, func(_, _, _, cInner string) string {
 						if codeTxt == "" {
-							codeTxt = cleanInlineHTMLFullDocGo(cInner)
+							codeTxt = cleanInlineHTML(cInner)
 						}
 						return ""
 					}, 2048, 512)
 					term := strings.TrimSpace(codeTxt)
 					if term == "" {
-						term = strings.TrimSpace(cleanHeadingPermalinksFullDocGo(cleanInlineHTMLFullDocGo(dInner)))
+						term = strings.TrimSpace(cleanHeadingPermalinks(cleanInlineHTML(dInner)))
 					}
 					if isAcceptable(term) && !seen[term] {
 						seen[term] = true
@@ -1019,7 +1019,7 @@ func extractSchemaArrayFieldFmtGo(propName, cleanMD, rawHTML string) []string {
 
 	var bullets []string
 	for _, rawLine := range lines {
-		if bm := reBulletOrNumLineFmtGo.FindStringSubmatch(strings.TrimSpace(rawLine)); len(bm) >= 2 {
+		if bm := reBulletOrNumLineFmt.FindStringSubmatch(strings.TrimSpace(rawLine)); len(bm) >= 2 {
 			c := cleanCandidateItem(bm[1])
 			if len(c) >= 4 && isAcceptable(c) {
 				bullets = append(bullets, c)
@@ -1032,15 +1032,15 @@ func extractSchemaArrayFieldFmtGo(propName, cleanMD, rawHTML string) []string {
 	return bullets
 }
 
-func extractSchemaScalarHeuristicFmtGo(propName, lowerProp, propType, mdScanSlice, docTitle string) (string, bool) {
+func extractSchemaScalarHeuristicFmt(propName, lowerProp, propType, mdScanSlice, docTitle string) (string, bool) {
 	if len(propName) > 80 {
 		return "", false
 	}
 	trimmedKey := strings.Trim(propName, " \t_-")
 	if trimmedKey != "" && mdScanSlice != "" {
 		escaped := regexp.QuoteMeta(trimmedKey)
-		fuzzy := reFuzzySepRunsFmtGo.ReplaceAllString(escaped, `[ \t_-]{0,8}`)
-		fuzzy = reCamelSplitFmtGo.ReplaceAllString(fuzzy, `$1[ \t_-]{0,8}$2`)
+		fuzzy := reFuzzySepRunsFmt.ReplaceAllString(escaped, `[ \t_-]{0,8}`)
+		fuzzy = reCamelSplitFmt.ReplaceAllString(fuzzy, `$1[ \t_-]{0,8}$2`)
 		pat := `(?im)(?:^|\n)[ \t]{0,32}(?:[-*][ \t]{0,16})?\*{0,2}` + fuzzy + `\*{0,2}[ \t]{0,16}:[ \t]{0,16}([^\r\n]{1,500})`
 		if kvRe, err := regexp.Compile(pat); err == nil {
 			if m := kvRe.FindStringSubmatch(mdScanSlice); len(m) >= 2 {
@@ -1084,16 +1084,16 @@ func extractSchemaScalarHeuristicFmtGo(propName, lowerProp, propType, mdScanSlic
 			}
 		}
 	}
-	if reVersionPropFmtGo.MatchString(lowerProp) {
-		if m := reSemverHeadingFmtGo.FindStringSubmatch(mdScanSlice); len(m) >= 2 {
+	if reVersionPropFmt.MatchString(lowerProp) {
+		if m := reSemverHeadingFmt.FindStringSubmatch(mdScanSlice); len(m) >= 2 {
 			return m[1], true
 		}
-		if m := reSemverAnyFmtGo.FindStringSubmatch(docTitle); len(m) >= 2 {
+		if m := reSemverAnyFmt.FindStringSubmatch(docTitle); len(m) >= 2 {
 			return m[1], true
 		}
 	}
-	if reInstallPropFmtGo.MatchString(lowerProp) && propType != "array" {
-		if m := reInstallCmdFmtGo.FindStringSubmatch(mdScanSlice); len(m) >= 2 {
+	if reInstallPropFmt.MatchString(lowerProp) && propType != "array" {
+		if m := reInstallCmdFmt.FindStringSubmatch(mdScanSlice); len(m) >= 2 {
 			cmd := m[1]
 			if hashIdx := strings.Index(cmd, " #"); hashIdx >= 0 {
 				cmd = cmd[:hashIdx]
@@ -1101,12 +1101,12 @@ func extractSchemaScalarHeuristicFmtGo(propName, lowerProp, propType, mdScanSlic
 			return strings.TrimSpace(cmd), true
 		}
 	}
-	if reLicensePropFmtGo.MatchString(lowerProp) {
-		if m := reLicenseHeadingFmtGo.FindStringSubmatch(mdScanSlice); len(m) >= 2 {
+	if reLicensePropFmt.MatchString(lowerProp) {
+		if m := reLicenseHeadingFmt.FindStringSubmatch(mdScanSlice); len(m) >= 2 {
 			lic := strings.TrimLeft(strings.TrimSpace(m[1]), "-* \t")
-			return strings.TrimSpace(stripMarkdownLinksToLabelsLinearFmtGo(lic)), true
+			return strings.TrimSpace(stripMarkdownLinksToLabelsLinearFmt(lic)), true
 		}
-		if m := reLicenseSpdxFmtGo.FindStringSubmatch(mdScanSlice); len(m) >= 2 {
+		if m := reLicenseSpdxFmt.FindStringSubmatch(mdScanSlice); len(m) >= 2 {
 			return strings.TrimSpace(m[1]), true
 		}
 	}
@@ -1118,8 +1118,8 @@ func FormatVCardToMarkdown(raw string) *FormattedPayloadDoc {
 	if strings.TrimSpace(raw) == "" {
 		return nil
 	}
-	hasBegin := reBeginVCardFmtGo.MatchString(raw)
-	unfolded := reUnfoldLinesFmtGo.ReplaceAllString(raw, "")
+	hasBegin := reBeginVCardFmt.MatchString(raw)
+	unfolded := reUnfoldLinesFmt.ReplaceAllString(raw, "")
 	fullName := ""
 	var bullets []string
 	vcardData := make(map[string]any)
@@ -1130,8 +1130,8 @@ func FormatVCardToMarkdown(raw string) *FormattedPayloadDoc {
 			continue
 		}
 		keyPart := strings.ToUpper(strings.TrimSpace(strings.Split(rawLine[:colon], ";")[0]))
-		val := reIcsNewlineFmtGo.ReplaceAllString(rawLine[colon+1:], ", ")
-		val = reIcsEscapeFmtGo.ReplaceAllString(val, "$1")
+		val := reIcsNewlineFmt.ReplaceAllString(rawLine[colon+1:], ", ")
+		val = reIcsEscapeFmt.ReplaceAllString(val, "$1")
 		val = strings.TrimSpace(val)
 		if val == "" || keyPart == "BEGIN" || keyPart == "END" || keyPart == "VERSION" || keyPart == "PRODID" {
 			continue
@@ -1193,17 +1193,17 @@ func FormatVCardToMarkdown(raw string) *FormattedPayloadDoc {
 
 // FormatICalendarToMarkdown formats RFC 5545 iCalendar (`BEGIN:VCALENDAR`) feeds into structured Markdown event summaries.
 func FormatICalendarToMarkdown(raw string) *FormattedPayloadDoc {
-	headCheck := truncateUTF8SafeFullDocGo(raw, 512)
-	if !reBeginVCalendarFmtGo.MatchString(headCheck) {
+	headCheck := truncateUTF8Safe(raw, 512)
+	if !reBeginVCalendarFmt.MatchString(headCheck) {
 		return nil
 	}
-	bounded := truncateUTF8SafeFullDocGo(raw, maxHTMLScanCharsFullDocGo)
-	unfolded := reUnfoldLinesFmtGo.ReplaceAllString(bounded, "")
+	bounded := truncateUTF8Safe(raw, maxHTMLScanChars)
+	unfolded := reUnfoldLinesFmt.ReplaceAllString(bounded, "")
 	lowerUnfolded := LowerASCII(unfolded)
 
 	formatIcsDate := func(v string) string {
 		clean := strings.TrimSpace(v)
-		m := reIcsDateFmtGo.FindStringSubmatch(clean)
+		m := reIcsDateFmt.FindStringSubmatch(clean)
 		if len(m) < 4 {
 			return clean
 		}
@@ -1218,8 +1218,8 @@ func FormatICalendarToMarkdown(raw string) *FormattedPayloadDoc {
 		return datePart + " " + m[4] + ":" + m[5] + utc
 	}
 	unescapeIcsVal := func(v string) string {
-		s := reIcsNewlineFmtGo.ReplaceAllString(v, " ")
-		s = reIcsEscapeFmtGo.ReplaceAllString(s, "$1")
+		s := reIcsNewlineFmt.ReplaceAllString(v, " ")
+		s = reIcsEscapeFmt.ReplaceAllString(s, "$1")
 		return strings.Join(strings.Fields(s), " ")
 	}
 
@@ -1326,7 +1326,7 @@ func FormatICalendarToMarkdown(raw string) *FormattedPayloadDoc {
 			bullets = append(bullets, "- **URL**: "+escapeDeclMarkdownBrackets(evURL))
 		}
 		if desc != "" {
-			bullets = append(bullets, "- **Details**: "+escapeDeclMarkdownBrackets(truncateUTF8SafeFullDocGo(desc, 600)))
+			bullets = append(bullets, "- **Details**: "+escapeDeclMarkdownBrackets(truncateUTF8Safe(desc, 600)))
 		}
 		evLines := append([]string{"## " + escapeDeclMarkdownBrackets(evTitle)}, bullets...)
 		eventSections = append(eventSections, strings.Join(evLines, "\n"))
@@ -1364,29 +1364,29 @@ func FormatICalendarToMarkdown(raw string) *FormattedPayloadDoc {
 // FormatGitPatchToMarkdown formats `git format-patch` and unified `.patch`/`.diff` payloads into clean Markdown
 // with commit metadata bullets and a 4-tilde `diff` code fence.
 func FormatGitPatchToMarkdown(raw, urlStr string) *FormattedPayloadDoc {
-	isPatchURL := urlStr != "" && rePatchURLFmtGo.MatchString(urlStr)
+	isPatchURL := urlStr != "" && rePatchURLFmt.MatchString(urlStr)
 	normalized := strings.ReplaceAll(raw, "\r\n", "\n")
-	head := truncateUTF8SafeFullDocGo(normalized, 2048)
-	isFormatPatch := reFormatPatchFromFmtGo.MatchString(head) && reFormatPatchSubjFmtGo.MatchString(head) && reDiffGitLineFmtGo.MatchString(normalized)
-	isUnifiedDiff := reDiffGitAPrefixFmtGo.MatchString(head) ||
-		(reUnifiedMinusFmtGo.MatchString(head) && reUnifiedPlusFmtGo.MatchString(head) && reUnifiedHunkFmtGo.MatchString(head))
+	head := truncateUTF8Safe(normalized, 2048)
+	isFormatPatch := reFormatPatchFromFmt.MatchString(head) && reFormatPatchSubjFmt.MatchString(head) && reDiffGitLineFmt.MatchString(normalized)
+	isUnifiedDiff := reDiffGitAPrefixFmt.MatchString(head) ||
+		(reUnifiedMinusFmt.MatchString(head) && reUnifiedPlusFmt.MatchString(head) && reUnifiedHunkFmt.MatchString(head))
 	if !isPatchURL && !isFormatPatch && !isUnifiedDiff {
 		return nil
 	}
 	trimmed := strings.TrimSpace(normalized)
-	if trimmed == "" || reHTMLDocPrefixFmtGo.MatchString(trimmed) {
+	if trimmed == "" || reHTMLDocPrefixFmt.MatchString(trimmed) {
 		return nil
 	}
 
 	commitSha := ""
-	if m := reFormatPatchFromFmtGo.FindStringSubmatch(head); len(m) >= 2 {
+	if m := reFormatPatchFromFmt.FindStringSubmatch(head); len(m) >= 2 {
 		commitSha = m[1]
 	}
 	var author, date, subject, commitBody string
 	diffBody := trimmed
 
 	if isFormatPatch {
-		if loc := reDiffGitLineFmtGo.FindStringIndex(normalized); len(loc) == 2 && loc[0] > 0 {
+		if loc := reDiffGitLineFmt.FindStringIndex(normalized); len(loc) == 2 && loc[0] > 0 {
 			diffIdx := loc[0]
 			preamble := normalized[:diffIdx]
 			blankIdx := strings.Index(preamble, "\n\n")
@@ -1394,7 +1394,7 @@ func FormatGitPatchToMarkdown(raw, urlStr string) *FormattedPayloadDoc {
 			if blankIdx > 0 {
 				rawHeaders = preamble[:blankIdx]
 			}
-			rawHeaders = reUnfoldLinesFmtGo.ReplaceAllString(rawHeaders, " ")
+			rawHeaders = reUnfoldLinesFmt.ReplaceAllString(rawHeaders, " ")
 			for _, hLine := range strings.Split(rawHeaders, "\n") {
 				lowH := asciiLowerExtractString(hLine[:minInt(len(hLine), 9)])
 				if strings.HasPrefix(lowH, "from:") {
@@ -1403,11 +1403,11 @@ func FormatGitPatchToMarkdown(raw, urlStr string) *FormattedPayloadDoc {
 					date = strings.TrimSpace(hLine[5:])
 				} else if strings.HasPrefix(lowH, "subject:") {
 					subjRaw := strings.TrimSpace(hLine[8:])
-					subject = strings.TrimSpace(rePatchPrefixBracketFmtGo.ReplaceAllString(subjRaw, ""))
+					subject = strings.TrimSpace(rePatchPrefixBracketFmt.ReplaceAllString(subjRaw, ""))
 				}
 			}
 			if blankIdx > 0 {
-				commitBody = strings.TrimSpace(rePatchStatSeparatorFmtGo.ReplaceAllString(preamble[blankIdx+2:], ""))
+				commitBody = strings.TrimSpace(rePatchStatSeparatorFmt.ReplaceAllString(preamble[blankIdx+2:], ""))
 			}
 			diffBody = strings.TrimRight(normalized[diffIdx:], " \t\r\n")
 		}
@@ -1424,7 +1424,7 @@ func FormatGitPatchToMarkdown(raw, urlStr string) *FormattedPayloadDoc {
 			}
 			if strings.EqualFold(u.Hostname(), "github.com") && len(parts) >= 4 && parts[2] == "commit" {
 				cleanSha := strings.TrimSuffix(strings.TrimSuffix(parts[3], ".patch"), ".diff")
-				if commitSha == "" && reHexShaFmtGo.MatchString(cleanSha) {
+				if commitSha == "" && reHexShaFmt.MatchString(cleanSha) {
 					commitSha = cleanSha
 				}
 				shortSha := cleanSha
@@ -1433,7 +1433,7 @@ func FormatGitPatchToMarkdown(raw, urlStr string) *FormattedPayloadDoc {
 				}
 				fallbackTitle = parts[0] + "/" + parts[1] + "@" + shortSha
 			} else if len(parts) > 0 {
-				fallbackTitle = safeDecodeURIComponentFmtGo(parts[len(parts)-1])
+				fallbackTitle = safeDecodeURIComponentFmt(parts[len(parts)-1])
 			}
 		} else if lowU := strings.ToLower(urlStr); strings.HasPrefix(lowU, "https://") || strings.HasPrefix(lowU, "http://") {
 			rest := urlStr[strings.Index(urlStr, "://")+3:]
@@ -1444,7 +1444,7 @@ func FormatGitPatchToMarkdown(raw, urlStr string) *FormattedPayloadDoc {
 				pathPart := strings.Trim(rest[slashIdx+1:], "/")
 				if pathPart != "" {
 					segs := strings.Split(pathPart, "/")
-					fallbackTitle = safeDecodeURIComponentFmtGo(segs[len(segs)-1])
+					fallbackTitle = safeDecodeURIComponentFmt(segs[len(segs)-1])
 				}
 			}
 		}
@@ -1513,7 +1513,7 @@ func knownCodeLanguage(fileName string) string {
 		return "go"
 	}
 	_, ext := cutLastDot(lower)
-	return rawSourceExtLangMapFmtGo[ext]
+	return rawSourceExtLangMapFmt[ext]
 }
 
 // cutLastDot splits a file name into its stem and its extension, which is "" when there is none.
@@ -1558,14 +1558,14 @@ func FormatSourceCodeURLToMarkdown(raw, urlStr, contentType string) *FormattedPa
 	if len(parts) == 0 {
 		return nil
 	}
-	baseName := safeDecodeURIComponentFmtGo(parts[len(parts)-1])
+	baseName := safeDecodeURIComponentFmt(parts[len(parts)-1])
 	lang := knownCodeLanguage(baseName)
 	if lang == "" {
 		return nil
 	}
 
 	trimmed := strings.TrimRight(strings.ReplaceAll(raw, "\r\n", "\n"), " \t\r\n")
-	if strings.TrimSpace(trimmed) == "" || reHTMLDocPrefixFmtGo.MatchString(trimmed) {
+	if strings.TrimSpace(trimmed) == "" || reHTMLDocPrefixFmt.MatchString(trimmed) {
 		return nil
 	}
 
@@ -1584,24 +1584,24 @@ func FormatSourceCodeURLToMarkdown(raw, urlStr, contentType string) *FormattedPa
 			title = owner + "/" + repo + "/" + filePath
 		}
 	} else if len(parts) >= 2 {
-		title = safeDecodeURIComponentFmtGo(parts[len(parts)-2]) + "/" + baseName
+		title = safeDecodeURIComponentFmt(parts[len(parts)-2]) + "/" + baseName
 	}
 
 	description := ""
 	if lower := strings.ToLower(baseName); lower == "cargo.toml" || lower == "pyproject.toml" {
 		pkgName := ""
-		if m := reTomlNameFmtGo.FindStringSubmatch(trimmed); len(m) >= 2 {
+		if m := reTomlNameFmt.FindStringSubmatch(trimmed); len(m) >= 2 {
 			pkgName = m[1]
 		}
 		pkgVer := ""
-		if m := reTomlVersionFmtGo.FindStringSubmatch(trimmed); len(m) >= 2 {
+		if m := reTomlVersionFmt.FindStringSubmatch(trimmed); len(m) >= 2 {
 			pkgVer = m[1]
 		}
 		pkgDesc := ""
-		if m := reTomlDescFmtGo.FindStringSubmatch(trimmed); len(m) >= 4 {
-			rawPkgDesc := firstNonEmptyFullDocGo(m[1], m[2], m[3])
+		if m := reTomlDescFmt.FindStringSubmatch(trimmed); len(m) >= 4 {
+			rawPkgDesc := firstNonEmptyString(m[1], m[2], m[3])
 			rawPkgDesc = strings.Join(strings.Fields(rawPkgDesc), " ")
-			pkgDesc = truncateUTF8SafeFullDocGo(rawPkgDesc, 220)
+			pkgDesc = truncateUTF8Safe(rawPkgDesc, 220)
 		}
 		var summaryParts []string
 		if pkgName != "" && pkgVer != "" {
@@ -1629,7 +1629,7 @@ func FormatSourceCodeURLToMarkdown(raw, urlStr, contentType string) *FormattedPa
 	}
 }
 
-func unwrapXMLTextFmtGo(raw string) string {
+func unwrapXMLTextFmt(raw string) string {
 	if raw == "" {
 		return ""
 	}
@@ -1660,7 +1660,7 @@ func unwrapXMLTextFmtGo(raw string) string {
 	return strings.TrimSpace(out.String())
 }
 
-func matchFirstXMLTagFmtGo(block string, tagNames []string) string {
+func matchFirstXMLTagFmt(block string, tagNames []string) string {
 	lowerBlock := asciiLowerExtractString(block)
 	for _, tag := range tagNames {
 		tagLower := strings.ToLower(tag)
@@ -1674,7 +1674,7 @@ func matchFirstXMLTagFmtGo(block string, tagNames []string) string {
 			}
 			openIdx := pos + relOpen
 			afterName := openIdx + len(openNeedle)
-			if afterName < len(lowerBlock) && !isTagNameBoundaryByteFullDocGo(lowerBlock[afterName]) {
+			if afterName < len(lowerBlock) && !isTagNameBoundaryByte(lowerBlock[afterName]) {
 				pos = afterName
 				continue
 			}
@@ -1693,13 +1693,13 @@ func matchFirstXMLTagFmtGo(block string, tagNames []string) string {
 			}
 			closeIdx := openGt + 1 + relClose
 			afterClose := closeIdx + len(closeNeedle)
-			if afterClose < len(lowerBlock) && !isTagNameBoundaryByteFullDocGo(lowerBlock[afterClose]) {
+			if afterClose < len(lowerBlock) && !isTagNameBoundaryByte(lowerBlock[afterClose]) {
 				pos = afterClose
 				continue
 			}
 			inner := block[openGt+1 : closeIdx]
 			if strings.TrimSpace(inner) != "" {
-				return unwrapXMLTextFmtGo(inner)
+				return unwrapXMLTextFmt(inner)
 			}
 			pos = afterClose
 		}
@@ -1713,7 +1713,7 @@ func FormatFeedXMLToMarkdown(raw, baseURL string) (doc *FormattedPayloadDoc, lin
 	if raw == "" {
 		return nil, nil
 	}
-	boundedXML := truncateUTF8SafeFullDocGo(raw, 4*1024*1024)
+	boundedXML := truncateUTF8Safe(raw, 4*1024*1024)
 	headLower := asciiLowerExtractString(boundedXML[:minInt(len(boundedXML), 1200)])
 	hasRssRoot := strings.Contains(headLower, "<rss") || strings.Contains(headLower, "<rdf:rdf")
 	hasAtomRoot := strings.Contains(headLower, "<feed")
@@ -1743,8 +1743,8 @@ func FormatFeedXMLToMarkdown(raw, baseURL string) (doc *FormattedPayloadDoc, lin
 		headerLim = len(boundedXML)
 	}
 	channelHeader := boundedXML[:headerLim]
-	feedTitle := cleanInlineHTMLFullDocGo(matchFirstXMLTagFmtGo(channelHeader, []string{"title"}))
-	feedDesc := cleanInlineHTMLFullDocGo(matchFirstXMLTagFmtGo(channelHeader, []string{"description", "subtitle"}))
+	feedTitle := cleanInlineHTML(matchFirstXMLTagFmt(channelHeader, []string{"title"}))
+	feedDesc := cleanInlineHTML(matchFirstXMLTagFmt(channelHeader, []string{"description", "subtitle"}))
 
 	var lines []string
 	if feedTitle != "" {
@@ -1769,7 +1769,7 @@ func FormatFeedXMLToMarkdown(raw, baseURL string) (doc *FormattedPayloadDoc, lin
 		}
 		openIdx := searchPos + relOpen
 		afterName := openIdx + len(openNeedle)
-		if afterName < len(lowerXML) && !isTagNameBoundaryByteFullDocGo(lowerXML[afterName]) {
+		if afterName < len(lowerXML) && !isTagNameBoundaryByte(lowerXML[afterName]) {
 			searchPos = afterName
 			continue
 		}
@@ -1790,7 +1790,7 @@ func FormatFeedXMLToMarkdown(raw, baseURL string) (doc *FormattedPayloadDoc, lin
 		block := boundedXML[openGt+1 : closeIdx]
 		searchPos = closeIdx + len(closeNeedle)
 
-		itemTitle := cleanInlineHTMLFullDocGo(matchFirstXMLTagFmtGo(block, []string{"title"}))
+		itemTitle := cleanInlineHTML(matchFirstXMLTagFmt(block, []string{"title"}))
 		if itemTitle == "" {
 			itemTitle = "Entry " + strconv.Itoa(count+1)
 		}
@@ -1798,11 +1798,11 @@ func FormatFeedXMLToMarkdown(raw, baseURL string) (doc *FormattedPayloadDoc, lin
 		if isAtom {
 			altHref := ""
 			anyHref := ""
-			scanHTMLTagsLinearFullDocGo(block, func(tag scannedTagFullDocGo) bool {
+			scanHTMLTagsLinear(block, func(tag scannedTag) bool {
 				if tag.isClosing || tag.tagNameLower != "link" {
 					return true
 				}
-				attrs := parseTagAttrsFullDocGo(tag.attrs)
+				attrs := parseTagAttrs(tag.attrs)
 				hrefVal := strings.TrimSpace(attrs["href"])
 				if hrefVal == "" {
 					return true
@@ -1823,16 +1823,16 @@ func FormatFeedXMLToMarkdown(raw, baseURL string) (doc *FormattedPayloadDoc, lin
 				rawLink = strings.TrimSpace(DecodeHTMLEntities(anyHref))
 			}
 		} else {
-			rawLink = matchFirstXMLTagFmtGo(block, []string{"link"})
+			rawLink = matchFirstXMLTagFmt(block, []string{"link"})
 			if rawLink == "" {
-				guid := matchFirstXMLTagFmtGo(block, []string{"guid"})
+				guid := matchFirstXMLTagFmt(block, []string{"guid"})
 				lowG := asciiLowerExtractString(guid[:minInt(len(guid), 8)])
 				if strings.HasPrefix(lowG, "https://") || strings.HasPrefix(lowG, "http://") {
 					rawLink = guid
 				}
 			}
 		}
-		resolvedLink := resolveHTTPSHrefFullDocGo(rawLink, baseURL, false)
+		resolvedLink := resolveHTTPSHref(rawLink, baseURL, false)
 		if resolvedLink != "" && (!isSafePublicHTTPSFeedURL(resolvedLink) || strings.ContainsAny(resolvedLink, " \t\r\n<>()")) {
 			resolvedLink = ""
 		}
@@ -1841,11 +1841,11 @@ func FormatFeedXMLToMarkdown(raw, baseURL string) (doc *FormattedPayloadDoc, lin
 			links = append(links, resolvedLink)
 		}
 
-		pubDate := cleanInlineHTMLFullDocGo(matchFirstXMLTagFmtGo(block, []string{"pubDate", "published", "updated", "dc:date"}))
-		rawContent := matchFirstXMLTagFmtGo(block, []string{"content:encoded", "content", "description", "summary"})
+		pubDate := cleanInlineHTML(matchFirstXMLTagFmt(block, []string{"pubDate", "published", "updated", "dc:date"}))
+		rawContent := matchFirstXMLTagFmt(block, []string{"content:encoded", "content", "description", "summary"})
 		bodyMD := ""
 		if rawContent != "" {
-			if reFeedHTMLBlockFmtGo.MatchString(rawContent) {
+			if reFeedHTMLBlockFmt.MatchString(rawContent) {
 				itemBase := resolvedLink
 				if itemBase == "" {
 					itemBase = baseURL
@@ -1856,14 +1856,14 @@ func FormatFeedXMLToMarkdown(raw, baseURL string) (doc *FormattedPayloadDoc, lin
 					IncludeImages:   false,
 				}).Markdown
 			} else {
-				bodyMD = escapeDeclMarkdownBlock(cleanInlineHTMLFullDocGo(rawContent))
+				bodyMD = escapeDeclMarkdownBlock(cleanInlineHTML(rawContent))
 			}
 			if len(bodyMD) > 1800 {
 				cut := strings.LastIndexByte(bodyMD[:1800], ' ')
 				if cut <= 900 {
 					cut = 1800
 				}
-				bodyMD = strings.TrimRightFunc(truncateUTF8SafeFullDocGo(bodyMD, cut), unicode.IsSpace) + "..."
+				bodyMD = strings.TrimRightFunc(truncateUTF8Safe(bodyMD, cut), unicode.IsSpace) + "..."
 			}
 		}
 
@@ -1950,7 +1950,7 @@ func FormatDelimitedTableToMarkdown(raw, sep, titleHint string) *FormattedPayloa
 		}
 		if hasContent {
 			totalNonEmptyRows++
-			if len(rows) <= maxMarkdownCSVRowsFmtGo {
+			if len(rows) <= maxMarkdownCSVRowsFmt {
 				rows = append(rows, curRow)
 			}
 		}
@@ -1973,7 +1973,7 @@ func FormatDelimitedTableToMarkdown(raw, sep, titleHint string) *FormattedPayloa
 		} else if ch == '"' && curField.Len() == 0 {
 			inQuotes = true
 		} else if ch == delimiter {
-			if len(rows) <= maxMarkdownCSVRowsFmtGo {
+			if len(rows) <= maxMarkdownCSVRowsFmt {
 				curRow = append(curRow, curField.String())
 			}
 			curField.Reset()
@@ -1984,7 +1984,7 @@ func FormatDelimitedTableToMarkdown(raw, sep, titleHint string) *FormattedPayloa
 			commitRow()
 		} else if ch == '\n' {
 			commitRow()
-		} else if len(rows) <= maxMarkdownCSVRowsFmtGo || curField.Len() == 0 {
+		} else if len(rows) <= maxMarkdownCSVRowsFmt || curField.Len() == 0 {
 			curField.WriteByte(ch)
 		}
 	}
@@ -2019,7 +2019,7 @@ func FormatDelimitedTableToMarkdown(raw, sep, titleHint string) *FormattedPayloa
 		if u, err := url.Parse(trimmedHint); err == nil {
 			segs := strings.Split(strings.Trim(u.Path, "/"), "/")
 			if len(segs) > 0 && segs[len(segs)-1] != "" {
-				title = safeDecodeURIComponentFmtGo(segs[len(segs)-1])
+				title = safeDecodeURIComponentFmt(segs[len(segs)-1])
 			}
 		}
 	} else if trimmedHint != "" {
@@ -2089,8 +2089,8 @@ func FormatDelimitedTableToMarkdown(raw, sep, titleHint string) *FormattedPayloa
 		sepCells[i] = "---"
 	}
 	renderedDataRows := rows[1:]
-	if len(renderedDataRows) > maxMarkdownCSVRowsFmtGo {
-		renderedDataRows = renderedDataRows[:maxMarkdownCSVRowsFmtGo]
+	if len(renderedDataRows) > maxMarkdownCSVRowsFmt {
+		renderedDataRows = renderedDataRows[:maxMarkdownCSVRowsFmt]
 	}
 	tableLines := make([]string, 0, len(renderedDataRows)+2)
 	tableLines = append(tableLines, "| "+strings.Join(headerCells, " | ")+" |")
@@ -2120,7 +2120,7 @@ func FormatDelimitedTableToMarkdown(raw, sep, titleHint string) *FormattedPayloa
 	}
 }
 
-func hasPDFMagicHeaderFmtGo(data []byte) bool {
+func hasPDFMagicHeaderFmt(data []byte) bool {
 	return IsPDFBytes(data)
 }
 
@@ -2128,7 +2128,7 @@ func hasPDFMagicHeaderFmtGo(data []byte) bool {
 // to reject binary archives, images, audio/video, fonts, and executables from Markdown text extraction.
 func DetectUnsupportedBinaryPayload(data []byte, contentType, urlStr string) (unsupported bool, mimeLabel, reason string) {
 	ct := strings.ToLower(strings.TrimSpace(strings.Split(contentType, ";")[0]))
-	if ct == "application/pdf" || hasPDFMagicHeaderFmtGo(data) {
+	if ct == "application/pdf" || hasPDFMagicHeaderFmt(data) {
 		return false, "", ""
 	}
 	if ct != "" {
@@ -2136,7 +2136,7 @@ func DetectUnsupportedBinaryPayload(data []byte, contentType, urlStr string) (un
 			strings.HasPrefix(ct, "audio/") ||
 			strings.HasPrefix(ct, "video/") ||
 			strings.HasPrefix(ct, "font/")
-		if isMedia || reBinaryAppMimeFmtGo.MatchString(ct) {
+		if isMedia || reBinaryAppMimeFmt.MatchString(ct) {
 			return true, ct, fmt.Sprintf("Unsupported binary content-type %q for Markdown extraction", ct)
 		}
 	}
@@ -2222,7 +2222,7 @@ func DetectUnsupportedBinaryPayload(data []byte, contentType, urlStr string) (un
 	if urlStr != "" && len(bytes.TrimSpace(sample)) == 0 {
 		if u, err := url.Parse(urlStr); err == nil {
 			p := strings.ToLower(u.Path)
-			if !strings.HasSuffix(p, ".xml.gz") && reBinaryURLExtFmtGo.MatchString(p) {
+			if !strings.HasSuffix(p, ".xml.gz") && reBinaryURLExtFmt.MatchString(p) {
 				label := ct
 				if label == "" {
 					label = "application/octet-stream"
@@ -2235,7 +2235,7 @@ func DetectUnsupportedBinaryPayload(data []byte, contentType, urlStr string) (un
 	return false, "", ""
 }
 
-func joinIpynbLinesFmtGo(val any) string {
+func joinIpynbLinesFmt(val any) string {
 	switch v := val.(type) {
 	case string:
 		return v
@@ -2252,7 +2252,7 @@ func joinIpynbLinesFmtGo(val any) string {
 	}
 }
 
-func deriveFallbackTitleFromURLFmtGo(urlStr string) string {
+func deriveFallbackTitleFromURLFmt(urlStr string) string {
 	s := strings.TrimSpace(urlStr)
 	if s == "" {
 		return ""
@@ -2261,7 +2261,7 @@ func deriveFallbackTitleFromURLFmtGo(urlStr string) string {
 		if u, err := url.Parse(s); err == nil {
 			segs := strings.Split(strings.Trim(u.Path, "/"), "/")
 			if len(segs) > 0 && segs[len(segs)-1] != "" {
-				return safeDecodeURIComponentFmtGo(segs[len(segs)-1])
+				return safeDecodeURIComponentFmt(segs[len(segs)-1])
 			}
 		}
 		return ""
@@ -2269,7 +2269,7 @@ func deriveFallbackTitleFromURLFmtGo(urlStr string) string {
 	return s
 }
 
-func formatParsedJupyterNotebookFmtGo(parsed any, fallbackTitle string) *FormattedPayloadDoc {
+func formatParsedJupyterNotebookFmt(parsed any, fallbackTitle string) *FormattedPayloadDoc {
 	nb, ok := parsed.(map[string]any)
 	if !ok {
 		return nil
@@ -2284,7 +2284,7 @@ func formatParsedJupyterNotebookFmtGo(parsed any, fallbackTitle string) *Formatt
 			cellsRaw, _ = ws0["cells"].([]any)
 		}
 	}
-	if cellsRaw == nil || (!isNumericTypeFmtGo(nb["nbformat"]) && !hasDirectCells) {
+	if cellsRaw == nil || (!isNumericTypeFmt(nb["nbformat"]) && !hasDirectCells) {
 		return nil
 	}
 
@@ -2298,7 +2298,7 @@ func formatParsedJupyterNotebookFmtGo(parsed any, fallbackTitle string) *Formatt
 	if rawLang == "" {
 		rawLang = "python"
 	}
-	fenceLang := normalizeFenceLangFullDocGo(rawLang)
+	fenceLang := normalizeFenceLang(rawLang)
 	if fenceLang == "" {
 		fenceLang = "python"
 	}
@@ -2316,7 +2316,7 @@ func formatParsedJupyterNotebookFmtGo(parsed any, fallbackTitle string) *Formatt
 			continue
 		}
 		cellType, _ := cell["cell_type"].(string)
-		src := strings.TrimRight(strings.ReplaceAll(joinIpynbLinesFmtGo(cell["source"]), "\r\n", "\n"), " \t\r\n")
+		src := strings.TrimRight(strings.ReplaceAll(joinIpynbLinesFmt(cell["source"]), "\r\n", "\n"), " \t\r\n")
 		if strings.TrimSpace(src) == "" {
 			continue
 		}
@@ -2336,7 +2336,7 @@ func formatParsedJupyterNotebookFmtGo(parsed any, fallbackTitle string) *Formatt
 				if title == "" && strings.HasPrefix(tl, "# ") {
 					title = SanitizeScrapedMetadataField(tl[2:], 512)
 				} else if description == "" && !strings.HasPrefix(tl, "#") && !strings.HasPrefix(tl, "```") && len(tl) >= 20 {
-					description = SanitizeScrapedMetadataField(stripMarkdownLinksToLabelsLinearFmtGo(tl), 280)
+					description = SanitizeScrapedMetadataField(stripMarkdownLinksToLabelsLinearFmt(tl), 280)
 				}
 			}
 		case "code":
@@ -2354,19 +2354,19 @@ func formatParsedJupyterNotebookFmtGo(parsed any, fallbackTitle string) *Formatt
 				outType, _ := outMap["output_type"].(string)
 				switch outType {
 				case "stream":
-					if txt := strings.TrimSpace(joinIpynbLinesFmtGo(outMap["text"])); txt != "" {
-						outSnippets = append(outSnippets, MakeSafeCodeFence(truncateUTF8SafeFullDocGo(txt, 1600), "text", false))
+					if txt := strings.TrimSpace(joinIpynbLinesFmt(outMap["text"])); txt != "" {
+						outSnippets = append(outSnippets, MakeSafeCodeFence(truncateUTF8Safe(txt, 1600), "text", false))
 					}
 				case "execute_result", "display_data":
 					dataMap, _ := outMap["data"].(map[string]any)
-					mdOut := strings.TrimSpace(joinIpynbLinesFmtGo(dataMap["text/markdown"]))
-					plainOut := strings.TrimSpace(joinIpynbLinesFmtGo(dataMap["text/plain"]))
+					mdOut := strings.TrimSpace(joinIpynbLinesFmt(dataMap["text/markdown"]))
+					plainOut := strings.TrimSpace(joinIpynbLinesFmt(dataMap["text/plain"]))
 					if mdOut != "" {
-						if cleanMdOut := SanitizeMarkdownWithOptions(truncateUTF8SafeFullDocGo(mdOut, 1600), "", false); cleanMdOut != "" {
+						if cleanMdOut := SanitizeMarkdownWithOptions(truncateUTF8Safe(mdOut, 1600), "", false); cleanMdOut != "" {
 							outSnippets = append(outSnippets, cleanMdOut)
 						}
-					} else if plainOut != "" && !reFigureSizePlainFmtGo.MatchString(plainOut) {
-						outSnippets = append(outSnippets, MakeSafeCodeFence(truncateUTF8SafeFullDocGo(plainOut, 1600), "text", false))
+					} else if plainOut != "" && !reFigureSizePlainFmt.MatchString(plainOut) {
+						outSnippets = append(outSnippets, MakeSafeCodeFence(truncateUTF8Safe(plainOut, 1600), "text", false))
 					}
 				case "error":
 					ename, _ := outMap["ename"].(string)
@@ -2419,10 +2419,10 @@ func FormatJupyterNotebookToMarkdown(raw, urlStr string) *FormattedPayloadDoc {
 	if !ok {
 		return nil
 	}
-	return formatParsedJupyterNotebookFmtGo(parsed, deriveFallbackTitleFromURLFmtGo(urlStr))
+	return formatParsedJupyterNotebookFmt(parsed, deriveFallbackTitleFromURLFmt(urlStr))
 }
 
-func orderedKeysWithFallbackFmtGo(jsonBytes []byte, pathSegs []string, m map[string]any) []string {
+func orderedKeysWithFallbackFmt(jsonBytes []byte, pathSegs []string, m map[string]any) []string {
 	if len(jsonBytes) > 0 {
 		if ordered := extractOrderedObjectKeys(jsonBytes, pathSegs); len(ordered) == len(m) {
 			return ordered
@@ -2460,7 +2460,7 @@ func FormatOpenAPISpecToMarkdown(raw, urlStr string) *FormattedPayloadDoc {
 	return formatOpenAPISpec(parsed, jsonBytes)
 }
 
-func marshalPrettyJSONNoEscapeFmtGo(val any) string {
+func marshalPrettyJSONNoEscapeFmt(val any) string {
 	var buf bytes.Buffer
 	enc := json.NewEncoder(&buf)
 	enc.SetEscapeHTML(false)
@@ -2489,12 +2489,12 @@ func TryParseJSONPayloadForScrape(raw, urlStr string) *FormattedPayloadDoc {
 		if !json.Valid(jsonBytes) {
 			return nil
 		}
-		head := truncateUTF8SafeFullDocGo(trimmed, 8192)
+		head := truncateUTF8Safe(trimmed, 8192)
 		var title, description string
 		if strings.HasPrefix(trimmed, "{") {
-			nameStr := matchJSONStringFieldInSliceFmtGo(head, "name")
-			verStr := matchJSONStringFieldInSliceFmtGo(head, "version")
-			titleStr := matchJSONStringFieldInSliceFmtGo(head, "title")
+			nameStr := matchJSONStringFieldInSliceFmt(head, "name")
+			verStr := matchJSONStringFieldInSliceFmt(head, "version")
+			titleStr := matchJSONStringFieldInSliceFmt(head, "title")
 			switch {
 			case nameStr != "" && verStr != "":
 				title = nameStr + "@" + verStr
@@ -2503,17 +2503,17 @@ func TryParseJSONPayloadForScrape(raw, urlStr string) *FormattedPayloadDoc {
 			case nameStr != "":
 				title = nameStr
 			}
-			descCand := firstNonEmptyFullDocGo(
-				matchJSONStringFieldInSliceFmtGo(head, "description"),
-				matchJSONStringFieldInSliceFmtGo(head, "summary"),
+			descCand := firstNonEmptyString(
+				matchJSONStringFieldInSliceFmt(head, "description"),
+				matchJSONStringFieldInSliceFmt(head, "summary"),
 			)
 			if descCand != "" {
-				description = truncateUTF8SafeFullDocGo(descCand, 500)
+				description = truncateUTF8Safe(descCand, 500)
 			}
 		}
 		cleanTitle := SanitizeScrapedMetadataField(title, 512)
 		cleanDesc := SanitizeScrapedMetadataField(description, 2000)
-		preview := strings.TrimRight(truncateUTF8SafeFullDocGo(trimmed, maxJSONScrapeFenceBytes), " \t\r\n") +
+		preview := strings.TrimRight(truncateUTF8Safe(trimmed, maxJSONScrapeFenceBytes), " \t\r\n") +
 			"\n// ... [JSON payload truncated at 512 KiB]"
 		fence := MakeSafeCodeFence(preview, "json", false)
 		md := fence
@@ -2530,14 +2530,14 @@ func TryParseJSONPayloadForScrape(raw, urlStr string) *FormattedPayloadDoc {
 	if !ok {
 		return nil
 	}
-	if ipynbDoc := formatParsedJupyterNotebookFmtGo(parsed, deriveFallbackTitleFromURLFmtGo(urlStr)); ipynbDoc != nil {
+	if ipynbDoc := formatParsedJupyterNotebookFmt(parsed, deriveFallbackTitleFromURLFmt(urlStr)); ipynbDoc != nil {
 		return ipynbDoc
 	}
 	if openAPIDoc := formatOpenAPISpec(parsed, jsonBytes); openAPIDoc != nil {
 		return openAPIDoc
 	}
 
-	pretty := marshalPrettyJSONNoEscapeFmtGo(parsed)
+	pretty := marshalPrettyJSONNoEscapeFmt(parsed)
 	var title, description string
 	if obj, isMap := parsed.(map[string]any); isMap {
 		var nested map[string]any
@@ -2555,9 +2555,9 @@ func TryParseJSONPayloadForScrape(raw, urlStr string) *FormattedPayloadDoc {
 			}
 			return ""
 		}
-		nameStr := firstNonEmptyFullDocGo(strField(obj, "name"), strField(nested, "name"))
-		verStr := firstNonEmptyFullDocGo(strField(obj, "version"), strField(nested, "version"))
-		titleStr := firstNonEmptyFullDocGo(strField(obj, "title"), strField(nested, "title"))
+		nameStr := firstNonEmptyString(strField(obj, "name"), strField(nested, "name"))
+		verStr := firstNonEmptyString(strField(obj, "version"), strField(nested, "version"))
+		titleStr := firstNonEmptyString(strField(obj, "title"), strField(nested, "title"))
 		switch {
 		case nameStr != "" && verStr != "":
 			title = nameStr + "@" + verStr
@@ -2566,9 +2566,9 @@ func TryParseJSONPayloadForScrape(raw, urlStr string) *FormattedPayloadDoc {
 		case nameStr != "":
 			title = nameStr
 		}
-		descCand := firstNonEmptyFullDocGo(strField(obj, "description"), strField(nested, "summary"), strField(nested, "description"))
+		descCand := firstNonEmptyString(strField(obj, "description"), strField(nested, "summary"), strField(nested, "description"))
 		if descCand != "" {
-			description = truncateUTF8SafeFullDocGo(descCand, 500)
+			description = truncateUTF8Safe(descCand, 500)
 		}
 	}
 
@@ -2587,7 +2587,7 @@ func TryParseJSONPayloadForScrape(raw, urlStr string) *FormattedPayloadDoc {
 	}
 }
 
-func matchJSONStringFieldInSliceFmtGo(slice, key string) string {
+func matchJSONStringFieldInSliceFmt(slice, key string) string {
 	needle := `"` + key + `":"`
 	idx := strings.Index(slice, needle)
 	if idx < 0 {
@@ -2616,7 +2616,7 @@ func matchJSONStringFieldInSliceFmtGo(slice, key string) string {
 	return strings.TrimSpace(r.Replace(rawEsc))
 }
 
-func formatDurationSecondsFmtGo(totalSec int) string {
+func formatDurationSecondsFmt(totalSec int) string {
 	if totalSec <= 0 {
 		return ""
 	}
@@ -2635,19 +2635,19 @@ func formatDurationSecondsFmtGo(totalSec int) string {
 // sanitizeYouTubeWatchUntrustedFieldGo strips HTML comments/tags (including split/nested tags),
 // pre-escapes any residual `<` (e.g., unclosed tags), and escapes line-leading code fences so
 // untrusted YouTube videoDetails scalars cannot form raw-HTML fenced code blocks while preserving `\n`.
-func sanitizeYouTubeWatchUntrustedFieldGo(raw string) string {
+func sanitizeYouTubeWatchUntrustedField(raw string) string {
 	trimmed := strings.TrimSpace(raw)
 	if trimmed == "" {
 		return ""
 	}
-	s := normalizeMarkdownLineEndings(stripInvisibleSmugglingCharsGo(trimmed))
+	s := normalizeMarkdownLineEndings(stripInvisibleSmugglingChars(trimmed))
 	if strings.Contains(s, "<!--") {
-		s = stripHtmlCommentsLinearGo(s, false)
+		s = stripHtmlCommentsLinear(s, false)
 	}
 	if strings.IndexByte(s, '<') >= 0 && strings.IndexByte(s, '>') >= 0 {
-		s = stripDangerousHTMLSubtreesGo(s)
+		s = stripDangerousHTMLSubtrees(s)
 		for pass := 0; pass < 4 && strings.IndexByte(s, '<') >= 0 && strings.IndexByte(s, '>') >= 0; pass++ {
-			next := stripHTMLTagsQuoteAwareSchemaGo(s, " ", maxSanitizeMarkdownScanBytes)
+			next := stripHTMLTagsQuoteAwareSchema(s, " ", maxSanitizeMarkdownScanBytes)
 			if next == s {
 				break
 			}
@@ -2657,11 +2657,11 @@ func sanitizeYouTubeWatchUntrustedFieldGo(raw string) string {
 	if strings.IndexByte(s, '<') >= 0 {
 		s = strings.ReplaceAll(s, "<", "&lt;")
 	}
-	s = escapePostStripProseFencesGo(s)
+	s = escapePostStripProseFences(s)
 	return SanitizeScrapedMarkdown(s)
 }
 
-func isValidYouTubeVideoIDFmtGo(id string) bool {
+func isValidYouTubeVideoIDFmt(id string) bool {
 	if len(id) == 0 || len(id) > 32 {
 		return false
 	}
@@ -2727,15 +2727,15 @@ func ExtractYouTubeWatchMetadataFromHTML(rawHTML, urlStr string) *YouTubeWatchMe
 	if rawTitle == "" {
 		return nil
 	}
-	title := escapeMarkdownBracketsOnlyGo(sanitizeYouTubeWatchUntrustedFieldGo(rawTitle))
+	title := escapeMarkdownBracketsOnly(sanitizeYouTubeWatchUntrustedField(rawTitle))
 	if title == "" {
 		return nil
 	}
 	videoID := strField("videoId")
-	if !isValidYouTubeVideoIDFmtGo(videoID) {
+	if !isValidYouTubeVideoIDFmt(videoID) {
 		videoID = ""
 	}
-	author := escapeMarkdownBracketsOnlyGo(sanitizeYouTubeWatchUntrustedFieldGo(strField("author")))
+	author := escapeMarkdownBracketsOnly(sanitizeYouTubeWatchUntrustedField(strField("author")))
 	lengthSeconds := 0
 	if lsStr := strField("lengthSeconds"); lsStr != "" {
 		lengthSeconds, _ = strconv.Atoi(lsStr)
@@ -2748,7 +2748,7 @@ func ExtractYouTubeWatchMetadataFromHTML(rawHTML, urlStr string) *YouTubeWatchMe
 			viewCountRaw = strconv.FormatInt(int64(vcFloat), 10)
 		}
 	}
-	shortDesc := sanitizeYouTubeWatchUntrustedFieldGo(strField("shortDescription"))
+	shortDesc := sanitizeYouTubeWatchUntrustedField(strField("shortDescription"))
 
 	collapseRenderedSingleLine := func(s string) string {
 		if s == "" {
@@ -2770,7 +2770,7 @@ func ExtractYouTubeWatchMetadataFromHTML(rawHTML, urlStr string) *YouTubeWatchMe
 	if author != "" {
 		metaBullets = append(metaBullets, "- **Channel**: "+collapseRenderedSingleLine(author))
 	}
-	dur := formatDurationSecondsFmtGo(lengthSeconds)
+	dur := formatDurationSecondsFmt(lengthSeconds)
 	if dur != "" {
 		metaBullets = append(metaBullets, "- **Duration**: "+dur)
 	}
@@ -2813,15 +2813,15 @@ func ExtractYouTubeTranscriptFromHTML(rawHTML string) string {
 	if rawHTML == "" {
 		return ""
 	}
-	bounded := truncateUTF8SafeFullDocGo(rawHTML, maxHTMLScanCharsFullDocGo)
+	bounded := truncateUTF8Safe(rawHTML, maxHTMLScanChars)
 	lower := asciiLowerExtractString(bounded)
 	var segments []string
 
 	if strings.Contains(lower, "transcript-segment-view-model") {
-		replacePairedHTMLElementsLinearFullDocGo(bounded, []string{"transcript-segment-view-model"}, func(_, _, _, segInner string) string {
+		replacePairedHTMLElementsLinear(bounded, []string{"transcript-segment-view-model"}, func(_, _, _, segInner string) string {
 			roleText := ""
-			replacePairedHTMLElementsLinearFullDocGo(segInner, []string{"span"}, func(_, _, sAttrs, sInner string) string {
-				if roleText == "" && strings.EqualFold(strings.TrimSpace(parseTagAttrsFullDocGo(sAttrs)["role"]), "text") {
+			replacePairedHTMLElementsLinear(segInner, []string{"span"}, func(_, _, sAttrs, sInner string) string {
+				if roleText == "" && strings.EqualFold(strings.TrimSpace(parseTagAttrs(sAttrs)["role"]), "text") {
 					roleText = sInner
 				}
 				return ""
@@ -2830,27 +2830,27 @@ func ExtractYouTubeTranscriptFromHTML(rawHTML string) string {
 			if target == "" {
 				target = segInner
 			}
-			if cleaned := cleanInlineHTMLFullDocGo(target); cleaned != "" {
+			if cleaned := cleanInlineHTML(target); cleaned != "" {
 				segments = append(segments, cleaned)
 			}
 			return ""
-		}, maxHTMLScanCharsFullDocGo, 4096)
+		}, maxHTMLScanChars, 4096)
 	}
 
 	if len(segments) == 0 && strings.Contains(lower, "segment-text") {
-		replacePairedHTMLElementsLinearFullDocGo(bounded, []string{"yt-formatted-string"}, func(_, _, attrStr, segInner string) string {
-			if hasClassTokenFullDocGo(attrStr, "segment-text") {
-				if cleaned := cleanInlineHTMLFullDocGo(segInner); cleaned != "" {
+		replacePairedHTMLElementsLinear(bounded, []string{"yt-formatted-string"}, func(_, _, attrStr, segInner string) string {
+			if hasClassToken(attrStr, "segment-text") {
+				if cleaned := cleanInlineHTML(segInner); cleaned != "" {
 					segments = append(segments, cleaned)
 				}
 			}
 			return ""
-		}, maxHTMLScanCharsFullDocGo, 4096)
+		}, maxHTMLScanChars, 4096)
 	}
 
 	if len(segments) == 0 {
 		return ""
 	}
-	joined := reTranscriptCuesFmtGo.ReplaceAllString(strings.Join(segments, " "), " ")
+	joined := reTranscriptCuesFmt.ReplaceAllString(strings.Join(segments, " "), " ")
 	return strings.Join(strings.Fields(joined), " ")
 }

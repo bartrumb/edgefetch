@@ -222,7 +222,7 @@ func TestExtractStructuredProductSpecTablesAndJsonDiagnostics(t *testing.T) {
 	if _, hasGTIN := bookProd["gtin"]; hasGTIN || bookProd["availability"] != "InStock" {
 		t.Fatalf("unexpected book gtin/availability (hex UPC must not become gtin): %#v", bookProd)
 	}
-	if fmt.Sprint(specValueGo(bookProd["specs"], "upc")) != "a897fe39b1053632" {
+	if fmt.Sprint(specValue(bookProd["specs"], "upc")) != "a897fe39b1053632" {
 		t.Fatalf("raw UPC must stay in specs.upc, got specs %#v", bookProd["specs"])
 	}
 	bookImgs, _ := bookProd["images"].([]string)
@@ -352,7 +352,7 @@ func TestNormalizeAvailabilityNotInStockOrdering(t *testing.T) {
 		{"Available", "InStock"},
 	}
 	for _, tc := range cases {
-		if got := normalizeAvailabilitySliceGo(tc.raw); got != tc.want {
+		if got := normalizeAvailabilitySlice(tc.raw); got != tc.want {
 			t.Fatalf("normalizeAvailabilitySliceGo(%q) = %q, want %q", tc.raw, got, tc.want)
 		}
 	}
@@ -471,7 +471,7 @@ func TestNormalizeAvailabilityNotInStockOrdering(t *testing.T) {
 		{"in stock", "InStock", true},
 	}
 	for _, tc := range fmtAvailCases {
-		if got := normalizeRecordAvailabilityFmtGo(tc.raw); got != tc.wantAvail {
+		if got := normalizeRecordAvailabilityFmt(tc.raw); got != tc.wantAvail {
 			t.Fatalf("normalizeRecordAvailabilityFmtGo(%q) = %q, want %q", tc.raw, got, tc.wantAvail)
 		}
 		doc := ExtractedDocumentFull{
@@ -537,7 +537,7 @@ func TestStructuredProductJSONLDUrlObjectAndCurrencySpec(t *testing.T) {
 	}
 }
 
-func specValueGo(specs any, key string) any {
+func specValue(specs any, key string) any {
 	switch m := specs.(type) {
 	case map[string]string:
 		return m[key]
@@ -561,11 +561,11 @@ func TestPlausibleGTINGo(t *testing.T) {
 		"SKU-123456789012":  "",
 	}
 	for in, want := range cases {
-		if got := plausibleGTINGo(in); got != want {
+		if got := plausibleGTIN(in); got != want {
 			t.Errorf("plausibleGTINGo(%q) = %q, want %q", in, got, want)
 		}
 	}
-	if got := firstPlausibleGTINGo("", "a897fe39b1053632", "4006381333931"); got != "4006381333931" {
+	if got := firstPlausibleGTIN("", "a897fe39b1053632", "4006381333931"); got != "4006381333931" {
 		t.Errorf("firstPlausibleGTINGo skipped to the wrong candidate: %q", got)
 	}
 }

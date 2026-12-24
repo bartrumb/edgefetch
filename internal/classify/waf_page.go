@@ -30,12 +30,12 @@ func ClassifyWAFAndChallengeFull(in WAFChallengeInput) *WAFMatch {
 		return nil
 	}
 
-	sample := capStringBytesUTF8CSGo(rawBody, 98_304)
-	noComments := stripHTMLCommentsLinearCSGo(sample)
-	visibleClean := stripWafDropBlocksLinearCSGo(noComments, true, false)
-	visibleWords := countWordsFromHTMLCSGo(visibleClean)
+	sample := capStringBytesUTF8(rawBody, 98_304)
+	noComments := stripHTMLCommentsLinear(sample)
+	visibleClean := stripWafDropBlocksLinear(noComments, true, false)
+	visibleWords := countWordsFromHTML(visibleClean)
 	if in.RawHTML == "" && in.VisibleText != "" {
-		visibleWords = max(visibleWords, countWordsFromTextCSGo(in.VisibleText))
+		visibleWords = max(visibleWords, countWordsFromText(in.VisibleText))
 	}
 	if is2xx && hasArticleStructure(sample, noComments, visibleClean, visibleWords) {
 		return nil
@@ -60,16 +60,16 @@ func ClassifyWAFAndChallengeFull(in WAFChallengeInput) *WAFMatch {
 		return browserCheck
 	}
 	if in.Status == 406 {
-		hasAzureHdr := readHeaderCaseInsensitiveCSGo(in.Headers, "x-azure-ref") != "" ||
-			readHeaderCaseInsensitiveCSGo(in.Headers, "x-fd-healthprobe") != ""
-		return detectAzure406WafBlockCSGo(rawBody, visibleClean, hasAzureHdr)
+		hasAzureHdr := readHeaderCaseInsensitive(in.Headers, "x-azure-ref") != "" ||
+			readHeaderCaseInsensitive(in.Headers, "x-fd-healthprobe") != ""
+		return detectAzure406WafBlock(rawBody, visibleClean, hasAzureHdr)
 	}
 	return nil
 }
 
 // matchWAFHeaders reads the response headers with which a vendor itself declares a block or a challenge.
 func matchWAFHeaders(status int, headers map[string]string) *WAFMatch {
-	if cfMit := strings.ToLower(readHeaderCaseInsensitiveCSGo(headers, "cf-mitigated")); cfMit != "" {
+	if cfMit := strings.ToLower(readHeaderCaseInsensitive(headers, "cf-mitigated")); cfMit != "" {
 		category := "challenge"
 		if cfMit == "block" {
 			category = "waf_block"
@@ -79,7 +79,7 @@ func matchWAFHeaders(status int, headers map[string]string) *WAFMatch {
 		return wafMatch("cloudflare", category, 1.0, "header:cf-mitigated="+cfMit, "Cloudflare "+category+" (cf-mitigated)")
 	}
 
-	if amzWaf := strings.ToLower(readHeaderCaseInsensitiveCSGo(headers, "x-amzn-waf-action")); amzWaf == "challenge" || amzWaf == "captcha" || amzWaf == "block" {
+	if amzWaf := strings.ToLower(readHeaderCaseInsensitive(headers, "x-amzn-waf-action")); amzWaf == "challenge" || amzWaf == "captcha" || amzWaf == "block" {
 		category := "challenge"
 		if amzWaf == "block" {
 			category = "waf_block"
@@ -87,7 +87,7 @@ func matchWAFHeaders(status int, headers map[string]string) *WAFMatch {
 		return wafMatch("aws-waf", category, 1.0, "header:x-amzn-waf-action="+amzWaf, "AWS WAF "+amzWaf+" (x-amzn-waf-action)")
 	}
 
-	if vercelMit := strings.ToLower(readHeaderCaseInsensitiveCSGo(headers, "x-vercel-mitigated")); vercelMit != "" {
+	if vercelMit := strings.ToLower(readHeaderCaseInsensitive(headers, "x-vercel-mitigated")); vercelMit != "" {
 		category := "challenge"
 		if vercelMit == "deny" || vercelMit == "block" {
 			category = "waf_block"
@@ -97,17 +97,17 @@ func matchWAFHeaders(status int, headers map[string]string) *WAFMatch {
 		return wafMatch("vercel", category, 1.0, "header:x-vercel-mitigated="+vercelMit, "Vercel Firewall mitigation ("+vercelMit+")")
 	}
 
-	ddHdr := strings.ToLower(readHeaderCaseInsensitiveCSGo(headers, "x-datadome"))
-	ddB := readHeaderCaseInsensitiveCSGo(headers, "x-dd-b")
+	ddHdr := strings.ToLower(readHeaderCaseInsensitive(headers, "x-datadome"))
+	ddB := readHeaderCaseInsensitive(headers, "x-dd-b")
 	if (status == 403 || status == 401 || status == 429) && (ddHdr == "protected" || ddB != "") {
 		return wafMatch("datadome", "challenge", 1.0, "header:x-datadome", "DataDome anti-bot interstitial")
 	}
 
-	if kasadaHdr := readHeaderCaseInsensitiveCSGo(headers, "x-kpsdk-ct"); kasadaHdr != "" && (status == 429 || status == 403) {
+	if kasadaHdr := readHeaderCaseInsensitive(headers, "x-kpsdk-ct"); kasadaHdr != "" && (status == 429 || status == 403) {
 		return wafMatch("kasada", "challenge", 1.0, "header:x-kpsdk-ct", "Kasada anti-bot challenge")
 	}
 
-	if readHeaderCaseInsensitiveCSGo(headers, "x-px-blocked") == "1" {
+	if readHeaderCaseInsensitive(headers, "x-px-blocked") == "1" {
 		return wafMatch("perimeterx", "challenge", 1.0, "header:x-px-blocked=1", "PerimeterX / HUMAN block interstitial")
 	}
 	return nil
@@ -116,11 +116,11 @@ func matchWAFHeaders(status int, headers map[string]string) *WAFMatch {
 // hasArticleStructure reports rich structured data, a long article, several subheadings or a populated navigation: signs
 // of a real page that may well discuss bot protection.
 func hasArticleStructure(sample, noComments, visibleClean string, visibleWords int) bool {
-	if hasRichSchemaJSONLDCSGo(sample) {
+	if hasRichSchemaJSONLD(sample) {
 		return true
 	}
 	for _, mm := range reWafMainOrArticle.FindAllStringSubmatch(visibleClean, 4) {
-		if len(mm) == 2 && countWordsFromHTMLCSGo(mm[1]) >= 250 {
+		if len(mm) == 2 && countWordsFromHTML(mm[1]) >= 250 {
 			return true
 		}
 	}
@@ -150,13 +150,13 @@ type wafPage struct {
 }
 
 func newWAFPage(in WAFChallengeInput, noComments string, visibleWords int) *wafPage {
-	noDataScripts := stripWafDropBlocksLinearCSGo(noComments, false, true)
-	scrubbed := stripMarkdownFencesAndBlockquotesCSGo(stripWafDropBlocksLinearCSGo(noDataScripts, false, false))
+	noDataScripts := stripWafDropBlocksLinear(noComments, false, true)
+	scrubbed := stripMarkdownFencesAndBlockquotes(stripWafDropBlocksLinear(noDataScripts, false, false))
 	p := &wafPage{
 		status:       in.Status,
 		headers:      in.Headers,
-		server:       strings.ToLower(readHeaderCaseInsensitiveCSGo(in.Headers, "server")),
-		setCookie:    strings.ToLower(readHeaderCaseInsensitiveCSGo(in.Headers, "set-cookie")),
+		server:       strings.ToLower(readHeaderCaseInsensitive(in.Headers, "server")),
+		setCookie:    strings.ToLower(readHeaderCaseInsensitive(in.Headers, "set-cookie")),
 		scrubbed:     scrubbed,
 		lower:        strings.ToLower(scrubbed),
 		visibleWords: visibleWords,
@@ -171,20 +171,20 @@ func newWAFPage(in WAFChallengeInput, noComments string, visibleWords int) *wafP
 	if p.heading == "" && visibleWords < 80 {
 		p.heading = p.firstHeading()
 	}
-	p.genericTitle = p.heading != "" && reGenericChallengeTitleFullCSGo.MatchString(p.heading)
+	p.genericTitle = p.heading != "" && reGenericChallengeTitleFull.MatchString(p.heading)
 	return p
 }
 
 // firstHeading returns the text of the first HTML or Markdown heading.
 func (p *wafPage) firstHeading() string {
 	if strings.Contains(p.lower, "<h1") {
-		if m := reH1BlockCSGo.FindStringSubmatch(p.scrubbed); len(m) == 2 {
+		if m := reH1Block.FindStringSubmatch(p.scrubbed); len(m) == 2 {
 			if text := strings.Join(strings.Fields(plainTextOf(m[1], 1024)), " "); text != "" {
 				return text
 			}
 		}
 	}
-	if m := reMarkdownH1CSGo.FindStringSubmatch(p.scrubbed); len(m) == 2 {
+	if m := reMarkdownH1.FindStringSubmatch(p.scrubbed); len(m) == 2 {
 		return strings.TrimSpace(strings.TrimRight(m[1], " \t#*"))
 	}
 	return ""
@@ -215,7 +215,7 @@ func (p *wafPage) cloudflare() *WAFMatch {
 }
 
 func (p *wafPage) isCloudflareChallenge() bool {
-	if p.title != "" && reCloudflareTitleFullCSGo.MatchString(p.title) {
+	if p.title != "" && reCloudflareTitleFull.MatchString(p.title) {
 		return true
 	}
 	has := func(marker string) bool { return strings.Contains(p.lower, marker) }
@@ -235,7 +235,7 @@ func (p *wafPage) isCloudflareChallenge() bool {
 		"why do i have to complete a captcha",
 		"performance & security by cloudflare",
 		"checking if the site connection is secure")
-	if p.heading != "" && reCloudflareTitleFullCSGo.MatchString(p.heading) && (hasChallengeProse || p.visibleWords < 25) {
+	if p.heading != "" && reCloudflareTitleFull.MatchString(p.heading) && (hasChallengeProse || p.visibleWords < 25) {
 		return true
 	}
 	if p.visibleWords >= 60 {
@@ -267,7 +267,7 @@ func (p *wafPage) perimeterX() *WAFMatch {
 
 func (p *wafPage) akamai() *WAFMatch {
 	if (strings.Contains(p.server, "akamaighost") || strings.Contains(p.server, "akamai") || strings.Contains(p.setCookie, "_abck=") || strings.Contains(p.lower, "edgesuite.net")) &&
-		(reAkamaiRefFullCSGo.MatchString(p.scrubbed) || (p.status == 403 && strings.Contains(p.lower, "edgesuite.net"))) {
+		(reAkamaiRefFull.MatchString(p.scrubbed) || (p.status == 403 && strings.Contains(p.lower, "edgesuite.net"))) {
 		return wafMatch("akamai", "waf_block", 0.95, "dom:akamai-reference-18", "Akamai Bot Manager access denied (Reference #18)")
 	}
 	return nil
@@ -293,7 +293,7 @@ func (p *wafPage) imperva() *WAFMatch {
 // fastly recognises the WAF block page served with HTTP 403 and the JavaScript client challenge.
 func (p *wafPage) fastly() *WAFMatch {
 	if p.status == 403 &&
-		(strings.Contains(p.server, "fastly") || readHeaderCaseInsensitiveCSGo(p.headers, "x-served-by") != "") &&
+		(strings.Contains(p.server, "fastly") || readHeaderCaseInsensitive(p.headers, "x-served-by") != "") &&
 		!strings.Contains(p.lower, "fastly error: unknown domain") &&
 		strings.Contains(p.lower, "request blocked") &&
 		p.visibleWords < 80 {

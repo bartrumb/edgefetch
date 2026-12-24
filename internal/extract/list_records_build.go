@@ -9,7 +9,7 @@ import (
 // Per-record field assembly for ExtractListRecords. Each record subtree is walked once; nested same-shape
 // descendants become children and are excluded from the parent's walk, so total work stays linear.
 
-type listSegGo struct {
+type listSeg struct {
 	text    string
 	gap     bool
 	link    int32
@@ -19,7 +19,7 @@ type listSegGo struct {
 	outer   int32 // nearest non-span block (spans merged into their parent)
 }
 
-type listHintGo struct {
+type listHint struct {
 	kind      string // price|rating|score|date|author|address|phone|title|snippet|count|cell|dt|dd|field:<name>
 	attr      string // aria-label/title/datetime/content fallback
 	col       int    // table column for kind=cell
@@ -29,7 +29,7 @@ type listHintGo struct {
 	classWord string // rating shown only as a class token (e.g. "star-rating Three")
 }
 
-type listLinkGo struct {
+type listLink struct {
 	href      string
 	titleAttr string
 	heading   int32
@@ -40,12 +40,12 @@ type listLinkGo struct {
 	multiBlock bool
 }
 
-type listRecordWalkGo struct {
+type listRecordWalk struct {
 	full         strings.Builder // all visible record text, for cross-element patterns ("<b>12</b> comments")
-	segs         []listSegGo
-	links        []*listLinkGo
+	segs         []listSeg
+	links        []*listLink
 	headings     []*strings.Builder
-	hints        []*listHintGo
+	hints        []*listHint
 	blocks       []*strings.Builder
 	image        string
 	children     []int32
@@ -53,7 +53,7 @@ type listRecordWalkGo struct {
 	swatchTitles []string
 }
 
-func listClassWordsGo(el *domNodeDOM) []string {
+func listClassWords(el *domNodeDOM) []string {
 	if el.attribs == nil {
 		return nil
 	}
@@ -77,7 +77,7 @@ func listClassWordsGo(el *domNodeDOM) []string {
 	return out
 }
 
-func classifyListHintGo(el *domNodeDOM) (string, bool) {
+func classifyListHint(el *domNodeDOM) (string, bool) {
 	switch el.name {
 	case "time":
 		return "date", true
@@ -118,7 +118,7 @@ func classifyListHintGo(el *domNodeDOM) (string, bool) {
 	case "description":
 		return "snippet", true
 	}
-	words := listClassWordsGo(el)
+	words := listClassWords(el)
 	if len(words) == 0 {
 		return "", false
 	}
@@ -183,7 +183,7 @@ func classifyListHintGo(el *domNodeDOM) (string, bool) {
 	return "", false
 }
 
-func listSigTokensGo(sig string) (string, []string) {
+func listSigTokens(sig string) (string, []string) {
 	bar := strings.IndexByte(sig, '|')
 	if bar < 0 {
 		return sig, nil
@@ -194,8 +194,8 @@ func listSigTokensGo(sig string) (string, []string) {
 // isListChildMatchGo reports whether descendant d has the same shape as the record group (same tag and a shared
 // class token, or both classless / tag-only groups).
 func (s *listScan) isListChildMatchGo(d int32, g *listGroup) bool {
-	gTag, gToks := listSigTokensGo(g.sig)
-	dTag, dToks := listSigTokensGo(s.infos[d].sig)
+	gTag, gToks := listSigTokens(g.sig)
+	dTag, dToks := listSigTokens(s.infos[d].sig)
 	if gTag != dTag {
 		return false
 	}
@@ -220,8 +220,8 @@ func (s *listScan) isListChildMatchGo(d int32, g *listGroup) bool {
 	return union > 0 && shared > 0 && float64(shared) >= 0.6*float64(union)
 }
 
-func (s *listScan) walkRecordGo(item int32, g *listGroup, allowChildren bool, companions []int32) *listRecordWalkGo {
-	w := &listRecordWalkGo{}
+func (s *listScan) walkRecordGo(item int32, g *listGroup, allowChildren bool, companions []int32) *listRecordWalk {
+	w := &listRecordWalk{}
 	type frame struct {
 		node                      *domNodeDOM
 		exit                      bool
@@ -258,7 +258,7 @@ func (s *listScan) walkRecordGo(item int32, g *listGroup, allowChildren bool, co
 		el := f.node
 		if el.kind == nodeTextDOM {
 			if len(w.segs) < maxListRecordSegments && strings.TrimSpace(el.data) != "" {
-				w.segs = append(w.segs, listSegGo{text: el.data, gap: pendingGap, link: f.link, heading: f.head, hint: f.hnt, block: f.blk, outer: f.out})
+				w.segs = append(w.segs, listSeg{text: el.data, gap: pendingGap, link: f.link, heading: f.head, hint: f.hnt, block: f.blk, outer: f.out})
 				pendingGap = false
 			}
 			continue
@@ -293,7 +293,7 @@ func (s *listScan) walkRecordGo(item int32, g *listGroup, allowChildren bool, co
 						}
 					}
 					if v != "" && !strings.HasPrefix(strings.ToLower(v), "data:") {
-						if abs := resolveHTTPSHrefFullDocGo(v, s.baseURL, false); abs != "" {
+						if abs := resolveHTTPSHref(v, s.baseURL, false); abs != "" {
 							w.image = abs
 							break
 						}
@@ -310,12 +310,12 @@ func (s *listScan) walkRecordGo(item int32, g *listGroup, allowChildren bool, co
 					}
 				}
 				if (el.name == "label" || el.name == "button") && len(w.swatchTitles) < 24 {
-					if st := cleanListValueGo(el.attribs["title"], 80); st != "" {
+					if st := cleanListValue(el.attribs["title"], 80); st != "" {
 						w.swatchTitles = append(w.swatchTitles, st)
 					}
 				}
 			}
-			kind, isHint := classifyListHintGo(el)
+			kind, isHint := classifyListHint(el)
 			if kind == "field:color" {
 				w.hasColorCue = true
 			}
@@ -326,7 +326,7 @@ func (s *listScan) walkRecordGo(item int32, g *listGroup, allowChildren bool, co
 				kind, isHint = "cell", true
 			}
 			if isHint {
-				h := &listHintGo{kind: kind, order: order}
+				h := &listHint{kind: kind, order: order}
 				order++
 				if kind == "cell" {
 					h.col = col
@@ -341,7 +341,7 @@ func (s *listScan) walkRecordGo(item int32, g *listGroup, allowChildren bool, co
 					}
 				}
 				if kind == "rating" {
-					h.classWord = ratingClassWordListGo(el)
+					h.classWord = ratingClassWordList(el)
 				}
 				w.hints = append(w.hints, h)
 				hnt = int32(len(w.hints) - 1)
@@ -357,7 +357,7 @@ func (s *listScan) walkRecordGo(item int32, g *listGroup, allowChildren bool, co
 		}
 		if el.name == "a" && el.attribs != nil {
 			if href := strings.TrimSpace(el.attribs["href"]); href != "" {
-				l := &listLinkGo{href: href, heading: head, hint: hnt, titleAttr: strings.TrimSpace(el.attribs["title"]), firstBlock: -1}
+				l := &listLink{href: href, heading: head, hint: hnt, titleAttr: strings.TrimSpace(el.attribs["title"]), firstBlock: -1}
 				w.links = append(w.links, l)
 				link = int32(len(w.links) - 1)
 			}
@@ -395,7 +395,7 @@ func (s *listScan) walkRecordGo(item int32, g *listGroup, allowChildren bool, co
 
 // ratingClassWordListGo returns a rating carried only as a class token on a rating element, e.g. "Three" in
 // class="star-rating Three" or "4" in class="stars stars-4"; "" when there is none.
-func ratingClassWordListGo(el *domNodeDOM) string {
+func ratingClassWordList(el *domNodeDOM) string {
 	if el.attribs == nil {
 		return ""
 	}
@@ -408,7 +408,7 @@ func ratingClassWordListGo(el *domNodeDOM) string {
 		case "zero", "one", "two", "three", "four", "five":
 			return tok
 		}
-		if i := strings.LastIndexAny(tok, "-_"); i >= 0 && i+1 < len(tok) && isNumericTokenListGo(tok[i+1:]) && len(tok)-i-1 <= 3 {
+		if i := strings.LastIndexAny(tok, "-_"); i >= 0 && i+1 < len(tok) && isNumericTokenList(tok[i+1:]) && len(tok)-i-1 <= 3 {
 			low := strings.ToLower(tok[:i])
 			if strings.Contains(low, "star") || strings.Contains(low, "rating") {
 				return tok[i+1:]
@@ -418,11 +418,11 @@ func ratingClassWordListGo(el *domNodeDOM) string {
 	return ""
 }
 
-func cleanListValueGo(s string, max int) string {
-	return limitRunesListGo(collapseAndTrimWhitespaceDOM(s), max)
+func cleanListValue(s string, max int) string {
+	return limitRunesList(collapseAndTrimWhitespaceDOM(s), max)
 }
 
-func hasLetterListGo(s string) bool {
+func hasLetterList(s string) bool {
 	for _, r := range s {
 		if unicode.IsLetter(r) {
 			return true
@@ -431,7 +431,7 @@ func hasLetterListGo(s string) bool {
 	return false
 }
 
-func hasDigitListGo(s string) bool {
+func hasDigitList(s string) bool {
 	for i := 0; i < len(s); i++ {
 		if s[i] >= '0' && s[i] <= '9' {
 			return true
@@ -440,7 +440,7 @@ func hasDigitListGo(s string) bool {
 	return false
 }
 
-func isNumericTokenListGo(tok string) bool {
+func isNumericTokenList(tok string) bool {
 	if tok == "" {
 		return false
 	}
@@ -458,33 +458,33 @@ func isNumericTokenListGo(tok string) bool {
 	return digits > 0
 }
 
-func trimListPunctGo(s string) string {
+func trimListPunct(s string) string {
 	return strings.TrimFunc(s, func(r rune) bool { return unicode.IsPunct(r) && r != '%' })
 }
 
 // scanListTextPatternsGo finds "N comments"-style counts, "N units ago" dates, and "X out of Y" ratings.
-func scanListTextPatternsGo(text string, counts map[string]string, date, rating *string) {
+func scanListTextPatterns(text string, counts map[string]string, date, rating *string) {
 	t := listScanTables()
 	toks := strings.Fields(text)
 	if len(toks) > 2000 {
 		toks = toks[:2000]
 	}
 	for i := 0; i+1 < len(toks); i++ {
-		num := trimListPunctGo(toks[i])
-		next := strings.ToLower(trimListPunctGo(toks[i+1]))
-		if isNumericTokenListGo(num) {
+		num := trimListPunct(toks[i])
+		next := strings.ToLower(trimListPunct(toks[i+1]))
+		if isNumericTokenList(num) {
 			if key, ok := t.countWords[next]; ok && counts != nil {
 				if _, seen := counts[key]; !seen && len(counts) < 8 {
-					counts[key] = num + " " + trimListPunctGo(toks[i+1])
+					counts[key] = num + " " + trimListPunct(toks[i+1])
 				}
 			}
-			if i+3 < len(toks) && rating != nil && *rating == "" && strings.EqualFold(toks[i+1], "out") && strings.EqualFold(toks[i+2], "of") && isNumericTokenListGo(trimListPunctGo(toks[i+3])) {
+			if i+3 < len(toks) && rating != nil && *rating == "" && strings.EqualFold(toks[i+1], "out") && strings.EqualFold(toks[i+2], "of") && isNumericTokenList(trimListPunct(toks[i+3])) {
 				*rating = strings.Join(toks[i:i+4], " ")
 			}
 		}
-		if date != nil && *date == "" && i+2 < len(toks) && t.agoUnits[next] && strings.EqualFold(trimListPunctGo(toks[i+2]), "ago") &&
-			(isNumericTokenListGo(num) || strings.EqualFold(num, "a") || strings.EqualFold(num, "an")) {
-			*date = num + " " + toks[i+1] + " " + trimListPunctGo(toks[i+2])
+		if date != nil && *date == "" && i+2 < len(toks) && t.agoUnits[next] && strings.EqualFold(trimListPunct(toks[i+2]), "ago") &&
+			(isNumericTokenList(num) || strings.EqualFold(num, "a") || strings.EqualFold(num, "an")) {
+			*date = num + " " + toks[i+1] + " " + trimListPunct(toks[i+2])
 		}
 	}
 	if rating != nil && *rating == "" {
@@ -503,7 +503,7 @@ func scanListTextPatternsGo(text string, counts map[string]string, date, rating 
 }
 
 // findListPriceGo returns the first currency amount in text as written ("$19.99", "19,99 €", "120 USD").
-func findListPriceGo(text string) string {
+func findListPrice(text string) string {
 	t := listScanTables()
 	rs := []rune(text)
 	if len(rs) > 4000 {
@@ -556,7 +556,7 @@ func findListPriceGo(text string) string {
 	return ""
 }
 
-func isListLabelGo(s string) bool {
+func isListLabel(s string) bool {
 	n := utf8.RuneCountInString(s)
 	if n < 2 || n > 30 {
 		return false
@@ -600,7 +600,7 @@ func (s *listScan) buildGroupRecords(g *listGroup) []ListRecord {
 	return out
 }
 
-func hasJobKeywordTokenGo(s string) bool {
+func hasJobKeywordToken(s string) bool {
 	words := strings.FieldsFunc(strings.ToLower(s), func(r rune) bool {
 		return !(r >= 'a' && r <= 'z' || r >= '0' && r <= '9')
 	})
@@ -613,19 +613,19 @@ func hasJobKeywordTokenGo(s string) bool {
 	return false
 }
 
-func (s *listScan) isJobItemContextGo(item int32, links []*listLinkGo) bool {
-	if hasJobKeywordTokenGo(s.baseURL) {
+func (s *listScan) isJobItemContextGo(item int32, links []*listLink) bool {
+	if hasJobKeywordToken(s.baseURL) {
 		return true
 	}
 	for _, l := range links {
-		if hasJobKeywordTokenGo(l.href) {
+		if hasJobKeywordToken(l.href) {
 			return true
 		}
 	}
 	for cur := item; cur >= 0; cur = s.infos[cur].parent {
 		nd := s.infos[cur].node
 		if nd != nil && nd.attribs != nil {
-			if hasJobKeywordTokenGo(nd.attribs["class"]) || hasJobKeywordTokenGo(nd.attribs["id"]) {
+			if hasJobKeywordToken(nd.attribs["class"]) || hasJobKeywordToken(nd.attribs["id"]) {
 				return true
 			}
 		}
@@ -633,7 +633,7 @@ func (s *listScan) isJobItemContextGo(item int32, links []*listLinkGo) bool {
 	return false
 }
 
-func looksLikeLocationOrWorkplaceGo(v string) bool {
+func looksLikeLocationOrWorkplace(v string) bool {
 	low := strings.ToLower(v)
 	for _, kw := range []string{"remote", "hybrid", "onsite", "on-site", "in-office", "office", "anywhere", "worldwide"} {
 		if strings.Contains(low, kw) {
@@ -646,7 +646,7 @@ func looksLikeLocationOrWorkplaceGo(v string) bool {
 	return false
 }
 
-func containsMetaSeparatorGo(s string) bool {
+func containsMetaSeparator(s string) bool {
 	if strings.ContainsRune(s, '•') {
 		return true
 	}
@@ -664,14 +664,14 @@ func (s *listScan) splitConsistentJobMetaLinesGo(recs []ListRecord, g *listGroup
 	if len(recs) < minListGroupItems {
 		return
 	}
-	jobCtx := hasJobKeywordTokenGo(s.baseURL)
+	jobCtx := hasJobKeywordToken(s.baseURL)
 	if !jobCtx && len(g.items) > 0 {
 		jobCtx = s.isJobItemContextGo(g.items[0], nil)
 	}
 	if !jobCtx {
 		urlHits := 0
 		for _, r := range recs {
-			if hasJobKeywordTokenGo(r.URL) {
+			if hasJobKeywordToken(r.URL) {
 				urlHits++
 			}
 		}
@@ -691,14 +691,14 @@ func (s *listScan) splitConsistentJobMetaLinesGo(recs []ListRecord, g *listGroup
 				allMatch = false
 				break
 			}
-			left := cleanListValueGo(sp[0], maxListRecordFieldRunes)
-			right := cleanListValueGo(sp[1], maxListRecordFieldRunes)
+			left := cleanListValue(sp[0], maxListRecordFieldRunes)
+			right := cleanListValue(sp[1], maxListRecordFieldRunes)
 			ln, rn := utf8.RuneCountInString(left), utf8.RuneCountInString(right)
-			if ln < 2 || ln > 80 || rn < 2 || rn > 120 || !hasLetterListGo(left) || !hasLetterListGo(right) || strings.HasSuffix(right, ".") {
+			if ln < 2 || ln > 80 || rn < 2 || rn > 120 || !hasLetterList(left) || !hasLetterList(right) || strings.HasSuffix(right, ".") {
 				allMatch = false
 				break
 			}
-			if looksLikeLocationOrWorkplaceGo(right) {
+			if looksLikeLocationOrWorkplace(right) {
 				locLike++
 			}
 			parts[i] = [2]string{left, right}

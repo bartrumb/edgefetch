@@ -95,7 +95,7 @@ func TestEverySliceOfHostileMarkdownIsSafe(t *testing.T) {
 				continue // inside a character
 			}
 			for _, limit := range []int{5, 43, 1000} {
-				slice := truncateValidUTF8SliceGo(md[offset:], limit)
+				slice := truncateValidUTF8Slice(md[offset:], limit)
 				assertMarkdownSafe(t, fmt.Sprintf("%s at %d, %d long", name, offset, limit), slice, SanitizeMarkdownPageSlice(md, offset, slice, false, checkpoints))
 			}
 		}

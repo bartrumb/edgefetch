@@ -31,7 +31,7 @@ func strFieldFold(obj map[string]any, keys ...string) string {
 	return strings.TrimSpace(jsonScalarToString(caseInsensitiveField(obj, keys...)))
 }
 
-func escapeMarkdownBracketsOnlyGo(s string) string {
+func escapeMarkdownBracketsOnly(s string) string {
 	if !strings.ContainsAny(s, "[]") {
 		return s
 	}
@@ -56,7 +56,7 @@ func escapeTableCell(s string) string {
 	s = strings.ReplaceAll(s, "\r", " ")
 	s = strings.ReplaceAll(s, "\n", " ")
 	s = strings.TrimSpace(s)
-	s = escapeMarkdownBracketsOnlyGo(s)
+	s = escapeMarkdownBracketsOnly(s)
 	s = strings.ReplaceAll(s, "|", "\\|")
 	bs := 0
 	for i := len(s) - 1; i >= 0 && s[i] == '\\'; i-- {
@@ -898,7 +898,7 @@ func escapeMarkdownBrackets(s string) string {
 	if s == "" {
 		return ""
 	}
-	clean := neutralizeAllUnsafeMarkdownLinksLinearGo(s)
+	clean := neutralizeAllUnsafeMarkdownLinksLinear(s)
 	return strings.NewReplacer("\r", " ", "\n", " ", "](", `\]\(`, "[", `\[`, "]", `\]`).Replace(clean)
 }
 

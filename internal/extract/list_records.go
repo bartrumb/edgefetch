@@ -47,7 +47,7 @@ const (
 )
 
 // listScanTablesGo holds lazily built lookup tables (WASM startup memory budget: nothing allocated at init).
-type listScanTablesGo struct {
+type listScanTablesDecl struct {
 	skipTags      map[string]bool
 	nonItemTags   map[string]bool
 	chromeTags    map[string]bool
@@ -60,7 +60,7 @@ type listScanTablesGo struct {
 	currencyRunes map[rune]bool
 }
 
-var listScanTables = sync.OnceValue(func() *listScanTablesGo {
+var listScanTables = sync.OnceValue(func() *listScanTablesDecl {
 	set := func(xs ...string) map[string]bool {
 		m := make(map[string]bool, len(xs))
 		for _, x := range xs {
@@ -68,7 +68,7 @@ var listScanTables = sync.OnceValue(func() *listScanTablesGo {
 		}
 		return m
 	}
-	t := &listScanTablesGo{
+	t := &listScanTablesDecl{
 		skipTags:    set("script", "style", "noscript", "template", "head", "title", "svg", "math", "iframe", "object", "select", "option", "datalist", "canvas"),
 		nonItemTags: set("p", "span", "br", "hr", "img", "picture", "source", "h1", "h2", "h3", "h4", "h5", "h6", "td", "th", "dt", "dd", "b", "i", "em", "strong", "small", "label", "input", "button", "meta", "link", "path", "use", "blockquote", "pre", "code", "sup", "sub", "wbr", "option", "col", "colgroup", "thead", "tbody", "tfoot"),
 		chromeTags:  set("nav", "header", "footer", "aside"),
@@ -104,7 +104,7 @@ type listNodeInfo struct {
 }
 
 type listScan struct {
-	tables    *listScanTablesGo
+	tables    *listScanTablesDecl
 	infos     []listNodeInfo
 	index     map[*domNodeDOM]int32
 	hasMain   bool
@@ -115,7 +115,7 @@ type listScan struct {
 	tableHead map[int32][]string
 }
 
-func isHiddenListElementGo(el *domNodeDOM, t *listScanTablesGo) bool {
+func isHiddenListElement(el *domNodeDOM, t *listScanTablesDecl) bool {
 	if t.skipTags[el.name] {
 		return true
 	}
@@ -131,12 +131,12 @@ func isHiddenListElementGo(el *domNodeDOM, t *listScanTablesGo) bool {
 	if strings.EqualFold(strings.TrimSpace(el.attribs["aria-hidden"]), "true") {
 		return true
 	}
-	if st := el.attribs["style"]; st != "" && isHiddenInlineStyleGo(st) {
+	if st := el.attribs["style"]; st != "" && isHiddenInlineStyle(st) {
 		return true
 	}
 	if cls := el.attribs["class"]; cls != "" {
 		for _, tok := range strings.Fields(strings.ToLower(cls)) {
-			if alwaysHiddenOrChromeClassesFullDocGo[tok] || tok == "d-none" || tok == "hidden" {
+			if alwaysHiddenOrChromeClasses[tok] || tok == "d-none" || tok == "hidden" {
 				return true
 			}
 		}
@@ -144,7 +144,7 @@ func isHiddenListElementGo(el *domNodeDOM, t *listScanTablesGo) bool {
 	return false
 }
 
-func isChromeListElementGo(el *domNodeDOM, t *listScanTablesGo) bool {
+func isChromeListElement(el *domNodeDOM, t *listScanTablesDecl) bool {
 	if t.chromeTags[el.name] {
 		return true
 	}
@@ -172,7 +172,7 @@ func isChromeListElementGo(el *domNodeDOM, t *listScanTablesGo) bool {
 }
 
 // listSignatureGo builds "tag|sorted class tokens" with digits and per-item state tokens removed.
-func listSignatureGo(el *domNodeDOM, t *listScanTablesGo) string {
+func listSignature(el *domNodeDOM, t *listScanTablesDecl) string {
 	cls := ""
 	if el.attribs != nil {
 		cls = el.attribs["class"]
@@ -212,7 +212,7 @@ func listSignatureGo(el *domNodeDOM, t *listScanTablesGo) string {
 	return el.name + "|" + strings.Join(uniq, " ")
 }
 
-func countNonSpaceRunesGo(s string) int32 {
+func countNonSpaceRunes(s string) int32 {
 	var n int32
 	for _, r := range s {
 		if !unicode.IsSpace(r) {
@@ -240,16 +240,16 @@ func newListScan(root *domNodeDOM, baseURL string) *listScan {
 		idx := int32(-1)
 		chrome, inMain := f.chrome, f.inMain
 		if el.kind == nodeElementDOM {
-			if isHiddenListElementGo(el, t) {
+			if isHiddenListElement(el, t) {
 				continue
 			}
-			chrome = chrome || isChromeListElementGo(el, t)
+			chrome = chrome || isChromeListElement(el, t)
 			if el.name == "main" || (el.attribs != nil && strings.EqualFold(strings.TrimSpace(el.attribs["role"]), "main")) {
 				inMain = true
 				s.hasMain = true
 			}
 			idx = int32(len(s.infos))
-			info := listNodeInfo{node: el, parent: f.parent, chrome: chrome, inMain: inMain, sig: listSignatureGo(el, t)}
+			info := listNodeInfo{node: el, parent: f.parent, chrome: chrome, inMain: inMain, sig: listSignature(el, t)}
 			if el.name == "a" && el.attribs != nil && strings.TrimSpace(el.attribs["href"]) != "" {
 				info.links = 1
 			}
@@ -267,7 +267,7 @@ func newListScan(root *domNodeDOM, baseURL string) *listScan {
 			switch c.kind {
 			case nodeTextDOM:
 				if idx >= 0 {
-					s.infos[idx].textLen += countNonSpaceRunesGo(c.data)
+					s.infos[idx].textLen += countNonSpaceRunes(c.data)
 				}
 			case nodeElementDOM:
 				stack = append(stack, frame{node: c, parent: idx, chrome: chrome, inMain: inMain})
@@ -330,17 +330,17 @@ func (s *listScan) elementChildren(idx int32) []int32 {
 	return out
 }
 
-func listDataAttrCountGo(el *domNodeDOM) int {
+func listDataAttrCount(el *domNodeDOM) int {
 	n := 0
 	for k, v := range el.attribs {
-		if isListDataAttrGo(k, v) {
+		if isListDataAttr(k, v) {
 			n++
 		}
 	}
 	return n
 }
 
-func isListDataAttrGo(k, v string) bool {
+func isListDataAttr(k, v string) bool {
 	switch k {
 	case "class", "id", "style", "slot", "part", "role", "tabindex", "lang", "dir", "hidden":
 		return false
@@ -398,7 +398,7 @@ func (s *listScan) tableHeaderGo(tr int32) (int32, []string) {
 				allTh = false
 				break
 			}
-			header = append(header, limitRunesListGo(collapseAndTrimWhitespaceDOM(plainTextListGo(cell, 2000)), 80))
+			header = append(header, limitRunesList(collapseAndTrimWhitespaceDOM(plainTextList(cell, 2000)), 80))
 		}
 		if !allTh || len(header) < 2 {
 			header = nil
@@ -408,7 +408,7 @@ func (s *listScan) tableHeaderGo(tr int32) (int32, []string) {
 	return tbl, header
 }
 
-func isHeaderRowListGo(tr *domNodeDOM) bool {
+func isHeaderRowList(tr *domNodeDOM) bool {
 	hasCell := false
 	for _, c := range tr.children {
 		if c.kind != nodeElementDOM {
@@ -425,7 +425,7 @@ func isHeaderRowListGo(tr *domNodeDOM) bool {
 }
 
 // plainTextListGo concatenates visible text under n, visiting at most maxNodes nodes.
-func plainTextListGo(n *domNodeDOM, maxNodes int) string {
+func plainTextList(n *domNodeDOM, maxNodes int) string {
 	var b strings.Builder
 	t := listScanTables()
 	stack := []*domNodeDOM{n}
@@ -437,7 +437,7 @@ func plainTextListGo(n *domNodeDOM, maxNodes int) string {
 			b.WriteString(cur.data)
 			continue
 		}
-		if cur != n && cur.kind == nodeElementDOM && isHiddenListElementGo(cur, t) {
+		if cur != n && cur.kind == nodeElementDOM && isHiddenListElement(cur, t) {
 			continue
 		}
 		if cur.kind == nodeElementDOM && blockBoundaryTagsDOM[cur.name] {
@@ -450,7 +450,7 @@ func plainTextListGo(n *domNodeDOM, maxNodes int) string {
 	return b.String()
 }
 
-func limitRunesListGo(s string, max int) string {
+func limitRunesList(s string, max int) string {
 	if utf8.RuneCountInString(s) <= max {
 		return s
 	}
@@ -547,7 +547,7 @@ func (s *listScan) scoreGroup(g *listGroup) bool {
 		}
 		kept := g.items[:0]
 		for _, it := range g.items {
-			if !isHeaderRowListGo(s.infos[it].node) {
+			if !isHeaderRowList(s.infos[it].node) {
 				kept = append(kept, it)
 			}
 		}
@@ -573,7 +573,7 @@ func (s *listScan) scoreGroup(g *listGroup) bool {
 		if inf.textLen >= 12 {
 			substantive++
 		}
-		if strings.IndexByte(tag, '-') > 0 && listDataAttrCountGo(inf.node) >= 2 {
+		if strings.IndexByte(tag, '-') > 0 && listDataAttrCount(inf.node) >= 2 {
 			withData++
 		}
 	}
@@ -645,7 +645,7 @@ func ExtractListRecords(rawHTML, baseURL string) []ListRecord {
 	if s.sameParentGo(best) {
 		for _, g := range groups {
 			if g != best && g.chrome == best.chrome && s.sameParentGo(g) && s.infos[g.items[0]].parent == s.infos[best.items[0]].parent &&
-				absIntListGo(len(g.items)-len(best.items)) <= 1 && g.items[0] < best.items[0] {
+				absIntList(len(g.items)-len(best.items)) <= 1 && g.items[0] < best.items[0] {
 				best = g
 			}
 		}
@@ -653,7 +653,7 @@ func ExtractListRecords(rawHTML, baseURL string) []ListRecord {
 	return s.buildGroupRecords(best)
 }
 
-func absIntListGo(x int) int {
+func absIntList(x int) int {
 	if x < 0 {
 		return -x
 	}

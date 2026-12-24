@@ -318,7 +318,7 @@ func diagnoseDeclarativeRouteMatch(spec DeclarativeMatchSpec, u *url.URL, host s
 	if len(spec.Hosts) > 0 {
 		matchedHost := false
 		for _, hp := range spec.Hosts {
-			if matchesHostPatternLinearGo(host, hp) {
+			if matchesHostPatternLinear(host, hp) {
 				matchedHost = true
 				break
 			}
@@ -328,11 +328,11 @@ func diagnoseDeclarativeRouteMatch(spec DeclarativeMatchSpec, u *url.URL, host s
 		}
 	}
 	for _, ep := range spec.ExcludeHosts {
-		if matchesHostPatternLinearGo(host, ep) {
+		if matchesHostPatternLinear(host, ep) {
 			return nil, false, fmt.Sprintf("skipped: host %q matched excludeHosts %q", host, ep)
 		}
 	}
-	if spec.SocrataHost && !isLikelySocrataHostGo(host) {
+	if spec.SocrataHost && !isLikelySocrataHost(host) {
 		return nil, false, fmt.Sprintf("skipped: host %q is not a recognized Socrata host", host)
 	}
 	pathLower := strings.ToLower(u.Path)
@@ -345,12 +345,12 @@ func diagnoseDeclarativeRouteMatch(spec DeclarativeMatchSpec, u *url.URL, host s
 	if len(spec.PathEquals) > 0 {
 		return nil, false, fmt.Sprintf("skipped: path %q not in pathEquals [%s]", u.Path, strings.Join(spec.PathEquals, ", "))
 	}
-	if spec.ArcgisRestLayer && !isArcgisRestLayerPathGo(u.Path) {
+	if spec.ArcgisRestLayer && !isArcgisRestLayerPath(u.Path) {
 		return nil, false, fmt.Sprintf("skipped: path %q is not an ArcGIS FeatureServer/MapServer layer path", u.Path)
 	}
 
 	activeParts := rawParts
-	if spec.OptionalLeadingLocale && len(activeParts) >= 2 && isLocaleSegmentGo(activeParts[0]) {
+	if spec.OptionalLeadingLocale && len(activeParts) >= 2 && isLocaleSegment(activeParts[0]) {
 		activeParts = activeParts[1:]
 	}
 	if spec.MinSegments != nil && len(activeParts) < *spec.MinSegments {
@@ -633,7 +633,7 @@ func (t *urlRouteTrace) listDomainPeers() {
 		return
 	}
 	for _, a := range t.reg.manifests {
-		if _, claimsHost := t.hostMatch[a]; !claimsHost && claimedRegistrableDomainsGo(a.Domains)[domain] {
+		if _, claimsHost := t.hostMatch[a]; !claimsHost && claimedRegistrableDomains(a.Domains)[domain] {
 			t.addHostCandidate(a, "registrable-domain-peer", domain)
 		}
 	}
@@ -656,7 +656,7 @@ func (t *urlRouteTrace) addHostCandidate(a *DeclarativeAdapterManifest, matchKin
 // traceHostTwins evaluates every twin route of the adapters that claim the host. The first match wins; the others are
 // listed too, so that a shadowed route shows up.
 func (t *urlRouteTrace) traceHostTwins() {
-	hashURL, hashParts, hasHashRoute := hashRouteAsPathGo(t.u)
+	hashURL, hashParts, hasHashRoute := hashRouteAsPath(t.u)
 	for _, adapter := range t.hostAdapters {
 		source := t.hostMatch[adapter]
 		for i, route := range adapter.Routes {

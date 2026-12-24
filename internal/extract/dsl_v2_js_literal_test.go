@@ -16,7 +16,7 @@ func TestDSLJSLiteralToJSON(t *testing.T) {
 		`{a: 'it\'s </script> {', b: true}`:              `{"a":"it's </script> {","b":true}`,
 		`{a: 1`:                                          "", `[1]`: `[1]`, ``: "", `{a b}`: "",
 	} {
-		got, ok := dslJSLiteralToJSONGo(in)
+		got, ok := dslJSLiteralToJSON(in)
 		if ok != (want != "") {
 			t.Errorf("%q: ok = %v (%q)", in, ok, got)
 			continue
@@ -28,7 +28,7 @@ func TestDSLJSLiteralToJSON(t *testing.T) {
 	}
 	start := time.Now()
 	for _, unit := range []string{"{", "{a:", "{a:'", "/*", "[", `"`} {
-		dslJSLiteralToJSONGo("{a:" + strings.Repeat(unit, 1_500_000/len(unit)))
+		dslJSLiteralToJSON("{a:" + strings.Repeat(unit, 1_500_000/len(unit)))
 	}
 	if d := time.Since(start); d > 15*time.Second {
 		t.Errorf("unbalanced literals took %v", d)
@@ -45,16 +45,16 @@ func TestDSLJSLiteralCostIsLinear(t *testing.T) {
 	const size = 1_500_000
 	start := time.Now()
 	for _, unit := range []string{"=/[", "(/[", "a:/[,", "a:(/[ ,", "return/[", "a(,", "[,", "*a(,", "get a(,", "a:`\\u{`,", "...a,"} {
-		dslJSLiteralToJSONGo("{" + strings.Repeat(unit, size/len(unit)) + "}")
+		dslJSLiteralToJSON("{" + strings.Repeat(unit, size/len(unit)) + "}")
 		normalizeJSObjectLiteralToJSONM4("{a:" + strings.Repeat(unit, size/len(unit)) + "}")
 	}
 	if d := time.Since(start); d > 20*time.Second { // 2.5 s with -race, minutes if quadratic; listed in ci.yml CPU_BUDGET_TESTS
 		t.Errorf("hostile literals took %v", d)
 	}
-	if _, ok := dslJSLiteralToJSONGo("{a:" + strings.Repeat("`${", 1000) + "1" + strings.Repeat("}`", 1000) + "}"); ok {
+	if _, ok := dslJSLiteralToJSON("{a:" + strings.Repeat("`${", 1000) + "1" + strings.Repeat("}`", 1000) + "}"); ok {
 		t.Error("a template literal nested 1,000 deep was accepted")
 	}
-	if got, ok := dslJSLiteralToJSONGo("{a: `x${`y${1}`}`, b: /[/]/g, c: 2}"); !ok || !strings.Contains(got, `"c":`) {
+	if got, ok := dslJSLiteralToJSON("{a: `x${`y${1}`}`, b: /[/]/g, c: 2}"); !ok || !strings.Contains(got, `"c":`) {
 		t.Errorf("ordinary nesting = %q, %v", got, ok)
 	}
 }
@@ -67,7 +67,7 @@ func FuzzDSLJSLiteralToJSON(f *testing.F) {
 		if len(src) > 64*1024 {
 			return
 		}
-		got, ok := dslJSLiteralToJSONGo(src)
+		got, ok := dslJSLiteralToJSON(src)
 		if ok && (!json.Valid([]byte(got)) || len(got) > 8*len(src)+64) {
 			t.Fatalf("accepted %q as %.200q (%d bytes)", src, got, len(got))
 		}
@@ -100,7 +100,7 @@ func FuzzDSLTextLinesIsSafe(f *testing.F) {
 	}
 	opts := dsl.ExecuteOptions{Sanitizer: &dsl.SanitizerHooks{
 		SanitizeMeta: SanitizeScrapedMeta, IsSafePublicHTTPSURL: isSafePublicHTTPSFeedURL,
-		SanitizeUntrustedMarkdown: SanitizeScrapedMarkdown, SanitizePlainField: dslPlainFieldHookGo,
+		SanitizeUntrustedMarkdown: SanitizeScrapedMarkdown, SanitizePlainField: dslPlainFieldHook,
 	}}
 	f.Fuzz(func(t *testing.T, src string) {
 		body, err := json.Marshal(map[string]string{"t": src})

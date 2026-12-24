@@ -9,12 +9,12 @@ import (
 )
 
 var (
-	reAnchorHrefAttrGo      = regexp.MustCompile(`(?i)\bhref[ \t\r\n]*=[ \t\r\n]*(?:"([^"]*)"|'([^']*)'|([^\s>"']+))`)
-	reAnchorSkipSchemeGo    = regexp.MustCompile(`(?i)^(?:javascript|mailto|tel|data):`)
-	reAnchorJSSpaceRunGo    = regexp.MustCompile(`[\s\x{00A0}\x{1680}\x{2000}-\x{200A}\x{2028}\x{2029}\x{202F}\x{205F}\x{3000}\x{FEFF}]+`)
-	reAnchorURLLabelGo      = regexp.MustCompile(`(?i)^https?://`)
-	reAnchorGenericLabelGo  = regexp.MustCompile(`(?i)^(?:read more|learn more|click here|see more|more|link|here|view|open|next|prev|previous|\d+)$`)
-	reAnchorDeclarationGo   = regexp.MustCompile(`(?s)<!\[CDATA\[.*?\]\]>|<[!?][A-Za-z][^>]*>`)
+	reAnchorHrefAttr        = regexp.MustCompile(`(?i)\bhref[ \t\r\n]*=[ \t\r\n]*(?:"([^"]*)"|'([^']*)'|([^\s>"']+))`)
+	reAnchorSkipScheme      = regexp.MustCompile(`(?i)^(?:javascript|mailto|tel|data):`)
+	reAnchorJSSpaceRun      = regexp.MustCompile(`[\s\x{00A0}\x{1680}\x{2000}-\x{200A}\x{2028}\x{2029}\x{202F}\x{205F}\x{3000}\x{FEFF}]+`)
+	reAnchorURLLabel        = regexp.MustCompile(`(?i)^https?://`)
+	reAnchorGenericLabel    = regexp.MustCompile(`(?i)^(?:read more|learn more|click here|see more|more|link|here|view|open|next|prev|previous|\d+)$`)
+	reAnchorDeclaration     = regexp.MustCompile(`(?s)<!\[CDATA\[.*?\]\]>|<[!?][A-Za-z][^>]*>`)
 	anchorTrailingMarkRunes = map[rune]bool{'#': true, 0x00B6: true, 0x00A7: true, 0x1F517: true}
 )
 
@@ -32,25 +32,25 @@ func AnchorTitles(rawHTML string) []AnchorTitle {
 	seen := map[string]bool{}
 	src := strings.ReplaceAll(rawHTML, "\x00", "")
 	src = strings.ReplaceAll(src, "<<!--", "&lt;<!--") // or the "<" would open a tag with the text after the comment
-	src = stripHTMLCommentsLinearFullDocGo(src, max(1, len(src)))
+	src = stripHTMLCommentsLinear(src, max(1, len(src)))
 	for _, tag := range []string{"script", "style", "svg", "noscript", "template"} {
-		src = blankElementsGo(src, tag)
+		src = blankElements(src, tag)
 	}
-	eachAnchorElementGo(src, func(attrs, inner string) {
-		m := reAnchorHrefAttrGo.FindStringSubmatch(attrs)
+	eachAnchorElement(src, func(attrs, inner string) {
+		m := reAnchorHrefAttr.FindStringSubmatch(attrs)
 		rawHref := ""
 		if m != nil {
-			rawHref = strings.TrimFunc(m[1]+m[2]+m[3], isAnchorSpaceGo)
+			rawHref = strings.TrimFunc(m[1]+m[2]+m[3], isAnchorSpace)
 		}
-		if rawHref == "" || seen[rawHref] || strings.HasPrefix(rawHref, "#") || reAnchorSkipSchemeGo.MatchString(rawHref) {
+		if rawHref == "" || seen[rawHref] || strings.HasPrefix(rawHref, "#") || reAnchorSkipScheme.MatchString(rawHref) {
 			return
 		}
-		label := DecodeHTMLEntities(spaceTagsGo(inner))
+		label := DecodeHTMLEntities(spaceTags(inner))
 		label = strings.TrimRightFunc(label, func(r rune) bool { return anchorTrailingMarkRunes[r] })
-		label = reAnchorJSSpaceRunGo.ReplaceAllString(label, " ")
-		label = strings.TrimFunc(label, isAnchorSpaceGo)
+		label = reAnchorJSSpaceRun.ReplaceAllString(label, " ")
+		label = strings.TrimFunc(label, isAnchorSpace)
 		n := len(utf16.Encode([]rune(label)))
-		if n >= 3 && n <= 140 && !reAnchorURLLabelGo.MatchString(label) && !reAnchorGenericLabelGo.MatchString(label) {
+		if n >= 3 && n <= 140 && !reAnchorURLLabel.MatchString(label) && !reAnchorGenericLabel.MatchString(label) {
 			seen[rawHref] = true
 			titles = append(titles, AnchorTitle{Href: DecodeHTMLEntities(rawHref), Label: label})
 		}
@@ -59,21 +59,21 @@ func AnchorTitles(rawHTML string) []AnchorTitle {
 }
 
 // isAnchorSpaceGo is JavaScript's whitespace, which titles were always trimmed with.
-func isAnchorSpaceGo(r rune) bool { return r == 0xFEFF || (r != 0x85 && unicode.IsSpace(r)) }
+func isAnchorSpace(r rune) bool { return r == 0xFEFF || (r != 0x85 && unicode.IsSpace(r)) }
 
 // blankElementsGo replaces every element called tag with a space. An unclosed script or style hides the rest of the
 // page; an unclosed element of another kind hides nothing.
-func blankElementsGo(src, tag string) string {
+func blankElements(src, tag string) string {
 	var out strings.Builder
-	var dead scannerDeadStateFullDocGo
+	var dead scannerDeadState
 	cursor, closeAt := 0, -2
 	for {
-		open := findNextValidCloseTagFoldGo(src, "<"+tag, cursor)
+		open := findNextValidCloseTagFold(src, "<"+tag, cursor)
 		if open < 0 {
 			break
 		}
 		nameEnd := open + 1 + len(tag)
-		gt, selfClosing, ok := skipHTMLTagEndQuoteAwareFullDocGo(src, nameEnd, &dead)
+		gt, selfClosing, ok := skipHTMLTagEndQuoteAware(src, nameEnd, &dead)
 		out.WriteString(src[cursor:open])
 		if !ok {
 			return out.String()
@@ -81,7 +81,7 @@ func blankElementsGo(src, tag string) string {
 		cursor = gt + 1
 		if !selfClosing {
 			if closeAt != -1 && closeAt < cursor {
-				closeAt = findNextValidCloseTagFoldGo(src, "</"+tag, cursor)
+				closeAt = findNextValidCloseTagFold(src, "</"+tag, cursor)
 			}
 			if closeAt < 0 {
 				if tag == "script" || tag == "style" {
@@ -105,7 +105,7 @@ func blankElementsGo(src, tag string) string {
 }
 
 // anchorTagGo is a tag that nextAnchorTagGo found.
-type anchorTagGo struct {
+type anchorTag struct {
 	start, end           int
 	name, attrs          string
 	closing, selfClosing bool
@@ -113,7 +113,7 @@ type anchorTagGo struct {
 
 // nextAnchorTagGo returns the first start or end tag of src at or after from. As in HTML, a tag name runs to the next
 // space, "/" or ">", so in `<<a>` the first "<" is text and `<x<a>` is one tag.
-func nextAnchorTagGo(src string, from int, dead *scannerDeadStateFullDocGo) (tag anchorTagGo, ok bool) {
+func nextAnchorTag(src string, from int, dead *scannerDeadState) (tag anchorTag, ok bool) {
 	for pos := from; ; pos++ {
 		rel := strings.IndexByte(src[pos:], '<')
 		if rel < 0 {
@@ -125,11 +125,11 @@ func nextAnchorTagGo(src string, from int, dead *scannerDeadStateFullDocGo) (tag
 		if closing {
 			nameAt++
 		}
-		if nameAt >= len(src) || !isASCIIAlphaByteSliceGo(src[nameAt]) {
+		if nameAt >= len(src) || !isASCIIAlphaByteSlice(src[nameAt]) {
 			continue
 		}
 		nameEnd := nameAt
-		for nameEnd < len(src) && !isTagNameBoundaryByteFullDocGo(src[nameEnd]) {
+		for nameEnd < len(src) && !isTagNameBoundaryByte(src[nameEnd]) {
 			nameEnd++
 		}
 		gt, selfClosing, found := 0, false, false
@@ -137,22 +137,22 @@ func nextAnchorTagGo(src string, from int, dead *scannerDeadStateFullDocGo) (tag
 			gt = nameEnd + strings.IndexByte(src[nameEnd:], '>')
 			found = gt >= nameEnd
 		} else {
-			gt, selfClosing, found = skipHTMLTagEndQuoteAwareFullDocGo(src, nameEnd, dead)
+			gt, selfClosing, found = skipHTMLTagEndQuoteAware(src, nameEnd, dead)
 		}
 		if !found { // no ">" is left, so no later "<" opens a tag either
 			return tag, false
 		}
-		return anchorTagGo{pos, gt + 1, src[nameAt:nameEnd], src[nameEnd:gt], closing, selfClosing}, true
+		return anchorTag{pos, gt + 1, src[nameAt:nameEnd], src[nameEnd:gt], closing, selfClosing}, true
 	}
 }
 
 // spaceTagsGo replaces every tag and markup declaration of a label with a space.
-func spaceTagsGo(label string) string {
+func spaceTags(label string) string {
 	var out strings.Builder
-	var dead scannerDeadStateFullDocGo
+	var dead scannerDeadState
 	cursor := 0
 	for {
-		tag, ok := nextAnchorTagGo(label, cursor, &dead)
+		tag, ok := nextAnchorTag(label, cursor, &dead)
 		if !ok {
 			break
 		}
@@ -161,16 +161,16 @@ func spaceTagsGo(label string) string {
 		cursor = tag.end
 	}
 	out.WriteString(label[cursor:])
-	return reAnchorDeclarationGo.ReplaceAllString(out.String(), " ")
+	return reAnchorDeclaration.ReplaceAllString(out.String(), " ")
 }
 
 // eachAnchorElementGo visits the `<a>` elements with at most 600 characters of content.
-func eachAnchorElementGo(src string, visit func(attrs, inner string)) {
+func eachAnchorElement(src string, visit func(attrs, inner string)) {
 	const maxInner = 600
-	var dead scannerDeadStateFullDocGo
+	var dead scannerDeadState
 	closeAt := -2
 	for pos := 0; ; {
-		tag, ok := nextAnchorTagGo(src, pos, &dead)
+		tag, ok := nextAnchorTag(src, pos, &dead)
 		if !ok {
 			return
 		}
@@ -179,7 +179,7 @@ func eachAnchorElementGo(src string, visit func(attrs, inner string)) {
 			continue
 		}
 		if closeAt < tag.end {
-			if closeAt = findNextValidCloseTagFoldGo(src, "</a", tag.end); closeAt < 0 {
+			if closeAt = findNextValidCloseTagFold(src, "</a", tag.end); closeAt < 0 {
 				return
 			}
 		}
@@ -200,7 +200,7 @@ func eachAnchorElementGo(src string, visit func(attrs, inner string)) {
 func ExtractAnchorTitlesFromHTML(rawHTML, baseURL string) map[string]string {
 	titles := map[string]string{}
 	for _, t := range AnchorTitles(rawHTML) {
-		if resolved := resolveAnchorTitleURLGo(t.Href, baseURL); resolved != "" {
+		if resolved := resolveAnchorTitleURL(t.Href, baseURL); resolved != "" {
 			if _, ok := titles[resolved]; !ok {
 				titles[resolved] = t.Label
 			}
@@ -211,7 +211,7 @@ func ExtractAnchorTitlesFromHTML(rawHTML, baseURL string) map[string]string {
 
 // resolveAnchorTitleURLGo resolves href against baseURL like `new URL(href, base)` and returns the http(s) result
 // without its fragment, or "" when it does not resolve.
-func resolveAnchorTitleURLGo(href, baseURL string) string {
+func resolveAnchorTitleURL(href, baseURL string) string {
 	ref, err := url.Parse(strings.TrimSpace(href))
 	if err != nil {
 		return ""

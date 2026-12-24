@@ -369,7 +369,7 @@ func AtomicReplaceExecutable(exePath string, newBinary []byte, goos string) erro
 		return nil
 	}
 
-	// Single-step POSIX atomic rename(2) over targetPath — zero window where targetPath is absent!
+	// Single-step POSIX atomic rename(2) over targetPath so targetPath is never absent.
 	if err := os.Rename(tmpPath, targetPath); err != nil {
 		return fmt.Errorf("atomic rename onto %s: %w", targetPath, err)
 	}
@@ -558,7 +558,7 @@ func runUpdateWithDeps(ctx context.Context, args []string, stdout, stderr io.Wri
 		}
 	}
 
-	// Always fetch & verify signed checksums.txt + checksums.txt.sig for the target release!
+	// Always fetch and verify signed checksums.txt + checksums.txt.sig for the target release.
 	checksumsURL := fmt.Sprintf("%s/%s/releases/download/%s/checksums.txt", dlBase, release.Repo, targetTag)
 	sigURL := checksumsURL + ".sig"
 

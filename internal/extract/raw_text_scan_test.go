@@ -29,8 +29,8 @@ func TestScriptTextDoesNotHideThePage(t *testing.T) {
 func TestManyUnclosedScriptsStayLinear(t *testing.T) {
 	page := "<p>Text before.</p>" + strings.Repeat("<script>a", 120_000)
 	start := time.Now()
-	got := stripHTMLTagsLinearFullDocGo(page, []string{"nav", "select", "div"}, "", len(page))
-	scanHTMLTagsLinearFullDocGo(page, func(scannedTagFullDocGo) bool { return true }, len(page), false)
+	got := stripHTMLTagsLinear(page, []string{"nav", "select", "div"}, "", len(page))
+	scanHTMLTagsLinear(page, func(scannedTag) bool { return true }, len(page), false)
 	if d := time.Since(start); d > 3*time.Second || !strings.Contains(got, "Text before.") {
 		t.Fatalf("took %s, output %.40q", d, got)
 	}

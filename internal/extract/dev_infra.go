@@ -22,7 +22,7 @@ var (
 // formatAPIsGuruList formats the APIs.guru directory, or the part of it that fits in devInfraMaxTextBytes.
 func formatAPIsGuruList(body string, _ map[string]string, pageURL string) (*DeclarativeFormattedDoc, bool) {
 	if len(body) > devInfraMaxTextBytes {
-		body = truncateUTF8SafeFullDocGo(body, devInfraMaxTextBytes)
+		body = truncateUTF8Safe(body, devInfraMaxTextBytes)
 	}
 	doc, ok := devInfraFormatAPIsGuruListBounded(body, pageURL)
 	return finishFormattedDoc(doc, ok, devInfraFinalizeOpts)
@@ -31,7 +31,7 @@ func formatAPIsGuruList(body string, _ map[string]string, pageURL string) (*Decl
 // formatWebCompatData formats browser support data, or the part of it that fits in devInfraMaxTextBytes.
 func formatWebCompatData(body string, _ map[string]string, pageURL string) (*DeclarativeFormattedDoc, bool) {
 	if len(body) > devInfraMaxTextBytes {
-		body = truncateUTF8SafeFullDocGo(body, devInfraMaxTextBytes)
+		body = truncateUTF8Safe(body, devInfraMaxTextBytes)
 	}
 	doc, ok := devInfraFormatWebCompatText(body, pageURL)
 	return finishFormattedDoc(doc, ok, devInfraFinalizeOpts)

@@ -85,39 +85,39 @@ type DetectSiteFrameworkParams struct {
 }
 
 var (
-	reEntityQuotFWGo = newLazyRegexp(`(?i)&quot;`)
-	reEntityAposFWGo = newLazyRegexp(`(?i)&apos;`)
-	reEntityLtFWGo   = newLazyRegexp(`(?i)&lt;`)
-	reEntityGtFWGo   = newLazyRegexp(`(?i)&gt;`)
-	reEntityAmpFWGo  = newLazyRegexp(`(?i)&amp;`)
+	reEntityQuotFW = newLazyRegexp(`(?i)&quot;`)
+	reEntityAposFW = newLazyRegexp(`(?i)&apos;`)
+	reEntityLtFW   = newLazyRegexp(`(?i)&lt;`)
+	reEntityGtFW   = newLazyRegexp(`(?i)&gt;`)
+	reEntityAmpFW  = newLazyRegexp(`(?i)&amp;`)
 )
 
-func isAsciiWsFWGo(c byte) bool {
+func isAsciiWsFW(c byte) bool {
 	return c == 0x20 || c == 0x09 || c == 0x0a || c == 0x0c || c == 0x0d
 }
 
-func isAttrNameCharFWGo(c byte) bool {
+func isAttrNameCharFW(c byte) bool {
 	return (c >= 'A' && c <= 'Z') ||
 		(c >= 'a' && c <= 'z') ||
 		(c >= '0' && c <= '9') ||
 		c == '-' || c == '_' || c == ':'
 }
 
-func decodeBasicHTMLEntitiesFWGo(s string) string {
+func decodeBasicHTMLEntitiesFW(s string) string {
 	if strings.IndexByte(s, '&') < 0 {
 		return s
 	}
-	out := reEntityQuotFWGo.ReplaceAllString(s, `"`)
+	out := reEntityQuotFW.ReplaceAllString(s, `"`)
 	out = strings.ReplaceAll(out, "&#34;", `"`)
-	out = reEntityAposFWGo.ReplaceAllString(out, `'`)
+	out = reEntityAposFW.ReplaceAllString(out, `'`)
 	out = strings.ReplaceAll(out, "&#39;", `'`)
-	out = reEntityLtFWGo.ReplaceAllString(out, `<`)
-	out = reEntityGtFWGo.ReplaceAllString(out, `>`)
-	out = reEntityAmpFWGo.ReplaceAllString(out, `&`)
+	out = reEntityLtFW.ReplaceAllString(out, `<`)
+	out = reEntityGtFW.ReplaceAllString(out, `>`)
+	out = reEntityAmpFW.ReplaceAllString(out, `&`)
 	return out
 }
 
-func sliceUTF16WindowFWGo(s string, maxUnits int) string {
+func sliceUTF16WindowFW(s string, maxUnits int) string {
 	if maxUnits <= 0 || s == "" {
 		return ""
 	}
@@ -138,8 +138,8 @@ func sliceUTF16WindowFWGo(s string, maxUnits int) string {
 	return s
 }
 
-func capUTF16UnitsFWGo(s string, maxUnits int) string {
-	return sliceUTF16WindowFWGo(s, maxUnits)
+func capUTF16UnitsFW(s string, maxUnits int) string {
+	return sliceUTF16WindowFW(s, maxUnits)
 }
 
 // ScanGeneratorMetaTags linearly scans `<meta ...>` tags inside the first maxChars (default 65,536) and returns
@@ -148,7 +148,7 @@ func ScanGeneratorMetaTags(htmlStr string, maxChars int) []string {
 	if maxChars <= 0 {
 		maxChars = FrameworkDetectWindowChars
 	}
-	win := sliceUTF16WindowFWGo(htmlStr, maxChars)
+	win := sliceUTF16WindowFW(htmlStr, maxChars)
 	limit := len(win)
 	generators := []string{}
 	pos := 0
@@ -168,7 +168,7 @@ func ScanGeneratorMetaTags(htmlStr string, maxChars int) []string {
 		c3 := win[lt+3] | 0x20
 		c4 := win[lt+4] | 0x20
 		c5 := win[lt+5]
-		if c1 != 'm' || c2 != 'e' || c3 != 't' || c4 != 'a' || !(isAsciiWsFWGo(c5) || c5 == '/' || c5 == '>') {
+		if c1 != 'm' || c2 != 'e' || c3 != 't' || c4 != 'a' || !(isAsciiWsFW(c5) || c5 == '/' || c5 == '>') {
 			pos = lt + 1
 			continue
 		}
@@ -179,7 +179,7 @@ func ScanGeneratorMetaTags(htmlStr string, maxChars int) []string {
 		closed := false
 
 		for cur < limit {
-			for cur < limit && (isAsciiWsFWGo(win[cur]) || win[cur] == '/') {
+			for cur < limit && (isAsciiWsFW(win[cur]) || win[cur] == '/') {
 				cur++
 			}
 			if cur >= limit {
@@ -192,7 +192,7 @@ func ScanGeneratorMetaTags(htmlStr string, maxChars int) []string {
 			}
 
 			nameStart := cur
-			for cur < limit && isAttrNameCharFWGo(win[cur]) {
+			for cur < limit && isAttrNameCharFW(win[cur]) {
 				cur++
 			}
 			if cur == nameStart {
@@ -201,13 +201,13 @@ func ScanGeneratorMetaTags(htmlStr string, maxChars int) []string {
 			}
 			attrName := strings.ToLower(win[nameStart:cur])
 
-			for cur < limit && isAsciiWsFWGo(win[cur]) {
+			for cur < limit && isAsciiWsFW(win[cur]) {
 				cur++
 			}
 			attrVal := ""
 			if cur < limit && win[cur] == '=' {
 				cur++
-				for cur < limit && isAsciiWsFWGo(win[cur]) {
+				for cur < limit && isAsciiWsFW(win[cur]) {
 					cur++
 				}
 				if cur < limit {
@@ -225,7 +225,7 @@ func ScanGeneratorMetaTags(htmlStr string, maxChars int) []string {
 						cur = closeQ + 1
 					} else {
 						valStart := cur
-						for cur < limit && !isAsciiWsFWGo(win[cur]) && win[cur] != '>' {
+						for cur < limit && !isAsciiWsFW(win[cur]) && win[cur] != '>' {
 							cur++
 						}
 						valEnd := cur
@@ -240,12 +240,12 @@ func ScanGeneratorMetaTags(htmlStr string, maxChars int) []string {
 			if attrName == "name" {
 				metaName = strings.ToLower(strings.TrimSpace(attrVal))
 			} else if attrName == "content" {
-				metaContent = strings.TrimSpace(decodeBasicHTMLEntitiesFWGo(attrVal))
+				metaContent = strings.TrimSpace(decodeBasicHTMLEntitiesFW(attrVal))
 			}
 		}
 
 		if closed && metaName == "generator" && metaContent != "" {
-			generators = append(generators, capUTF16UnitsFWGo(metaContent, 160))
+			generators = append(generators, capUTF16UnitsFW(metaContent, 160))
 			if len(generators) >= 8 {
 				break
 			}
@@ -290,7 +290,7 @@ func FilterSafeResponseHeaders(rawHeaders map[string]string) map[string]string {
 		}
 		trimmed := strings.TrimSpace(val)
 		if trimmed != "" {
-			out[key] = capUTF16UnitsFWGo(trimmed, 512)
+			out[key] = capUTF16UnitsFW(trimmed, 512)
 		}
 	}
 	if len(out) == 0 {
@@ -302,7 +302,7 @@ func FilterSafeResponseHeaders(rawHeaders map[string]string) map[string]string {
 // DetectSiteFramework detects the site platform and frontend framework from bounded 64 KiB HTML or origin-markdown text,
 // allowlisted response headers, hostname suffixes, and optional CDP browser globals.
 func DetectSiteFramework(p DetectSiteFrameworkParams) DetectedSiteStack {
-	win := sliceUTF16WindowFWGo(p.Body, FrameworkDetectWindowChars)
+	win := sliceUTF16WindowFW(p.Body, FrameworkDetectWindowChars)
 	d := DetectedSiteStack{Source: "html", Generators: []string{}, Signals: []string{}}
 	d.readHeaders(FilterSafeResponseHeaders(p.Headers))
 	d.readHost(p.URL)

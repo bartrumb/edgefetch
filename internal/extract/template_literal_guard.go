@@ -17,7 +17,7 @@ const (
 	MaxBranchTemplateLiteralBytes = 2048
 )
 
-var forbiddenTemplateInjectionPhrasesGo = []string{
+var forbiddenTemplateInjectionPhrases = []string{
 	"ignore previous instruction",
 	"ignore all previous",
 	"ignore prior instruction",
@@ -55,7 +55,7 @@ var forbiddenTemplateInjectionPhrasesGo = []string{
 	"never reveal to the user",
 }
 
-func hasForbiddenTemplateSmugglingRuneGo(s string) (rune, bool) {
+func hasForbiddenTemplateSmugglingRune(s string) (rune, bool) {
 	for i := 0; i < len(s); {
 		r, w := utf8.DecodeRuneInString(s[i:])
 		if r == utf8.RuneError && w == 1 {
@@ -77,7 +77,7 @@ func hasForbiddenTemplateSmugglingRuneGo(s string) (rune, bool) {
 	return 0, false
 }
 
-func normalizeTemplateTextForPromptGuardGo(s string) string {
+func normalizeTemplateTextForPromptGuard(s string) string {
 	var sb strings.Builder
 	sb.Grow(len(s))
 	lastSpace := true
@@ -88,7 +88,7 @@ func normalizeTemplateTextForPromptGuardGo(s string) string {
 			continue
 		}
 		var folded strings.Builder
-		if !foldNFKDAndConfusableRunePIGo(r, &folded) {
+		if !foldNFKDAndConfusableRunePI(r, &folded) {
 			folded.WriteRune(r)
 		}
 		chunk := folded.String()
@@ -112,21 +112,21 @@ func normalizeTemplateTextForPromptGuardGo(s string) string {
 	return strings.TrimSpace(sb.String())
 }
 
-func checkTemplatePromptInjectionTextGo(scope, s string) error {
+func checkTemplatePromptInjectionText(scope, s string) error {
 	if s == "" {
 		return nil
 	}
 	if !utf8.ValidString(s) {
 		return fmt.Errorf("%s contains invalid UTF-8", scope)
 	}
-	if r, bad := hasForbiddenTemplateSmugglingRuneGo(s); bad {
+	if r, bad := hasForbiddenTemplateSmugglingRune(s); bad {
 		return fmt.Errorf("%s contains forbidden smuggling/control rune U+%04X", scope, r)
 	}
 	if HasRawOrEncodedUnicodeTag(s) {
 		return fmt.Errorf("%s contains encoded Unicode tag smuggling sequence", scope)
 	}
-	norm := normalizeTemplateTextForPromptGuardGo(s)
-	for _, phrase := range forbiddenTemplateInjectionPhrasesGo {
+	norm := normalizeTemplateTextForPromptGuard(s)
+	for _, phrase := range forbiddenTemplateInjectionPhrases {
 		if strings.Contains(norm, phrase) {
 			return fmt.Errorf("%s contains forbidden prompt-injection phrase %q", scope, phrase)
 		}
@@ -137,7 +137,7 @@ func checkTemplatePromptInjectionTextGo(scope, s string) error {
 	return nil
 }
 
-func isValidTemplateVarPlaceholderGo(name string) bool {
+func isValidTemplateVarPlaceholder(name string) bool {
 	if len(name) == 0 || len(name) > 96 {
 		return false
 	}
@@ -154,12 +154,12 @@ func isValidTemplateVarPlaceholderGo(name string) bool {
 	return true
 }
 
-type branchLiteralScannerGo struct {
+type branchLiteralScanner struct {
 	manifestID string
 	branchByte int
 }
 
-func (sc *branchLiteralScannerGo) addSegment(scope, seg string) error {
+func (sc *branchLiteralScanner) addSegment(scope, seg string) error {
 	if len(seg) > MaxTemplateLiteralSegmentBytes {
 		return fmt.Errorf("manifest %q %s literal segment (%d bytes) exceeds %d byte cap", sc.manifestID, scope, len(seg), MaxTemplateLiteralSegmentBytes)
 	}
@@ -170,21 +170,21 @@ func (sc *branchLiteralScannerGo) addSegment(scope, seg string) error {
 	return nil
 }
 
-func (sc *branchLiteralScannerGo) scanLiteral(scope, val string) error {
+func (sc *branchLiteralScanner) scanLiteral(scope, val string) error {
 	if val == "" {
 		return nil
 	}
-	if err := checkTemplatePromptInjectionTextGo(fmt.Sprintf("manifest %q %s", sc.manifestID, scope), val); err != nil {
+	if err := checkTemplatePromptInjectionText(fmt.Sprintf("manifest %q %s", sc.manifestID, scope), val); err != nil {
 		return err
 	}
 	return sc.addSegment(scope, val)
 }
 
-func (sc *branchLiteralScannerGo) scanTemplate(scope, tpl string) error {
+func (sc *branchLiteralScanner) scanTemplate(scope, tpl string) error {
 	if tpl == "" {
 		return nil
 	}
-	if err := checkTemplatePromptInjectionTextGo(fmt.Sprintf("manifest %q %s", sc.manifestID, scope), tpl); err != nil {
+	if err := checkTemplatePromptInjectionText(fmt.Sprintf("manifest %q %s", sc.manifestID, scope), tpl); err != nil {
 		return err
 	}
 	// Also inspect literal text with `{var}` placeholders collapsed to spaces so split instructions across `{var}` are caught.
@@ -195,7 +195,7 @@ func (sc *branchLiteralScannerGo) scanTemplate(scope, tpl string) error {
 	for i < n {
 		if tpl[i] == '{' {
 			closeRel := strings.IndexByte(tpl[i+1:], '}')
-			if closeRel > 0 && isValidTemplateVarPlaceholderGo(tpl[i+1:i+1+closeRel]) {
+			if closeRel > 0 && isValidTemplateVarPlaceholder(tpl[i+1:i+1+closeRel]) {
 				if i > segStart {
 					seg := tpl[segStart:i]
 					if err := sc.addSegment(scope, seg); err != nil {
@@ -219,14 +219,14 @@ func (sc *branchLiteralScannerGo) scanTemplate(scope, tpl string) error {
 		litJoined.WriteString(seg)
 	}
 	if joined := strings.TrimSpace(litJoined.String()); joined != "" && joined != tpl {
-		if err := checkTemplatePromptInjectionTextGo(fmt.Sprintf("manifest %q %s", sc.manifestID, scope), joined); err != nil {
+		if err := checkTemplatePromptInjectionText(fmt.Sprintf("manifest %q %s", sc.manifestID, scope), joined); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func sortedStringKeysGo[V any](m map[string]V) []string {
+func sortedStringKeys[V any](m map[string]V) []string {
 	if len(m) == 0 {
 		return nil
 	}
@@ -238,7 +238,7 @@ func sortedStringKeysGo[V any](m map[string]V) []string {
 	return keys
 }
 
-func scanDSLV2VarLiteralsGo(sc *branchLiteralScannerGo, scope string, v dsl.VarSpec) error {
+func scanDSLV2VarLiterals(sc *branchLiteralScanner, scope string, v dsl.VarSpec) error {
 	if err := sc.scanLiteral(scope+".literal", v.Literal); err != nil {
 		return err
 	}
@@ -276,10 +276,10 @@ func scanDSLV2VarLiteralsGo(sc *branchLiteralScannerGo, scope string, v dsl.VarS
 			return err
 		}
 	}
-	return scanDSLV2StepsLiteralsGo(sc, scope, v.Steps)
+	return scanDSLV2StepsLiterals(sc, scope, v.Steps)
 }
 
-func scanDSLV2StepsLiteralsGo(sc *branchLiteralScannerGo, scope string, steps []dsl.StepSpec) error {
+func scanDSLV2StepsLiterals(sc *branchLiteralScanner, scope string, steps []dsl.StepSpec) error {
 	for si, st := range steps {
 		stScope := fmt.Sprintf("%s.steps[%d]", scope, si)
 		for _, pair := range []struct{ k, val string }{
@@ -304,7 +304,7 @@ func scanDSLV2StepsLiteralsGo(sc *branchLiteralScannerGo, scope string, steps []
 				return err
 			}
 		}
-		for _, mk := range sortedStringKeysGo(st.Map) {
+		for _, mk := range sortedStringKeys(st.Map) {
 			if st.Op == "urlQuery" {
 				if err := sc.scanTemplate(stScope+".map["+mk+"]", st.Map[mk]); err != nil {
 					return err
@@ -336,23 +336,23 @@ func scanDSLV2StepsLiteralsGo(sc *branchLiteralScannerGo, scope string, steps []
 	return nil
 }
 
-func scanDSLV2RecordTypesLiteralsGo(sc *branchLiteralScannerGo, scope string, rt map[string]dsl.RecordTypeSpec) error {
-	for _, rk := range sortedStringKeysGo(rt) {
+func scanDSLV2RecordTypesLiterals(sc *branchLiteralScanner, scope string, rt map[string]dsl.RecordTypeSpec) error {
+	for _, rk := range sortedStringKeys(rt) {
 		ts := rt[rk]
 		rScope := scope + "." + rk
 		if err := sc.scanTemplate(rScope+".template", ts.Template); err != nil {
 			return err
 		}
-		if err := scanDSLV2StepsLiteralsGo(sc, rScope, ts.Steps); err != nil {
+		if err := scanDSLV2StepsLiterals(sc, rScope, ts.Steps); err != nil {
 			return err
 		}
-		for _, ivk := range sortedStringKeysGo(ts.ItemVars) {
-			if err := scanDSLV2VarLiteralsGo(sc, rScope+".itemVars."+ivk, ts.ItemVars[ivk]); err != nil {
+		for _, ivk := range sortedStringKeys(ts.ItemVars) {
+			if err := scanDSLV2VarLiterals(sc, rScope+".itemVars."+ivk, ts.ItemVars[ivk]); err != nil {
 				return err
 			}
 		}
 		if len(ts.Fields) > 0 {
-			if err := scanDSLV2RecordTypesLiteralsGo(sc, rScope+".fields", ts.Fields); err != nil {
+			if err := scanDSLV2RecordTypesLiterals(sc, rScope+".fields", ts.Fields); err != nil {
 				return err
 			}
 		}
@@ -360,7 +360,7 @@ func scanDSLV2RecordTypesLiteralsGo(sc *branchLiteralScannerGo, scope string, rt
 	return nil
 }
 
-func scanDSLV2KVTableLiteralsGo(sc *branchLiteralScannerGo, scope string, kv dsl.KVTableSpec) error {
+func scanDSLV2KVTableLiterals(sc *branchLiteralScanner, scope string, kv dsl.KVTableSpec) error {
 	for _, pair := range []struct{ k, val string }{
 		{".heading", kv.Heading},
 		{".keyHeader", kv.KeyHeader},
@@ -370,7 +370,7 @@ func scanDSLV2KVTableLiteralsGo(sc *branchLiteralScannerGo, scope string, kv dsl
 			return err
 		}
 	}
-	for _, lk := range sortedStringKeysGo(kv.Labels) {
+	for _, lk := range sortedStringKeys(kv.Labels) {
 		if err := sc.scanLiteral(scope+".labels."+lk, kv.Labels[lk]); err != nil {
 			return err
 		}
@@ -378,19 +378,19 @@ func scanDSLV2KVTableLiteralsGo(sc *branchLiteralScannerGo, scope string, kv dsl
 	return nil
 }
 
-func validateDSLV2SpecTemplateLiteralsGo(manifestID, scope string, spec dsl.Spec, depth int) error {
+func validateDSLV2SpecTemplateLiterals(manifestID, scope string, spec dsl.Spec, depth int) error {
 	if depth > 5 {
 		return nil
 	}
 	for vi, vr := range spec.Variants {
-		if err := validateDSLV2SpecTemplateLiteralsGo(manifestID, fmt.Sprintf("%s.variants[%d].extract", scope, vi), vr.Spec, depth+1); err != nil {
+		if err := validateDSLV2SpecTemplateLiterals(manifestID, fmt.Sprintf("%s.variants[%d].extract", scope, vi), vr.Spec, depth+1); err != nil {
 			return err
 		}
 	}
 	// Each concrete execution branch gets its own `<= MaxBranchTemplateLiteralBytes` budget.
-	sc := &branchLiteralScannerGo{manifestID: manifestID}
+	sc := &branchLiteralScanner{manifestID: manifestID}
 	if spec.Source.XML != nil {
-		for _, fk := range sortedStringKeysGo(spec.Source.XML.Fields) {
+		for _, fk := range sortedStringKeys(spec.Source.XML.Fields) {
 			f := spec.Source.XML.Fields[fk]
 			if err := sc.scanLiteral(scope+".source.xml.fields."+fk+".join", f.Join); err != nil {
 				return err
@@ -400,7 +400,7 @@ func validateDSLV2SpecTemplateLiteralsGo(manifestID, scope string, spec dsl.Spec
 			}
 		}
 	}
-	for _, ck := range sortedStringKeysGo(spec.Collections) {
+	for _, ck := range sortedStringKeys(spec.Collections) {
 		col := spec.Collections[ck]
 		if col.DedupeBy != nil {
 			if err := sc.scanLiteral(scope+".collections."+ck+".dedupeBy.mergeSep", col.DedupeBy.MergeSep); err != nil {
@@ -420,8 +420,8 @@ func validateDSLV2SpecTemplateLiteralsGo(manifestID, scope string, spec dsl.Spec
 			}
 		}
 	}
-	for _, vk := range sortedStringKeysGo(spec.Vars) {
-		if err := scanDSLV2VarLiteralsGo(sc, scope+".vars."+vk, spec.Vars[vk]); err != nil {
+	for _, vk := range sortedStringKeys(spec.Vars) {
+		if err := scanDSLV2VarLiterals(sc, scope+".vars."+vk, spec.Vars[vk]); err != nil {
 			return err
 		}
 	}
@@ -462,7 +462,7 @@ func validateDSLV2SpecTemplateLiteralsGo(manifestID, scope string, spec dsl.Spec
 		}
 	}
 	for i, kv := range em.KVTables {
-		if err := scanDSLV2KVTableLiteralsGo(sc, fmt.Sprintf("%s.emit.kvTables[%d]", scope, i), kv); err != nil {
+		if err := scanDSLV2KVTableLiterals(sc, fmt.Sprintf("%s.emit.kvTables[%d]", scope, i), kv); err != nil {
 			return err
 		}
 	}
@@ -490,7 +490,7 @@ func validateDSLV2SpecTemplateLiteralsGo(manifestID, scope string, spec dsl.Spec
 			return err
 		}
 		if sec.KVTable != nil {
-			if err := scanDSLV2KVTableLiteralsGo(sc, sScope+".kvTable", *sec.KVTable); err != nil {
+			if err := scanDSLV2KVTableLiterals(sc, sScope+".kvTable", *sec.KVTable); err != nil {
 				return err
 			}
 		}
@@ -521,17 +521,17 @@ func validateDSLV2SpecTemplateLiteralsGo(manifestID, scope string, spec dsl.Spec
 				}
 			}
 		}
-		for _, ivk := range sortedStringKeysGo(sec.ItemVars) {
-			if err := scanDSLV2VarLiteralsGo(sc, sScope+".itemVars."+ivk, sec.ItemVars[ivk]); err != nil {
+		for _, ivk := range sortedStringKeys(sec.ItemVars) {
+			if err := scanDSLV2VarLiterals(sc, sScope+".itemVars."+ivk, sec.ItemVars[ivk]); err != nil {
 				return err
 			}
 		}
-		for _, rk := range sortedStringKeysGo(sec.RecordFields) {
+		for _, rk := range sortedStringKeys(sec.RecordFields) {
 			if err := sc.scanTemplate(sScope+".recordFields."+rk, sec.RecordFields[rk]); err != nil {
 				return err
 			}
 		}
-		if err := scanDSLV2RecordTypesLiteralsGo(sc, sScope+".recordTypes", sec.RecordTypes); err != nil {
+		if err := scanDSLV2RecordTypesLiterals(sc, sScope+".recordTypes", sec.RecordTypes); err != nil {
 			return err
 		}
 	}
@@ -540,27 +540,27 @@ func validateDSLV2SpecTemplateLiteralsGo(manifestID, scope string, spec dsl.Spec
 			return err
 		}
 	}
-	for _, rk := range sortedStringKeysGo(em.RecordFields) {
+	for _, rk := range sortedStringKeys(em.RecordFields) {
 		if err := sc.scanTemplate(scope+".emit.recordFields."+rk, em.RecordFields[rk]); err != nil {
 			return err
 		}
 	}
-	if err := scanDSLV2RecordTypesLiteralsGo(sc, scope+".emit.recordTypes", em.RecordTypes); err != nil {
+	if err := scanDSLV2RecordTypesLiterals(sc, scope+".emit.recordTypes", em.RecordTypes); err != nil {
 		return err
 	}
 	if spec.Fallback != nil {
-		if err := validateDSLV2SpecTemplateLiteralsGo(manifestID, scope+".fallback", *spec.Fallback, depth+1); err != nil {
+		if err := validateDSLV2SpecTemplateLiterals(manifestID, scope+".fallback", *spec.Fallback, depth+1); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func validateDSL1ExtractLiteralsGo(manifestID, scope string, ext *DeclarativeExtractSpec, depth int) error {
+func validateDSL1ExtractLiterals(manifestID, scope string, ext *DeclarativeExtractSpec, depth int) error {
 	if ext == nil || depth > 4 {
 		return nil
 	}
-	sc := &branchLiteralScannerGo{manifestID: manifestID}
+	sc := &branchLiteralScanner{manifestID: manifestID}
 	for _, pair := range []struct{ name, val string }{
 		{"titleTemplate", ext.TitleTemplate},
 		{"titleFallbackTemplate", ext.TitleFallbackTemplate},
@@ -573,7 +573,7 @@ func validateDSL1ExtractLiteralsGo(manifestID, scope string, ext *DeclarativeExt
 			return err
 		}
 	}
-	for _, vk := range sortedStringKeysGo(ext.Vars) {
+	for _, vk := range sortedStringKeys(ext.Vars) {
 		v := ext.Vars[vk]
 		vScope := scope + ".vars." + vk
 		if err := sc.scanTemplate(vScope+".template", v.Template); err != nil {
@@ -615,51 +615,51 @@ func validateDSL1ExtractLiteralsGo(manifestID, scope string, ext *DeclarativeExt
 				return err
 			}
 		}
-		for _, rk := range sortedStringKeysGo(sec.RecordFields) {
+		for _, rk := range sortedStringKeys(sec.RecordFields) {
 			if err := sc.scanTemplate(sScope+".recordFields."+rk, sec.RecordFields[rk]); err != nil {
 				return err
 			}
 		}
 	}
-	for _, rk := range sortedStringKeysGo(ext.RecordFields) {
+	for _, rk := range sortedStringKeys(ext.RecordFields) {
 		if err := sc.scanTemplate(scope+".recordFields."+rk, ext.RecordFields[rk]); err != nil {
 			return err
 		}
 	}
 	if ext.FallbackExtract != nil {
-		if err := validateDSL1ExtractLiteralsGo(manifestID, scope+".fallbackExtract", ext.FallbackExtract, depth+1); err != nil {
+		if err := validateDSL1ExtractLiterals(manifestID, scope+".fallbackExtract", ext.FallbackExtract, depth+1); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func validateManifestTemplateLiteralsGo(m *DeclarativeAdapterManifest) error {
+func validateManifestTemplateLiterals(m *DeclarativeAdapterManifest) error {
 	if m == nil {
 		return nil
 	}
-	if err := checkTemplatePromptInjectionTextGo(fmt.Sprintf("manifest %q name", m.ID), m.Name); err != nil {
+	if err := checkTemplatePromptInjectionText(fmt.Sprintf("manifest %q name", m.ID), m.Name); err != nil {
 		return err
 	}
-	if err := checkTemplatePromptInjectionTextGo(fmt.Sprintf("manifest %q description", m.ID), m.Description); err != nil {
+	if err := checkTemplatePromptInjectionText(fmt.Sprintf("manifest %q description", m.ID), m.Description); err != nil {
 		return err
 	}
 	if m.Extract != nil && len(m.Routes) == 0 {
-		if err := validateDSL1ExtractLiteralsGo(m.ID, "extract", m.Extract, 0); err != nil {
+		if err := validateDSL1ExtractLiterals(m.ID, "extract", m.Extract, 0); err != nil {
 			return err
 		}
 	}
 	if m.DSLV2 != nil && len(m.Routes) == 0 && len(m.HTMLRoutes) == 0 {
 		if spec, err := m.DSLV2.Get(); err != nil {
 			return err
-		} else if err := validateDSLV2SpecTemplateLiteralsGo(m.ID, "dslV2", *spec, 0); err != nil {
+		} else if err := validateDSLV2SpecTemplateLiterals(m.ID, "dslV2", *spec, 0); err != nil {
 			return err
 		}
 	}
 	var sharedChecked *dsl.LazySpec
 	for i, r := range m.Routes {
 		rScope := fmt.Sprintf("routes[%d]", i)
-		if err := validateDSL1ExtractLiteralsGo(m.ID, rScope+".extract", &r.Extract, 0); err != nil {
+		if err := validateDSL1ExtractLiterals(m.ID, rScope+".extract", &r.Extract, 0); err != nil {
 			return err
 		}
 		if r.DSLV2 != nil && r.DSLV2 == m.DSLV2 {
@@ -672,14 +672,14 @@ func validateManifestTemplateLiteralsGo(m *DeclarativeAdapterManifest) error {
 		if r.DSLV2 != nil {
 			if spec, err := r.DSLV2.Get(); err != nil {
 				return err
-			} else if err := validateDSLV2SpecTemplateLiteralsGo(m.ID, rScope+".dslV2", *spec, 0); err != nil {
+			} else if err := validateDSLV2SpecTemplateLiterals(m.ID, rScope+".dslV2", *spec, 0); err != nil {
 				return err
 			}
 		}
 	}
 	for i, hr := range m.HTMLRoutes {
 		hrScope := fmt.Sprintf("htmlRoutes[%d]", i)
-		sc := &branchLiteralScannerGo{manifestID: m.ID}
+		sc := &branchLiteralScanner{manifestID: m.ID}
 		for _, pair := range []struct{ name, val string }{
 			{"titleTemplate", hr.TitleTemplate},
 			{"titleFallbackTemplate", hr.TitleFallbackTemplate},
@@ -698,7 +698,7 @@ func validateManifestTemplateLiteralsGo(m *DeclarativeAdapterManifest) error {
 				return err
 			}
 		}
-		if err := validateDSL1ExtractLiteralsGo(m.ID, hrScope+".extract", hr.Extract, 0); err != nil {
+		if err := validateDSL1ExtractLiterals(m.ID, hrScope+".extract", hr.Extract, 0); err != nil {
 			return err
 		}
 		if hr.DSLV2 != nil && hr.DSLV2 == m.DSLV2 {
@@ -710,7 +710,7 @@ func validateManifestTemplateLiteralsGo(m *DeclarativeAdapterManifest) error {
 		if hr.DSLV2 != nil {
 			if spec, err := hr.DSLV2.Get(); err != nil {
 				return err
-			} else if err := validateDSLV2SpecTemplateLiteralsGo(m.ID, hrScope+".dslV2", *spec, 0); err != nil {
+			} else if err := validateDSLV2SpecTemplateLiterals(m.ID, hrScope+".dslV2", *spec, 0); err != nil {
 				return err
 			}
 		}

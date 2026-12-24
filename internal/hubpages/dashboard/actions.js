@@ -179,8 +179,9 @@ function renderWizardSnippet() {
     ].join('\n'),
     compose: [
       '# Save .env with EDGEFETCH_HUB_URL, EDGEFETCH_AGENT_TOKEN, EDGEFETCH_SITE_ID=' + site,
-      'curl -fsSLO https://raw.githubusercontent.com/bartrumb/edgefetch/main/compose.agent.yaml',
-      'EDGEFETCH_HUB_URL=' + HUB_ORIGIN + ' EDGEFETCH_SITE_ID=' + site + ' EDGEFETCH_AGENT_TOKEN="<YOUR_AGENT_TOKEN>" \\',
+      'curl -fsSLO https://raw.githubusercontent.com/bartrumb/edgefetch/main/deploy/docker/compose.agent.yaml',
+      'curl -fsSLO https://raw.githubusercontent.com/bartrumb/edgefetch/main/deploy/seccomp/chromium-sandbox.json',
+      'EDGEFETCH_SECCOMP_PROFILE=./chromium-sandbox.json EDGEFETCH_HUB_URL=' + HUB_ORIGIN + ' EDGEFETCH_SITE_ID=' + site + ' EDGEFETCH_AGENT_TOKEN="<YOUR_AGENT_TOKEN>" \\',
       '  docker compose -f compose.agent.yaml up -d',
     ].join('\n'),
     go: [

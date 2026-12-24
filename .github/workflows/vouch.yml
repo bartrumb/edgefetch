@@ -48,7 +48,7 @@ jobs:
           if [ "$author_lc" != "bartrumb" ] && [ "$author_lc" != "dependabot[bot]" ]; then
             protected_touched="$({ git diff --name-only "${BASE_SHA}...${HEAD_SHA}" -- .github/ keys/; git diff --name-only "${BASE_SHA}" "${HEAD_SHA}" -- .github/ keys/; } | sort -u)"
             if [ -n "$protected_touched" ]; then
-              echo "::error::External pull requests may not modify .github/ workflows or keys/ (CONTRIBUTING.md)."
+              echo "::error::External pull requests may not modify .github/ workflows or keys/ (.github/CONTRIBUTING.md)."
               exit 1
             fi
           fi

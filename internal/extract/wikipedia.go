@@ -13,9 +13,9 @@ const (
 	// DefaultWikipediaHourlyArticleLimit is the polite single-article ceiling per caller per Wikimedia host per hour.
 	DefaultWikipediaHourlyArticleLimit = 200
 
-	maxMediaWikiMarkdownBytesWikiGo = 2 * 1024 * 1024
-	wikimediaEnterpriseURLWikiGo    = "https://enterprise.wikimedia.com/"
-	wikimediaDumpsURLWikiGo         = "https://dumps.wikimedia.org/"
+	maxMediaWikiMarkdownBytesWiki = 2 * 1024 * 1024
+	wikimediaEnterpriseURLWiki    = "https://enterprise.wikimedia.com/"
+	wikimediaDumpsURLWiki         = "https://dumps.wikimedia.org/"
 )
 
 // ParsedWikipediaArticle holds the normalized canonical components of a Wikipedia article URL.
@@ -31,25 +31,25 @@ type ParsedWikipediaArticle struct {
 }
 
 var (
-	wikipediaLangReWikiGo               = newLazyRegexp(`(?i)^[a-z]{2,12}(?:-[a-z0-9]{1,12}){0,2}$`)
-	reQueryDisallowedWikiGo             = newLazyRegexp(`(?i)[?&](?:diff|veaction)=`)
-	rePositiveNumericIDWikiGo           = newLazyRegexp(`^0*([1-9][0-9]{0,14})$`)
-	rePercentDotOnlyWikiGo              = newLazyRegexp(`(?i)^(?:%2e|\.)+$`)
-	reGuessDisallowedWikiGo             = newLazyRegexp(`(?i)(?:^|\s)(?:site:|filetype:|intitle:|inurl:|OR\b|AND\b|NOT\b|-)|\bhttps?://|["*?]`)
-	reGuessUpperOrPunctWikiGo           = newLazyRegexp(`[A-Z0-9/.+-]`)
-	reGuessAllUpperDigitWikiGo          = newLazyRegexp(`^[A-Z0-9]+$`)
-	reJumpToContentWikiGo               = newLazyRegexp(`(?i)^\[(?:Jump to content|Zum Inhalt springen|Aller au contenu)\]\(#[^)]*\)$`)
-	reWikidataStandaloneWikiGo          = newLazyRegexp(`(?i)^\[[^\]]{1,64}\]\(https?://(?:www\.)?wikidata\.org/wiki/Special:EntityPage/[^)]*\)$`)
-	reFromWikipediaWikiGo               = newLazyRegexp(`(?i)^(?:From Wikipedia, the free encyclopedia|Aus Wikipedia, der freien Enzyklopädie|Un article de Wikipédia, l'encyclopédie libre\.?)$`)
-	reLanguageCountWikiGo               = newLazyRegexp(`(?i)^\d{1,4}[ \t]+(?:languages|language|Sprachen|langues|idiomas|lingue)$`)
-	reFlaggedRevsWikiGo                 = newLazyRegexp(`(?i)^(?:\*{1,2})?(?:Checked|Gesichtet|Vérifié|Revisado)(?:\*{1,2})?$`)
-	reWikidataEntityURLWikiGo           = newLazyRegexp(`(?i)^https?://(?:www\.)?wikidata\.org/wiki/Special:EntityPage/`)
-	reActionEditURLWikiGo               = newLazyRegexp(`(?i)[?&]action=edit`)
-	reCiteURLWikiGo                     = newLazyRegexp(`(?i)(?:^#cite_(?:note|ref)|Wikipedia:(?:Citation_needed|Please_clarify|Disputed_statement))`)
-	reCiteLabelWikiGo                   = newLazyRegexp(`(?is)^(?:\d{1,4}|[a-z]|(?:note|nb|lower-alpha|upper-alpha)[ \t]*\d{1,3}|citation needed|clarification needed|when\?|who\?|dubious.{0,48})$`)
-	reEditMarkerInnerWikiGo             = newLazyRegexp(`(?i)^(?:edit|Bearbeiten(?:[ \t]*\|[ \t]*Quelltext bearbeiten)?|modifier(?:[ \t]*\|[ \t]*modifier le code)?|editar|citation needed|clarification needed|when\?|who\?|dubious[ \t]*[–-][ \t]*discuss)$`)
-	reFnBacklinkWikiGo                  = newLazyRegexp(`(?i)^\[\^[a-z0-9]{1,32}\][ \t]*`)
-	nonEditionWikipediaSubdomainsWikiGo = map[string]bool{
+	wikipediaLangReWiki               = newLazyRegexp(`(?i)^[a-z]{2,12}(?:-[a-z0-9]{1,12}){0,2}$`)
+	reQueryDisallowedWiki             = newLazyRegexp(`(?i)[?&](?:diff|veaction)=`)
+	rePositiveNumericIDWiki           = newLazyRegexp(`^0*([1-9][0-9]{0,14})$`)
+	rePercentDotOnlyWiki              = newLazyRegexp(`(?i)^(?:%2e|\.)+$`)
+	reGuessDisallowedWiki             = newLazyRegexp(`(?i)(?:^|\s)(?:site:|filetype:|intitle:|inurl:|OR\b|AND\b|NOT\b|-)|\bhttps?://|["*?]`)
+	reGuessUpperOrPunctWiki           = newLazyRegexp(`[A-Z0-9/.+-]`)
+	reGuessAllUpperDigitWiki          = newLazyRegexp(`^[A-Z0-9]+$`)
+	reJumpToContentWiki               = newLazyRegexp(`(?i)^\[(?:Jump to content|Zum Inhalt springen|Aller au contenu)\]\(#[^)]*\)$`)
+	reWikidataStandaloneWiki          = newLazyRegexp(`(?i)^\[[^\]]{1,64}\]\(https?://(?:www\.)?wikidata\.org/wiki/Special:EntityPage/[^)]*\)$`)
+	reFromWikipediaWiki               = newLazyRegexp(`(?i)^(?:From Wikipedia, the free encyclopedia|Aus Wikipedia, der freien Enzyklopädie|Un article de Wikipédia, l'encyclopédie libre\.?)$`)
+	reLanguageCountWiki               = newLazyRegexp(`(?i)^\d{1,4}[ \t]+(?:languages|language|Sprachen|langues|idiomas|lingue)$`)
+	reFlaggedRevsWiki                 = newLazyRegexp(`(?i)^(?:\*{1,2})?(?:Checked|Gesichtet|Vérifié|Revisado)(?:\*{1,2})?$`)
+	reWikidataEntityURLWiki           = newLazyRegexp(`(?i)^https?://(?:www\.)?wikidata\.org/wiki/Special:EntityPage/`)
+	reActionEditURLWiki               = newLazyRegexp(`(?i)[?&]action=edit`)
+	reCiteURLWiki                     = newLazyRegexp(`(?i)(?:^#cite_(?:note|ref)|Wikipedia:(?:Citation_needed|Please_clarify|Disputed_statement))`)
+	reCiteLabelWiki                   = newLazyRegexp(`(?is)^(?:\d{1,4}|[a-z]|(?:note|nb|lower-alpha|upper-alpha)[ \t]*\d{1,3}|citation needed|clarification needed|when\?|who\?|dubious.{0,48})$`)
+	reEditMarkerInnerWiki             = newLazyRegexp(`(?i)^(?:edit|Bearbeiten(?:[ \t]*\|[ \t]*Quelltext bearbeiten)?|modifier(?:[ \t]*\|[ \t]*modifier le code)?|editar|citation needed|clarification needed|when\?|who\?|dubious[ \t]*[–-][ \t]*discuss)$`)
+	reFnBacklinkWiki                  = newLazyRegexp(`(?i)^\[\^[a-z0-9]{1,32}\][ \t]*`)
+	nonEditionWikipediaSubdomainsWiki = map[string]bool{
 		"www":        true,
 		"m":          true,
 		"zero":       true,
@@ -75,7 +75,7 @@ var (
 		"usability":  true,
 		"wg-en":      true,
 	}
-	disallowedWikipediaNamespacesWikiGo = map[string]bool{
+	disallowedWikipediaNamespacesWiki = map[string]bool{
 		"special":                true,
 		"talk":                   true,
 		"user":                   true,
@@ -165,7 +165,7 @@ var (
 		"шаблон":                 true,
 		"категория":              true,
 	}
-	stopLowerWordsWikiGo = map[string]bool{
+	stopLowerWordsWiki = map[string]bool{
 		"of":   true,
 		"the":  true,
 		"in":   true,
@@ -182,14 +182,14 @@ var (
 	}
 )
 
-func hasSubdomainWikiGo(host, suffix string) bool {
+func hasSubdomainWiki(host, suffix string) bool {
 	return strings.HasSuffix(host, suffix) && len(host) > len(suffix)
 }
 
 // IsWikipediaHost reports whether rawHost is wikipedia.org or a subdomain of wikipedia.org.
 func IsWikipediaHost(rawHost string) bool {
 	h := strings.TrimRight(strings.ToLower(strings.TrimSpace(rawHost)), ".")
-	return h == "wikipedia.org" || hasSubdomainWikiGo(h, ".wikipedia.org")
+	return h == "wikipedia.org" || hasSubdomainWiki(h, ".wikipedia.org")
 }
 
 // IsWikimediaHost reports whether rawHost belongs to Wikipedia or a sister Wikimedia project domain.
@@ -199,22 +199,22 @@ func IsWikimediaHost(rawHost string) bool {
 		return false
 	}
 	return IsWikipediaHost(h) ||
-		h == "wikimedia.org" || hasSubdomainWikiGo(h, ".wikimedia.org") ||
-		h == "wiktionary.org" || hasSubdomainWikiGo(h, ".wiktionary.org") ||
-		h == "wikibooks.org" || hasSubdomainWikiGo(h, ".wikibooks.org") ||
-		h == "wikiquote.org" || hasSubdomainWikiGo(h, ".wikiquote.org") ||
-		h == "wikisource.org" || hasSubdomainWikiGo(h, ".wikisource.org") ||
-		h == "wikiversity.org" || hasSubdomainWikiGo(h, ".wikiversity.org") ||
-		h == "wikivoyage.org" || hasSubdomainWikiGo(h, ".wikivoyage.org") ||
-		h == "wikidata.org" || hasSubdomainWikiGo(h, ".wikidata.org") ||
-		h == "mediawiki.org" || hasSubdomainWikiGo(h, ".mediawiki.org")
+		h == "wikimedia.org" || hasSubdomainWiki(h, ".wikimedia.org") ||
+		h == "wiktionary.org" || hasSubdomainWiki(h, ".wiktionary.org") ||
+		h == "wikibooks.org" || hasSubdomainWiki(h, ".wikibooks.org") ||
+		h == "wikiquote.org" || hasSubdomainWiki(h, ".wikiquote.org") ||
+		h == "wikisource.org" || hasSubdomainWiki(h, ".wikisource.org") ||
+		h == "wikiversity.org" || hasSubdomainWiki(h, ".wikiversity.org") ||
+		h == "wikivoyage.org" || hasSubdomainWiki(h, ".wikivoyage.org") ||
+		h == "wikidata.org" || hasSubdomainWiki(h, ".wikidata.org") ||
+		h == "mediawiki.org" || hasSubdomainWiki(h, ".mediawiki.org")
 }
 
 // ExtractWikipediaLangFromHost extracts the canonical language edition code from `<lang>.wikipedia.org`
 // or `<lang>.m.wikipedia.org`, returning `""` for non-edition hosts (`www`, `meta`, `commons`, etc.).
 func ExtractWikipediaLangFromHost(rawHost string) string {
 	h := strings.TrimRight(strings.ToLower(strings.TrimSpace(rawHost)), ".")
-	if !hasSubdomainWikiGo(h, ".wikipedia.org") {
+	if !hasSubdomainWiki(h, ".wikipedia.org") {
 		return ""
 	}
 	sub := h[:len(h)-len(".wikipedia.org")]
@@ -222,7 +222,7 @@ func ExtractWikipediaLangFromHost(rawHost string) string {
 	if strings.HasSuffix(sub, ".m") {
 		cleanSub = sub[:len(sub)-2]
 	}
-	if cleanSub == "" || nonEditionWikipediaSubdomainsWikiGo[cleanSub] || !wikipediaLangReWikiGo.MatchString(cleanSub) {
+	if cleanSub == "" || nonEditionWikipediaSubdomainsWiki[cleanSub] || !wikipediaLangReWiki.MatchString(cleanSub) {
 		return ""
 	}
 	return cleanSub
@@ -234,13 +234,13 @@ func NormalizeWikipediaLang(rawLang, fallback string) string {
 		fallback = "en"
 	}
 	clean := strings.ToLower(strings.TrimSpace(rawLang))
-	if clean != "" && !nonEditionWikipediaSubdomainsWikiGo[clean] && wikipediaLangReWikiGo.MatchString(clean) {
+	if clean != "" && !nonEditionWikipediaSubdomainsWiki[clean] && wikipediaLangReWiki.MatchString(clean) {
 		return clean
 	}
 	return fallback
 }
 
-func safeDecodeWikiSegmentWikiGo(seg string) string {
+func safeDecodeWikiSegmentWiki(seg string) string {
 	if strings.IndexByte(seg, '%') < 0 {
 		return seg
 	}
@@ -251,21 +251,21 @@ func safeDecodeWikiSegmentWikiGo(seg string) string {
 	return decoded
 }
 
-func hasUnsafeWikiTitlePathSegmentsWikiGo(rawOrDecoded string) bool {
+func hasUnsafeWikiTitlePathSegmentsWiki(rawOrDecoded string) bool {
 	parts := strings.Split(rawOrDecoded, "/")
 	for _, part := range parts {
 		clean := strings.TrimSpace(part)
 		if clean == "" || clean == "." || clean == ".." {
 			return true
 		}
-		if rePercentDotOnlyWikiGo.MatchString(clean) {
+		if rePercentDotOnlyWiki.MatchString(clean) {
 			return true
 		}
 	}
 	return false
 }
 
-func collapseSpacesToUnderscoreWikiGo(s string, collapseUnderscores bool) string {
+func collapseSpacesToUnderscoreWiki(s string, collapseUnderscores bool) string {
 	var b strings.Builder
 	b.Grow(len(s))
 	lastUnderscore := false
@@ -296,7 +296,7 @@ func collapseSpacesToUnderscoreWikiGo(s string, collapseUnderscores bool) string
 	return b.String()
 }
 
-func collapseWikiTitleSpacesWikiGo(s string) string {
+func collapseWikiTitleSpacesWiki(s string) string {
 	var b strings.Builder
 	b.Grow(len(s))
 	inSpace := false
@@ -314,7 +314,7 @@ func collapseWikiTitleSpacesWikiGo(s string) string {
 	return strings.TrimSpace(b.String())
 }
 
-func upperFirstRuneWikiGo(s string) string {
+func upperFirstRuneWiki(s string) string {
 	if s == "" {
 		return ""
 	}
@@ -325,7 +325,7 @@ func upperFirstRuneWikiGo(s string) string {
 	return strings.ToUpper(string(r)) + s[width:]
 }
 
-func isWikiPathUnescapedByteWikiGo(c byte) bool {
+func isWikiPathUnescapedByteWiki(c byte) bool {
 	if (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') {
 		return true
 	}
@@ -336,13 +336,13 @@ func isWikiPathUnescapedByteWikiGo(c byte) bool {
 	return false
 }
 
-func encodeWikiSegmentPartWikiGo(part string) string {
+func encodeWikiSegmentPartWiki(part string) string {
 	const hexUpper = "0123456789ABCDEF"
 	var b strings.Builder
 	b.Grow(len(part) + 8)
 	for i := 0; i < len(part); i++ {
 		c := part[i]
-		if isWikiPathUnescapedByteWikiGo(c) {
+		if isWikiPathUnescapedByteWiki(c) {
 			b.WriteByte(c)
 		} else {
 			b.WriteByte('%')
@@ -353,19 +353,19 @@ func encodeWikiSegmentPartWikiGo(part string) string {
 	return b.String()
 }
 
-func encodeCanonicalWikiTitlePathWikiGo(decodedTitle string) string {
+func encodeCanonicalWikiTitlePathWiki(decodedTitle string) string {
 	trimmed := strings.TrimSpace(decodedTitle)
-	underscored := collapseSpacesToUnderscoreWikiGo(trimmed, true)
-	if underscored == "" || strings.HasPrefix(underscored, ":") || hasUnsafeWikiTitlePathSegmentsWikiGo(underscored) {
+	underscored := collapseSpacesToUnderscoreWiki(trimmed, true)
+	if underscored == "" || strings.HasPrefix(underscored, ":") || hasUnsafeWikiTitlePathSegmentsWiki(underscored) {
 		return ""
 	}
-	titled := upperFirstRuneWikiGo(underscored)
+	titled := upperFirstRuneWiki(underscored)
 	segments := strings.Split(titled, "/")
 	for i, seg := range segments {
 		if seg == "" || seg == "." || seg == ".." {
 			return ""
 		}
-		segments[i] = encodeWikiSegmentPartWikiGo(seg)
+		segments[i] = encodeWikiSegmentPartWiki(seg)
 	}
 	return strings.Join(segments, "/")
 }
@@ -374,10 +374,10 @@ func encodeCanonicalWikiTitlePathWikiGo(decodedTitle string) string {
 // or targets a non-article MediaWiki namespace (`Special:`, `Talk:`, `User:`, `Wikipedia:`, `File:`, localized equivalents, etc.).
 func IsDisallowedWikipediaTitle(decodedTitle string) bool {
 	rawTrimmed := strings.TrimSpace(decodedTitle)
-	if rawTrimmed == "" || strings.HasPrefix(rawTrimmed, ":") || hasUnsafeWikiTitlePathSegmentsWikiGo(rawTrimmed) {
+	if rawTrimmed == "" || strings.HasPrefix(rawTrimmed, ":") || hasUnsafeWikiTitlePathSegmentsWiki(rawTrimmed) {
 		return true
 	}
-	trimmed := strings.TrimLeft(collapseSpacesToUnderscoreWikiGo(rawTrimmed, false), "_")
+	trimmed := strings.TrimLeft(collapseSpacesToUnderscoreWiki(rawTrimmed, false), "_")
 	if trimmed == "" || strings.HasPrefix(trimmed, ":") {
 		return true
 	}
@@ -389,7 +389,7 @@ func IsDisallowedWikipediaTitle(decodedTitle string) bool {
 	if prefix == "" {
 		return true
 	}
-	if disallowedWikipediaNamespacesWikiGo[prefix] {
+	if disallowedWikipediaNamespacesWiki[prefix] {
 		return true
 	}
 	if strings.HasSuffix(prefix, "_talk") || strings.HasSuffix(prefix, "_diskussion") || strings.HasSuffix(prefix, "_discusión") {
@@ -398,21 +398,21 @@ func IsDisallowedWikipediaTitle(decodedTitle string) bool {
 	return false
 }
 
-type queryPairWikiGo struct {
+type queryPairWiki struct {
 	key string
 	val string
 }
 
-type rawWikiURLPartsWikiGo struct {
+type rawWikiURLPartsWiki struct {
 	scheme        string
 	hostname      string
 	pathname      string
 	rawSearch     string
-	queryPairs    []queryPairWikiGo
+	queryPairs    []queryPairWiki
 	sectionAnchor string
 }
 
-func decodeFormComponentWikiGo(raw string) string {
+func decodeFormComponentWiki(raw string) string {
 	replaced := strings.ReplaceAll(raw, "+", " ")
 	if strings.IndexByte(replaced, '%') < 0 {
 		return replaced
@@ -421,8 +421,8 @@ func decodeFormComponentWikiGo(raw string) string {
 	out.Grow(len(replaced))
 	for i := 0; i < len(replaced); i++ {
 		if replaced[i] == '%' && i+2 < len(replaced) {
-			hi := hexValWikiGo(replaced[i+1])
-			lo := hexValWikiGo(replaced[i+2])
+			hi := hexValWiki(replaced[i+1])
+			lo := hexValWiki(replaced[i+2])
 			if hi >= 0 && lo >= 0 {
 				out.WriteByte(byte(hi<<4 | lo))
 				i += 2
@@ -438,7 +438,7 @@ func decodeFormComponentWikiGo(raw string) string {
 	return strings.ToValidUTF8(s, "\uFFFD")
 }
 
-func hexValWikiGo(c byte) int {
+func hexValWiki(c byte) int {
 	switch {
 	case c >= '0' && c <= '9':
 		return int(c - '0')
@@ -451,7 +451,7 @@ func hexValWikiGo(c byte) int {
 	}
 }
 
-func parseRawWikiURLPartsWikiGo(rawURL string) *rawWikiURLPartsWikiGo {
+func parseRawWikiURLPartsWiki(rawURL string) *rawWikiURLPartsWiki {
 	s := strings.TrimSpace(rawURL)
 	if s == "" {
 		return nil
@@ -511,7 +511,7 @@ func parseRawWikiURLPartsWikiGo(rawURL string) *rawWikiURLPartsWikiGo {
 		return nil
 	}
 
-	var pairs []queryPairWikiGo
+	var pairs []queryPairWiki
 	if len(rawSearch) > 1 {
 		for _, seg := range strings.Split(rawSearch[1:], "&") {
 			if seg == "" {
@@ -519,21 +519,21 @@ func parseRawWikiURLPartsWikiGo(rawURL string) *rawWikiURLPartsWikiGo {
 			}
 			var k, v string
 			if eq := strings.IndexByte(seg, '='); eq >= 0 {
-				k = decodeFormComponentWikiGo(seg[:eq])
-				v = decodeFormComponentWikiGo(seg[eq+1:])
+				k = decodeFormComponentWiki(seg[:eq])
+				v = decodeFormComponentWiki(seg[eq+1:])
 			} else {
-				k = decodeFormComponentWikiGo(seg)
+				k = decodeFormComponentWiki(seg)
 			}
-			pairs = append(pairs, queryPairWikiGo{key: k, val: v})
+			pairs = append(pairs, queryPairWiki{key: k, val: v})
 		}
 	}
 
 	anchor := ""
 	if rawFragment != "" {
-		anchor = strings.TrimSpace(safeDecodeWikiSegmentWikiGo(rawFragment))
+		anchor = strings.TrimSpace(safeDecodeWikiSegmentWiki(rawFragment))
 	}
 
-	return &rawWikiURLPartsWikiGo{
+	return &rawWikiURLPartsWiki{
 		scheme:        scheme,
 		hostname:      authority,
 		pathname:      pathname,
@@ -543,7 +543,7 @@ func parseRawWikiURLPartsWikiGo(rawURL string) *rawWikiURLPartsWikiGo {
 	}
 }
 
-func getAllQueryParamsWikiGo(pairs []queryPairWikiGo, key string) []string {
+func getAllQueryParamsWiki(pairs []queryPairWiki, key string) []string {
 	var out []string
 	for _, p := range pairs {
 		if p.key == key {
@@ -553,16 +553,16 @@ func getAllQueryParamsWikiGo(pairs []queryPairWikiGo, key string) []string {
 	return out
 }
 
-func lastQueryParamWikiGo(pairs []queryPairWikiGo, key string) (string, bool) {
-	vals := getAllQueryParamsWikiGo(pairs, key)
+func lastQueryParamWiki(pairs []queryPairWiki, key string) (string, bool) {
+	vals := getAllQueryParamsWiki(pairs, key)
 	if len(vals) == 0 {
 		return "", false
 	}
 	return vals[len(vals)-1], true
 }
 
-func parsePositiveWikiNumericIDWikiGo(raw string) string {
-	m := rePositiveNumericIDWikiGo.FindStringSubmatch(strings.TrimSpace(raw))
+func parsePositiveWikiNumericIDWiki(raw string) string {
+	m := rePositiveNumericIDWiki.FindStringSubmatch(strings.TrimSpace(raw))
 	if len(m) < 2 {
 		return ""
 	}
@@ -573,7 +573,7 @@ func parsePositiveWikiNumericIDWikiGo(raw string) string {
 // mobile `<lang>.m.wikipedia.org`, and `/w/index.php?title=` or `?oldid=`/`?curid=`), returning nil for non-Wikipedia URLs,
 // credentials, `/w/api.php`, `/w/rest.php`, non-view/render actions, diffs, traversal paths, or disallowed namespaces.
 func ParseWikipediaArticleURL(rawURL string) *ParsedWikipediaArticle {
-	u := parseRawWikiURLPartsWikiGo(rawURL)
+	u := parseRawWikiURLPartsWiki(rawURL)
 	if u == nil {
 		return nil
 	}
@@ -584,10 +584,10 @@ func ParseWikipediaArticleURL(rawURL string) *ParsedWikipediaArticle {
 	host := lang + ".wikipedia.org"
 
 	if u.rawSearch != "" {
-		if reQueryDisallowedWikiGo.MatchString(u.rawSearch) {
+		if reQueryDisallowedWiki.MatchString(u.rawSearch) {
 			return nil
 		}
-		for _, rawAct := range getAllQueryParamsWikiGo(u.queryPairs, "action") {
+		for _, rawAct := range getAllQueryParamsWiki(u.queryPairs, "action") {
 			act := strings.ToLower(strings.TrimSpace(rawAct))
 			if act != "" && act != "view" && act != "render" {
 				return nil
@@ -605,38 +605,38 @@ func ParseWikipediaArticleURL(rawURL string) *ParsedWikipediaArticle {
 
 	if isWikiPath {
 		rawSlug := strings.TrimRight(u.pathname[len("/wiki/"):], "/")
-		if rawSlug == "" || hasUnsafeWikiTitlePathSegmentsWikiGo(rawSlug) {
+		if rawSlug == "" || hasUnsafeWikiTitlePathSegmentsWiki(rawSlug) {
 			return nil
 		}
-		rawDecodedSlug := safeDecodeWikiSegmentWikiGo(rawSlug)
-		if rawDecodedSlug == "" || hasUnsafeWikiTitlePathSegmentsWikiGo(rawDecodedSlug) {
+		rawDecodedSlug := safeDecodeWikiSegmentWiki(rawSlug)
+		if rawDecodedSlug == "" || hasUnsafeWikiTitlePathSegmentsWiki(rawDecodedSlug) {
 			return nil
 		}
 		rawTitleCandidate = rawDecodedSlug
-		for _, qt := range getAllQueryParamsWikiGo(u.queryPairs, "title") {
-			cleanQt := collapseWikiTitleSpacesWikiGo(qt)
-			if cleanQt == "" || hasUnsafeWikiTitlePathSegmentsWikiGo(qt) || IsDisallowedWikipediaTitle(cleanQt) {
+		for _, qt := range getAllQueryParamsWiki(u.queryPairs, "title") {
+			cleanQt := collapseWikiTitleSpacesWiki(qt)
+			if cleanQt == "" || hasUnsafeWikiTitlePathSegmentsWiki(qt) || IsDisallowedWikipediaTitle(cleanQt) {
 				return nil
 			}
 		}
 	} else if isIndexScriptPath && u.rawSearch != "" {
-		for _, qt := range getAllQueryParamsWikiGo(u.queryPairs, "title") {
-			cleanQt := collapseWikiTitleSpacesWikiGo(qt)
-			if cleanQt != "" && (hasUnsafeWikiTitlePathSegmentsWikiGo(qt) || IsDisallowedWikipediaTitle(cleanQt)) {
+		for _, qt := range getAllQueryParamsWiki(u.queryPairs, "title") {
+			cleanQt := collapseWikiTitleSpacesWiki(qt)
+			if cleanQt != "" && (hasUnsafeWikiTitlePathSegmentsWiki(qt) || IsDisallowedWikipediaTitle(cleanQt)) {
 				return nil
 			}
 		}
-		queryTitle, hasTitle := lastQueryParamWikiGo(u.queryPairs, "title")
+		queryTitle, hasTitle := lastQueryParamWiki(u.queryPairs, "title")
 		if hasTitle && strings.TrimSpace(queryTitle) != "" {
-			if hasUnsafeWikiTitlePathSegmentsWikiGo(queryTitle) {
+			if hasUnsafeWikiTitlePathSegmentsWiki(queryTitle) {
 				return nil
 			}
 			rawTitleCandidate = queryTitle
 		} else {
-			rawOld, _ := lastQueryParamWikiGo(u.queryPairs, "oldid")
-			rawCur, _ := lastQueryParamWikiGo(u.queryPairs, "curid")
-			oldNum := parsePositiveWikiNumericIDWikiGo(rawOld)
-			curNum := parsePositiveWikiNumericIDWikiGo(rawCur)
+			rawOld, _ := lastQueryParamWiki(u.queryPairs, "oldid")
+			rawCur, _ := lastQueryParamWiki(u.queryPairs, "curid")
+			oldNum := parsePositiveWikiNumericIDWiki(rawOld)
+			curNum := parsePositiveWikiNumericIDWiki(rawCur)
 			resolvedID := oldNum
 			paramName := "oldid"
 			if resolvedID == "" {
@@ -663,11 +663,11 @@ func ParseWikipediaArticleURL(rawURL string) *ParsedWikipediaArticle {
 		return nil
 	}
 
-	decoded := collapseWikiTitleSpacesWikiGo(rawTitleCandidate)
+	decoded := collapseWikiTitleSpacesWiki(rawTitleCandidate)
 	if decoded == "" || IsDisallowedWikipediaTitle(decoded) {
 		return nil
 	}
-	encodedSlug := encodeCanonicalWikiTitlePathWikiGo(decoded)
+	encodedSlug := encodeCanonicalWikiTitlePathWiki(decoded)
 	if encodedSlug == "" {
 		return nil
 	}
@@ -676,7 +676,7 @@ func ParseWikipediaArticleURL(rawURL string) *ParsedWikipediaArticle {
 	if err != nil || parsedCheck.EscapedPath() != "/wiki/"+encodedSlug {
 		return nil
 	}
-	canonicalTitle := upperFirstRuneWikiGo(decoded)
+	canonicalTitle := upperFirstRuneWiki(decoded)
 	underscoredTitle := strings.ReplaceAll(canonicalTitle, " ", "_")
 	return &ParsedWikipediaArticle{
 		CanonicalURL:     canonicalURL,
@@ -690,7 +690,7 @@ func ParseWikipediaArticleURL(rawURL string) *ParsedWikipediaArticle {
 	}
 }
 
-func utf16LenWikiGo(s string) int {
+func utf16LenWiki(s string) int {
 	n := 0
 	for _, r := range s {
 		if r >= 0x10000 {
@@ -706,10 +706,10 @@ func utf16LenWikiGo(s string) int {
 // only when rawQuery looks like a concise article title (`<= 6` words, `<= 120` chars, no search operators or disallowed namespaces).
 func BuildWikipediaDirectTitleGuessURL(rawQuery, lang string) string {
 	q := strings.TrimSpace(rawQuery)
-	if q == "" || utf16LenWikiGo(q) > 120 {
+	if q == "" || utf16LenWiki(q) > 120 {
 		return ""
 	}
-	if reGuessDisallowedWikiGo.MatchString(q) {
+	if reGuessDisallowedWiki.MatchString(q) {
 		return ""
 	}
 	words := strings.Fields(q)
@@ -725,23 +725,23 @@ func BuildWikipediaDirectTitleGuessURL(rawQuery, lang string) string {
 	for idx, w := range words {
 		_, firstWidth := utf8.DecodeRuneInString(w)
 		rest := w[firstWidth:]
-		if reGuessUpperOrPunctWikiGo.MatchString(rest) || reGuessAllUpperDigitWikiGo.MatchString(w) {
+		if reGuessUpperOrPunctWiki.MatchString(rest) || reGuessAllUpperDigitWiki.MatchString(w) {
 			if idx == 0 {
-				casedWords[idx] = upperFirstRuneWikiGo(w)
+				casedWords[idx] = upperFirstRuneWiki(w)
 			} else {
 				casedWords[idx] = w
 			}
 			continue
 		}
 		low := strings.ToLower(w)
-		if idx > 0 && stopLowerWordsWikiGo[low] {
+		if idx > 0 && stopLowerWordsWiki[low] {
 			casedWords[idx] = low
 		} else {
-			casedWords[idx] = upperFirstRuneWikiGo(low)
+			casedWords[idx] = upperFirstRuneWiki(low)
 		}
 	}
 
-	encoded := encodeCanonicalWikiTitlePathWikiGo(strings.Join(casedWords, " "))
+	encoded := encodeCanonicalWikiTitlePathWiki(strings.Join(casedWords, " "))
 	if encoded == "" {
 		return ""
 	}
@@ -763,10 +763,10 @@ func BuildWikimediaRobotsSuggestion(rawHost string) string {
 	wikiHost := lang + ".wikipedia.org"
 	return "Wikipedia search and API paths are robots-disallowed. Use `search` with `site:" + wikiHost + "` (or `wikipedia: true`), " +
 		"or fetch `https://" + wikiHost + "/wiki/<Title>` directly. For bulk or structured corpus access, use Wikimedia Enterprise " +
-		"(" + wikimediaEnterpriseURLWikiGo + ") or Wikimedia Dumps (" + wikimediaDumpsURLWikiGo + ")."
+		"(" + wikimediaEnterpriseURLWiki + ") or Wikimedia Dumps (" + wikimediaDumpsURLWiki + ")."
 }
 
-func capUTF8BytesWikiGo(s string, maxBytes int) string {
+func capUTF8BytesWiki(s string, maxBytes int) string {
 	if len(s) <= maxBytes {
 		return s
 	}
@@ -777,7 +777,7 @@ func capUTF8BytesWikiGo(s string, maxBytes int) string {
 	return s[:end]
 }
 
-func parseFenceLineWikiGo(ln string) (fenceChar byte, fenceLen int, rest string, ok bool) {
+func parseFenceLineWiki(ln string) (fenceChar byte, fenceLen int, rest string, ok bool) {
 	i := 0
 	for i < len(ln) && i < 3 && (ln[i] == ' ' || ln[i] == '\t') {
 		i++
@@ -797,7 +797,7 @@ func parseFenceLineWikiGo(ln string) (fenceChar byte, fenceLen int, rest string,
 	return ch, i - start, tail, true
 }
 
-func isHorizontalSpacesOnlyWikiGo(s string) bool {
+func isHorizontalSpacesOnlyWiki(s string) bool {
 	for i := 0; i < len(s); i++ {
 		if s[i] != ' ' && s[i] != '\t' {
 			return false
@@ -806,7 +806,7 @@ func isHorizontalSpacesOnlyWikiGo(s string) bool {
 	return true
 }
 
-func stripMediaWikiInlineLinksLinearWikiGo(ln string) string {
+func stripMediaWikiInlineLinksLinearWiki(ln string) string {
 	if !strings.Contains(ln, "](") || strings.IndexByte(ln, ')') < 0 {
 		return ln
 	}
@@ -897,9 +897,9 @@ func stripMediaWikiInlineLinksLinearWikiGo(ln string) string {
 				}
 				label := ln[openBr+1 : lblEnd]
 				linkURL := ln[mid+2 : endParen]
-				isWikidataSitelink := !hasDoubleOpen && reWikidataEntityURLWikiGo.MatchString(linkURL)
-				isActionEdit := reActionEditURLWikiGo.MatchString(linkURL)
-				isCiteLink := reCiteURLWikiGo.MatchString(linkURL) && reCiteLabelWikiGo.MatchString(label)
+				isWikidataSitelink := !hasDoubleOpen && reWikidataEntityURLWiki.MatchString(linkURL)
+				isActionEdit := reActionEditURLWiki.MatchString(linkURL)
+				isCiteLink := reCiteURLWiki.MatchString(linkURL) && reCiteLabelWiki.MatchString(label)
 
 				if isWikidataSitelink || isActionEdit || isCiteLink {
 					cutStart := openStart
@@ -929,11 +929,11 @@ func stripMediaWikiInlineLinksLinearWikiGo(ln string) string {
 	return out.String()
 }
 
-func isWordByteWikiGo(c byte) bool {
+func isWordByteWiki(c byte) bool {
 	return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_'
 }
 
-func hasFoldWordPrefixWikiGo(s, prefixLower string) bool {
+func hasFoldWordPrefixWiki(s, prefixLower string) bool {
 	if len(s) < len(prefixLower) {
 		return false
 	}
@@ -946,10 +946,10 @@ func hasFoldWordPrefixWikiGo(s, prefixLower string) bool {
 			return false
 		}
 	}
-	return len(s) == len(prefixLower) || !isWordByteWikiGo(s[len(prefixLower)])
+	return len(s) == len(prefixLower) || !isWordByteWiki(s[len(prefixLower)])
 }
 
-func isFooterCutLineWikiGo(trimmed string) bool {
+func isFooterCutLineWiki(trimmed string) bool {
 	if len(trimmed) < 5 {
 		return false
 	}
@@ -975,17 +975,17 @@ func isFooterCutLineWikiGo(trimmed string) bool {
 	}
 	switch s[0] | 0x20 {
 	case 'n':
-		return hasFoldWordPrefixWikiGo(s, "navigation menu") || hasFoldWordPrefixWikiGo(s, "namespaces")
+		return hasFoldWordPrefixWiki(s, "navigation menu") || hasFoldWordPrefixWiki(s, "namespaces")
 	case 'v':
-		return hasFoldWordPrefixWikiGo(s, "views")
+		return hasFoldWordPrefixWiki(s, "views")
 	case 'p':
-		return hasFoldWordPrefixWikiGo(s, "personal tools")
+		return hasFoldWordPrefixWiki(s, "personal tools")
 	default:
 		return false
 	}
 }
 
-func isFootMarkerInnerWikiGo(inner string) bool {
+func isFootMarkerInnerWiki(inner string) bool {
 	n := len(inner)
 	if n == 0 || n > 12 {
 		return false
@@ -1028,7 +1028,7 @@ func isFootMarkerInnerWikiGo(inner string) bool {
 	return true
 }
 
-func isEditMarkerInnerFastWikiGo(inner string) bool {
+func isEditMarkerInnerFastWiki(inner string) bool {
 	n := len(inner)
 	if n < 4 || n > 44 {
 		return false
@@ -1041,34 +1041,34 @@ func isEditMarkerInnerFastWikiGo(inner string) bool {
 	case 'w':
 		return strings.EqualFold(inner, "when?") || strings.EqualFold(inner, "who?")
 	case 'b', 'm', 'd':
-		return reEditMarkerInnerWikiGo.MatchString(inner)
+		return reEditMarkerInnerWiki.MatchString(inner)
 	default:
 		return false
 	}
 }
 
-func isChromeStandaloneLineWikiGo(trimmed string, lineIdx int) bool {
+func isChromeStandaloneLineWiki(trimmed string, lineIdx int) bool {
 	n := len(trimmed)
 	if n == 0 || n > 200 || trimmed[0] == '|' {
 		return false
 	}
 	c0 := trimmed[0]
 	if c0 == '[' {
-		if n >= 2 && trimmed[n-1] == ']' && isHorizontalSpacesOnlyWikiGo(trimmed[1:n-1]) {
+		if n >= 2 && trimmed[n-1] == ']' && isHorizontalSpacesOnlyWiki(trimmed[1:n-1]) {
 			return true
 		}
 		if trimmed[n-1] == ')' {
-			if strings.Contains(trimmed, "wikidata.org/wiki/Special:EntityPage/") && reWikidataStandaloneWikiGo.MatchString(trimmed) {
+			if strings.Contains(trimmed, "wikidata.org/wiki/Special:EntityPage/") && reWikidataStandaloneWiki.MatchString(trimmed) {
 				return true
 			}
-			if strings.Contains(trimmed, "(#") && reJumpToContentWikiGo.MatchString(trimmed) {
+			if strings.Contains(trimmed, "(#") && reJumpToContentWiki.MatchString(trimmed) {
 				return true
 			}
 		}
 		return false
 	}
 	if c0 >= '0' && c0 <= '9' {
-		return n <= 24 && reLanguageCountWikiGo.MatchString(trimmed)
+		return n <= 24 && reLanguageCountWiki.MatchString(trimmed)
 	}
 	switch c0 | 0x20 {
 	case 'e':
@@ -1084,17 +1084,17 @@ func isChromeStandaloneLineWikiGo(trimmed string, lineIdx int) bool {
 	case 'f':
 		return strings.EqualFold(trimmed, "from wikipedia, the free encyclopedia")
 	case 'a':
-		return n <= 64 && reFromWikipediaWikiGo.MatchString(trimmed)
+		return n <= 64 && reFromWikipediaWiki.MatchString(trimmed)
 	case 'u':
-		return n <= 64 && reFromWikipediaWikiGo.MatchString(trimmed)
+		return n <= 64 && reFromWikipediaWiki.MatchString(trimmed)
 	}
 	if lineIdx < 40 && n <= 16 && (c0 == '*' || (c0|0x20) == 'c' || (c0|0x20) == 'g' || (c0|0x20) == 'v' || (c0|0x20) == 'r') {
-		return reFlaggedRevsWikiGo.MatchString(trimmed)
+		return reFlaggedRevsWiki.MatchString(trimmed)
 	}
 	return false
 }
 
-func stripBracketMarkersSinglePassWikiGo(ln string) string {
+func stripBracketMarkersSinglePassWiki(ln string) string {
 	// Single linear pass handling:
 	//  - `[ \t]*\[[ \t]*\](?![(:])` (strips preceding spaces/tabs)
 	//  - `[ \t]*\[<edit/citation marker>\](?![(:])` (strips preceding spaces/tabs)
@@ -1145,12 +1145,12 @@ func stripBracketMarkersSinglePassWikiGo(ln string) string {
 		inner := ln[openIdx+1 : closeIdx]
 		stripPrecedingWS := false
 		matched := false
-		if isHorizontalSpacesOnlyWikiGo(inner) {
+		if isHorizontalSpacesOnlyWiki(inner) {
 			matched = true
 			stripPrecedingWS = true
-		} else if isFootMarkerInnerWikiGo(inner) {
+		} else if isFootMarkerInnerWiki(inner) {
 			matched = true
-		} else if isEditMarkerInnerFastWikiGo(inner) {
+		} else if isEditMarkerInnerFastWiki(inner) {
 			matched = true
 			stripPrecedingWS = true
 		}
@@ -1184,7 +1184,7 @@ func stripBracketMarkersSinglePassWikiGo(ln string) string {
 // stripping `[ ]` checkboxes, `"Edit links"`, Wikidata sitelinks, `[1][2]` footnote markers, `[edit]` links,
 // Vector 2022 UI chrome, reference back-link letter chains, and trailing navigation menus while preserving tables and code fences.
 func CleanMediaWikiMarkdown(rawMD string) string {
-	bounded := capUTF8BytesWikiGo(rawMD, maxMediaWikiMarkdownBytesWikiGo)
+	bounded := capUTF8BytesWiki(rawMD, maxMediaWikiMarkdownBytesWiki)
 	var out strings.Builder
 	out.Grow(len(bounded))
 
@@ -1229,7 +1229,7 @@ func CleanMediaWikiMarkdown(rawMD string) string {
 		i := lineIdx
 		lineIdx++
 
-		if fc, fl, rest, isFence := parseFenceLineWikiGo(ln); isFence {
+		if fc, fl, rest, isFence := parseFenceLineWiki(ln); isFence {
 			if !inFence {
 				if !(fc == '`' && strings.IndexByte(rest, '`') >= 0) {
 					emitLine(ln)
@@ -1238,7 +1238,7 @@ func CleanMediaWikiMarkdown(rawMD string) string {
 					fenceLen = fl
 					continue
 				}
-			} else if fc == fenceChar && fl >= fenceLen && isHorizontalSpacesOnlyWikiGo(rest) {
+			} else if fc == fenceChar && fl >= fenceLen && isHorizontalSpacesOnlyWiki(rest) {
 				inFence = false
 				fenceChar = 0
 				fenceLen = 0
@@ -1260,17 +1260,17 @@ func CleanMediaWikiMarkdown(rawMD string) string {
 		}
 
 		trimmed := strings.TrimSpace(ln)
-		if isFooterCutLineWikiGo(trimmed) {
+		if isFooterCutLineWiki(trimmed) {
 			break
 		}
 
-		if isChromeStandaloneLineWikiGo(trimmed, i) {
+		if isChromeStandaloneLineWiki(trimmed, i) {
 			continue
 		}
 
 		if strings.IndexByte(ln, '[') >= 0 && strings.IndexByte(ln, ']') >= 0 {
-			ln = stripMediaWikiInlineLinksLinearWikiGo(ln)
-			ln = stripBracketMarkersSinglePassWikiGo(ln)
+			ln = stripMediaWikiInlineLinksLinearWiki(ln)
+			ln = stripBracketMarkersSinglePassWiki(ln)
 		}
 
 		if len(ln) > 0 {
@@ -1287,7 +1287,7 @@ func CleanMediaWikiMarkdown(rawMD string) string {
 				}
 				if p > caretIdx+1 {
 					restAfterCaret := ln[p:]
-					if loc := reFnBacklinkWikiGo.FindStringIndex(restAfterCaret); loc != nil {
+					if loc := reFnBacklinkWiki.FindStringIndex(restAfterCaret); loc != nil {
 						ln = "^ " + restAfterCaret[loc[1]:]
 					} else {
 						k := 0

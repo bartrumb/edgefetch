@@ -1,4 +1,4 @@
-# Global repository code ownership — required review on protected branches (`main`)
+# Global repository code ownership (review is requested, not required)
 * @bartrumb
 /.github/ @bartrumb
 /keys/ @bartrumb

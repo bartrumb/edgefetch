@@ -1152,7 +1152,7 @@ func runBugReportCLI(ctx context.Context, args []string, stdout, stderr io.Write
 		caps = append(caps, "pdf-lite-v1")
 	}
 
-	// Record boolean-only presence of configuration keys (NEVER inspect or print secret values!).
+	// Record boolean-only presence of configuration keys without inspecting or printing secret values.
 	envKeys := []string{
 		"EDGEFETCH_HUB_URL",
 		"EDGEFETCH_HUB_URLS",

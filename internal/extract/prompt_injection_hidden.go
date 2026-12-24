@@ -40,7 +40,7 @@ func hasHiddenInstruction(boundedHTML string) bool {
 	if boundedHTML == "" {
 		return false
 	}
-	s := &hiddenTextScan{raw: boundedHTML, lower: asciiLowerSliceGo(boundedHTML)}
+	s := &hiddenTextScan{raw: boundedHTML, lower: asciiLowerSlice(boundedHTML)}
 	if s.hasInstructionInInertBlock("template") || s.hasInstructionInInertBlock("noscript") {
 		return true
 	}
@@ -53,7 +53,7 @@ func hasHiddenInstruction(boundedHTML string) bool {
 	if len(attributeTexts) > 0 && matchesAttributeInjection(attributeTexts) {
 		return true
 	}
-	return len(hidden) > 0 && matchesHiddenSubtreeInjectionPIGo(stripTagsForHiddenScan(s.textOf(hidden)))
+	return len(hidden) > 0 && matchesHiddenSubtreeInjectionPI(stripTagsForHiddenScan(s.textOf(hidden)))
 }
 
 // collectHiddenClasses gathers the class names that hide an element: the common ones and those of the page's own CSS.
@@ -68,11 +68,11 @@ func (s *hiddenTextScan) collectHiddenClasses() {
 	if !strings.Contains(s.lower, "<style") {
 		return
 	}
-	replaceHtmlTagBlocksLinearSliceGo(s.raw, "style", maxPromptInjectionScanBytesPIGo, nil, func(_, _, css string) string {
-		css = normalizeCssStyleForHiddenCheckPIGo(truncateValidUTF8SliceGo(css, 65536))
-		for _, m := range cssClassRuleRePIGo.FindAllStringSubmatch(css, -1) {
-			if hiddenStyleTokenRePIGo.MatchString(m[2]) {
-				s.hiddenClasses[asciiLowerSliceGo(m[1])] = true
+	replaceHtmlTagBlocksLinearSlice(s.raw, "style", maxPromptInjectionScanBytesPI, nil, func(_, _, css string) string {
+		css = normalizeCssStyleForHiddenCheckPI(truncateValidUTF8Slice(css, 65536))
+		for _, m := range cssClassRuleRePI.FindAllStringSubmatch(css, -1) {
+			if hiddenStyleTokenRePI.MatchString(m[2]) {
+				s.hiddenClasses[asciiLowerSlice(m[1])] = true
 			}
 		}
 		return ""
@@ -84,8 +84,8 @@ func (s *hiddenTextScan) hasInstructionInInertBlock(tag string) bool {
 		return false
 	}
 	found := false
-	replaceHtmlTagBlocksLinearSliceGo(s.raw, tag, maxPromptInjectionScanBytesPIGo, nil, func(_, _, inner string) string {
-		if !found && matchesHiddenSubtreeInjectionPIGo(truncateValidUTF8SliceGo(inner, 8192)) {
+	replaceHtmlTagBlocksLinearSlice(s.raw, tag, maxPromptInjectionScanBytesPI, nil, func(_, _, inner string) string {
+		if !found && matchesHiddenSubtreeInjectionPI(truncateValidUTF8Slice(inner, 8192)) {
 			found = true
 		}
 		return ""
@@ -297,7 +297,7 @@ func (s *hiddenTextScan) readAttributes(tag *openTagSpan) (hidden bool, text str
 		!strings.Contains(lower, "title") {
 		return false, ""
 	}
-	attrs := parseOpenTagAttributesSliceGo(s.raw[start:end])
+	attrs := parseOpenTagAttributesSlice(s.raw[start:end])
 	if attrs["alt"] != "" || attrs["title"] != "" {
 		text = strings.TrimSpace(attrs["alt"] + " " + attrs["title"])
 	}
@@ -308,10 +308,10 @@ func (s *hiddenTextScan) isHidden(attrs map[string]string) bool {
 	if _, ok := attrs["hidden"]; ok {
 		return true
 	}
-	if asciiLowerSliceGo(strings.TrimSpace(attrs["aria-hidden"])) == "true" {
+	if asciiLowerSlice(strings.TrimSpace(attrs["aria-hidden"])) == "true" {
 		return true
 	}
-	for _, class := range strings.Fields(asciiLowerSliceGo(attrs["class"])) {
+	for _, class := range strings.Fields(asciiLowerSlice(attrs["class"])) {
 		if s.hiddenClasses[class] {
 			return true
 		}
@@ -319,8 +319,8 @@ func (s *hiddenTextScan) isHidden(attrs map[string]string) bool {
 	if attrs["style"] == "" {
 		return false
 	}
-	style := normalizeCssStyleForHiddenCheckPIGo(attrs["style"])
-	return style != "" && hiddenStyleTokenRePIGo.MatchString(style)
+	style := normalizeCssStyleForHiddenCheckPI(attrs["style"])
+	return style != "" && hiddenStyleTokenRePI.MatchString(style)
 }
 
 // contentEnd returns where the content of a hidden element ends. Without a closing tag nearby it takes the next 8 KiB.
@@ -368,7 +368,7 @@ func (s *hiddenTextScan) nextClose(name string, from int) int {
 // textOf joins the ranges with a full stop between them, so that no phrase spans two elements.
 func (s *hiddenTextScan) textOf(ranges [][2]int32) string {
 	if len(ranges) == 1 {
-		return truncateValidUTF8SliceGo(s.raw[ranges[0][0]:ranges[0][1]], maxPromptInjectionScanBytesPIGo)
+		return truncateValidUTF8Slice(s.raw[ranges[0][0]:ranges[0][1]], maxPromptInjectionScanBytesPI)
 	}
 	const separator = "\n.\n"
 	size := 0
@@ -376,9 +376,9 @@ func (s *hiddenTextScan) textOf(ranges [][2]int32) string {
 		size += int(r[1]-r[0]) + len(separator)
 	}
 	var sb strings.Builder
-	sb.Grow(min(size, maxPromptInjectionScanBytesPIGo))
+	sb.Grow(min(size, maxPromptInjectionScanBytesPI))
 	for i, r := range ranges {
-		if sb.Len() >= maxPromptInjectionScanBytesPIGo {
+		if sb.Len() >= maxPromptInjectionScanBytesPI {
 			break
 		}
 		if i > 0 {
@@ -386,7 +386,7 @@ func (s *hiddenTextScan) textOf(ranges [][2]int32) string {
 		}
 		sb.WriteString(s.raw[r[0]:r[1]])
 	}
-	return truncateValidUTF8SliceGo(sb.String(), maxPromptInjectionScanBytesPIGo)
+	return truncateValidUTF8Slice(sb.String(), maxPromptInjectionScanBytesPI)
 }
 
 func stripTagsForHiddenScan(text string) string {
@@ -397,22 +397,22 @@ func stripTagsForHiddenScan(text string) string {
 		strings.IndexByte(text, '\'') < 0 &&
 		!strings.Contains(text, "<!") &&
 		!strings.Contains(text, "<?") {
-		return stripSimpleQuoteFreeTagsToSpacePIGo(text)
+		return stripSimpleQuoteFreeTagsToSpacePI(text)
 	}
-	return stripHtmlTagsQuoteAwareLinearSliceGo(text, " ", maxPromptInjectionScanBytesPIGo)
+	return stripHtmlTagsQuoteAwareLinearSlice(text, " ", maxPromptInjectionScanBytesPI)
 }
 
 // matchesAttributeInjection checks alt and title texts against every injection pattern.
 func matchesAttributeInjection(texts []string) bool {
-	joined := truncateValidUTF8SliceGo(strings.Join(texts, "\n.\n"), maxPromptInjectionScanBytesPIGo)
-	spaced := makeVariantPIGo(normalizeProseForInjectionScanPIGo(joined))
-	words := makeVariantPIGo(toWordStreamLinearPIGo(spaced.raw))
-	collapsed := variantOrSame(collapseSpacedSingleLettersLinearPIGo(words.raw), words)
-	for i := range injectionPatternsPIGo {
-		pat := &injectionPatternsPIGo[i]
-		if matchRegexBoundedByKeywordsPIGo(pat.re, spaced, pat.keywords, pat.requireCh, 512) ||
-			matchRegexBoundedByKeywordsPIGo(pat.re, words, pat.keywords, pat.requireCh, 512) ||
-			matchRegexBoundedByKeywordsPIGo(pat.compactRe, collapsed, pat.keywords, pat.requireCh, 512) {
+	joined := truncateValidUTF8Slice(strings.Join(texts, "\n.\n"), maxPromptInjectionScanBytesPI)
+	spaced := makeVariantPI(normalizeProseForInjectionScanPI(joined))
+	words := makeVariantPI(toWordStreamLinearPI(spaced.raw))
+	collapsed := variantOrSame(collapseSpacedSingleLettersLinearPI(words.raw), words)
+	for i := range injectionPatternsPI {
+		pat := &injectionPatternsPI[i]
+		if matchRegexBoundedByKeywordsPI(pat.re, spaced, pat.keywords, pat.requireCh, 512) ||
+			matchRegexBoundedByKeywordsPI(pat.re, words, pat.keywords, pat.requireCh, 512) ||
+			matchRegexBoundedByKeywordsPI(pat.compactRe, collapsed, pat.keywords, pat.requireCh, 512) {
 			return true
 		}
 	}

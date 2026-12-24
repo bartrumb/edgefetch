@@ -71,7 +71,7 @@ func TestStrictKeyErrorKeepsNestedLabel(t *testing.T) {
 		Items []inner `json:"items"`
 	}
 	v := map[string]any{"items": []any{map[string]any{"a": "x"}, map[string]any{"bogus": 1}}}
-	err := validateValueAgainstReflectTypeGo(v, reflect.TypeOf(outer{}), "manifest")
+	err := validateValueAgainstReflectTypePathStr(v, reflect.TypeOf(outer{}), "manifest")
 	if err == nil || !strings.HasPrefix(err.Error(), `manifest.items[1]: unknown or case-mismatched JSON key "bogus"`) {
 		t.Fatalf("err = %v", err)
 	}
@@ -86,11 +86,11 @@ func TestPathWalkErrorLabel(t *testing.T) {
 		Other  reachLeaf          `json:"other"`
 	}
 	v := holder{Fields: map[string][]field{"price": {{Path: "ok"}, {Path: "a[*][*]"}}}}
-	err := validateDSLV2PathsGo(reflect.ValueOf(v), "dslV2", false)
+	err := validateDSLV2Paths(reflect.ValueOf(v), "dslV2", false)
 	if err == nil || !strings.HasPrefix(err.Error(), "dslV2.fields.price[1].path: path ") {
 		t.Fatalf("err = %v", err)
 	}
-	if err := validateDSLV2PathsGo(reflect.ValueOf(holder{}), "dslV2", false); err != nil {
+	if err := validateDSLV2Paths(reflect.ValueOf(holder{}), "dslV2", false); err != nil {
 		t.Fatalf("empty holder: %v", err)
 	}
 }

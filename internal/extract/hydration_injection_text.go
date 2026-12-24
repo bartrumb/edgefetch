@@ -23,13 +23,13 @@ const maxInjectionTextNodes = 100_000
 
 func (t *injectionText) add(s string) {
 	if strings.IndexByte(s, '&') >= 0 {
-		s = decodeBasicEntitiesSchemaGo(s)
+		s = decodeBasicEntitiesSchema(s)
 	}
 	if !t.sawUnicodeTag && HasRawOrEncodedUnicodeTag(s) {
 		t.sawUnicodeTag = true
 	}
-	if t.size < maxStatePIBytesHydrateGo {
-		if part := sliceUTF8CleanBytesSchemaGo(s, maxStatePIBytesHydrateGo-t.size); part != "" {
+	if t.size < maxStatePIBytesHydrate {
+		if part := sliceUTF8CleanBytesSchema(s, maxStatePIBytesHydrate-t.size); part != "" {
 			t.chunks = append(t.chunks, part)
 			t.size += len(part)
 		}
@@ -66,11 +66,11 @@ func (t *injectionText) walk(node any, depth int) {
 			return
 		}
 		t.visited++
-		for _, k := range sortedMapKeysSchemaGo(v) {
+		for _, k := range sortedMapKeysSchema(v) {
 			if t.visited > maxInjectionTextNodes {
 				return
 			}
-			if unsafeObjectKeysHydrateGo[k] || !t.allContainers && skipWalkKeysHydrateGo[strings.ToLower(k)] {
+			if unsafeObjectKeysHydrate[k] || !t.allContainers && skipWalkKeysHydrate[strings.ToLower(k)] {
 				continue
 			}
 			t.walk(v[k], depth+1)

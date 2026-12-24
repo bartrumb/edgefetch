@@ -24,7 +24,7 @@ type NostrNIP01Plan struct {
 	MaxEvents  int    `json:"maxEvents,omitempty"`
 }
 
-func isHex64LowerGo(s string) bool {
+func isHex64Lower(s string) bool {
 	if len(s) != 64 {
 		return false
 	}
@@ -37,7 +37,7 @@ func isHex64LowerGo(s string) bool {
 	return true
 }
 
-func isDigitsOnlyGo(s string, maxLen int) bool {
+func isDigitsOnly(s string, maxLen int) bool {
 	if len(s) == 0 || len(s) > maxLen {
 		return false
 	}
@@ -86,7 +86,7 @@ func PrepareNostrNIP01(rawURL, selfHost, subID string, maxEvents int) NostrNIP01
 		seenK := make(map[int]bool)
 		for _, part := range strings.Split(rawKinds, ",") {
 			trimmed := strings.TrimSpace(part)
-			if !isDigitsOnlyGo(trimmed, 5) {
+			if !isDigitsOnly(trimmed, 5) {
 				continue
 			}
 			n, pErr := strconv.Atoi(trimmed)
@@ -104,7 +104,7 @@ func PrepareNostrNIP01(rawURL, selfHost, subID string, maxEvents int) NostrNIP01
 		seenA := make(map[string]bool)
 		for _, part := range strings.Split(rawAuthors, ",") {
 			trimmed := strings.ToLower(strings.TrimSpace(part))
-			if isHex64LowerGo(trimmed) && !seenA[trimmed] {
+			if isHex64Lower(trimmed) && !seenA[trimmed] {
 				seenA[trimmed] = true
 				authors = append(authors, trimmed)
 				if len(authors) >= 10 {
@@ -118,7 +118,7 @@ func PrepareNostrNIP01(rawURL, selfHost, subID string, maxEvents int) NostrNIP01
 		seenI := make(map[string]bool)
 		for _, part := range strings.Split(rawIDs, ",") {
 			trimmed := strings.ToLower(strings.TrimSpace(part))
-			if isHex64LowerGo(trimmed) && !seenI[trimmed] {
+			if isHex64Lower(trimmed) && !seenI[trimmed] {
 				seenI[trimmed] = true
 				ids = append(ids, trimmed)
 				if len(ids) >= 20 {
@@ -128,7 +128,7 @@ func PrepareNostrNIP01(rawURL, selfHost, subID string, maxEvents int) NostrNIP01
 		}
 	}
 	limit := 20
-	if rawLimit := strings.TrimSpace(q.Get("limit")); isDigitsOnlyGo(rawLimit, 4) {
+	if rawLimit := strings.TrimSpace(q.Get("limit")); isDigitsOnly(rawLimit, 4) {
 		if parsed, lErr := strconv.Atoi(rawLimit); lErr == nil && parsed >= 1 && parsed < limit {
 			limit = parsed
 		}

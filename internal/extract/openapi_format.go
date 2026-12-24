@@ -38,12 +38,12 @@ func formatOpenAPISpec(parsed any, jsonBytes []byte) *FormattedPayloadDoc {
 	spec := openAPISpec{root: root, components: components, raw: jsonBytes}
 
 	info, _ := root["info"].(map[string]any)
-	title := strings.TrimSpace(jsonScalarToStringFmtGo(info["title"]))
+	title := strings.TrimSpace(jsonScalarToStringFmt(info["title"]))
 	if title == "" {
 		title = "API Specification"
 	}
 	description := trimmedText(info, "description")
-	summary := truncateUTF8SafeFullDocGo(strings.Join(strings.Fields(stripMarkdownLinksToLabelsLinearFmtGo(description)), " "), 300)
+	summary := truncateUTF8Safe(strings.Join(strings.Fields(stripMarkdownLinksToLabelsLinearFmt(description)), " "), 300)
 
 	var sections []string
 	add := func(heading, body string) {
@@ -51,7 +51,7 @@ func formatOpenAPISpec(parsed any, jsonBytes []byte) *FormattedPayloadDoc {
 			sections = append(sections, underHeading(heading, body))
 		}
 	}
-	add("", openAPITitleLine(title, strings.TrimSpace(jsonScalarToStringFmtGo(info["version"])), version))
+	add("", openAPITitleLine(title, strings.TrimSpace(jsonScalarToStringFmt(info["version"])), version))
 	if description != "" {
 		sections = append(sections, escapeDeclMarkdownBlock(description))
 	}
@@ -72,8 +72,8 @@ func formatOpenAPISpec(parsed any, jsonBytes []byte) *FormattedPayloadDoc {
 
 // openAPIVersion returns the format and its version, such as "OpenAPI 3.1.0", or "" when root is in neither format.
 func openAPIVersion(root map[string]any) string {
-	openAPI := strings.TrimSpace(jsonScalarToStringFmtGo(root["openapi"]))
-	swagger := strings.TrimSpace(jsonScalarToStringFmtGo(root["swagger"]))
+	openAPI := strings.TrimSpace(jsonScalarToStringFmt(root["openapi"]))
+	swagger := strings.TrimSpace(jsonScalarToStringFmt(root["swagger"]))
 	if swagger == "2" { // YAML reads an unquoted 2.0 as a number
 		swagger = "2.0"
 	}
@@ -150,7 +150,7 @@ func (s openAPISpec) firstKeys(obj map[string]any, limit int, path ...string) []
 	if len(obj) == 0 {
 		return nil
 	}
-	keys := orderedKeysWithFallbackFmtGo(s.raw, path, obj)
+	keys := orderedKeysWithFallbackFmt(s.raw, path, obj)
 	return keys[:min(len(keys), limit)]
 }
 
@@ -217,7 +217,7 @@ func operationSummary(fields map[string]any) string {
 		text, _, _ = strings.Cut(description, "\n")
 	}
 	text = strings.ReplaceAll(strings.Join(strings.Fields(text), " "), "|", `\|`)
-	return escapeDeclMarkdownBrackets(truncateUTF8SafeFullDocGo(text, 120))
+	return escapeDeclMarkdownBrackets(truncateUTF8Safe(text, 120))
 }
 
 func (op openAPIOperation) tableRow() string {
@@ -315,7 +315,7 @@ func (s openAPISpec) responses(op openAPIOperation) string {
 			part += " → " + inlineCode(kind)
 		}
 		description, _ := response["description"].(string)
-		if description = truncateUTF8SafeFullDocGo(strings.Join(strings.Fields(description), " "), 80); description != "" {
+		if description = truncateUTF8Safe(strings.Join(strings.Fields(description), " "), 80); description != "" {
 			part += " (" + escapeDeclMarkdownBrackets(description) + ")"
 		}
 		parts = append(parts, part)

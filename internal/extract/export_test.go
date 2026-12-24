@@ -114,7 +114,7 @@ func ResolveTwinOnManifestWithOptions(m *DeclarativeAdapterManifest, rawURL stri
 		return nil, false
 	}
 	cp := *m
-	if err := validateManifestRulesGo(&cp); err != nil {
+	if err := validateManifestRules(&cp); err != nil {
 		return nil, false
 	}
 	return ResolveTwinOnValidatedManifestWithOptions(&cp, rawURL, opts)
@@ -126,7 +126,7 @@ func ExtractHTMLOnManifest(m *DeclarativeAdapterManifest, rawHTML, baseURL, curr
 		return nil, false
 	}
 	cp := *m
-	if err := validateManifestRulesGo(&cp); err != nil || len(cp.HTMLRoutes) == 0 {
+	if err := validateManifestRules(&cp); err != nil || len(cp.HTMLRoutes) == 0 {
 		return nil, false
 	}
 	return ExtractHTMLOnValidatedManifest(&cp, rawHTML, baseURL, currentMD, htmlToMD)

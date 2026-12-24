@@ -133,7 +133,7 @@ func TestRegulatorsManifestsOnDisk(t *testing.T) {
 		t.Fatalf("financial-regulators-enforcement OCC RSS route mismatch: ok=%v tm=%+v", okRSS, tmRSS)
 	}
 	occRSS := `<?xml version="1.0" encoding="Windows-1252" ?><rss version="2.0"><channel><title>OCC News</title><item><title>Agencies Announce Threshold</title><description>Annual appraisal exemption threshold update.</description><pubDate>25 Nov 2026 15:00:00 -0500</pubDate><link>https://www.occ.gov/news-issuances/news-releases/2026/nr-ia-2026-105.html</link></item></channel></rss>`
-	rssDoc, okDoc := formatXMLTwinGo(occRSS, tmRSS.route.Extract.XML, map[string]string{"host": "www.occ.gov"})
+	rssDoc, okDoc := formatXMLTwin(occRSS, tmRSS.route.Extract.XML, map[string]string{"host": "www.occ.gov"})
 	if !okDoc || !strings.Contains(rssDoc.Title, "OCC News") || !strings.Contains(rssDoc.Markdown, "Agencies Announce Threshold") {
 		t.Fatalf("OCC RSS XML format failed: ok=%v doc=%+v", okDoc, rssDoc)
 	}

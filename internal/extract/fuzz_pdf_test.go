@@ -27,7 +27,7 @@ func FuzzExtractPDFPureGo(f *testing.F) {
 		if maxPages < 0 || maxPages > 50 {
 			maxPages = 5
 		}
-		out, _ := extractPDFTextPureGo(context.Background(), raw, PDFReadOptions{MaxPages: maxPages, PageBreaks: len(raw)%2 == 1})
+		out, _ := extractPDFTextPure(context.Background(), raw, PDFReadOptions{MaxPages: maxPages, PageBreaks: len(raw)%2 == 1})
 		if len(out) > maxPDFTextOutputBytes {
 			t.Fatalf("extractPDFTextPureGo exceeded maxPDFTextOutputBytes: %d", len(out))
 		}

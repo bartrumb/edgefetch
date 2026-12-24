@@ -300,7 +300,7 @@ func TestRobotsRFC9309Unreachable4295xxAnd404(t *testing.T) {
 }
 
 func TestSharedWireContractFixture(t *testing.T) {
-	raw, err := os.ReadFile("../../testdata/wire-contract.json")
+	raw, err := os.ReadFile("testdata/wire-contract.json")
 	if err != nil {
 		t.Fatalf("read wire-contract.json: %v", err)
 	}

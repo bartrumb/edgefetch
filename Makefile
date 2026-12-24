@@ -1,13 +1,13 @@
 .PHONY: build build-wasm test race fuzz bench bench-extract doctor hub-test up down fmt vet release-check release-bump release-preflight
 
-VERSION ?= 2.9.8
+VERSION ?= 2.9.9
 LDFLAGS := -s -w -X github.com/bartrumb/edgefetch/v2/internal/agent.Version=$(VERSION)
 
 build:
 	CGO_ENABLED=0 go build -trimpath -ldflags="$(LDFLAGS)" -o edgefetch ./cmd/edgefetch
 
 build-wasm:
-	GOOS=wasip1 GOARCH=wasm CGO_ENABLED=0 go build -buildmode=c-shared -trimpath -ldflags="-s -w" -o edgefetch-wasm.wasm ./cmd/edgefetch-wasm
+	cd hub && npm run wasm:build
 
 fmt:
 	gofmt -s -w .

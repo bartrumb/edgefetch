@@ -15,7 +15,7 @@ func TestValidateDSLV2EachGo(t *testing.T) {
 		}
 	}
 	good := base(dsl.VarSpec{Paths: []string{"a"}, Join: ", ", Each: &dsl.VarSpec{Template: "{n}"}, Dedupe: &dsl.EachDedupe{IgnoreCase: true}})
-	if err := validateDSLV2SpecGo("t", good, 0); err != nil {
+	if err := validateDSLV2Spec("t", good, 0); err != nil {
 		t.Fatalf("valid spec rejected: %v", err)
 	}
 	tooManySteps := make([]dsl.StepSpec, dsl.MaxPipelineSteps+1)
@@ -31,7 +31,7 @@ func TestValidateDSLV2EachGo(t *testing.T) {
 		"bad inner step op":     {Paths: []string{"a"}, Each: &dsl.VarSpec{Paths: []string{"b"}, Steps: []dsl.StepSpec{{Op: "nope"}}}},
 		"too many inner steps":  {Paths: []string{"a"}, Each: &dsl.VarSpec{Paths: []string{"b"}, Steps: tooManySteps}},
 	} {
-		if err := validateDSLV2SpecGo("t", base(v), 0); err == nil {
+		if err := validateDSLV2Spec("t", base(v), 0); err == nil {
 			t.Errorf("%s: accepted", name)
 		}
 	}

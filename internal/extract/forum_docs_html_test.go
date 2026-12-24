@@ -466,7 +466,7 @@ func TestMultiPassEntityLinkInjectionAndBadgeHardening(t *testing.T) {
 	if !isSafePublicHTTPSFeedURL("https://example.com/watch?v=1&currentTime=45&section=2&region=us") {
 		t.Fatal("expected semicolonless query URL to remain safe in isSafePublicHTTPSFeedURL")
 	}
-	schemaLink := formatSafeMarkdownLinkSchemaGo("Label &amp;#93;(https://evil.com)", "https://docs.sram.com/a&rpar;&lsqb;xss&rsqb;&lpar;https://evil.com")
+	schemaLink := formatSafeMarkdownLinkSchema("Label &amp;#93;(https://evil.com)", "https://docs.sram.com/a&rpar;&lsqb;xss&rsqb;&lpar;https://evil.com")
 	if reUnescapedInjected.MatchString(schemaLink) || !strings.Contains(schemaLink, `\]`) {
 		t.Fatalf("formatSafeMarkdownLinkSchemaGo failed to neutralize entity injection: %q", schemaLink)
 	}
@@ -581,7 +581,7 @@ func TestForumPagesRejectHostileLinks(t *testing.T) {
 		})
 		assertNoEvil(t, "anchor-"+base, d.Markdown, base)
 	}
-	hnMD := hnFragmentToMarkdownFullDocGo(`<a href="javascript:alert(1)">&#91;xss&#93;</a>(https://evil.com)`, "https://news.ycombinator.com/item?id=1")
+	hnMD := hnFragmentToMarkdown(`<a href="javascript:alert(1)">&#91;xss&#93;</a>(https://evil.com)`, "https://news.ycombinator.com/item?id=1")
 	assertNoEvil(t, "hn-fragment", hnMD, "https://news.ycombinator.com/item?id=1")
 
 	// 2. SRAM title/breadcrumbs + HTML comment inside .ft-topic-content + meta description multi-&amp; idempotence

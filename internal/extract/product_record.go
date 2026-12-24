@@ -151,10 +151,10 @@ func variantsAvailability(variants []map[string]any) string {
 func recordAvailability(v any) string {
 	text, isText := v.(string)
 	if !isText {
-		return normalizeRecordAvailabilityFmtGo(v)
+		return normalizeRecordAvailabilityFmt(v)
 	}
 	text = reSchemaOrgPrefix.ReplaceAllString(strings.TrimSpace(text), "")
-	if known := normalizeRecordAvailabilityFmtGo(text); known != "" {
+	if known := normalizeRecordAvailabilityFmt(text); known != "" {
 		return known
 	}
 	return text

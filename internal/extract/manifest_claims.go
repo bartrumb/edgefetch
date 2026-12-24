@@ -63,30 +63,30 @@ func claim(owners map[string]string, key, owner string) error {
 
 func (c *ManifestClaims) addDomain(owner, raw string) error {
 	domain := strings.ToLower(strings.TrimSpace(raw))
-	if reservedCoreATSDomainsGo[domain] {
+	if reservedCoreATSDomains[domain] {
 		return fmt.Errorf("domain %q is a reserved core ATS domain, which a built-in adapter serves", raw)
 	}
 	overlap := func(with, prev string) error {
 		return fmt.Errorf("domain %q overlaps %q already claimed by manifest %q", domain, with, prev)
 	}
 	if !strings.Contains(domain, "*") {
-		if prev := c.exact[domain]; prev != "" && prev != owner && !isExemptPathDisjointExactClaimGo(prev, owner, domain) {
+		if prev := c.exact[domain]; prev != "" && prev != owner && !isExemptPathDisjointExactClaim(prev, owner, domain) {
 			return fmt.Errorf("duplicate domain %q already claimed by manifest %q", domain, prev)
 		}
 		for _, w := range c.wildcards {
-			if w.owner != owner && MatchesApprovedWildcard(w.pattern, domain) && !isExemptSAPATSExactClaimGo(w.owner, w.pattern, owner, domain) {
+			if w.owner != owner && MatchesApprovedWildcard(w.pattern, domain) && !isExemptSAPATSExactClaim(w.owner, w.pattern, owner, domain) {
 				return overlap(w.pattern, w.owner)
 			}
 		}
 		c.exact[domain] = owner
 		return nil
 	}
-	if !approvedWildcardDomainPatternsGo[domain] {
-		return fmt.Errorf("unapproved wildcard domain %q is forbidden: it must be listed in approvedWildcardDomainPatternsGo (internal/extract/declarative.go)", raw)
+	if !approvedWildcardDomainPatterns[domain] {
+		return fmt.Errorf("unapproved wildcard domain %q is forbidden: it must be listed in approvedWildcardDomainPatterns (internal/extract/declarative.go)", raw)
 	}
 	for _, exact := range slices.Sorted(maps.Keys(c.exact)) {
 		prev := c.exact[exact]
-		if prev != owner && MatchesApprovedWildcard(domain, exact) && !isExemptSAPATSExactClaimGo(owner, domain, prev, exact) {
+		if prev != owner && MatchesApprovedWildcard(domain, exact) && !isExemptSAPATSExactClaim(owner, domain, prev, exact) {
 			return overlap(exact, prev)
 		}
 	}
@@ -101,7 +101,7 @@ func (c *ManifestClaims) addDomain(owner, raw string) error {
 
 // checkTwinHosts lets a manifest fetch only from the domains it claims, or from hosts reviewed for it by name.
 func checkTwinHosts(m *DeclarativeAdapterManifest, routes []DeclarativeRouteSpec) error {
-	claimed := claimedRegistrableDomainsGo(m.Domains)
+	claimed := claimedRegistrableDomains(m.Domains)
 	for i, r := range routes {
 		urls := []string{r.Twin.FetchURL}
 		if r.Twin.Companion != nil {
@@ -117,8 +117,8 @@ func checkTwinHosts(m *DeclarativeAdapterManifest, routes []DeclarativeRouteSpec
 				return fmt.Errorf("%s: invalid URL %q: %w", at, fetch, err)
 			}
 			host := strings.TrimSuffix(strings.ToLower(sample.Hostname()), ".")
-			if reg := GetRegistrableDomain(host); (reg == "" || !claimed[reg]) && !approvedCrossDomainTwinHostsGo[m.ID][host] {
-				return fmt.Errorf("%s: cross-domain twin host %q does not match the manifest's domains and is not listed for it in approvedCrossDomainTwinHostsGo (internal/extract/declarative.go)", at, host)
+			if reg := GetRegistrableDomain(host); (reg == "" || !claimed[reg]) && !approvedCrossDomainTwinHosts[m.ID][host] {
+				return fmt.Errorf("%s: cross-domain twin host %q does not match the manifest's domains and is not listed for it in approvedCrossDomainTwinHosts (internal/extract/declarative.go)", at, host)
 			}
 		}
 	}
@@ -145,7 +145,7 @@ func PublicTemplateHost(template string) (string, bool) {
 // built-in job boards.
 func WildcardsCovering(host string) []string {
 	out := []string{}
-	for _, patterns := range []map[string]bool{approvedWildcardDomainPatternsGo, reservedCoreATSDomainsGo} {
+	for _, patterns := range []map[string]bool{approvedWildcardDomainPatterns, reservedCoreATSDomains} {
 		for _, pattern := range slices.Sorted(maps.Keys(patterns)) {
 			if MatchesApprovedWildcard(pattern, host) {
 				out = append(out, pattern)
@@ -155,12 +155,12 @@ func WildcardsCovering(host string) []string {
 	return out
 }
 
-var approvedPathDisjointExactExemptionsGo = map[string]bool{
+var approvedPathDisjointExactExemptions = map[string]bool{
 	"cpsc-ebike-incidents|cpsc-recalls:saferproducts.gov":     true,
 	"cpsc-ebike-incidents|cpsc-recalls:www.saferproducts.gov": true,
 }
 
-var approvedSAPATSExactExemptionsGo = map[string]bool{
+var approvedSAPATSExactExemptions = map[string]bool{
 	"enterprise-ats:jobs.smartrecruiters.com": true,
 	"enterprise-ats:jobs.jobvite.com":         true,
 	"gem-ats:jobs.gem.com":                    true,
@@ -171,13 +171,13 @@ var approvedSAPATSExactExemptionsGo = map[string]bool{
 	"edu-job-boards:jobs.chronicle.com":       true,
 }
 
-func isExemptPathDisjointExactClaimGo(ownerA, ownerB, exactDom string) bool {
+func isExemptPathDisjointExactClaim(ownerA, ownerB, exactDom string) bool {
 	if ownerA > ownerB {
 		ownerA, ownerB = ownerB, ownerA
 	}
-	return approvedPathDisjointExactExemptionsGo[ownerA+"|"+ownerB+":"+exactDom]
+	return approvedPathDisjointExactExemptions[ownerA+"|"+ownerB+":"+exactDom]
 }
 
-func isExemptSAPATSExactClaimGo(wildOwnerID, wildPat, exactOwnerID, exactDom string) bool {
-	return wildOwnerID == "sap-rmk-jibe" && wildPat == "jobs.*.com" && approvedSAPATSExactExemptionsGo[exactOwnerID+":"+exactDom]
+func isExemptSAPATSExactClaim(wildOwnerID, wildPat, exactOwnerID, exactDom string) bool {
+	return wildOwnerID == "sap-rmk-jibe" && wildPat == "jobs.*.com" && approvedSAPATSExactExemptions[exactOwnerID+":"+exactDom]
 }

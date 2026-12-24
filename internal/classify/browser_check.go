@@ -23,14 +23,14 @@ func detectBrowserCheckPage(rawHTML, title string, visibleWords int) *WAFMatch {
 	if visibleWords >= 250 || strings.IndexByte(rawHTML, '<') < 0 {
 		return nil
 	}
-	markup := stripWafDropBlocksLinearCSGo(stripHTMLCommentsLinearCSGo(capStringBytesUTF8CSGo(rawHTML, 98_304)), false, false)
+	markup := stripWafDropBlocksLinear(stripHTMLCommentsLinear(capStringBytesUTF8(rawHTML, 98_304)), false, false)
 	low := strings.ToLower(markup)
 	match := func(vendor, signal, summary string, confidence float64) *WAFMatch {
 		return &WAFMatch{Vendor: vendor, Category: "challenge", Confidence: confidence, Signals: []string{signal}, Summary: summary}
 	}
 	// The stock Anubis page explains itself in more than 100 words, so its own element ids count at any length below the
 	// 250-word limit; its phrase alone needs a short page like every other marker.
-	if hasAnubisPoWMarkersCSGo(low) && (visibleWords < 80 || hasAnubisStructureCSGo(low)) {
+	if hasAnubisPoWMarkers(low) && (visibleWords < 80 || hasAnubisStructure(low)) {
 		return match("generic", "dom:js-pow-interstitial", browserCheckSummaryPoW, 0.90)
 	}
 	if visibleWords >= 80 {
@@ -46,7 +46,7 @@ func detectBrowserCheckPage(rawHTML, title string, visibleWords int) *WAFMatch {
 		}
 		if !visibleReady {
 			visibleReady = true
-			visible = strings.ToLower(html.UnescapeString(reWafAnyTag.ReplaceAllString(stripWafDropBlocksLinearCSGo(markup, true, false), " ")))
+			visible = strings.ToLower(html.UnescapeString(reWafAnyTag.ReplaceAllString(stripWafDropBlocksLinear(markup, true, false), " ")))
 		}
 		return n > strings.Count(visible, marker)
 	}
@@ -56,7 +56,7 @@ func detectBrowserCheckPage(rawHTML, title string, visibleWords int) *WAFMatch {
 		return match("fastly", "dom:fastly-client-challenge", browserCheckSummaryFastly, 0.95)
 	case inMarkup("/__meb_verify"),
 		title == "verifying your browser" && strings.Contains(low, "<script"),
-		hasHashcashPoWMarkersCSGo(low),
+		hasHashcashPoWMarkers(low),
 		visibleWords <= 3 && strings.Contains(low, "bot-need-challenge"),
 		visibleWords < 25 && inMarkup("bot-need-challenge"):
 		return match("generic", "dom:js-pow-interstitial", browserCheckSummaryPoW, 0.90)
@@ -65,7 +65,7 @@ func detectBrowserCheckPage(rawHTML, title string, visibleWords int) *WAFMatch {
 }
 
 // hasAnubisStructureCSGo reports the script elements and the asset path that only the Anubis gate itself serves.
-func hasAnubisStructureCSGo(lowerBody string) bool {
+func hasAnubisStructure(lowerBody string) bool {
 	return strings.Contains(lowerBody, "/.within.website/x/xess/") &&
 		(strings.Contains(lowerBody, `id="anubis_version"`) || strings.Contains(lowerBody, `id='anubis_version'`) ||
 			strings.Contains(lowerBody, `id="anubis_challenge"`) || strings.Contains(lowerBody, `id='anubis_challenge'`))

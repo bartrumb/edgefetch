@@ -21,7 +21,7 @@ func (p *page) emptyResponse() *ContentStateResult {
 // emptyFeed recognises feeds and JSON results without entries.
 func (p *page) emptyFeed() *ContentStateResult {
 	if (p.is2xx() || p.status == 404 || p.status == 410) && p.rawHTML != "" {
-		if (p.words < 120 && (isEmptyJSONResponseShellCSGo(p.rawHTML) || isEmptyXMLFeedShellCSGo(p.rawHTML))) || isEmptySDNListShellCSGo(p.rawHTML) {
+		if (p.words < 120 && (isEmptyJSONResponseShell(p.rawHTML) || isEmptyXMLFeedShell(p.rawHTML))) || isEmptySDNListShell(p.rawHTML) {
 			return pageState("empty_shell", "HTTP 2xx feed/JSON response has an empty result set / empty object shell.", 0.90)
 		}
 		if p.words < 80 && !strings.Contains(p.prose, "| API Key |") && strings.Contains(strings.ToLower(p.finalURL), "apis.guru/v2/list.json") {
@@ -67,16 +67,16 @@ func (p *page) emptyLookup() *ContentStateResult {
 // emptyPortal recognises portal templates (Laserfiche, Accela, Narvar) served without their data.
 func (p *page) emptyPortal() *ContentStateResult {
 	if p.is2xx() && p.rawHTML != "" {
-		if isLaserficheEmptyShellCSGo(p.finalURL, p.rawHTML) {
+		if isLaserficheEmptyShell(p.finalURL, p.rawHTML) {
 			return pageState("empty_shell", "Laserfiche WebLink cookie-check / ?cr=1 error shell without substantive document rows.", 0.90)
 		}
-		if isAccelaEmptyShellCSGo(p.finalURL, p.rawHTML, p.title) {
+		if isAccelaEmptyShell(p.finalURL, p.rawHTML, p.title) {
 			return pageState("empty_shell", "Accela Citizen Access Default.aspx / Message Bar shell without permit data.", 0.90)
 		}
 	}
 	if p.is2xx() && p.words < 200 && p.rawHTML != "" &&
-		indexFoldASCIICSGo(p.boundedHTML(), "fallback_tracking_number") >= 0 &&
-		indexFoldASCIICSGo(p.boundedHTML(), "narvar") >= 0 {
+		indexFoldASCII(p.boundedHTML(), "fallback_tracking_number") >= 0 &&
+		indexFoldASCII(p.boundedHTML(), "narvar") >= 0 {
 		lowCleanNarvar := strings.ToLower(p.visibleHTML)
 		if strings.Contains(lowCleanNarvar, "fallback_tracking_number") &&
 			strings.Contains(lowCleanNarvar, "your delivery status is temporarily unavailable") {
@@ -97,7 +97,7 @@ func (p *page) securityTxtWithoutContact() *ContentStateResult {
 			}
 			if secBody != "" &&
 				!strings.Contains(strings.ToLower(secBody), "<html") &&
-				!hasSecurityTxtContactCSGo(secBody) {
+				!hasSecurityTxtContact(secBody) {
 				return pageState("empty_shell", "RFC 9116 security.txt response lacks any required Contact: directive.", 0.90)
 			}
 		}
@@ -108,15 +108,15 @@ func (p *page) securityTxtWithoutContact() *ContentStateResult {
 // emptyAngularRoot recognises an Angular page whose <app-root> was never filled.
 func (p *page) emptyAngularRoot() *ContentStateResult {
 	if p.is2xx() && p.words < 250 && p.rawHTML != "" &&
-		indexFoldASCIICSGo(capStringBytesUTF8CSGo(p.rawHTML, 262_144), "<app-root") >= 0 {
+		indexFoldASCII(capStringBytesUTF8(p.rawHTML, 262_144), "<app-root") >= 0 {
 		if !p.hasRichSchema() {
 			visApp := p.visibleHTML
 			if visApp == "" {
-				visApp = stripVisibleHTMLDropBlocksLinearCSGo(capStringBytesUTF8CSGo(p.rawHTML, 262_144))
+				visApp = stripVisibleHTMLDropBlocksLinear(capStringBytesUTF8(p.rawHTML, 262_144))
 			}
 			lowVisApp := strings.ToLower(visApp)
 			hasArtOrTableApp := strings.Contains(lowVisApp, "<article") || strings.Contains(lowVisApp, "<table")
-			if !hasArtOrTableApp && indexFoldASCIICSGo(visApp, "<app-root") >= 0 && !hasNonEmptyH1CSGo(visApp) && reEmptyAppRootCSGo.MatchString(capStringBytesUTF8CSGo(visApp, 262_144)) {
+			if !hasArtOrTableApp && indexFoldASCII(visApp, "<app-root") >= 0 && !hasNonEmptyH1(visApp) && reEmptyAppRoot.MatchString(capStringBytesUTF8(visApp, 262_144)) {
 				return pageState("empty_shell", "Unhydrated Angular <app-root></app-root> CSR shell without rendered content.", 0.88)
 			}
 		}
@@ -131,23 +131,23 @@ func (p *page) emptyLayout() *ContentStateResult {
 			lowClean110 := strings.ToLower(p.visibleHTML)
 			hasArtOrTable := strings.Contains(lowClean110, "<article") || strings.Contains(lowClean110, "<table")
 			hasH1 := p.hasH1()
-			headSample64 := capStringBytesUTF8CSGo(p.rawHTML, 65_536)
+			headSample64 := capStringBytesUTF8(p.rawHTML, 65_536)
 			if p.words < 80 && !hasArtOrTable && !hasH1 && strings.Contains(headSample64, "<!-- layout: page-react.html -->") {
 				return pageState("empty_shell", "Unhydrated React layout shell (page-react.html) without heading or article content.", 0.88)
 			}
-			if indexFoldASCIICSGo(p.visibleHTML, "item-listing-container") >= 0 &&
-				reEmptyItemListingContainerCSGo.MatchString(capStringBytesUTF8CSGo(p.visibleHTML, 262_144)) &&
-				(indexFoldASCIICSGo(p.boundedHTML(), "ko.hoganTemplateEngine") >= 0 ||
+			if indexFoldASCII(p.visibleHTML, "item-listing-container") >= 0 &&
+				reEmptyItemListingContainer.MatchString(capStringBytesUTF8(p.visibleHTML, 262_144)) &&
+				(indexFoldASCII(p.boundedHTML(), "ko.hoganTemplateEngine") >= 0 ||
 					strings.Contains(lowClean110, "there are no items matching the current filter")) {
 				return pageState("empty_shell", "Unhydrated Cision KnockoutJS listing shell (#item-listing-container empty).", 0.88)
 			}
-			headSample8 := capStringBytesUTF8CSGo(p.rawHTML, 8_192)
-			if p.words < 40 && (indexFoldASCIICSGo(headSample8, `data-ng-app="app.main"`) >= 0 ||
-				indexFoldASCIICSGo(headSample8, `data-ng-app='app.main'`) >= 0 ||
-				indexFoldASCIICSGo(headSample8, `ng-app="app.main"`) >= 0 ||
-				indexFoldASCIICSGo(headSample8, `ng-app='app.main'`) >= 0) {
-				nonNavVis := stripBalancedTagBlocksCSGo(stripBalancedTagBlocksCSGo(p.visibleHTML, "header"), "nav")
-				if (countWordsFromHTMLCSGo(nonNavVis) < 25 && !hasH1) ||
+			headSample8 := capStringBytesUTF8(p.rawHTML, 8_192)
+			if p.words < 40 && (indexFoldASCII(headSample8, `data-ng-app="app.main"`) >= 0 ||
+				indexFoldASCII(headSample8, `data-ng-app='app.main'`) >= 0 ||
+				indexFoldASCII(headSample8, `ng-app="app.main"`) >= 0 ||
+				indexFoldASCII(headSample8, `ng-app='app.main'`) >= 0) {
+				nonNavVis := stripBalancedTagBlocks(stripBalancedTagBlocks(p.visibleHTML, "header"), "nav")
+				if (countWordsFromHTML(nonNavVis) < 25 && !hasH1) ||
 					strings.Contains(lowClean110, "welcome to portal home") ||
 					strings.Contains(lowClean110, "{{vm.") {
 					return pageState("empty_shell", "Unhydrated AngularJS (app.main) SPA shell.", 0.88)
@@ -163,15 +163,15 @@ func (p *page) iframeShell() *ContentStateResult {
 	if !p.is2xx() || p.words >= 50 || p.rawHTML == "" {
 		return nil
 	}
-	iframeShell, isIcims := scanIframesInternalCSGo(p.rawHTML, p.finalURL, true)
+	iframeShell, isIcims := scanIframesInternal(p.rawHTML, p.finalURL, true)
 	if iframeShell.HasExternalIframe {
 		skipIframeEmptyShell := false
 		if !isIcims {
 			if p.hasRichSchema() && (p.words >= 15 || p.visibleWords() >= 25) {
 				skipIframeEmptyShell = true
-			} else if isMediaOnlyIframeHostsCSGo(iframeShell.WidgetHosts) && (p.words >= 15 || p.visibleWords() >= 35 || p.hasH1()) {
+			} else if isMediaOnlyIframeHosts(iframeShell.WidgetHosts) && (p.words >= 15 || p.visibleWords() >= 35 || p.hasH1()) {
 				skipIframeEmptyShell = true
-			} else if p.words >= 20 && p.visibleWords() >= 80 && p.hasH1() && !hasATSWidgetHostCSGo(iframeShell.WidgetHosts, iframeShell.IframeSrcs) {
+			} else if p.words >= 20 && p.visibleWords() >= 80 && p.hasH1() && !hasATSWidgetHost(iframeShell.WidgetHosts, iframeShell.IframeSrcs) {
 				skipIframeEmptyShell = true
 			}
 		}
@@ -191,7 +191,7 @@ func (p *page) auraShell() *ContentStateResult {
 	if !p.is2xx() || p.words >= 40 || p.rawHTML == "" {
 		return nil
 	}
-	if indexFoldASCIICSGo(p.rawHTML, "aura") >= 0 || indexFoldASCIICSGo(p.rawHTML, "siteforce:communityapp") >= 0 {
+	if indexFoldASCII(p.rawHTML, "aura") >= 0 || indexFoldASCII(p.rawHTML, "siteforce:communityapp") >= 0 {
 		lowRawSF := p.lowerHTML()
 		lowCleanVisibleSF := strings.ToLower(p.visibleHTML)
 		isAuraErrorOrLoad := (strings.Contains(lowCleanVisibleSF, "sorry to interrupt") && strings.Contains(lowCleanVisibleSF, "css error")) ||
@@ -255,7 +255,7 @@ func (p *page) emptyAppContainer() *ContentStateResult {
 	if !p.isThinHTML() {
 		return nil
 	}
-	if p.words < 15 && !p.hasRichSchema() && isEmptyMainDataBasepathShellCSGo(p.boundedHTML()) {
+	if p.words < 15 && !p.hasRichSchema() && isEmptyMainDataBasepathShell(p.boundedHTML()) {
 		return pageState("empty_shell", "Unrendered SPA container (#main[data-basepath]) with empty inner content.", 0.88)
 	}
 	if p.visibleWords() < 15 && p.hasAppMarker() {
@@ -267,25 +267,25 @@ func (p *page) emptyAppContainer() *ContentStateResult {
 // hasAppMarker reports whether the markup holds a mount point or a prerender hint of a client-side framework.
 func (p *page) hasAppMarker() bool {
 	lowRaw := p.lowerHTML()
-	spaIDs := spaShellIDsCSGo(lowRaw)
+	spaIDs := spaShellIDs(lowRaw)
 	hasMetaFrag := (strings.Contains(lowRaw, `name="fragment"`) || strings.Contains(lowRaw, `name='fragment'`)) &&
 		(strings.Contains(lowRaw, `content="!"`) || strings.Contains(lowRaw, `content='!'`))
 	hasNotPrerender := strings.Contains(lowRaw, "isnotprerender=!1")
 	return spaIDs&(spaIDRoot|spaIDApp|spaIDSiteContainer|spaIDRecapp|spaIDPortalSprawlLoader|spaIDNext|spaIDNuxt) != 0 ||
 		(spaIDs&spaIDMain != 0 && (strings.Contains(lowRaw, `<div id="main"></div>`) || strings.Contains(lowRaw, `<div id='main'></div>`))) ||
 		(spaIDs&spaIDApplication != 0 && (strings.Contains(lowRaw, `<div id="application"></div>`) || strings.Contains(lowRaw, `<div id='application'></div>`))) ||
-		(strings.Contains(lowRaw, "application") && reEmptyDivAppIDCSGo.MatchString(capStringBytesUTF8CSGo(lowRaw, 65_536))) ||
+		(strings.Contains(lowRaw, "application") && reEmptyDivAppID.MatchString(capStringBytesUTF8(lowRaw, 65_536))) ||
 		(strings.TrimSpace(p.title) == "" && spaIDs&spaIDCrPortalTitle != 0) ||
 		(spaIDs&spaIDMount00 != 0 && !p.hasRichSchema()) ||
 		(strings.Contains(lowRaw, "parselaunchparams") && strings.Contains(lowRaw, "loading_container") && !p.hasRichSchema()) ||
-		(strings.Contains(lowRaw, `<app-root`) && (reEmptyAppRootCSGo.MatchString(capStringBytesUTF8CSGo(p.visibleHTML, 262_144)) || !p.hasH1())) ||
+		(strings.Contains(lowRaw, `<app-root`) && (reEmptyAppRoot.MatchString(capStringBytesUTF8(p.visibleHTML, 262_144)) || !p.hasH1())) ||
 		containsAny(lowRaw,
 			`<hts-root`, `<ui-view`, `<ng-view`,
 			`<div class="layout"></div>`, `<div class='layout'></div>`) ||
 		((strings.Contains(lowRaw, `class="layout"`) || strings.Contains(lowRaw, `class='layout'`)) && strings.Contains(lowRaw, `<script`)) ||
 		(strings.Contains(lowRaw, `<noscript`) && strings.Contains(lowRaw, `javascript`)) ||
 		((hasMetaFrag || hasNotPrerender) && !p.hasRichSchema() && !strings.Contains(lowRaw, "<table") && !strings.Contains(lowRaw, "<article")) ||
-		isChamberMasterEmptyMnContentCSGo(p.boundedHTML())
+		isChamberMasterEmptyMnContent(p.boundedHTML())
 }
 
 // scriptRedirect recognises a page whose only content is a script that sends the browser elsewhere.
@@ -303,8 +303,8 @@ func (p *page) scriptRedirect() *ContentStateResult {
 		strings.Contains(lowRaw, "<script") {
 		// reJSRedirectShellCSGo requires the literal "location"; the fold-insensitive probe skips the submatch engine on
 		// script-heavy shells with no redirect (adversarial unclosed <script> floods otherwise scan all 32 KiB).
-		jsWindow := capStringBytesUTF8CSGo(p.rawHTML, 32_768)
-		if jm := matchJSRedirectShellCSGo(jsWindow); len(jm) >= 3 {
+		jsWindow := capStringBytesUTF8(p.rawHTML, 32_768)
+		if jm := matchJSRedirectShell(jsWindow); len(jm) >= 3 {
 			target := strings.ToLower(strings.TrimSpace(jm[1] + jm[2]))
 			if containsAny(target, "login", "signin", "sign-in", "sso", "auth") {
 				return pageState("login_wall", "JavaScript redirect shell targeting a login/authentication endpoint.", 0.90)

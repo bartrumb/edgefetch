@@ -9,12 +9,12 @@ import (
 // gated keyword must be a real prefilter keyword (a stale entry would silently stop protecting nothing).
 func TestPromptInjectionKeywordGatesAreExact(t *testing.T) {
 	all := map[string]bool{}
-	for _, p := range injectionPatternsPIGo {
+	for _, p := range injectionPatternsPI {
 		for _, kw := range p.keywords {
 			all[kw] = true
 		}
 	}
-	for kw, gate := range piKeywordGatesGo {
+	for kw, gate := range piKeywordGates {
 		if !strings.Contains(kw, gate) {
 			t.Errorf("gate %q is not a substring of keyword %q", gate, kw)
 		}

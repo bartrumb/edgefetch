@@ -46,10 +46,10 @@ func extractRawTitle(raw string) string {
 // hasStructuralContentVeto implements Anti-False-Positive Guardrails #2 & #4:
 // On HTTP 2xx responses, real content pages (with >= 250 words in <main>/<article>/body, >= 2 <h2>/<h3> headings,
 // rich Schema.org Article/JobPosting/Product JSON-LD, or <nav> with >= 4 links + >= 120 words) NEVER false-positive
-// as challenges even if they embed a footer reCAPTCHA/hCaptcha or discuss WAFs/Turnstile in prose!
+// as challenges even if they embed a footer reCAPTCHA/hCaptcha or discuss WAFs/Turnstile in prose.
 func hasStructuralContentVeto(status int, rawHTML string) (veto bool, visibleWords int) {
 	noComments := reWafHTMLComments.ReplaceAllString(rawHTML, " ")
-	visibleClean := stripWafDropBlocksLinearCSGo(noComments, true, false)
+	visibleClean := stripWafDropBlocksLinear(noComments, true, false)
 	visibleWords = countPlainWords(visibleClean)
 
 	if status < 200 || status >= 300 {
@@ -181,7 +181,7 @@ func ClassifyWAF(status int, header map[string][]string, body []byte) *WAFMatch 
 	}
 
 	// --- Layer 3: Strip <pre>, <code>, <blockquote>, JSON-LD, and SSR hydration JSON before body pattern matching ---
-	scrubbed := stripWafDropBlocksLinearCSGo(stripWafDropBlocksLinearCSGo(rawStr, false, true), false, false)
+	scrubbed := stripWafDropBlocksLinear(stripWafDropBlocksLinear(rawStr, false, true), false, false)
 	scrubbedLower := strings.ToLower(scrubbed)
 	title := extractRawTitle(scrubbed)
 	serverHdr := ""
@@ -332,8 +332,8 @@ func ClassifyWAF(status int, header map[string][]string, body []byte) *WAFMatch 
 	// 10. Azure Front Door / Application Gateway WAF HTTP 406 block (< 60 visible words, <= 16 KiB body)
 	if status == 406 && len(body) <= 16_384 {
 		hasAzureHdr := header != nil && (headerGet(header, "x-azure-ref") != "" || headerGet(header, "x-fd-healthprobe") != "")
-		vis := stripWafDropBlocksLinearCSGo(stripHTMLCommentsLinearCSGo(rawStr), true, false)
-		if m := detectAzure406WafBlockCSGo(string(body), vis, hasAzureHdr); m != nil {
+		vis := stripWafDropBlocksLinear(stripHTMLCommentsLinear(rawStr), true, false)
+		if m := detectAzure406WafBlock(string(body), vis, hasAzureHdr); m != nil {
 			return m
 		}
 	}

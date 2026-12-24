@@ -110,16 +110,6 @@ func TestSearchStepPreservesUserIDForOAuthTenantCache(t *testing.T) {
 			"cacheName": "cache:d1"
 		}
 	}`
-	out, handled, err := handleSearchRPC("search_step", []byte(req))
-	if err != nil || !handled {
-		t.Fatalf("handleSearchRPC err=%v handled=%v", err, handled)
-	}
-	res, _ := out.(map[string]any)
-	if res == nil {
-		t.Fatalf("expected map result, got %T", out)
-	}
-	// Marshal back to inspect the exact emitted SearchCalls JSON shape.
-	_ = res
 	rpcReq := `{"op":"search_step","payload":` + req + `}`
 	_ = efInPtr(uint32(len(rpcReq)))
 	copy(wasmInBuf, rpcReq)

@@ -146,7 +146,7 @@ func (s *Server) openArtifactText(_ context.Context, req ArtifactSliceRequest) (
 	if art == nil {
 		return nil, st, code
 	}
-	return &ArtifactDocument{Text: art.Text, Slice: art.Slice}, st, ""
+	return &ArtifactDocument{Text: art.Text, Raw: art.Raw, Slice: art.Slice}, st, ""
 }
 
 func (s *Server) recordHostTelemetry(_ context.Context, ev HostTelemetryEvent) {

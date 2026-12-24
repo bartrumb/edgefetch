@@ -33,16 +33,29 @@ func (h *RouteHandler) cutToMaxChars(ctx context.Context, out map[string]any, re
 	}
 	h.cutListsAndJSON(ctx, out, req, room, ownerID)
 	if req.DefaultMaxChars == 0 {
-		h.cutHTMLFields(ctx, out, req, ownerID)
+		h.cutHTMLFields(ctx, out, req, opts, ownerID)
 	}
 }
 
-func (h *RouteHandler) cutHTMLFields(ctx context.Context, out map[string]any, req ScrapeRequest, ownerID string) {
+func (h *RouteHandler) cutHTMLFields(ctx context.Context, out map[string]any, req ScrapeRequest, opts scrapeOptions, ownerID string) {
 	if req.MaxChars <= 0 {
 		return
 	}
 	_, relayed := relayCallerOf(ctx)
+	sameHTML := opts.wants("html") && opts.wants("rawHtml") &&
+		strField(out["html"]) != "" && strField(out["html"]) == strField(out["rawHtml"])
 	for _, field := range []string{"html", "rawHtml"} {
+		if !opts.wants(field) {
+			continue
+		}
+		if field == "rawHtml" && sameHTML {
+			// Keep rawHtml aligned with the truncated html prefix so projectScrapeFormats deduplicates via rawHtmlSameAsHtml:true
+			// without persisting a duplicate rawHtmlArtifactId/rawHtmlTotalChars.
+			if hStr, ok := out["html"].(string); ok {
+				out["rawHtml"] = hStr
+			}
+			continue
+		}
 		raw, ok := out[field].(string)
 		if !ok {
 			continue

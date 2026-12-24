@@ -66,6 +66,13 @@ func TestV2912ScrapeHTMLFormatsRawArtifactAndExactContinuation(t *testing.T) {
 					TotalChars: totalChars, ReturnedChars: len(content), Offset: offVal, Truncated: hasMore, NextOffset: nextPtr,
 				}, http.StatusOK, "", nil
 			}
+			deps.OpenArtifactText = func(_ context.Context, req ArtifactSliceRequest) (*ArtifactDocument, int, string) {
+				art, st, code := store.OpenArtifactText(firstNonEmpty(req.OwnerID, "owner"), req.CallerIsOwner, req.ArtifactID)
+				if art == nil {
+					return nil, st, code
+				}
+				return &ArtifactDocument{Text: art.Text, Raw: art.Raw, Slice: art.Slice}, st, ""
+			}
 		}
 		return NewRouteHandler(deps)
 	}
@@ -92,8 +99,8 @@ func TestV2912ScrapeHTMLFormatsRawArtifactAndExactContinuation(t *testing.T) {
 			if status != http.StatusOK || out["ok"] != true {
 				t.Fatalf("unexpected scrape result: status=%d body=%+v", status, out)
 			}
-			// Must NOT leak unrequested markdown or markdownArtifactId/truncated/nextOffset.
-			for _, forbidden := range []string{"markdown", "markdownArtifactId", "truncated", "nextOffset", "remainingChars"} {
+			// Must NOT leak unrequested markdown or rawHtml artifact/count fields.
+			for _, forbidden := range []string{"markdown", "markdownArtifactId", "truncated", "nextOffset", "remainingChars", "rawHtml", "rawHtmlArtifactId", "rawHtmlTotalChars"} {
 				if _, present := out[forbidden]; present {
 					t.Fatalf("formats:[html] must not emit %q, got %+v", forbidden, out)
 				}
@@ -141,6 +148,36 @@ func TestV2912ScrapeHTMLFormatsRawArtifactAndExactContinuation(t *testing.T) {
 			})
 			if stMd != http.StatusOK || pgMd == nil || pgMd.Format != "raw" || pgMd.FormatFallback != "raw_no_derived_markdown" {
 				t.Fatalf("expected formatFallback=raw_no_derived_markdown for format=markdown on raw artifact, got %+v", pgMd)
+			}
+
+			// search_artifact with omitted format reports format:"raw" on raw HTML artifacts.
+			sRes, sErr := tc.h.searchArtifact(ctx, ArtifactSliceRequest{
+				ArtifactID: artID, OwnerID: "owner", CallerIsOwner: true,
+			}, map[string]any{"text": `<p lang="ru">`}, 4096)
+			if sErr != nil || sRes == nil || sRes.Format != "raw" || sRes.TotalMatches != 1 {
+				t.Fatalf("searchArtifact on raw HTML expected format=raw totalMatches=1, got res=%+v err=%+v", sRes, sErr)
+			}
+
+			// formats:["rawHtml"] must NOT leak htmlArtifactId/htmlTotalChars and must point nextCall to rawHtmlArtifactId.
+			outRaw, _, stRaw := tc.h.ExecuteScrape(ctx, ScrapeRequest{
+				URL: "https://example.com/", Formats: []any{"rawHtml"}, MaxChars: 80,
+			}, http.Header{}, "owner")
+			if stRaw != http.StatusOK || outRaw["html"] != nil || outRaw["htmlArtifactId"] != nil || outRaw["htmlTotalChars"] != nil {
+				t.Fatalf("formats:[rawHtml] leaked html fields: %+v", outRaw)
+			}
+			rawID := strField(outRaw["rawHtmlArtifactId"])
+			rawNC, _ := outRaw["nextCall"].(map[string]any)
+			rawNCArgs, _ := rawNC["arguments"].(map[string]any)
+			if len(rawID) != 64 || rawNC == nil || rawNCArgs["artifactId"] != rawID || rawNCArgs["format"] != "raw" {
+				t.Fatalf("formats:[rawHtml] expected nextCall pointing to 64-hex rawHtmlArtifactId, got id=%q nextCall=%+v", rawID, rawNC)
+			}
+
+			// formats:["html", "rawHtml"] deduplicates via rawHtmlSameAsHtml:true without redundant rawHtmlArtifactId.
+			outBoth, _, stBoth := tc.h.ExecuteScrape(ctx, ScrapeRequest{
+				URL: "https://example.com/", Formats: []any{"html", "rawHtml"}, MaxChars: 80,
+			}, http.Header{}, "owner")
+			if stBoth != http.StatusOK || outBoth["rawHtmlSameAsHtml"] != true || outBoth["rawHtml"] != nil || outBoth["rawHtmlArtifactId"] != nil || outBoth["rawHtmlTotalChars"] != nil || len(strField(outBoth["htmlArtifactId"])) != 64 {
+				t.Fatalf("formats:[html,rawHtml] deduplication mismatch: %+v", outBoth)
 			}
 		})
 	}

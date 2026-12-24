@@ -323,7 +323,7 @@ func (s *Store) PersistRawArtifact(ownerID, urlStr, title, raw string, isPrivate
 type ArtifactText struct {
 	ID, URL, Title string
 	Text           string
-	raw            bool
+	Raw            bool
 	checkpoints    []extract.MarkdownSliceCheckpoint
 }
 
@@ -332,7 +332,7 @@ func (a *ArtifactText) Slice(start, end int) string {
 	if start >= end {
 		return ""
 	}
-	if a.raw {
+	if a.Raw {
 		return a.Text[start:end]
 	}
 	if len(a.checkpoints) == 0 && len(a.Text) > 16384 {
@@ -358,7 +358,7 @@ func (s *Store) OpenArtifactText(callerOwnerID string, callerIsOwner bool, artif
 	if !found || err != nil {
 		return nil, 404, "not_found"
 	}
-	return &ArtifactText{ID: cleanID, URL: rec.URL, Title: rec.Title, Text: string(rawBytes), raw: rec.Raw, checkpoints: rec.SliceCheckpoints}, 200, ""
+	return &ArtifactText{ID: cleanID, URL: rec.URL, Title: rec.Title, Text: string(rawBytes), Raw: rec.Raw, checkpoints: rec.SliceCheckpoints}, 200, ""
 }
 
 // ReadArtifactPage returns a slice page enforcing private tenant isolation (verbatim for raw artifacts, fence-safe for Markdown).
@@ -376,13 +376,13 @@ func (s *Store) ReadArtifactPage(callerOwnerID string, callerIsOwner bool, artif
 		nextOffset = *cut.Next
 	}
 	format := "markdown"
-	if art.raw {
+	if art.Raw {
 		format = "raw"
 	}
 	out := map[string]any{"ok": true, "id": art.ID, "artifactId": art.ID, "url": art.URL, "title": art.Title, "format": format}
 	out["offset"], out["maxChars"], out["totalChars"] = cut.Start, maxChars, total
 	out["content"], out["nextOffset"], out["hasMore"] = sliceText, nextOffset, cut.Next != nil
-	if !art.raw {
+	if !art.Raw {
 		out["markdown"] = sliceText
 	}
 	return out, 200, ""

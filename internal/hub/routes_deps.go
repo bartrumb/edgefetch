@@ -79,6 +79,7 @@ type ArtifactSlicePage struct {
 // would serve them (sanitized when the store sanitizes slices).
 type ArtifactDocument struct {
 	Text  string
+	Raw   bool
 	Slice func(start, end int) string
 }
 
@@ -577,12 +578,7 @@ func (h *RouteHandler) openSet(ctx context.Context, req ArtifactSliceRequest) (s
 	return nil, true
 }
 
-// memoryArtifact looks an artifact up in the process-local store used when no disk store is configured.
-func (h *RouteHandler) memoryArtifact(req ArtifactSliceRequest) (text string, status int, errCode string) {
-	ent, status, errCode := h.memoryArtifactEntry(req)
-	return ent.content, status, errCode
-}
-
+// memoryArtifactEntry looks an artifact up in the process-local store used when no disk store is configured.
 func (h *RouteHandler) memoryArtifactEntry(req ArtifactSliceRequest) (ent memoryArtifactEntry, status int, errCode string) {
 	cleanID := strings.ToLower(strings.TrimSpace(req.ArtifactID))
 	h.mem.mu.RLock()
@@ -604,15 +600,12 @@ func (h *RouteHandler) memoryArtifactEntry(req ArtifactSliceRequest) (ent memory
 // searchArtifact runs search_artifact (internal/artifactsearch) over an artifact opened with read_artifact's access
 // rules, keeping the reply within maxChars. Offsets are bytes, the unit readArtifact pages in.
 func (h *RouteHandler) searchArtifact(ctx context.Context, req ArtifactSliceRequest, args map[string]any, maxChars int) (*artifactsearch.Result, *artifactsearch.Error) {
-	format := firstNonEmpty(req.Format, "markdown")
-	if strings.HasPrefix(strings.ToLower(strings.TrimSpace(req.ArtifactID)), artifactset.IDPrefix) {
-		format = "raw" // a set has one form, so its cursors work whatever format says
-	}
-	q, qErr := artifactsearch.ParseQuery(args, strings.ToLower(strings.TrimSpace(req.ArtifactID))+"|"+format)
-	if qErr != nil {
-		return nil, qErr
-	}
+	cleanID := strings.ToLower(strings.TrimSpace(req.ArtifactID))
 	if set, isSet := h.openSet(ctx, req); isSet {
+		q, qErr := artifactsearch.ParseQuery(args, cleanID+"|raw")
+		if qErr != nil {
+			return nil, qErr
+		}
 		if set == nil {
 			return nil, &artifactsearch.Error{Status: http.StatusNotFound, Code: "artifact_not_found", Message: "Artifact was not found or has expired."}
 		}
@@ -625,12 +618,21 @@ func (h *RouteHandler) searchArtifact(ctx context.Context, req ArtifactSliceRequ
 	case h.deps.OpenArtifactText != nil:
 		doc, st, code = h.deps.OpenArtifactText(ctx, req)
 	case h.deps.ReadArtifactPage == nil:
-		var text string
-		if text, st, code = h.memoryArtifact(req); st == http.StatusOK {
-			doc = &ArtifactDocument{Text: text, Slice: func(start, end int) string { return text[start:end] }}
+		var ent memoryArtifactEntry
+		if ent, st, code = h.memoryArtifactEntry(req); st == http.StatusOK {
+			text := ent.content
+			doc = &ArtifactDocument{Text: text, Raw: ent.raw, Slice: func(start, end int) string { return text[start:end] }}
 		}
 	default:
 		return nil, &artifactsearch.Error{Status: http.StatusNotImplemented, Code: "search_not_supported", Message: "This artifact store cannot be searched."}
+	}
+	format := firstNonEmpty(req.Format, "markdown")
+	if doc != nil && doc.Raw {
+		format = "raw"
+	}
+	q, qErr := artifactsearch.ParseQuery(args, cleanID+"|"+format)
+	if qErr != nil {
+		return nil, qErr
 	}
 	if doc == nil {
 		return nil, &artifactsearch.Error{Status: st, Code: firstNonEmpty(code, "artifact_not_found"), Message: "Artifact was not found or has expired."}
@@ -745,12 +747,11 @@ func (h *RouteHandler) HandleArtifactByID(w http.ResponseWriter, r *http.Request
 		writeJSON(w, st, out)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{
+	resp := map[string]any{
 		"ok":            true,
 		"id":            pg.ArtifactID,
 		"artifactId":    pg.ArtifactID,
 		"content":       pg.Content,
-		"markdown":      pg.Content,
 		"format":        pg.Format,
 		"offset":        pg.Offset,
 		"totalChars":    pg.TotalChars,
@@ -758,7 +759,23 @@ func (h *RouteHandler) HandleArtifactByID(w http.ResponseWriter, r *http.Request
 		"truncated":     pg.Truncated,
 		"hasMore":       pg.Truncated,
 		"nextOffset":    pg.NextOffset,
-	})
+	}
+	if pg.Format != "raw" {
+		resp["markdown"] = pg.Content
+	}
+	if pg.RequestedFormat != "" {
+		resp["requestedFormat"] = pg.RequestedFormat
+	}
+	if pg.FormatFallback != "" {
+		resp["formatFallback"] = pg.FormatFallback
+	}
+	if pg.RequestedOffset != nil {
+		resp["requestedOffset"] = *pg.RequestedOffset
+	}
+	if pg.OffsetClamped {
+		resp["offsetClamped"] = true
+	}
+	writeJSON(w, http.StatusOK, resp)
 }
 
 func artifactSearchErrorBody(e *artifactsearch.Error) map[string]any {

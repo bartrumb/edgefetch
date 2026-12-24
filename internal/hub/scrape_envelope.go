@@ -264,15 +264,21 @@ func projectScrapeFormats(out map[string]any, formats []string) {
 	}
 	if !want["html"] {
 		delete(out, "html")
+		delete(out, "htmlArtifactId")
+		delete(out, "htmlTotalChars")
 	}
 	if !want["rawHtml"] {
 		delete(out, "rawHtml")
+		delete(out, "rawHtmlArtifactId")
+		delete(out, "rawHtmlTotalChars")
 	}
 	if want["html"] && want["rawHtml"] {
 		hStr, okH := out["html"].(string)
 		rStr, okR := out["rawHtml"].(string)
 		if okH && okR && hStr != "" && hStr == rStr {
 			delete(out, "rawHtml")
+			delete(out, "rawHtmlArtifactId")
+			delete(out, "rawHtmlTotalChars")
 			out["rawHtmlSameAsHtml"] = true
 		}
 	}

@@ -135,6 +135,13 @@ export async function storeRawRelayArtifact(params: {
   if (!isValidSha256Hex(blobSha256) || !isValidSha256Hex(contentSha256)) {
     throw new Error('invalid_raw_artifact_hash');
   }
+  if (!Number.isSafeInteger(contentBytes) || contentBytes < 0 || contentBytes > MAX_ARTIFACT_CONTENT_BYTES) {
+    throw new Error('raw_artifact_size_invalid');
+  }
+  const maxB64Len = Math.ceil((MAX_ARTIFACT_CONTENT_BYTES / 3) * 4) + 8;
+  if (rawGzipB64.length === 0 || rawGzipB64.length > maxB64Len) {
+    throw new Error('raw_artifact_size_invalid');
+  }
   const packed = base64ToBytes(rawGzipB64);
   if (packed.byteLength === 0 || packed.byteLength > MAX_ARTIFACT_CONTENT_BYTES) {
     throw new Error('raw_artifact_size_invalid');

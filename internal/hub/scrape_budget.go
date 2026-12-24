@@ -18,9 +18,11 @@ const (
 // items that fit. The whole text is stored for read_artifact, except for an ephemeral scrape.
 func (h *RouteHandler) cutToMaxChars(ctx context.Context, out map[string]any, req ScrapeRequest, ownerID string) {
 	opts := req.options()
-	h.cutMarkdown(ctx, out, req, markdownShare(out, req.MaxChars, opts), ownerID)
-	if fromAdapterAPI(out) || strings.HasSuffix(strField(out["via"]), ocrViaSuffix) {
-		out["text"] = out["markdown"]
+	if opts.wants("markdown", "text") {
+		h.cutMarkdown(ctx, out, req, markdownShare(out, req.MaxChars, opts), ownerID)
+		if opts.wants("text") && (fromAdapterAPI(out) || strings.HasSuffix(strField(out["via"]), ocrViaSuffix)) {
+			out["text"] = out["markdown"]
+		}
 	}
 	if req.MaxChars <= 0 {
 		return
@@ -39,26 +41,36 @@ func (h *RouteHandler) cutHTMLFields(ctx context.Context, out map[string]any, re
 	if req.MaxChars <= 0 {
 		return
 	}
+	_, relayed := relayCallerOf(ctx)
 	for _, field := range []string{"html", "rawHtml"} {
 		raw, ok := out[field].(string)
 		if !ok {
 			continue
 		}
-		total := utf16Len(raw)
-		if total <= req.MaxChars {
+		if utf16Len(raw) <= req.MaxChars {
 			continue
 		}
-		cutAt := byteOffsetOfUTF16(raw, req.MaxChars)
+		cutAt := byteOffsetAtMostUTF16(raw, req.MaxChars)
 		out[field] = raw[:cutAt]
 		out["htmlTruncated"] = true
 		totalKey, artifactKey := "htmlTotalChars", "htmlArtifactId"
 		if field == "rawHtml" {
 			totalKey, artifactKey = "rawHtmlTotalChars", "rawHtmlArtifactId"
 		}
+		total, nextOff := len(raw), cutAt
+		if relayed {
+			total, nextOff = utf16Len(raw), utf16Len(raw[:cutAt])
+		}
 		out[totalKey] = total
 		if !req.Ephemeral && strField(out[artifactKey]) == "" {
-			if id := h.persistArtifact(ctx, raw, ownerID, firstNonEmpty(req.Visibility, "public")); id != "" {
+			if id := h.persistRawArtifact(ctx, raw, ownerID, firstNonEmpty(req.Visibility, "public")); id != "" {
 				out[artifactKey] = id
+			}
+		}
+		if id := strField(out[artifactKey]); id != "" && out["nextCall"] == nil {
+			out["nextCall"] = map[string]any{
+				"tool":      "read_artifact",
+				"arguments": map[string]any{"artifactId": id, "offset": nextOff, "format": "raw"},
 			}
 		}
 	}
@@ -175,8 +187,14 @@ func (h *RouteHandler) cutJSONText(ctx context.Context, out map[string]any, budg
 	delete(out, "jsonText")
 	out["jsonTruncated"], out["jsonChars"] = true, chars
 	if !req.Ephemeral {
-		if id := h.persistArtifact(ctx, text, ownerID, firstNonEmpty(req.Visibility, "public")); id != "" {
+		if id := h.persistRawArtifact(ctx, text, ownerID, firstNonEmpty(req.Visibility, "public")); id != "" {
 			out["jsonArtifactId"] = id
+			if out["nextCall"] == nil {
+				out["nextCall"] = map[string]any{
+					"tool":      "read_artifact",
+					"arguments": map[string]any{"artifactId": id, "offset": 0, "format": "raw"},
+				}
+			}
 			addScrapeWarnings(out, fmt.Sprintf(`JSON (%d chars) is larger than maxChars; page it with read_artifact({ artifactId: jsonArtifactId, format: "raw" }) and join the pages.`, chars))
 			return
 		}

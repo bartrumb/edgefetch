@@ -35,7 +35,7 @@ func cacheGet(key string, maxAge time.Duration, now time.Time) ([]websearch.Item
 
 // cachePut stores a list, evicting the entry closest to expiry when full.
 func cachePut(key string, items []websearch.Item, ttl time.Duration, now time.Time) {
-	if ttl <= 0 || len(items) == 0 {
+	if ttl <= 0 {
 		return
 	}
 	searchCache.mu.Lock()

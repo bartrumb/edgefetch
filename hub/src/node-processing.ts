@@ -14,24 +14,44 @@ import { relayEnvelope, relayReplyError, relayReplyToResponse, type RelayCatalog
 import { storeNodeScreenshots } from './node-screenshots';
 import { getActiveRequestTracer } from './otel';
 import { type SalaryObservation, storeSalaryObservations } from './salaries';
-import { type OptionalStorageBindings, sanitizeStorageUserId, storeMarkdown } from './storage';
+import { type OptionalStorageBindings, sanitizeStorageUserId, storeMarkdown, storeRawRelayArtifact } from './storage';
 import { callCoreWasm, WasmInputBudgetExceededError } from './wasm-bridge';
 
 export interface NodeRelayStub {
   relayToNode(envelope: RelayRequestBody, opts?: RelayOptions): Promise<{ siteId: string; reply: RelayReplyBody } | null>;
 }
 
-/** Stores the pages a node sent back. One that cannot be stored is logged: only a later `read_artifact` needs it. */
+/** Stores the artifacts a node sent back. One that cannot be stored is logged: only a later `read_artifact` needs it. */
 async function storePages(bucket: R2Bucket, userId: string, privateOnly: boolean, reply: RelayReplyBody): Promise<void> {
   if (!Array.isArray(reply.artifacts)) return;
   await Promise.all(
-    reply.artifacts
-      .filter((a) => typeof a?.markdown === 'string' && a.markdown.length > 0)
-      .map((a) =>
-        storeMarkdown({ bucket, userId, privateOnly: privateOnly || a.private === true, markdown: a.markdown }).catch((err: unknown) => {
+    reply.artifacts.map((a) => {
+      if (
+        typeof a?.rawGzipB64 === 'string' &&
+        a.rawGzipB64.length > 0 &&
+        typeof a.blobSha256 === 'string' &&
+        typeof a.contentSha256 === 'string' &&
+        typeof a.contentBytes === 'number'
+      ) {
+        return storeRawRelayArtifact({
+          bucket,
+          userId,
+          privateOnly: privateOnly || a.private === true,
+          rawGzipB64: a.rawGzipB64,
+          blobSha256: a.blobSha256,
+          contentSha256: a.contentSha256,
+          contentBytes: a.contentBytes,
+        }).catch((err: unknown) => {
+          console.warn(JSON.stringify({ msg: 'edgefetch.node_raw_artifact_not_stored', error: err instanceof Error ? err.message : String(err) }));
+        });
+      }
+      if (typeof a?.markdown === 'string' && a.markdown.length > 0) {
+        return storeMarkdown({ bucket, userId, privateOnly: privateOnly || a.private === true, markdown: a.markdown }).catch((err: unknown) => {
           console.warn(JSON.stringify({ msg: 'edgefetch.node_page_not_stored', error: err instanceof Error ? err.message : String(err) }));
-        }),
-      ),
+        });
+      }
+      return Promise.resolve();
+    }),
   );
 }
 

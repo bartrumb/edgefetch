@@ -35,6 +35,7 @@ func (w *hubWiring) routeDeps(bypassHosts []string) RouteDeps {
 		deps.StoreScrapeCache = s.storeScrapeCache
 		deps.SwapLastVersion = s.store.SwapLastVersion
 		deps.PersistMarkdownArtifact = s.persistMarkdownArtifact
+		deps.PersistRawArtifact = s.persistRawArtifact
 		deps.OpenArtifactSet = s.openArtifactSet
 		if s.store.SetsEnabled() {
 			deps.StoreText = s.storeText
@@ -82,6 +83,12 @@ func (s *Server) persistMarkdownArtifact(_ context.Context, md, ownerID, visibil
 	return id, err
 }
 
+func (s *Server) persistRawArtifact(_ context.Context, raw, ownerID, visibility string) (string, error) {
+	isPriv := visibility == "private" || (ownerID != "" && ownerID != "owner")
+	id, _, err := s.store.PersistRawArtifact(firstNonEmpty(ownerID, "owner"), "", "", raw, isPriv)
+	return id, err
+}
+
 func (s *Server) storeText(ctx context.Context, ownerID, contentType, text string) (string, error) {
 	set, _, err := s.store.StoreSet(ctx, firstNonEmpty(ownerID, "owner"), contentType, strings.NewReader(text))
 	if err != nil {
@@ -110,15 +117,27 @@ func (s *Server) readArtifactPage(_ context.Context, req ArtifactSliceRequest) (
 			nextPtr = &n
 		}
 	}
+	storedFormat, _ := pg["format"].(string)
+	fmtOut := firstNonEmpty(req.Format, storedFormat, "markdown")
+	var reqFmt, fmtFallback string
+	if storedFormat == "raw" {
+		fmtOut = "raw"
+		if req.Format == "markdown" {
+			reqFmt = "markdown"
+			fmtFallback = "raw_no_derived_markdown"
+		}
+	}
 	return &ArtifactSlicePage{
-		ArtifactID:    req.ArtifactID,
-		Content:       content,
-		Format:        firstNonEmpty(req.Format, "markdown"),
-		TotalChars:    totalChars,
-		ReturnedChars: len(content),
-		Offset:        offVal,
-		Truncated:     hasMore,
-		NextOffset:    nextPtr,
+		ArtifactID:      req.ArtifactID,
+		Content:         content,
+		Format:          fmtOut,
+		RequestedFormat: reqFmt,
+		FormatFallback:  fmtFallback,
+		TotalChars:      totalChars,
+		ReturnedChars:   len(content),
+		Offset:          offVal,
+		Truncated:       hasMore,
+		NextOffset:      nextPtr,
 	}, http.StatusOK, "", nil
 }
 

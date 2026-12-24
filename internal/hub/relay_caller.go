@@ -21,6 +21,9 @@ type RelayCaller struct {
 	// StoreArtifact keeps a page for a later read_artifact, which that hub answers, and returns its ID. It returns ""
 	// when it cannot take the page.
 	StoreArtifact func(markdown, visibility string) string
+	// StoreRawArtifact keeps raw UTF-8 text (e.g. HTML or JSON) verbatim without Markdown sanitization and returns its
+	// 64-hex SHA-256 ID, or "" when it cannot take it.
+	StoreRawArtifact func(raw, visibility string) string
 	// KeepPage receives each whole page that was read, before the query and maxChars. Nil when that hub has no use for it.
 	KeepPage func(ReadPage)
 	// OfficialAPIs are the answers of site APIs that only that hub has a key for, by the URL the site's adapter asks.
@@ -89,6 +92,13 @@ func (c RelayCaller) store(markdown, visibility string) string {
 		return ""
 	}
 	return c.StoreArtifact(markdown, visibility)
+}
+
+func (c RelayCaller) storeRaw(raw, visibility string) string {
+	if c.StoreRawArtifact == nil || !utf8.ValidString(raw) {
+		return ""
+	}
+	return c.StoreRawArtifact(raw, visibility)
 }
 
 // keepPage hands the whole page to the hub that asked for it.

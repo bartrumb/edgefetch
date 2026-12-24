@@ -32,6 +32,7 @@ type blobMeta struct {
 type markdownArtifactRecord struct {
 	ID, OwnerID, URL, Title, Namespace, BlobSHA, ContentSHA string
 	IsPrivate                                               bool
+	Raw                                                     bool `json:"raw,omitempty"`
 	TotalChars                                              int
 	Checkpoints                                             []int
 	SliceCheckpoints                                        []extract.MarkdownSliceCheckpoint
@@ -279,7 +280,11 @@ func (s *Store) PersistMarkdownArtifact(ownerID, urlStr, title, markdown string,
 		return "", 0, nil, err
 	}
 	s.mu.Lock()
-	s.state.Artifacts[artifactID] = &markdownArtifactRecord{artifactID, cleanOwner, urlStr, extract.SanitizeScrapedMeta(title), blobNS, blobSHA, contentSHA, isPrivate, len(cleanMD), checkpoints, sliceCps, time.Now().UnixMilli()}
+	s.state.Artifacts[artifactID] = &markdownArtifactRecord{
+		ID: artifactID, OwnerID: cleanOwner, URL: urlStr, Title: extract.SanitizeScrapedMeta(title),
+		Namespace: blobNS, BlobSHA: blobSHA, ContentSHA: contentSHA, IsPrivate: isPrivate,
+		TotalChars: len(cleanMD), Checkpoints: checkpoints, SliceCheckpoints: sliceCps, CreatedAt: time.Now().UnixMilli(),
+	}
 	err = s.saveStateLocked()
 	s.mu.Unlock()
 	if err != nil {
@@ -288,17 +293,47 @@ func (s *Store) PersistMarkdownArtifact(ownerID, urlStr, title, markdown string,
 	return artifactID, len(cleanMD), slices.Clone(checkpoints), nil
 }
 
-// ArtifactText is one stored artifact's Markdown, opened for a caller who may read it. Offsets are bytes.
+// PersistRawArtifact stores raw UTF-8 text (e.g. truncated HTML or JSON) verbatim without Markdown sanitization.
+func (s *Store) PersistRawArtifact(ownerID, urlStr, title, raw string, isPrivate bool) (artifactID string, totalChars int, err error) {
+	cleanOwner, ownerNS := strings.TrimSpace(ownerID), "pub"
+	if isPrivate {
+		ownerNS = "priv:" + sanitizeIdentifier(cleanOwner, "owner", 64)
+	}
+	artifactID = sha256Hex([]byte("raw\x00" + ownerNS + "\x00" + urlStr + "\x00" + raw))
+	blobNS := sanitizeIdentifier("raw_"+ownerNS, "raw_pub", 64)
+	blobSHA, contentSHA, _, _, err := s.PutRawBlob(blobNS, []byte(raw))
+	if err != nil {
+		return "", 0, err
+	}
+	s.mu.Lock()
+	s.state.Artifacts[artifactID] = &markdownArtifactRecord{
+		ID: artifactID, OwnerID: cleanOwner, URL: urlStr, Title: extract.SanitizeScrapedMeta(title),
+		Namespace: blobNS, BlobSHA: blobSHA, ContentSHA: contentSHA, IsPrivate: isPrivate, Raw: true,
+		TotalChars: len(raw), CreatedAt: time.Now().UnixMilli(),
+	}
+	err = s.saveStateLocked()
+	s.mu.Unlock()
+	if err != nil {
+		return "", 0, err
+	}
+	return artifactID, len(raw), nil
+}
+
+// ArtifactText is one stored artifact's text, opened for a caller who may read it. Offsets are bytes.
 type ArtifactText struct {
 	ID, URL, Title string
 	Text           string
+	raw            bool
 	checkpoints    []extract.MarkdownSliceCheckpoint
 }
 
-// Slice returns Text[start:end] through the fence-safe slice sanitizer.
+// Slice returns Text[start:end], verbatim for raw artifacts or through the fence-safe Markdown sanitizer otherwise.
 func (a *ArtifactText) Slice(start, end int) string {
 	if start >= end {
 		return ""
+	}
+	if a.raw {
+		return a.Text[start:end]
 	}
 	if len(a.checkpoints) == 0 && len(a.Text) > 16384 {
 		a.checkpoints = extract.ComputeMarkdownSliceCheckpoints(a.Text, 0)
@@ -323,10 +358,10 @@ func (s *Store) OpenArtifactText(callerOwnerID string, callerIsOwner bool, artif
 	if !found || err != nil {
 		return nil, 404, "not_found"
 	}
-	return &ArtifactText{ID: cleanID, URL: rec.URL, Title: rec.Title, Text: string(rawBytes), checkpoints: rec.SliceCheckpoints}, 200, ""
+	return &ArtifactText{ID: cleanID, URL: rec.URL, Title: rec.Title, Text: string(rawBytes), raw: rec.Raw, checkpoints: rec.SliceCheckpoints}, 200, ""
 }
 
-// ReadArtifactPage returns a fence-safe sanitized Markdown slice page enforcing private tenant isolation.
+// ReadArtifactPage returns a slice page enforcing private tenant isolation (verbatim for raw artifacts, fence-safe for Markdown).
 func (s *Store) ReadArtifactPage(callerOwnerID string, callerIsOwner bool, artifactID string, offset, maxChars int) (page map[string]any, status int, errCode string) {
 	art, status, errCode := s.OpenArtifactText(callerOwnerID, callerIsOwner, artifactID)
 	if art == nil {
@@ -340,9 +375,16 @@ func (s *Store) ReadArtifactPage(callerOwnerID string, callerIsOwner bool, artif
 	if cut.Next != nil {
 		nextOffset = *cut.Next
 	}
-	out := map[string]any{"ok": true, "id": art.ID, "artifactId": art.ID, "url": art.URL, "title": art.Title}
+	format := "markdown"
+	if art.raw {
+		format = "raw"
+	}
+	out := map[string]any{"ok": true, "id": art.ID, "artifactId": art.ID, "url": art.URL, "title": art.Title, "format": format}
 	out["offset"], out["maxChars"], out["totalChars"] = cut.Start, maxChars, total
-	out["content"], out["markdown"], out["nextOffset"], out["hasMore"] = sliceText, sliceText, nextOffset, cut.Next != nil
+	out["content"], out["nextOffset"], out["hasMore"] = sliceText, nextOffset, cut.Next != nil
+	if !art.raw {
+		out["markdown"] = sliceText
+	}
 	return out, 200, ""
 }
 

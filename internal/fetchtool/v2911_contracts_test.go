@@ -47,23 +47,57 @@ func TestV2911FeedKindXMLAndSSRFDiagnostics(t *testing.T) {
 		t.Fatalf("expected phase=robots addressClass=private_rfc1918 in blocked, got %+v", blk)
 	}
 
-	// 3. Single fetch_url with includeBody:false emits bodyOmitted:true, hasMore:false, and nextCall.
+	// 3. Single fetch_url with includeBody:false emits bodyOmitted:true, hasMore:true (when body exists), top-level etag, and nextCall.
 	noBody := Plan{Batch: false, IncludeBody: false, InlineChars: 100}.Finish(200, []Result{{
-		ID:         "mcp-1",
-		URL:        "https://example.com/rfc.txt",
-		Status:     200,
-		Outcome:    "ok",
-		BodyLength: 5000,
+		ID:      "mcp-1",
+		URL:     "https://example.com/rfc.txt",
+		Status:  200,
+		Outcome: "ok",
+		ETag:    `"7c9fc097e78bd883e559172c885e074c"`,
+		Bytes:   502941,
 		Artifact: struct {
 			BlobSHA256 string `json:"blobSha256"`
 		}{BlobSHA256: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},
 	}}, nil, now)
 	c0 := noBody.Changes[0]
-	if c0["bodyOmitted"] != true || c0["hasMore"] != false {
-		t.Fatalf("expected bodyOmitted=true hasMore=false on single includeBody:false, got %+v", c0)
+	if c0["bodyOmitted"] != true || c0["hasMore"] != true || c0["offset"] != 0 || c0["nextOffset"] != 0 {
+		t.Fatalf("expected bodyOmitted=true hasMore=true offset=0 nextOffset=0 on single includeBody:false with bytes, got %+v", c0)
 	}
 	if nc, _ := noBody.Fields["nextCall"].(map[string]any); nc == nil || nc["tool"] != "read_artifact" {
 		t.Fatalf("expected top-level nextCall on single includeBody:false, got %+v", noBody.Fields)
+	}
+	if noBody.Fields["etag"] != `"7c9fc097e78bd883e559172c885e074c"` {
+		t.Fatalf("expected top-level etag hoisted from Result.ETag, got %+v", noBody.Fields)
+	}
+
+	// 3b. Single fetch_url with includeBody:false on a 0-byte reply emits bodyOmitted:true, hasMore:false, and no nextCall.
+	emptyNoBody := Plan{Batch: false, IncludeBody: false, InlineChars: 100}.Finish(200, []Result{{
+		ID:      "mcp-1",
+		URL:     "https://example.com/empty",
+		Status:  204,
+		Outcome: "ok",
+		Bytes:   0,
+	}}, nil, now)
+	ce := emptyNoBody.Changes[0]
+	if ce["bodyOmitted"] != true || ce["hasMore"] != false || ce["nextCall"] != nil {
+		t.Fatalf("expected bodyOmitted=true hasMore=false nextCall=nil on 0-byte includeBody:false, got %+v", ce)
+	}
+
+	// 3c. Single fetch_url with Result.ETag (and no Headers.etag) hoists top-level etag on normal 200 fetch.
+	directETag := Plan{Batch: false, IncludeBody: true, InlineChars: 800}.Finish(200, []Result{{
+		ID:         "mcp-1",
+		URL:        "https://www.rfc-editor.org/rfc/rfc9110.txt",
+		Status:     200,
+		Outcome:    "ok",
+		ETag:       `"7c9fc097e78bd883e559172c885e074c"`,
+		Bytes:      502941,
+		BodyLength: 502907,
+		Artifact: struct {
+			BlobSHA256 string `json:"blobSha256"`
+		}{BlobSHA256: "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"},
+	}}, nil, now)
+	if directETag.Fields["etag"] != `"7c9fc097e78bd883e559172c885e074c"` || directETag.Fields["originStatus"] != 200 {
+		t.Fatalf("expected top-level etag and originStatus=200 from Result.ETag, got %+v", directETag.Fields)
 	}
 
 	// 4. 304 conditional revalidation surfaces originStatus:304, revalidated:true, and etag at top level.

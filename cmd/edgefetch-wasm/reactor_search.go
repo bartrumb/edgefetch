@@ -35,12 +35,9 @@ func handleSearchRPC(op string, payload json.RawMessage) (any, bool, error) {
 		return nil, false, nil
 	}
 	var p struct {
-		Start *struct {
-			websearch.SearchInput
-			UserID string `json:"userId"`
-		} `json:"start"`
-		State *websearch.Search     `json:"state"`
-		Event websearch.SearchEvent `json:"event"`
+		Start *websearch.SearchInput `json:"start"`
+		State *websearch.Search      `json:"state"`
+		Event websearch.SearchEvent  `json:"event"`
 	}
 	if err := json.Unmarshal(payload, &p); err != nil {
 		return nil, true, err
@@ -48,7 +45,7 @@ func handleSearchRPC(op string, payload json.RawMessage) (any, bool, error) {
 	state, action := p.State, websearch.SearchAction{}
 	switch {
 	case p.Start != nil:
-		refusal, err := chooseCollections(&p.Start.SearchInput, p.Start.UserID)
+		refusal, err := chooseCollections(p.Start, p.Start.UserID)
 		if err != nil {
 			return nil, true, err
 		}
@@ -59,7 +56,7 @@ func handleSearchRPC(op string, payload json.RawMessage) (any, bool, error) {
 			}
 			break
 		}
-		state, action = websearch.StartSearch(&searchHealth, p.Start.SearchInput)
+		state, action = websearch.StartSearch(&searchHealth, *p.Start)
 	case state != nil:
 		action = state.Step(&searchHealth, p.Event)
 	default:

@@ -217,6 +217,7 @@ type RouteDeps struct {
 	SwapLastVersion         func(ownerID string, private bool, pageURL, markdown string) (previous *string)
 	StoreScrapeCache        func(ctx context.Context, entry ScrapeCacheEntry) error
 	PersistMarkdownArtifact func(ctx context.Context, markdown, ownerID, visibility string) (artifactID string, err error)
+	PersistRawArtifact      func(ctx context.Context, raw, ownerID, visibility string) (artifactID string, err error)
 	ReadArtifactPage        func(ctx context.Context, req ArtifactSliceRequest) (*ArtifactSlicePage, int, string, error)
 	// StoreText keeps a fetched text as it is and returns its `set:` ID.
 	StoreText func(ctx context.Context, ownerID, contentType, text string) (artifactID string, err error)
@@ -256,6 +257,7 @@ type memoryArtifactEntry struct {
 	content    string
 	ownerID    string
 	visibility string
+	raw        bool
 }
 
 type MemoryRouteStore struct {
@@ -484,6 +486,27 @@ func (h *RouteHandler) persistArtifact(ctx context.Context, md, ownerID, visibil
 	return id
 }
 
+func (h *RouteHandler) persistRawArtifact(ctx context.Context, raw, ownerID, visibility string) string {
+	if caller, ok := relayCallerOf(ctx); ok {
+		return caller.storeRaw(raw, visibility)
+	}
+	if h.deps.PersistRawArtifact != nil {
+		if id, err := h.deps.PersistRawArtifact(ctx, raw, ownerID, visibility); err == nil && id != "" {
+			return id
+		}
+	}
+	id := sha256HexStr(raw)
+	vis := strings.ToLower(strings.TrimSpace(visibility))
+	if vis == "" {
+		vis = "public"
+	}
+	owner := firstNonEmpty(strings.TrimSpace(ownerID), "owner")
+	h.mem.mu.Lock()
+	h.mem.artifacts[id] = memoryArtifactEntry{content: raw, ownerID: owner, visibility: vis, raw: true}
+	h.mem.mu.Unlock()
+	return id
+}
+
 func (h *RouteHandler) readArtifact(ctx context.Context, req ArtifactSliceRequest) (*ArtifactSlicePage, int, string) {
 	if _, _, ok := artifactpage.ReadID(req.ArtifactID); !ok {
 		return nil, artifactpage.InvalidID.Status, artifactpage.InvalidID.Code
@@ -514,13 +537,23 @@ func (h *RouteHandler) readArtifact(ctx context.Context, req ArtifactSliceReques
 		}
 		return pg, st, code
 	}
-	md, st, code := h.memoryArtifact(req)
+	ent, st, code := h.memoryArtifactEntry(req)
 	if st != http.StatusOK {
 		return nil, st, code
 	}
+	md := ent.content
 	cut := artifactpage.Cut(len(md), req.Offset, artifactpage.Limit(req.Limit), func(i int) bool { return !utf8.RuneStart(md[i]) })
+	fmtOut := firstNonEmpty(req.Format, "markdown")
+	var reqFmt, fmtFallback string
+	if ent.raw {
+		fmtOut = "raw"
+		if req.Format == "markdown" {
+			reqFmt = "markdown"
+			fmtFallback = "raw_no_derived_markdown"
+		}
+	}
 	pg := &ArtifactSlicePage{
-		ArtifactID: req.ArtifactID, Content: md[cut.Start:cut.End], Format: firstNonEmpty(req.Format, "markdown"), TotalChars: len(md),
+		ArtifactID: req.ArtifactID, Content: md[cut.Start:cut.End], Format: fmtOut, RequestedFormat: reqFmt, FormatFallback: fmtFallback, TotalChars: len(md),
 		ReturnedChars: cut.End - cut.Start, Offset: cut.Start, Truncated: cut.Next != nil, NextOffset: cut.Next,
 	}
 	if req.Offset > len(md) {
@@ -546,6 +579,11 @@ func (h *RouteHandler) openSet(ctx context.Context, req ArtifactSliceRequest) (s
 
 // memoryArtifact looks an artifact up in the process-local store used when no disk store is configured.
 func (h *RouteHandler) memoryArtifact(req ArtifactSliceRequest) (text string, status int, errCode string) {
+	ent, status, errCode := h.memoryArtifactEntry(req)
+	return ent.content, status, errCode
+}
+
+func (h *RouteHandler) memoryArtifactEntry(req ArtifactSliceRequest) (ent memoryArtifactEntry, status int, errCode string) {
 	cleanID := strings.ToLower(strings.TrimSpace(req.ArtifactID))
 	h.mem.mu.RLock()
 	ent, ok := h.mem.artifacts[cleanID]
@@ -554,13 +592,13 @@ func (h *RouteHandler) memoryArtifact(req ArtifactSliceRequest) (text string, st
 	}
 	h.mem.mu.RUnlock()
 	if !ok {
-		return "", http.StatusNotFound, "artifact_not_found"
+		return memoryArtifactEntry{}, http.StatusNotFound, "artifact_not_found"
 	}
 	reqOwner := firstNonEmpty(strings.TrimSpace(req.OwnerID), "owner")
 	if !req.CallerIsOwner && ent.ownerID != reqOwner && (ent.visibility == "private" || req.Visibility == "private") {
-		return "", http.StatusNotFound, "artifact_not_found"
+		return memoryArtifactEntry{}, http.StatusNotFound, "artifact_not_found"
 	}
-	return ent.content, http.StatusOK, ""
+	return ent, http.StatusOK, ""
 }
 
 // searchArtifact runs search_artifact (internal/artifactsearch) over an artifact opened with read_artifact's access

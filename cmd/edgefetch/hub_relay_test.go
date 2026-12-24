@@ -1,6 +1,8 @@
 package main
 
 import (
+	"bytes"
+	"compress/gzip"
 	"context"
 	"crypto/sha256"
 	"encoding/base64"
@@ -14,6 +16,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"unicode/utf16"
 
 	"github.com/bartrumb/edgefetch/v2/internal/agent"
 	"github.com/bartrumb/edgefetch/v2/internal/artifactset"
@@ -82,6 +85,9 @@ func (relayPageTransport) RoundTrip(r *http.Request) (*http.Response, error) {
 	status, body := http.StatusNotFound, ""
 	if r.URL.Path == "/guide" {
 		status, body = http.StatusOK, "<html><body><main><h1>Guide</h1><p>"+strings.Repeat("Useful text about the product. ", 40)+"</p></main></body></html>"
+	}
+	if r.URL.Path == "/multilingual" {
+		status, body = http.StatusOK, `<html lang="en"><body><main><p lang="fr">Il ne s’agit pas d’un service ; son utilisation à des fins de test ou de surveillance est à éviter.</p><p lang="ru">Этот домен предназначен для использования в иллюстративных примерах.</p></main></body></html>`
 	}
 	if r.URL.Path == "/rows.ndjson" {
 		return &http.Response{StatusCode: http.StatusOK, Header: http.Header{"Content-Type": {"application/x-ndjson"}}, Body: io.NopCloser(strings.NewReader(relayLargeFile)), Request: r}, nil
@@ -158,6 +164,56 @@ func TestLocalHubRelayActsForTheCaller(t *testing.T) {
 		Headers: map[string]string{"content-type": "application/json"},
 		BodyB64: base64.StdEncoding.EncodeToString([]byte(`{"url":"https://docs.example.com/guide","maxChars":50}`)),
 	})
+
+	// formats:["html"] with maxChars emits a raw 64-hex pre-gzipped artifact (no md: prefix, no unrequested markdownArtifactId)
+	// and a nextCall whose UTF-16 offset seamlessly joins the inline HTML prefix with the raw unpacked continuation.
+	outHTML, resHTML := scrape("gh_7", `{"url":"https://docs.example.com/multilingual","formats":["html"],"maxChars":80}`)
+	if outHTML["markdownArtifactId"] != nil || outHTML["markdown"] != nil || outHTML["truncated"] != nil {
+		t.Fatalf("formats:[html] must not emit markdownArtifactId/markdown/truncated: %+v", outHTML)
+	}
+	htmlID, _ := outHTML["htmlArtifactId"].(string)
+	if len(htmlID) != 64 || strings.HasPrefix(htmlID, "md:") {
+		t.Fatalf("expected 64-hex raw htmlArtifactId, got %q", htmlID)
+	}
+	if len(resHTML.Artifacts) != 1 || resHTML.Artifacts[0].BlobSHA256 != htmlID || resHTML.Artifacts[0].RawGzipB64 == "" || !resHTML.Artifacts[0].Private {
+		t.Fatalf("expected 1 private raw gzipped RelayArtifact matching htmlArtifactId, got %+v", resHTML.Artifacts)
+	}
+	gzBytes, err := base64.StdEncoding.DecodeString(resHTML.Artifacts[0].RawGzipB64)
+	if err != nil {
+		t.Fatalf("decode rawGzipB64: %v", err)
+	}
+	blobSum := sha256.Sum256(gzBytes)
+	if hex.EncodeToString(blobSum[:]) != htmlID {
+		t.Fatalf("blob sha mismatch: got %x want %s", blobSum, htmlID)
+	}
+	zr, err := gzip.NewReader(bytes.NewReader(gzBytes))
+	if err != nil {
+		t.Fatalf("gzip.NewReader: %v", err)
+	}
+	unpacked, err := io.ReadAll(zr)
+	_ = zr.Close()
+	if err != nil {
+		t.Fatalf("gunzip: %v", err)
+	}
+	contentSum := sha256.Sum256(unpacked)
+	if hex.EncodeToString(contentSum[:]) != resHTML.Artifacts[0].ContentSHA256 || len(unpacked) != resHTML.Artifacts[0].ContentBytes {
+		t.Fatalf("content metadata mismatch: sha=%x bytes=%d artifact=%+v", contentSum, len(unpacked), resHTML.Artifacts[0])
+	}
+	nc, _ := outHTML["nextCall"].(map[string]any)
+	ncArgs, _ := nc["arguments"].(map[string]any)
+	if nc == nil || nc["tool"] != "read_artifact" || ncArgs["artifactId"] != htmlID || ncArgs["format"] != "raw" {
+		t.Fatalf("unexpected nextCall: %+v", nc)
+	}
+	prefixHTML, _ := outHTML["html"].(string)
+	prefixU16 := len(utf16.Encode([]rune(prefixHTML)))
+	if gotOff, _ := ncArgs["offset"].(float64); int(gotOff) != prefixU16 {
+		t.Fatalf("nextCall UTF-16 offset=%v, want %d", gotOff, prefixU16)
+	}
+	fullU16 := utf16.Encode([]rune(string(unpacked)))
+	tailHTML := string(utf16.Decode(fullU16[prefixU16:]))
+	if !strings.Contains(tailHTML, `</p><p lang="ru">`) || prefixHTML+tailHTML != string(unpacked) {
+		t.Fatalf("raw HTML seam mismatch: prefix=%q tail=%q", prefixHTML, tailHTML)
+	}
 	raw, _ = base64.StdEncoding.DecodeString(res.BodyB64)
 	if res.Status != http.StatusOK || len(res.Artifacts) != 0 || strings.Contains(string(raw), "md:") {
 		t.Fatalf("status %d, %d pages: %.300s", res.Status, len(res.Artifacts), raw)

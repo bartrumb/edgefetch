@@ -44,6 +44,8 @@ type Result struct {
 	Problem             string            `json:"problem"`
 	Status              int               `json:"status"`
 	ContentType         string            `json:"contentType"`
+	ETag                string            `json:"etag"`
+	Bytes               int               `json:"bytes"`
 	Headers             json.RawMessage   `json:"headers"`
 	PaymentHeaders      map[string]string `json:"paymentHeaders"`
 	WAF                 json.RawMessage   `json:"waf"`
@@ -143,8 +145,11 @@ func (reply *Reply) single(r Result) {
 	if r.Status == 304 {
 		reply.Fields["revalidated"] = true
 	}
-	if etag, _ := c["etag"].(string); etag != "" {
-		reply.Fields["etag"] = etag
+	if outcome != "blocked" {
+		etag, _ := c["etag"].(string)
+		if etag = cmp.Or(strings.TrimSpace(etag), strings.TrimSpace(r.ETag)); etag != "" {
+			reply.Fields["etag"] = etag
+		}
 	}
 	if nextCall, ok := c["nextCall"]; ok && nextCall != nil {
 		reply.Fields["nextCall"] = nextCall
@@ -416,8 +421,9 @@ func (r Result) page(c map[string]any, p Plan) {
 	case shown == 0: // left out by the node or on request
 		if !p.IncludeBody && !p.Batch {
 			c["bodyOmitted"] = true
-			c["hasMore"] = false
-			if artifactID != "" && (whole > 0 || r.BodyOmitted) {
+			hasBody := artifactID != "" && (whole > 0 || r.Bytes > 0 || r.BodyOmitted)
+			c["hasMore"] = hasBody
+			if hasBody {
 				c["offset"], c["nextOffset"] = 0, 0
 				c["nextCall"] = map[string]any{
 					"tool":      "read_artifact",
@@ -426,7 +432,7 @@ func (r Result) page(c map[string]any, p Plan) {
 			}
 			return
 		}
-		if r.Artifact.BlobSHA256 != "" && (whole > 0 || r.BodyOmitted) {
+		if r.Artifact.BlobSHA256 != "" && (whole > 0 || r.Bytes > 0 || r.BodyOmitted) {
 			c["offset"], c["nextOffset"], c["hasMore"] = 0, 0, true
 			c["nextCall"] = map[string]any{
 				"tool":      "read_artifact",

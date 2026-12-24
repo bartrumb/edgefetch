@@ -4,6 +4,25 @@ All notable changes to EdgeFetch are documented in this file. This project adher
 
 ## [Unreleased]
 
+## [2.9.12] - 2026-12-24
+
+### Fixed
+- **Hoisted top-level `etag` and accurate `hasMore` pagination on `fetch_url`.** `fetchtool.Result` now reads `Result.ETag`
+  and `Result.Bytes` directly so single `fetch_url` responses hoist top-level `etag` even when `"etag"` is not repeated in
+  `headers`, and `includeBody: false` sets `hasMore: true` whenever stored response bytes exist alongside `offset: 0`,
+  `nextOffset: 0`, and `nextCall` (while remaining `hasMore: false` on 0-byte responses).
+- **OAuth tenant search caching through WASM and 0-hit RRF provider caching.** Removed the shadowing `userId` field in
+  `cmd/edgefetch-wasm/reactor_search.go` so `SearchInput.UserID` reaches `websearch.StartSearch` across WASM and repeated
+  OAuth `search` calls hit isolated `private:<userId>:` D1 cache entries instead of bypassing cache; also caches clean
+  HTTP 200 0-hit provider lists for up to 10 minutes so repeated RRF queries incur `$0` repeat provider spend (`code: "hit"`).
+- **Format-aware `scrape` truncation and verbatim raw HTML/JSON artifact storage.** `scrape` no longer persists or emits
+  unrequested `markdownArtifactId` / Markdown `nextCall` when neither `"markdown"` nor `"text"` is in `formats`; truncated
+  `html`, `rawHtml`, and `jsonText` artifacts are now stored verbatim as 64-hex raw artifacts (never passed through the
+  Markdown sanitizer, eliminating `&lt;` HTML escaping) with `nextCall` pointing directly to the raw artifact and exact offset.
+- **Sticky-host scrape cache affinity under concurrent fleet relays.** `AgentHubEngine.relayToNode` now keeps `stickyHost`
+  pinned to the warm node while its in-flight relay + claimed job load is below `maxJobs`, preventing unrelated concurrent
+  traffic from evicting warm `304 Not Modified` scrape revalidation onto cold nodes.
+
 ## [2.9.11] - 2026-12-24
 
 ### Added

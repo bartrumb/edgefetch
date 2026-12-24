@@ -139,8 +139,8 @@ type outcome = websearch.SearchEvent
 func (cfg SearchConfig) call(ctx context.Context, client *http.Client, c websearch.SearchCall) outcome {
 	switch {
 	case c.Cache != nil:
-		items, _ := cacheGet(c.Cache.Key, time.Duration(c.Cache.MaxAgeMs)*time.Millisecond, time.Now())
-		return outcome{Stored: items}
+		items, hit := cacheGet(c.Cache.Key, time.Duration(c.Cache.MaxAgeMs)*time.Millisecond, time.Now())
+		return outcome{Stored: items, CacheHit: hit}
 	case c.Collection != nil:
 		var out outcome
 		for _, h := range cfg.CollectionIndex.Search(c.Collection.Key, c.Collection.Query, c.Collection.Limit, "") {

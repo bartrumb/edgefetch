@@ -559,7 +559,7 @@ func (h *RouteHandler) readArtifact(ctx context.Context, req ArtifactSliceReques
 	syntheticFences := false
 	if !ent.raw && !strings.EqualFold(fmtOut, "raw") {
 		sliceText = extract.SanitizeMarkdownPageSlice(md, cut.Start, rawSlice, false, nil)
-		syntheticFences = sliceText != rawSlice
+		syntheticFences = extract.HasSyntheticFences(rawSlice, sliceText)
 	}
 	pg := &ArtifactSlicePage{
 		ArtifactID: req.ArtifactID, Content: sliceText, Format: fmtOut, RequestedFormat: reqFmt, FormatFallback: fmtFallback, TotalChars: len(md),

@@ -384,7 +384,7 @@ func (s *Store) ReadArtifactPageWithFormat(callerOwnerID string, callerIsOwner b
 	if !wantsRaw {
 		format = "markdown"
 		sliceText = art.Slice(cut.Start, cut.End)
-		syntheticFences = sliceText != rawSlice
+		syntheticFences = extract.HasSyntheticFences(rawSlice, sliceText)
 	}
 	var nextOffset any
 	if cut.Next != nil {

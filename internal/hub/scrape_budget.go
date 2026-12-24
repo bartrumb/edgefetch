@@ -124,7 +124,7 @@ func (h *RouteHandler) cutMarkdown(ctx context.Context, out map[string]any, req 
 	if next != nil {
 		rawEnd = *next
 	}
-	if rawStart <= rawEnd && rawEnd <= len(md) && page != md[rawStart:rawEnd] {
+	if rawStart <= rawEnd && rawEnd <= len(md) && extract.HasSyntheticFences(md[rawStart:rawEnd], page) {
 		out["syntheticFences"] = true
 	}
 	if req.offset > 0 {

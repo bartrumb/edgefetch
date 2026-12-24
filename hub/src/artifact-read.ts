@@ -301,7 +301,10 @@ export async function readArtifactPage(
   const wantsRawOnMarkdown = params.format === 'raw' && found.doc.format === 'markdown';
   const content = wantsRawOnMarkdown ? rawSlice : sliceOf(found.doc, start, end);
   const format = wantsRawOnMarkdown ? ('raw' as const) : about.format;
-  const syntheticFences = !wantsRawOnMarkdown && content !== rawSlice ? { syntheticFences: true as const } : {};
+  const syntheticFences =
+    !wantsRawOnMarkdown && found.doc.format === 'markdown' && hasSyntheticFences(rawSlice, content)
+      ? { syntheticFences: true as const }
+      : {};
   const fallback =
     params.format === 'markdown' && asked.kind !== 'markdown' && found.doc.format === 'raw'
       ? { requestedFormat: 'markdown' as const, formatFallback: 'raw_no_derived_markdown' as const }
@@ -321,6 +324,34 @@ export async function readArtifactPage(
       content,
     },
   };
+}
+
+function countMarkdownFenceLines(text: string): number {
+  let count = 0;
+  let start = 0;
+  while (start <= text.length) {
+    const nl = text.indexOf('\n', start);
+    const end = nl === -1 ? text.length : nl;
+    let p = start;
+    let spaces = 0;
+    while (p < end && spaces < 3 && text.charCodeAt(p) === 0x20) {
+      p++;
+      spaces++;
+    }
+    if (p + 3 <= end) {
+      const ch = text.charCodeAt(p);
+      if ((ch === 0x60 || ch === 0x7e) && text.charCodeAt(p + 1) === ch && text.charCodeAt(p + 2) === ch) {
+        count++;
+      }
+    }
+    if (nl === -1) break;
+    start = nl + 1;
+  }
+  return count;
+}
+
+function hasSyntheticFences(rawSlice: string, content: string): boolean {
+  return content !== rawSlice && countMarkdownFenceLines(content) > countMarkdownFenceLines(rawSlice);
 }
 
 /** The page's place in the document, never inside a surrogate pair. `text` holds the document from `base` on, at least up to the page. */

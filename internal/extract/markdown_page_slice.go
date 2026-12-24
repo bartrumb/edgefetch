@@ -411,6 +411,38 @@ func startsWithTopLevelFenceSlice(s string) bool {
 	return s[p+1] == ch && s[p+2] == ch
 }
 
+// HasSyntheticFences reports whether page sanitization inserted synthetic fenced-code delimiters
+// (closing an unclosed fence at the end of a page or reopening a fence at the start of a continuation page).
+func HasSyntheticFences(rawSlice, sanitized string) bool {
+	if sanitized == rawSlice {
+		return false
+	}
+	return countMarkdownFenceLines(sanitized) > countMarkdownFenceLines(rawSlice)
+}
+
+func countMarkdownFenceLines(s string) int {
+	count := 0
+	for start := 0; start <= len(s); {
+		rel := strings.IndexByte(s[start:], '\n')
+		end := len(s)
+		if rel >= 0 {
+			end = start + rel
+		}
+		p := start
+		for p < end && p-start < 3 && s[p] == ' ' {
+			p++
+		}
+		if p+3 <= end && (s[p] == '`' || s[p] == '~') && s[p+1] == s[p] && s[p+2] == s[p] {
+			count++
+		}
+		if rel < 0 {
+			break
+		}
+		start = end + 1
+	}
+	return count
+}
+
 func sanitizeSliceSegmentsSlice(segs []string, allowPdfPageMarkers bool) string {
 	var sb strings.Builder
 	total := 0

@@ -4,6 +4,36 @@ All notable changes to EdgeFetch are documented in this file. This project adher
 
 ## [Unreleased]
 
+## [2.9.14] - 2026-12-24
+
+### Added
+- **`fetch_url` `maxChars` alias and paginated Markdown `syntheticFences` hint.** `fetch_url` now accepts `maxChars` as an
+  alias for `maxBytes` across MCP schemas, OpenAPI, and Go/Cloudflare hubs. Paginated `scrape` and `read_artifact` Markdown
+  responses set `syntheticFences: true` only when the sanitizer actually inserted closing/reopening fenced code block lines.
+- **Container CJK fonts for Chromium screenshots.** `Dockerfile.agent`, `Dockerfile.all-in-one`, and `addon/Dockerfile` now
+  install Alpine `font-wqy-zenhei` and refresh `fc-cache -f`, eliminating tofu boxes on CJK pages without bloating images.
+
+### Changed
+- **Post-rerank fused search cache (`<40 ms` warm hits).** Repeated `search` queries (including `site:` + reranked queries)
+  now serve cached post-rerank fused results directly without re-running live `edge-map` node discovery or OpenRouter
+  reranking, preserving per-tenant isolation, `target`/`site`/`liveFetch`, and `rerankUnhonored` metadata.
+- **Lazy WASM adapter route unmarshaling (`24.50 MiB` first-hit linear memory).** Declarative adapter routes now unmarshal
+  lazily on match via atomic `dsl.RawBytes` caching, cutting first-hit WASM linear memory from `29.00 MiB` to `24.50 MiB`
+  (zero budget warnings) and speeding up Cloudflare Worker and browser playground cold loads.
+- **Faster `304 Not Modified` scrapes.** Revalidated `304` scrapes now skip redundant auxiliary `/llms.txt` and companion
+  `.md` fetches, removing unnecessary politeness waits on warm cache hits.
+
+### Fixed
+- **MCP contract & discovery edge cases.** `map` now reports `truncated: true`, `hasMore: true`, `discoveredTotal`, and
+  `unexpandedSitemaps` when results exceed `limit`; `read_artifact` honors `format: "raw"` on `md:` artifacts for exact
+  verbatim slices; `interact` plain `{ type: "observe" }` steps no longer capture unrequested screenshots when
+  `includeScreenshots: true`, and click navigations (`urlChanged: true`) no longer report false `redirected: true`;
+  single-URL `fetch_url` errors (such as `dns_not_found`) now hoist top-level `outcome`.
+- **OAuth 2.1 hardening and README links.** Tightened RFC 7009 §2.1 confidential revocation auth (cross-client no-op),
+  kept live-user revocation checks active during the 30-second confidential refresh grace window at `MaxRotations`, capped
+  overlapped prior access tokens to one in the Go hub, gated DCR `efs_` secret minting via JSON-parsed
+  `token_endpoint_auth_method`, and pointed README `#playground` links to `https://edgefetch.dev/adapters/playground/`.
+
 ## [2.9.13] - 2026-12-24
 
 ### Fixed

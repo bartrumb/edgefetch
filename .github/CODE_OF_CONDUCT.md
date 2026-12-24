@@ -60,7 +60,7 @@ spaces.
 
 Instances of abusive, harassing, or otherwise unacceptable behavior may be
 reported to the project maintainer via GitHub Security Advisories or the contact
-channel listed in [SECURITY.md](SECURITY.md). All complaints will be reviewed
+channel listed in [SECURITY.md](../SECURITY.md). All complaints will be reviewed
 and investigated promptly and fairly.
 
 ## Attribution

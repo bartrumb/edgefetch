@@ -20,7 +20,7 @@ func TestDSLV2CheckDigitOptions(t *testing.T) {
 		{Op: "regex", Pattern: "a", Scheme: "gtin"},
 	}
 	for i, st := range bad {
-		if err := validateDSLV2VarGo("t", dsl.VarSpec{Steps: []dsl.StepSpec{st}}); err == nil {
+		if err := validateDSLV2Var("t", dsl.VarSpec{Steps: []dsl.StepSpec{st}}); err == nil {
 			t.Errorf("bad checkDigit step %d accepted: %+v", i, st)
 		}
 	}

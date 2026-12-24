@@ -1112,7 +1112,7 @@ func commonExtractTitleBounded(rawHTML string) string {
 			return ""
 		}
 		if strings.Contains(src, "<!--") {
-			src = stripHtmlCommentsLinearGo(src, false)
+			src = stripHtmlCommentsLinear(src, false)
 		}
 		tIdx := indexFoldASCIIExtract(src, "<title")
 		if tIdx < 0 {
@@ -1432,7 +1432,7 @@ func commonFinalizeDoc(doc *DeclarativeFormattedDoc, opts finalizeDocOpts) *Decl
 		}
 		md := doc.Markdown
 		if opts.EscapeRawHTML {
-			md = escapeDangerousRawHTMLOutsideFencesDeclGo(md)
+			md = escapeDangerousRawHTMLOutsideFencesDecl(md)
 		}
 		doc.Markdown = SanitizeScrapedMarkdown(md)
 		if len(doc.Links) > 0 {
@@ -1487,7 +1487,7 @@ func commonFinalizeDoc(doc *DeclarativeFormattedDoc, opts finalizeDocOpts) *Decl
 		if len(doc.Records) > 0 && doc.Returned == nil {
 			doc.Returned = intPtr(len(doc.Records))
 		}
-		if san, ok := sanitizeDeclarativeFormattedDocGo(doc); ok {
+		if san, ok := sanitizeDeclarativeFormattedDoc(doc); ok {
 			return san
 		}
 		return nil
@@ -1512,9 +1512,9 @@ func commonFinalizeDoc(doc *DeclarativeFormattedDoc, opts finalizeDocOpts) *Decl
 		}
 	}
 	if opts.MaxBodyChars > 0 && len(doc.Markdown) > opts.MaxBodyChars {
-		doc.Markdown = truncateUTF8SafeFullDocGo(doc.Markdown, opts.MaxBodyChars)
+		doc.Markdown = truncateUTF8Safe(doc.Markdown, opts.MaxBodyChars)
 	}
-	if sanitized, ok := sanitizeDeclarativeFormattedDocGo(doc); ok && sanitized != nil {
+	if sanitized, ok := sanitizeDeclarativeFormattedDoc(doc); ok && sanitized != nil {
 		return sanitized
 	}
 	if opts.KeepOnEmptyMD {

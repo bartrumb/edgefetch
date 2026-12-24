@@ -41,9 +41,9 @@ func TestEmptyRootDivPrefilterKeepsRegexResult(t *testing.T) {
 // per quote pair (quadratic). It must parse as one tag ending at the first '>' and stay fast.
 func TestTryParseTagFullDocLongQuotedTagIsLinear(t *testing.T) {
 	src := `<div class="x" ` + strings.Repeat(`<div class="x" `, 20000) + `data-a='1' >tail`
-	var dead scannerDeadStateFullDocGo
+	var dead scannerDeadState
 	start := time.Now()
-	tag, ok := tryParseTagAtFullDocGo(src, 0, &dead, false)
+	tag, ok := tryParseTagAt(src, 0, &dead, false)
 	elapsed := time.Since(start)
 	if !ok || tag.end != strings.Index(src, ">")+1 || tag.tagNameLower != "div" {
 		t.Fatalf("ok=%v end=%d want end=%d name=%q", ok, tag.end, strings.Index(src, ">")+1, tag.tagNameLower)
@@ -53,7 +53,7 @@ func TestTryParseTagFullDocLongQuotedTagIsLinear(t *testing.T) {
 	}
 	// A '>' inside a quoted value does not end the tag.
 	q := `<a title="x>y" href='/p'>link`
-	tag, ok = tryParseTagAtFullDocGo(q, 0, &dead, false)
+	tag, ok = tryParseTagAt(q, 0, &dead, false)
 	if !ok || tag.rawTag != `<a title="x>y" href='/p'>` {
 		t.Fatalf("quoted '>' handling changed: ok=%v raw=%q", ok, tag.rawTag)
 	}
@@ -65,7 +65,7 @@ func TestScanManyShortTagsBeforeDistantQuoteIsLinear(t *testing.T) {
 	src := strings.Repeat(`<img src=x onerror=alert(1)>`, 20000) + `<p title="far">end</p>`
 	count := 0
 	start := time.Now()
-	scanHTMLTagsLinearFullDocGo(src, func(scannedTagFullDocGo) bool { count++; return true }, len(src)+1, false)
+	scanHTMLTagsLinear(src, func(scannedTag) bool { count++; return true }, len(src)+1, false)
 	elapsed := time.Since(start)
 	if count != 20002 {
 		t.Fatalf("parsed %d tags, want 20002", count)

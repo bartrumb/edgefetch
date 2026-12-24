@@ -23,18 +23,18 @@ func TestEscapeDangerousAngleBrackets(t *testing.T) {
 		"< \tIMG src=x> <!-- <": "&lt; \tIMG src=x> &lt;!-- <",
 		"</ 1>":                 "</ 1>",
 	} {
-		if got := escapeDangerousAngleBracketsSchemaGo(in); got != want {
+		if got := escapeDangerousAngleBracketsSchema(in); got != want {
 			t.Errorf("%q: got %q, want %q", in, got, want)
 		}
 	}
 }
 
 func TestNormalizeSchemaTypes(t *testing.T) {
-	got := normalizeSchemaTypesSchemaGo([]any{"https://schema.org/Product", " HTTP://schema.org/Offer", "Book", "not a type", 3.0})
+	got := normalizeSchemaTypesSchema([]any{"https://schema.org/Product", " HTTP://schema.org/Offer", "Book", "not a type", 3.0})
 	if want := []string{"Product", "Offer", "Book"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("got %q, want %q", got, want)
 	}
-	if got := normalizeSchemaTypesSchemaGo("Recipe"); !reflect.DeepEqual(got, []string{"Recipe"}) {
+	if got := normalizeSchemaTypesSchema("Recipe"); !reflect.DeepEqual(got, []string{"Recipe"}) {
 		t.Errorf("got %q", got)
 	}
 }

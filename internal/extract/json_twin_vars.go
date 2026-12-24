@@ -116,7 +116,7 @@ func (p *jsonTwinPage) evalVar(spec *DeclarativeVarSpec, obj map[string]any, sco
 			val.text = spec.TrueValue
 		}
 	case spec.Format == "pubchem_toc" && spec.TocHeading != "":
-		val.text = lookupPubchemTocFieldGo(obj, spec.TocHeading, 0)
+		val.text = lookupPubchemTocField(obj, spec.TocHeading, 0)
 	case spec.NestedSubValues != nil:
 		val.text = joinNestedSubValues(obj, spec.NestedSubValues)
 	case spec.FindInArrayLang != nil:

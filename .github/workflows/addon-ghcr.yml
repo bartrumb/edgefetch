@@ -9,8 +9,9 @@ on:
       - 'cmd/**'
       - 'internal/**'
       - 'addon/**'
-      - 'Dockerfile'
-      - 'Dockerfile.agent'
+      - 'deploy/docker/Dockerfile'
+      - 'deploy/docker/Dockerfile.agent'
+      - 'deploy/docker/Dockerfile.all-in-one'
       - 'go.mod'
       - 'go.sum'
       - '.github/workflows/addon-ghcr.yml'
@@ -365,7 +366,7 @@ jobs:
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
-          file: Dockerfile.agent
+          file: deploy/docker/Dockerfile.agent
           platforms: linux/amd64,linux/arm64
           build-args: BUILD_VERSION=${{ steps.meta.outputs.version }}
           push: true
@@ -383,7 +384,7 @@ jobs:
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
-          file: Dockerfile
+          file: deploy/docker/Dockerfile
           platforms: linux/amd64,linux/arm64
           build-args: BUILD_VERSION=${{ steps.meta.outputs.version }}
           push: true
@@ -401,7 +402,7 @@ jobs:
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
-          file: Dockerfile.all-in-one
+          file: deploy/docker/Dockerfile.all-in-one
           platforms: linux/amd64,linux/arm64
           build-args: BUILD_VERSION=${{ steps.meta.outputs.version }}
           push: true

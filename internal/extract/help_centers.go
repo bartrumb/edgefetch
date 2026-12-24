@@ -609,7 +609,7 @@ func renderNotionRichText(raw any, origURL string, collectLink func(string)) str
 			sb.WriteString(clean)
 		}
 	}
-	return strings.TrimSpace(neutralizeAllUnsafeMarkdownLinksLinearGo(sb.String()))
+	return strings.TrimSpace(neutralizeAllUnsafeMarkdownLinksLinear(sb.String()))
 }
 
 func renderNotionBlockTree(

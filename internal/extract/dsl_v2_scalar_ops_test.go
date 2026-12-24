@@ -9,7 +9,7 @@ import (
 
 func TestDSLV2ScalarOpOptions(t *testing.T) {
 	for _, op := range []string{"regex", "math", "joinNonEmpty", "urlEncode", "urlDecode", "checkDigit"} {
-		if err := validateDSLV2VarGo("t", dsl.VarSpec{Steps: []dsl.StepSpec{p2MinimalStep(op)}}); err != nil {
+		if err := validateDSLV2Var("t", dsl.VarSpec{Steps: []dsl.StepSpec{p2MinimalStep(op)}}); err != nil {
 			t.Errorf("step op %q rejected: %v", op, err)
 		}
 	}
@@ -30,16 +30,16 @@ func TestValidateDSLV2ScalarOps(t *testing.T) {
 		{LenOf: strings.Repeat("a", 257)},
 	}
 	for i, v := range bad {
-		if err := validateDSLV2VarGo("t", v); err == nil {
+		if err := validateDSLV2Var("t", v); err == nil {
 			t.Errorf("bad var %d accepted: %+v", i, v)
 		}
 	}
 	spec := dsl.Spec{Source: dsl.SourceSpec{Kind: "json"}, Emit: dsl.EmitSpec{TitleTemplate: "T", Pagination: &dsl.PaginationSpec{TotalVar: "n", TotalPath: "total"}}}
-	if err := validateDSLV2SpecGo("t", spec, 0); err == nil {
+	if err := validateDSLV2Spec("t", spec, 0); err == nil {
 		t.Error("totalVar with totalPath accepted")
 	}
 	spec.Emit.Pagination.TotalPath = ""
-	if err := validateDSLV2SpecGo("t", spec, 0); err != nil {
+	if err := validateDSLV2Spec("t", spec, 0); err != nil {
 		t.Errorf("totalVar rejected: %v", err)
 	}
 }

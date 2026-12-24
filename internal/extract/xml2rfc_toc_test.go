@@ -32,7 +32,7 @@ func TestXMRFCSkipsTableOfContentsBlock(t *testing.T) {
 		`<p id="section-2-1">Conformance criteria follow.</p></section>` +
 		`</div></body></html>`
 
-	title, md, _, ok := extractXML2RFCMarkdownGo(html, "https://www.rfc-editor.org/rfc/rfc9110.html", "")
+	title, md, _, ok := extractXML2RFCMarkdown(html, "https://www.rfc-editor.org/rfc/rfc9110.html", "")
 	if !ok {
 		t.Fatal("xml2rfc path did not match")
 	}

@@ -19,24 +19,24 @@ type htmlPageMetadata struct {
 	colors, fonts                []string
 
 	structuredData []map[string]any
-	schema         schemaMetaResultFullDocGo
+	schema         schemaMetaResult
 }
 
 func readHTMLPageMetadata(html, baseURL string) htmlPageMetadata {
 	r := pageMetadataReader{baseURL: baseURL, faviconRank: 2}
 	if hasJSONLDScript(html) {
-		r.structuredData = flattenJsonLdEntitiesFullDocGo(html)
-		r.schema = extractSchemaMetadataAndBodyFullDocGo(r.structuredData, baseURL)
+		r.structuredData = flattenJsonLdEntities(html)
+		r.schema = extractSchemaMetadataAndBody(r.structuredData, baseURL)
 	}
-	if t := documentTitle(html); !isPlaceholderMetaValueFullDocGo(t) {
+	if t := documentTitle(html); !isPlaceholderMetaValue(t) {
 		r.title = t
 	}
 	r.scan(html)
 	r.fillGaps()
 	r.colors, r.fonts = extractStyleSignals(html)
 	if r.markdownAlternateURL == "" && strings.Contains(html, "available as Markdown at") {
-		if m := reCommentCompanionFullDocGo.FindStringSubmatch(html); len(m) >= 2 {
-			r.markdownAlternateURL = resolveHTTPSHrefFullDocGo(m[1], baseURL, false)
+		if m := reCommentCompanion.FindStringSubmatch(html); len(m) >= 2 {
+			r.markdownAlternateURL = resolveHTTPSHref(m[1], baseURL, false)
 		}
 	}
 	return r.htmlPageMetadata
@@ -57,7 +57,7 @@ func documentTitle(html string) string {
 	}
 	title := ""
 	inSVG := false
-	scanHTMLTagsSkippingRawTextLinearFullDocGo(html, func(tag scannedTagFullDocGo) bool {
+	scanHTMLTagsSkippingRawTextLinear(html, func(tag scannedTag) bool {
 		if tag.tagNameLower == "svg" {
 			inSVG = !tag.isClosing && !tag.isSelfClosing
 			return true
@@ -68,12 +68,12 @@ func documentTitle(html string) string {
 		if tag.isSelfClosing {
 			return false
 		}
-		closePos := findNextValidCloseTagFoldGo(html, "</title", tag.end)
+		closePos := findNextValidCloseTagFold(html, "</title", tag.end)
 		if closePos >= tag.end && closePos-tag.end <= 4096 {
-			title = cleanInlineHTMLFullDocGo(html[tag.end:closePos])
+			title = cleanInlineHTML(html[tag.end:closePos])
 		}
 		return false
-	}, maxHTMLScanCharsFullDocGo, false)
+	}, maxHTMLScanChars, false)
 	return title
 }
 
@@ -95,46 +95,46 @@ func (r *pageMetadataReader) scan(html string) {
 	if !containsAnyFoldASCIIExtract(html, "<html", "<meta", "<link", "<time", "<relative-time", "<img") {
 		return
 	}
-	headMask := buildTagFirstByteMaskFullDocGo("hmltri")
+	headMask := buildTagFirstByteMask("hmltri")
 	headEnd := -1
 	if len(html) > 64*1024 {
 		headEnd = indexFoldASCIIExtract(html[:min(len(html), 256*1024)], "</head")
 	}
 	if headEnd <= 0 {
-		scanHTMLTagsFilteredSkippingRawTextFullDocGo(html, &headMask, r.onTag, maxHTMLScanCharsFullDocGo, false)
+		scanHTMLTagsFilteredSkippingRawText(html, &headMask, r.onTag, maxHTMLScanChars, false)
 		return
 	}
-	scanHTMLTagsFilteredSkippingRawTextFullDocGo(html[:headEnd], &headMask, r.onTag, maxHTMLScanCharsFullDocGo, false)
+	scanHTMLTagsFilteredSkippingRawText(html[:headEnd], &headMask, r.onTag, maxHTMLScanChars, false)
 	if r.firstDatetime != "" && r.logo != "" {
 		return
 	}
-	bodyMask := buildTagFirstByteMaskFullDocGo("tri")
-	scanHTMLTagsFilteredSkippingRawTextFullDocGo(html[headEnd:], &bodyMask, func(tag scannedTagFullDocGo) bool {
+	bodyMask := buildTagFirstByteMask("tri")
+	scanHTMLTagsFilteredSkippingRawText(html[headEnd:], &bodyMask, func(tag scannedTag) bool {
 		r.onTag(tag)
 		return r.firstDatetime == "" || r.logo == ""
-	}, maxHTMLScanCharsFullDocGo, false)
+	}, maxHTMLScanChars, false)
 }
 
-func (r *pageMetadataReader) onTag(tag scannedTagFullDocGo) bool {
+func (r *pageMetadataReader) onTag(tag scannedTag) bool {
 	if tag.isClosing || tag.isDeclaration {
 		return true
 	}
 	switch tag.tagNameLower {
 	case "html":
 		if r.language == "" {
-			r.language = sanitizeHTMLLangAttrFullDocGo(parseTagAttrsFullDocGo(tag.attrs)["lang"])
+			r.language = sanitizeHTMLLangAttr(parseTagAttrs(tag.attrs)["lang"])
 		}
 	case "meta":
-		r.onMeta(parseTagAttrsFullDocGo(tag.attrs))
+		r.onMeta(parseTagAttrs(tag.attrs))
 	case "link":
-		r.onLink(parseTagAttrsFullDocGo(tag.attrs))
+		r.onLink(parseTagAttrs(tag.attrs))
 	case "time", "relative-time":
 		if r.firstDatetime == "" {
-			r.firstDatetime = strings.TrimSpace(parseTagAttrsFullDocGo(tag.attrs)["datetime"])
+			r.firstDatetime = strings.TrimSpace(parseTagAttrs(tag.attrs)["datetime"])
 		}
 	case "img":
 		if r.logo == "" {
-			r.onImage(parseTagAttrsFullDocGo(tag.attrs))
+			r.onImage(parseTagAttrs(tag.attrs))
 		}
 	}
 	return true
@@ -146,7 +146,7 @@ func (r *pageMetadataReader) onMeta(attrs map[string]string) {
 		key = attrs["property"]
 	}
 	content := strings.TrimSpace(attrs["content"])
-	if content == "" || isPlaceholderMetaValueFullDocGo(content) {
+	if content == "" || isPlaceholderMetaValue(content) {
 		return
 	}
 	switch strings.ToLower(strings.TrimSpace(key)) {
@@ -156,7 +156,7 @@ func (r *pageMetadataReader) onMeta(attrs map[string]string) {
 		setIfEmpty(&r.title, content)
 	case "og:image", "twitter:image":
 		if r.ogImage == "" {
-			r.ogImage = resolveHTTPSHrefFullDocGo(content, r.baseURL, false)
+			r.ogImage = resolveHTTPSHref(content, r.baseURL, false)
 		}
 	case "theme-color":
 		setIfEmpty(&r.themeColor, content)
@@ -166,13 +166,13 @@ func (r *pageMetadataReader) onMeta(attrs map[string]string) {
 		setIfEmpty(&r.robotsMeta, content)
 	case "author", "article:author", "sailthru.author", "byl":
 		if r.author == "" && !hasPrefixFoldASCIIFullDoc(content, "http://") && !hasPrefixFoldASCIIFullDoc(content, "https://") {
-			if name := cleanAuthorMetaStringFullDocGo(content); !isPlaceholderMetaValueFullDocGo(name) {
+			if name := cleanAuthorMetaString(content); !isPlaceholderMetaValue(name) {
 				r.author = name
 			}
 		}
 	case "citation_author", "dc.creator":
 		if len(r.citationAuthors) < 10 {
-			if name := cleanAuthorMetaStringFullDocGo(content); name != "" {
+			if name := cleanAuthorMetaString(content); name != "" {
 				r.citationAuthors = append(r.citationAuthors, name)
 			}
 		}
@@ -188,14 +188,14 @@ func (r *pageMetadataReader) onMeta(attrs map[string]string) {
 func (r *pageMetadataReader) onLink(attrs map[string]string) {
 	rel := strings.ToLower(attrs["rel"])
 	if strings.Contains(rel, "icon") && r.faviconRank > 0 {
-		if icon := resolveFaviconHrefFullDocGo(attrs["href"], r.baseURL); icon != "" {
-			if rank := faviconRelRankFullDocGo(rel); rank < r.faviconRank {
+		if icon := resolveFaviconHref(attrs["href"], r.baseURL); icon != "" {
+			if rank := faviconRelRank(rel); rank < r.faviconRank {
 				r.favicon = icon
 				r.faviconRank = rank
 			}
 		}
 	}
-	href := resolveHTTPSHrefFullDocGo(attrs["href"], r.baseURL, false)
+	href := resolveHTTPSHref(attrs["href"], r.baseURL, false)
 	if strings.Contains(rel, "canonical") {
 		setIfEmpty(&r.canonicalURL, href)
 	}
@@ -216,7 +216,7 @@ func (r *pageMetadataReader) onImage(attrs map[string]string) {
 	if src == "" {
 		src = attrs["data-src"]
 	}
-	r.logo = resolveHTTPSHrefFullDocGo(src, r.baseURL, false)
+	r.logo = resolveHTTPSHref(src, r.baseURL, false)
 }
 
 // fillGaps takes the fields that no tag named from weaker sources.

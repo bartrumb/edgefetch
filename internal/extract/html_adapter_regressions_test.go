@@ -83,7 +83,7 @@ func TestLooksLikeStyleOrClassTokensHydrateGo(t *testing.T) {
 		// Serialized JSON-LD carried as a `dangerouslySetInnerHTML.__html` string leaf.
 		`{"@context":"https://schema.org","@type":"Product","name":"Espresso Barista Kit","description":"Everything for better shots in one box."}`,
 	} {
-		if !looksLikeStyleOrClassTokensHydrateGo(s) {
+		if !looksLikeStyleOrClassTokensHydrate(s) {
 			t.Fatalf("expected style/class/json leaf to be rejected: %q", s)
 		}
 	}
@@ -93,7 +93,7 @@ func TestLooksLikeStyleOrClassTokensHydrateGo(t *testing.T) {
 		`the quick brown fox jumps over the lazy dog while the low-key well-known e-mail co-op runs a self-hosted server in the back room`,
 		`Use the CSS rule a{color:red} to color links; it is a simple example of a selector with one declaration.`,
 	} {
-		if looksLikeStyleOrClassTokensHydrateGo(s) {
+		if looksLikeStyleOrClassTokensHydrate(s) {
 			t.Fatalf("prose wrongly rejected as style/class tokens: %q", s)
 		}
 	}

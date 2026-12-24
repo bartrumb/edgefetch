@@ -1,0 +1,128 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="390" viewBox="0 0 960 390" role="img" aria-label="EdgeFetch architecture: AI clients connect to a local MCP server or remote hub, worker nodes dial outbound with zero open inbound ports, and requests resolve through 491 declarative API adapters or sandboxed Chromium">
+  <title>EdgeFetch Architecture</title>
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#58a6ff"/>
+    </marker>
+    <marker id="arr-green" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#3fb950"/>
+    </marker>
+    <marker id="arr-amber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#d29922"/>
+    </marker>
+    <style>
+      .bg { fill: #0d1117; stroke: #30363d; stroke-width: 1.2; }
+      .card { fill: #161b22; stroke: #30363d; stroke-width: 1.2; }
+      .card-blue { fill: #121d2f; stroke: #388bfd; stroke-width: 1.4; }
+      .card-green { fill: #0f2419; stroke: #2ea043; stroke-width: 1.4; }
+      .card-amber { fill: #241d0f; stroke: #bb8009; stroke-width: 1.3; }
+      .t-title { font: 700 15px -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; fill: #f0f6fc; }
+      .t-head { font: 600 13.5px -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; fill: #e6edf3; }
+      .t-sub { font: 400 11.5px -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; fill: #8b949e; }
+      .t-mono { font: 500 11px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: #79c0ff; }
+      .t-green { font: 600 11px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: #56d364; }
+      .t-amber { font: 600 11px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: #e3b341; }
+      .t-badge { font: 600 10.5px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: #c9d1d9; }
+      .line-blue { stroke: #58a6ff; stroke-width: 1.8; fill: none; }
+      .line-green { stroke: #3fb950; stroke-width: 1.8; fill: none; }
+      .line-amber { stroke: #d29922; stroke-width: 1.6; fill: none; stroke-dasharray: 5 4; }
+    </style>
+  </defs>
+
+  <rect x="1" y="1" width="958" height="388" rx="12" class="bg"/>
+
+  <!-- Header -->
+  <text x="24" y="34" class="t-title">EdgeFetch — Single Go Binary, Outbound-Only Nodes, API-First Extraction</text>
+  <rect x="752" y="16" width="184" height="24" rx="12" fill="#161b22" stroke="#30363d"/>
+  <text x="844" y="32" text-anchor="middle" class="t-badge">0 INBOUND PORTS ON NODES</text>
+
+  <!-- Column 1: AI Clients -->
+  <rect x="24" y="62" width="188" height="252" rx="10" class="card"/>
+  <text x="40" y="88" class="t-head">AI &amp; CLI Clients</text>
+  <text x="40" y="106" class="t-sub">MCP (stdio / OAuth) &amp; REST</text>
+
+  <rect x="38" y="122" width="160" height="44" rx="7" fill="#0d1117" stroke="#30363d"/>
+  <text x="50" y="141" class="t-head">Claude / ChatGPT</text>
+  <text x="50" y="157" class="t-sub">Gemini, Grok, Cursor, Codex</text>
+
+  <rect x="38" y="178" width="160" height="44" rx="7" fill="#0d1117" stroke="#30363d"/>
+  <text x="50" y="197" class="t-head">Local CLI / stdio</text>
+  <text x="50" y="213" class="t-mono">edgefetch scrape | mcp</text>
+
+  <rect x="38" y="234" width="160" height="64" rx="7" fill="#0d1117" stroke="#30363d"/>
+  <text x="50" y="253" class="t-head">REST &amp; SDKs</text>
+  <text x="50" y="269" class="t-mono">/v1/scrape /v1/search</text>
+  <text x="50" y="285" class="t-sub">TypeScript, Python, Go</text>
+
+  <!-- Arrow 1 -> 2 -->
+  <line x1="212" y1="188" x2="264" y2="188" class="line-blue" marker-end="url(#arr)"/>
+  <text x="238" y="178" text-anchor="middle" class="t-sub">HTTPS</text>
+  <text x="238" y="204" text-anchor="middle" class="t-sub">MCP</text>
+
+  <!-- Column 2: Hub / Coordinator -->
+  <rect x="272" y="62" width="214" height="252" rx="10" class="card-blue"/>
+  <text x="288" y="88" class="t-head">EdgeFetch Hub (Optional)</text>
+  <text x="288" y="106" class="t-mono">edgefetch --mode=hub | Workers</text>
+
+  <rect x="286" y="122" width="186" height="54" rx="7" fill="#0d1117" stroke="#30363d"/>
+  <text x="298" y="141" class="t-head">20 MCP Tools &amp; Auth</text>
+  <text x="298" y="157" class="t-sub">OAuth 2.1, API keys, /admin UI</text>
+  <text x="298" y="170" class="t-sub">Collections, jobs, salaries, vault</text>
+
+  <rect x="286" y="186" width="186" height="54" rx="7" fill="#0d1117" stroke="#30363d"/>
+  <text x="298" y="205" class="t-head">Fleet Router &amp; Cache</text>
+  <text x="298" y="221" class="t-sub">Sticky host affinity, ETag/R2</text>
+  <text x="298" y="234" class="t-sub">Paged artifacts (40 KB inline cap)</text>
+
+  <rect x="286" y="250" width="186" height="48" rx="7" fill="#0d1117" stroke="#30363d"/>
+  <text x="298" y="269" class="t-head">Same Go Engine</text>
+  <text x="298" y="285" class="t-sub">Native Go or WASI WASM in Workers</text>
+
+  <!-- Arrow 3 -> 2 (Outbound WSS from Worker to Hub) -->
+  <line x1="544" y1="188" x2="494" y2="188" class="line-green" marker-end="url(#arr-green)"/>
+  <text x="519" y="174" text-anchor="middle" class="t-green">WSS</text>
+  <text x="519" y="204" text-anchor="middle" class="t-sub">outbound</text>
+  <text x="519" y="218" text-anchor="middle" class="t-sub">only</text>
+
+  <!-- Column 3: Worker Nodes -->
+  <rect x="546" y="62" width="186" height="252" rx="10" class="card-green"/>
+  <text x="562" y="88" class="t-head">Worker Nodes</text>
+  <text x="562" y="106" class="t-green">edgefetch --mode=agent</text>
+
+  <rect x="560" y="122" width="158" height="54" rx="7" fill="#0d1117" stroke="#2ea043"/>
+  <text x="572" y="141" class="t-head">Home / Office / HAOS</text>
+  <text x="572" y="157" class="t-sub">Behind NAT/firewall</text>
+  <text x="572" y="170" class="t-sub">No inbound ports exposed</text>
+
+  <rect x="560" y="186" width="158" height="54" rx="7" fill="#0d1117" stroke="#30363d"/>
+  <text x="572" y="205" class="t-head">Politeness &amp; Guards</text>
+  <text x="572" y="221" class="t-sub">Post-DNS SSRF dial check</text>
+  <text x="572" y="234" class="t-sub">robots.txt, llms.txt, delays</text>
+
+  <rect x="560" y="250" width="158" height="48" rx="7" fill="#0d1117" stroke="#30363d"/>
+  <text x="572" y="269" class="t-head">Hostile-HTML Filter</text>
+  <text x="572" y="285" class="t-sub">Strips hidden / prompt text</text>
+
+  <!-- Arrows 3 -> 4 -->
+  <line x1="732" y1="146" x2="764" y2="146" class="line-blue" marker-end="url(#arr)"/>
+  <line x1="732" y1="246" x2="764" y2="246" class="line-amber" marker-end="url(#arr-amber)"/>
+
+  <!-- Column 4: Targets -->
+  <rect x="772" y="62" width="164" height="122" rx="10" class="card"/>
+  <text x="786" y="88" class="t-head">491 YAML Adapters</text>
+  <text x="786" y="106" class="t-mono">API-first fast path</text>
+  <text x="786" y="128" class="t-sub">Official JSON / XML /</text>
+  <text x="786" y="144" class="t-sub">RSS / CSV APIs before</text>
+  <text x="786" y="160" class="t-sub">touching page HTML</text>
+
+  <rect x="772" y="196" width="164" height="118" rx="10" class="card-amber"/>
+  <text x="786" y="222" class="t-head">HTML + Browser</text>
+  <text x="786" y="240" class="t-amber">Fallback when needed</text>
+  <text x="786" y="262" class="t-sub">Clean HTML to Markdown</text>
+  <text x="786" y="278" class="t-sub">Seccomp-sandboxed Chrome</text>
+  <text x="786" y="294" class="t-sub">Stops on CAPTCHA / login</text>
+
+  <!-- Footer legend -->
+  <text x="24" y="352" class="t-sub">Single-machine mode (`edgefetch scrape` / `edgefetch mcp`) skips the Hub and runs the exact same Go adapter, SSRF, and browser pipeline locally.</text>
+  <text x="24" y="370" class="t-sub">Zero telemetry by default · 1 Go external dependency (`github.com/coder/websocket`) · Pure-data YAML adapters cannot execute arbitrary code.</text>
+</svg>

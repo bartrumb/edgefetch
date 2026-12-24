@@ -2664,7 +2664,7 @@ test('MCP scraping needs mcp:call, the agent asks before using the vault, and sh
   });
   assert.equal(defaultAgentOut.kind, 'json');
   assert.equal(capturedToolsDefault.includes('query_mcp'), false, 'Default /v1/agent run must NOT expose query_mcp without opt-in');
-  assert.equal(capturedPromptDefault.includes('TIER-1 CONNECTED MCP ROUTING'), false);
+  assert.equal(capturedPromptDefault.includes('CONNECTED MCP ROUTING'), false);
 
   // 5. Full E2E `mcp:call` scope enforcement on `/v1/scrape`, `/mcp` `scrape`, and `/v1/agent`!
   const tmpDir = mkdtempSync(join(tmpdir(), 'ef-r8-mcp-scope-'));

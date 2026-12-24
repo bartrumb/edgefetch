@@ -75,7 +75,7 @@ export function lockoutMethods(db: OAuthDb): Pick<OAuthStore, 'checkAuthLockout'
       });
       if (plan.kind === 'revocation') {
         // Dedicated `admin_revocations` table pruned ONLY by `expires_at <= now` so brute-force
-        // `auth_failures` buckets can NEVER evict a logged-out admin session revocation!
+        // `auth_failures` buckets never evict a logged-out admin session revocation.
         sql.exec('DELETE FROM admin_revocations WHERE expires_at <= ?', now);
         sql.exec(
           `DELETE FROM admin_revocations

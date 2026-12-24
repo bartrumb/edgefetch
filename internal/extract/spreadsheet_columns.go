@@ -3,7 +3,7 @@ package extract
 // usedSpreadsheetColumnsGo returns how many columns of a table to print. A published spreadsheet draws its whole grid:
 // the header row is "", A, B, C ... and the columns after the data are blank in every row. Those are left out. Any other
 // table keeps all its columns.
-func usedSpreadsheetColumnsGo(rows [][]string) int {
+func usedSpreadsheetColumns(rows [][]string) int {
 	cols := 0
 	for _, r := range rows {
 		cols = max(cols, len(r))

@@ -14,7 +14,7 @@ func TestValidateDSLV2ConditionsGo(t *testing.T) {
 	good := base()
 	good.Guard = &dsl.GuardSpec{RejectWhen: []dsl.ConditionSpec{{Field: "type", Op: "matches", Value: "/problems/"}}}
 	good.Variants = []dsl.VariantSpec{{When: dsl.ShapePredicate{Condition: &dsl.ConditionSpec{Field: "r", Op: "lenEq", Num: &one}}, Spec: base()}}
-	if err := validateDSLV2SpecGo("t", good, 0); err != nil {
+	if err := validateDSLV2Spec("t", good, 0); err != nil {
 		t.Fatalf("valid spec rejected: %v", err)
 	}
 	badGuardVar := base()
@@ -24,7 +24,7 @@ func TestValidateDSLV2ConditionsGo(t *testing.T) {
 	badFilterOp := base()
 	badFilterOp.Collections = map[string]dsl.CollectionPipelineSpec{"c": {ArrayPath: "a", Filter: &dsl.FilterSpec{All: []dsl.ConditionSpec{{Field: "a", Op: "between"}}}}}
 	for name, s := range map[string]dsl.Spec{"guard var": badGuardVar, "variant regex": badVariantRegex, "filter op": badFilterOp} {
-		if err := validateDSLV2SpecGo("t", s, 0); err == nil {
+		if err := validateDSLV2Spec("t", s, 0); err == nil {
 			t.Errorf("%s: accepted", name)
 		}
 	}

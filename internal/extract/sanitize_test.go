@@ -20,10 +20,10 @@ func TestArcgisAndXMLUnicodeFoldNoPanic(t *testing.T) {
 		"https://services.arcgis.com/org/arcgis/rest/services/Parcels/FeatureServer/0",
 	}
 	for _, u := range inputs {
-		_ = isArcgisRestLayerPathGo(u)
+		_ = isArcgisRestLayerPath(u)
 		_, _ = ResolveDeclarativeTwin(u)
 	}
-	if !isArcgisRestLayerPathGo("https://services.arcgis.com/org/arcgis/rest/services/Parcels/FeatureServer/0") {
+	if !isArcgisRestLayerPath("https://services.arcgis.com/org/arcgis/rest/services/Parcels/FeatureServer/0") {
 		t.Fatal("expected valid ArcGIS FeatureServer layer URL to match")
 	}
 
@@ -45,9 +45,9 @@ func TestDeterministicEvalRowMapAndAbstractOrder(t *testing.T) {
 		"alpha": []any{float64(0)},
 		"beta":  []any{float64(1)},
 	}
-	firstAbs := reconstructInvertedAbstractGo(inv)
+	firstAbs := reconstructInvertedAbstract(inv)
 	for i := 0; i < 50; i++ {
-		if got := reconstructInvertedAbstractGo(inv); got != firstAbs {
+		if got := reconstructInvertedAbstract(inv); got != firstAbs {
 			t.Fatalf("non-deterministic reconstructInvertedAbstractGo at iter %d: %q vs %q", i, got, firstAbs)
 		}
 	}
@@ -470,7 +470,7 @@ func TestFailClosedSanitizerEverywhereOutsideFences(t *testing.T) {
 			t.Fatalf("[%s] non-idempotent:\n  got1=%q\n  got2=%q", name, got, got2)
 		}
 		// Strip ONLY strictly valid top-level CommonMark fences and verify ZERO raw `<` and ZERO unsafe link/ref schemes remain ANYWHERE (even inside backticks)!
-		parts := splitMarkdownByCodeFencesGo(got)
+		parts := splitMarkdownByCodeFences(got)
 		for idx := 0; idx < len(parts); idx += 2 {
 			prose := parts[idx]
 			if strings.IndexByte(prose, '<') >= 0 {
@@ -481,7 +481,7 @@ func TestFailClosedSanitizerEverywhereOutsideFences(t *testing.T) {
 				if dest == "" {
 					dest = m[2]
 				}
-				if isDisallowedMarkdownLinkDestinationGo(dest) {
+				if isDisallowedMarkdownLinkDestination(dest) {
 					t.Fatalf("[%s] FAIL-CLOSED VIOLATION: disallowed inline destination %q survived!\n  in =%q\n  out=%q", name, dest, md, got)
 				}
 			}
@@ -490,7 +490,7 @@ func TestFailClosedSanitizerEverywhereOutsideFences(t *testing.T) {
 				if dest == "" {
 					dest = m[2]
 				}
-				if isDisallowedMarkdownLinkDestinationGo(dest) {
+				if isDisallowedMarkdownLinkDestination(dest) {
 					t.Fatalf("[%s] FAIL-CLOSED VIOLATION: disallowed reference destination %q survived!\n  in =%q\n  out=%q", name, dest, md, got)
 				}
 			}
@@ -525,7 +525,7 @@ func TestLinearCPUBudgetsUnder40ms(t *testing.T) {
 	}
 }
 
-func charEditDistanceGo(a, b string) int {
+func charEditDistance(a, b string) int {
 	if a == b {
 		return 0
 	}
@@ -818,7 +818,7 @@ func TestLegitimate12DocumentAlterationSuite(t *testing.T) {
 		if out2 := SanitizeMarkdown(out, d.baseURL); out2 != out {
 			t.Fatalf("[%s] non-idempotent:\n  out1=%q\n  out2=%q", d.id, out, out2)
 		}
-		parts := splitMarkdownByCodeFencesGo(out)
+		parts := splitMarkdownByCodeFences(out)
 		for idx := 0; idx < len(parts); idx += 2 {
 			if strings.IndexByte(parts[idx], '<') >= 0 {
 				t.Fatalf("[%s] raw `<` survived outside fenced code block: %q", d.id, parts[idx])
@@ -830,7 +830,7 @@ func TestLegitimate12DocumentAlterationSuite(t *testing.T) {
 			}
 		}
 		origLen := len([]rune(d.md))
-		altered := charEditDistanceGo(d.md, out)
+		altered := charEditDistance(d.md, out)
 		pct := float64(altered) / float64(origLen) * 100.0
 		t.Logf("[Go LegitDoc %s] orig=%d san=%d alteredChars=%d alteredPct=%.2f%%", d.id, origLen, len([]rune(out)), altered, pct)
 		if pct > d.maxAlteredPct {
@@ -886,7 +886,7 @@ func assertNoProseRawLtOrBadLinks(t *testing.T, label, input, got string) {
 		t.Fatalf("[%s] SanitizeMarkdown is not idempotent:\n  pass1=%q\n  pass2=%q", label, got, got2)
 	}
 
-	parts := splitMarkdownByCodeFencesGo(got)
+	parts := splitMarkdownByCodeFences(got)
 	for i := 0; i < len(parts); i += 2 {
 		prose := parts[i]
 		if strings.IndexByte(prose, '<') >= 0 {
@@ -897,7 +897,7 @@ func assertNoProseRawLtOrBadLinks(t *testing.T, label, input, got string) {
 			if dest == "" {
 				dest = m[2]
 			}
-			if isDisallowedMarkdownLinkDestinationGo(dest) {
+			if isDisallowedMarkdownLinkDestination(dest) {
 				t.Fatalf("[%s] disallowed inline destination %q survived in prose!\n  in =%q\n  out=%q", label, dest, input, got)
 			}
 		}
@@ -906,7 +906,7 @@ func assertNoProseRawLtOrBadLinks(t *testing.T, label, input, got string) {
 			if dest == "" {
 				dest = m[2]
 			}
-			if isDisallowedMarkdownLinkDestinationGo(dest) {
+			if isDisallowedMarkdownLinkDestination(dest) {
 				t.Fatalf("[%s] disallowed reference destination %q survived in prose!\n  in =%q\n  out=%q", label, dest, input, got)
 			}
 		}
@@ -944,7 +944,7 @@ func TestUnclosedTagsAndCommentsBeforeFencePreserveNewlineAndFenceIsolation(t *t
 		gotAfterPara := SanitizeMarkdown(mdAfterPara, "https://example.com/docs/")
 		assertNoProseRawLtOrBadLinks(t, tc.name+"_after_para", mdAfterPara, gotAfterPara)
 
-		parts := splitMarkdownByCodeFencesGo(gotAfterPara)
+		parts := splitMarkdownByCodeFences(gotAfterPara)
 		if len(parts) < 3 {
 			t.Fatalf("[%s_after_para] expected fenced code block to remain intact on its own line (not joined onto preceding paragraph!), got parts=%d:\n%q", tc.name, len(parts), gotAfterPara)
 		}
@@ -956,7 +956,7 @@ func TestUnclosedTagsAndCommentsBeforeFencePreserveNewlineAndFenceIsolation(t *t
 		mdAtStart := tc.opener + "\n\n~~~html\n" + fenceBody + "\n~~~\nTail `inline <T>`"
 		gotAtStart := SanitizeMarkdown(mdAtStart, "https://example.com/docs/")
 		assertNoProseRawLtOrBadLinks(t, tc.name+"_at_start", mdAtStart, gotAtStart)
-		partsStart := splitMarkdownByCodeFencesGo(gotAtStart)
+		partsStart := splitMarkdownByCodeFences(gotAtStart)
 		if len(partsStart) < 3 || !strings.Contains(partsStart[1], fenceBody) {
 			t.Fatalf("[%s_at_start] expected tilde fence to remain intact on its own line, got:\n%q", tc.name, gotAtStart)
 		}
@@ -965,7 +965,7 @@ func TestUnclosedTagsAndCommentsBeforeFencePreserveNewlineAndFenceIsolation(t *t
 		mdBetween := "```js\nconst a = 1 < 2;\n```\n\nMiddle text " + tc.opener + "\n\n```html\n" + fenceBody + "\n```"
 		gotBetween := SanitizeMarkdown(mdBetween, "https://example.com/docs/")
 		assertNoProseRawLtOrBadLinks(t, tc.name+"_between_fences", mdBetween, gotBetween)
-		partsBetween := splitMarkdownByCodeFencesGo(gotBetween)
+		partsBetween := splitMarkdownByCodeFences(gotBetween)
 		if len(partsBetween) < 5 {
 			t.Fatalf("[%s_between_fences] expected both fenced code blocks to remain separate fences, got parts=%d:\n%q", tc.name, len(partsBetween), gotBetween)
 		}
@@ -1362,11 +1362,11 @@ func TestAmpChainAndCommentHardening(t *testing.T) {
 
 	// Verify collapseAmpEntityChainsGo directly leaves non-entity chains and query strings untouched
 	for _, untouched := range []string{"AT&amp;T", "foo&amp;bar", "&currentTime=45&section=2&region=us"} {
-		if got := collapseAmpEntityChainsGo(untouched); got != untouched {
+		if got := collapseAmpEntityChains(untouched); got != untouched {
 			t.Fatalf("collapseAmpEntityChainsGo(%q) = %q, want unchanged", untouched, got)
 		}
 	}
-	if got := collapseAmpEntityChainsGo("Vend &amp;amp;lsqb;xss&amp;amp;rsqb;"); got != "Vend &lsqb;xss&rsqb;" {
+	if got := collapseAmpEntityChains("Vend &amp;amp;lsqb;xss&amp;amp;rsqb;"); got != "Vend &lsqb;xss&rsqb;" {
 		t.Fatalf("collapseAmpEntityChainsGo multi-lsqb = %q", got)
 	}
 

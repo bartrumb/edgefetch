@@ -10,12 +10,12 @@ import "strings"
 // (or cached) as that page.
 
 const (
-	apolloRouteKeyCSGo        = `"route({\"url\":\"`
-	apolloRouteKeyEndCSGo     = `\"})"`
-	apolloRouteRefPrefixCSGo  = `:{"__ref":"`
-	apolloRouteMaxURLCSGo     = 2048
-	apolloRouteMaxRefCSGo     = 256
-	apolloRouteMaxEntityCSGo  = 64 * 1024
+	apolloRouteKey            = `"route({\"url\":\"`
+	apolloRouteKeyEnd         = `\"})"`
+	apolloRouteRefPrefix      = `:{"__ref":"`
+	apolloRouteMaxURL         = 2048
+	apolloRouteMaxRef         = 256
+	apolloRouteMaxEntity      = 64 * 1024
 	apolloRouteRedirectKey    = `"redirect_code":`
 	apolloRouteRelativeURLKey = `"relative_url":"`
 )
@@ -24,33 +24,33 @@ const (
 // carrying a 3xx `redirect_code` whose `relative_url` differs from the requested route URL. It returns the requested
 // and target paths (both with a leading "/") and ok=true only for such a client-side redirect shell.
 func ApolloRouteSoftRedirect(rawHTML string) (fromPath, toPath string, ok bool) {
-	s := capStringBytesUTF8CSGo(rawHTML, maxHTMLScanCharsCSGo)
+	s := capStringBytesUTF8(rawHTML, maxHTMLScanChars)
 	stateIdx := strings.Index(s, "__APOLLO_STATE__")
 	if stateIdx < 0 {
 		return "", "", false
 	}
 	s = s[stateIdx:]
-	keyIdx := strings.Index(s, apolloRouteKeyCSGo)
+	keyIdx := strings.Index(s, apolloRouteKey)
 	if keyIdx < 0 {
 		return "", "", false
 	}
-	urlStart := keyIdx + len(apolloRouteKeyCSGo)
+	urlStart := keyIdx + len(apolloRouteKey)
 	urlWindow := s[urlStart:]
-	if len(urlWindow) > apolloRouteMaxURLCSGo+len(apolloRouteKeyEndCSGo) {
-		urlWindow = urlWindow[:apolloRouteMaxURLCSGo+len(apolloRouteKeyEndCSGo)]
+	if len(urlWindow) > apolloRouteMaxURL+len(apolloRouteKeyEnd) {
+		urlWindow = urlWindow[:apolloRouteMaxURL+len(apolloRouteKeyEnd)]
 	}
-	urlEnd := strings.Index(urlWindow, apolloRouteKeyEndCSGo)
+	urlEnd := strings.Index(urlWindow, apolloRouteKeyEnd)
 	if urlEnd <= 0 {
 		return "", "", false
 	}
 	routeURL := urlWindow[:urlEnd]
-	afterKey := s[urlStart+urlEnd+len(apolloRouteKeyEndCSGo):]
-	if !strings.HasPrefix(afterKey, apolloRouteRefPrefixCSGo) {
+	afterKey := s[urlStart+urlEnd+len(apolloRouteKeyEnd):]
+	if !strings.HasPrefix(afterKey, apolloRouteRefPrefix) {
 		return "", "", false
 	}
-	refWindow := afterKey[len(apolloRouteRefPrefixCSGo):]
-	if len(refWindow) > apolloRouteMaxRefCSGo {
-		refWindow = refWindow[:apolloRouteMaxRefCSGo]
+	refWindow := afterKey[len(apolloRouteRefPrefix):]
+	if len(refWindow) > apolloRouteMaxRef {
+		refWindow = refWindow[:apolloRouteMaxRef]
 	}
 	refEnd := strings.IndexByte(refWindow, '"')
 	if refEnd <= 0 {
@@ -61,8 +61,8 @@ func ApolloRouteSoftRedirect(rawHTML string) (fromPath, toPath string, ok bool) 
 	if entIdx < 0 {
 		return "", "", false
 	}
-	entity := apolloEntitySpanCSGo(s[entIdx+len(ref)+4:])
-	code := apolloEntityRedirectCodeCSGo(entity)
+	entity := apolloEntitySpan(s[entIdx+len(ref)+4:])
+	code := apolloEntityRedirectCode(entity)
 	if code != 301 && code != 302 && code != 303 && code != 307 && code != 308 {
 		return "", "", false
 	}
@@ -72,11 +72,11 @@ func ApolloRouteSoftRedirect(rawHTML string) (fromPath, toPath string, ok bool) 
 	}
 	relWindow := entity[relIdx+len(apolloRouteRelativeURLKey):]
 	relEnd := strings.IndexByte(relWindow, '"')
-	if relEnd <= 0 || relEnd > apolloRouteMaxURLCSGo {
+	if relEnd <= 0 || relEnd > apolloRouteMaxURL {
 		return "", "", false
 	}
-	from := normalizeApolloRoutePathCSGo(routeURL)
-	to := normalizeApolloRoutePathCSGo(relWindow[:relEnd])
+	from := normalizeApolloRoutePath(routeURL)
+	to := normalizeApolloRoutePath(relWindow[:relEnd])
 	if from == "" || to == "" || strings.EqualFold(from, to) {
 		return "", "", false
 	}
@@ -85,9 +85,9 @@ func ApolloRouteSoftRedirect(rawHTML string) (fromPath, toPath string, ok bool) 
 
 // apolloEntitySpanCSGo returns the body of the JSON object that starts right after its opening brace, bounded to
 // apolloRouteMaxEntityCSGo bytes, using a single string-aware brace-depth pass.
-func apolloEntitySpanCSGo(body string) string {
-	if len(body) > apolloRouteMaxEntityCSGo {
-		body = body[:apolloRouteMaxEntityCSGo]
+func apolloEntitySpan(body string) string {
+	if len(body) > apolloRouteMaxEntity {
+		body = body[:apolloRouteMaxEntity]
 	}
 	depth := 1
 	inStr := false
@@ -120,7 +120,7 @@ func apolloEntitySpanCSGo(body string) string {
 	return body
 }
 
-func apolloEntityRedirectCodeCSGo(entity string) int {
+func apolloEntityRedirectCode(entity string) int {
 	idx := strings.Index(entity, apolloRouteRedirectKey)
 	if idx < 0 {
 		return 0
@@ -139,14 +139,14 @@ func apolloEntityRedirectCodeCSGo(entity string) int {
 }
 
 // apolloJSONSlashEscapeCSGo is the JSON unicode escape for "/" (backslash, "u002F") that Apollo emits in route keys.
-const apolloJSONSlashEscapeCSGo = "\\" + "u002F"
+const apolloJSONSlashEscape = "\\" + "u002F"
 
 // normalizeApolloRoutePathCSGo decodes the JSON unicode and `\/` slash escapes Apollo emits, drops any query or
 // fragment, and returns the path with exactly one leading "/".
-func normalizeApolloRoutePathCSGo(raw string) string {
+func normalizeApolloRoutePath(raw string) string {
 	p := strings.TrimSpace(raw)
-	p = strings.ReplaceAll(p, apolloJSONSlashEscapeCSGo, "/")
-	p = strings.ReplaceAll(p, strings.ToLower(apolloJSONSlashEscapeCSGo), "/")
+	p = strings.ReplaceAll(p, apolloJSONSlashEscape, "/")
+	p = strings.ReplaceAll(p, strings.ToLower(apolloJSONSlashEscape), "/")
 	p = strings.ReplaceAll(p, `\/`, "/")
 	if cut := strings.IndexAny(p, "?#"); cut >= 0 {
 		p = p[:cut]

@@ -6,19 +6,19 @@ import "strings"
 // closing tag of the same name, and puts the result in its place. Elements inside a replaced one are not visited. An
 // element without a closing tag, or with more than maxInnerChars inside, stays as it is. It reads the page once,
 // however many opening tags have no closing tag.
-func replacePairedHTMLElementsLinearFullDocGo(
+func replacePairedHTMLElementsLinear(
 	rawHTML string,
 	tagNamesLower []string,
 	replacer func(fullMatch, tagNameLower, attrs, innerHTML string) string,
 	maxChars, maxInnerChars int,
 ) string {
 	if maxChars <= 0 {
-		maxChars = maxHTMLScanCharsFullDocGo
+		maxChars = maxHTMLScanChars
 	}
 	if maxInnerChars <= 0 {
-		maxInnerChars = maxHTMLScanCharsFullDocGo
+		maxInnerChars = maxHTMLScanChars
 	}
-	src := truncateUTF8SafeFullDocGo(rawHTML, maxChars)
+	src := truncateUTF8Safe(rawHTML, maxChars)
 	lastGt := strings.LastIndexByte(src, '>')
 	if lastGt < 0 || strings.IndexByte(src, '<') < 0 {
 		return src
@@ -27,7 +27,7 @@ func replacePairedHTMLElementsLinearFullDocGo(
 	if len(src)-(lastGt+1) > 256 {
 		html, tail = src[:lastGt+1], src[lastGt+1:]
 	}
-	if !hasAnyExactOpenTagFoldASCIIFullDocGo(html, tagNamesLower) {
+	if !hasAnyExactOpenTagFoldASCII(html, tagNamesLower) {
 		return src
 	}
 
@@ -69,7 +69,7 @@ type pairedElementReplacer struct {
 	closeAt  []int    // for each of names: where its next closing tag starts
 	out      []string
 	copied   int // out holds the page up to here
-	dead     scannerDeadStateFullDocGo
+	dead     scannerDeadState
 }
 
 // visit handles the tag at pos and returns where the search for the next one goes on, or -1 when nothing can follow.
@@ -80,10 +80,10 @@ func (r *pairedElementReplacer) visit(pos int) int {
 		nameStart++
 	}
 	nameEnd := htmlTagNameEnd(r.html, nameStart)
-	if nameEnd == nameStart || nameEnd == len(r.html) || !isTagNameBoundaryByteFullDocGo(r.html[nameEnd]) {
+	if nameEnd == nameStart || nameEnd == len(r.html) || !isTagNameBoundaryByte(r.html[nameEnd]) {
 		return pos + 1 // not a tag
 	}
-	gt, isSelfClosing, ok := skipHTMLTagEndQuoteAwareFullDocGo(r.html, nameEnd, &r.dead)
+	gt, isSelfClosing, ok := skipHTMLTagEndQuoteAware(r.html, nameEnd, &r.dead)
 	if !ok {
 		return -1
 	}
@@ -91,7 +91,7 @@ func (r *pairedElementReplacer) visit(pos int) int {
 	if isClosing {
 		return end
 	}
-	i := matchActiveTagIndexFoldASCIIFullDocGo(r.html[nameStart:nameEnd], r.names)
+	i := matchActiveTagIndexFoldASCII(r.html[nameStart:nameEnd], r.names)
 	if i < 0 {
 		return end
 	}
@@ -123,7 +123,7 @@ func (r *pairedElementReplacer) visit(pos int) int {
 
 func (r *pairedElementReplacer) nextCloseTag(i, from int) int {
 	if r.closeAt[i] != noCloseTag && r.closeAt[i] < from {
-		r.closeAt[i] = findNextValidCloseTagFoldGo(r.html, closeTagPrefixLowerFullDocGo(r.names[i]), from)
+		r.closeAt[i] = findNextValidCloseTagFold(r.html, closeTagPrefixLower(r.names[i]), from)
 	}
 	return r.closeAt[i]
 }
@@ -144,7 +144,7 @@ func (r *pairedElementReplacer) write(start, end int, replacement string) int {
 		r.out = append(r.out, replacement)
 	} else if end < len(r.html) {
 		// Without the element, the text on both sides must not join to a new tag.
-		r.out = guardSplitTagReassemblyOnChunksFullDocGo(r.out, r.html[end:min(end+24, len(r.html))], nil)
+		r.out = guardSplitTagReassemblyOnChunks(r.out, r.html[end:min(end+24, len(r.html))], nil)
 	}
 	r.copied = end
 	return end

@@ -359,7 +359,7 @@ function writeRotatedPair(
   );
 
   // Delete ALL prior access & prior `refresh_used` markers for this grant so each grant holds
-  // at most 1 active access + 1 active refresh + 1 `refresh_used` marker (`<= 3` rows O(1) forever)!
+  // at most 1 active access + 1 active refresh + 1 `refresh_used` marker (`<= 3` rows O(1)).
   sql.exec('DELETE FROM oauth_tokens WHERE grant_id = ? AND token_hash != ?', r.grant_id, params.refreshHash);
   sql.exec(
     "UPDATE oauth_tokens SET grant_id = ?, kind = 'refresh_used', used_at = ?, expires_at = ? WHERE token_hash = ?",

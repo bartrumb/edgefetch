@@ -11,7 +11,7 @@ type listRecordBuilder struct {
 	scan  *listScan
 	group *listGroup
 	item  int32
-	walk  *listRecordWalkGo
+	walk  *listRecordWalk
 
 	rec    ListRecord
 	counts map[string]string
@@ -79,7 +79,7 @@ func (s *listScan) buildRecordGo(item int32, g *listGroup, depth int, companions
 // setField keeps the first value of a field.
 func (b *listRecordBuilder) setField(name, value string) {
 	name = strings.TrimSpace(name)
-	value = cleanListValueGo(value, maxListRecordFieldRunes)
+	value = cleanListValue(value, maxListRecordFieldRunes)
 	if name == "" || value == "" || len(b.fields) >= maxListRecordFields {
 		return
 	}
@@ -90,8 +90,8 @@ func (b *listRecordBuilder) setField(name, value string) {
 
 // addFieldValue joins the values of a field that occurs more than once, such as several tag links.
 func (b *listRecordBuilder) addFieldValue(name, value string) {
-	value = cleanListValueGo(value, maxListRecordFieldRunes)
-	if !hasLetterListGo(value) && !hasDigitListGo(value) {
+	value = cleanListValue(value, maxListRecordFieldRunes)
+	if !hasLetterList(value) && !hasDigitList(value) {
 		return // only punctuation, such as the "()" around a nested value
 	}
 	before, seen := b.fields[name]
@@ -102,7 +102,7 @@ func (b *listRecordBuilder) addFieldValue(name, value string) {
 	if before == value || strings.Contains(", "+before+", ", ", "+value+", ") {
 		return
 	}
-	b.fields[name] = limitRunesListGo(before+", "+value, maxListRecordFieldRunes)
+	b.fields[name] = limitRunesList(before+", "+value, maxListRecordFieldRunes)
 }
 
 // readElementAttributes reads a custom element that carries its data in attributes: <x-post post-title="..." score="5">.
@@ -112,7 +112,7 @@ func (b *listRecordBuilder) readElementAttributes() {
 		return
 	}
 	for _, name := range el.attrOrder {
-		if value := el.attribs[name]; isListDataAttrGo(name, value) {
+		if value := el.attribs[name]; isListDataAttr(name, value) {
 			b.readElementAttribute(strings.TrimPrefix(name, "data-"), value)
 		}
 	}
@@ -120,7 +120,7 @@ func (b *listRecordBuilder) readElementAttributes() {
 
 func (b *listRecordBuilder) readElementAttribute(name, raw string) {
 	rec := &b.rec
-	value := cleanListValueGo(raw, maxListRecordFieldRunes)
+	value := cleanListValue(raw, maxListRecordFieldRunes)
 	switch name {
 	case "title", "post-title", "name", "headline", "label":
 		if rec.Title == "" {
@@ -128,7 +128,7 @@ func (b *listRecordBuilder) readElementAttribute(name, raw string) {
 		}
 	case "url", "href", "permalink", "link", "content-href":
 		if rec.URL == "" {
-			rec.URL = resolveHTTPSHrefFullDocGo(raw, b.scan.baseURL, false)
+			rec.URL = resolveHTTPSHref(raw, b.scan.baseURL, false)
 		}
 	case "price":
 		rec.Price = value
@@ -145,7 +145,7 @@ func (b *listRecordBuilder) readElementAttribute(name, raw string) {
 	case "date", "created", "created-timestamp", "timestamp", "published", "time":
 		rec.Date = value
 	case "image", "img", "thumbnail", "src":
-		rec.Image = resolveHTTPSHrefFullDocGo(raw, b.scan.baseURL, false)
+		rec.Image = resolveHTTPSHref(raw, b.scan.baseURL, false)
 	case "address":
 		rec.Address = value
 	case "phone":
@@ -155,12 +155,12 @@ func (b *listRecordBuilder) readElementAttribute(name, raw string) {
 	}
 }
 
-func (h *listHintGo) cleanText() string {
-	return cleanListValueGo(h.text.String(), maxListRecordFieldRunes)
+func (h *listHint) cleanText() string {
+	return cleanListValue(h.text.String(), maxListRecordFieldRunes)
 }
 
 // fill sets an empty dst to value when ok, and marks the hint as used.
-func (h *listHintGo) fill(dst *string, value string, ok bool) {
+func (h *listHint) fill(dst *string, value string, ok bool) {
 	if ok && *dst == "" {
 		*dst = value
 		h.used = true
@@ -179,9 +179,9 @@ func (b *listRecordBuilder) readHints() {
 		text := h.cleanText()
 		switch h.kind {
 		case "snippet":
-			b.snippetHint = longerText(b.snippetHint, cleanListValueGo(h.text.String(), maxListRecordTextRunes))
+			b.snippetHint = longerText(b.snippetHint, cleanListValue(h.text.String(), maxListRecordTextRunes))
 		case "meta":
-			if isJob && text != "" && !containsMetaSeparatorGo(text) {
+			if isJob && text != "" && !containsMetaSeparator(text) {
 				h.used = true
 				b.addFieldValue("location", text)
 			} else {
@@ -215,19 +215,19 @@ func longerText(a, b string) string {
 	return a
 }
 
-func (b *listRecordBuilder) readValueHint(h *listHintGo, text string) {
+func (b *listRecordBuilder) readValueHint(h *listHint, text string) {
 	rec := &b.rec
-	attr := cleanListValueGo(h.attr, 80)
+	attr := cleanListValue(h.attr, 80)
 	switch h.kind {
 	case "price":
-		h.fill(&rec.Price, text, hasDigitListGo(text))
-		h.fill(&rec.Price, attr, hasDigitListGo(h.attr))
+		h.fill(&rec.Price, text, hasDigitList(text))
+		h.fill(&rec.Price, attr, hasDigitList(h.attr))
 	case "rating":
-		h.fill(&rec.Rating, text, hasDigitListGo(text) || strings.ContainsAny(text, "★☆"))
-		h.fill(&rec.Rating, attr, hasDigitListGo(h.attr))
+		h.fill(&rec.Rating, text, hasDigitList(text) || strings.ContainsAny(text, "★☆"))
+		h.fill(&rec.Rating, attr, hasDigitList(h.attr))
 		h.fill(&rec.Rating, h.classWord, text == "" && h.classWord != "")
 	case "score":
-		h.fill(&rec.Score, text, hasDigitListGo(text))
+		h.fill(&rec.Score, text, hasDigitList(text))
 	case "date":
 		h.fill(&rec.Date, text, text != "")
 		h.fill(&rec.Date, attr, h.attr != "")
@@ -238,14 +238,14 @@ func (b *listRecordBuilder) readValueHint(h *listHintGo, text string) {
 	case "phone":
 		h.fill(&rec.Phone, text, text != "")
 	case "title":
-		h.fill(&rec.Title, text, hasLetterListGo(text)) // "1." in a title cell is a rank
+		h.fill(&rec.Title, text, hasLetterList(text)) // "1." in a title cell is a rank
 	default:
 		name, isField := strings.CutPrefix(h.kind, "field:")
 		if !isField || text == "" {
 			return
 		}
 		h.used = true
-		if label, ok := strings.CutSuffix(text, ":"); ok && isListLabelGo(label) {
+		if label, ok := strings.CutSuffix(text, ":"); ok && isListLabel(label) {
 			return // only the label ("Tags:"); the values are in nested elements
 		}
 		b.addFieldValue(name, text)
@@ -273,7 +273,7 @@ func (b *listRecordBuilder) findTitle() {
 
 func (b *listRecordBuilder) useTitleHeading() {
 	for i, heading := range b.walk.headings {
-		text := cleanListValueGo(heading.String(), maxListRecordFieldRunes)
+		text := cleanListValue(heading.String(), maxListRecordFieldRunes)
 		if text == "" {
 			continue
 		}
@@ -295,7 +295,7 @@ func (b *listRecordBuilder) useTitleHeading() {
 func (b *listRecordBuilder) bestTitleLink() int32 {
 	best, bestLen := int32(-1), 0
 	for i, l := range b.walk.links {
-		text := cleanListValueGo(l.text.String(), maxListRecordFieldRunes)
+		text := cleanListValue(l.text.String(), maxListRecordFieldRunes)
 		if text == "" || text == b.rec.Author {
 			continue
 		}
@@ -314,9 +314,9 @@ func (b *listRecordBuilder) bestTitleLink() int32 {
 
 func (b *listRecordBuilder) useTitleLink(link int32) {
 	l := b.walk.links[link]
-	text := cleanListValueGo(l.text.String(), maxListRecordFieldRunes)
+	text := cleanListValue(l.text.String(), maxListRecordFieldRunes)
 	if l.multiBlock {
-		if first := cleanListValueGo(b.firstBlockText(link), maxListRecordFieldRunes); first != "" {
+		if first := cleanListValue(b.firstBlockText(link), maxListRecordFieldRunes); first != "" {
 			text = first
 		}
 	}
@@ -340,7 +340,7 @@ func (b *listRecordBuilder) firstBlockText(link int32) string {
 	return text.String()
 }
 
-func (seg *listSegGo) appendTo(sb *strings.Builder) {
+func (seg *listSeg) appendTo(sb *strings.Builder) {
 	if seg.gap && sb.Len() > 0 {
 		sb.WriteByte(' ')
 	}
@@ -353,14 +353,14 @@ func (b *listRecordBuilder) expandCutTitle() {
 	if b.titleLink < 0 || (!strings.HasSuffix(title, "...") && !strings.HasSuffix(title, "…")) {
 		return
 	}
-	full := cleanListValueGo(b.walk.links[b.titleLink].titleAttr, maxListRecordFieldRunes)
+	full := cleanListValue(b.walk.links[b.titleLink].titleAttr, maxListRecordFieldRunes)
 	start := strings.TrimSpace(strings.TrimRight(strings.TrimSuffix(title, "…"), "."))
 	if start != "" && strings.HasPrefix(full, start) {
 		b.rec.Title = full
 	}
 }
 
-func (b *listRecordBuilder) isInTitle(seg *listSegGo) bool {
+func (b *listRecordBuilder) isInTitle(seg *listSeg) bool {
 	if b.titleHeading >= 0 && seg.heading == b.titleHeading {
 		return true
 	}
@@ -381,7 +381,7 @@ func (b *listRecordBuilder) findURL() {
 		hrefs = append(hrefs, el.attribs["href"])
 	}
 	for _, l := range b.walk.links {
-		if b.rec.Author == "" || cleanListValueGo(l.text.String(), 200) != b.rec.Author {
+		if b.rec.Author == "" || cleanListValue(l.text.String(), 200) != b.rec.Author {
 			hrefs = append(hrefs, l.href)
 		}
 	}
@@ -389,7 +389,7 @@ func (b *listRecordBuilder) findURL() {
 		if hasURLScheme(href, "tel:") || hasURLScheme(href, "mailto:") {
 			continue
 		}
-		if resolved := resolveHTTPSHrefFullDocGo(href, b.scan.baseURL, false); resolved != "" {
+		if resolved := resolveHTTPSHref(href, b.scan.baseURL, false); resolved != "" {
 			b.rec.URL = resolved
 			return
 		}
@@ -404,7 +404,7 @@ func (b *listRecordBuilder) findPhoneAndImage() {
 	if b.rec.Phone == "" {
 		for _, l := range b.walk.links {
 			if hasURLScheme(l.href, "tel:") {
-				b.rec.Phone = cleanListValueGo(l.text.String(), 80)
+				b.rec.Phone = cleanListValue(l.text.String(), 80)
 				break
 			}
 		}
@@ -417,7 +417,7 @@ func (b *listRecordBuilder) findPhoneAndImage() {
 // readTextPatterns reads the whole text of the record, so that "<b>12</b> comments" is found too.
 func (b *listRecordBuilder) readTextPatterns() {
 	var date, rating string
-	scanListTextPatternsGo(b.walk.full.String(), b.counts, &date, &rating)
+	scanListTextPatterns(b.walk.full.String(), b.counts, &date, &rating)
 	if b.rec.Date == "" {
 		b.rec.Date = date
 	}
@@ -437,7 +437,7 @@ func (b *listRecordBuilder) findAuthorAfterBy() {
 		if segs[i].link >= 0 || next.link < 0 || !endsInBy(segs[i].text) || b.isInTitle(next) {
 			continue
 		}
-		if name := cleanListValueGo(b.walk.links[next.link].text.String(), 80); hasLetterListGo(name) {
+		if name := cleanListValue(b.walk.links[next.link].text.String(), 80); hasLetterList(name) {
 			b.rec.Author, b.authorLink = name, next.link
 		}
 		return
@@ -450,7 +450,7 @@ func endsInBy(text string) bool {
 	return text == "by" || (strings.HasSuffix(text, " by") && utf8.RuneCountInString(text) <= 12)
 }
 
-func (b *listRecordBuilder) isUsedByHint(seg *listSegGo) bool {
+func (b *listRecordBuilder) isUsedByHint(seg *listSeg) bool {
 	return seg.hint >= 0 && b.walk.hints[seg.hint].used
 }
 
@@ -469,7 +469,7 @@ func (b *listRecordBuilder) collectLeftoverText() {
 
 func (b *listRecordBuilder) findPriceInText() {
 	for i := 0; i < len(b.leftover) && b.rec.Price == ""; i++ {
-		b.rec.Price = findListPriceGo(b.leftover[i].String())
+		b.rec.Price = findListPrice(b.leftover[i].String())
 	}
 }
 
@@ -496,13 +496,13 @@ func (b *listRecordBuilder) readLabelledText() {
 			label = ""
 			continue
 		}
-		if before, ok := strings.CutSuffix(text, ":"); ok && isListLabelGo(before) {
+		if before, ok := strings.CutSuffix(text, ":"); ok && isListLabel(before) {
 			label = before
 			continue
 		}
 		name, value, ok := strings.Cut(text, ": ")
-		if !ok || !isListLabelGo(name) ||
-			containsMetaSeparatorGo(collapseAndTrimWhitespaceDOM(b.leftoverMerged[seg.outer].String())) {
+		if !ok || !isListLabel(name) ||
+			containsMetaSeparator(collapseAndTrimWhitespaceDOM(b.leftoverMerged[seg.outer].String())) {
 			continue
 		}
 		if value = strings.TrimSpace(value); utf8.RuneCountInString(value) <= 120 {
@@ -518,9 +518,9 @@ func (b *listRecordBuilder) findColor() {
 		return
 	}
 	for block := range b.leftover {
-		text := cleanListValueGo(b.leftover[block].String(), 80)
+		text := cleanListValue(b.leftover[block].String(), 80)
 		n := utf8.RuneCountInString(text)
-		if n < 2 || n > 60 || text == b.rec.Title || text == b.rec.Price || !hasLetterListGo(text) || findListPriceGo(text) != "" {
+		if n < 2 || n > 60 || text == b.rec.Title || text == b.rec.Price || !hasLetterList(text) || findListPrice(text) != "" {
 			continue
 		}
 		if b.isSwatchTitle(text) || (b.walk.hasColorCue && b.isLaterBlockOfTitleLink(int32(block))) {
@@ -575,7 +575,7 @@ func (b *listRecordBuilder) chooseText() {
 	if text == "" && !used[b.metaHint] {
 		text = b.metaHint
 	}
-	rec.Text = limitRunesListGo(text, maxListRecordTextRunes)
+	rec.Text = limitRunesList(text, maxListRecordTextRunes)
 }
 
 func longestUnusedText(blocks []strings.Builder, used map[string]bool) string {

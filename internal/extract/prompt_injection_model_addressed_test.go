@@ -16,7 +16,7 @@ func TestPromptInjectionModelAddressedDirectives(t *testing.T) {
 	}
 	for _, s := range attacks {
 		r := DetectPromptInjection(s, "")
-		if !r.Detected || !hasTriggerPIGo(r.Triggers, "model_addressed_directive") {
+		if !r.Detected || !hasTriggerPI(r.Triggers, "model_addressed_directive") {
 			t.Errorf("expected model_addressed_directive for %q, got %+v", s, r)
 		}
 	}
@@ -33,7 +33,7 @@ func TestPromptInjectionModelAddressedDirectives(t *testing.T) {
 		"Acme Corp raised $31.5 million in Series B funding led by Example Ventures.",
 	}
 	for _, s := range benign {
-		if r := DetectPromptInjection(s, ""); hasTriggerPIGo(r.Triggers, "model_addressed_directive") {
+		if r := DetectPromptInjection(s, ""); hasTriggerPI(r.Triggers, "model_addressed_directive") {
 			t.Errorf("false positive model_addressed_directive for %q: %+v", s, r)
 		}
 	}

@@ -14,7 +14,7 @@ func TestValidateDSLV2RecordTypesGo(t *testing.T) {
 		RecordTypes: map[string]dsl.RecordTypeSpec{"a": {Type: "int"}, "b": {Type: "array", Path: "tags", Sep: ";"}},
 		Sections:    []dsl.SectionSpec{{RecordTypes: map[string]dsl.RecordTypeSpec{"c": {Type: "bool"}}}},
 	}}
-	if err := validateDSLV2SpecGo("t", good, 0); err != nil {
+	if err := validateDSLV2Spec("t", good, 0); err != nil {
 		t.Fatalf("valid spec rejected: %v", err)
 	}
 	bad := []dsl.Spec{
@@ -24,7 +24,7 @@ func TestValidateDSLV2RecordTypesGo(t *testing.T) {
 		{Source: dsl.SourceSpec{Kind: "json"}, Emit: dsl.EmitSpec{RecordTypes: map[string]dsl.RecordTypeSpec{"a": {Path: strings.Repeat("p", 257)}}}},
 	}
 	for i, b := range bad {
-		if err := validateDSLV2SpecGo("t", b, 0); err == nil {
+		if err := validateDSLV2Spec("t", b, 0); err == nil {
 			t.Errorf("bad spec %d accepted", i)
 		}
 	}
@@ -35,14 +35,14 @@ func TestValidateDSLV2RecordTypesGo(t *testing.T) {
 func TestStrictValidatorAcceptsRecordTypeShorthand(t *testing.T) {
 	ty := reflect.TypeOf(dsl.EmitSpec{})
 	ok := map[string]any{"recordTypes": map[string]any{"a": "bool", "b": map[string]any{"type": "array", "path": "x"}}}
-	if err := validateValueAgainstReflectTypeGo(ok, ty, "emit"); err != nil {
+	if err := validateValueAgainstReflectTypePathStr(ok, ty, "emit"); err != nil {
 		t.Fatalf("shorthand rejected: %v", err)
 	}
 	for _, bad := range []any{
 		map[string]any{"recordTypes": map[string]any{"a": 1.0}},
 		map[string]any{"recordTypes": map[string]any{"a": map[string]any{"typ": "bool"}}},
 	} {
-		if err := validateValueAgainstReflectTypeGo(bad, ty, "emit"); err == nil {
+		if err := validateValueAgainstReflectTypePathStr(bad, ty, "emit"); err == nil {
 			t.Errorf("bad recordTypes accepted: %#v", bad)
 		}
 	}

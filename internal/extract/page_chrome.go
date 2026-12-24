@@ -42,7 +42,7 @@ func dropLeadingPageChrome(md, baseURL string) string {
 var reAnyHeadingLine = newLazyRegexp(`(?m)^#{1,6}[ \t]+\S`)
 
 // firstH1Offset returns the byte offset of the first "# " line outside code fences, or -1.
-func firstH1Offset(md string) int { return firstHeadingOffset(md, reAnyH1LineFullDocGo) }
+func firstH1Offset(md string) int { return firstHeadingOffset(md, reAnyH1Line) }
 
 func firstHeadingOffset(md string, heading *lazyRegexp) int {
 	offset := 0
@@ -199,11 +199,11 @@ func isSiteNameHeading(inner, baseURL string) bool {
 		return false
 	}
 	siteName := false
-	rest := replacePairedHTMLElementsLinearFullDocGo(inner, []string{"a"}, func(_, _, attrs, _ string) string {
-		siteName = isHomeURL(parseTagAttrsFullDocGo(attrs)["href"], base)
+	rest := replacePairedHTMLElementsLinear(inner, []string{"a"}, func(_, _, attrs, _ string) string {
+		siteName = isHomeURL(parseTagAttrs(attrs)["href"], base)
 		return ""
 	}, 4096, 2048)
-	return siteName && strings.TrimSpace(cleanInlineHTMLFullDocGo(rest)) == ""
+	return siteName && strings.TrimSpace(cleanInlineHTML(rest)) == ""
 }
 
 // stripHackerNewsChrome removes the orange menu bar and the footer links from a Hacker News list page.
@@ -219,12 +219,12 @@ func stripHackerNewsChrome(rawHTML, baseURL string) string {
 			rawHTML = rawHTML[:start] + rawHTML[bar+end+len("</table>"):]
 		}
 	}
-	return replacePairedHTMLElementsLinearFullDocGo(rawHTML, []string{"span"}, func(full, _, attrs, _ string) string {
-		if hasClassTokenFullDocGo(attrs, "yclinks") {
+	return replacePairedHTMLElementsLinear(rawHTML, []string{"span"}, func(full, _, attrs, _ string) string {
+		if hasClassToken(attrs, "yclinks") {
 			return ""
 		}
 		return full
-	}, maxHTMLScanCharsFullDocGo, 8192)
+	}, maxHTMLScanChars, 8192)
 }
 
 // OriginMarkdown prepares Markdown that a site serves itself. Sites put the page title in YAML front matter, which is

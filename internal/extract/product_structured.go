@@ -12,7 +12,7 @@ func ExtractStructuredProduct(rawBody, finalURL, fallbackTitle, fallbackDescript
 	if rawBody == "" {
 		return nil
 	}
-	jsonLD := extractJsonLdObjectsSliceGo(rawBody, 100)
+	jsonLD := extractJsonLdObjectsSlice(rawBody, 100)
 	if product := findProductJSONLD(jsonLD); product != nil {
 		return jsonLDProduct(product, finalURL, fallbackTitle, fallbackDescription)
 	}
@@ -47,12 +47,12 @@ func findProductJSONLD(objects []map[string]any) map[string]any {
 	for _, obj := range objects {
 		switch types := obj["@type"].(type) {
 		case string:
-			if reProductTypeNameSliceGo.MatchString(types) {
+			if reProductTypeNameSlice.MatchString(types) {
 				return obj
 			}
 		case []any:
 			for _, t := range types {
-				if reProductTypeNameSliceGo.MatchString(fmt.Sprint(t)) {
+				if reProductTypeNameSlice.MatchString(fmt.Sprint(t)) {
 					return obj
 				}
 			}
@@ -70,7 +70,7 @@ func jsonLDProduct(ld map[string]any, finalURL, fallbackTitle, fallbackDescripti
 	rawPrice := offerPrice(offer)
 	currency := strings.TrimSpace(stringOr(offer["priceCurrency"], ""))
 	if currency == "" {
-		currency = inferPriceCurrencySliceGo(stringOr(rawPrice, ""))
+		currency = inferPriceCurrencySlice(stringOr(rawPrice, ""))
 	}
 	brand := stringOr(ld["brand"], "")
 	if b, ok := ld["brand"].(map[string]any); ok {
@@ -88,18 +88,18 @@ func jsonLDProduct(ld map[string]any, finalURL, fallbackTitle, fallbackDescripti
 	out.setText("sku", SanitizePlainMetadataText(sku, 160))
 	out.setText("mpn", SanitizePlainMetadataText(stringOr(ld["mpn"], ""), 160))
 	out.setText("gtin", jsonLDGTIN(ld))
-	if price, ok := parsePriceValueSliceGo(rawPrice); ok {
+	if price, ok := parsePriceValueSlice(rawPrice); ok {
 		out["price"] = price
 	}
 	out.setText("currency", currency)
-	out.setText("availability", normalizeAvailabilitySliceGo(stringOr(offer["availability"], "")))
+	out.setText("availability", normalizeAvailabilitySlice(stringOr(offer["availability"], "")))
 	out.setImages(jsonLDImages(ld["image"], finalURL))
 	if rating, ok := ld["aggregateRating"].(map[string]any); ok {
 		if v := rating["ratingValue"]; v != nil {
-			out["rating"] = jsNumberOrRawSliceGo(v)
+			out["rating"] = jsNumberOrRawSlice(v)
 		}
 		if v := rating["reviewCount"]; v != nil {
-			out["reviewCount"] = jsNumberOrRawSliceGo(v)
+			out["reviewCount"] = jsNumberOrRawSlice(v)
 		}
 	}
 	if len(offers) > 1 {
@@ -150,12 +150,12 @@ func productVariant(offer map[string]any, currency string) productFields {
 	variant.setText("name", SanitizePlainMetadataText(stringOr(offer["name"], ""), 240))
 	variant.setText("sku", SanitizePlainMetadataText(stringOr(offer["sku"], ""), 160))
 	if price := offerPrice(offer); price != nil {
-		if parsed, ok := parseVariantPriceValueSliceGo(price); ok {
+		if parsed, ok := parseVariantPriceValueSlice(price); ok {
 			variant["price"] = parsed
 		}
 	}
 	variant.setText("currency", currency)
-	variant.setText("availability", normalizeAvailabilitySliceGo(stringOr(offer["availability"], "")))
+	variant.setText("availability", normalizeAvailabilitySlice(stringOr(offer["availability"], "")))
 	return variant
 }
 
@@ -167,7 +167,7 @@ func jsonLDProductURL(v any, finalURL string) string {
 		}
 	}
 	if s, ok := v.(string); ok {
-		return resolveStructuredProductURLSliceGo(s, finalURL)
+		return resolveStructuredProductURLSlice(s, finalURL)
 	}
 	return finalURL
 }
@@ -193,7 +193,7 @@ func jsonLDImages(v any, finalURL string) []string {
 		if obj, ok := item.(map[string]any); ok {
 			item = obj["url"]
 		}
-		if image := normalizePublicProductImageURLSliceGo(stringOr(item, ""), finalURL); image != "" {
+		if image := normalizePublicProductImageURLSlice(stringOr(item, ""), finalURL); image != "" {
 			images = append(images, image)
 		}
 	}
@@ -202,28 +202,28 @@ func jsonLDImages(v any, finalURL string) []string {
 
 // openGraphProduct reads the <meta> tags that shops write for social networks.
 func openGraphProduct(rawBody, finalURL, fallbackTitle, fallbackDescription string) map[string]any {
-	meta := func(names ...string) string { return matchMetaContentSliceGo(rawBody, names) }
+	meta := func(names ...string) string { return matchMetaContentSlice(rawBody, names) }
 	price := meta("product:price:amount", "og:price:amount", "price")
 	brand := SanitizePlainMetadataText(meta("product:brand", "og:brand", "brand"), 240)
-	availability := normalizeAvailabilitySliceGo(meta("product:availability", "og:availability", "availability"))
+	availability := normalizeAvailabilitySlice(meta("product:availability", "og:availability", "availability"))
 	if price == "" && brand == "" && availability == "" {
 		return nil
 	}
 	currency := meta("product:price:currency", "og:price:currency", "priceCurrency")
 	if currency == "" {
-		currency = inferPriceCurrencySliceGo(price)
+		currency = inferPriceCurrencySlice(price)
 	}
 	title := meta("og:title")
 	if title == "" {
 		title = fallbackTitle
 	}
 
-	out := productFields{"url": resolveStructuredProductURLSliceGo(meta("og:url"), finalURL)}
+	out := productFields{"url": resolveStructuredProductURLSlice(meta("og:url"), finalURL)}
 	out.setText("title", SanitizePlainMetadataText(title, 400))
 	out.setText("description", SanitizePlainMetadataText(fallbackDescription, 1200))
 	out.setText("brand", brand)
 	if price != "" {
-		if parsed, ok := parsePriceValueSliceGo(price); ok {
+		if parsed, ok := parsePriceValueSlice(price); ok {
 			out["price"] = parsed
 		}
 	}
@@ -235,20 +235,20 @@ func openGraphProduct(rawBody, finalURL, fallbackTitle, fallbackDescription stri
 
 // openGraphImages returns the og:image of the page, or nil.
 func openGraphImages(rawBody, finalURL string) []string {
-	return appendUniqueImageSliceGo(nil, matchMetaContentSliceGo(rawBody, []string{"og:image"}), finalURL)
+	return appendUniqueImageSlice(nil, matchMetaContentSlice(rawBody, []string{"og:image"}), finalURL)
 }
 
 // barcodePageProduct reads pages about packaged goods, such as Open Food Facts, that state only a title and have the
 // barcode in their address.
 func barcodePageProduct(rawBody, finalURL, fallbackTitle, fallbackDescription string) map[string]any {
-	ogType := asciiLowerSliceGo(matchMetaContentSliceGo(rawBody, []string{"og:type"}))
-	barcodePath := reBarcodeProductPathSliceGo.FindStringSubmatch(finalURL)
+	ogType := asciiLowerSlice(matchMetaContentSlice(rawBody, []string{"og:type"}))
+	barcodePath := reBarcodeProductPathSlice.FindStringSubmatch(finalURL)
 	if ogType != "product" && ogType != "og:product" && !strings.Contains(ogType, "food") && len(barcodePath) < 2 {
 		return nil
 	}
-	title := matchMetaContentSliceGo(rawBody, []string{"og:title", "twitter:title"})
+	title := matchMetaContentSlice(rawBody, []string{"og:title", "twitter:title"})
 	if title == "" {
-		title = extractFirstHeadingTextLinearSliceGo(rawBody, "h1")
+		title = extractFirstHeadingTextLinearSlice(rawBody, "h1")
 	}
 	if title == "" {
 		title = fallbackTitle

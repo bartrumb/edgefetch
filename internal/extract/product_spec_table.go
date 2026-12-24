@@ -9,7 +9,7 @@ func specTableProduct(rawBody, finalURL, fallbackTitle, fallbackDescription stri
 	if !mayHoldSpecs(rawBody) || isOtherKindOfPage(rawBody, jsonLD) {
 		return nil
 	}
-	doc := ParseHTMLDoc(rawBody, maxHTMLScanBytesSliceGo)
+	doc := ParseHTMLDoc(rawBody, maxHTMLScanBytesSlice)
 	if doc == nil || doc.node == nil || doc.budget == nil || hasInfobox(doc) {
 		return nil
 	}
@@ -18,14 +18,14 @@ func specTableProduct(rawBody, finalURL, fallbackTitle, fallbackDescription stri
 		return nil
 	}
 
-	rawPrice := firstNonEmptySliceGo(specs.price, specs.listPrice)
+	rawPrice := firstNonEmptySlice(specs.price, specs.listPrice)
 	if rawPrice == "" {
 		rawPrice = findPriceByClass(doc)
 	}
 	if rawPrice == "" {
 		rawPrice = findPriceInText(doc)
 	}
-	price, hasPrice := parseNumericPriceSpanSliceGo(rawPrice)
+	price, hasPrice := parseNumericPriceSpanSlice(rawPrice)
 	hasPrice = hasPrice && price > 0
 	if specs.availability == "" {
 		specs.availability = findAvailabilityByClass(doc)
@@ -35,14 +35,14 @@ func specTableProduct(rawBody, finalURL, fallbackTitle, fallbackDescription stri
 	if h1 := doc.First("h1"); h1 != nil && !isInsideChromeAncestorsDOM(h1.node) {
 		heading = h1.Text()
 	}
-	ogTitle := matchMetaContentSliceGo(rawBody, []string{"og:title"})
-	title := SanitizePlainMetadataText(firstNonEmptySliceGo(heading, ogTitle, fallbackTitle), 400)
+	ogTitle := matchMetaContentSlice(rawBody, []string{"og:title"})
+	title := SanitizePlainMetadataText(firstNonEmptySlice(heading, ogTitle, fallbackTitle), 400)
 	if title == "" || !specs.describeProduct(hasPrice) {
 		return nil
 	}
 
 	out := productFields{"title": title}
-	out.setText("description", SanitizePlainMetadataText(firstNonEmptySliceGo(findProductDescription(doc), fallbackDescription), 1200))
+	out.setText("description", SanitizePlainMetadataText(firstNonEmptySlice(findProductDescription(doc), fallbackDescription), 1200))
 	images := findProductImages(doc, finalURL)
 	if len(images) == 0 {
 		images = openGraphImages(rawBody, finalURL)
@@ -55,7 +55,7 @@ func specTableProduct(rawBody, finalURL, fallbackTitle, fallbackDescription stri
 	out.setText("gtin", specs.gtin)
 	if hasPrice {
 		out["price"] = price
-		out.setText("currency", inferPriceCurrencySliceGo(rawPrice))
+		out.setText("currency", inferPriceCurrencySlice(rawPrice))
 	}
 	out.setText("availability", specs.availability)
 	if len(specs.other) > 0 {
@@ -69,13 +69,13 @@ func mayHoldSpecs(rawBody string) bool {
 	return indexFoldASCIIExtract(rawBody, "<table") >= 0 ||
 		indexFoldASCIIExtract(rawBody, "<dl") >= 0 ||
 		indexFoldASCIIExtract(rawBody, "price") >= 0 ||
-		reCurrencyPrefixedPriceHintGo.MatchString(rawBody)
+		reCurrencyPrefixedPriceHint.MatchString(rawBody)
 }
 
 // isOtherKindOfPage reports whether the page calls itself an article, a job ad or the like, or is a wiki, a manual or a
 // forum.
 func isOtherKindOfPage(rawBody string, jsonLD []map[string]any) bool {
-	ogType := asciiLowerSliceGo(strings.TrimSpace(matchMetaContentSliceGo(rawBody, []string{"og:type"})))
+	ogType := asciiLowerSlice(strings.TrimSpace(matchMetaContentSlice(rawBody, []string{"og:type"})))
 	switch ogType {
 	case "article", "newsarticle", "blogposting", "profile":
 		return true
@@ -91,7 +91,7 @@ func isOtherKindOfPage(rawBody string, jsonLD []map[string]any) bool {
 			types = []any{obj["@type"]}
 		}
 		for _, t := range types {
-			if reNonProductLdTypeSliceGo.MatchString(strings.TrimSpace(stringOr(t, ""))) {
+			if reNonProductLdTypeSlice.MatchString(strings.TrimSpace(stringOr(t, ""))) {
 				return true
 			}
 		}
@@ -211,7 +211,7 @@ type productSpecs struct {
 func (s *productSpecs) read(pairs []specPair) bool {
 	s.other = make(map[string]string)
 	for _, pair := range pairs {
-		key, baseKey := normalizeSpecKeySliceGo(pair.key)
+		key, baseKey := normalizeSpecKeySlice(pair.key)
 		if key == "" {
 			continue
 		}
@@ -241,20 +241,20 @@ func (s *productSpecs) add(key, baseKey, value string) {
 		"article number", "article no", "article no.", "item number", "item no", "item #", "catalog number":
 		s.setFirst(&s.mpn, code)
 	case "code":
-		if looksLikePartCodeSliceGo(value) {
+		if looksLikePartCodeSlice(value) {
 			s.known++
-			s.sku = firstNonEmptySliceGo(s.sku, code)
-			s.mpn = firstNonEmptySliceGo(s.mpn, code)
+			s.sku = firstNonEmptySlice(s.sku, code)
+			s.mpn = firstNonEmptySlice(s.mpn, code)
 		}
 	case "model", "model number", "model no":
 		s.known++
 		s.hardware++
-		s.model = firstNonEmptySliceGo(s.model, code)
+		s.model = firstNonEmptySlice(s.model, code)
 		s.keep(baseKey, value)
 	case "isbn-10":
 		s.keep(baseKey, value)
 	case "upc", "ean", "ean-13", "ean13", "gtin", "gtin-13", "gtin-12", "gtin-8", "gtin-14", "barcode", "isbn", "isbn-13":
-		if gtin := plausibleGTINGo(value); gtin != "" {
+		if gtin := plausibleGTIN(value); gtin != "" {
 			s.setFirst(&s.gtin, gtin)
 		}
 		s.keep(baseKey, value)
@@ -263,12 +263,12 @@ func (s *productSpecs) add(key, baseKey, value string) {
 	case "list price", "msrp", "rrp", "retail price":
 		s.setFirst(&s.listPrice, value)
 	case "availability", "stock", "stock status", "in stock":
-		s.setFirst(&s.availability, normalizeAvailabilitySliceGo(value))
+		s.setFirst(&s.availability, normalizeAvailabilitySlice(value))
 	case "brand", "manufacturer", "vendor", "make", "publisher":
 		s.setFirst(&s.brand, SanitizePlainMetadataText(value, 240))
 	case "product type":
 		s.known++
-		s.productType = firstNonEmptySliceGo(s.productType, code)
+		s.productType = firstNonEmptySlice(s.productType, code)
 		s.keep(baseKey, value)
 	case "tax", "number of reviews":
 		s.known++
@@ -291,7 +291,7 @@ func (s *productSpecs) setFirst(dst *string, value string) {
 }
 
 func (s *productSpecs) keep(baseKey, value string) {
-	if name := toCamelSpecKeySliceGo(baseKey); name != "" {
+	if name := toCamelSpecKeySlice(baseKey); name != "" {
 		s.other[name] = value
 	}
 }
@@ -336,7 +336,7 @@ func findPriceByClass(doc *HTMLDoc) string {
 }
 
 func isPositivePrice(text string) bool {
-	price, ok := parseNumericPriceSpanSliceGo(text)
+	price, ok := parseNumericPriceSpanSlice(text)
 	return ok && price > 0
 }
 
@@ -358,7 +358,7 @@ func findPriceInText(doc *HTMLDoc) string {
 			}
 		}
 		text := strings.TrimSpace(extractCleanNodeTextDOM(el, doc.budget))
-		if len(text) >= 2 && len(text) <= 32 && reStrictCurrencySpanSliceGo.MatchString(text) && isPositivePrice(text) {
+		if len(text) >= 2 && len(text) <= 32 && reStrictCurrencySpanSlice.MatchString(text) && isPositivePrice(text) {
 			price = text
 			return walkStopDOM
 		}
@@ -374,7 +374,7 @@ func findAvailabilityByClass(doc *HTMLDoc) string {
 			if len(text) > 80 {
 				continue
 			}
-			switch availability := normalizeAvailabilitySliceGo(text); availability {
+			switch availability := normalizeAvailabilitySlice(text); availability {
 			case "InStock", "OutOfStock", "PreOrder", "BackOrder":
 				return availability
 			}
@@ -401,12 +401,12 @@ func findProductImages(doc *HTMLDoc, finalURL string) []string {
 	} {
 		var images []string
 		for _, img := range selectOutsideChrome(doc, selector, 8) {
-			src := firstNonEmptySliceGo(img.AttrOrEmpty("src"), img.AttrOrEmpty("data-src"))
+			src := firstNonEmptySlice(img.AttrOrEmpty("src"), img.AttrOrEmpty("data-src"))
 			isPixel := img.AttrOrEmpty("width") == "1" || img.AttrOrEmpty("height") == "1"
-			if src == "" || isPixel || reSkipProductImageNameSliceGo.MatchString(src) {
+			if src == "" || isPixel || reSkipProductImageNameSlice.MatchString(src) {
 				continue
 			}
-			if images = appendUniqueImageSliceGo(images, src, finalURL); len(images) >= maxImages {
+			if images = appendUniqueImageSlice(images, src, finalURL); len(images) >= maxImages {
 				break
 			}
 		}
@@ -426,8 +426,8 @@ func microdataProductURL(doc *HTMLDoc, finalURL string) string {
 	productURL := finalURL
 	collectScopedMicrodataProps(root, doc.budget, func(prop string, el *domNodeDOM, isScope bool) {
 		if !isScope && prop == "url" && productURL == finalURL {
-			if value := microdataPropValueSliceGo(el, prop, doc.budget); value != "" {
-				productURL = resolveStructuredProductURLSliceGo(value, finalURL)
+			if value := microdataPropValueSlice(el, prop, doc.budget); value != "" {
+				productURL = resolveStructuredProductURLSlice(value, finalURL)
 			}
 		}
 	})

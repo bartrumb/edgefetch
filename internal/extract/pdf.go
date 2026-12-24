@@ -72,7 +72,7 @@ func ReadPDFFile(ctx context.Context, pdfPath string, opts PDFReadOptions) (text
 	if readErr != nil {
 		return "", false, readErr
 	}
-	text, err = extractPDFTextPureGo(ctx, buf, opts)
+	text, err = extractPDFTextPure(ctx, buf, opts)
 	return text, false, err
 }
 
@@ -85,7 +85,7 @@ func ReadPDF(ctx context.Context, pdfBytes []byte, opts PDFReadOptions) (text st
 	if text, ok := runPDFToText(ctx, 25*time.Second, "-", bytes.NewReader(pdfBytes), opts); ok {
 		return text, true, nil
 	}
-	text, err = extractPDFTextPureGo(ctx, pdfBytes, opts)
+	text, err = extractPDFTextPure(ctx, pdfBytes, opts)
 	return text, false, err
 }
 
@@ -163,7 +163,7 @@ func IsPDFBytes(data []byte) bool {
 
 // extractPDFTextPureGo reads the text without pdftotext. A PDF from the web may be made to trouble a reader, so a panic
 // counts as a file without text.
-func extractPDFTextPureGo(ctx context.Context, pdfBytes []byte, opts PDFReadOptions) (text string, err error) {
+func extractPDFTextPure(ctx context.Context, pdfBytes []byte, opts PDFReadOptions) (text string, err error) {
 	defer func() {
 		if r := recover(); r != nil {
 			text, err = "", errors.New("the PDF is damaged")

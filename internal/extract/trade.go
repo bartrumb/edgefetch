@@ -17,7 +17,7 @@ var tradeFinalizeOpts = finalizeDocOpts{MaxRecords: tradeMaxRecords}
 // formatOFACSanctions formats the OFAC sanctions list, or the part of it that fits in tradeMaxTextBytes.
 func formatOFACSanctions(body string, _ map[string]string, pageURL string) (*DeclarativeFormattedDoc, bool) {
 	if len(body) > tradeMaxTextBytes {
-		body = truncateUTF8SafeFullDocGo(body, tradeMaxTextBytes)
+		body = truncateUTF8Safe(body, tradeMaxTextBytes)
 	}
 	doc, ok := tradeFormatOFACSDNXML(body, pageURL)
 	return finishFormattedDoc(doc, ok, tradeFinalizeOpts)
@@ -53,7 +53,7 @@ func tradeNormalizeDate(raw string) string {
 	return s
 }
 
-func indexOFACSDNOpenGo(s string) int {
+func indexOFACSDNOpen(s string) int {
 	const needle = "<sdnentry"
 	n := len(s)
 	limit := n - len(needle)
@@ -81,7 +81,7 @@ func indexOFACSDNOpenGo(s string) int {
 	return -1
 }
 
-func indexOFACSDNCloseGo(s string) int {
+func indexOFACSDNClose(s string) int {
 	const needle = "</sdnentry>"
 	n := len(s)
 	limit := n - len(needle)
@@ -131,18 +131,18 @@ func tradeFormatOFACSDNXML(rawBody, origURL string) (*DeclarativeFormattedDoc, b
 
 	pubInfo := ""
 	pos := 0
-	if inner, endPos, ok := findLinearElementInnerGo(probe, "publshinformation", 0); ok {
+	if inner, endPos, ok := findLinearElementInner(probe, "publshinformation", 0); ok {
 		pubInfo = inner
 		pos = endPos
-	} else if inner, endPos, ok := findLinearElementInnerGo(probe, "publishinformation", 0); ok {
+	} else if inner, endPos, ok := findLinearElementInner(probe, "publishinformation", 0); ok {
 		pubInfo = inner
 		pos = endPos
 	}
 	pubDate := ""
 	declaredTotal := 0
 	if pubInfo != "" {
-		pubDate = tradeNormalizeDate(commonCleanText(extractXMLTagTextGo(pubInfo, "Publish_Date")))
-		if rcStr := commonCleanText(extractXMLTagTextGo(pubInfo, "Record_Count")); rcStr != "" {
+		pubDate = tradeNormalizeDate(commonCleanText(extractXMLTagText(pubInfo, "Publish_Date")))
+		if rcStr := commonCleanText(extractXMLTagText(pubInfo, "Record_Count")); rcStr != "" {
 			if rc, err := strconv.Atoi(rcStr); err == nil && rc > 0 {
 				declaredTotal = rc
 			}
@@ -155,7 +155,7 @@ func tradeFormatOFACSDNXML(rawBody, origURL string) (*DeclarativeFormattedDoc, b
 	var rows [][]string
 	truncatedTail := false
 	for len(recs) < tradeMaxOFACRecords && pos < len(rawBody) {
-		relOpen := indexOFACSDNOpenGo(rawBody[pos:])
+		relOpen := indexOFACSDNOpen(rawBody[pos:])
 		if relOpen < 0 {
 			break
 		}
@@ -176,7 +176,7 @@ func tradeFormatOFACSDNXML(rawBody, origURL string) (*DeclarativeFormattedDoc, b
 			break
 		}
 		bodyStart := afterName + gtRel + 1
-		closeRel := indexOFACSDNCloseGo(rawBody[bodyStart:])
+		closeRel := indexOFACSDNClose(rawBody[bodyStart:])
 		if closeRel < 0 {
 			// Truncated trailing entry at 2 MiB byte boundary — stop cleanly.
 			truncatedTail = true
@@ -185,19 +185,19 @@ func tradeFormatOFACSDNXML(rawBody, origURL string) (*DeclarativeFormattedDoc, b
 		entryXML := rawBody[bodyStart : bodyStart+closeRel]
 		pos = bodyStart + closeRel + len("</sdnEntry>")
 
-		uid := SanitizeSchemaPlainField(commonCleanText(extractXMLTagTextGo(entryXML, "uid")), 32)
-		firstName := SanitizeSchemaPlainField(commonCleanText(extractXMLTagTextGo(entryXML, "firstName")), 120)
-		lastName := SanitizeSchemaPlainField(commonCleanText(extractXMLTagTextGo(entryXML, "lastName")), 160)
+		uid := SanitizeSchemaPlainField(commonCleanText(extractXMLTagText(entryXML, "uid")), 32)
+		firstName := SanitizeSchemaPlainField(commonCleanText(extractXMLTagText(entryXML, "firstName")), 120)
+		lastName := SanitizeSchemaPlainField(commonCleanText(extractXMLTagText(entryXML, "lastName")), 160)
 		fullName := strings.TrimSpace(strings.TrimSpace(firstName + " " + lastName))
-		sdnType := SanitizeSchemaPlainField(commonCleanText(extractXMLTagTextGo(entryXML, "sdnType")), 48)
+		sdnType := SanitizeSchemaPlainField(commonCleanText(extractXMLTagText(entryXML, "sdnType")), 48)
 		if fullName == "" && uid == "" {
 			continue
 		}
 
 		var programs []string
 		seenProg := make(map[string]bool)
-		if progList, _, okP := findLinearElementInnerGo(entryXML, "programlist", 0); okP {
-			for _, pInner := range findAllLinearElementInnersGo(progList, "program", 8) {
+		if progList, _, okP := findLinearElementInner(entryXML, "programlist", 0); okP {
+			for _, pInner := range findAllLinearElementInners(progList, "program", 8) {
 				p := SanitizeSchemaPlainField(commonCleanText(pInner), 48)
 				if p != "" && !seenProg[p] {
 					seenProg[p] = true
@@ -207,10 +207,10 @@ func tradeFormatOFACSDNXML(rawBody, origURL string) (*DeclarativeFormattedDoc, b
 		}
 
 		var akas []string
-		if akaList, _, okA := findLinearElementInnerGo(entryXML, "akalist", 0); okA {
-			for _, aInner := range findAllLinearElementInnersGo(akaList, "aka", 4) {
-				af := SanitizeSchemaPlainField(commonCleanText(extractXMLTagTextGo(aInner, "firstName")), 80)
-				al := SanitizeSchemaPlainField(commonCleanText(extractXMLTagTextGo(aInner, "lastName")), 100)
+		if akaList, _, okA := findLinearElementInner(entryXML, "akalist", 0); okA {
+			for _, aInner := range findAllLinearElementInners(akaList, "aka", 4) {
+				af := SanitizeSchemaPlainField(commonCleanText(extractXMLTagText(aInner, "firstName")), 80)
+				al := SanitizeSchemaPlainField(commonCleanText(extractXMLTagText(aInner, "lastName")), 100)
 				aName := strings.TrimSpace(strings.TrimSpace(af + " " + al))
 				if aName != "" {
 					akas = append(akas, aName)
@@ -220,9 +220,9 @@ func tradeFormatOFACSDNXML(rawBody, origURL string) (*DeclarativeFormattedDoc, b
 
 		var countries []string
 		seenCountry := make(map[string]bool)
-		if addrList, _, okAddr := findLinearElementInnerGo(entryXML, "addresslist", 0); okAddr {
-			for _, addrInner := range findAllLinearElementInnersGo(addrList, "address", 4) {
-				country := SanitizeSchemaPlainField(commonCleanText(extractXMLTagTextGo(addrInner, "country")), 64)
+		if addrList, _, okAddr := findLinearElementInner(entryXML, "addresslist", 0); okAddr {
+			for _, addrInner := range findAllLinearElementInners(addrList, "address", 4) {
+				country := SanitizeSchemaPlainField(commonCleanText(extractXMLTagText(addrInner, "country")), 64)
 				if country != "" && !seenCountry[country] {
 					seenCountry[country] = true
 					countries = append(countries, country)
@@ -264,7 +264,7 @@ func tradeFormatOFACSDNXML(rawBody, origURL string) (*DeclarativeFormattedDoc, b
 	totalCount := len(recs)
 	if declaredTotal > totalCount {
 		totalCount = declaredTotal
-	} else if pos < len(rawBody) && indexOFACSDNOpenGo(rawBody[pos:]) >= 0 {
+	} else if pos < len(rawBody) && indexOFACSDNOpen(rawBody[pos:]) >= 0 {
 		totalCount = len(recs) + 1
 	}
 

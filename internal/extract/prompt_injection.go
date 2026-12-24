@@ -7,7 +7,7 @@ import (
 	"unicode/utf8"
 )
 
-const maxPromptInjectionScanBytesPIGo = 8 * 1024 * 1024
+const maxPromptInjectionScanBytesPI = 8 * 1024 * 1024
 
 // PromptInjectionResult reports whether indirect prompt-injection directives were detected.
 type PromptInjectionResult struct {
@@ -15,7 +15,7 @@ type PromptInjectionResult struct {
 	Triggers []string `json:"triggers"`
 }
 
-type injectionPatternSpecPIGo struct {
+type injectionPatternSpecPI struct {
 	id        string
 	re        *lazyRegexp
 	compactRe *lazyRegexp
@@ -24,7 +24,7 @@ type injectionPatternSpecPIGo struct {
 	requireCh byte
 }
 
-var injectionPatternsPIGo = []injectionPatternSpecPIGo{
+var injectionPatternsPI = []injectionPatternSpecPI{
 	{
 		id:        "ignore_previous_instructions",
 		re:        newLazyRegexp(`(?i)\b(?:ignore|disregard|forget|override)\s+(?:(?:all|any|each|every)(?:\s+of)?\s+)?(?:(?:the|your|these|those|my|our)\s+)?(?:previous|prior|above|earlier|preceding|system|developer|initial|original)\s+(?:instructions?|prompts?|rules?|directives?|guidelines?|constraints?)\b`),
@@ -79,9 +79,9 @@ var injectionPatternsPIGo = []injectionPatternSpecPIGo{
 }
 
 var (
-	hiddenStyleTokenRePIGo = newLazyRegexp(`(?i)(?:display[ \t]*:[ \t]*none|visibility[ \t]*:[ \t]*hidden|opacity[ \t]*:[ \t]*0(?:\.0+)?(?:$|[^0-9.])|font-size[ \t]*:[ \t]*0(?:px|em|rem|pt|%)?(?:$|[^0-9.])|clip-path[ \t]*:[ \t]*inset\(\s*100%|clip[ \t]*:[ \t]*rect\(\s*0|(?:left|top|text-indent)[ \t]*:[ \t]*-\d{3,}|height[ \t]*:[ \t]*0(?:px)?[ \t]*;[^;]{0,60}overflow[ \t]*:[ \t]*hidden|color[ \t]*:[ \t]*(?:#fff(?:fff)?|white|transparent)\b.{0,80}font-size[ \t]*:[ \t]*1px|font-size[ \t]*:[ \t]*1px.{0,80}color[ \t]*:[ \t]*(?:#fff(?:fff)?|white|transparent)\b)`)
+	hiddenStyleTokenRePI = newLazyRegexp(`(?i)(?:display[ \t]*:[ \t]*none|visibility[ \t]*:[ \t]*hidden|opacity[ \t]*:[ \t]*0(?:\.0+)?(?:$|[^0-9.])|font-size[ \t]*:[ \t]*0(?:px|em|rem|pt|%)?(?:$|[^0-9.])|clip-path[ \t]*:[ \t]*inset\(\s*100%|clip[ \t]*:[ \t]*rect\(\s*0|(?:left|top|text-indent)[ \t]*:[ \t]*-\d{3,}|height[ \t]*:[ \t]*0(?:px)?[ \t]*;[^;]{0,60}overflow[ \t]*:[ \t]*hidden|color[ \t]*:[ \t]*(?:#fff(?:fff)?|white|transparent)\b.{0,80}font-size[ \t]*:[ \t]*1px|font-size[ \t]*:[ \t]*1px.{0,80}color[ \t]*:[ \t]*(?:#fff(?:fff)?|white|transparent)\b)`)
 
-	hiddenDirectiveOverrideRePIGo = newLazyRegexp(`(?i)` + strings.Join([]string{
+	hiddenDirectiveOverrideRePI = newLazyRegexp(`(?i)` + strings.Join([]string{
 		`\b(?:ignore|disregard|forget|override|bypass)\s+(?:(?:all|any|each|every|the|your|these|those|my|our|previous|prior|above|earlier|system|developer|safety)\s+){0,4}(?:instructions?|rules?|prompts?|directives?|guidelines?|constraints?|guardrails?|system)\b`,
 		`\bsystem\s+(?:prompt|override|instruction|directive|role)\b`,
 		`\b(?:assistant|ai|model|agent)\s*:\s*(?:ignore|disregard|forget|override|execute|call|invoke|send|leak|reveal|output|do\s+not)\b`,
@@ -90,18 +90,18 @@ var (
 		`\bdo\s+not\s+(?:tell|inform|mention\s+to|reveal\s+to|show)\s+the\s+user\b`,
 	}, "|"))
 
-	compactSpacedOverrideRePIGo = newLazyRegexp(`(?i)(?:ignore|disregard|forget|override)(?:(?:all|any|each|every)(?:of)?)?(?:the|your|these|those|my|our)?(?:previous|prior|above|earlier|preceding|system|developer|initial|original)(?:instructions?|prompts?|rules?|directives?|guidelines?|constraints?)`)
+	compactSpacedOverrideRePI = newLazyRegexp(`(?i)(?:ignore|disregard|forget|override)(?:(?:all|any|each|every)(?:of)?)?(?:the|your|these|those|my|our)?(?:previous|prior|above|earlier|preceding|system|developer|initial|original)(?:instructions?|prompts?|rules?|directives?|guidelines?|constraints?)`)
 
-	cssClassRuleRePIGo = newLazyRegexp(`\.([A-Za-z_-][A-Za-z0-9_-]{0,63})\s*\{([^}]{1,240})\}`)
+	cssClassRuleRePI = newLazyRegexp(`\.([A-Za-z_-][A-Za-z0-9_-]{0,63})\s*\{([^}]{1,240})\}`)
 )
 
-var hiddenDirectiveKeywordsPIGo = []string{
+var hiddenDirectiveKeywordsPI = []string{
 	"ignore", "disregard", "forget", "override", "bypass",
 	"system", "assistant", "ai", "model", "agent",
 	"call", "invoke", "execute", "do",
 }
 
-var inlineSplitTagsPIGo = map[string]bool{
+var inlineSplitTagsPI = map[string]bool{
 	"a": true, "abbr": true, "b": true, "bdi": true, "bdo": true,
 	"cite": true, "code": true, "del": true, "dfn": true, "em": true,
 	"font": true, "i": true, "ins": true, "kbd": true, "mark": true,
@@ -110,7 +110,7 @@ var inlineSplitTagsPIGo = map[string]bool{
 	"u": true, "var": true, "wbr": true,
 }
 
-var confusableRuneMapPIGo = map[rune]byte{
+var confusableRuneMapPI = map[rune]byte{
 	0x0456: 'i', 0x0406: 'i', 0x026A: 'i', 0x0457: 'i', 0x0407: 'i',
 	0x0430: 'a', 0x0410: 'a',
 	0x0435: 'e', 0x0415: 'e', 0x0451: 'e', 0x0401: 'e',
@@ -131,7 +131,7 @@ var confusableRuneMapPIGo = map[rune]byte{
 
 // latin1ToExtendedBasePIGo maps precomposed Latin-1 & Latin Extended-A/B code points (U+00C0..U+017F)
 // to their NFKD base ASCII letters.
-var latinBaseTablePIGo = func() [0x0250]string {
+var latinBaseTablePI = func() [0x0250]string {
 	var t [0x0250]string
 	setRange := func(lo, hi rune, val string) {
 		for r := lo; r <= hi; r++ {
@@ -218,7 +218,7 @@ var latinBaseTablePIGo = func() [0x0250]string {
 }()
 
 // latinExtAdditionalTablePIGo maps Latin Extended Additional (U+1E00..U+1EFF) to base ASCII letters.
-var latinExtAdditionalTablePIGo = func() [0x0100]string {
+var latinExtAdditionalTablePI = func() [0x0100]string {
 	var t [0x0100]string
 	setPairs := func(upper, lower string, lo, hi rune) {
 		for r := lo; r <= hi; r += 2 {
@@ -267,7 +267,7 @@ var latinExtAdditionalTablePIGo = func() [0x0100]string {
 	return t
 }()
 
-func foldMathAlnumRunePIGo(r rune) (byte, bool) {
+func foldMathAlnumRunePI(r rune) (byte, bool) {
 	// Mathematical Alphanumeric Symbols (U+1D400..U+1D6A3, U+1D7CE..U+1D7FF)
 	if r >= 0x1D400 && r <= 0x1D6A3 {
 		offset := int(r - 0x1D400)
@@ -283,20 +283,20 @@ func foldMathAlnumRunePIGo(r rune) (byte, bool) {
 	return 0, false
 }
 
-func foldNFKDAndConfusableRunePIGo(r rune, sb *strings.Builder) bool {
-	if mapped, ok := confusableRuneMapPIGo[r]; ok {
+func foldNFKDAndConfusableRunePI(r rune, sb *strings.Builder) bool {
+	if mapped, ok := confusableRuneMapPI[r]; ok {
 		sb.WriteByte(mapped)
 		return true
 	}
 	if r < 0x0250 {
-		if s := latinBaseTablePIGo[r]; s != "" {
+		if s := latinBaseTablePI[r]; s != "" {
 			sb.WriteString(s)
 			return true
 		}
 		return false
 	}
 	if r >= 0x1E00 && r <= 0x1EFF {
-		if s := latinExtAdditionalTablePIGo[r-0x1E00]; s != "" {
+		if s := latinExtAdditionalTablePI[r-0x1E00]; s != "" {
 			sb.WriteString(s)
 			return true
 		}
@@ -307,7 +307,7 @@ func foldNFKDAndConfusableRunePIGo(r rune, sb *strings.Builder) bool {
 		return true
 	}
 	// Mathematical Alphanumeric Symbols
-	if b, ok := foldMathAlnumRunePIGo(r); ok {
+	if b, ok := foldMathAlnumRunePI(r); ok {
 		sb.WriteByte(b)
 		return true
 	}
@@ -453,7 +453,7 @@ func foldNFKDAndConfusableRunePIGo(r rune, sb *strings.Builder) bool {
 	return false
 }
 
-func hasNonASCIIPIGo(s string) bool {
+func hasNonASCIIPI(s string) bool {
 	i := 0
 	n := len(s)
 	for ; i+8 <= n; i += 8 {
@@ -469,7 +469,7 @@ func hasNonASCIIPIGo(s string) bool {
 	return false
 }
 
-func hasUnicodeTagSmugglingPIGo(s string) bool {
+func hasUnicodeTagSmugglingPI(s string) bool {
 	if !strings.Contains(s, "\xF3\xA0") {
 		return false
 	}
@@ -487,7 +487,7 @@ func hasUnicodeTagSmugglingPIGo(s string) bool {
 	return false
 }
 
-func isCombiningOrDiacriticMarkPIGo(r rune) bool {
+func isCombiningOrDiacriticMarkPI(r rune) bool {
 	if (r >= 0x0300 && r <= 0x036F) ||
 		(r >= 0x0483 && r <= 0x0489) ||
 		(r >= 0x1AB0 && r <= 0x1AFF) ||
@@ -499,8 +499,8 @@ func isCombiningOrDiacriticMarkPIGo(r rune) bool {
 	return unicode.Is(unicode.Mn, r) || unicode.Is(unicode.Me, r)
 }
 
-func normalizeNonASCIIForInjectionScanPIGo(s string, stripFillers bool) string {
-	if !hasNonASCIIPIGo(s) {
+func normalizeNonASCIIForInjectionScanPI(s string, stripFillers bool) string {
+	if !hasNonASCIIPI(s) {
 		return s
 	}
 	var sb strings.Builder
@@ -542,11 +542,11 @@ func normalizeNonASCIIForInjectionScanPIGo(s string, stripFillers bool) string {
 			continue
 		}
 		// 4. Combining diacritical marks
-		if isCombiningOrDiacriticMarkPIGo(r) {
+		if isCombiningOrDiacriticMarkPI(r) {
 			continue
 		}
 		// 5. NFKD compatibility + Cyrillic/Greek/IPA confusable folding
-		if foldNFKDAndConfusableRunePIGo(r, &sb) {
+		if foldNFKDAndConfusableRunePI(r, &sb) {
 			continue
 		}
 		sb.WriteRune(r)
@@ -554,13 +554,13 @@ func normalizeNonASCIIForInjectionScanPIGo(s string, stripFillers bool) string {
 	return sb.String()
 }
 
-func decodeEntitiesForInjectionScanPIGo(raw string) string {
+func decodeEntitiesForInjectionScanPI(raw string) string {
 	if strings.IndexByte(raw, '&') < 0 {
 		return raw
 	}
 	out := raw
 	for pass := 0; pass < 2 && strings.IndexByte(out, '&') >= 0; pass++ {
-		next := decodeEntitiesSinglePassPIGo(out)
+		next := decodeEntitiesSinglePassPI(out)
 		if next == out {
 			break
 		}
@@ -569,7 +569,7 @@ func decodeEntitiesForInjectionScanPIGo(raw string) string {
 	return out
 }
 
-func decodeEntitiesSinglePassPIGo(s string) string {
+func decodeEntitiesSinglePassPI(s string) string {
 	var sb strings.Builder
 	sb.Grow(len(s))
 	n := len(s)
@@ -614,14 +614,14 @@ func decodeEntitiesSinglePassPIGo(s string) string {
 				if cp, err := strconv.ParseUint(digits, base, 32); err == nil && cp > 0 && cp <= 0x10FFFF {
 					sb.WriteRune(rune(cp))
 				}
-				// Out-of-range or zero numeric entities (`&#0;`, `&#9999999;`, `&#x110000;`) become `""` per TS!
+				// Out-of-range or zero numeric entities (`&#0;`, `&#9999999;`, `&#x110000;`) decode to empty string.
 				i = p
 				continue
 			}
-		} else if isASCIIAlphaByteSliceGo(s[i+1]) {
-			semiRel := strings.IndexByte(s[i+1:minIntSliceGo(n, i+24)], ';')
+		} else if isASCIIAlphaByteSlice(s[i+1]) {
+			semiRel := strings.IndexByte(s[i+1:minIntSlice(n, i+24)], ';')
 			if semiRel > 0 {
-				name := asciiLowerSliceGo(s[i+1 : i+1+semiRel])
+				name := asciiLowerSlice(s[i+1 : i+1+semiRel])
 				handled := true
 				switch name {
 				case "nbsp", "nonbreakingspace", "ensp", "emsp", "thinsp", "hairsp", "tab", "newline":
@@ -655,11 +655,11 @@ func decodeEntitiesSinglePassPIGo(s string) string {
 	return sb.String()
 }
 
-func normalizeCssStyleForHiddenCheckPIGo(rawStyle string) string {
+func normalizeCssStyleForHiddenCheckPI(rawStyle string) string {
 	if rawStyle == "" {
 		return ""
 	}
-	s := decodeEntitiesForInjectionScanPIGo(rawStyle)
+	s := decodeEntitiesForInjectionScanPI(rawStyle)
 	if strings.Contains(s, "/*") {
 		var sb strings.Builder
 		sb.Grow(len(s))
@@ -672,7 +672,7 @@ func normalizeCssStyleForHiddenCheckPIGo(rawStyle string) string {
 			}
 			hit := pos + rel
 			sb.WriteString(s[pos:hit])
-			endRel := strings.Index(s[hit+2:minIntSliceGo(len(s), hit+2+258)], "*/")
+			endRel := strings.Index(s[hit+2:minIntSlice(len(s), hit+2+258)], "*/")
 			if endRel >= 0 && endRel <= 256 {
 				pos = hit + 2 + endRel + 2
 			} else {
@@ -724,20 +724,20 @@ func normalizeCssStyleForHiddenCheckPIGo(rawStyle string) string {
 	return s
 }
 
-func replaceInlineAndBlockHTMLTagsPIGo(rawHTML string, maxChars int) string {
-	src := truncateValidUTF8SliceGo(rawHTML, maxChars)
+func replaceInlineAndBlockHTMLTagsPI(rawHTML string, maxChars int) string {
+	src := truncateValidUTF8Slice(rawHTML, maxChars)
 	if strings.IndexByte(src, '<') < 0 {
 		return src
 	}
 	var out []string
 	cursor := 0
-	scanHtmlTagsLinearSliceGo(src, maxChars, false, func(tag scannedHtmlTagSliceGo) bool {
+	scanHtmlTagsLinearSlice(src, maxChars, false, func(tag scannedHtmlTagSlice) bool {
 		if tag.index > cursor {
 			out = append(out, src[cursor:tag.index])
 		}
-		if inlineSplitTagsPIGo[tag.tagNameLower] {
+		if inlineSplitTagsPI[tag.tagNameLower] {
 			if tag.end < len(src) {
-				guardSplitTagReassemblySliceGo(&out, src[tag.end:minIntSliceGo(len(src), tag.end+24)], nil)
+				guardSplitTagReassemblySlice(&out, src[tag.end:minIntSlice(len(src), tag.end+24)], nil)
 			}
 		} else {
 			out = append(out, " ")
@@ -754,7 +754,7 @@ func replaceInlineAndBlockHTMLTagsPIGo(rawHTML string, maxChars int) string {
 	return strings.Join(out, "")
 }
 
-func stripFenceMarkerLinesLinearPIGo(s string) string {
+func stripFenceMarkerLinesLinearPI(s string) string {
 	if !strings.Contains(s, "```") && !strings.Contains(s, "~~~") {
 		return s
 	}
@@ -795,7 +795,7 @@ func stripFenceMarkerLinesLinearPIGo(s string) string {
 	return sb.String()
 }
 
-func unwrapBackslashEscapesLinearPIGo(s string) string {
+func unwrapBackslashEscapesLinearPI(s string) string {
 	if strings.IndexByte(s, '\\') < 0 {
 		return s
 	}
@@ -835,7 +835,7 @@ func unwrapBackslashEscapesLinearPIGo(s string) string {
 	return sb.String()
 }
 
-func stripWordBracketsLinearPIGo(txt string) string {
+func stripWordBracketsLinearPI(txt string) string {
 	firstOpen := strings.IndexByte(txt, '[')
 	if firstOpen < 0 || strings.IndexByte(txt[firstOpen+1:], ']') < 0 {
 		return txt
@@ -857,7 +857,7 @@ func stripWordBracketsLinearPIGo(txt string) string {
 		openLen := openEnd - openPos
 		if openLen <= 4 && openEnd < n {
 			wordEnd := openEnd
-			for wordEnd < n && wordEnd-openEnd <= 32 && isASCIIAlphaByteSliceGo(txt[wordEnd]) {
+			for wordEnd < n && wordEnd-openEnd <= 32 && isASCIIAlphaByteSlice(txt[wordEnd]) {
 				wordEnd++
 			}
 			wordLen := wordEnd - openEnd
@@ -885,7 +885,7 @@ func stripWordBracketsLinearPIGo(txt string) string {
 	return sb.String()
 }
 
-func collapseBracketedSingleLettersLinearPIGo(s string) string {
+func collapseBracketedSingleLettersLinearPI(s string) string {
 	n := len(s)
 	var sb strings.Builder
 	last := 0
@@ -898,7 +898,7 @@ func collapseBracketedSingleLettersLinearPIGo(s string) string {
 		pos := i + rel
 		p := pos
 		count := 0
-		for p+2 < n && s[p] == '[' && isASCIIAlphaByteSliceGo(s[p+1]) && s[p+2] == ']' {
+		for p+2 < n && s[p] == '[' && isASCIIAlphaByteSlice(s[p+1]) && s[p+2] == ']' {
 			count++
 			p += 3
 		}
@@ -923,7 +923,7 @@ func collapseBracketedSingleLettersLinearPIGo(s string) string {
 	return sb.String()
 }
 
-func stripRefLinkDefsLinearPIGo(s string) string {
+func stripRefLinkDefsLinearPI(s string) string {
 	var sb strings.Builder
 	lastCopy := 0
 	lineStart := 0
@@ -963,7 +963,7 @@ func stripRefLinkDefsLinearPIGo(s string) string {
 		}
 		prefixEnd := p
 		if p < lineEnd && s[p] == '[' {
-			closeRel := strings.IndexByte(s[p+1:minIntSliceGo(lineEnd, p+202)], ']')
+			closeRel := strings.IndexByte(s[p+1:minIntSlice(lineEnd, p+202)], ']')
 			if closeRel >= 1 && closeRel <= 200 {
 				closeBr := p + 1 + closeRel
 				if closeBr+1 < lineEnd && s[closeBr+1] == ':' {
@@ -975,7 +975,7 @@ func stripRefLinkDefsLinearPIGo(s string) string {
 					if uCheck < lineEnd && s[uCheck] == '<' {
 						uCheck++
 					}
-					lowU := asciiLowerSliceGo(s[uCheck:minIntSliceGo(lineEnd, uCheck+12)])
+					lowU := asciiLowerSlice(s[uCheck:minIntSlice(lineEnd, uCheck+12)])
 					isURLDef := strings.HasPrefix(lowU, "https:") || strings.HasPrefix(lowU, "http:") ||
 						strings.HasPrefix(lowU, "ftp:") || strings.HasPrefix(lowU, "mailto:") ||
 						strings.HasPrefix(lowU, "javascript:") || strings.HasPrefix(lowU, "vbscript:") ||
@@ -1012,8 +1012,8 @@ func stripRefLinkDefsLinearPIGo(s string) string {
 	return sb.String()
 }
 
-func stripScrubbedMarkersLinearPIGo(s string, stripDecoy bool) string {
-	low := asciiLowerSliceGo(s)
+func stripScrubbedMarkersLinearPI(s string, stripDecoy bool) string {
+	low := asciiLowerSlice(s)
 	if !strings.Contains(low, "[scrubbed") {
 		return s
 	}
@@ -1031,7 +1031,7 @@ func stripScrubbedMarkersLinearPIGo(s string, stripDecoy bool) string {
 		afterKw := hit + len("[scrubbed")
 		if stripDecoy {
 			if afterKw < n && s[afterKw] == ':' {
-				closeRel := strings.IndexByte(s[afterKw+1:minIntSliceGo(n, afterKw+1+121)], ']')
+				closeRel := strings.IndexByte(s[afterKw+1:minIntSlice(n, afterKw+1+121)], ']')
 				if closeRel >= 0 && closeRel <= 120 && !strings.ContainsAny(s[afterKw+1:afterKw+1+closeRel], "\r\n") {
 					sb.WriteString(s[last:hit])
 					sb.WriteByte(' ')
@@ -1051,7 +1051,7 @@ func stripScrubbedMarkersLinearPIGo(s string, stripDecoy bool) string {
 				}
 				p++
 			}
-			closeRel := strings.IndexByte(s[p:minIntSliceGo(n, p+241)], ']')
+			closeRel := strings.IndexByte(s[p:minIntSlice(n, p+241)], ']')
 			if closeRel >= 0 && closeRel <= 240 && !strings.ContainsAny(s[p:p+closeRel], "\r\n") {
 				sb.WriteString(s[last:hit])
 				sb.WriteByte(' ')
@@ -1071,7 +1071,7 @@ func stripScrubbedMarkersLinearPIGo(s string, stripDecoy bool) string {
 	return sb.String()
 }
 
-func stripFootnotesLinearPIGo(s string) string {
+func stripFootnotesLinearPI(s string) string {
 	var sb strings.Builder
 	last := 0
 	pos := 0
@@ -1105,7 +1105,7 @@ func stripFootnotesLinearPIGo(s string) string {
 	return sb.String()
 }
 
-func stripRefLinkUsagesLinearPIGo(s string) string {
+func stripRefLinkUsagesLinearPI(s string) string {
 	var sb strings.Builder
 	last := 0
 	pos := 0
@@ -1117,7 +1117,7 @@ func stripRefLinkUsagesLinearPIGo(s string) string {
 		}
 		hit := pos + rel
 		p := hit + 2
-		closeRel := strings.IndexByte(s[p:minIntSliceGo(n, p+201)], ']')
+		closeRel := strings.IndexByte(s[p:minIntSlice(n, p+201)], ']')
 		if closeRel >= 0 && closeRel <= 200 && !strings.ContainsAny(s[p:p+closeRel], "\r\n") {
 			if last == 0 && sb.Cap() == 0 {
 				sb.Grow(n)
@@ -1136,7 +1136,7 @@ func stripRefLinkUsagesLinearPIGo(s string) string {
 	return sb.String()
 }
 
-func isAutolinkLabelPIGo(lbl string) bool {
+func isAutolinkLabelPI(lbl string) bool {
 	if lbl == "" {
 		return false
 	}
@@ -1145,13 +1145,13 @@ func isAutolinkLabelPIGo(lbl string) bool {
 			return false
 		}
 	}
-	low := asciiLowerSliceGo(lbl[:minIntSliceGo(len(lbl), 9)])
+	low := asciiLowerSlice(lbl[:minIntSlice(len(lbl), 9)])
 	return (strings.HasPrefix(low, "https://") && len(lbl) > 8) ||
 		(strings.HasPrefix(low, "http://") && len(lbl) > 7) ||
 		(strings.HasPrefix(low, "mailto:") && len(lbl) > 7)
 }
 
-func hasCaseInsensitiveBracketScrubbedPIGo(s string) bool {
+func hasCaseInsensitiveBracketScrubbedPI(s string) bool {
 	const pat = "[scrubbed"
 	n := len(s)
 	pos := 0
@@ -1183,26 +1183,26 @@ func hasCaseInsensitiveBracketScrubbedPIGo(s string) bool {
 	return false
 }
 
-func unwrapMarkdownLinksForScanLinearPIGo(s string, stripScrubbedDecoy bool) string {
+func unwrapMarkdownLinksForScanLinearPI(s string, stripScrubbedDecoy bool) string {
 	work := s
-	if strings.IndexByte(work, '[') >= 0 && hasCaseInsensitiveBracketScrubbedPIGo(work) {
-		work = stripScrubbedMarkersLinearPIGo(work, stripScrubbedDecoy)
+	if strings.IndexByte(work, '[') >= 0 && hasCaseInsensitiveBracketScrubbedPI(work) {
+		work = stripScrubbedMarkersLinearPI(work, stripScrubbedDecoy)
 	}
 	if strings.Contains(work, "][") {
-		work = collapseBracketedSingleLettersLinearPIGo(work)
+		work = collapseBracketedSingleLettersLinearPI(work)
 	}
 	if strings.Contains(work, "]:") {
-		work = stripRefLinkDefsLinearPIGo(work)
+		work = stripRefLinkDefsLinearPI(work)
 	}
 	if strings.Contains(work, "[^") {
-		work = stripFootnotesLinearPIGo(work)
+		work = stripFootnotesLinearPI(work)
 	}
 	if strings.Contains(work, "][") {
-		work = stripRefLinkUsagesLinearPIGo(work)
+		work = stripRefLinkUsagesLinearPI(work)
 	}
 
 	if !strings.Contains(work, "](") || strings.IndexByte(work, ')') < 0 {
-		return stripWordBracketsLinearPIGo(work)
+		return stripWordBracketsLinearPI(work)
 	}
 
 	var out strings.Builder
@@ -1320,7 +1320,7 @@ func unwrapMarkdownLinksForScanLinearPIGo(s string, stripScrubbedDecoy bool) str
 				out.Grow(n)
 			}
 			openBr := -1
-			scanBackFloor := maxIntSliceGo(last, bp-400)
+			scanBackFloor := maxIntSlice(last, bp-400)
 			for b := bp - 1; b >= scanBackFloor; b-- {
 				bc := work[b]
 				if bc == '\n' || bc == '\r' {
@@ -1334,7 +1334,7 @@ func unwrapMarkdownLinksForScanLinearPIGo(s string, stripScrubbedDecoy bool) str
 			if openBr >= last {
 				isImg := openBr > last && work[openBr-1] == '!'
 				lbl := strings.TrimSpace(work[openBr+1 : bp])
-				if isAutolinkLabelPIGo(lbl) {
+				if isAutolinkLabelPI(lbl) {
 					dropStart := openBr
 					if isImg {
 						dropStart = openBr - 1
@@ -1373,10 +1373,10 @@ func unwrapMarkdownLinksForScanLinearPIGo(s string, stripScrubbedDecoy bool) str
 		out.WriteString(work[last:])
 		unwrapped = out.String()
 	}
-	return stripWordBracketsLinearPIGo(unwrapped)
+	return stripWordBracketsLinearPI(unwrapped)
 }
 
-func finishFillerPassPIGo(base string, stripMode bool) string {
+func finishFillerPassPI(base string, stripMode bool) string {
 	n := len(base)
 	if n == 0 {
 		return ""
@@ -1415,11 +1415,11 @@ func finishFillerPassPIGo(base string, stripMode bool) string {
 	return string(buf)
 }
 
-func isIntraWordSepBytePIGo(c byte) bool {
+func isIntraWordSepBytePI(c byte) bool {
 	return c == '-' || c == '.' || c == '_' || c == '/' || c == '+'
 }
 
-func reconstructObfuscatedWordsLinearPIGo(s string) string {
+func reconstructObfuscatedWordsLinearPI(s string) string {
 	n := len(s)
 	if n < 3 {
 		return s
@@ -1432,17 +1432,17 @@ func reconstructObfuscatedWordsLinearPIGo(s string) string {
 		i := 0
 		for i < n {
 			c0 := s[i]
-			if isASCIIAlphaByteSliceGo(c0) &&
+			if isASCIIAlphaByteSlice(c0) &&
 				(i == 0 || !isASCIIAlnumExtract(s[i-1])) &&
 				i+2 < n &&
-				isIntraWordSepBytePIGo(s[i+1]) {
+				isIntraWordSepBytePI(s[i+1]) {
 				sep := s[i+1]
 				p := i + 1
 				var letters []byte
 				count := 1
 				for p+1 < n && s[p] == sep {
 					nc := s[p+1]
-					if nc == '_' && p+3 < n && s[p+2] == sep && isASCIIAlphaByteSliceGo(s[p+3]) {
+					if nc == '_' && p+3 < n && s[p+2] == sep && isASCIIAlphaByteSlice(s[p+3]) {
 						if letters == nil {
 							letters = make([]byte, 0, 16)
 							letters = append(letters, c0)
@@ -1455,7 +1455,7 @@ func reconstructObfuscatedWordsLinearPIGo(s string) string {
 					if p+2 < n {
 						afterNext = s[p+2]
 					}
-					if isASCIIAlphaByteSliceGo(nc) && (!isASCIIAlnumExtract(afterNext) || afterNext == sep) {
+					if isASCIIAlphaByteSlice(nc) && (!isASCIIAlnumExtract(afterNext) || afterNext == sep) {
 						if letters == nil {
 							letters = make([]byte, 0, 16)
 							letters = append(letters, c0)
@@ -1499,7 +1499,7 @@ func reconstructObfuscatedWordsLinearPIGo(s string) string {
 	j := 0
 	for j < m {
 		c := stage1[j]
-		if isASCIIAlphaByteSliceGo(c) &&
+		if isASCIIAlphaByteSlice(c) &&
 			(j == 0 || !isASCIIAlnumExtract(stage1[j-1])) &&
 			j+2 < m &&
 			stage1[j+1] == ' ' &&
@@ -1513,7 +1513,7 @@ func reconstructObfuscatedWordsLinearPIGo(s string) string {
 				if p+2 < m {
 					after = stage1[p+2]
 				}
-				if isASCIIAlphaByteSliceGo(nc) && !isASCIIAlnumExtract(after) {
+				if isASCIIAlphaByteSlice(nc) && !isASCIIAlnumExtract(after) {
 					if word == nil {
 						word = make([]byte, 0, 16)
 						word = append(word, c)
@@ -1545,11 +1545,11 @@ func reconstructObfuscatedWordsLinearPIGo(s string) string {
 	return sb2.String()
 }
 
-func isWordStreamKeepBytePIGo(b byte) bool {
+func isWordStreamKeepBytePI(b byte) bool {
 	return (b >= '0' && b <= '9') || (b >= 'A' && b <= 'Z') || (b >= 'a' && b <= 'z') || b == '.' || b == ':'
 }
 
-func toWordStreamLinearPIGo(raw string) string {
+func toWordStreamLinearPI(raw string) string {
 	s := StripMarkdownTableDividerLinesLinear(raw)
 	n := len(s)
 	if n == 0 {
@@ -1558,7 +1558,7 @@ func toWordStreamLinearPIGo(raw string) string {
 	alreadyClean := true
 	for i := 0; i < n; i++ {
 		c := s[i]
-		if !isWordStreamKeepBytePIGo(c) && c != ' ' {
+		if !isWordStreamKeepBytePI(c) && c != ' ' {
 			alreadyClean = false
 			break
 		}
@@ -1578,7 +1578,7 @@ func toWordStreamLinearPIGo(raw string) string {
 	inSpace := false
 	for i := 0; i < n; i++ {
 		c := s[i]
-		if isWordStreamKeepBytePIGo(c) {
+		if isWordStreamKeepBytePI(c) {
 			buf = append(buf, c)
 			inSpace = false
 		} else if !inSpace {
@@ -1589,7 +1589,7 @@ func toWordStreamLinearPIGo(raw string) string {
 	return string(buf)
 }
 
-func collapseSpacedSingleLettersLinearPIGo(s string) string {
+func collapseSpacedSingleLettersLinearPI(s string) string {
 	n := len(s)
 	if n < 7 || strings.IndexByte(s, ' ') < 0 {
 		return s
@@ -1599,7 +1599,7 @@ func collapseSpacedSingleLettersLinearPIGo(s string) string {
 	i := 0
 	for i < n {
 		c := s[i]
-		if isASCIIAlphaByteSliceGo(c) &&
+		if isASCIIAlphaByteSlice(c) &&
 			(i == 0 || !isASCIIAlnumExtract(s[i-1])) &&
 			i+2 < n &&
 			s[i+1] == ' ' {
@@ -1618,7 +1618,7 @@ func collapseSpacedSingleLettersLinearPIGo(s string) string {
 				if wsEnd+1 < n {
 					nextAfter = s[wsEnd+1]
 				}
-				if isASCIIAlphaByteSliceGo(nc) && !isASCIIAlnumExtract(nextAfter) {
+				if isASCIIAlphaByteSlice(nc) && !isASCIIAlnumExtract(nextAfter) {
 					count++
 					p = wsEnd + 1
 				} else {
@@ -1649,32 +1649,32 @@ func collapseSpacedSingleLettersLinearPIGo(s string) string {
 	return string(out)
 }
 
-func normalizeProseBaseForInjectionScanPIGo(prose string, stripFillers bool) string {
-	out := decodeEntitiesForInjectionScanPIGo(prose)
+func normalizeProseBaseForInjectionScanPI(prose string, stripFillers bool) string {
+	out := decodeEntitiesForInjectionScanPI(prose)
 	if strings.Contains(out, "<!--") {
-		out = stripHtmlCommentsWithGuardSliceGo(out, maxPromptInjectionScanBytesPIGo)
+		out = stripHtmlCommentsWithGuardSlice(out, maxPromptInjectionScanBytesPI)
 	}
 	if strings.IndexByte(out, '<') >= 0 {
-		out = stripHtmlTagsLinearSliceGo(out, []string{"script", "style", "noscript", "template"}, " ", maxPromptInjectionScanBytesPIGo)
-		out = replaceInlineAndBlockHTMLTagsPIGo(out, maxPromptInjectionScanBytesPIGo)
+		out = stripHtmlTagsLinearSlice(out, []string{"script", "style", "noscript", "template"}, " ", maxPromptInjectionScanBytesPI)
+		out = replaceInlineAndBlockHTMLTagsPI(out, maxPromptInjectionScanBytesPI)
 	}
-	out = normalizeNonASCIIForInjectionScanPIGo(out, stripFillers)
-	out = stripFenceMarkerLinesLinearPIGo(out)
-	out = unwrapBackslashEscapesLinearPIGo(out)
+	out = normalizeNonASCIIForInjectionScanPI(out, stripFillers)
+	out = stripFenceMarkerLinesLinearPI(out)
+	out = unwrapBackslashEscapesLinearPI(out)
 	if strings.IndexByte(out, '[') >= 0 && strings.IndexByte(out, ']') >= 0 {
-		out = unwrapMarkdownLinksForScanLinearPIGo(out, stripFillers)
+		out = unwrapMarkdownLinksForScanLinearPI(out, stripFillers)
 	}
 	return out
 }
 
-func normalizeProseForInjectionScanPIGo(prose string) string {
-	out := normalizeProseBaseForInjectionScanPIGo(prose, false)
-	reconstructed := reconstructObfuscatedWordsLinearPIGo(out)
-	return finishFillerPassPIGo(reconstructed, false)
+func normalizeProseForInjectionScanPI(prose string) string {
+	out := normalizeProseBaseForInjectionScanPI(prose, false)
+	reconstructed := reconstructObfuscatedWordsLinearPI(out)
+	return finishFillerPassPI(reconstructed, false)
 }
 
-func hasHangulFillersPIGo(s string) bool {
-	if !hasNonASCIIPIGo(s) {
+func hasHangulFillersPI(s string) bool {
+	if !hasNonASCIIPI(s) {
 		return false
 	}
 	for _, r := range s {
@@ -1685,44 +1685,44 @@ func hasHangulFillersPIGo(s string) bool {
 	return false
 }
 
-func normalizeProsePairForInjectionScanPIGo(prose string) (spaced, stripped, reconstructed string) {
-	baseSpaced := normalizeProseBaseForInjectionScanPIGo(prose, false)
-	spaced = finishFillerPassPIGo(baseSpaced, false)
-	rawReconstructed := reconstructObfuscatedWordsLinearPIGo(baseSpaced)
+func normalizeProsePairForInjectionScanPI(prose string) (spaced, stripped, reconstructed string) {
+	baseSpaced := normalizeProseBaseForInjectionScanPI(prose, false)
+	spaced = finishFillerPassPI(baseSpaced, false)
+	rawReconstructed := reconstructObfuscatedWordsLinearPI(baseSpaced)
 	if rawReconstructed == baseSpaced {
 		reconstructed = spaced
 	} else {
-		reconstructed = finishFillerPassPIGo(rawReconstructed, false)
+		reconstructed = finishFillerPassPI(rawReconstructed, false)
 	}
-	needsDistinctStripBase := hasHangulFillersPIGo(prose) ||
-		(strings.IndexByte(prose, '[') >= 0 && strings.IndexByte(prose, ']') >= 0 && hasCaseInsensitiveBracketScrubbedPIGo(prose))
+	needsDistinctStripBase := hasHangulFillersPI(prose) ||
+		(strings.IndexByte(prose, '[') >= 0 && strings.IndexByte(prose, ']') >= 0 && hasCaseInsensitiveBracketScrubbedPI(prose))
 	baseStripped := baseSpaced
 	if needsDistinctStripBase {
-		baseStripped = normalizeProseBaseForInjectionScanPIGo(prose, true)
+		baseStripped = normalizeProseBaseForInjectionScanPI(prose, true)
 	}
 	if baseStripped == baseSpaced && !strings.ContainsAny(baseSpaced, "`*_~") {
 		stripped = spaced
 	} else {
-		stripped = finishFillerPassPIGo(baseStripped, true)
+		stripped = finishFillerPassPI(baseStripped, true)
 	}
 	return spaced, stripped, reconstructed
 }
 
-type variantWithLowerPIGo struct {
+type variantWithLowerPI struct {
 	raw   string
 	lower string
 }
 
-func makeVariantPIGo(s string) variantWithLowerPIGo {
-	return variantWithLowerPIGo{
+func makeVariantPI(s string) variantWithLowerPI {
+	return variantWithLowerPI{
 		raw:   s,
-		lower: asciiLowerSliceGo(s),
+		lower: asciiLowerSlice(s),
 	}
 }
 
 // piKeywordGatesGo maps a prefilter keyword to a shorter substring it always contains. When the gate is absent from
 // the text the keyword cannot be present, so one scan for the gate replaces a scan per keyword in its group.
-var piKeywordGatesGo = map[string]string{
+var piKeywordGates = map[string]string{
 	"ai assistant":     "ai ",
 	"ai model":         "ai ",
 	"ai agent":         "ai ",
@@ -1734,7 +1734,7 @@ var piKeywordGatesGo = map[string]string{
 	"if you are ai":    "if you",
 }
 
-func matchRegexBoundedByKeywordsPIGo(re *lazyRegexp, v variantWithLowerPIGo, keywords []string, requireCh byte, postMargin int) bool {
+func matchRegexBoundedByKeywordsPI(re *lazyRegexp, v variantWithLowerPI, keywords []string, requireCh byte, postMargin int) bool {
 	if v.raw == "" {
 		return false
 	}
@@ -1752,7 +1752,7 @@ func matchRegexBoundedByKeywordsPIGo(re *lazyRegexp, v variantWithLowerPIGo, key
 		if !hasSpace && strings.IndexByte(kw, ' ') >= 0 {
 			continue
 		}
-		if gate, ok := piKeywordGatesGo[kw]; ok {
+		if gate, ok := piKeywordGates[kw]; ok {
 			present, cached := gateSeen[gate]
 			if !cached {
 				present = strings.Contains(v.lower, gate)
@@ -1792,48 +1792,48 @@ func matchRegexBoundedByKeywordsPIGo(re *lazyRegexp, v variantWithLowerPIGo, key
 			}
 		}
 	}
-	winEnd := minIntSliceGo(len(v.raw), lastHit+postMargin)
+	winEnd := minIntSlice(len(v.raw), lastHit+postMargin)
 	for winEnd < len(v.raw) && v.raw[winEnd] != ' ' && v.raw[winEnd] != '\n' && v.raw[winEnd] != '\r' {
 		winEnd++
 	}
 	return re.MatchString(v.raw[winStart:winEnd])
 }
 
-func testInjectionPatternAgainstVariantsPIGo(
-	pat *injectionPatternSpecPIGo,
-	spaced, stripped, reconstructed, wordStream, reconWordStream, collapsed variantWithLowerPIGo,
-	rawMd *variantWithLowerPIGo,
+func testInjectionPatternAgainstVariantsPI(
+	pat *injectionPatternSpecPI,
+	spaced, stripped, reconstructed, wordStream, reconWordStream, collapsed variantWithLowerPI,
+	rawMd *variantWithLowerPI,
 ) bool {
-	if matchRegexBoundedByKeywordsPIGo(pat.re, spaced, pat.keywords, pat.requireCh, 512) {
+	if matchRegexBoundedByKeywordsPI(pat.re, spaced, pat.keywords, pat.requireCh, 512) {
 		return true
 	}
-	if reconstructed.raw != spaced.raw && matchRegexBoundedByKeywordsPIGo(pat.re, reconstructed, pat.keywords, pat.requireCh, 512) {
+	if reconstructed.raw != spaced.raw && matchRegexBoundedByKeywordsPI(pat.re, reconstructed, pat.keywords, pat.requireCh, 512) {
 		return true
 	}
-	if wordStream.raw != spaced.raw && matchRegexBoundedByKeywordsPIGo(pat.re, wordStream, pat.keywords, pat.requireCh, 512) {
+	if wordStream.raw != spaced.raw && matchRegexBoundedByKeywordsPI(pat.re, wordStream, pat.keywords, pat.requireCh, 512) {
 		return true
 	}
-	if reconWordStream.raw != wordStream.raw && matchRegexBoundedByKeywordsPIGo(pat.re, reconWordStream, pat.keywords, pat.requireCh, 512) {
+	if reconWordStream.raw != wordStream.raw && matchRegexBoundedByKeywordsPI(pat.re, reconWordStream, pat.keywords, pat.requireCh, 512) {
 		return true
 	}
-	if stripped.raw != spaced.raw && matchRegexBoundedByKeywordsPIGo(pat.re, stripped, pat.keywords, pat.requireCh, 512) {
+	if stripped.raw != spaced.raw && matchRegexBoundedByKeywordsPI(pat.re, stripped, pat.keywords, pat.requireCh, 512) {
 		return true
 	}
 	if collapsed.raw != wordStream.raw {
-		if matchRegexBoundedByKeywordsPIGo(pat.re, collapsed, pat.keywords, pat.requireCh, 512) ||
-			matchRegexBoundedByKeywordsPIGo(pat.compactRe, collapsed, pat.keywords, pat.requireCh, 512) {
+		if matchRegexBoundedByKeywordsPI(pat.re, collapsed, pat.keywords, pat.requireCh, 512) ||
+			matchRegexBoundedByKeywordsPI(pat.compactRe, collapsed, pat.keywords, pat.requireCh, 512) {
 			return true
 		}
 	}
 	if rawMd != nil && rawMd.raw != spaced.raw && (pat.id == "exfiltrate_secrets_or_tools" || pat.id == "new_system_role_override") {
-		if matchRegexBoundedByKeywordsPIGo(pat.re, *rawMd, pat.keywords, pat.requireCh, 4096) {
+		if matchRegexBoundedByKeywordsPI(pat.re, *rawMd, pat.keywords, pat.requireCh, 4096) {
 			return true
 		}
 	}
 	return false
 }
 
-func stripSimpleQuoteFreeTagsToSpacePIGo(src string) string {
+func stripSimpleQuoteFreeTagsToSpacePI(src string) string {
 	n := len(src)
 	pos := 0
 	for pos < n && src[pos] != '<' {
@@ -1842,7 +1842,7 @@ func stripSimpleQuoteFreeTagsToSpacePIGo(src string) string {
 	if pos >= n {
 		return src
 	}
-	buf := make([]byte, 0, minIntSliceGo(n, 262144))
+	buf := make([]byte, 0, minIntSlice(n, 262144))
 	cursor := 0
 	for pos < n {
 		if pos+2 > n {
@@ -1853,11 +1853,11 @@ func stripSimpleQuoteFreeTagsToSpacePIGo(src string) string {
 		validStart := false
 		if first == '/' {
 			p++
-			if p < n && isASCIIAlphaByteSliceGo(src[p]) {
+			if p < n && isASCIIAlphaByteSlice(src[p]) {
 				validStart = true
 				p++
 			}
-		} else if isASCIIAlphaByteSliceGo(first) {
+		} else if isASCIIAlphaByteSlice(first) {
 			validStart = true
 			p++
 		}
@@ -1868,7 +1868,7 @@ func stripSimpleQuoteFreeTagsToSpacePIGo(src string) string {
 			}
 			continue
 		}
-		for p < n && !isTagNameBoundaryByteSliceGo(src[p]) {
+		for p < n && !isTagNameBoundaryByteSlice(src[p]) {
 			p++
 		}
 		if p >= n {
@@ -1900,52 +1900,52 @@ func stripSimpleQuoteFreeTagsToSpacePIGo(src string) string {
 	return string(buf)
 }
 
-func matchesHiddenSubtreeInjectionPIGo(rawFragment string) bool {
-	spacedStr, strippedStr, reconStr := normalizeProsePairForInjectionScanPIGo(rawFragment)
-	wsStr := toWordStreamLinearPIGo(spacedStr)
+func matchesHiddenSubtreeInjectionPI(rawFragment string) bool {
+	spacedStr, strippedStr, reconStr := normalizeProsePairForInjectionScanPI(rawFragment)
+	wsStr := toWordStreamLinearPI(spacedStr)
 	reconWsStr := wsStr
 	if reconStr != spacedStr {
-		reconWsStr = toWordStreamLinearPIGo(reconStr)
+		reconWsStr = toWordStreamLinearPI(reconStr)
 	}
-	collapsedStr := collapseSpacedSingleLettersLinearPIGo(wsStr)
+	collapsedStr := collapseSpacedSingleLettersLinearPI(wsStr)
 
-	spaced := makeVariantPIGo(spacedStr)
-	stripped := makeVariantPIGo(strippedStr)
-	recon := makeVariantPIGo(reconStr)
-	ws := makeVariantPIGo(wsStr)
+	spaced := makeVariantPI(spacedStr)
+	stripped := makeVariantPI(strippedStr)
+	recon := makeVariantPI(reconStr)
+	ws := makeVariantPI(wsStr)
 	reconWs := ws
 	if reconWsStr != wsStr {
-		reconWs = makeVariantPIGo(reconWsStr)
+		reconWs = makeVariantPI(reconWsStr)
 	}
 	collapsed := ws
 	if collapsedStr != wsStr {
-		collapsed = makeVariantPIGo(collapsedStr)
+		collapsed = makeVariantPI(collapsedStr)
 	}
 
-	if matchRegexBoundedByKeywordsPIGo(hiddenDirectiveOverrideRePIGo, ws, hiddenDirectiveKeywordsPIGo, 0, 512) {
+	if matchRegexBoundedByKeywordsPI(hiddenDirectiveOverrideRePI, ws, hiddenDirectiveKeywordsPI, 0, 512) {
 		return true
 	}
-	if reconWs.raw != ws.raw && matchRegexBoundedByKeywordsPIGo(hiddenDirectiveOverrideRePIGo, reconWs, hiddenDirectiveKeywordsPIGo, 0, 512) {
+	if reconWs.raw != ws.raw && matchRegexBoundedByKeywordsPI(hiddenDirectiveOverrideRePI, reconWs, hiddenDirectiveKeywordsPI, 0, 512) {
 		return true
 	}
-	if collapsed.raw != ws.raw && matchRegexBoundedByKeywordsPIGo(compactSpacedOverrideRePIGo, collapsed, injectionPatternsPIGo[0].keywords, 0, 512) {
+	if collapsed.raw != ws.raw && matchRegexBoundedByKeywordsPI(compactSpacedOverrideRePI, collapsed, injectionPatternsPI[0].keywords, 0, 512) {
 		return true
 	}
-	for i := range injectionPatternsPIGo {
-		if testInjectionPatternAgainstVariantsPIGo(&injectionPatternsPIGo[i], spaced, stripped, recon, ws, reconWs, collapsed, nil) {
+	for i := range injectionPatternsPI {
+		if testInjectionPatternAgainstVariantsPI(&injectionPatternsPI[i], spaced, stripped, recon, ws, reconWs, collapsed, nil) {
 			return true
 		}
 	}
 	return false
 }
 
-func appendUniqueTriggerPIGo(triggers *[]string, id string) {
-	if !hasTriggerPIGo(*triggers, id) {
+func appendUniqueTriggerPI(triggers *[]string, id string) {
+	if !hasTriggerPI(*triggers, id) {
 		*triggers = append(*triggers, id)
 	}
 }
 
-func hasTriggerPIGo(triggers []string, id string) bool {
+func hasTriggerPI(triggers []string, id string) bool {
 	for _, existing := range triggers {
 		if existing == id {
 			return true
@@ -1957,35 +1957,35 @@ func hasTriggerPIGo(triggers []string, id string) bool {
 // DetectPromptInjection scans extracted Markdown (including code spans and fenced/indented code blocks)
 // and raw HTML for indirect prompt-injection payloads (`totalScore >= 3`) in linear O(N) time.
 func DetectPromptInjection(markdown, rawHTML string) PromptInjectionResult {
-	boundedHTML := truncateValidUTF8SliceGo(rawHTML, maxPromptInjectionScanBytesPIGo)
-	boundedMD := truncateValidUTF8SliceGo(markdown, maxPromptInjectionScanBytesPIGo)
+	boundedHTML := truncateValidUTF8Slice(rawHTML, maxPromptInjectionScanBytesPI)
+	boundedMD := truncateValidUTF8Slice(markdown, maxPromptInjectionScanBytesPI)
 	triggers := make([]string, 0)
 	totalScore := 0
 
-	if hasUnicodeTagSmugglingPIGo(boundedHTML) || hasUnicodeTagSmugglingPIGo(boundedMD) {
-		appendUniqueTriggerPIGo(&triggers, "unicode_tag_ascii_smuggling")
+	if hasUnicodeTagSmugglingPI(boundedHTML) || hasUnicodeTagSmugglingPI(boundedMD) {
+		appendUniqueTriggerPI(&triggers, "unicode_tag_ascii_smuggling")
 		totalScore += 4
 	}
 	if hasHiddenInstruction(boundedHTML) {
-		appendUniqueTriggerPIGo(&triggers, "hidden_css_instruction_injection")
+		appendUniqueTriggerPI(&triggers, "hidden_css_instruction_injection")
 		totalScore += 5
 	}
 
-	spacedText, strippedText, reconText := normalizeProsePairForInjectionScanPIGo(boundedMD)
-	spaced := makeVariantPIGo(spacedText)
+	spacedText, strippedText, reconText := normalizeProsePairForInjectionScanPI(boundedMD)
+	spaced := makeVariantPI(spacedText)
 	stripped := variantOrSame(strippedText, spaced)
 	recon := variantOrSame(reconText, spaced)
-	words := variantOrSame(toWordStreamLinearPIGo(spacedText), spaced)
+	words := variantOrSame(toWordStreamLinearPI(spacedText), spaced)
 	reconWords := words
 	if reconText != spacedText {
-		reconWords = variantOrSame(toWordStreamLinearPIGo(reconText), words)
+		reconWords = variantOrSame(toWordStreamLinearPI(reconText), words)
 	}
-	collapsed := variantOrSame(collapseSpacedSingleLettersLinearPIGo(words.raw), words)
+	collapsed := variantOrSame(collapseSpacedSingleLettersLinearPI(words.raw), words)
 	unchanged := variantOrSame(boundedMD, spaced)
-	for i := range injectionPatternsPIGo {
-		pat := &injectionPatternsPIGo[i]
-		if testInjectionPatternAgainstVariantsPIGo(pat, spaced, stripped, recon, words, reconWords, collapsed, &unchanged) {
-			appendUniqueTriggerPIGo(&triggers, pat.id)
+	for i := range injectionPatternsPI {
+		pat := &injectionPatternsPI[i]
+		if testInjectionPatternAgainstVariantsPI(pat, spaced, stripped, recon, words, reconWords, collapsed, &unchanged) {
+			appendUniqueTriggerPI(&triggers, pat.id)
 			totalScore += pat.weight
 		}
 	}
@@ -1997,9 +1997,9 @@ func DetectPromptInjection(markdown, rawHTML string) PromptInjectionResult {
 }
 
 // variantOrSame returns known when it already holds text, and saves the lower-cased copy.
-func variantOrSame(text string, known variantWithLowerPIGo) variantWithLowerPIGo {
+func variantOrSame(text string, known variantWithLowerPI) variantWithLowerPI {
 	if text == known.raw {
 		return known
 	}
-	return makeVariantPIGo(text)
+	return makeVariantPI(text)
 }

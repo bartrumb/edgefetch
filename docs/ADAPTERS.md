@@ -62,7 +62,7 @@ coding agent write an adapter, give it [ADAPTER-AGENT-PROMPT.md](ADAPTER-AGENT-P
    else. See [Generated files](#generated-files).
 
 Adapter requests and reports of broken adapters are welcome as GitHub issues. Code pull requests need an invitation
-(`.github/VOUCHED.td`) and a sign-off (`git commit -s`); see [CONTRIBUTING.md](../CONTRIBUTING.md).
+(`.github/VOUCHED.td`) and a sign-off (`git commit -s`); see [CONTRIBUTING.md](../.github/CONTRIBUTING.md).
 
 ## What an adapter may do
 

@@ -46,10 +46,10 @@ func TestDSLV2PrimitiveValidationCases(t *testing.T) {
 					var spec dsl.Spec
 					err := json.Unmarshal(tc.Spec, &spec)
 					if err == nil {
-						err = validateDSLV2SpecGo("t", spec, 0)
+						err = validateDSLV2Spec("t", spec, 0)
 					}
 					if err == nil {
-						err = validateDSLV2SpecTemplateLiteralsGo("test-manifest", "t", spec, 0)
+						err = validateDSLV2SpecTemplateLiterals("test-manifest", "t", spec, 0)
 					}
 					if tc.Valid {
 						if err != nil {

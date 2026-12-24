@@ -104,7 +104,7 @@ func AdapterOfHost(host string) string {
 				switch {
 				case strings.EqualFold(domain, host):
 					return a.ID
-				case byPattern == "" && strings.Contains(domain, "*") && matchesHostPatternLinearGo(host, domain):
+				case byPattern == "" && strings.Contains(domain, "*") && matchesHostPatternLinear(host, domain):
 					byPattern = a.ID
 				}
 			}

@@ -29,7 +29,7 @@ type htmlPage struct {
 	// What a reader for one kind of page found; nil or false when the page is another kind.
 	preformatted    bool // the page is one <pre> block, and md already holds its text
 	youTube         *YouTubeWatchMeta
-	substack        *substackPreloadFullDocGo
+	substack        *substackPreload
 	hackerNews      *hackerNewsPage
 	site            *DeclarativePostFetchResult
 	inertiaHydrated bool
@@ -76,10 +76,10 @@ func ExtractHTMLDocumentFull(rawHTML string, opts FullExtractOptions) ExtractedD
 
 func newHTMLPage(rawHTML string, opts FullExtractOptions) *htmlPage {
 	p := &htmlPage{opts: opts, baseURL: strings.TrimSpace(opts.BaseURL), rawHTML: rawHTML}
-	if !opts.IsFragment && isBgpHeNetBaseURLGo(p.baseURL) {
-		p.rawHTML = trimBgpHeNetTruncatedHTMLGo(rawHTML)
+	if !opts.IsFragment && isBgpHeNetBaseURL(p.baseURL) {
+		p.rawHTML = trimBgpHeNetTruncatedHTML(rawHTML)
 	}
-	p.html = dropReservedText(truncateUTF8SafeFullDocGo(p.rawHTML, maxHTMLScanCharsFullDocGo))
+	p.html = dropReservedText(truncateUTF8Safe(p.rawHTML, maxHTMLScanChars))
 	p.hasTags = hasTagBrackets(p.html)
 	return p
 }
@@ -101,7 +101,7 @@ func dropReservedText(s string) string {
 // readPreformattedPage reads a page that is one <pre> block, and returns the HTML to read metadata from: the page
 // without that block, or all of it when the page is of another kind.
 func (p *htmlPage) readPreformattedPage() string {
-	md, before, afterIdx, ok := extractPreOnlyDocumentFastPartsFullDocGo(p.html)
+	md, before, afterIdx, ok := extractPreOnlyDocumentFastParts(p.html)
 	if !ok {
 		return p.html
 	}
@@ -116,7 +116,7 @@ func (p *htmlPage) readPreformattedPage() string {
 // detectKnownPage looks for YouTube, Substack and Hacker News pages and takes their metadata.
 func (p *htmlPage) detectKnownPage() {
 	p.youTube = ExtractYouTubeWatchMetadataFromHTML(p.html, p.baseURL)
-	p.substack = extractSubstackPreloadDataFullDocGo(p.html)
+	p.substack = extractSubstackPreloadData(p.html)
 	if s := p.substack; s != nil {
 		if s.title != "" {
 			p.title = s.title
@@ -147,7 +147,7 @@ func (p *htmlPage) useYouTubePage() {
 		p.title = p.youTube.Title
 	}
 	if p.youTube.Description != "" {
-		p.description = truncateUTF8SafeFullDocGo(p.youTube.Description, 320)
+		p.description = truncateUTF8Safe(p.youTube.Description, 320)
 	}
 	p.md = p.youTube.Markdown
 }
@@ -177,9 +177,9 @@ func mergePageLinks(first, second []string) []string {
 
 // readWholePage reads a page with the most specific reader that knows it, then repairs a result that is too short.
 func (p *htmlPage) readWholePage() {
-	if p.baseURL != "" && reGitHubIssueURLFullDocGo.MatchString(p.baseURL) {
+	if p.baseURL != "" && reGitHubIssueURL.MatchString(p.baseURL) {
 		p.buildGenericBody()
-		p.md = cleanGitHubIssueOrPRMarkdownFullDocGo(p.md)
+		p.md = cleanGitHubIssueOrPRMarkdown(p.md)
 	} else if !p.readWithSiteExtractor() {
 		p.readKnownFormat()
 	}
@@ -197,9 +197,9 @@ func (p *htmlPage) readWithSiteExtractor() bool {
 		return false
 	}
 	adapterHTML := p.html
-	if len(p.rawHTML) > maxHTMLScanCharsFullDocGo {
+	if len(p.rawHTML) > maxHTMLScanChars {
 		// Adapters read embedded state, which a large page may hold after the part that is read as text.
-		adapterHTML = dropReservedText(truncateUTF8SafeFullDocGo(p.rawHTML, HardMaxHTMLDocChars))
+		adapterHTML = dropReservedText(truncateUTF8Safe(p.rawHTML, HardMaxHTMLDocChars))
 	}
 	genericMarkdown := func() string {
 		p.buildGenericBody()
@@ -256,10 +256,10 @@ func (p *htmlPage) collectLinksAndImages(wantLinks, wantImages bool) {
 	seenImages := make(map[string]bool)
 	skipTag := ""
 	skipDepth := 0
-	mask := buildTagFirstByteMaskFullDocGo("aints") // <a>, <img>, and the first letters of the skipped elements
-	scanHTMLTagsFilteredSkippingRawTextFullDocGo(p.html, &mask, func(tag scannedTagFullDocGo) bool {
+	mask := buildTagFirstByteMask("aints") // <a>, <img>, and the first letters of the skipped elements
+	scanHTMLTagsFilteredSkippingRawText(p.html, &mask, func(tag scannedTag) bool {
 		name := tag.tagNameLower
-		opens := !tag.isClosing && !tag.isSelfClosing && !voidHTMLTagsFullDocGo[name]
+		opens := !tag.isClosing && !tag.isSelfClosing && !fullDocVoidHTMLTags[name]
 		if skipDepth > 0 {
 			if name == skipTag {
 				if tag.isClosing {
@@ -290,7 +290,7 @@ func (p *htmlPage) collectLinksAndImages(wantLinks, wantImages bool) {
 			}
 		}
 		return (wantLinks && len(p.links) < maxPageLinks) || (wantImages && len(p.images) < maxPageImages)
-	}, maxHTMLScanCharsFullDocGo, false)
+	}, maxHTMLScanChars, false)
 }
 
 // readKnownFormat reads the page and cleans it up with the rules for RFCs, Stack Exchange, MediaWiki or arXiv when it
@@ -309,35 +309,35 @@ func (p *htmlPage) readKnownFormat() {
 		return
 	}
 
-	if md, ok := extractPreOnlyDocumentFastFullDocGo(p.html); ok {
+	if md, ok := extractPreOnlyDocumentFast(p.html); ok {
 		p.md = md
 	} else {
 		p.buildGenericBody()
 	}
 	switch {
 	case isStackExchangeQuestion(p.html, host, base):
-		if title, md, ok := extractStackExchangeHTMLFullDocGo(p.html, p.baseURL, p.opts.IncludeImages); ok {
+		if title, md, ok := extractStackExchangeHTML(p.html, p.baseURL, p.opts.IncludeImages); ok {
 			p.title = title
 			p.md = md
 			p.extractorID = "stackexchange-qa"
 		}
 	case isRFC:
-		if md, ok := extractIETFRfcFullDocGo(p.html, p.md, p.title); ok {
+		if md, ok := extractIETFRfc(p.html, p.md, p.title); ok {
 			p.md = md
 			p.extractorID = "ietf-rfc"
 		}
 	case isMediaWikiPage(p.html, host):
-		if md := cleanMediaWikiMarkdownFullDocGo(p.md); md != "" {
+		if md := cleanMediaWikiMarkdown(p.md); md != "" {
 			p.md = md
 			p.extractorID = "mediawiki"
 		}
-	case p.baseURL != "" && reArxivAbsURLFullDocGo.MatchString(p.baseURL):
-		p.md = cleanArxivAbstractMarkdownFullDocGo(p.md)
+	case p.baseURL != "" && reArxivAbsURL.MatchString(p.baseURL):
+		p.md = cleanArxivAbstractMarkdown(p.md)
 	}
 }
 
 func (p *htmlPage) readRFC() bool {
-	title, md, links, ok := extractIETFRfcFastFullDocGo(p.html, p.title, p.baseURL)
+	title, md, links, ok := extractIETFRfcFast(p.html, p.title, p.baseURL)
 	if !ok {
 		return false
 	}
@@ -351,7 +351,7 @@ func (p *htmlPage) readRFC() bool {
 }
 
 func isStackExchangeQuestion(html, host string, base *url.URL) bool {
-	if !reStackExHostFullDocGo.MatchString(host) &&
+	if !reStackExHost.MatchString(host) &&
 		!(strings.Contains(html, `id="question"`) && strings.Contains(html, `id="question-header"`)) {
 		return false
 	}
@@ -369,15 +369,15 @@ func isMediaWikiPage(html, host string) bool {
 // rescueFromArticleBody replaces a very short text with the schema.org articleBody when that one is much longer.
 func (p *htmlPage) rescueFromArticleBody() {
 	articleBody := p.schema.articleBody
-	words := countTextWordsUpToFullDocGo(p.md, 30)
-	if words >= 30 || countTextWordsFullDocGo(articleBody) <= max(words*2, 40) {
+	words := countTextWordsUpTo(p.md, 30)
+	if words >= 30 || countTextWords(articleBody) <= max(words*2, 40) {
 		return
 	}
 	var md string
 	if strings.IndexByte(articleBody, '<') >= 0 {
-		md = cleanInlineHTMLMarkdownProseFullDocGo(articleBody)
+		md = cleanInlineHTMLMarkdownProse(articleBody)
 	} else {
-		md = strings.TrimSpace(decodeMarkdownProseEntitiesPreservingLinksAndLtGo(articleBody))
+		md = strings.TrimSpace(decodeMarkdownProseEntitiesPreservingLinksAndLt(articleBody))
 	}
 	if md == "" {
 		return
@@ -390,7 +390,7 @@ func (p *htmlPage) rescueFromArticleBody() {
 
 // rescueFromNoscript replaces a very short text with the <noscript> text when that one is much longer.
 func (p *htmlPage) rescueFromNoscript() {
-	words := countTextWordsUpToFullDocGo(p.md, 25)
+	words := countTextWordsUpTo(p.md, 25)
 	if words >= 25 {
 		return
 	}
@@ -398,7 +398,7 @@ func (p *htmlPage) rescueFromNoscript() {
 		BaseURL:       p.baseURL,
 		IncludeImages: p.opts.IncludeImages,
 	})
-	if countTextWordsFullDocGo(rescued.Markdown) <= max(words*2, 35) {
+	if countTextWords(rescued.Markdown) <= max(words*2, 35) {
 		return
 	}
 	p.md = rescued.Markdown
@@ -414,10 +414,10 @@ func (p *htmlPage) rescueFromInertiaProps() {
 	if !strings.Contains(p.html, `data-page="{&quot;component&quot;`) && !strings.Contains(p.html, `data-page='{"component"`) {
 		return
 	}
-	if countTextWordsUpToFullDocGo(p.md, 50) >= 50 {
+	if countTextWordsUpTo(p.md, 50) >= 50 {
 		return
 	}
-	raw, ok := extractInertiaDataPageBytesGo(p.html)
+	raw, ok := extractInertiaDataPageBytes(p.html)
 	if !ok {
 		return
 	}
@@ -444,7 +444,7 @@ func (p *htmlPage) result() ExtractedDocumentFull {
 	truncated := false
 	var nextOffset *int
 	if p.opts.Offset > 0 || p.opts.MaxChars > 0 {
-		finalMD, totalChars, returnedChars, truncated, nextOffset = sliceMarkdownWithOffsetAndMaxCharsFullDocGo(
+		finalMD, totalChars, returnedChars, truncated, nextOffset = sliceMarkdownWithOffsetAndMaxChars(
 			md, p.opts.Offset, p.opts.MaxChars, p.opts.AllowPdfPageMarkers,
 		)
 	}
@@ -457,7 +457,7 @@ func (p *htmlPage) result() ExtractedDocumentFull {
 		PublishedTime:         p.publishedTime,
 		ModifiedTime:          p.modifiedTime,
 		SiteName:              p.siteName,
-		WordCount:             countTextWordsFullDocGo(finalMD),
+		WordCount:             countTextWords(finalMD),
 		Language:              p.language,
 		Favicon:               p.favicon,
 		OGImage:               p.ogImage,
@@ -523,13 +523,13 @@ func (p *htmlPage) sanitizedText() (md, text string) {
 		case textIsMarkdown:
 			text = p.md
 		default:
-			text = restoreInlineCode(restoreTasksAndCode(cleanPlainHTMLTextFullDocGo(p.body), p.bodyCode), p.bodyCode)
+			text = restoreInlineCode(restoreTasksAndCode(cleanPlainHTMLText(p.body), p.bodyCode), p.bodyCode)
 		}
 	}
 	md = p.md
 	if p.opts.RedactPII {
-		md = redactPIIMarkdownSafeFullDocGo(md)
-		text = redactPIIMarkdownSafeFullDocGo(text)
+		md = redactPIIMarkdownSafe(md)
+		text = redactPIIMarkdownSafe(text)
 	}
 	md = SanitizeMarkdownWithOptions(md, p.baseURL, p.opts.AllowPdfPageMarkers)
 	switch {
@@ -537,9 +537,9 @@ func (p *htmlPage) sanitizedText() (md, text string) {
 	case textIsMarkdown:
 		text = md
 	default:
-		text = stripInvisibleSmugglingCharsGo(text)
-		text = neutralizeAllUnsafeMarkdownLinksLinearGo(text)
-		text = escapeUnsafeTextOpenersGo(text)
+		text = stripInvisibleSmugglingChars(text)
+		text = neutralizeAllUnsafeMarkdownLinksLinear(text)
+		text = escapeUnsafeTextOpeners(text)
 	}
 	return md, text
 }
@@ -547,7 +547,7 @@ func (p *htmlPage) sanitizedText() (md, text string) {
 func (p *htmlPage) sanitizeMetadata() {
 	if p.opts.RedactPII {
 		for _, field := range []*string{&p.title, &p.description, &p.author, &p.siteName} {
-			*field = redactPIIMarkdownSafeFullDocGo(*field)
+			*field = redactPIIMarkdownSafe(*field)
 		}
 	}
 	p.title = SanitizeScrapedMetadataField(p.title, 512)

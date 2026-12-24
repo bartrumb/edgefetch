@@ -135,7 +135,7 @@ func (p *domRoutePage) evalVar(name string, spec DeclarativeHTMLVarSpec) string 
 	case "strip_tags":
 		val = stripTagsInlineLinear(val)
 	case "strip_leading_h1":
-		val = stripLeadingMarkdownH1Go(val)
+		val = stripLeadingMarkdownH1(val)
 	case "free_or_currency":
 		val = p.formatPrice(val, spec.CurrencyVar)
 	}
@@ -468,7 +468,7 @@ func (p *domRoutePage) unreadMarkdown() string {
 	if len(md) <= known+rule.MinExtraChars {
 		return ""
 	}
-	return strings.TrimSpace(stripLeadingMarkdownH1Go(md))
+	return strings.TrimSpace(stripLeadingMarkdownH1(md))
 }
 
 func (p *domRoutePage) links() []string {

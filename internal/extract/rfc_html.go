@@ -7,7 +7,7 @@ import (
 
 // extractXML2RFCMarkdownGo reads an RFC in the HTML that xml2rfc writes, in one pass over its tags. The generic reader
 // would lose the definition lists, the numbering and the section links of these documents.
-func extractXML2RFCMarkdownGo(rawHTML, baseURL, docTitle string) (title, md string, links []string, ok bool) {
+func extractXML2RFCMarkdown(rawHTML, baseURL, docTitle string) (title, md string, links []string, ok bool) {
 	if !hasElementID(rawHTML, "rfcnum") || !hasElementIDPrefix(rawHTML, "section-") {
 		return "", "", nil, false
 	}
@@ -19,7 +19,7 @@ func extractXML2RFCMarkdownGo(rawHTML, baseURL, docTitle string) (title, md stri
 	body, inWrapper := rfcBody(rawHTML)
 	r := &rfcReader{html: body, baseURL: baseURL, inWrapper: inWrapper, seenLinks: make(map[string]bool)}
 	r.out.Grow(len(body) / 2)
-	scanHTMLTagsLinearFullDocGo(body, r.onTag, maxHTMLScanCharsFullDocGo, false)
+	scanHTMLTagsLinear(body, r.onTag, maxHTMLScanChars, false)
 	if r.pos < len(body) && !inWrapper {
 		r.onText(body[r.pos:])
 	}
@@ -27,7 +27,7 @@ func extractXML2RFCMarkdownGo(rawHTML, baseURL, docTitle string) (title, md stri
 	if title == "" {
 		title = joinNonEmpty(" - ", strings.TrimSpace(r.number.String()), strings.TrimSpace(r.title.String()))
 	}
-	md = strings.TrimSpace(collapseExcessBlankLinesGo(r.out.String()))
+	md = strings.TrimSpace(collapseExcessBlankLines(r.out.String()))
 	if len(md) < 80 {
 		return "", "", nil, false
 	}
@@ -60,7 +60,7 @@ func rfcDocumentTitle(html string) string {
 	if end < 0 || end >= 1024 {
 		return ""
 	}
-	return SanitizeScrapedMeta(DecodeHTMLEntities(stripHTMLTagsQuoteAwareLinearFullDocGo(html[:end], " ", 1024)))
+	return SanitizeScrapedMeta(DecodeHTMLEntities(stripHTMLTagsQuoteAwareLinear(html[:end], " ", 1024)))
 }
 
 // rfcBody returns the page from the start of the document on. inWrapper reports that the document is one
@@ -75,7 +75,7 @@ func rfcBody(html string) (body string, inWrapper bool) {
 			start = metadata
 		}
 	}
-	return truncateUTF8SafeFullDocGo(html[max(start, 0):], maxHTMLScanCharsFullDocGo), inWrapper
+	return truncateUTF8Safe(html[max(start, 0):], maxHTMLScanChars), inWrapper
 }
 
 func indexOfEither(s, first, second string) int {
@@ -128,14 +128,14 @@ type rfcList struct {
 }
 
 // onTag returns false at the end of the document.
-func (r *rfcReader) onTag(tag scannedTagFullDocGo) bool {
+func (r *rfcReader) onTag(tag scannedTag) bool {
 	if tag.index > r.pos {
 		r.onText(r.html[r.pos:tag.index])
 	}
 	r.pos = tag.end
 
 	name := tag.tagNameLower
-	opens := !tag.isClosing && !voidHTMLTagsFullDocGo[name] && !tag.isSelfClosing
+	opens := !tag.isClosing && !fullDocVoidHTMLTags[name] && !tag.isSelfClosing
 	if r.inWrapper && name == "div" && !r.inPre {
 		if opens {
 			r.divDepth++
@@ -183,10 +183,10 @@ func isRFCPageChrome(name, attrs string) bool {
 		id, ok := getAttrValueLinearDeclHTML(attrs, "id")
 		return ok && strings.EqualFold(strings.TrimSpace(id), "toc")
 	case "table":
-		return indexFoldASCIIExtract(attrs, "ears") >= 0 && hasClassTokenFullDocGo(attrs, "ears")
+		return indexFoldASCIIExtract(attrs, "ears") >= 0 && hasClassToken(attrs, "ears")
 	case "a":
 		return (indexFoldASCIIExtract(attrs, "pilcrow") >= 0 || indexFoldASCIIExtract(attrs, "toplink") >= 0) &&
-			(hasClassTokenFullDocGo(attrs, "pilcrow") || hasClassTokenFullDocGo(attrs, "toplink"))
+			(hasClassToken(attrs, "pilcrow") || hasClassToken(attrs, "toplink"))
 	}
 	return false
 }
@@ -244,7 +244,7 @@ func (r *rfcReader) onCode(opens, closes bool) {
 		r.inCode = true
 		r.code.Reset()
 	} else if closes && r.inCode {
-		span := formatInlineCodeSpanGo(DecodeHTMLEntities(r.code.String()))
+		span := formatInlineCodeSpan(DecodeHTMLEntities(r.code.String()))
 		r.inCode = false
 		r.code.Reset()
 		if span != "" {
@@ -276,7 +276,7 @@ func (r *rfcReader) resolveLink(attrs string) string {
 	if href == "" || href[0] == '#' {
 		return ""
 	}
-	resolved := resolveHTTPSHrefFullDocGo(href, r.baseURL, true)
+	resolved := resolveHTTPSHref(href, r.baseURL, true)
 	if resolved != "" && len(r.links) < maxPageLinks && !r.seenLinks[resolved] {
 		r.seenLinks[resolved] = true
 		r.links = append(r.links, resolved)
@@ -295,7 +295,7 @@ func (r *rfcReader) closeLink() {
 		dst := r.target()
 		if r.linkURL != "" && r.headingLevel == 0 {
 			dst.WriteByte('[')
-			dst.WriteString(escapeMarkdownLinkLabelGo(text))
+			dst.WriteString(escapeMarkdownLinkLabel(text))
 			dst.WriteString("](")
 			dst.WriteString(r.linkURL)
 			dst.WriteByte(')')
@@ -312,7 +312,7 @@ func (r *rfcReader) onHeading(level int, attrs string, opens, closes bool) {
 		r.headingID = ""
 		r.heading.Reset()
 		if level == 1 && indexFoldASCIIExtract(attrs, "id") >= 0 {
-			r.headingID = strings.TrimSpace(parseTagAttrsFullDocGo(attrs)["id"])
+			r.headingID = strings.TrimSpace(parseTagAttrs(attrs)["id"])
 			switch r.headingID {
 			case "rfcnum":
 				r.number.Reset()
@@ -326,7 +326,7 @@ func (r *rfcReader) onHeading(level int, attrs string, opens, closes bool) {
 		if r.headingID == "rfcnum" || r.headingID == "title" {
 			return
 		}
-		text := cleanHeadingPermalinksFullDocGo(strings.TrimSpace(r.heading.String()))
+		text := cleanHeadingPermalinks(strings.TrimSpace(r.heading.String()))
 		r.heading.Reset()
 		if text != "" {
 			r.breakLine(2)
@@ -538,7 +538,7 @@ func (r *rfcReader) onText(text string) {
 		r.code.WriteString(text)
 	default:
 		if strings.IndexByte(text, '&') >= 0 {
-			text = decodeMarkdownProseEntitiesPreservingLinksAndLtGo(text)
+			text = decodeMarkdownProseEntitiesPreservingLinksAndLt(text)
 		}
 		r.writeProse(r.target(), text)
 	}

@@ -207,7 +207,7 @@ docker run -d --name edgefetch-agent --restart unless-stopped \
   ghcr.io/bartrumb/edgefetch-agent:latest
 ```
 
-The repository's `compose.agent.yaml` does the same. The `lite` tag is a much smaller image without Chromium. It starts
+The repository's `deploy/docker/compose.agent.yaml` does the same. The `lite` tag is a much smaller image without Chromium. It starts
 in another mode by default, so name the mode:
 
 ```bash

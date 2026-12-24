@@ -8,10 +8,10 @@ New adapters are pure declarative data: a YAML manifest in
 `internal/extract/adapters/<category>/<id>/adapter.yaml` (validated by `docs/adapters/adapter.schema.json`) is compiled
 to `compiled.json` and run by the Go engine (the Cloudflare hub runs the same engine as WebAssembly). See
 [ADAPTERS.md](ADAPTERS.md) and [docs/adapters/DSL.md](adapters/DSL.md) for the `dsl: 2` format and the
-Ring 1 guarantees every adapter gets (SSRF checks, robots, bounded sizes, linear-time parsing).
+built-in safety guarantees every adapter gets (SSRF checks, robots, bounded sizes, linear-time parsing).
 
 Outside contributors: code pull requests need an invitation (`.github/VOUCHED.td`, see
-[CONTRIBUTING.md](../CONTRIBUTING.md)). Run the prompt locally and attach the manifest and fixture to an issue instead;
+[CONTRIBUTING.md](../.github/CONTRIBUTING.md)). Run the prompt locally and attach the manifest and fixture to an issue instead;
 the maintainer will open the pull request.
 
 ## The prompt
@@ -43,7 +43,7 @@ step that fails, saying why.
    a) A same-site machine-readable twin: a JSON or XML API, a .json / .md / raw URL, RSS or Atom, a sitemap, llms.txt,
       or a GraphQL GET. Use `dsl: 2` with `routes` (or single-route `match` + `twin` + `dslV2`).
    b) A public registry or CDN mirror on another host (for example a package registry or jsDelivr). Use a twin and add
-      the host to approvedCrossDomainTwinHostsGo in internal/extract/declarative.go with a one-line justification.
+      the host to approvedCrossDomainTwinHosts in internal/extract/declarative.go with a one-line justification.
    c) Structured data inside the HTML: JSON-LD, __NEXT_DATA__, __NUXT_DATA__, SSR state. Use `htmlRoutes` with
       `mode: dsl_v2` (`source.kind: html` or `source.kind: hydration`).
    d) CSS selectors, `<table>`, or `<dl>` on server-rendered HTML. Use `htmlRoutes` with `mode: dsl_v2`.

@@ -31,6 +31,9 @@ function newestMtimeMs(dirPath) {
       entry.name.endsWith('.json') ||
       entry.name.endsWith('.gz') ||
       entry.name.endsWith('.dat') ||
+      entry.name.endsWith('.html') ||
+      entry.name.endsWith('.js') ||
+      entry.name.endsWith('.css') ||
       entry.name === 'go.mod'
     ) {
       const st = statSync(full);

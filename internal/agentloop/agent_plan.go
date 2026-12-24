@@ -181,7 +181,7 @@ func BuildAgentTools(strictConstrainToURLs, hasSearchCollection bool, connectedM
 		}
 		tools = append(tools, LLMToolDefinition{
 			Name:        "query_mcp",
-			Description: `Tier-1 Connected MCP Federation: Query explicitly enabled MCP connectors before scraping HTML. Use action="list_tools" to inspect cached tools or action="call_tool" to invoke a permitted MCP tool.`,
+			Description: `Connected MCP Federation: Query explicitly enabled MCP connectors before scraping HTML. Use action="list_tools" to inspect cached tools or action="call_tool" to invoke a permitted MCP tool.`,
 			Parameters: map[string]any{
 				"type": "object",
 				"properties": map[string]any{
@@ -397,7 +397,7 @@ func BuildAgentInitialMessages(in AgentInitialMessagesInput) []LLMMessage {
 		rule4,
 	}
 	if in.HasConnectedMCPs {
-		sysParts = append(sysParts, "TIER-1 CONNECTED MCP ROUTING (USE FIRST): Authenticated MCP connectors are available in your structured tool definitions. Prefer calling permitted MCP tools via query_mcp before falling back to HTML scraping.")
+		sysParts = append(sysParts, "CONNECTED MCP ROUTING (USE FIRST): Authenticated MCP connectors are available in your structured tool definitions. Prefer calling permitted MCP tools via query_mcp before falling back to HTML scraping.")
 	}
 	if len(in.InitialMatches) > 0 {
 		hintLines := make([]string, len(in.InitialMatches))
@@ -485,8 +485,6 @@ func stepsSummaryFromRecord(rec AgentRunRecord) []string {
 	return out
 }
 
-// FormatPublicAgentResponse converts an internal AgentRunRecord into its public API JSON shape,
-// stripping internal fields (userId, prompt, urls, threadMemory) and scrubbing trace unless includeTrace is true.
 func truncateAgentSummaryRunes(s string, maxRunes int) string {
 	r := []rune(s)
 	if len(r) <= maxRunes {
@@ -495,6 +493,8 @@ func truncateAgentSummaryRunes(s string, maxRunes int) string {
 	return string(r[:maxRunes]) + "..."
 }
 
+// FormatPublicAgentResponse converts an internal AgentRunRecord into its public API JSON shape,
+// stripping internal fields (userId, prompt, urls, threadMemory) and scrubbing trace unless includeTrace is true.
 func FormatPublicAgentResponse(rec AgentRunRecord, includeTrace bool) map[string]any {
 	isOK := rec.Status != StatusFailed
 	routedAdapters := rec.RoutedAdapters

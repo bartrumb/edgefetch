@@ -18,7 +18,7 @@ type hackerNewsPage struct {
 // extractHackerNewsPage reads an item page or a story list of Hacker News, also when the page was saved or is served
 // from another host. It returns nil for any other page.
 func extractHackerNewsPage(rawHTML, baseURL string) *hackerNewsPage {
-	html := truncateUTF8SafeFullDocGo(rawHTML, maxHTMLScanCharsFullDocGo)
+	html := truncateUTF8Safe(rawHTML, maxHTMLScanChars)
 	if !isHackerNewsURL(baseURL) && !hasHackerNewsLayout(html) {
 		return nil
 	}
@@ -53,11 +53,11 @@ func hasHackerNewsLayout(html string) bool {
 		return false
 	}
 	found := false
-	scanHTMLTagsLinearFullDocGo(html, func(tag scannedTagFullDocGo) bool {
+	scanHTMLTagsLinear(html, func(tag scannedTag) bool {
 		found = !tag.isClosing && tag.tagNameLower == "table" &&
-			strings.EqualFold(parseTagAttrsFullDocGo(tag.attrs)["id"], "hnmain")
+			strings.EqualFold(parseTagAttrs(tag.attrs)["id"], "hnmain")
 		return !found
-	}, maxHTMLScanCharsFullDocGo, false)
+	}, maxHTMLScanChars, false)
 	return found
 }
 
@@ -70,7 +70,7 @@ type hackerNewsReader struct {
 
 // link resolves href and adds it to the links of the page.
 func (r *hackerNewsReader) link(href string) string {
-	resolved := resolveHTTPSHrefFullDocGo(href, r.baseURL, false)
+	resolved := resolveHTTPSHref(href, r.baseURL, false)
 	if resolved != "" && !r.seenLinks[resolved] && len(r.links) < maxPageLinks {
 		r.seenLinks[resolved] = true
 		r.links = append(r.links, resolved)
@@ -86,9 +86,9 @@ type hackerNewsByline struct {
 }
 
 func readHackerNewsByline(html string) hackerNewsByline {
-	b := hackerNewsByline{author: findHNAuthorInFragmentFullDocGo(html), score: hackerNewsSpanText(html, "score")}
+	b := hackerNewsByline{author: findHNAuthorInFragment(html), score: hackerNewsSpanText(html, "score")}
 	if strings.Contains(html, "age") {
-		age := findSpanAttrInFragmentFullDocGo(html, "age", "title")
+		age := findSpanAttrInFragment(html, "age", "title")
 		b.timestamp = strings.TrimSpace(strings.Split(age, " ")[0])
 	}
 	return b
@@ -123,20 +123,20 @@ func hackerNewsSpanText(html, class string) string {
 	if !strings.Contains(html, class) {
 		return ""
 	}
-	inner, _, ok := findFirstClassSubtreeLinearFullDocGo(html, []string{"span"}, class)
+	inner, _, ok := findFirstClassSubtreeLinear(html, []string{"span"}, class)
 	if !ok {
 		return ""
 	}
-	return cleanInlineHTMLFullDocGo(inner)
+	return cleanInlineHTML(inner)
 }
 
 // hackerNewsSpanLink returns the first link in the <span> of a class.
 func hackerNewsSpanLink(html, class string) (href, text string, ok bool) {
-	inner, _, found := findFirstClassSubtreeLinearFullDocGo(html, []string{"span"}, class)
+	inner, _, found := findFirstClassSubtreeLinear(html, []string{"span"}, class)
 	if !found {
 		return "", "", false
 	}
-	return findFirstAnchorInFragmentFullDocGo(inner)
+	return findFirstAnchorInFragment(inner)
 }
 
 // itemPage reads a story or a comment with its thread from the `<table class="fatitem">` at its top.
@@ -144,7 +144,7 @@ func (r *hackerNewsReader) itemPage() *hackerNewsPage {
 	if !strings.Contains(r.html, "fatitem") {
 		return nil
 	}
-	item, end, ok := findFirstClassSubtreeLinearFullDocGo(r.html, []string{"table"}, "fatitem")
+	item, end, ok := findFirstClassSubtreeLinear(r.html, []string{"table"}, "fatitem")
 	if !ok || len(item) == 0 || len(item) > 120000 {
 		return nil
 	}
@@ -203,16 +203,16 @@ func (r *hackerNewsReader) itemText(html, class string, tags ...string) string {
 	if !strings.Contains(html, class) {
 		return ""
 	}
-	inner, _, ok := findFirstClassSubtreeLinearFullDocGo(html, tags, class)
+	inner, _, ok := findFirstClassSubtreeLinear(html, tags, class)
 	if !ok || inner == "" {
 		return ""
 	}
-	return hnFragmentToMarkdownFullDocGo(inner, r.baseURL)
+	return hnFragmentToMarkdown(inner, r.baseURL)
 }
 
 // comments returns the "Comments" section with the comments behind pos, or "".
 func (r *hackerNewsReader) comments(pos int) string {
-	items := extractHNCommentsFromHTMLFullDocGo(r.html[pos:], r.baseURL)
+	items := extractHNCommentsFromHTML(r.html[pos:], r.baseURL)
 	if len(items) == 0 {
 		return ""
 	}
@@ -227,7 +227,7 @@ type hackerNewsRow struct {
 
 // isStory reports whether the row is the title row of a story. The next row holds its byline.
 func (row hackerNewsRow) isStory() bool {
-	return hasClassTokenFullDocGo(row.attrs, "athing") && !hasClassTokenFullDocGo(row.attrs, "comtr")
+	return hasClassToken(row.attrs, "athing") && !hasClassToken(row.attrs, "comtr")
 }
 
 // outerTableRows returns the rows that are not inside another row.
@@ -235,8 +235,8 @@ func outerTableRows(html string) []hackerNewsRow {
 	const maxRows, maxRowLen = 300, 16000
 	var rows []hackerNewsRow
 	depth := 0
-	var open scannedTagFullDocGo
-	scanHTMLTagsLinearFullDocGo(html, func(tag scannedTagFullDocGo) bool {
+	var open scannedTag
+	scanHTMLTagsLinear(html, func(tag scannedTag) bool {
 		if tag.tagNameLower != "tr" || tag.isSelfClosing {
 			return true
 		}
@@ -255,13 +255,13 @@ func outerTableRows(html string) []hackerNewsRow {
 			rows = append(rows, hackerNewsRow{attrs: open.attrs, inner: html[open.end:tag.index], end: tag.end})
 		}
 		return len(rows) < maxRows
-	}, maxHTMLScanCharsFullDocGo, false)
+	}, maxHTMLScanChars, false)
 	return rows
 }
 
 // submissionPage reads an item page without a `fatitem` table: one story row, its byline, then the comments.
 func (r *hackerNewsReader) submissionPage(rows []hackerNewsRow) *hackerNewsPage {
-	if !strings.Contains(r.html, "comtr") || len(rows) < 2 || !rows[0].isStory() || hasClassTokenFullDocGo(rows[1].attrs, "athing") {
+	if !strings.Contains(r.html, "comtr") || len(rows) < 2 || !rows[0].isStory() || hasClassToken(rows[1].attrs, "athing") {
 		return nil
 	}
 	href, title, ok := hackerNewsSpanLink(rows[0].inner, "titleline")
@@ -285,7 +285,7 @@ func (r *hackerNewsReader) storyList(rows []hackerNewsRow) *hackerNewsPage {
 	const maxStories = 60
 	var stories []string
 	for i := 0; i+1 < len(rows) && len(stories) < maxStories; i++ {
-		if !rows[i].isStory() || hasClassTokenFullDocGo(rows[i+1].attrs, "athing") {
+		if !rows[i].isStory() || hasClassToken(rows[i+1].attrs, "athing") {
 			continue
 		}
 		if line := r.storyLine(rows[i], rows[i+1].inner); line != "" {
@@ -318,11 +318,11 @@ func (r *hackerNewsReader) storyLine(row hackerNewsRow, byline string) string {
 	if site := hackerNewsSpanText(row.inner, "sitestr"); site != "" {
 		line += " *(" + site + ")*"
 	}
-	by := findHNAuthorInFragmentFullDocGo(byline)
+	by := findHNAuthorInFragment(byline)
 	if by != "" {
 		by = "by " + by
 	}
-	comments := r.commentsLink(parseTagAttrsFullDocGo(row.attrs)["id"], byline)
+	comments := r.commentsLink(parseTagAttrs(row.attrs)["id"], byline)
 	if meta := joinNonEmpty(" · ", hackerNewsSpanText(byline, "score"), by, comments); meta != "" {
 		line += " — " + meta
 	}
@@ -332,8 +332,8 @@ func (r *hackerNewsReader) storyLine(row hackerNewsRow, byline string) string {
 // commentsLink links to the thread of a story when the last link of its byline is "12 comments" or "discuss".
 func (r *hackerNewsReader) commentsLink(id, byline string) string {
 	label := ""
-	replacePairedHTMLElementsLinearFullDocGo(byline, []string{"a"}, func(_, _, _, inner string) string {
-		label = cleanInlineHTMLFullDocGo(inner)
+	replacePairedHTMLElementsLinear(byline, []string{"a"}, func(_, _, _, inner string) string {
+		label = cleanInlineHTML(inner)
 		return ""
 	}, 8000, 500)
 	lower := strings.ToLower(label)

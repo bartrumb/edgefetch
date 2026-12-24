@@ -575,7 +575,7 @@ func NormalizeProviderID(rawProvider string) string {
 	return cleaned
 }
 
-func envKeyNameFromNormProviderGo(norm string) string {
+func envKeyNameFromNormProvider(norm string) string {
 	upper := strings.ToUpper(norm)
 	var sb strings.Builder
 	sb.Grow(len(upper) + 8)
@@ -593,7 +593,7 @@ func envKeyNameFromNormProviderGo(norm string) string {
 	return sb.String() + "_API_KEY"
 }
 
-func cloneProviderSpecGo(spec OfficialAPIKeyProviderSpec) OfficialAPIKeyProviderSpec {
+func cloneProviderSpec(spec OfficialAPIKeyProviderSpec) OfficialAPIKeyProviderSpec {
 	out := spec
 	if len(spec.Aliases) > 0 {
 		out.Aliases = append([]string(nil), spec.Aliases...)
@@ -609,12 +609,12 @@ func cloneProviderSpecGo(spec OfficialAPIKeyProviderSpec) OfficialAPIKeyProvider
 func ResolveOfficialAPIProviderSpec(providerOrAdapter string) OfficialAPIKeyProviderSpec {
 	norm := NormalizeProviderID(providerOrAdapter)
 	if dataGovAdapterIDSet[norm] || norm == "api-data-gov" || norm == "data-gov" || norm == "api_data_gov" {
-		return cloneProviderSpecGo(officialProviderSpecs["api-data-gov"])
+		return cloneProviderSpec(officialProviderSpecs["api-data-gov"])
 	}
 	if direct, ok := officialProviderSpecs[norm]; ok {
-		return cloneProviderSpecGo(direct)
+		return cloneProviderSpec(direct)
 	}
-	envKeyName := envKeyNameFromNormProviderGo(norm)
+	envKeyName := envKeyNameFromNormProvider(norm)
 	return OfficialAPIKeyProviderSpec{
 		Provider:      norm,
 		EnvKeyName:    envKeyName,
@@ -635,7 +635,7 @@ func ResolveOfficialAPIProviderSpecForURL(providerOrAdapter, targetURL string) O
 	}
 	host := strings.TrimRight(strings.ToLower(u.Hostname()), ".")
 	if base.Provider == "state-legislatures" && (host == "api.legiscan.com" || strings.HasSuffix(host, ".legiscan.com")) {
-		return cloneProviderSpecGo(officialProviderSpecs["legiscan"])
+		return cloneProviderSpec(officialProviderSpecs["legiscan"])
 	}
 	if base.Provider == "usda-nass-fdc" {
 		if host == "quickstats.nass.usda.gov" {
@@ -660,10 +660,10 @@ func ResolveOfficialAPIProviderSpecForURL(providerOrAdapter, targetURL string) O
 		out.DefaultInjection = &OfficialAPIKeyInjection{Kind: "header", Name: "Authorization", Prefix: "Bearer "}
 		return out
 	}
-	return resolveProviderSpecForHostGo(base, host)
+	return resolveProviderSpecForHost(base, host)
 }
 
-func resolveProviderSpecForHostGo(base OfficialAPIKeyProviderSpec, host string) OfficialAPIKeyProviderSpec {
+func resolveProviderSpecForHost(base OfficialAPIKeyProviderSpec, host string) OfficialAPIKeyProviderSpec {
 	if base.Provider == "carrier-tracking-official" {
 		if host == "apis.usps.com" || host == "apis-tem.usps.com" {
 			return OfficialAPIKeyProviderSpec{
@@ -755,7 +755,7 @@ func resolveProviderSpecForHostGo(base OfficialAPIKeyProviderSpec, host string) 
 // CleanAPIKey trims a key. It returns "" for one that is empty, too long or more than one line.
 func CleanAPIKey(raw string) string {
 	trimmed := strings.TrimSpace(raw)
-	if trimmed == "" || utf16CodeUnitLenGo(trimmed) > 2048 {
+	if trimmed == "" || utf16CodeUnitLen(trimmed) > 2048 {
 		return ""
 	}
 	if strings.ContainsAny(trimmed, "\r\n\x00") {
@@ -764,7 +764,7 @@ func CleanAPIKey(raw string) string {
 	return trimmed
 }
 
-func isValidFieldMaskGo(s string) bool {
+func isValidFieldMask(s string) bool {
 	if s == "" || len(s) > 512 {
 		return false
 	}
@@ -778,7 +778,7 @@ func isValidFieldMaskGo(s string) bool {
 	return true
 }
 
-func isValidUPSTransHeaderGo(s string) bool {
+func isValidUPSTransHeader(s string) bool {
 	if s == "" || len(s) > 64 {
 		return false
 	}
@@ -828,7 +828,7 @@ func ResolveOfficialAPICompanions(in OfficialAPICompanionInput) OfficialAPICompa
 		}
 	}
 	if provider == "igdb" || provider == "twitch-kick" || provider == "twitch" {
-		if clientID := lookupCallerOrEnvSecretGo(callerKeys, in.Caller.Env, igdbClientIDNames, "TWITCH_CLIENT_ID"); clientID != "" {
+		if clientID := lookupCallerOrEnvSecret(callerKeys, in.Caller.Env, igdbClientIDNames, "TWITCH_CLIENT_ID"); clientID != "" {
 			out.Secrets = append(out.Secrets, clientID)
 		}
 	}
@@ -839,10 +839,10 @@ var igdbClientIDNames = []string{"twitch-client-id", "TWITCH_CLIENT_ID", "igdb-c
 
 func podcastIndexSecret(callerKeys, env map[string]string) string {
 	const name = "PODCASTINDEX_API_SECRET"
-	return lookupCallerOrEnvSecretGo(callerKeys, env, []string{"podcastindex-api-secret", name, "podcast-index-secret"}, name)
+	return lookupCallerOrEnvSecret(callerKeys, env, []string{"podcastindex-api-secret", name, "podcast-index-secret"}, name)
 }
 
-func lookupCallerOrEnvSecretGo(callerMap, env map[string]string, callerKeys []string, envKey string) string {
+func lookupCallerOrEnvSecret(callerMap, env map[string]string, callerKeys []string, envKey string) string {
 	for _, ck := range callerKeys {
 		if v := CleanAPIKey(callerMap[ck]); v != "" {
 			return v
@@ -872,12 +872,12 @@ func companionHeaders(in OfficialAPICompanionInput, callerKeys map[string]string
 	}
 	normProvider := NormalizeProviderID(in.Provider)
 	if (normProvider == "twitch-kick" || normProvider == "twitch") && host == "api.twitch.tv" {
-		if clientID := lookupCallerOrEnvSecretGo(callerKeys, in.Caller.Env, igdbClientIDNames[:2], "TWITCH_CLIENT_ID"); clientID != "" {
+		if clientID := lookupCallerOrEnvSecret(callerKeys, in.Caller.Env, igdbClientIDNames[:2], "TWITCH_CLIENT_ID"); clientID != "" {
 			out["Client-Id"] = clientID
 		}
 	}
 	if normProvider == "igdb" && host == "api.igdb.com" {
-		if clientID := lookupCallerOrEnvSecretGo(callerKeys, in.Caller.Env, igdbClientIDNames, "TWITCH_CLIENT_ID"); clientID != "" {
+		if clientID := lookupCallerOrEnvSecret(callerKeys, in.Caller.Env, igdbClientIDNames, "TWITCH_CLIENT_ID"); clientID != "" {
 			out["Client-ID"] = clientID
 		}
 	}
@@ -885,7 +885,7 @@ func companionHeaders(in OfficialAPICompanionInput, callerKeys map[string]string
 		for hk, hv := range callerHeaders {
 			if strings.ToLower(strings.TrimSpace(hk)) == "x-goog-fieldmask" {
 				cleanMask := strings.TrimSpace(hv)
-				if isValidFieldMaskGo(cleanMask) {
+				if isValidFieldMask(cleanMask) {
 					out["X-Goog-FieldMask"] = cleanMask
 				}
 				break
@@ -896,7 +896,7 @@ func companionHeaders(in OfficialAPICompanionInput, callerKeys map[string]string
 		for hk, hv := range callerHeaders {
 			lk := strings.ToLower(strings.TrimSpace(hk))
 			cleanVal := strings.TrimSpace(hv)
-			if !isValidUPSTransHeaderGo(cleanVal) {
+			if !isValidUPSTransHeader(cleanVal) {
 				continue
 			}
 			if lk == "transid" {
@@ -1027,7 +1027,7 @@ func BuildOfficialAPIOutboundRequest(in OfficialAPIOutboundInput) OfficialAPIOut
 	}
 }
 
-func utf16CodeUnitLenGo(s string) int {
+func utf16CodeUnitLen(s string) int {
 	n := 0
 	for _, r := range s {
 		if r > 0xFFFF {
@@ -1039,7 +1039,7 @@ func utf16CodeUnitLenGo(s string) int {
 	return n
 }
 
-func lastUTF16CodeUnitsGo(s string, want int) string {
+func lastUTF16CodeUnits(s string, want int) string {
 	if want <= 0 || s == "" {
 		return ""
 	}
@@ -1059,10 +1059,10 @@ func lastUTF16CodeUnitsGo(s string, want int) string {
 
 // MakeAPIKeyHint returns a non-secret display hint (`****` when < 16 UTF-16 code units; `...<last4>` otherwise).
 func MakeAPIKeyHint(apiKey string) string {
-	if utf16CodeUnitLenGo(apiKey) < 16 {
+	if utf16CodeUnitLen(apiKey) < 16 {
 		return "****"
 	}
-	return "..." + lastUTF16CodeUnitsGo(apiKey, 4)
+	return "..." + lastUTF16CodeUnits(apiKey, 4)
 }
 
 // IsSameAPIEndpointOriginAndPath reports whether fetchURL and normalizedURL share the same origin and decoded pathname.
@@ -1075,15 +1075,15 @@ func IsSameAPIEndpointOriginAndPath(fetchURL, normalizedURL string) bool {
 	if err1 != nil || err2 != nil || fParsed.Scheme == "" || nParsed.Scheme == "" || fParsed.Host == "" || nParsed.Host == "" {
 		return fetchURL == normalizedURL
 	}
-	fOrigin := strings.ToLower(fParsed.Scheme) + "://" + canonicalOriginHostPortGo(fParsed)
-	nOrigin := strings.ToLower(nParsed.Scheme) + "://" + canonicalOriginHostPortGo(nParsed)
+	fOrigin := strings.ToLower(fParsed.Scheme) + "://" + canonicalOriginHostPort(fParsed)
+	nOrigin := strings.ToLower(nParsed.Scheme) + "://" + canonicalOriginHostPort(nParsed)
 	if fOrigin != nOrigin {
 		return false
 	}
-	return decodePathnameForCompareGo(fParsed) == decodePathnameForCompareGo(nParsed)
+	return decodePathnameForCompare(fParsed) == decodePathnameForCompare(nParsed)
 }
 
-func canonicalOriginHostPortGo(u *url.URL) string {
+func canonicalOriginHostPort(u *url.URL) string {
 	host := strings.ToLower(u.Hostname())
 	port := u.Port()
 	scheme := strings.ToLower(u.Scheme)
@@ -1096,7 +1096,7 @@ func canonicalOriginHostPortGo(u *url.URL) string {
 	return host
 }
 
-func decodePathnameForCompareGo(u *url.URL) string {
+func decodePathnameForCompare(u *url.URL) string {
 	rawPath := u.EscapedPath()
 	if rawPath == "" {
 		rawPath = u.Path
@@ -1110,7 +1110,7 @@ func decodePathnameForCompareGo(u *url.URL) string {
 	return rawPath
 }
 
-func encodeURIComponentJSGo(s string) string {
+func encodeURIComponentJS(s string) string {
 	const hexUpper = "0123456789ABCDEF"
 	var sb strings.Builder
 	sb.Grow(len(s))
@@ -1130,7 +1130,7 @@ func encodeURIComponentJSGo(s string) string {
 
 // encodeURLSearchParamsJSGo implements WHATWG application/x-www-form-urlencoded byte serialization
 // matching JavaScript `new URLSearchParams([['k', s]]).toString().slice(2)` (`*` unescaped, `~` -> `%7E`, `' '` -> `+`).
-func encodeURLSearchParamsJSGo(s string) string {
+func encodeURLSearchParamsJS(s string) string {
 	const hexUpper = "0123456789ABCDEF"
 	var sb strings.Builder
 	sb.Grow(len(s))
@@ -1150,13 +1150,13 @@ func encodeURLSearchParamsJSGo(s string) string {
 	return sb.String()
 }
 
-func isHexByteProviderGo(b byte) bool {
+func isHexByteProvider(b byte) bool {
 	return (b >= '0' && b <= '9') || (b >= 'A' && b <= 'F') || (b >= 'a' && b <= 'f')
 }
 
-func hasHexLettersInPercentEscapesGo(v string) bool {
+func hasHexLettersInPercentEscapes(v string) bool {
 	for i := 0; i+2 < len(v); i++ {
-		if v[i] == '%' && isHexByteProviderGo(v[i+1]) && isHexByteProviderGo(v[i+2]) {
+		if v[i] == '%' && isHexByteProvider(v[i+1]) && isHexByteProvider(v[i+2]) {
 			c1, c2 := v[i+1], v[i+2]
 			if (c1 >= 'A' && c1 <= 'F') || (c1 >= 'a' && c1 <= 'f') || (c2 >= 'A' && c2 <= 'F') || (c2 >= 'a' && c2 <= 'f') {
 				return true
@@ -1167,12 +1167,12 @@ func hasHexLettersInPercentEscapesGo(v string) bool {
 	return false
 }
 
-func replacePercentHexCaseInsensitiveGo(s, variant, repl string) string {
+func replacePercentHexCaseInsensitive(s, variant, repl string) string {
 	vLen := len(variant)
 	if vLen == 0 || len(s) < vLen {
 		return s
 	}
-	if !hasHexLettersInPercentEscapesGo(variant) {
+	if !hasHexLettersInPercentEscapes(variant) {
 		if strings.Contains(s, variant) {
 			return strings.ReplaceAll(s, variant, repl)
 		}
@@ -1186,8 +1186,8 @@ func replacePercentHexCaseInsensitiveGo(s, variant, repl string) string {
 		matched := true
 		for j := 0; j < vLen; {
 			vb := variant[j]
-			if vb == '%' && j+2 < vLen && isHexByteProviderGo(variant[j+1]) && isHexByteProviderGo(variant[j+2]) {
-				if s[i+j] != '%' || !hexByteEqualFoldGo(s[i+j+1], variant[j+1]) || !hexByteEqualFoldGo(s[i+j+2], variant[j+2]) {
+			if vb == '%' && j+2 < vLen && isHexByteProvider(variant[j+1]) && isHexByteProvider(variant[j+2]) {
+				if s[i+j] != '%' || !hexByteEqualFold(s[i+j+1], variant[j+1]) || !hexByteEqualFold(s[i+j+2], variant[j+2]) {
 					matched = false
 					break
 				}
@@ -1219,7 +1219,7 @@ func replacePercentHexCaseInsensitiveGo(s, variant, repl string) string {
 	return sb.String()
 }
 
-func hexByteEqualFoldGo(a, b byte) bool {
+func hexByteEqualFold(a, b byte) bool {
 	if a == b {
 		return true
 	}
@@ -1240,15 +1240,15 @@ func RedactSecretsInBody(body string, secrets []string) string {
 	}
 	out := body
 	for _, s := range secrets {
-		if s == "" || utf16CodeUnitLenGo(s) < 4 {
+		if s == "" || utf16CodeUnitLen(s) < 4 {
 			continue
 		}
 		if strings.Contains(out, s) {
 			out = strings.ReplaceAll(out, s, "[redacted]")
 		}
-		enc := encodeURIComponentJSGo(s)
+		enc := encodeURIComponentJS(s)
 		encPlus := strings.ReplaceAll(enc, "%20", "+")
-		usp := encodeURLSearchParamsJSGo(s)
+		usp := encodeURLSearchParamsJS(s)
 		uspSpacePct20 := strings.ReplaceAll(usp, "+", "%20")
 		goQ := url.QueryEscape(s)
 		goQSpacePct20 := strings.ReplaceAll(goQ, "+", "%20")
@@ -1258,7 +1258,7 @@ func RedactSecretsInBody(body string, secrets []string) string {
 				continue
 			}
 			seen[v] = true
-			out = replacePercentHexCaseInsensitiveGo(out, v, "[redacted]")
+			out = replacePercentHexCaseInsensitive(out, v, "[redacted]")
 		}
 	}
 	return out

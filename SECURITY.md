@@ -22,7 +22,7 @@ Fixes go into the next release.
 | Someone on the network uses your hub or node | A token is required on every address except loopback (unless you pass `--allow-unauthenticated`), and tokens are compared in constant time |
 | A stolen node token is used to act as another node, or to send false results | Each node can have its own token, tied to its name. A reply is accepted only for a job that node holds, with that job's one-time nonce |
 | One user of a shared hub reads another's data | Private results, collections, crawls and connected services are stored per user. Requests with custom headers or cookies are never put in the shared cache |
-| A release is tampered with | Checksums are signed with a key that only the approved release job can use, and archives and images carry GitHub build attestations |
+| A release is tampered with | Checksums are signed with a key that only jobs running from a version tag can use, and archives and images carry GitHub build attestations |
 
 Prompt-injection flags are a hint. A model that reads web pages can still be misled by them, so do not give it the
 power to do harm without asking you.

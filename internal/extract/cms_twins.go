@@ -27,15 +27,15 @@ type CMSAutoTwinFormatted struct {
 }
 
 const (
-	maxWordPressHeadScanBytesCMSGo = 96_000
-	maxWordPressJSONBytesCMSGo     = 4 * 1024 * 1024
-	maxGatsbyJSONBytesCMSGo        = 2 * 1024 * 1024
-	maxCMSPICharsCMSGo             = 1_572_864
+	maxWordPressHeadScanBytesCMS = 96_000
+	maxWordPressJSONBytesCMS     = 4 * 1024 * 1024
+	maxGatsbyJSONBytesCMS        = 2 * 1024 * 1024
+	maxCMSPICharsCMS             = 1_572_864
 )
 
 var (
-	reWPRestPostPathCMSGo   = newLazyRegexp(`^/wp-json/wp/v2/(?:posts|pages)/[1-9][0-9]{0,11}/?$`)
-	reHrefAmpersandEntCMSGo = newLazyRegexp(`(?i)&(?:amp|#0*38|#x0*26);`)
+	reWPRestPostPathCMS   = newLazyRegexp(`^/wp-json/wp/v2/(?:posts|pages)/[1-9][0-9]{0,11}/?$`)
+	reHrefAmpersandEntCMS = newLazyRegexp(`(?i)&(?:amp|#0*38|#x0*26);`)
 )
 
 // DiscoverWordPressRestTwinURL linearly scans `<head>` (`<= 96 KiB`) for WordPress's canonical per-post/page
@@ -57,8 +57,8 @@ func DiscoverWordPressRestTwinURL(rawHTML, pageFinalURL, selfHost string) string
 	}
 	baseHost := strings.TrimSuffix(strings.ToLower(base.Hostname()), ".")
 
-	src := sliceUTF8CleanBytesSchemaGo(rawHTML, maxWordPressHeadScanBytesCMSGo)
-	dead := &htmlDeadStateSchemaGo{}
+	src := sliceUTF8CleanBytesSchema(rawHTML, maxWordPressHeadScanBytesCMS)
+	dead := &htmlDeadStateSchema{}
 	pos := strings.IndexByte(src, '<')
 
 	for pos >= 0 && pos < len(src) {
@@ -69,7 +69,7 @@ func DiscoverWordPressRestTwinURL(rawHTML, pageFinalURL, selfHost string) string
 			break
 		}
 		first := src[pos+1]
-		if first == '/' || first == '!' || first == '?' || !isASCIIAlphaSchemaGo(first) {
+		if first == '/' || first == '!' || first == '?' || !isASCIIAlphaSchema(first) {
 			rel := strings.IndexByte(src[pos+1:], '<')
 			if rel < 0 {
 				break
@@ -78,20 +78,20 @@ func DiscoverWordPressRestTwinURL(rawHTML, pageFinalURL, selfHost string) string
 			continue
 		}
 		p := pos + 2
-		for p < len(src) && !isHTMLTagBoundaryByteSchemaGo(src[p]) {
+		for p < len(src) && !isHTMLTagBoundaryByteSchema(src[p]) {
 			p++
 		}
 		if p >= len(src) {
 			break
 		}
 		tagName := src[pos+1 : p]
-		openEnd := findTagOpenEndQuoteAwareSchemaGo(src, p, dead)
+		openEnd := findTagOpenEndQuoteAwareSchema(src, p, dead)
 		if openEnd < 0 {
 			break
 		}
 		if strings.EqualFold(tagName, "link") {
 			attrChunk := strings.TrimSuffix(src[p:openEnd], "/")
-			if matched := matchWordPressLinkAttrsCMSGo(attrChunk, base, baseHost, selfHost); matched != "" {
+			if matched := matchWordPressLinkAttrsCMS(attrChunk, base, baseHost, selfHost); matched != "" {
 				return matched
 			}
 		}
@@ -140,7 +140,7 @@ func ResolveGatsbyPageDataTwinURL(rawHTML, pageFinalURL, selfHost string) string
 		return ""
 	}
 	for _, seg := range rawSegs {
-		if seg == "." || seg == ".." || len(seg) > 120 || !isGatsbySlugSegmentCMSGo(seg) {
+		if seg == "." || seg == ".." || len(seg) > 120 || !isGatsbySlugSegmentCMS(seg) {
 			return ""
 		}
 	}
@@ -154,7 +154,7 @@ func ResolveGatsbyPageDataTwinURL(rawHTML, pageFinalURL, selfHost string) string
 		Host:   host,
 		Path:   "/page-data/" + slugPath + "/page-data.json",
 	}
-	checked, ok := normalizeAndValidatePublicHTTPSURLSchemaGo(twinU, selfHost)
+	checked, ok := normalizeAndValidatePublicHTTPSURLSchema(twinU, selfHost)
 	if !ok {
 		return ""
 	}
@@ -164,7 +164,7 @@ func ResolveGatsbyPageDataTwinURL(rawHTML, pageFinalURL, selfHost string) string
 // FormatWordPressRestPostJSON converts a WordPress REST `/wp-json/wp/v2/(posts|pages)/<id>` JSON payload
 // into sanitized Markdown, metadata, and decoded prompt-injection inspection text.
 func FormatWordPressRestPostJSON(rawJSON, baseURL string, htmlToMD func(frag, base string) (string, []string)) *CMSAutoTwinFormatted {
-	if rawJSON == "" || len(rawJSON) > maxWordPressJSONBytesCMSGo {
+	if rawJSON == "" || len(rawJSON) > maxWordPressJSONBytesCMS {
 		return nil
 	}
 	var parsed any
@@ -205,13 +205,13 @@ func FormatWordPressRestPostJSON(rawJSON, baseURL string, htmlToMD func(frag, ba
 	title := SanitizeSchemaPlainField(rawTitleHTML, 350)
 	description := SanitizeSchemaPlainField(rawExcerptHTML, 1_000)
 	bodyMD := SanitizeSchemaRichMarkdown(rawContentHTML, baseURL, htmlToMD, 128_000)
-	wordCount := countWordsSchemaGo(bodyMD)
+	wordCount := countWordsSchema(bodyMD)
 	if wordCount < 25 {
 		return nil
 	}
 
-	publishedTime := SanitizeSchemaPlainField(firstNonNilSchemaGo(obj["date_gmt"], obj["date"]), 64)
-	modifiedTime := SanitizeSchemaPlainField(firstNonNilSchemaGo(obj["modified_gmt"], obj["modified"]), 64)
+	publishedTime := SanitizeSchemaPlainField(firstNonNilSchema(obj["date_gmt"], obj["date"]), 64)
+	modifiedTime := SanitizeSchemaPlainField(firstNonNilSchema(obj["modified_gmt"], obj["modified"]), 64)
 	slug := SanitizeSchemaPlainField(obj["slug"], 160)
 	wpType := SanitizeSchemaPlainField(obj["type"], 40)
 	if wpType == "" {
@@ -234,17 +234,17 @@ func FormatWordPressRestPostJSON(rawJSON, baseURL string, htmlToMD func(frag, ba
 			continue
 		}
 		if strings.IndexByte(s, '&') >= 0 {
-			piParts = append(piParts, decodeBasicEntitiesSchemaGo(s))
+			piParts = append(piParts, decodeBasicEntitiesSchema(s))
 		} else {
 			piParts = append(piParts, s)
 		}
 	}
-	rawForPI := sliceUTF8CleanBytesSchemaGo(strings.Join(piParts, "\n"), maxCMSPICharsCMSGo)
+	rawForPI := sliceUTF8CleanBytesSchema(strings.Join(piParts, "\n"), maxCMSPICharsCMS)
 	if wpHasUnicodeTag && !strings.Contains(rawForPI, "\U000E0069") {
 		if rawForPI == "" {
 			rawForPI = "\U000E0069"
 		} else {
-			rawForPI = sliceUTF8CleanBytesSchemaGo(rawForPI, maxCMSPICharsCMSGo-8) + "\n\U000E0069"
+			rawForPI = sliceUTF8CleanBytesSchema(rawForPI, maxCMSPICharsCMS-8) + "\n\U000E0069"
 		}
 	}
 
@@ -253,7 +253,7 @@ func FormatWordPressRestPostJSON(rawJSON, baseURL string, htmlToMD func(frag, ba
 		"postType":  wpType,
 		"wordCount": wordCount,
 	}
-	if idNum, hasID := finiteNumberSchemaGo(obj["id"]); hasID {
+	if idNum, hasID := finiteNumberSchema(obj["id"]); hasID {
 		if math.Trunc(idNum) == idNum {
 			structured["id"] = int64(idNum)
 		} else {
@@ -286,7 +286,7 @@ func FormatWordPressRestPostJSON(rawJSON, baseURL string, htmlToMD func(frag, ba
 // into sanitized Markdown, optional structured `records[]`, metadata, and decoded PI inspection text.
 func FormatGatsbyPageDataJSON(rawJSON, baseURL string, htmlToMD func(frag, base string) (string, []string)) *CMSAutoTwinFormatted {
 	trimmed := strings.TrimSpace(strings.TrimPrefix(rawJSON, "\uFEFF"))
-	if trimmed == "" || len(trimmed) > maxGatsbyJSONBytesCMSGo {
+	if trimmed == "" || len(trimmed) > maxGatsbyJSONBytesCMS {
 		return nil
 	}
 	var parsed any
@@ -310,9 +310,9 @@ func FormatGatsbyPageDataJSON(rawJSON, baseURL string, htmlToMD func(frag, base 
 
 	rawPI := hydrated.RawDecodedStringsForPICheck
 	if rawPI == "" {
-		rawPI = sliceUTF8CleanBytesSchemaGo(rawJSON, maxCMSPICharsCMSGo)
+		rawPI = sliceUTF8CleanBytesSchema(rawJSON, maxCMSPICharsCMS)
 		if gatsbyHasUnicodeTag && !strings.Contains(rawPI, "\U000E0069") {
-			rawPI = sliceUTF8CleanBytesSchemaGo(rawPI, maxCMSPICharsCMSGo-8) + "\n\U000E0069"
+			rawPI = sliceUTF8CleanBytesSchema(rawPI, maxCMSPICharsCMS-8) + "\n\U000E0069"
 		}
 	}
 
@@ -340,10 +340,10 @@ func FormatGatsbyPageDataJSON(rawJSON, baseURL string, htmlToMD func(frag, base 
 
 // --- Unexported CMS Auto-Twin Helpers (all suffixed with CMSGo) ---
 
-func matchWordPressLinkAttrsCMSGo(attrChunk string, base *url.URL, baseHost, selfHost string) string {
-	relVal, _ := extractNamedHTMLAttrHydrateGo(attrChunk, "rel")
-	typeVal, _ := extractNamedHTMLAttrHydrateGo(attrChunk, "type")
-	hrefVal, _ := extractNamedHTMLAttrHydrateGo(attrChunk, "href")
+func matchWordPressLinkAttrsCMS(attrChunk string, base *url.URL, baseHost, selfHost string) string {
+	relVal, _ := extractNamedHTMLAttrHydrate(attrChunk, "rel")
+	typeVal, _ := extractNamedHTMLAttrHydrate(attrChunk, "type")
+	hrefVal, _ := extractNamedHTMLAttrHydrate(attrChunk, "href")
 	if relVal == "" || typeVal == "" || hrefVal == "" {
 		return ""
 	}
@@ -367,8 +367,8 @@ func matchWordPressLinkAttrsCMSGo(attrChunk string, base *url.URL, baseHost, sel
 		return ""
 	}
 
-	rawHref := strings.TrimSpace(reHrefAmpersandEntCMSGo.ReplaceAllString(hrefVal, "&"))
-	if rawHref == "" || strings.IndexByte(rawHref, '#') >= 0 || hasBackslashInAuthoritySchemaGo(rawHref) || strings.HasPrefix(rawHref, "\\") {
+	rawHref := strings.TrimSpace(reHrefAmpersandEntCMS.ReplaceAllString(hrefVal, "&"))
+	if rawHref == "" || strings.IndexByte(rawHref, '#') >= 0 || hasBackslashInAuthoritySchema(rawHref) || strings.HasPrefix(rawHref, "\\") {
 		return ""
 	}
 
@@ -387,19 +387,19 @@ func matchWordPressLinkAttrsCMSGo(attrChunk string, base *url.URL, baseHost, sel
 		return ""
 	}
 	escapedPath := cand.EscapedPath()
-	if !reWPRestPostPathCMSGo.MatchString(escapedPath) {
+	if !reWPRestPostPathCMS.MatchString(escapedPath) {
 		return ""
 	}
 	cand.RawQuery = ""
 	cand.ForceQuery = false
-	checked, ok := normalizeAndValidatePublicHTTPSURLSchemaGo(cand, selfHost)
+	checked, ok := normalizeAndValidatePublicHTTPSURLSchema(cand, selfHost)
 	if !ok {
 		return ""
 	}
 	return checked
 }
 
-func isGatsbySlugSegmentCMSGo(seg string) bool {
+func isGatsbySlugSegmentCMS(seg string) bool {
 	if seg == "" {
 		return false
 	}

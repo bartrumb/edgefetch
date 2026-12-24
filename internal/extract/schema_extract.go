@@ -18,7 +18,7 @@ func ExtractStructuredJSONFromPageWithDiagnostics(
 	_ = prompt
 	page := &schemaPage{rawHTML: rawHTML, doc: &doc}
 	if rawHTML != "" {
-		page.jsonLD = flattenJsonLdEntitiesFullDocGo(rawHTML)
+		page.jsonLD = flattenJsonLdEntities(rawHTML)
 	}
 	if len(page.jsonLD) == 0 && len(doc.StructuredData) > 0 {
 		page.jsonLD = doc.StructuredData
@@ -31,11 +31,11 @@ func ExtractStructuredJSONFromPageWithDiagnostics(
 	}
 
 	page.prose = markdownOutsideFences(doc.Markdown)
-	page.markdownStart = truncateUTF8SafeFullDocGo(doc.Markdown, 65536)
+	page.markdownStart = truncateUTF8Safe(doc.Markdown, 65536)
 	result = make(map[string]any)
 	matchedFields, unfilledFields = []string{}, []string{}
 	for _, name := range sortedMapKeys(props) {
-		propType := schemaPropPrimaryTypeFmtGo(props[name])
+		propType := schemaPropPrimaryTypeFmt(props[name])
 		if val, found := page.find(name, propType); found && val != nil {
 			result[name] = convertToSchemaType(val, propType)
 			matchedFields = append(matchedFields, name)
@@ -101,7 +101,7 @@ func (p *schemaPage) find(name, propType string) (val any, found bool) {
 			return val, true
 		}
 	}
-	if val, found := lookupSchemaProductFieldFmtGo(lowerName, p.loadProduct); found {
+	if val, found := lookupSchemaProductFieldFmt(lowerName, p.loadProduct); found {
 		return val, true
 	}
 	return p.findInDocument(name, lowerName, propType)
@@ -203,10 +203,10 @@ func fillMissingPrice(product, from map[string]any) {
 }
 
 func availabilityOf(record map[string]any) string {
-	if availability := normalizeRecordAvailabilityFmtGo(record["availability"]); availability != "" {
+	if availability := normalizeRecordAvailabilityFmt(record["availability"]); availability != "" {
 		return availability
 	}
-	return normalizeRecordAvailabilityFmtGo(record["available"])
+	return normalizeRecordAvailabilityFmt(record["available"])
 }
 
 // bestVariantAvailability returns the best availability of a product's variants: one that can be bought counts for all.
@@ -239,10 +239,10 @@ func (p *schemaPage) findInDocument(name, lowerName, propType string) (any, bool
 		if doc.Title != "" {
 			return doc.Title, true
 		}
-		return text(extractPrimaryEntityNameForSchemaFmtGo(p.rawHTML, *doc, lowerName))
+		return text(extractPrimaryEntityNameForSchemaFmt(p.rawHTML, *doc, lowerName))
 	}
-	if reEntityPropNameFmtGo.MatchString(lowerName) {
-		return text(extractPrimaryEntityNameForSchemaFmtGo(p.rawHTML, *doc, lowerName))
+	if reEntityPropNameFmt.MatchString(lowerName) {
+		return text(extractPrimaryEntityNameForSchemaFmt(p.rawHTML, *doc, lowerName))
 	}
 	switch lowerName {
 	case "description", "summary", "overview":
@@ -272,10 +272,10 @@ func (p *schemaPage) findInDocument(name, lowerName, propType string) (any, bool
 		return urls, len(urls) > 0
 	}
 	if propType == "array" && (p.prose != "" || p.rawHTML != "") {
-		items := extractSchemaArrayFieldFmtGo(name, p.prose, p.rawHTML)
+		items := extractSchemaArrayFieldFmt(name, p.prose, p.rawHTML)
 		return items, len(items) > 0
 	}
-	val, found := extractSchemaScalarHeuristicFmtGo(name, lowerName, propType, p.markdownStart, doc.Title)
+	val, found := extractSchemaScalarHeuristicFmt(name, lowerName, propType, p.markdownStart, doc.Title)
 	return val, found
 }
 
@@ -284,8 +284,8 @@ func firstProseParagraph(md string) string {
 	const minLen, maxLen = 30, 500
 	for _, block := range strings.Split(md, "\n\n") {
 		block = strings.TrimSpace(block)
-		if len(block) >= minLen && !reProseBlockSkipFmtGo.MatchString(block) {
-			return truncateUTF8SafeFullDocGo(strings.Join(strings.Fields(stripMarkdownLinksToLabelsLinearFmtGo(block)), " "), maxLen)
+		if len(block) >= minLen && !reProseBlockSkipFmt.MatchString(block) {
+			return truncateUTF8Safe(strings.Join(strings.Fields(stripMarkdownLinksToLabelsLinearFmt(block)), " "), maxLen)
 		}
 	}
 	return ""

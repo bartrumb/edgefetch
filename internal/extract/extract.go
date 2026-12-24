@@ -317,7 +317,7 @@ func extractStyleSignals(rawHTML string) (colors, fonts []string) {
 			}
 			tagStart := pos + ltRel
 			if tagStart+7 < n && (rawHTML[tagStart+1] == 's' || rawHTML[tagStart+1] == 'S') {
-				if hasASCIIPrefixFoldExtractGo(rawHTML[tagStart+1:], "script") {
+				if hasASCIIPrefixFoldExtract(rawHTML[tagStart+1:], "script") {
 					nb := rawHTML[tagStart+7]
 					if nb == '>' || nb == ' ' || nb == '\t' || nb == '\n' || nb == '\r' || nb == '/' {
 						gtRel := strings.IndexByte(rawHTML[tagStart+7:], '>')
@@ -338,7 +338,7 @@ func extractStyleSignals(rawHTML string) (colors, fonts []string) {
 						continue
 					}
 				}
-				if hasASCIIPrefixFoldExtractGo(rawHTML[tagStart+1:], "style") {
+				if hasASCIIPrefixFoldExtract(rawHTML[tagStart+1:], "style") {
 					afterName := tagStart + 6
 					nb := rawHTML[afterName]
 					if nb == '>' || nb == ' ' || nb == '\t' || nb == '\n' || nb == '\r' || nb == '/' || nb == '\v' || nb == '\f' {
@@ -446,7 +446,7 @@ func extractStyleSignals(rawHTML string) (colors, fonts []string) {
 			if qIdx < gn && gfSearchHTML[qIdx] == '2' {
 				qIdx++
 			}
-			if qIdx+8 <= gn && hasASCIIPrefixFoldExtractGo(gfSearchHTML[qIdx:], "?family=") {
+			if qIdx+8 <= gn && hasASCIIPrefixFoldExtract(gfSearchHTML[qIdx:], "?family=") {
 				valStart := qIdx + 8
 				valEnd := valStart
 				for valEnd < gn {

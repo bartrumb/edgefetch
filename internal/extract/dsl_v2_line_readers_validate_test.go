@@ -34,7 +34,7 @@ func TestDSLV2LineReadersValidation(t *testing.T) {
 			var spec dsl.Spec
 			verr := json.Unmarshal(tc.Spec, &spec)
 			if verr == nil {
-				verr = validateDSLV2SpecGo("t", spec, 0)
+				verr = validateDSLV2Spec("t", spec, 0)
 			}
 			if tc.Valid {
 				if verr != nil {

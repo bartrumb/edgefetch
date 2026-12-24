@@ -25,13 +25,13 @@ const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
 // Files whose version markers move in lockstep (same set as the v2.8.0 / v2.8.1 release bumps).
 // Every occurrence of the current version string in these files is a version marker and is rewritten.
 export const LOCKSTEP_FILES = [
-  'Dockerfile',
-  'Dockerfile.agent',
-  'Dockerfile.all-in-one',
+  'deploy/docker/Dockerfile',
+  'deploy/docker/Dockerfile.agent',
+  'deploy/docker/Dockerfile.all-in-one',
   'Makefile',
   'addon/Dockerfile',
   'addon/config.yaml',
-  'compose.agent.yaml',
+  'deploy/docker/compose.agent.yaml',
   'docs/openapi.json',
   'extensions/browser-clipper/manifest.json',
   'extensions/browser-clipper/offscreen.js',

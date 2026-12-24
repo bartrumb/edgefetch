@@ -14,7 +14,7 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/publichost"
 )
 
-const maxHTMLScanBytesSliceGo = 2 * 1024 * 1024
+const maxHTMLScanBytesSlice = 2 * 1024 * 1024
 
 // MarkdownSliceEscapedUntrusted records an escaped untrusted fence opener across slice checkpoints.
 type MarkdownSliceEscapedUntrusted struct {
@@ -81,15 +81,15 @@ type AttrSelectorItem struct {
 }
 
 var (
-	reAttrSelectorBracketSliceGo = newLazyRegexp(`\[([a-zA-Z0-9_:-]+)(?:=(?:"([^"]*)"|'([^']*)'|([^\]]*)))?\]`)
-	reAttrSelectorIDSliceGo      = newLazyRegexp(`#([a-zA-Z0-9_-]+)`)
-	reAttrSelectorClassSliceGo   = newLazyRegexp(`\.([a-zA-Z0-9_-]+)`)
-	reSimpleTagNameSliceGo       = newLazyRegexp(`^[a-zA-Z][a-zA-Z0-9-]*$`)
-	reOpenTagAttrPairSliceGo     = newLazyRegexp(`([a-zA-Z_:][a-zA-Z0-9_.:-]*)\s*(?:=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>` + "`" + `]+)))?`)
-	reJsonLdScriptTypeSliceGo    = newLazyRegexp(`(?i)\btype[ \t\r\n]*=[ \t\r\n]*(?:"application/ld\+json(?:[ \t]*;[^"]*)?[ \t]*"|'application/ld\+json(?:[ \t]*;[^']*)?[ \t]*'|application/ld\+json(?:;[^ \t\r\n"'>]*)?(?:[ \t\r\n/>]|$))`)
-	reProductTypeNameSliceGo     = newLazyRegexp(`(?i)^(?:schema:)?(?:Product|ProductGroup|IndividualProduct|SoftwareApplication)$`)
-	reSchemaOrgPrefixSliceGo     = newLazyRegexp(`(?i)^https?://schema\.org/`)
-	reBarcodeProductPathSliceGo  = newLazyRegexp(`(?i)/product/(\d{8}|\d{12,14})(?:/|$)`)
+	reAttrSelectorBracketSlice = newLazyRegexp(`\[([a-zA-Z0-9_:-]+)(?:=(?:"([^"]*)"|'([^']*)'|([^\]]*)))?\]`)
+	reAttrSelectorIDSlice      = newLazyRegexp(`#([a-zA-Z0-9_-]+)`)
+	reAttrSelectorClassSlice   = newLazyRegexp(`\.([a-zA-Z0-9_-]+)`)
+	reSimpleTagNameSlice       = newLazyRegexp(`^[a-zA-Z][a-zA-Z0-9-]*$`)
+	reOpenTagAttrPairSlice     = newLazyRegexp(`([a-zA-Z_:][a-zA-Z0-9_.:-]*)\s*(?:=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>` + "`" + `]+)))?`)
+	reJsonLdScriptTypeSlice    = newLazyRegexp(`(?i)\btype[ \t\r\n]*=[ \t\r\n]*(?:"application/ld\+json(?:[ \t]*;[^"]*)?[ \t]*"|'application/ld\+json(?:[ \t]*;[^']*)?[ \t]*'|application/ld\+json(?:;[^ \t\r\n"'>]*)?(?:[ \t\r\n/>]|$))`)
+	reProductTypeNameSlice     = newLazyRegexp(`(?i)^(?:schema:)?(?:Product|ProductGroup|IndividualProduct|SoftwareApplication)$`)
+	reSchemaOrgPrefixSlice     = newLazyRegexp(`(?i)^https?://schema\.org/`)
+	reBarcodeProductPathSlice  = newLazyRegexp(`(?i)/product/(\d{8}|\d{12,14})(?:/|$)`)
 )
 
 // NormalizeStrictGTIN validates and returns a canonical GTIN consisting solely of
@@ -109,7 +109,7 @@ func NormalizeStrictGTIN(raw string) string {
 	return s
 }
 
-var dangerousBlockTagsSliceGo = map[string]bool{
+var dangerousBlockTagsSlice = map[string]bool{
 	"script":   true,
 	"style":    true,
 	"noscript": true,
@@ -120,21 +120,21 @@ var dangerousBlockTagsSliceGo = map[string]bool{
 	"embed":    true,
 }
 
-func minIntSliceGo(a, b int) int {
+func minIntSlice(a, b int) int {
 	if a < b {
 		return a
 	}
 	return b
 }
 
-func maxIntSliceGo(a, b int) int {
+func maxIntSlice(a, b int) int {
 	if a > b {
 		return a
 	}
 	return b
 }
 
-func asciiLowerSliceGo(s string) string {
+func asciiLowerSlice(s string) string {
 	hasUpper := false
 	for i := 0; i < len(s); i++ {
 		if s[i] >= 'A' && s[i] <= 'Z' {
@@ -156,7 +156,7 @@ func asciiLowerSliceGo(s string) string {
 	return string(buf)
 }
 
-func isAsciiSpaceOrTabOnlySliceGo(s string, start, end int) bool {
+func isAsciiSpaceOrTabOnlySlice(s string, start, end int) bool {
 	if start < 0 {
 		start = 0
 	}
@@ -206,7 +206,7 @@ func UTF16OffsetToByteOffset(s string, utf16Off int) int {
 // NeutralizeAllUnsafeMarkdownLinks neutralizes disallowed inline `](...)` destinations, `[id]: ...`
 // reference definitions, and bare `//host.tld` protocol-relative URLs in linear O(N) time.
 func NeutralizeAllUnsafeMarkdownLinks(prose string) string {
-	return neutralizeAllUnsafeMarkdownLinksLinearGo(prose)
+	return neutralizeAllUnsafeMarkdownLinksLinear(prose)
 }
 
 // IsDisallowedMarkdownLinkDestination reports whether rawHref violates the strict fail-closed URI allowlist.
@@ -217,7 +217,7 @@ func IsDisallowedMarkdownLinkDestination(rawHref string) bool {
 	if len(rawHref) > 8192 {
 		return true
 	}
-	if isDisallowedMarkdownLinkDestinationGo(rawHref) {
+	if isDisallowedMarkdownLinkDestination(rawHref) {
 		return true
 	}
 	// Enforce TS 4,096-codepoint clean ceiling on delimiter-free oversize destinations.
@@ -236,11 +236,11 @@ func IsDisallowedMarkdownLinkDestination(rawHref string) bool {
 			}
 			unescaped = sb.String()
 		}
-		decoded := decodeURIEntitiesLinearGo(unescaped)
+		decoded := decodeURIEntitiesLinear(unescaped)
 		cpCount := 0
 		sawDelim := false
 		for _, r := range decoded {
-			if isIgnorableURIRuneGo(r) {
+			if isIgnorableURIRune(r) {
 				continue
 			}
 			if r == '/' || r == '?' || r == '#' || r == ':' {
@@ -260,16 +260,16 @@ func IsDisallowedMarkdownLinkDestination(rawHref string) bool {
 
 // EscapeAllResidualLtInProse escapes every `<` to `&lt;` outside verified standalone PDF page markers.
 func EscapeAllResidualLtInProse(prose string, allowPdfPageMarkers bool) string {
-	return escapeAllResidualLtInProseLinearGo(prose, allowPdfPageMarkers)
+	return escapeAllResidualLtInProseLinear(prose, allowPdfPageMarkers)
 }
 
 // StripInvisibleSmugglingChars strips invisible Unicode Tag smuggling, variation selectors, bidi controls,
 // zero-width characters, ANSI CSI sequences, and raw C0/C1 control bytes.
 func StripInvisibleSmugglingChars(s string) string {
-	return stripInvisibleSmugglingCharsGo(s)
+	return stripInvisibleSmugglingChars(s)
 }
 
-func normalizeMarkdownLineEndingsUpfrontSliceGo(raw string) string {
+func normalizeMarkdownLineEndingsUpfrontSlice(raw string) string {
 	if strings.IndexByte(raw, '\r') < 0 &&
 		!strings.Contains(raw, "\u0085") &&
 		!strings.Contains(raw, "\u2028") &&
@@ -305,7 +305,7 @@ func normalizeMarkdownLineEndingsUpfrontSliceGo(raw string) string {
 	return sb.String()
 }
 
-func normalizeSliceLineEndingsSliceGo(s string) (out string, hadMultiByteLineSep bool) {
+func normalizeSliceLineEndingsSlice(s string) (out string, hadMultiByteLineSep bool) {
 	hasCR := strings.IndexByte(s, '\r') >= 0
 	hasNEL := strings.Contains(s, "\u0085")
 	hasLS := strings.Contains(s, "\u2028") || strings.Contains(s, "\u2029")
@@ -362,7 +362,7 @@ func normalizeSliceLineEndingsSliceGo(s string) (out string, hadMultiByteLineSep
 	return sb.String(), true
 }
 
-func toExportedFenceStateSliceGo(s mdFenceRecognizerStateGo) MarkdownFenceRecognizerState {
+func toExportedFenceStateSlice(s mdFenceRecognizerState) MarkdownFenceRecognizerState {
 	fc := ""
 	if s.fenceChar == '`' || s.fenceChar == '~' {
 		fc = string(s.fenceChar)
@@ -386,23 +386,23 @@ func toExportedFenceStateSliceGo(s mdFenceRecognizerStateGo) MarkdownFenceRecogn
 	}
 }
 
-func fromExportedFenceStateSliceGo(s *MarkdownFenceRecognizerState) mdFenceRecognizerStateGo {
+func fromExportedFenceStateSlice(s *MarkdownFenceRecognizerState) mdFenceRecognizerState {
 	if s == nil {
-		return mdFenceRecognizerStateGo{prevLineWasASCIIBlank: true}
+		return mdFenceRecognizerState{prevLineWasASCIIBlank: true}
 	}
 	var fc byte
 	if s.FenceChar == "`" || s.FenceChar == "~" {
 		fc = s.FenceChar[0]
 	}
-	var esc *escapedUntrustedFenceGo
+	var esc *escapedUntrustedFence
 	if s.EscapedUntrusted != nil && (s.EscapedUntrusted.Ch == "`" || s.EscapedUntrusted.Ch == "~") {
-		esc = &escapedUntrustedFenceGo{
+		esc = &escapedUntrustedFence{
 			ch:             s.EscapedUntrusted.Ch[0],
 			length:         s.EscapedUntrusted.Len,
 			needBlockquote: s.EscapedUntrusted.NeedBlockquote,
 		}
 	}
-	return mdFenceRecognizerStateGo{
+	return mdFenceRecognizerState{
 		inFence:               s.InFence,
 		fenceChar:             fc,
 		fenceLen:              s.FenceLen,
@@ -414,7 +414,7 @@ func fromExportedFenceStateSliceGo(s *MarkdownFenceRecognizerState) mdFenceRecog
 }
 
 // RecognizeAndHardenMarkdownFences runs the single canonical CommonMark fence recognizer & hardener
-// (`stepCanonicalMarkdownFenceLineGo` in `sanitize.go`), returning the hardened document and alternating
+// (`stepCanonicalMarkdownFenceLine` in `sanitize_fences.go`), returning the hardened document and alternating
 // `[prose, fence, prose, ...]` segments.
 func RecognizeAndHardenMarkdownFences(rawMD string, opts RecognizeMarkdownFencesOptions) (hardened string, segments []string) {
 	harden := opts.Harden
@@ -426,9 +426,9 @@ func RecognizeAndHardenMarkdownFences(rawMD string, opts RecognizeMarkdownFences
 
 	var md string
 	if preserveCrLf {
-		md, _ = normalizeSliceLineEndingsSliceGo(rawMD)
+		md, _ = normalizeSliceLineEndingsSlice(rawMD)
 	} else {
-		md = normalizeMarkdownLineEndingsUpfrontSliceGo(rawMD)
+		md = normalizeMarkdownLineEndingsUpfrontSlice(rawMD)
 	}
 	if reopened == nil && !strings.Contains(md, "```") && !strings.Contains(md, "~~~") {
 		return md, []string{md}
@@ -443,8 +443,8 @@ func RecognizeAndHardenMarkdownFences(rawMD string, opts RecognizeMarkdownFences
 		outLines = lines
 	}
 
-	var fenceSpans []fenceSpanGo
-	state := fromExportedFenceStateSliceGo(opts.InitialState)
+	var fenceSpans []fenceSpan
+	state := fromExportedFenceStateSlice(opts.InitialState)
 
 	fenceOpenOutIdx := -1
 	fenceOpenInfo := ""
@@ -492,10 +492,10 @@ func RecognizeAndHardenMarkdownFences(rawMD string, opts RecognizeMarkdownFences
 		}
 
 		activeFenceCh := state.fenceChar
-		step := stepCanonicalMarkdownFenceLineGo(raw, &state, harden)
+		step := stepCanonicalMarkdownFenceLine(raw, &state, harden)
 
 		switch step.kind {
-		case fenceStepOpenTrustedGo:
+		case fenceStepOpenTrusted:
 			if reopened != nil {
 				fenceOpenOutIdx = len(outLines)
 			} else {
@@ -510,7 +510,7 @@ func RecognizeAndHardenMarkdownFences(rawMD string, opts RecognizeMarkdownFences
 				outLines[li] = nextLine
 				anyLineChanged = true
 			}
-		case fenceStepCloseTrustedGo:
+		case fenceStepCloseTrusted:
 			nextLine := step.outLine + cr
 			closeIdx := li
 			if reopened != nil {
@@ -520,11 +520,11 @@ func RecognizeAndHardenMarkdownFences(rawMD string, opts RecognizeMarkdownFences
 				outLines[li] = nextLine
 				anyLineChanged = true
 			}
-			fenceSpans = append(fenceSpans, fenceSpanGo{openLine: fenceOpenOutIdx, closeLine: closeIdx})
+			fenceSpans = append(fenceSpans, fenceSpan{openLine: fenceOpenOutIdx, closeLine: closeIdx})
 			fenceOpenOutIdx = -1
 			fenceOpenInfo = ""
 			fenceOpenCr = ""
-		case fenceStepInTrustedGo:
+		case fenceStepInTrusted:
 			if harden && step.lengthenedEffectiveLen > 0 && fenceOpenOutIdx >= 0 {
 				outLines[fenceOpenOutIdx] = strings.Repeat(string(activeFenceCh), step.lengthenedEffectiveLen) + fenceOpenInfo + fenceOpenCr
 				anyLineChanged = true
@@ -548,7 +548,7 @@ func RecognizeAndHardenMarkdownFences(rawMD string, opts RecognizeMarkdownFences
 			outLines = append(outLines, strings.Repeat(string(state.fenceChar), state.effectiveFenceLen))
 			anyLineChanged = true
 		}
-		fenceSpans = append(fenceSpans, fenceSpanGo{openLine: fenceOpenOutIdx, closeLine: len(outLines) - 1})
+		fenceSpans = append(fenceSpans, fenceSpan{openLine: fenceOpenOutIdx, closeLine: len(outLines) - 1})
 	}
 
 	if anyLineChanged {
@@ -596,11 +596,11 @@ func RecognizeAndHardenMarkdownFences(rawMD string, opts RecognizeMarkdownFences
 
 // UTF16Len returns the number of UTF-16 code units in s in O(N) time with an ASCII fast path.
 func UTF16Len(s string) int {
-	return utf16UnitsInChunkSliceGo(s)
+	return utf16UnitsInChunkSlice(s)
 }
 
 // ComputeMarkdownSliceCheckpoints computes periodic canonical fence-recognizer checkpoints across rawFullMD.
-func utf16UnitsInChunkSliceGo(s string) int {
+func utf16UnitsInChunkSlice(s string) int {
 	// Fast path for pure ASCII chunks
 	allASCII := true
 	for i := 0; i < len(s); i++ {
@@ -631,10 +631,10 @@ func ComputeMarkdownSliceCheckpoints(rawFullMD string, stepChars int) []Markdown
 	if rawFullMD == "" || len(rawFullMD) <= stepChars {
 		return checkpoints
 	}
-	cleanProbe := stripInvisibleSmugglingCharsGo(stripAllNulBytesSliceGo(rawFullMD))
-	fullMd, hadMultiByteLS := normalizeSliceLineEndingsSliceGo(rawFullMD)
+	cleanProbe := stripInvisibleSmugglingChars(stripAllNulBytesSlice(rawFullMD))
+	fullMd, hadMultiByteLS := normalizeSliceLineEndingsSlice(rawFullMD)
 	canTrackUTF16 := !hadMultiByteLS && cleanProbe == rawFullMD
-	state := mdFenceRecognizerStateGo{prevLineWasASCIIBlank: true}
+	state := mdFenceRecognizerState{prevLineWasASCIIBlank: true}
 	nextCheckpointAt := stepChars
 	pos := 0
 	utf16Pos := 0
@@ -687,13 +687,13 @@ func ComputeMarkdownSliceCheckpoints(rawFullMD string, stepChars int) []Markdown
 			nextPos = lineEnd + 1
 		}
 		if canTrackUTF16 {
-			utf16Pos += utf16UnitsInChunkSliceGo(fullMd[pos:nextPos])
+			utf16Pos += utf16UnitsInChunkSlice(fullMd[pos:nextPos])
 		}
 		rawLineEnd := lineEnd
 		if rawLineEnd > pos && fullMd[rawLineEnd-1] == '\r' {
 			rawLineEnd--
 		}
-		stepCanonicalMarkdownFenceLineGo(fullMd[pos:rawLineEnd], &state, true)
+		stepCanonicalMarkdownFenceLine(fullMd[pos:rawLineEnd], &state, true)
 		pos = nextPos
 	}
 	return checkpoints
@@ -705,10 +705,10 @@ func SanitizeFullMarkdownDocumentForArtifact(fullMD string) string {
 	if fullMD == "" {
 		return ""
 	}
-	stripped := stripInvisibleSmugglingCharsGo(fullMD)
-	norm := normalizeMarkdownLineEndingsUpfrontSliceGo(stripped)
-	if canFastEscapeCodeSpanOnlyLtInProseGo(norm) {
-		return replaceAllLtFastGo(norm)
+	stripped := stripInvisibleSmugglingChars(fullMD)
+	norm := normalizeMarkdownLineEndingsUpfrontSlice(stripped)
+	if canFastEscapeCodeSpanOnlyLtInProse(norm) {
+		return replaceAllLtFast(norm)
 	}
 	return SanitizeMarkdownPageSlice(norm, 0, norm, false, nil)
 }
@@ -809,7 +809,7 @@ func StripMarkdownTableDividerLinesLinear(s string) string {
 	return sb.String()
 }
 
-func sliceMaxUTF16UnitsSliceGo(s string, maxUnits int) string {
+func sliceMaxUTF16UnitsSlice(s string, maxUnits int) string {
 	if maxUnits <= 0 {
 		return ""
 	}
@@ -832,7 +832,7 @@ func SanitizePlainMetadataText(raw string, maxLen int) string {
 	if !utf8.ValidString(raw) {
 		raw = strings.ToValidUTF8(raw, "\uFFFD")
 	}
-	s := sliceMaxUTF16UnitsSliceGo(raw, maxLen*2)
+	s := sliceMaxUTF16UnitsSlice(raw, maxLen*2)
 
 	var sb strings.Builder
 	sb.Grow(len(s))
@@ -898,22 +898,22 @@ func SanitizePlainMetadataText(raw string, maxLen int) string {
 	if out == "" {
 		return ""
 	}
-	out = strings.TrimSpace(sliceMaxUTF16UnitsSliceGo(out, maxLen))
+	out = strings.TrimSpace(sliceMaxUTF16UnitsSlice(out, maxLen))
 	if out == "" {
 		return ""
 	}
-	out = neutralizeAllUnsafeMarkdownLinksLinearGo(out)
+	out = neutralizeAllUnsafeMarkdownLinksLinear(out)
 	if strings.IndexByte(out, '<') >= 0 {
-		out = replaceAllLtFastGo(out)
+		out = replaceAllLtFast(out)
 	}
 	return out
 }
 
-func isTagNameBoundaryByteSliceGo(b byte) bool {
+func isTagNameBoundaryByteSlice(b byte) bool {
 	return b == ' ' || b == '\t' || b == '\n' || b == '\v' || b == '\f' || b == '\r' || b == '/' || b == '>'
 }
 
-type htmlScannerDeadStateSliceGo struct {
+type htmlScannerDeadStateSlice struct {
 	mask                 []uint8
 	hasNoCommentClose    bool
 	noCommentCloseFrom   int
@@ -926,8 +926,8 @@ type htmlScannerDeadStateSliceGo struct {
 	nextNameBoundary     int
 }
 
-func newHTMLScannerDeadStateSliceGo() htmlScannerDeadStateSliceGo {
-	return htmlScannerDeadStateSliceGo{
+func newHTMLScannerDeadStateSlice() htmlScannerDeadStateSlice {
+	return htmlScannerDeadStateSlice{
 		nextStdCommentClose:  -2,
 		nextBangCommentClose: -2,
 		nextCdataClose:       -2,
@@ -936,7 +936,7 @@ func newHTMLScannerDeadStateSliceGo() htmlScannerDeadStateSliceGo {
 	}
 }
 
-func markDeadTagScanPathSliceGo(src string, fromIdx, stopIdx int, deadMask []uint8) {
+func markDeadTagScanPathSlice(src string, fromIdx, stopIdx int, deadMask []uint8) {
 	state := uint8(0)
 	for i := fromIdx; i < stopIdx; i++ {
 		bit := uint8(1) << state
@@ -961,7 +961,7 @@ func markDeadTagScanPathSliceGo(src string, fromIdx, stopIdx int, deadMask []uin
 	}
 }
 
-func findTagOpenEndQuoteAwareSliceGo(src string, fromIdx int, deadRef *htmlScannerDeadStateSliceGo) int {
+func findTagOpenEndQuoteAwareSlice(src string, fromIdx int, deadRef *htmlScannerDeadStateSlice) int {
 	if deadRef != nil && deadRef.nextGtPos == -1 {
 		return -1
 	}
@@ -985,7 +985,7 @@ func findTagOpenEndQuoteAwareSliceGo(src string, fromIdx int, deadRef *htmlScann
 	state := uint8(0)
 	for i := fromIdx; i < len(src); i++ {
 		if existingMask != nil && (existingMask[i]&(uint8(1)<<state)) != 0 {
-			markDeadTagScanPathSliceGo(src, fromIdx, i, existingMask)
+			markDeadTagScanPathSlice(src, fromIdx, i, existingMask)
 			return -1
 		}
 		ch := src[i]
@@ -1009,12 +1009,12 @@ func findTagOpenEndQuoteAwareSliceGo(src string, fromIdx int, deadRef *htmlScann
 		if deadRef.mask == nil {
 			deadRef.mask = make([]uint8, len(src))
 		}
-		markDeadTagScanPathSliceGo(src, fromIdx, len(src), deadRef.mask)
+		markDeadTagScanPathSlice(src, fromIdx, len(src), deadRef.mask)
 	}
 	return -1
 }
 
-func findHtmlCommentCloseEndSliceGo(src string, ltIdx int, deadRef *htmlScannerDeadStateSliceGo) int {
+func findHtmlCommentCloseEndSlice(src string, ltIdx int, deadRef *htmlScannerDeadStateSlice) int {
 	bodyStart := ltIdx + 4
 	n := len(src)
 	if bodyStart < n && src[bodyStart] == '>' {
@@ -1059,7 +1059,7 @@ func findHtmlCommentCloseEndSliceGo(src string, ltIdx int, deadRef *htmlScannerD
 	return bangIdx + 4
 }
 
-type scannedHtmlTagSliceGo struct {
+type scannedHtmlTagSlice struct {
 	index         int
 	end           int
 	tagNameLower  string
@@ -1069,15 +1069,15 @@ type scannedHtmlTagSliceGo struct {
 	attrs         string
 }
 
-func isASCIIAlphaByteSliceGo(b byte) bool {
+func isASCIIAlphaByteSlice(b byte) bool {
 	low := b | 0x20
 	return low >= 'a' && low <= 'z'
 }
 
-func tryParseTagAtSliceGo(src string, ltIdx int, deadRef *htmlScannerDeadStateSliceGo, allowDeclarations bool) (scannedHtmlTagSliceGo, bool) {
+func tryParseTagAtSlice(src string, ltIdx int, deadRef *htmlScannerDeadStateSlice, allowDeclarations bool) (scannedHtmlTagSlice, bool) {
 	n := len(src)
 	if ltIdx+2 > n {
-		return scannedHtmlTagSliceGo{}, false
+		return scannedHtmlTagSlice{}, false
 	}
 	p := ltIdx + 1
 	first := src[p]
@@ -1087,20 +1087,20 @@ func tryParseTagAtSliceGo(src string, ltIdx int, deadRef *htmlScannerDeadStateSl
 	if first == '/' {
 		isClosing = true
 		p++
-		if p >= n || !isASCIIAlphaByteSliceGo(src[p]) {
-			return scannedHtmlTagSliceGo{}, false
+		if p >= n || !isASCIIAlphaByteSlice(src[p]) {
+			return scannedHtmlTagSlice{}, false
 		}
 	} else if allowDeclarations && (first == '!' || first == '?') {
 		isDeclaration = true
 		p++
 		if p >= n {
-			return scannedHtmlTagSliceGo{}, false
+			return scannedHtmlTagSlice{}, false
 		}
 		declNext := src[p]
 		if first == '!' && declNext == '-' && p+1 < n && src[p+1] == '-' {
-			end := findHtmlCommentCloseEndSliceGo(src, ltIdx, deadRef)
+			end := findHtmlCommentCloseEndSlice(src, ltIdx, deadRef)
 			if end < 0 {
-				return scannedHtmlTagSliceGo{}, false
+				return scannedHtmlTagSlice{}, false
 			}
 			bodyStart := ltIdx + 4
 			innerEnd := bodyStart
@@ -1115,7 +1115,7 @@ func tryParseTagAtSliceGo(src string, ltIdx int, deadRef *htmlScannerDeadStateSl
 			if innerEnd > bodyStart {
 				attrs = src[bodyStart:innerEnd]
 			}
-			return scannedHtmlTagSliceGo{
+			return scannedHtmlTagSlice{
 				index:         ltIdx,
 				end:           end,
 				tagNameLower:  "!--",
@@ -1127,7 +1127,7 @@ func tryParseTagAtSliceGo(src string, ltIdx int, deadRef *htmlScannerDeadStateSl
 		if first == '!' && declNext == '[' && strings.HasPrefix(src[p:], "[CDATA[") {
 			afterCdata := p + 7
 			if deadRef.hasNoCdataClose && afterCdata >= deadRef.noCdataCloseFrom {
-				return scannedHtmlTagSliceGo{}, false
+				return scannedHtmlTagSlice{}, false
 			}
 			cdataEnd := deadRef.nextCdataClose
 			if cdataEnd != -1 && cdataEnd < afterCdata {
@@ -1144,9 +1144,9 @@ func tryParseTagAtSliceGo(src string, ltIdx int, deadRef *htmlScannerDeadStateSl
 					deadRef.hasNoCdataClose = true
 					deadRef.noCdataCloseFrom = afterCdata
 				}
-				return scannedHtmlTagSliceGo{}, false
+				return scannedHtmlTagSlice{}, false
 			}
-			return scannedHtmlTagSliceGo{
+			return scannedHtmlTagSlice{
 				index:         ltIdx,
 				end:           cdataEnd + 3,
 				tagNameLower:  "![cdata[",
@@ -1155,11 +1155,11 @@ func tryParseTagAtSliceGo(src string, ltIdx int, deadRef *htmlScannerDeadStateSl
 				attrs:         src[afterCdata:cdataEnd],
 			}, true
 		}
-		if !isASCIIAlphaByteSliceGo(declNext) {
-			return scannedHtmlTagSliceGo{}, false
+		if !isASCIIAlphaByteSlice(declNext) {
+			return scannedHtmlTagSlice{}, false
 		}
-	} else if !isASCIIAlphaByteSliceGo(first) {
-		return scannedHtmlTagSliceGo{}, false
+	} else if !isASCIIAlphaByteSlice(first) {
+		return scannedHtmlTagSlice{}, false
 	}
 
 	nameStart := p
@@ -1170,7 +1170,7 @@ func tryParseTagAtSliceGo(src string, ltIdx int, deadRef *htmlScannerDeadStateSl
 	nameEnd := deadRef.nextNameBoundary
 	if nameEnd != -1 && nameEnd < p {
 		q := p
-		for q < n && !isTagNameBoundaryByteSliceGo(src[q]) {
+		for q < n && !isTagNameBoundaryByteSlice(src[q]) {
 			q++
 		}
 		if q < n {
@@ -1181,7 +1181,7 @@ func tryParseTagAtSliceGo(src string, ltIdx int, deadRef *htmlScannerDeadStateSl
 		deadRef.nextNameBoundary = nameEnd
 	}
 	if nameEnd == -1 {
-		return scannedHtmlTagSliceGo{}, false
+		return scannedHtmlTagSlice{}, false
 	}
 	p = nameEnd
 
@@ -1190,13 +1190,13 @@ func tryParseTagAtSliceGo(src string, ltIdx int, deadRef *htmlScannerDeadStateSl
 		rel := strings.IndexByte(src[p:], '>')
 		if rel < 0 {
 			deadRef.nextGtPos = -1
-			return scannedHtmlTagSliceGo{}, false
+			return scannedHtmlTagSlice{}, false
 		}
 		openEnd = p + rel
 	} else {
-		openEnd = findTagOpenEndQuoteAwareSliceGo(src, p, deadRef)
+		openEnd = findTagOpenEndQuoteAwareSlice(src, p, deadRef)
 		if openEnd < 0 {
-			return scannedHtmlTagSliceGo{}, false
+			return scannedHtmlTagSlice{}, false
 		}
 	}
 
@@ -1204,14 +1204,14 @@ func tryParseTagAtSliceGo(src string, ltIdx int, deadRef *htmlScannerDeadStateSl
 	if strings.IndexByte(rawName, 0) >= 0 {
 		rawName = strings.ReplaceAll(rawName, "\x00", "")
 	}
-	tagNameLower := asciiLowerSliceGo(rawName)
+	tagNameLower := asciiLowerSlice(rawName)
 	rawAttrs := src[p:openEnd]
 	isSelfClosing := !isClosing && (isDeclaration || (openEnd > p && src[openEnd-1] == '/'))
 	attrs := rawAttrs
 	if !isClosing && !isDeclaration && isSelfClosing && len(rawAttrs) > 0 {
 		attrs = rawAttrs[:len(rawAttrs)-1]
 	}
-	return scannedHtmlTagSliceGo{
+	return scannedHtmlTagSlice{
 		index:         ltIdx,
 		end:           openEnd + 1,
 		tagNameLower:  tagNameLower,
@@ -1222,12 +1222,12 @@ func tryParseTagAtSliceGo(src string, ltIdx int, deadRef *htmlScannerDeadStateSl
 	}, true
 }
 
-func scanHtmlTagsLinearSliceGo(rawHTML string, maxChars int, allowDeclarations bool, onTag func(scannedHtmlTagSliceGo) bool) {
+func scanHtmlTagsLinearSlice(rawHTML string, maxChars int, allowDeclarations bool, onTag func(scannedHtmlTagSlice) bool) {
 	src := rawHTML
 	if maxChars > 0 && len(src) > maxChars {
-		src = truncateValidUTF8SliceGo(src, maxChars)
+		src = truncateValidUTF8Slice(src, maxChars)
 	}
-	deadRef := newHTMLScannerDeadStateSliceGo()
+	deadRef := newHTMLScannerDeadStateSlice()
 	rel := strings.IndexByte(src, '<')
 	if rel < 0 {
 		return
@@ -1237,7 +1237,7 @@ func scanHtmlTagsLinearSliceGo(rawHTML string, maxChars int, allowDeclarations b
 		if deadRef.nextGtPos == -1 {
 			break
 		}
-		parsed, ok := tryParseTagAtSliceGo(src, pos, &deadRef, allowDeclarations)
+		parsed, ok := tryParseTagAtSlice(src, pos, &deadRef, allowDeclarations)
 		if !ok {
 			if deadRef.mask != nil || deadRef.hasNoCommentClose || deadRef.hasNoCdataClose || deadRef.nextGtPos == -1 {
 				if deadRef.nextGtPos == -2 || (deadRef.nextGtPos != -1 && deadRef.nextGtPos <= pos) {
@@ -1291,19 +1291,19 @@ func scanHtmlTagsLinearSliceGo(rawHTML string, maxChars int, allowDeclarations b
 	}
 }
 
-func truncateValidUTF8SliceGo(s string, maxBytes int) string {
+func truncateValidUTF8Slice(s string, maxBytes int) string {
 	if len(s) <= maxBytes {
 		return s
 	}
 	cut := maxBytes
-	floor := maxIntSliceGo(0, maxBytes-3)
+	floor := maxIntSlice(0, maxBytes-3)
 	for cut > floor && (s[cut]&0xC0) == 0x80 {
 		cut--
 	}
 	return s[:cut]
 }
 
-func guardSplitTagReassemblySliceGo(out *[]string, nextSuffix string, deferSet map[string]bool) {
+func guardSplitTagReassemblySlice(out *[]string, nextSuffix string, deferSet map[string]bool) {
 	if nextSuffix == "" {
 		return
 	}
@@ -1316,14 +1316,14 @@ func guardSplitTagReassemblySliceGo(out *[]string, nextSuffix string, deferSet m
 		return
 	}
 	tail := chunks[chunkIdx]
-	minScan := maxIntSliceGo(0, len(tail)-64)
+	minScan := maxIntSlice(0, len(tail)-64)
 	ltPos := -1
 	for i := len(tail) - 1; i >= minScan; i-- {
 		ch := tail[i]
 		if ch == '>' || ch == '"' || ch == '\'' || ch == '=' {
 			return
 		}
-		if isTagNameBoundaryByteSliceGo(ch) && ch != '/' {
+		if isTagNameBoundaryByteSlice(ch) && ch != '/' {
 			return
 		}
 		if ch == '<' {
@@ -1340,7 +1340,7 @@ func guardSplitTagReassemblySliceGo(out *[]string, nextSuffix string, deferSet m
 		if len(sfx) > 24 {
 			sfx = sfx[:24]
 		}
-		combined := asciiLowerSliceGo(strings.ReplaceAll(prefixAfterLt+sfx, "\x00", ""))
+		combined := asciiLowerSlice(strings.ReplaceAll(prefixAfterLt+sfx, "\x00", ""))
 		checkStart := 0
 		if strings.HasPrefix(combined, "/") {
 			checkStart = 1
@@ -1348,7 +1348,7 @@ func guardSplitTagReassemblySliceGo(out *[]string, nextSuffix string, deferSet m
 		for target := range deferSet {
 			if strings.HasPrefix(combined[checkStart:], target) {
 				afterIdx := checkStart + len(target)
-				if afterIdx < len(combined) && isTagNameBoundaryByteSliceGo(combined[afterIdx]) {
+				if afterIdx < len(combined) && isTagNameBoundaryByteSlice(combined[afterIdx]) {
 					return
 				}
 			}
@@ -1357,18 +1357,18 @@ func guardSplitTagReassemblySliceGo(out *[]string, nextSuffix string, deferSet m
 	chunks[chunkIdx] = tail[:ltPos] + "&lt;" + tail[ltPos+1:]
 }
 
-func stripHtmlCommentsWithGuardSliceGo(rawHTML string, maxChars int) string {
-	src := truncateValidUTF8SliceGo(rawHTML, maxChars)
+func stripHtmlCommentsWithGuardSlice(rawHTML string, maxChars int) string {
+	src := truncateValidUTF8Slice(rawHTML, maxChars)
 	rel := strings.Index(src, "<!--")
 	if rel < 0 {
 		return src
 	}
-	deadRef := newHTMLScannerDeadStateSliceGo()
+	deadRef := newHTMLScannerDeadStateSlice()
 	var out []string
 	cursor := 0
 	pos := rel
 	for pos >= 0 {
-		closeEnd := findHtmlCommentCloseEndSliceGo(src, pos, &deadRef)
+		closeEnd := findHtmlCommentCloseEndSlice(src, pos, &deadRef)
 		if closeEnd < 0 {
 			abrupt1 := strings.Index(src[pos+4:], "<!-->")
 			abrupt2 := strings.Index(src[pos+4:], "<!--->")
@@ -1386,7 +1386,7 @@ func stripHtmlCommentsWithGuardSliceGo(rawHTML string, maxChars int) string {
 			out = append(out, src[cursor:pos])
 		}
 		if closeEnd < len(src) {
-			guardSplitTagReassemblySliceGo(&out, src[closeEnd:minIntSliceGo(len(src), closeEnd+24)], dangerousBlockTagsSliceGo)
+			guardSplitTagReassemblySlice(&out, src[closeEnd:minIntSlice(len(src), closeEnd+24)], dangerousBlockTagsSlice)
 		}
 		cursor = closeEnd
 		nx := strings.Index(src[cursor:], "<!--")
@@ -1404,7 +1404,7 @@ func stripHtmlCommentsWithGuardSliceGo(rawHTML string, maxChars int) string {
 	return strings.Join(out, "")
 }
 
-func findNextValidCloseTagSliceGo(lower, src, closeNeedle string, fromIdx int) int {
+func findNextValidCloseTagSlice(lower, src, closeNeedle string, fromIdx int) int {
 	pos := fromIdx
 	for pos < len(lower) {
 		rel := strings.Index(lower[pos:], closeNeedle)
@@ -1413,7 +1413,7 @@ func findNextValidCloseTagSliceGo(lower, src, closeNeedle string, fromIdx int) i
 		}
 		closePos := pos + rel
 		after := closePos + len(closeNeedle)
-		if after < len(src) && isTagNameBoundaryByteSliceGo(src[after]) {
+		if after < len(src) && isTagNameBoundaryByteSlice(src[after]) {
 			return closePos
 		}
 		pos = after
@@ -1421,15 +1421,15 @@ func findNextValidCloseTagSliceGo(lower, src, closeNeedle string, fromIdx int) i
 	return -1
 }
 
-func replaceHtmlTagBlocksLinearSliceGo(
+func replaceHtmlTagBlocksLinearSlice(
 	rawHTML string,
 	tagNameLower string,
 	maxChars int,
 	deferSet map[string]bool,
 	replacer func(fullMatch, attrStr, innerHTML string) string,
 ) string {
-	src := stripAllNulBytesSliceGo(truncateValidUTF8SliceGo(rawHTML, maxChars))
-	lower := asciiLowerSliceGo(src)
+	src := stripAllNulBytesSlice(truncateValidUTF8Slice(rawHTML, maxChars))
+	lower := asciiLowerSlice(src)
 	openNeedle := "<" + tagNameLower
 	closeNeedle := "</" + tagNameLower
 	firstHit := strings.Index(lower, openNeedle)
@@ -1437,14 +1437,14 @@ func replaceHtmlTagBlocksLinearSliceGo(
 		return src
 	}
 
-	deadRef := newHTMLScannerDeadStateSliceGo()
+	deadRef := newHTMLScannerDeadStateSlice()
 	var out []string
 	cursor := 0
 	cachedClosePos := -2
 
 	for firstHit >= 0 {
 		afterNameIdx := firstHit + len(openNeedle)
-		if afterNameIdx >= len(src) || !isTagNameBoundaryByteSliceGo(src[afterNameIdx]) {
+		if afterNameIdx >= len(src) || !isTagNameBoundaryByteSlice(src[afterNameIdx]) {
 			nx := strings.Index(lower[afterNameIdx:], openNeedle)
 			if nx < 0 {
 				break
@@ -1452,7 +1452,7 @@ func replaceHtmlTagBlocksLinearSliceGo(
 			firstHit = afterNameIdx + nx
 			continue
 		}
-		openEnd := findTagOpenEndQuoteAwareSliceGo(src, afterNameIdx, &deadRef)
+		openEnd := findTagOpenEndQuoteAwareSlice(src, afterNameIdx, &deadRef)
 		if openEnd < 0 {
 			out = append(out, src[cursor:firstHit])
 			cursor = len(src)
@@ -1465,7 +1465,7 @@ func replaceHtmlTagBlocksLinearSliceGo(
 		if openEnd > afterNameIdx && src[openEnd-1] == '/' {
 			rep := replacer(src[firstHit:openEnd+1], attrStr[:len(attrStr)-1], "")
 			if rep == "" && openEnd+1 < len(src) {
-				guardSplitTagReassemblySliceGo(&out, src[openEnd+1:minIntSliceGo(len(src), openEnd+25)], deferSet)
+				guardSplitTagReassemblySlice(&out, src[openEnd+1:minIntSlice(len(src), openEnd+25)], deferSet)
 			} else {
 				out = append(out, rep)
 			}
@@ -1479,7 +1479,7 @@ func replaceHtmlTagBlocksLinearSliceGo(
 		}
 
 		if cachedClosePos != -1 && cachedClosePos < openEnd+1 {
-			cachedClosePos = findNextValidCloseTagSliceGo(lower, src, closeNeedle, openEnd+1)
+			cachedClosePos = findNextValidCloseTagSlice(lower, src, closeNeedle, openEnd+1)
 		}
 		if cachedClosePos < 0 {
 			if tagNameLower == "script" || tagNameLower == "style" {
@@ -1504,7 +1504,7 @@ func replaceHtmlTagBlocksLinearSliceGo(
 		inner := src[openEnd+1 : cachedClosePos]
 		rep := replacer(src[firstHit:closeEnd+1], attrStr, inner)
 		if rep == "" && closeEnd+1 < len(src) {
-			guardSplitTagReassemblySliceGo(&out, src[closeEnd+1:minIntSliceGo(len(src), closeEnd+25)], deferSet)
+			guardSplitTagReassemblySlice(&out, src[closeEnd+1:minIntSlice(len(src), closeEnd+25)], deferSet)
 		} else {
 			out = append(out, rep)
 		}
@@ -1525,27 +1525,27 @@ func replaceHtmlTagBlocksLinearSliceGo(
 	return strings.Join(out, "")
 }
 
-func stripHtmlTagsLinearSliceGo(rawHTML string, tagNamesLower []string, replacement string, maxChars int) string {
-	cur := stripAllNulBytesSliceGo(truncateValidUTF8SliceGo(rawHTML, maxChars))
+func stripHtmlTagsLinearSlice(rawHTML string, tagNamesLower []string, replacement string, maxChars int) string {
+	cur := stripAllNulBytesSlice(truncateValidUTF8Slice(rawHTML, maxChars))
 	if strings.IndexByte(cur, '<') < 0 || len(tagNamesLower) == 0 {
 		return cur
 	}
 	targetSet := make(map[string]bool, len(tagNamesLower))
 	for _, t := range tagNamesLower {
-		targetSet[asciiLowerSliceGo(t)] = true
+		targetSet[asciiLowerSlice(t)] = true
 	}
 	var deferSet map[string]bool
 	if replacement == "" {
 		deferSet = targetSet
 	}
-	initialLower := asciiLowerSliceGo(cur)
+	initialLower := asciiLowerSlice(cur)
 	changedAny := false
 	for _, tag := range tagNamesLower {
-		tl := asciiLowerSliceGo(tag)
+		tl := asciiLowerSlice(tag)
 		if !strings.Contains(initialLower, "<"+tl) {
 			continue
 		}
-		next := replaceHtmlTagBlocksLinearSliceGo(cur, tl, maxChars, deferSet, func(_, _, _ string) string {
+		next := replaceHtmlTagBlocksLinearSlice(cur, tl, maxChars, deferSet, func(_, _, _ string) string {
 			return replacement
 		})
 		if next != cur {
@@ -1556,13 +1556,13 @@ func stripHtmlTagsLinearSliceGo(rawHTML string, tagNamesLower []string, replacem
 	if changedAny && replacement == "" {
 		for pass := 0; pass < 8; pass++ {
 			prevLen := len(cur)
-			lower := asciiLowerSliceGo(cur)
+			lower := asciiLowerSlice(cur)
 			matchedAny := false
 			for _, tag := range tagNamesLower {
-				tl := asciiLowerSliceGo(tag)
+				tl := asciiLowerSlice(tag)
 				if strings.Contains(lower, "<"+tl) {
 					matchedAny = true
-					cur = replaceHtmlTagBlocksLinearSliceGo(cur, tl, maxChars, deferSet, func(_, _, _ string) string {
+					cur = replaceHtmlTagBlocksLinearSlice(cur, tl, maxChars, deferSet, func(_, _, _ string) string {
 						return replacement
 					})
 				}
@@ -1575,15 +1575,15 @@ func stripHtmlTagsLinearSliceGo(rawHTML string, tagNamesLower []string, replacem
 	return cur
 }
 
-func stripHtmlTagsQuoteAwareLinearSliceGo(rawHTML string, replacement string, maxChars int) string {
-	src := truncateValidUTF8SliceGo(rawHTML, maxChars)
+func stripHtmlTagsQuoteAwareLinearSlice(rawHTML string, replacement string, maxChars int) string {
+	src := truncateValidUTF8Slice(rawHTML, maxChars)
 	if strings.IndexByte(src, '<') < 0 {
 		return src
 	}
 	if replacement != "" {
 		var sb strings.Builder
 		cursor := 0
-		scanHtmlTagsLinearSliceGo(src, maxChars, true, func(tag scannedHtmlTagSliceGo) bool {
+		scanHtmlTagsLinearSlice(src, maxChars, true, func(tag scannedHtmlTagSlice) bool {
 			if cursor == 0 && sb.Cap() == 0 {
 				sb.Grow(len(src))
 			}
@@ -1604,12 +1604,12 @@ func stripHtmlTagsQuoteAwareLinearSliceGo(rawHTML string, replacement string, ma
 	}
 	var out []string
 	cursor := 0
-	scanHtmlTagsLinearSliceGo(src, maxChars, true, func(tag scannedHtmlTagSliceGo) bool {
+	scanHtmlTagsLinearSlice(src, maxChars, true, func(tag scannedHtmlTagSlice) bool {
 		if tag.index > cursor {
 			out = append(out, src[cursor:tag.index])
 		}
 		if tag.end < len(src) {
-			guardSplitTagReassemblySliceGo(&out, src[tag.end:minIntSliceGo(len(src), tag.end+24)], nil)
+			guardSplitTagReassemblySlice(&out, src[tag.end:minIntSlice(len(src), tag.end+24)], nil)
 		}
 		cursor = tag.end
 		return true
@@ -1623,7 +1623,7 @@ func stripHtmlTagsQuoteAwareLinearSliceGo(rawHTML string, replacement string, ma
 	return strings.Join(out, "")
 }
 
-type parsedSimpleSelectorSliceGo struct {
+type parsedSimpleSelectorSlice struct {
 	tag        string
 	id         string
 	classes    []string
@@ -1632,7 +1632,7 @@ type parsedSimpleSelectorSliceGo struct {
 	hasAttrVal bool
 }
 
-func splitSelectorCombinatorsSliceGo(s string) string {
+func splitSelectorCombinatorsSlice(s string) string {
 	last := s
 	curStart := -1
 	for i := 0; i < len(s); i++ {
@@ -1652,16 +1652,16 @@ func splitSelectorCombinatorsSliceGo(s string) string {
 	return last
 }
 
-func parseSimpleSelectorSliceGo(rawSelector string) *parsedSimpleSelectorSliceGo {
+func parseSimpleSelectorSlice(rawSelector string) *parsedSimpleSelectorSlice {
 	s := strings.TrimSpace(rawSelector)
 	if s == "" {
 		return nil
 	}
-	rest := splitSelectorCombinatorsSliceGo(s)
-	out := &parsedSimpleSelectorSliceGo{}
+	rest := splitSelectorCombinatorsSlice(s)
+	out := &parsedSimpleSelectorSlice{}
 
-	if loc := reAttrSelectorBracketSliceGo.FindStringSubmatchIndex(rest); loc != nil {
-		out.attrName = asciiLowerSliceGo(rest[loc[2]:loc[3]])
+	if loc := reAttrSelectorBracketSlice.FindStringSubmatchIndex(rest); loc != nil {
+		out.attrName = asciiLowerSlice(rest[loc[2]:loc[3]])
 		if loc[4] >= 0 {
 			out.attrVal = rest[loc[4]:loc[5]]
 			out.hasAttrVal = true
@@ -1675,22 +1675,22 @@ func parseSimpleSelectorSliceGo(rawSelector string) *parsedSimpleSelectorSliceGo
 		rest = rest[:loc[0]] + rest[loc[1]:]
 	}
 
-	if loc := reAttrSelectorIDSliceGo.FindStringSubmatchIndex(rest); loc != nil {
+	if loc := reAttrSelectorIDSlice.FindStringSubmatchIndex(rest); loc != nil {
 		out.id = rest[loc[2]:loc[3]]
 		rest = rest[:loc[0]] + rest[loc[1]:]
 	}
 
-	for _, m := range reAttrSelectorClassSliceGo.FindAllStringSubmatch(rest, -1) {
+	for _, m := range reAttrSelectorClassSlice.FindAllStringSubmatch(rest, -1) {
 		out.classes = append(out.classes, m[1])
 	}
-	rest = strings.TrimSpace(reAttrSelectorClassSliceGo.ReplaceAllString(rest, ""))
-	if rest != "" && rest != "*" && reSimpleTagNameSliceGo.MatchString(rest) {
-		out.tag = asciiLowerSliceGo(rest)
+	rest = strings.TrimSpace(reAttrSelectorClassSlice.ReplaceAllString(rest, ""))
+	if rest != "" && rest != "*" && reSimpleTagNameSlice.MatchString(rest) {
+		out.tag = asciiLowerSlice(rest)
 	}
 	return out
 }
 
-func unescapeOpenTagAttrValSliceGo(v string) string {
+func unescapeOpenTagAttrValSlice(v string) string {
 	if strings.IndexByte(v, '&') < 0 {
 		return v
 	}
@@ -1700,13 +1700,13 @@ func unescapeOpenTagAttrValSliceGo(v string) string {
 	return v
 }
 
-func parseOpenTagAttributesSliceGo(attrChunk string) map[string]string {
+func parseOpenTagAttributesSlice(attrChunk string) map[string]string {
 	attrs := make(map[string]string)
 	if strings.TrimSpace(attrChunk) == "" {
 		return attrs
 	}
-	for _, loc := range reOpenTagAttrPairSliceGo.FindAllStringSubmatchIndex(attrChunk, -1) {
-		key := asciiLowerSliceGo(attrChunk[loc[2]:loc[3]])
+	for _, loc := range reOpenTagAttrPairSlice.FindAllStringSubmatchIndex(attrChunk, -1) {
+		key := asciiLowerSlice(attrChunk[loc[2]:loc[3]])
 		val := ""
 		if loc[4] >= 0 {
 			val = attrChunk[loc[4]:loc[5]]
@@ -1715,7 +1715,7 @@ func parseOpenTagAttributesSliceGo(attrChunk string) map[string]string {
 		} else if loc[8] >= 0 {
 			val = attrChunk[loc[8]:loc[9]]
 		}
-		attrs[key] = unescapeOpenTagAttrValSliceGo(val)
+		attrs[key] = unescapeOpenTagAttrValSlice(val)
 	}
 	return attrs
 }
@@ -1723,11 +1723,11 @@ func parseOpenTagAttributesSliceGo(attrChunk string) map[string]string {
 // ExtractHTMLAttributesBySelectors extracts HTML attribute values matching up to 25 CSS selectors
 // across up to 25,000 open tags (up to 200 values per selector) in linear O(N) time.
 func ExtractHTMLAttributesBySelectors(rawHTML string, selectors []AttrSelectorSpec) []AttrSelectorItem {
-	cleanedHTML := stripHtmlTagsLinearSliceGo(
-		stripHtmlCommentsWithGuardSliceGo(rawHTML, maxHTMLScanBytesSliceGo),
+	cleanedHTML := stripHtmlTagsLinearSlice(
+		stripHtmlCommentsWithGuardSlice(rawHTML, maxHTMLScanBytesSlice),
 		[]string{"script", "style", "template"},
 		"",
-		maxHTMLScanBytesSliceGo,
+		maxHTMLScanBytesSlice,
 	)
 
 	type openTagEntry struct {
@@ -1735,26 +1735,26 @@ func ExtractHTMLAttributesBySelectors(rawHTML string, selectors []AttrSelectorSp
 		attrs map[string]string
 	}
 	var openTags []openTagEntry
-	scanHtmlTagsLinearSliceGo(cleanedHTML, maxHTMLScanBytesSliceGo, false, func(t scannedHtmlTagSliceGo) bool {
+	scanHtmlTagsLinearSlice(cleanedHTML, maxHTMLScanBytesSlice, false, func(t scannedHtmlTagSlice) bool {
 		if t.isClosing || t.isDeclaration {
 			return true
 		}
 		openTags = append(openTags, openTagEntry{
 			tag:   t.tagNameLower,
-			attrs: parseOpenTagAttributesSliceGo(t.attrs),
+			attrs: parseOpenTagAttributesSlice(t.attrs),
 		})
 		return len(openTags) < 25000
 	})
 
-	limit := minIntSliceGo(len(selectors), 25)
+	limit := minIntSlice(len(selectors), 25)
 	results := make([]AttrSelectorItem, 0, limit)
 	for _, spec := range selectors[:limit] {
 		selStr := strings.TrimSpace(spec.Selector)
-		attrTarget := asciiLowerSliceGo(strings.TrimSpace(spec.Attribute))
+		attrTarget := asciiLowerSlice(strings.TrimSpace(spec.Attribute))
 		if selStr == "" || attrTarget == "" {
 			continue
 		}
-		parsed := parseSimpleSelectorSliceGo(selStr)
+		parsed := parseSimpleSelectorSlice(selStr)
 		if parsed == nil {
 			results = append(results, AttrSelectorItem{
 				Selector:  selStr,
@@ -1824,12 +1824,12 @@ func IsSafePublicHostname(rawHost string) bool {
 	return publichost.Name(rawHost) && (strings.Contains(host, "_") || !IsPublicOrPrivateSuffix(host))
 }
 
-func normalizePublicProductImageURLSliceGo(raw string, baseURL string) string {
+func normalizePublicProductImageURLSlice(raw string, baseURL string) string {
 	trimmed := strings.TrimSpace(raw)
 	if trimmed == "" {
 		return ""
 	}
-	lowPfx := asciiLowerSliceGo(trimmed[:minIntSliceGo(len(trimmed), 12)])
+	lowPfx := asciiLowerSlice(trimmed[:minIntSlice(len(trimmed), 12)])
 	if strings.HasPrefix(lowPfx, "data:") || strings.HasPrefix(lowPfx, "blob:") || strings.HasPrefix(lowPfx, "javascript:") {
 		return ""
 	}
@@ -1859,7 +1859,7 @@ func normalizePublicProductImageURLSliceGo(raw string, baseURL string) string {
 		}
 		resolved = u
 	}
-	scheme := asciiLowerSliceGo(resolved.Scheme)
+	scheme := asciiLowerSlice(resolved.Scheme)
 	if scheme != "https" && scheme != "http" {
 		return ""
 	}
@@ -1871,7 +1871,7 @@ func normalizePublicProductImageURLSliceGo(raw string, baseURL string) string {
 	if port != "" && port != "80" && port != "443" {
 		return ""
 	}
-	hostname := asciiLowerSliceGo(resolved.Hostname())
+	hostname := asciiLowerSlice(resolved.Hostname())
 	if !IsSafePublicHostname(hostname) {
 		return ""
 	}
@@ -1886,7 +1886,7 @@ func normalizePublicProductImageURLSliceGo(raw string, baseURL string) string {
 	return resolved.String()
 }
 
-func decodeBasicEntitiesSliceGo(s string) string {
+func decodeBasicEntitiesSlice(s string) string {
 	if strings.IndexByte(s, '&') < 0 {
 		return s
 	}
@@ -1902,7 +1902,7 @@ func decodeBasicEntitiesSliceGo(s string) string {
 		semi := strings.IndexByte(s[i+1:], ';')
 		if semi >= 0 && semi <= 12 {
 			body := s[i+1 : i+1+semi]
-			low := asciiLowerSliceGo(body)
+			low := asciiLowerSlice(body)
 			matched := true
 			switch low {
 			case "nbsp":
@@ -1944,7 +1944,7 @@ func decodeBasicEntitiesSliceGo(s string) string {
 	return sb.String()
 }
 
-func parseJSONValueSliceGo(raw string) any {
+func parseJSONValueSlice(raw string) any {
 	trimmed := strings.TrimPrefix(raw, "\uFEFF")
 	var v any
 	if err := json.Unmarshal([]byte(trimmed), &v); err != nil {
@@ -1953,11 +1953,11 @@ func parseJSONValueSliceGo(raw string) any {
 	return v
 }
 
-func extractJsonLdObjectsSliceGo(rawHTML string, maxEntities int) []map[string]any {
-	if !strings.Contains(asciiLowerSliceGo(rawHTML), "ld+json") {
+func extractJsonLdObjectsSlice(rawHTML string, maxEntities int) []map[string]any {
+	if !strings.Contains(asciiLowerSlice(rawHTML), "ld+json") {
 		return nil
 	}
-	capCount := maxIntSliceGo(1, minIntSliceGo(250, maxEntities))
+	capCount := maxIntSlice(1, minIntSlice(250, maxEntities))
 	var results []map[string]any
 
 	var pushItem func(item any, depth int)
@@ -1986,17 +1986,17 @@ func extractJsonLdObjectsSliceGo(rawHTML string, maxEntities int) []map[string]a
 		}
 	}
 
-	replaceHtmlTagBlocksLinearSliceGo(rawHTML, "script", maxHTMLScanBytesSliceGo, nil, func(_, attrStr, inner string) string {
-		if len(results) >= capCount || !reJsonLdScriptTypeSliceGo.MatchString(attrStr) {
+	replaceHtmlTagBlocksLinearSlice(rawHTML, "script", maxHTMLScanBytesSlice, nil, func(_, attrStr, inner string) string {
+		if len(results) >= capCount || !reJsonLdScriptTypeSlice.MatchString(attrStr) {
 			return ""
 		}
 		raw := strings.TrimSpace(inner)
-		if raw == "" || len(raw) > maxHTMLScanBytesSliceGo {
+		if raw == "" || len(raw) > maxHTMLScanBytesSlice {
 			return ""
 		}
-		parsed := parseJSONValueSliceGo(raw)
+		parsed := parseJSONValueSlice(raw)
 		if parsed == nil && strings.IndexByte(raw, '&') >= 0 {
-			parsed = parseJSONValueSliceGo(decodeBasicEntitiesSliceGo(raw))
+			parsed = parseJSONValueSlice(decodeBasicEntitiesSlice(raw))
 		}
 		pushItem(parsed, 0)
 		return ""
@@ -2004,17 +2004,17 @@ func extractJsonLdObjectsSliceGo(rawHTML string, maxEntities int) []map[string]a
 	return results
 }
 
-func matchMetaContentSliceGo(rawHTML string, names []string) string {
+func matchMetaContentSlice(rawHTML string, names []string) string {
 	wanted := make(map[string]int, len(names))
 	for idx, n := range names {
-		wanted[asciiLowerSliceGo(n)] = idx
+		wanted[asciiLowerSlice(n)] = idx
 	}
 	hits := make(map[int]string, len(names))
-	scanHtmlTagsLinearSliceGo(rawHTML, 160000, false, func(tag scannedHtmlTagSliceGo) bool {
+	scanHtmlTagsLinearSlice(rawHTML, 160000, false, func(tag scannedHtmlTagSlice) bool {
 		if tag.isClosing || tag.tagNameLower != "meta" {
 			return true
 		}
-		attrs := parseOpenTagAttributesSliceGo(tag.attrs)
+		attrs := parseOpenTagAttributesSlice(tag.attrs)
 		key, ok := attrs["property"]
 		if !ok {
 			key, ok = attrs["name"]
@@ -2022,7 +2022,7 @@ func matchMetaContentSliceGo(rawHTML string, names []string) string {
 		if !ok {
 			key = attrs["itemprop"]
 		}
-		orderIdx, wantedKey := wanted[asciiLowerSliceGo(key)]
+		orderIdx, wantedKey := wanted[asciiLowerSlice(key)]
 		if wantedKey {
 			if _, exists := hits[orderIdx]; !exists {
 				if content := strings.TrimSpace(attrs["content"]); content != "" {
@@ -2043,11 +2043,11 @@ func matchMetaContentSliceGo(rawHTML string, names []string) string {
 	return ""
 }
 
-func extractFirstHeadingTextLinearSliceGo(rawBody string, tagNameLower string) string {
+func extractFirstHeadingTextLinearSlice(rawBody string, tagNameLower string) string {
 	heading := ""
-	replaceHtmlTagBlocksLinearSliceGo(rawBody, tagNameLower, 200000, nil, func(_, _, inner string) string {
+	replaceHtmlTagBlocksLinearSlice(rawBody, tagNameLower, 200000, nil, func(_, _, inner string) string {
 		if heading == "" && len(inner) <= 8000 {
-			clean := strings.Join(strings.Fields(stripHtmlTagsQuoteAwareLinearSliceGo(inner, " ", 8000)), " ")
+			clean := strings.Join(strings.Fields(stripHtmlTagsQuoteAwareLinearSlice(inner, " ", 8000)), " ")
 			if clean != "" {
 				heading = clean
 			}
@@ -2057,7 +2057,7 @@ func extractFirstHeadingTextLinearSliceGo(rawBody string, tagNameLower string) s
 	return heading
 }
 
-func parsePriceValueSliceGo(rawPrice any) (any, bool) {
+func parsePriceValueSlice(rawPrice any) (any, bool) {
 	switch v := rawPrice.(type) {
 	case float64:
 		if !math.IsNaN(v) && !math.IsInf(v, 0) {
@@ -2066,7 +2066,7 @@ func parsePriceValueSliceGo(rawPrice any) (any, bool) {
 	case string:
 		trimmed := strings.TrimSpace(v)
 		if trimmed != "" {
-			if f, ok := parseNumericPriceSpanSliceGo(trimmed); ok && !math.IsNaN(f) && !math.IsInf(f, 0) && f != 0 {
+			if f, ok := parseNumericPriceSpanSlice(trimmed); ok && !math.IsNaN(f) && !math.IsInf(f, 0) && f != 0 {
 				return f, true
 			}
 			return trimmed, true
@@ -2075,7 +2075,7 @@ func parsePriceValueSliceGo(rawPrice any) (any, bool) {
 	return nil, false
 }
 
-func parseVariantPriceValueSliceGo(rawPrice any) (any, bool) {
+func parseVariantPriceValueSlice(rawPrice any) (any, bool) {
 	if rawPrice == nil {
 		return nil, false
 	}
@@ -2085,13 +2085,13 @@ func parseVariantPriceValueSliceGo(rawPrice any) (any, bool) {
 		}
 	}
 	strVal := strings.TrimSpace(fmt.Sprint(rawPrice))
-	if f, ok := parseNumericPriceSpanSliceGo(strVal); ok && !math.IsNaN(f) && !math.IsInf(f, 0) && f != 0 {
+	if f, ok := parseNumericPriceSpanSlice(strVal); ok && !math.IsNaN(f) && !math.IsInf(f, 0) && f != 0 {
 		return f, true
 	}
 	return rawPrice, true
 }
 
-func jsNumberOrRawSliceGo(v any) any {
+func jsNumberOrRawSlice(v any) any {
 	switch val := v.(type) {
 	case float64:
 		return val

@@ -212,8 +212,8 @@ async function dispatchCall(d: HubFetchDeps, call: HubFetchCall, spans: Dispatch
   recordBypass(res.status, bodyText, spans);
 
   // Move R2 manifest write + Cloudflare Workflows `INGEST.create(...)` + activity-log RPC off the
-  // synchronous HTTP response path into `ctx.waitUntil(...)` whenever `env.INGEST` and `ctx.waitUntil` are bound!
-  // Multi-tenant isolation: NEVER persist non-owner (`isPrivateTenant`) fetches into shared `META` (`pages`/`fetches`/`artifacts`/`documents`)!
+  // synchronous HTTP response path into `ctx.waitUntil(...)` whenever `env.INGEST` and `ctx.waitUntil` are bound.
+  // Multi-tenant isolation: never persist non-owner (`isPrivateTenant`) fetches into shared `META` (`pages`/`fetches`/`artifacts`/`documents`).
   const runPostFetchPersistence = () => persistFetch(d, call, { status: res.status, via, rawCompletedBody, bodyText });
 
   if (trackedCtx?.waitUntil && deferPersist) {

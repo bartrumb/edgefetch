@@ -9,7 +9,7 @@ import (
 // spaShellIDsReference is the original probe set: one strings.Contains per id value and quote style.
 func spaShellIDsReference(lowerHTML string) int {
 	found := 0
-	for value, bit := range spaShellIDBitsCSGo {
+	for value, bit := range spaShellIDBits {
 		if strings.Contains(lowerHTML, `id="`+value+`"`) || strings.Contains(lowerHTML, `id='`+value+`'`) {
 			found |= bit
 		}
@@ -25,7 +25,7 @@ func TestSpaShellIDsMatchesContainsProbes(t *testing.T) {
 		strings.Repeat("<noscript>", 2000) + strings.Repeat("<script>", 2000),
 	}
 	for _, in := range fixed {
-		if got, want := spaShellIDsCSGo(in), spaShellIDsReference(in); got != want {
+		if got, want := spaShellIDs(in), spaShellIDsReference(in); got != want {
 			t.Fatalf("spaShellIDsCSGo(%q) = %b, want %b", in, got, want)
 		}
 	}
@@ -38,7 +38,7 @@ func TestSpaShellIDsMatchesContainsProbes(t *testing.T) {
 			sb.WriteString(pieces[rng.Intn(len(pieces))])
 		}
 		in := sb.String()
-		if got, want := spaShellIDsCSGo(in), spaShellIDsReference(in); got != want {
+		if got, want := spaShellIDs(in), spaShellIDsReference(in); got != want {
 			t.Fatalf("spaShellIDsCSGo(%q) = %b, want %b", in, got, want)
 		}
 	}

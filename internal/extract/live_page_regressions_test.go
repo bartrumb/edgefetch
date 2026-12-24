@@ -160,7 +160,7 @@ func TestLivePageDetails(t *testing.T) {
 		t.Errorf("sphinx title: %+v", got)
 	}
 	rfc := `<html class="RFC"><head><title>RFC 9421: HTTP Message Signatures</title><meta content="xml2rfc 3.23.0" name="generator"></head><body class="xml2rfc"><div id="internal-metadata"><dl id="identifiers"><dt class="label-stream">Stream:</dt><dd class="stream">Internet Engineering Task Force (IETF)</dd><dt>Category:</dt><dd>Standards Track</dd></dl></div><h1 id="rfcnum">RFC 9421</h1><h1 id="title">HTTP Message Signatures</h1><section id="section-abstract"><h2 id="abstract">Abstract</h2><p>` + long + `</p></section></body></html>`
-	_, md, _, ok := extractXML2RFCMarkdownGo(rfc, "https://datatracker.ietf.org/doc/html/rfc9421", "RFC 9421")
+	_, md, _, ok := extractXML2RFCMarkdown(rfc, "https://datatracker.ietf.org/doc/html/rfc9421", "RFC 9421")
 	if !ok || !strings.Contains(md, "**Stream**: Internet Engineering Task Force (IETF)") {
 		t.Errorf("RFC metadata terms (ok=%v):\n%s", ok, md)
 	}

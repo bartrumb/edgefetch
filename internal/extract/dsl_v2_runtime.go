@@ -17,7 +17,7 @@ const goFormatterPrefix = "legacy/"
 
 const routeUsesPattern = "^(shared|engines|self|legacy)/[a-z0-9][a-z0-9_.-]{0,95}$"
 
-func isValidRouteUsesGo(uses string) bool {
+func isValidRouteUses(uses string) bool {
 	prefix, name, ok := strings.Cut(uses, "/")
 	if !ok || len(name) == 0 || len(name) > 96 {
 		return false
@@ -37,7 +37,7 @@ func isValidRouteUsesGo(uses string) bool {
 	return true
 }
 
-func isPrintableASCIIRangeGo(s string, minLen, maxLen int) bool {
+func isPrintableASCIIRange(s string, minLen, maxLen int) bool {
 	if len(s) < minLen || len(s) > maxLen {
 		return false
 	}
@@ -53,19 +53,19 @@ func isZeroDeclarativeExtractSpec(e DeclarativeExtractSpec) bool {
 	return reflect.ValueOf(e).IsZero()
 }
 
-func validateRouteUsesFieldsGo(scope, uses string, params map[string]string, justification string, isHTML bool) error {
-	if !isValidRouteUsesGo(uses) {
+func validateRouteUsesFields(scope, uses string, params map[string]string, justification string, isHTML bool) error {
+	if !isValidRouteUses(uses) {
 		return fmt.Errorf("%s.uses %q must match %s", scope, uses, routeUsesPattern)
 	}
 	if len(params) > 16 {
 		return fmt.Errorf("%s.params exceeds 16 entries", scope)
 	}
 	for pk, pv := range params {
-		if !isPrintableASCIIRangeGo(pk, 1, 64) || !isPrintableASCIIRangeGo(pv, 0, 512) {
+		if !isPrintableASCIIRange(pk, 1, 64) || !isPrintableASCIIRange(pv, 0, 512) {
 			return fmt.Errorf("%s.params[%q] must be printable ASCII (key <= 64, val <= 512)", scope, pk)
 		}
 	}
-	if justification != "" && !isPrintableASCIIRangeGo(justification, 1, 512) {
+	if justification != "" && !isPrintableASCIIRange(justification, 1, 512) {
 		return fmt.Errorf("%s.justification must be printable ASCII <= 512 chars", scope)
 	}
 	if name, isGo := strings.CutPrefix(uses, goFormatterPrefix); isGo {
@@ -94,22 +94,22 @@ func dslVarConvertsHTML(v dsl.VarSpec) bool {
 	return false
 }
 
-func validateDSLV2VarGo(scope string, v dsl.VarSpec) error {
+func validateDSLV2Var(scope string, v dsl.VarSpec) error {
 	if reason := dsl.ValidateEachSpec(v, 0); reason != "" {
 		return fmt.Errorf("%s: %s", scope, reason)
 	}
-	return validateDSLV2VarBodyGo(scope, v)
+	return validateDSLV2VarBody(scope, v)
 }
 
 // validateDSLV2VarBodyGo checks one var and, recursively, the element var of its `each`.
-func validateDSLV2VarBodyGo(scope string, v dsl.VarSpec) error {
+func validateDSLV2VarBody(scope string, v dsl.VarSpec) error {
 	if v.Each != nil {
-		if err := validateDSLV2VarBodyGo(scope+".each", *v.Each); err != nil {
+		if err := validateDSLV2VarBody(scope+".each", *v.Each); err != nil {
 			return err
 		}
 	}
 	for _, name := range sortedMapKeys(v.EachVars) {
-		if err := validateDSLV2VarBodyGo(scope+".eachVars."+name, v.EachVars[name]); err != nil {
+		if err := validateDSLV2VarBody(scope+".eachVars."+name, v.EachVars[name]); err != nil {
 			return err
 		}
 	}
@@ -164,10 +164,10 @@ func validateDSLV2VarBodyGo(scope string, v dsl.VarSpec) error {
 			return fmt.Errorf("%s.lenOf cannot be combined with paths, literal, template or coalesceVars", scope)
 		}
 	}
-	return validateDSLV2StepsSliceGo(scope, v.Steps, dsl.MaxPipelineSteps)
+	return validateDSLV2StepsSlice(scope, v.Steps, dsl.MaxPipelineSteps)
 }
 
-func validateDSLV2StepsSliceGo(scope string, steps []dsl.StepSpec, maxSteps int) error {
+func validateDSLV2StepsSlice(scope string, steps []dsl.StepSpec, maxSteps int) error {
 	if len(steps) > maxSteps {
 		return fmt.Errorf("%s.steps exceeds MaxPipelineSteps (%d)", scope, maxSteps)
 	}
@@ -235,7 +235,7 @@ var (
 // validateDSLV2ConditionsGo walks a spec and checks every ConditionSpec against its bounds
 // (op, depth, leaves, RE2 pattern). Guard rejectWhen/requireWhen and variant when.condition run before
 // vars exist, so they may not use var/valueVar.
-func validateDSLV2ConditionsGo(v reflect.Value, path string, allowVars bool) error {
+func validateDSLV2Conditions(v reflect.Value, path string, allowVars bool) error {
 	return walkDSLV2Conditions(v, newWalkPath(path), allowVars)
 }
 
@@ -306,7 +306,7 @@ func isDSLV2PathField(name string) bool {
 
 // validateDSLV2PathsGo walks a spec and checks every path-ish string against the path
 // bounds (dsl.ValidatePathExpr). inPath is true below a path-ish field (e.g. the elements of `paths`).
-func validateDSLV2PathsGo(v reflect.Value, path string, inPath bool) error {
+func validateDSLV2Paths(v reflect.Value, path string, inPath bool) error {
 	return walkDSLV2Paths(v, newWalkPath(path), inPath)
 }
 
@@ -363,7 +363,7 @@ func walkDSLV2Paths(v reflect.Value, path *walkPath, inPath bool) error {
 }
 
 // validateDSLV2RecordTypesGo checks `recordTypes`.
-func validateDSLV2RecordTypesGo(scope string, rt map[string]dsl.RecordTypeSpec) error {
+func validateDSLV2RecordTypes(scope string, rt map[string]dsl.RecordTypeSpec) error {
 	if len(rt) > 64 {
 		return fmt.Errorf("%s: at most 64 typed record fields", scope)
 	}
@@ -377,41 +377,41 @@ func validateDSLV2RecordTypesGo(scope string, rt map[string]dsl.RecordTypeSpec) 
 		if msg := dsl.ValidateRecordTypeSpec(rt[k], 0); msg != "" {
 			return fmt.Errorf("%s.%s: %s", scope, k, msg)
 		}
-		if err := validateDSLV2RecordTypeStepsGo(scope+"."+k, rt[k]); err != nil {
+		if err := validateDSLV2RecordTypeSteps(scope+"."+k, rt[k]); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func validateDSLV2RecordTypeStepsGo(scope string, ts dsl.RecordTypeSpec) error {
+func validateDSLV2RecordTypeSteps(scope string, ts dsl.RecordTypeSpec) error {
 	if len(ts.Steps) > 0 {
-		if err := validateDSLV2StepsSliceGo(scope, ts.Steps, dsl.MaxRecordTypeSteps); err != nil {
+		if err := validateDSLV2StepsSlice(scope, ts.Steps, dsl.MaxRecordTypeSteps); err != nil {
 			return err
 		}
 	}
 	for _, ivk := range sortedMapKeys(ts.ItemVars) {
-		if err := validateDSLV2VarGo(scope+".itemVars."+ivk, ts.ItemVars[ivk]); err != nil {
+		if err := validateDSLV2Var(scope+".itemVars."+ivk, ts.ItemVars[ivk]); err != nil {
 			return err
 		}
 	}
 	for _, fk := range sortedMapKeys(ts.Fields) {
-		if err := validateDSLV2RecordTypeStepsGo(scope+".fields."+fk, ts.Fields[fk]); err != nil {
+		if err := validateDSLV2RecordTypeSteps(scope+".fields."+fk, ts.Fields[fk]); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func validateDSLV2SpecGo(scope string, spec dsl.Spec, depth int) error {
+func validateDSLV2Spec(scope string, spec dsl.Spec, depth int) error {
 	if depth > 4 {
 		return fmt.Errorf("%s: dslV2 variant/fallback nesting exceeds depth 4", scope)
 	}
 	if depth == 0 {
-		if err := validateDSLV2ConditionsGo(reflect.ValueOf(spec), scope, true); err != nil {
+		if err := validateDSLV2Conditions(reflect.ValueOf(spec), scope, true); err != nil {
 			return err
 		}
-		if err := validateDSLV2PathsGo(reflect.ValueOf(spec), scope, false); err != nil {
+		if err := validateDSLV2Paths(reflect.ValueOf(spec), scope, false); err != nil {
 			return err
 		}
 	}
@@ -432,12 +432,12 @@ func validateDSLV2SpecGo(scope string, spec dsl.Spec, depth int) error {
 		return fmt.Errorf("%s.%s", scope, msg)
 	}
 	for i, vr := range spec.Variants {
-		if err := validateDSLV2SpecGo(fmt.Sprintf("%s.variants[%d].extract", scope, i), vr.Spec, depth+1); err != nil {
+		if err := validateDSLV2Spec(fmt.Sprintf("%s.variants[%d].extract", scope, i), vr.Spec, depth+1); err != nil {
 			return err
 		}
 	}
 	if spec.Fallback != nil {
-		if err := validateDSLV2SpecGo(scope+".fallback", *spec.Fallback, depth+1); err != nil {
+		if err := validateDSLV2Spec(scope+".fallback", *spec.Fallback, depth+1); err != nil {
 			return err
 		}
 	}
@@ -569,7 +569,7 @@ func validateDSLV2SpecGo(scope string, spec dsl.Spec, depth int) error {
 		return fmt.Errorf("%s.%s", scope, msg)
 	}
 	for vk, vs := range spec.Vars {
-		if err := validateDSLV2VarGo(scope+".vars."+vk, vs); err != nil {
+		if err := validateDSLV2Var(scope+".vars."+vk, vs); err != nil {
 			return err
 		}
 	}
@@ -600,11 +600,11 @@ func validateDSLV2SpecGo(scope string, spec dsl.Spec, depth int) error {
 	if msg := dsl.ValidatePagination(spec.Emit.Pagination); msg != "" {
 		return fmt.Errorf("%s.emit.%s", scope, msg)
 	}
-	if err := validateDSLV2RecordTypesGo(scope+".emit.recordTypes", spec.Emit.RecordTypes); err != nil {
+	if err := validateDSLV2RecordTypes(scope+".emit.recordTypes", spec.Emit.RecordTypes); err != nil {
 		return err
 	}
 	for i, sec := range spec.Emit.Sections {
-		if err := validateDSLV2RecordTypesGo(fmt.Sprintf("%s.emit.sections[%d].recordTypes", scope, i), sec.RecordTypes); err != nil {
+		if err := validateDSLV2RecordTypes(fmt.Sprintf("%s.emit.sections[%d].recordTypes", scope, i), sec.RecordTypes); err != nil {
 			return err
 		}
 		if sec.Limit < 0 || sec.Limit > dsl.MaxCollectionItems {
@@ -647,7 +647,7 @@ func validateDSLV2SpecGo(scope string, spec dsl.Spec, depth int) error {
 			if ivs.CollectLinks {
 				return fmt.Errorf("%s.emit.sections[%d].itemVars.%s.collectLinks is only allowed on top-level vars", scope, i, ivk)
 			}
-			if err := validateDSLV2VarGo(fmt.Sprintf("%s.emit.sections[%d].itemVars.%s", scope, i, ivk), ivs); err != nil {
+			if err := validateDSLV2Var(fmt.Sprintf("%s.emit.sections[%d].itemVars.%s", scope, i, ivk), ivs); err != nil {
 				return err
 			}
 		}
@@ -674,11 +674,11 @@ func dslSpecHasNonJatsXMLSource(spec dsl.Spec, depth int) bool {
 	return false
 }
 
-func formatDSLV2TwinRouteGo(spec dsl.Spec, rawBody, origURL string, params map[string]string) (*DeclarativeFormattedDoc, bool) {
-	return formatDSLV2TwinRouteWithFetchGo(spec, rawBody, origURL, "", params)
+func formatDSLV2TwinRoute(spec dsl.Spec, rawBody, origURL string, params map[string]string) (*DeclarativeFormattedDoc, bool) {
+	return formatDSLV2TwinRouteWithFetch(spec, rawBody, origURL, "", params)
 }
 
-func formatDSLV2TwinRouteWithFetchGo(spec dsl.Spec, rawBody, origURL, fetchURL string, params map[string]string) (*DeclarativeFormattedDoc, bool) {
+func formatDSLV2TwinRouteWithFetch(spec dsl.Spec, rawBody, origURL, fetchURL string, params map[string]string) (*DeclarativeFormattedDoc, bool) {
 	htmlToMD := func(frag, base string) (string, []string) {
 		doc := ExtractHTMLDocumentFull("<!doctype html><html><body>"+frag+"</body></html>", FullExtractOptions{
 			BaseURL:         base,
@@ -693,16 +693,16 @@ func formatDSLV2TwinRouteWithFetchGo(spec dsl.Spec, rawBody, origURL, fetchURL s
 		SanitizeMeta: SanitizeScrapedMeta,
 		SanitizeMarkdown: func(md string) string {
 			if usesFullMarkdownSanitizer {
-				return escapeDangerousRawHTMLOutsideFencesDeclGo(SanitizeScrapedMarkdown(md))
+				return escapeDangerousRawHTMLOutsideFencesDecl(SanitizeScrapedMarkdown(md))
 			}
-			return escapeDangerousRawHTMLOutsideFencesDeclGo(md)
+			return escapeDangerousRawHTMLOutsideFencesDecl(md)
 		},
 		IsSafePublicHTTPSURL:      isSafePublicHTTPSFeedURL,
 		ConvertMarkdownHTML:       ConvertEmbeddedHTMLInMarkdownDoc,
 		SanitizeUntrustedMarkdown: SanitizeScrapedMarkdown,
-		SanitizePlainField:        dslPlainFieldHookGo,
-		SanitizeRichField:         dslRichFieldHookGo,
-		ResolveEncodedHTTPSURL:    dslEncodedHTTPSURLHookGo,
+		SanitizePlainField:        dslPlainFieldHook,
+		SanitizeRichField:         dslRichFieldHook,
+		ResolveEncodedHTTPSURL:    dslEncodedHTTPSURLHook,
 	}
 	v2Doc, ok := dsl.Execute(spec, dsl.Input{
 		Body:     rawBody,
@@ -711,9 +711,9 @@ func formatDSLV2TwinRouteWithFetchGo(spec dsl.Spec, rawBody, origURL, fetchURL s
 		Params:   params,
 	}, dsl.ExecuteOptions{
 		HTMLToMarkdown:              htmlToMD,
-		HTMLToMarkdownNoImages:      dslHTMLToMarkdownNoImagesGo,
-		ExtractMainDocument:         dslExtractMainHTMLDocumentGo,
-		ExtractMainMarkdownNoImages: dslExtractMainMarkdownNoImagesGo,
+		HTMLToMarkdownNoImages:      dslHTMLToMarkdownNoImages,
+		ExtractMainDocument:         dslExtractMainHTMLDocument,
+		ExtractMainMarkdownNoImages: dslExtractMainMarkdownNoImages,
 		Sanitizer:                   hooks,
 	})
 	if !ok || v2Doc == nil || strings.TrimSpace(v2Doc.Markdown) == "" {
@@ -754,12 +754,12 @@ func (ctx *htmlExtractContextDeclHTML) dslV2Body() string {
 		return ctx.rawHTML
 	}
 	if ctx.dslBody == "" {
-		ctx.dslBody = stripDataImageURIsDeclHTML(truncateUTF8SafeFullDocGo(ctx.rawHTML, HardMaxHTMLDocChars))
+		ctx.dslBody = stripDataImageURIsDeclHTML(truncateUTF8Safe(ctx.rawHTML, HardMaxHTMLDocChars))
 	}
 	return ctx.dslBody
 }
 
-func executeDSLV2HTMLRouteGo(
+func executeDSLV2HTMLRoute(
 	hr DeclarativeHTMLRouteSpec,
 	ctx *htmlExtractContextDeclHTML,
 	params map[string]string,
@@ -796,9 +796,9 @@ func executeDSLV2HTMLRouteGo(
 		IsSafePublicHTTPSURL:      isSafePublicHTTPSFeedURL,
 		ConvertMarkdownHTML:       ConvertEmbeddedHTMLInMarkdownDoc,
 		SanitizeUntrustedMarkdown: SanitizeScrapedMarkdown,
-		SanitizePlainField:        dslPlainFieldHookGo,
-		SanitizeRichField:         dslRichFieldHookGo,
-		ResolveEncodedHTTPSURL:    dslEncodedHTTPSURLHookGo,
+		SanitizePlainField:        dslPlainFieldHook,
+		SanitizeRichField:         dslRichFieldHook,
+		ResolveEncodedHTTPSURL:    dslEncodedHTTPSURLHook,
 	}
 	if sanitizeMarkdown {
 		hooks.SanitizeMarkdown = SanitizeScrapedMarkdown
@@ -811,11 +811,11 @@ func executeDSLV2HTMLRouteGo(
 		GetCurrentMarkdown: ctx.getMD,
 	}, dsl.ExecuteOptions{
 		HTMLToMarkdown:              htmlToMD,
-		HTMLToMarkdownNoImages:      dslHTMLToMarkdownNoImagesGo,
-		JSLiteralToJSON:             dslJSLiteralToJSONGo,
-		RescueReactSuspense:         rescueReactSuspenseSlotsGo,
-		ExtractMainDocument:         dslExtractMainHTMLDocumentGo,
-		ExtractMainMarkdownNoImages: dslExtractMainMarkdownNoImagesGo,
+		HTMLToMarkdownNoImages:      dslHTMLToMarkdownNoImages,
+		JSLiteralToJSON:             dslJSLiteralToJSON,
+		RescueReactSuspense:         rescueReactSuspenseSlots,
+		ExtractMainDocument:         dslExtractMainHTMLDocument,
+		ExtractMainMarkdownNoImages: dslExtractMainMarkdownNoImages,
 		Sanitizer:                   hooks,
 		PageScreened:                screened,
 	})
@@ -841,22 +841,22 @@ func executeDSLV2HTMLRouteGo(
 
 // dslPlainFieldHookGo backs the `plainField` step: it strips tags, decodes entities, removes invisible characters,
 // collapses whitespace, neutralizes Markdown links and caps the length.
-func dslPlainFieldHookGo(s string, maxChars int) string {
+func dslPlainFieldHook(s string, maxChars int) string {
 	return SanitizeSchemaPlainField(s, maxChars)
 }
 
 // dslRichFieldHookGo backs `plainField` `mode: richMarkdown` with the Schema.org rich-text sanitizer.
-func dslRichFieldHookGo(s, baseURL string, maxChars int) string {
+func dslRichFieldHook(s, baseURL string, maxChars int) string {
 	return SanitizeSchemaRichMarkdown(s, baseURL, nil, maxChars)
 }
 
 // dslEncodedHTTPSURLHookGo backs `resolveUrl` with `mode: encode`: the schema.org URL rules, which percent-encode
 // characters that would break a Markdown link. An http link to the page's own host is returned as https.
-func dslEncodedHTTPSURLHookGo(raw, baseURL string) string {
+func dslEncodedHTTPSURLHook(raw, baseURL string) string {
 	if u := SanitizeSchemaHTTPSURL(raw, baseURL); u != "" {
 		return u
 	}
-	raw = strings.TrimSpace(decodeBasicEntitiesSchemaGo(raw))
+	raw = strings.TrimSpace(decodeBasicEntitiesSchema(raw))
 	if raw == "" {
 		return ""
 	}
@@ -873,7 +873,7 @@ func dslEncodedHTTPSURLHookGo(raw, baseURL string) string {
 }
 
 // dslJSLiteralToJSONGo backs `jsObjects` `jsLiteral`: the balanced object literal at the start of src as strict JSON.
-func dslJSLiteralToJSONGo(src string) (string, bool) {
+func dslJSLiteralToJSON(src string) (string, bool) {
 	raw, _, ok := extractBalancedJSObjectAt(src, 0, len(src))
 	if !ok {
 		return "", false
@@ -886,7 +886,7 @@ func dslJSLiteralToJSONGo(src string) (string, bool) {
 
 // dslExtractMainHTMLDocumentGo backs `source.html.cleanPreset: "html_document"` with the shared main-content
 // Readability/GFM HTML document pipeline (`OnlyMainContent: true, IncludeImages: true, SkipUniversalExtractors: true, SkipPlainText: true`).
-func dslExtractMainHTMLDocumentGo(rawHTML, baseURL string) *dsl.Document {
+func dslExtractMainHTMLDocument(rawHTML, baseURL string) *dsl.Document {
 	extDoc := ExtractHTMLDocumentFull(rawHTML, FullExtractOptions{
 		BaseURL:                 baseURL,
 		OnlyMainContent:         true,
@@ -905,7 +905,7 @@ func dslExtractMainHTMLDocumentGo(rawHTML, baseURL string) *dsl.Document {
 }
 
 // dslExtractMainMarkdownNoImagesGo backs `mainContentMd`: the page's main content as Markdown, without images.
-func dslExtractMainMarkdownNoImagesGo(rawHTML, baseURL string) (string, []string) {
+func dslExtractMainMarkdownNoImages(rawHTML, baseURL string) (string, []string) {
 	doc := ExtractHTMLDocumentFull(rawHTML, FullExtractOptions{
 		BaseURL:                 baseURL,
 		OnlyMainContent:         true,
@@ -918,7 +918,7 @@ func dslExtractMainMarkdownNoImagesGo(rawHTML, baseURL string) (string, []string
 
 // dslHTMLToMarkdownNoImagesGo backs the `htmlToMd` `noImages` option: an HTML fragment converted without
 // images and passed through the full scraped-Markdown sanitizer.
-func dslHTMLToMarkdownNoImagesGo(frag, base string) (string, []string) {
+func dslHTMLToMarkdownNoImages(frag, base string) (string, []string) {
 	doc := ExtractHTMLDocumentFull("<!doctype html><html><body>"+frag+"</body></html>", FullExtractOptions{
 		BaseURL:         base,
 		OnlyMainContent: false,

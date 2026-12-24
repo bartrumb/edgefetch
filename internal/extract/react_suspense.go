@@ -18,14 +18,14 @@ const (
 	maxSuspenseCloseDivs = 256
 )
 
-func rescueReactSuspenseSlotsGo(rawHTML string) string {
+func rescueReactSuspenseSlots(rawHTML string) string {
 	if !strings.Contains(rawHTML, "$RC(") {
 		return rawHTML
 	}
-	src := truncateUTF8SafeFullDocGo(rawHTML, HardMaxHTMLDocChars)
-	slotOf, isMoved := parseReactSuspenseRCPairsGo(src)
+	src := truncateUTF8Safe(rawHTML, HardMaxHTMLDocChars)
+	slotOf, isMoved := parseReactSuspenseRCPairs(src)
 	f := &suspenseFinder{src: src, isMoved: isMoved, slots: make(map[string]int)}
-	scanHTMLTagsLinearFullDocGo(src, f.onTag, HardMaxHTMLDocChars, true)
+	scanHTMLTagsLinear(src, f.onTag, HardMaxHTMLDocChars, true)
 	f.cutSlotAt(len(src))
 	if len(f.spans) == 0 {
 		return src
@@ -37,7 +37,7 @@ func rescueReactSuspenseSlotsGo(rawHTML string) string {
 	return w.out.String()
 }
 
-func isValidReactSuspenseIDGo(id, prefix string) bool {
+func isValidReactSuspenseID(id, prefix string) bool {
 	if !strings.HasPrefix(id, prefix) || len(id) <= len(prefix) || len(id) > 64 {
 		return false
 	}
@@ -52,7 +52,7 @@ func isValidReactSuspenseIDGo(id, prefix string) bool {
 
 // parseReactSuspenseRCPairsGo returns which slot each `$RC("B:n","S:n")` call moves to which placeholder, and the set
 // of all moved slots.
-func parseReactSuspenseRCPairsGo(src string) (slotOf map[string]string, isMoved map[string]bool) {
+func parseReactSuspenseRCPairs(src string) (slotOf map[string]string, isMoved map[string]bool) {
 	slotOf = make(map[string]string)
 	isMoved = make(map[string]bool)
 	p := callArgsParser{src: src}
@@ -70,7 +70,7 @@ func parseReactSuspenseRCPairsGo(src string) (slotOf map[string]string, isMoved 
 		if !ok || !p.accept(')') {
 			continue
 		}
-		if isValidReactSuspenseIDGo(placeholder, "B:") && isValidReactSuspenseIDGo(slot, "S:") {
+		if isValidReactSuspenseID(placeholder, "B:") && isValidReactSuspenseID(slot, "S:") {
 			if _, exists := slotOf[placeholder]; !exists {
 				slotOf[placeholder] = slot
 			}
@@ -176,12 +176,12 @@ func (s *openSlot) markLikelyEnd(pos int) {
 	}
 }
 
-func (f *suspenseFinder) onTag(tag scannedTagFullDocGo) bool {
+func (f *suspenseFinder) onTag(tag scannedTag) bool {
 	if tag.isDeclaration {
 		return true
 	}
 	name := tag.tagNameLower
-	opens := !tag.isClosing && !tag.isSelfClosing && !voidHTMLTagsFullDocGo[name]
+	opens := !tag.isClosing && !tag.isSelfClosing && !fullDocVoidHTMLTags[name]
 	if f.skipDepth > 0 {
 		if name == f.skipTag && tag.isClosing {
 			f.skipDepth--
@@ -222,7 +222,7 @@ func (f *suspenseFinder) isStreamingScript(pos int) bool {
 }
 
 // onContainer follows the elements around and inside an open slot that show where it must end.
-func (f *suspenseFinder) onContainer(tag scannedTagFullDocGo, opens bool) {
+func (f *suspenseFinder) onContainer(tag scannedTag, opens bool) {
 	inside := f.open.containers
 	name := tag.tagNameLower
 	switch name {
@@ -245,7 +245,7 @@ func (f *suspenseFinder) onContainer(tag scannedTagFullDocGo, opens bool) {
 	}
 }
 
-func (f *suspenseFinder) onTemplate(tag scannedTagFullDocGo) {
+func (f *suspenseFinder) onTemplate(tag scannedTag) {
 	if tag.isClosing {
 		if f.templateDepth > 0 {
 			f.templateDepth--
@@ -260,7 +260,7 @@ func (f *suspenseFinder) onTemplate(tag scannedTagFullDocGo) {
 		return
 	}
 	id := suspenseTagAttrs(tag)["id"]
-	if !isValidReactSuspenseIDGo(id, "B:") || len(f.spans) >= maxSuspenseSpans {
+	if !isValidReactSuspenseID(id, "B:") || len(f.spans) >= maxSuspenseSpans {
 		return
 	}
 	span := suspenseSpan{kind: placeholderSpan, id: id, start: tag.index, end: -1}
@@ -273,14 +273,14 @@ func (f *suspenseFinder) onTemplate(tag scannedTagFullDocGo) {
 }
 
 // suspenseTagAttrs parses the attributes only when there can be an id.
-func suspenseTagAttrs(tag scannedTagFullDocGo) map[string]string {
+func suspenseTagAttrs(tag scannedTag) map[string]string {
 	if indexFoldASCIIExtract(tag.attrs, "id") < 0 {
 		return nil
 	}
-	return parseTagAttrsFullDocGo(tag.attrs)
+	return parseTagAttrs(tag.attrs)
 }
 
-func (f *suspenseFinder) onDiv(tag scannedTagFullDocGo) {
+func (f *suspenseFinder) onDiv(tag scannedTag) {
 	if tag.isClosing {
 		if f.open != nil {
 			f.open.depth--
@@ -293,7 +293,7 @@ func (f *suspenseFinder) onDiv(tag scannedTagFullDocGo) {
 	attrs := suspenseTagAttrs(tag)
 	id := attrs["id"]
 	_, isHidden := attrs["hidden"]
-	if isValidReactSuspenseIDGo(id, "S:") && (isHidden || f.isMoved[id]) && len(f.spans) < maxSuspenseSpans {
+	if isValidReactSuspenseID(id, "S:") && (isHidden || f.isMoved[id]) && len(f.spans) < maxSuspenseSpans {
 		f.cutSlotAt(tag.index)
 		f.spans = append(f.spans, suspenseSpan{kind: emptySlotSpan, id: id, start: tag.index, end: tag.end, contentA: tag.end})
 		if !tag.isSelfClosing {
@@ -361,7 +361,7 @@ type suspenseWriter struct {
 
 func (w *suspenseWriter) write(s string) {
 	if room := HardMaxHTMLDocChars - w.out.Len(); room > 0 {
-		w.out.WriteString(truncateUTF8SafeFullDocGo(s, room))
+		w.out.WriteString(truncateUTF8Safe(s, room))
 	}
 }
 

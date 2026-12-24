@@ -1,5 +1,5 @@
 /**
- * Zero-dependency TypeScript client SDK for EdgeFetch v2.1 (`sdk/ts/edgefetch-client.ts`).
+ * Zero-dependency TypeScript client SDK for EdgeFetch (`sdk/ts/edgefetch-client.ts`).
  * Runs unmodified in Cloudflare Workers, Node.js >= 20, Deno, Bun, and browsers using standard `fetch`.
  */
 

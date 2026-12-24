@@ -1295,7 +1295,7 @@ func (c *Crawler) fetchSingleHop(ctx context.Context, r Request, opts Options) (
 			res.RetryAfterMs = politeness.DefaultThrottlePause.Milliseconds()
 		}
 
-		// 3-Strikes Adaptive 429 Backoff ("3 strikes and you're out!"):
+		// 3-strikes adaptive 429 backoff:
 		// Retry non-challenge HTTP 429 on Strike 1 and Strike 2 when Retry-After <= 30s and enough caller budget remains.
 		// Larger Retry-After windows (> 30s, e.g. 300s or 99999s) record the host cooldown and return immediately without
 		// pinning the worker goroutine for minutes.

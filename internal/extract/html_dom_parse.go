@@ -207,7 +207,7 @@ func (p *domParser) tagNameAt(start int) (name string, end int, ok bool) {
 	if end >= len(p.html) {
 		return "", end, false
 	}
-	return internLowerTagNameFullDocGo(p.html[start:end]), end, true
+	return internLowerTagName(p.html[start:end]), end, true
 }
 
 func (p *domParser) readClosingTag(lt int) {

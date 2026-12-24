@@ -9,14 +9,14 @@ import (
 // to come back, so that articles about maintenance stay active.
 func (p *page) maintenanceNotice() *ContentStateResult {
 	if p.is2xx() && p.words < 250 {
-		scan := p.title + "\n" + capStringBytesUTF8CSGo(p.prose, 8_000)
+		scan := p.title + "\n" + capStringBytesUTF8(p.prose, 8_000)
 		if p.words < 40 && p.visibleHTML != "" {
 			visibleText := plainTextOf(p.visibleHTML, 64_000)
-			if countWordsFromTextCSGo(visibleText) < 250 {
+			if countWordsFromText(visibleText) < 250 {
 				scan += "\n" + visibleText
 			}
 		}
-		if reMaintenanceStatusCSGo.MatchString(scan) && reMaintenanceRetryCSGo.MatchString(scan) && !p.hasRichSchema() {
+		if reMaintenanceStatus.MatchString(scan) && reMaintenanceRetry.MatchString(scan) && !p.hasRichSchema() {
 			return pageState("temporarily_unavailable", "HTTP 2xx response is a temporary maintenance / unavailable notice; retry later.", 0.85)
 		}
 	}
@@ -36,8 +36,8 @@ func (p *page) browserCheck() *ContentStateResult {
 // cloudflareInterstitial recognises a Cloudflare challenge served with HTTP 2xx.
 func (p *page) cloudflareInterstitial() *ContentStateResult {
 	if p.is2xx() && p.rawHTML != "" && p.words < 40 &&
-		reCloudflareTitleFullCSGo.MatchString(strings.TrimSpace(p.title)) && !p.hasRichSchema() {
-		lowCF := strings.ToLower(stripWafDropBlocksLinearCSGo(capStringBytesUTF8CSGo(p.rawHTML, 65_536), false, false))
+		reCloudflareTitleFull.MatchString(strings.TrimSpace(p.title)) && !p.hasRichSchema() {
+		lowCF := strings.ToLower(stripWafDropBlocksLinear(capStringBytesUTF8(p.rawHTML, 65_536), false, false))
 		if containsAny(lowCF,
 			"enable javascript and cookies to continue", "challenges.cloudflare.com/turnstile", "cf-turnstile",
 			"_cf_chl_opt", "challenge-platform", "checking your browser") {
@@ -50,7 +50,7 @@ func (p *page) cloudflareInterstitial() *ContentStateResult {
 // softBlock recognises WAF and gateway block pages served with HTTP 2xx.
 func (p *page) softBlock() *ContentStateResult {
 	if p.is2xx() && p.rawHTML != "" && p.words < 80 && !p.hasRichSchema() {
-		lowF5 := strings.ToLower(stripWafDropBlocksLinearCSGo(capStringBytesUTF8CSGo(p.rawHTML, 65_536), false, false))
+		lowF5 := strings.ToLower(stripWafDropBlocksLinear(capStringBytesUTF8(p.rawHTML, 65_536), false, false))
 		if strings.Contains(lowF5, "the requested url was rejected") &&
 			strings.Contains(lowF5, "your support id is") {
 			return pageState("temporarily_unavailable", "HTTP "+strconv.Itoa(p.status)+" response is an F5 BIG-IP ASM WAF block page.", 0.92)
@@ -93,17 +93,17 @@ func (p *page) blockedStatus() *ContentStateResult {
 		if p.status == 429 && p.words < 40 {
 			return pageState("temporarily_unavailable", "HTTP 429 rate-limit or anti-bot challenge response without page content.", 0.90)
 		}
-		scan := p.title + "\n" + capStringBytesUTF8CSGo(p.prose, 8_000)
+		scan := p.title + "\n" + capStringBytesUTF8(p.prose, 8_000)
 		if p.words < 40 && p.visibleHTML != "" {
 			visibleText := plainTextOf(p.visibleHTML, 64_000)
-			if countWordsFromTextCSGo(visibleText) < 120 {
+			if countWordsFromText(visibleText) < 120 {
 				scan += "\n" + visibleText
 			}
 		}
-		if p.status == 503 && (reMaintenanceStatusCSGo.MatchString(scan) || reMaintenance503MarkersCSGo.MatchString(scan)) {
+		if p.status == 503 && (reMaintenanceStatus.MatchString(scan) || reMaintenance503Markers.MatchString(scan)) {
 			return pageState("temporarily_unavailable", "HTTP 503 response is a maintenance / service-unavailable notice.", 0.90)
 		}
-		if p.status == 402 && reAccessRestricted402CSGo.MatchString(scan) {
+		if p.status == 402 && reAccessRestricted402.MatchString(scan) {
 			return pageState("temporarily_unavailable", "HTTP 402 response is an access-restricted / payment-required notice.", 0.90)
 		}
 		if p.status == 403 {
@@ -118,20 +118,20 @@ func (p *page) blockedStatus() *ContentStateResult {
 
 // hasChallengeMarker reports whether the markup or the title belongs to a known anti-bot challenge.
 func (p *page) hasChallengeMarker() bool {
-	lowChallengeRaw := strings.ToLower(stripWafDropBlocksLinearCSGo(p.boundedHTML(), false, false))
+	lowChallengeRaw := strings.ToLower(stripWafDropBlocksLinear(p.boundedHTML(), false, false))
 	return containsAny(lowChallengeRaw,
 		"_cf_chl_opt", "challenge-platform", "cf-turnstile",
 		"challenges.cloudflare.com/turnstile", "window.kpsdk", "kp_uidz",
 		"_incapsula_resource", "x-amzn-waf-action") ||
-		reCloudflareTitleFullCSGo.MatchString(strings.TrimSpace(p.title))
+		reCloudflareTitleFull.MatchString(strings.TrimSpace(p.title))
 }
 
 // ssoLogin recognises single sign-on and court-records login pages, whatever their length.
 func (p *page) ssoLogin() *ContentStateResult {
-	if (p.status < 400 || p.status == 401) && p.rawHTML != "" && isSamlLoginWithPasswordCSGo(p.finalURL, p.rawHTML, p.visibleHTML) {
+	if (p.status < 400 || p.status == 401) && p.rawHTML != "" && isSamlLoginWithPassword(p.finalURL, p.rawHTML, p.visibleHTML) {
 		return pageState("login_wall", "SAML/IdP SSO login page with password authentication form.", 0.92)
 	}
-	if (p.status < 400 || p.status == 401) && isPacerLoginWallCSGo(p.finalURL, p.rawHTML, p.prose, p.title, p.words) {
+	if (p.status < 400 || p.status == 401) && isPacerLoginWall(p.finalURL, p.rawHTML, p.prose, p.title, p.words) {
 		return pageState("login_wall", "PACER / PCL portal authentication wall.", 0.92)
 	}
 	return nil
@@ -140,25 +140,25 @@ func (p *page) ssoLogin() *ContentStateResult {
 // loginGate recognises a thin page that asks the reader to sign in.
 func (p *page) loginGate() *ContentStateResult {
 	if p.words < 110 {
-		if p.rawHTML != "" && isProtectedWPJSONShellCSGo(p.rawHTML) {
+		if p.rawHTML != "" && isProtectedWPJSONShell(p.rawHTML) {
 			return pageState("login_wall", "WordPress REST post is password-protected with empty rendered content.", 0.90)
 		}
-		hasPasswordInput := hasPasswordInputLinearCSGo(p.visibleHTML)
-		if hasPasswordInput && isPublicBidHeaderOnlyPasswordCSGo(p.visibleHTML) {
+		hasPasswordInput := hasPasswordInputLinear(p.visibleHTML)
+		if hasPasswordInput && isPublicBidHeaderOnlyPassword(p.visibleHTML) {
 			hasPasswordInput = false
 		}
 		trimmedTitle := strings.TrimSpace(p.title)
-		hasLoginGateHeading := trimmedTitle != "" && reLoginGateHeadingCSGo.MatchString(trimmedTitle)
+		hasLoginGateHeading := trimmedTitle != "" && reLoginGateHeading.MatchString(trimmedTitle)
 		loginProse := p.prose
 		if len(loginProse) > 4096 {
-			loginProse = capStringBytesUTF8CSGo(loginProse, 4096)
+			loginProse = capStringBytesUTF8(loginProse, 4096)
 		}
-		hasLoginGateCopy := reLoginGateCopyCSGo.MatchString(p.title + "\n" + loginProse)
+		hasLoginGateCopy := reLoginGateCopy.MatchString(p.title + "\n" + loginProse)
 		if !hasLoginGateCopy && hasPasswordInput && p.visibleHTML != "" {
 			visLoginText := plainTextOf(p.visibleHTML, 32_768)
-			hasLoginGateCopy = reLoginGateCopyCSGo.MatchString(visLoginText)
+			hasLoginGateCopy = reLoginGateCopy.MatchString(visLoginText)
 		}
-		hasBodyOrModalPassword := hasPasswordInput && (p.words < 65 || hasLoginGateHeading || (hasNonHeaderPasswordInputCSGo(p.visibleHTML) && (indexFoldASCIICSGo(p.visibleHTML, "mets-field") >= 0 || hasDivWithClassSubstrCSGo(p.visibleHTML, "loginwindow"))))
+		hasBodyOrModalPassword := hasPasswordInput && (p.words < 65 || hasLoginGateHeading || (hasNonHeaderPasswordInput(p.visibleHTML) && (indexFoldASCII(p.visibleHTML, "mets-field") >= 0 || hasDivWithClassSubstr(p.visibleHTML, "loginwindow"))))
 		if hasLoginGateCopy || hasBodyOrModalPassword ||
 			(hasLoginGateHeading && p.words < 20 && (p.visibleHTML == "" || p.visibleWords() < 25) && !p.hasRichSchema()) {
 			return pageState("login_wall", "Content is gated behind an authentication / sign-in wall.", 0.90)
@@ -171,7 +171,7 @@ func (p *page) loginGate() *ContentStateResult {
 func (p *page) loginOnlyGadget() *ContentStateResult {
 	if (p.status < 400 || p.status == 401) && p.rawHTML != "" && p.words < 40 &&
 		!p.hasRichSchema() &&
-		isWildApricotLoginOnlyShellCSGo(p.rawHTML) {
+		isWildApricotLoginOnlyShell(p.rawHTML) {
 		return pageState("login_wall", "Wild Apricot login-only gadget shell without public member or event content.", 0.90)
 	}
 	return nil

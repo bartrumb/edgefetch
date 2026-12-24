@@ -7,28 +7,28 @@ import (
 )
 
 var (
-	reMicrodataProductTypeSliceGo = newLazyRegexp(`(?i)^(?:https?://schema\.org/|schema:)?(?:Product|ProductGroup|IndividualProduct|ProductModel|SomeProducts)$`)
-	reMicrodataOfferTypeSliceGo   = newLazyRegexp(`(?i)(?:^|\s)(?:https?://schema\.org/|schema:)?(?:Offer|AggregateOffer)(?:\s|$)`)
-	reMicrodataRatingTypeSliceGo  = newLazyRegexp(`(?i)(?:^|\s)(?:https?://schema\.org/|schema:)?AggregateRating(?:\s|$)`)
-	reMicrodataImageTypeSliceGo   = newLazyRegexp(`(?i)(?:^|\s)(?:https?://schema\.org/|schema:)?ImageObject(?:\s|$)`)
-	reCurrencyCodeWordSliceGo     = newLazyRegexp(`(?i)\b(USD|EUR|GBP|CAD|AUD|CHF|JPY|CNY|SEK|NOK|DKK|PLN|NZD|INR)\b`)
-	reParenSuffixSliceGo          = newLazyRegexp(`\s*\([^)]{1,40}\)\s*$`)
-	reNonProductLdTypeSliceGo     = newLazyRegexp(`(?i)^(?:schema:)?(?:JobPosting|Article|NewsArticle|BlogPosting|TechArticle|ScholarlyArticle|QAPage|FAQPage|DiscussionForumPosting|HowTo|Recipe|Event|Person|Course|Dataset)$`)
-	reSkipProductImageNameSliceGo = newLazyRegexp(`(?i)(?:logo|icon|favicon|avatar|badge|spinner|placeholder|1x1|pixel|spacer)`)
-	reAlnumDigitCodeSliceGo       = newLazyRegexp(`[0-9]`)
-	reCurrencyPrefixedPriceHintGo = newLazyRegexp(`(?i)(?:[$£€¥₹]\s*\d|\b(?:USD|EUR|GBP|CAD|AUD)\s+\d|\d+(?:[.,]\d{2})\s*[€£])`)
-	reStrictCurrencySpanSliceGo   = newLazyRegexp(`^(?:(?:US|CA|AU)?[$£€¥₹]\s*\d[\d,]*(?:[.,]\d{1,2})?|(?:USD|EUR|GBP|CAD|AUD)\s+\d[\d,]*(?:[.,]\d{1,2})?|\d[\d,]*(?:[.,]\d{1,2})\s*(?:€|£|USD|EUR|GBP))$`)
+	reMicrodataProductTypeSlice = newLazyRegexp(`(?i)^(?:https?://schema\.org/|schema:)?(?:Product|ProductGroup|IndividualProduct|ProductModel|SomeProducts)$`)
+	reMicrodataOfferTypeSlice   = newLazyRegexp(`(?i)(?:^|\s)(?:https?://schema\.org/|schema:)?(?:Offer|AggregateOffer)(?:\s|$)`)
+	reMicrodataRatingTypeSlice  = newLazyRegexp(`(?i)(?:^|\s)(?:https?://schema\.org/|schema:)?AggregateRating(?:\s|$)`)
+	reMicrodataImageTypeSlice   = newLazyRegexp(`(?i)(?:^|\s)(?:https?://schema\.org/|schema:)?ImageObject(?:\s|$)`)
+	reCurrencyCodeWordSlice     = newLazyRegexp(`(?i)\b(USD|EUR|GBP|CAD|AUD|CHF|JPY|CNY|SEK|NOK|DKK|PLN|NZD|INR)\b`)
+	reParenSuffixSlice          = newLazyRegexp(`\s*\([^)]{1,40}\)\s*$`)
+	reNonProductLdTypeSlice     = newLazyRegexp(`(?i)^(?:schema:)?(?:JobPosting|Article|NewsArticle|BlogPosting|TechArticle|ScholarlyArticle|QAPage|FAQPage|DiscussionForumPosting|HowTo|Recipe|Event|Person|Course|Dataset)$`)
+	reSkipProductImageNameSlice = newLazyRegexp(`(?i)(?:logo|icon|favicon|avatar|badge|spinner|placeholder|1x1|pixel|spacer)`)
+	reAlnumDigitCodeSlice       = newLazyRegexp(`[0-9]`)
+	reCurrencyPrefixedPriceHint = newLazyRegexp(`(?i)(?:[$£€¥₹]\s*\d|\b(?:USD|EUR|GBP|CAD|AUD)\s+\d|\d+(?:[.,]\d{2})\s*[€£])`)
+	reStrictCurrencySpanSlice   = newLazyRegexp(`^(?:(?:US|CA|AU)?[$£€¥₹]\s*\d[\d,]*(?:[.,]\d{1,2})?|(?:USD|EUR|GBP|CAD|AUD)\s+\d[\d,]*(?:[.,]\d{1,2})?|\d[\d,]*(?:[.,]\d{1,2})\s*(?:€|£|USD|EUR|GBP))$`)
 )
 
 // resolveStructuredProductURLSliceGo resolves a product URL candidate against finalURL while blocking
 // unsafe schemes (`javascript:`, `data:`, `vbscript:`, `file:`, `mailto:`, etc.), backslashes, credentials,
 // non-standard ports, and loopback/private/SSRF hostnames. Falls back to finalURL on invalid inputs.
-func resolveStructuredProductURLSliceGo(rawURL, finalURL string) string {
+func resolveStructuredProductURLSlice(rawURL, finalURL string) string {
 	cleaned := strings.TrimSpace(StripInvisibleSchemaChars(rawURL))
 	if cleaned == "" {
 		return finalURL
 	}
-	if strings.HasPrefix(cleaned, `\`) || hasBackslashInAuthoritySchemaGo(cleaned) {
+	if strings.HasPrefix(cleaned, `\`) || hasBackslashInAuthoritySchema(cleaned) {
 		return finalURL
 	}
 	// Check unsafe schemes (including HTML entity / whitespace obfuscated schemes) before url.Parse.
@@ -39,8 +39,8 @@ func resolveStructuredProductURLSliceGo(rawURL, finalURL string) string {
 
 	var baseParsed *url.URL
 	if strings.TrimSpace(finalURL) != "" {
-		if bp, err := url.Parse(preEncodeWhitespaceForURLParseSchemaGo(strings.TrimSpace(finalURL))); err == nil {
-			bpScheme := asciiLowerSliceGo(bp.Scheme)
+		if bp, err := url.Parse(preEncodeWhitespaceForURLParseSchema(strings.TrimSpace(finalURL))); err == nil {
+			bpScheme := asciiLowerSlice(bp.Scheme)
 			if (bpScheme == "https" || bpScheme == "http") && bp.Hostname() != "" {
 				bp.Scheme = bpScheme
 				baseParsed = bp
@@ -53,7 +53,7 @@ func resolveStructuredProductURLSliceGo(rawURL, finalURL string) string {
 		if len(cleaned) <= 2 || cleaned[2] == '/' || cleaned[2] == '\\' {
 			return finalURL
 		}
-		candidate := preEncodeWhitespaceForURLParseSchemaGo(cleaned)
+		candidate := preEncodeWhitespaceForURLParseSchema(cleaned)
 		if baseParsed != nil {
 			ref, err := url.Parse(candidate)
 			if err != nil {
@@ -68,7 +68,7 @@ func resolveStructuredProductURLSliceGo(rawURL, finalURL string) string {
 			resolved = u
 		}
 	} else {
-		preEncoded := preEncodeWhitespaceForURLParseSchemaGo(cleaned)
+		preEncoded := preEncodeWhitespaceForURLParseSchema(cleaned)
 		ref, err := url.Parse(preEncoded)
 		if err != nil {
 			return finalURL
@@ -85,7 +85,7 @@ func resolveStructuredProductURLSliceGo(rawURL, finalURL string) string {
 	if resolved == nil {
 		return finalURL
 	}
-	scheme := asciiLowerSliceGo(resolved.Scheme)
+	scheme := asciiLowerSlice(resolved.Scheme)
 	if scheme != "https" && scheme != "http" {
 		return finalURL
 	}
@@ -97,7 +97,7 @@ func resolveStructuredProductURLSliceGo(rawURL, finalURL string) string {
 	if port != "" && port != "80" && port != "443" {
 		return finalURL
 	}
-	hostname := asciiLowerSliceGo(resolved.Hostname())
+	hostname := asciiLowerSlice(resolved.Hostname())
 	if !IsSafePublicHostname(hostname) {
 		return finalURL
 	}
@@ -113,7 +113,7 @@ func resolveStructuredProductURLSliceGo(rawURL, finalURL string) string {
 }
 
 // parseNumericPriceSpanSliceGo parses standard (`$1,299.00`) and European comma-decimal (`€199,99`, `1.299,00 €`) prices.
-func parseNumericPriceSpanSliceGo(raw string) (float64, bool) {
+func parseNumericPriceSpanSlice(raw string) (float64, bool) {
 	trimmed := strings.TrimSpace(raw)
 	if trimmed == "" {
 		return 0, false
@@ -161,12 +161,12 @@ func parseNumericPriceSpanSliceGo(raw string) (float64, bool) {
 	return f, true
 }
 
-func inferPriceCurrencySliceGo(raw string) string {
+func inferPriceCurrencySlice(raw string) string {
 	trimmed := strings.TrimSpace(raw)
 	if trimmed == "" {
 		return ""
 	}
-	if m := reCurrencyCodeWordSliceGo.FindStringSubmatch(trimmed); len(m) >= 2 {
+	if m := reCurrencyCodeWordSlice.FindStringSubmatch(trimmed); len(m) >= 2 {
 		return strings.ToUpper(m[1])
 	}
 	upper := strings.ToUpper(trimmed)
@@ -185,12 +185,12 @@ func inferPriceCurrencySliceGo(raw string) string {
 	return ""
 }
 
-func normalizeAvailabilitySliceGo(raw string) string {
-	s := strings.TrimSpace(reSchemaOrgPrefixSliceGo.ReplaceAllString(strings.TrimSpace(raw), ""))
+func normalizeAvailabilitySlice(raw string) string {
+	s := strings.TrimSpace(reSchemaOrgPrefixSlice.ReplaceAllString(strings.TrimSpace(raw), ""))
 	if s == "" {
 		return ""
 	}
-	low := asciiLowerSliceGo(strings.Join(strings.Fields(s), " "))
+	low := asciiLowerSlice(strings.Join(strings.Fields(s), " "))
 	switch {
 	case strings.Contains(low, "not in stock"), strings.Contains(low, "not-in-stock"), strings.Contains(low, "not instock"),
 		strings.Contains(low, "not available"), strings.Contains(low, "no longer available"),
@@ -207,7 +207,7 @@ func normalizeAvailabilitySliceGo(raw string) string {
 	}
 }
 
-func firstNonEmptySliceGo(vals ...string) string {
+func firstNonEmptySlice(vals ...string) string {
 	for _, v := range vals {
 		if t := strings.TrimSpace(v); t != "" {
 			return t
@@ -216,8 +216,8 @@ func firstNonEmptySliceGo(vals ...string) string {
 	return ""
 }
 
-func appendUniqueImageSliceGo(dst []string, rawImg, finalURL string) []string {
-	norm := normalizePublicProductImageURLSliceGo(rawImg, finalURL)
+func appendUniqueImageSlice(dst []string, rawImg, finalURL string) []string {
+	norm := normalizePublicProductImageURLSlice(rawImg, finalURL)
 	if norm == "" {
 		return dst
 	}
@@ -229,7 +229,7 @@ func appendUniqueImageSliceGo(dst []string, rawImg, finalURL string) []string {
 	return append(dst, norm)
 }
 
-func hasItemTypeTokenSliceGo(el *domNodeDOM, re *lazyRegexp) bool {
+func hasItemTypeTokenSlice(el *domNodeDOM, re *lazyRegexp) bool {
 	if el == nil || el.attribs == nil {
 		return false
 	}
@@ -253,7 +253,7 @@ func hasAttribDOM(el *domNodeDOM, name string) bool {
 	return ok
 }
 
-func microdataPropValueSliceGo(el *domNodeDOM, prop string, budget *visitBudgetDOM) string {
+func microdataPropValueSlice(el *domNodeDOM, prop string, budget *visitBudgetDOM) string {
 	if el == nil {
 		return ""
 	}
@@ -265,7 +265,7 @@ func microdataPropValueSliceGo(el *domNodeDOM, prop string, budget *visitBudgetD
 				return v
 			}
 		case "img", "source":
-			if v := firstNonEmptySliceGo(el.attribs["src"], el.attribs["data-src"]); v != "" {
+			if v := firstNonEmptySlice(el.attribs["src"], el.attribs["data-src"]); v != "" {
 				return v
 			}
 		}
@@ -305,7 +305,7 @@ func collectScopedMicrodataProps(root *domNodeDOM, budget *visitBudgetDOM, onPro
 			rawProp := strings.TrimSpace(node.attribs["itemprop"])
 			isScope := hasAttribDOM(node, "itemscope")
 			if rawProp != "" {
-				for _, tok := range strings.Fields(asciiLowerSliceGo(rawProp)) {
+				for _, tok := range strings.Fields(asciiLowerSlice(rawProp)) {
 					onProp(tok, node, isScope)
 				}
 			}
@@ -337,7 +337,7 @@ func parseMicrodataOfferScope(offerNode *domNodeDOM, budget *visitBudgetDOM) map
 			}
 			return
 		}
-		val := microdataPropValueSliceGo(el, prop, budget)
+		val := microdataPropValueSlice(el, prop, budget)
 		if val == "" {
 			return
 		}
@@ -392,14 +392,14 @@ func isInsideChromeAncestorsDOM(el *domNodeDOM) bool {
 	return false
 }
 
-func normalizeSpecKeySliceGo(rawKey string) (normKey string, baseKey string) {
-	k := asciiLowerSliceGo(strings.Join(strings.Fields(rawKey), " "))
+func normalizeSpecKeySlice(rawKey string) (normKey string, baseKey string) {
+	k := asciiLowerSlice(strings.Join(strings.Fields(rawKey), " "))
 	k = strings.TrimRight(k, ": \t")
-	base := strings.TrimSpace(reParenSuffixSliceGo.ReplaceAllString(k, ""))
+	base := strings.TrimSpace(reParenSuffixSlice.ReplaceAllString(k, ""))
 	return k, base
 }
 
-func toCamelSpecKeySliceGo(baseKey string) string {
+func toCamelSpecKeySlice(baseKey string) string {
 	fields := strings.FieldsFunc(baseKey, func(r rune) bool {
 		return !((r >= 'a' && r <= 'z') || (r >= '0' && r <= '9'))
 	})
@@ -423,12 +423,12 @@ func toCamelSpecKeySliceGo(baseKey string) string {
 	return sb.String()
 }
 
-func looksLikePartCodeSliceGo(val string) bool {
+func looksLikePartCodeSlice(val string) bool {
 	trimmed := strings.TrimSpace(val)
 	if trimmed == "" || len(trimmed) > 64 {
 		return false
 	}
-	if !reAlnumDigitCodeSliceGo.MatchString(trimmed) {
+	if !reAlnumDigitCodeSlice.MatchString(trimmed) {
 		return false
 	}
 	if len(strings.Fields(trimmed)) > 3 {
@@ -444,7 +444,7 @@ func looksLikePartCodeSliceGo(val string) bool {
 // GTIN-13), after dropping spaces and hyphens. Anything else (hex or alphanumeric store IDs, ISBN-10, partial codes)
 // returns "" so it is never reported as `gtin`; the raw value still appears under `specs`. Check digits are not
 // enforced: real catalogs sometimes publish codes with a bad check digit, and dropping those would hide real barcodes.
-func plausibleGTINGo(raw string) string {
+func plausibleGTIN(raw string) string {
 	var b strings.Builder
 	for _, r := range raw {
 		switch {
@@ -465,9 +465,9 @@ func plausibleGTINGo(raw string) string {
 }
 
 // firstPlausibleGTINGo returns the first candidate that passes plausibleGTINGo, in priority order.
-func firstPlausibleGTINGo(candidates ...string) string {
+func firstPlausibleGTIN(candidates ...string) string {
 	for _, c := range candidates {
-		if g := plausibleGTINGo(c); g != "" {
+		if g := plausibleGTIN(c); g != "" {
 			return g
 		}
 	}

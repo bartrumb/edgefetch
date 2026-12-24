@@ -34,18 +34,18 @@ type CapturedJSONPayloadInput struct {
 }
 
 const (
-	maxHTMLScanBytesHydrateGo = 2 * 1024 * 1024
-	maxStatePIBytesHydrateGo  = 1_048_576
+	maxHTMLScanBytesHydrate = 2 * 1024 * 1024
+	maxStatePIBytesHydrate  = 1_048_576
 )
 
 var (
-	unsafeObjectKeysHydrateGo = map[string]bool{
+	unsafeObjectKeysHydrate = map[string]bool{
 		"__proto__":   true,
 		"constructor": true,
 		"prototype":   true,
 	}
 
-	skipWalkKeysHydrateGo = map[string]bool{
+	skipWalkKeysHydrate = map[string]bool{
 		"buildid":          true,
 		"scriptloader":     true,
 		"__n_ssg":          true,
@@ -77,9 +77,9 @@ var (
 		"cookiepolicy":     true,
 	}
 
-	reI18nPlaceholderHydrateGo = newLazyRegexp(`(^|[^{])\{[A-Za-z_][A-Za-z0-9_.-]{0,48}\}([^}]|$)`)
+	reI18nPlaceholderHydrate = newLazyRegexp(`(^|[^{])\{[A-Za-z_][A-Za-z0-9_.-]{0,48}\}([^}]|$)`)
 
-	inertiaSkipPropKeysHydrateGo = map[string]bool{
+	inertiaSkipPropKeysHydrate = map[string]bool{
 		"errors":       true,
 		"flash":        true,
 		"ziggy":        true,
@@ -92,7 +92,7 @@ var (
 		"__inertia":    true,
 	}
 
-	devalueWrapperTagsHydrateGo = map[string]bool{
+	devalueWrapperTagsHydrate = map[string]bool{
 		"Reactive":        true,
 		"ShallowReactive": true,
 		"Ref":             true,
@@ -100,7 +100,7 @@ var (
 		"Object":          true,
 	}
 
-	devalueEmptyTagsHydrateGo = map[string]bool{
+	devalueEmptyTagsHydrate = map[string]bool{
 		"EmptyRef":        true,
 		"EmptyShallowRef": true,
 		"Undefined":       true,
@@ -111,13 +111,13 @@ var (
 		"RegExp":          true,
 	}
 
-	devalueStringTagsHydrateGo = map[string]bool{
+	devalueStringTagsHydrate = map[string]bool{
 		"Date":   true,
 		"URL":    true,
 		"BigInt": true,
 	}
 
-	richProseKeysHydrateGo = map[string]bool{
+	richProseKeysHydrate = map[string]bool{
 		"content":          true,
 		"body":             true,
 		"markdown":         true,
@@ -140,17 +140,17 @@ var (
 		"html":             true,
 	}
 
-	recordTitleKeysHydrateGo = []string{
+	recordTitleKeysHydrate = []string{
 		"title", "name", "headline", "jobTitle", "role", "position",
 		"question", "subject", "package", "repo", "full_name", "model", "label",
 	}
 
-	recordURLKeysHydrateGo = []string{
+	recordURLKeysHydrate = []string{
 		"url", "href", "permalink", "canonicalUrl", "applyUrl", "jobUrl",
 		"absolute_url", "hostedUrl", "html_url", "link", "path", "slug",
 	}
 
-	recordMetaKeysHydrateGo = []string{
+	recordMetaKeysHydrate = []string{
 		"summary", "description", "excerpt", "snippet", "answer",
 		"location", "locationName", "city", "workplaceType",
 		"price", "salary", "compensation",
@@ -160,15 +160,15 @@ var (
 		"type", "status", "author", "version", "downloads", "stars", "stargazers_count",
 	}
 
-	reNavContainerKeyHydrateGo = newLazyRegexp(`(?i)^(?:nav|navigation|navbar|menu|menus|menuitems|header|footer|breadcrumbs?|social|sociallinks|locales?|languages?|tabs|routes|icons?|themes?|shortcuts)$`)
-	reRecordBonusKeyHydrateGo  = newLazyRegexp(`(?i)^(?:items|results|records|jobs|postings|posts|articles|products|hits|nodes|edges|entries|listings|packages|models|datasets|events|questions|threads|topics|rows)$`)
-	reUUIDPrefixHydrateGo      = newLazyRegexp(`(?i)^[0-9a-f]{8}-[0-9a-f]{4}-`)
-	reSlugLikeURLHydrateGo     = newLazyRegexp(`(?i)^[a-z0-9][a-z0-9/_-]{2,120}$`)
-	reRelPathSlugHydrateGo     = newLazyRegexp(`(?i)^[a-z0-9][a-z0-9/_.-]{1,120}$`)
-	reRichProseKeySubHydrateGo = newLazyRegexp(`(?i)description|content|markdown|body|overview|article|post`)
-	reHydrateHTMLTagHydrateGo  = newLazyRegexp(`(?i)<(?:p|div|ul|ol|li|h[1-6]|section|article|br|strong|a)\b`)
-	reInertiaHTMLTagHydrateGo  = newLazyRegexp(`(?i)<(?:p|div|ul|ol|li|h[1-6]|section|article|br|strong|em|a|table|blockquote)\b`)
-	reAnyAlphaTagHydrateGo     = newLazyRegexp(`(?i)<[a-z]`)
+	reNavContainerKeyHydrate = newLazyRegexp(`(?i)^(?:nav|navigation|navbar|menu|menus|menuitems|header|footer|breadcrumbs?|social|sociallinks|locales?|languages?|tabs|routes|icons?|themes?|shortcuts)$`)
+	reRecordBonusKeyHydrate  = newLazyRegexp(`(?i)^(?:items|results|records|jobs|postings|posts|articles|products|hits|nodes|edges|entries|listings|packages|models|datasets|events|questions|threads|topics|rows)$`)
+	reUUIDPrefixHydrate      = newLazyRegexp(`(?i)^[0-9a-f]{8}-[0-9a-f]{4}-`)
+	reSlugLikeURLHydrate     = newLazyRegexp(`(?i)^[a-z0-9][a-z0-9/_-]{2,120}$`)
+	reRelPathSlugHydrate     = newLazyRegexp(`(?i)^[a-z0-9][a-z0-9/_.-]{1,120}$`)
+	reRichProseKeySubHydrate = newLazyRegexp(`(?i)description|content|markdown|body|overview|article|post`)
+	reHydrateHTMLTagHydrate  = newLazyRegexp(`(?i)<(?:p|div|ul|ol|li|h[1-6]|section|article|br|strong|a)\b`)
+	reInertiaHTMLTagHydrate  = newLazyRegexp(`(?i)<(?:p|div|ul|ol|li|h[1-6]|section|article|br|strong|em|a|table|blockquote)\b`)
+	reAnyAlphaTagHydrate     = newLazyRegexp(`(?i)<[a-z]`)
 )
 
 // ScanJSONStringLiteralAt scans a double-quoted JSON string literal starting at `src[openQuoteIdx] == '"'`
@@ -284,8 +284,8 @@ func IsNuxtDevalueFlatArray(parsed any) bool {
 	case []any:
 		if len(root) == 2 {
 			tag, okTag := root[0].(string)
-			_, okIdx := jsonIntHydrateGo(root[1])
-			if okTag && okIdx && devalueWrapperTagsHydrateGo[tag] {
+			_, okIdx := jsonIntHydrate(root[1])
+			if okTag && okIdx && devalueWrapperTagsHydrate[tag] {
 				return true
 			}
 		}
@@ -294,7 +294,7 @@ func IsNuxtDevalueFlatArray(parsed any) bool {
 			return false
 		}
 		for _, v := range root {
-			idx, okIdx := jsonIntHydrateGo(v)
+			idx, okIdx := jsonIntHydrate(v)
 			if !okIdx || idx < -8 || idx >= len(arr) {
 				return false
 			}
@@ -319,7 +319,7 @@ func DereferenceNuxtDevaluePayload(flat []any, maxNodes int) any {
 	allocatedNodes := 0
 
 	isSlotIndex := func(v any) (int, bool) {
-		idx, ok := jsonIntHydrateGo(v)
+		idx, ok := jsonIntHydrate(v)
 		if !ok || idx < 0 || idx >= len(flat) {
 			return 0, false
 		}
@@ -352,15 +352,15 @@ func DereferenceNuxtDevaluePayload(flat []any, maxNodes int) any {
 				tag, _ = typedRaw[0].(string)
 			}
 			switch {
-			case tag != "" && devalueWrapperTagsHydrateGo[tag]:
+			case tag != "" && devalueWrapperTagsHydrate[tag]:
 				if len(typedRaw) > 1 {
 					if slotIdx, ok := isSlotIndex(typedRaw[1]); ok {
 						result = derefSlot(slotIdx, depth+1)
 					}
 				}
-			case tag != "" && devalueEmptyTagsHydrateGo[tag]:
+			case tag != "" && devalueEmptyTagsHydrate[tag]:
 				result = nil
-			case tag != "" && devalueStringTagsHydrateGo[tag]:
+			case tag != "" && devalueStringTagsHydrate[tag]:
 				if len(typedRaw) > 1 {
 					if s, ok := typedRaw[1].(string); ok {
 						result = s
@@ -395,8 +395,8 @@ func DereferenceNuxtDevaluePayload(flat []any, maxNodes int) any {
 					if slotIdx, ok := isSlotIndex(typedRaw[i]); ok {
 						kVal = derefSlot(slotIdx, depth+1)
 					}
-					kStr, okK := scalarStringOrNumberSchemaGo(kVal)
-					if !okK || kStr == "" || unsafeObjectKeysHydrateGo[kStr] {
+					kStr, okK := scalarStringOrNumberSchema(kVal)
+					if !okK || kStr == "" || unsafeObjectKeysHydrate[kStr] {
 						continue
 					}
 					var vVal any = typedRaw[i+1]
@@ -409,7 +409,7 @@ func DereferenceNuxtDevaluePayload(flat []any, maxNodes int) any {
 			default:
 				allIndices := len(typedRaw) > 0
 				for _, x := range typedRaw {
-					n, okN := jsonIntHydrateGo(x)
+					n, okN := jsonIntHydrate(x)
 					if !okN || n < -8 || n >= len(flat) {
 						allIndices = false
 						break
@@ -445,7 +445,7 @@ func DereferenceNuxtDevaluePayload(flat []any, maxNodes int) any {
 			activeStack[idx] = true
 			allocatedNodes++
 			outObj := make(map[string]any)
-			keys := sortedMapKeysSchemaGo(typedRaw)
+			keys := sortedMapKeysSchema(typedRaw)
 			if len(keys) > 200 {
 				keys = keys[:200]
 			}
@@ -453,13 +453,13 @@ func DereferenceNuxtDevaluePayload(flat []any, maxNodes int) any {
 				if allocatedNodes >= maxNodes {
 					break
 				}
-				if unsafeObjectKeysHydrateGo[k] || skipWalkKeysHydrateGo[strings.ToLower(k)] {
+				if unsafeObjectKeysHydrate[k] || skipWalkKeysHydrate[strings.ToLower(k)] {
 					continue
 				}
 				v := typedRaw[k]
 				if slotIdx, ok := isSlotIndex(v); ok {
 					outObj[k] = derefSlot(slotIdx, depth+1)
-				} else if negIdx, okNeg := jsonIntHydrateGo(v); okNeg && negIdx < 0 {
+				} else if negIdx, okNeg := jsonIntHydrate(v); okNeg && negIdx < 0 {
 					// devalue negative sentinels (-1 = undefined, -2 = NaN, etc.)
 					continue
 				} else {
@@ -488,7 +488,7 @@ type DistilledRecordsResult struct {
 	NextCursor string           `json:"nextCursor,omitempty"`
 }
 
-func isUnescapedQuoteAtHydrateGo(s string, pos int) bool {
+func isUnescapedQuoteAtHydrate(s string, pos int) bool {
 	if pos < 0 || pos >= len(s) || s[pos] != '"' {
 		return false
 	}
@@ -499,7 +499,7 @@ func isUnescapedQuoteAtHydrateGo(s string, pos int) bool {
 	return bs%2 == 0
 }
 
-func recoverShimanoRSCChunkObjectHydrateGo(payload string) any {
+func recoverShimanoRSCChunkObjectHydrate(payload string) any {
 	tryCandidate := func(braceIdx, mustCoverEnd int) any {
 		if braceIdx < 0 || braceIdx >= mustCoverEnd {
 			return nil
@@ -541,7 +541,7 @@ func recoverShimanoRSCChunkObjectHydrateGo(payload string) any {
 			attempts := 0
 			for p := idx - 1; p >= 0 && attempts < 8; p-- {
 				ch := payload[p]
-				if ch == '"' && isUnescapedQuoteAtHydrateGo(payload, p) {
+				if ch == '"' && isUnescapedQuoteAtHydrate(payload, p) {
 					inString = !inString
 					continue
 				}
@@ -566,7 +566,7 @@ func recoverShimanoRSCChunkObjectHydrateGo(payload string) any {
 	return nil
 }
 
-func extractShimanoRSCSpecsHydrateGo(nodes []any) (string, []map[string]any) {
+func extractShimanoRSCSpecsHydrate(nodes []any) (string, []map[string]any) {
 	var categories []map[string]any
 	seenCat := make(map[string]bool)
 	visited := 0
@@ -643,8 +643,8 @@ func extractShimanoRSCSpecsHydrateGo(nodes []any) (string, []map[string]any) {
 			}
 		case map[string]any:
 			collectFromMap(v, depth)
-			for _, k := range sortedMapKeysSchemaGo(v) {
-				if unsafeObjectKeysHydrateGo[k] {
+			for _, k := range sortedMapKeysSchema(v) {
+				if unsafeObjectKeysHydrate[k] {
 					continue
 				}
 				walk(v[k], depth+1)
@@ -715,14 +715,14 @@ func extractShimanoRSCSpecsHydrateGo(nodes []any) (string, []map[string]any) {
 // as one GFM table per spec object (one column per model). `$` references left unresolved by the
 // depth-bounded resolver are followed through table. A model's value set may be an index-aligned
 // scalar array, an array of objects keyed by `attributeId`, or a map keyed by attributeId.
-func extractShimanoTypenameSpecTableHydrateGo(nodes []any, table map[string]any) (string, []map[string]any) {
+func extractShimanoTypenameSpecTableHydrate(nodes []any, table map[string]any) (string, []map[string]any) {
 	deref := func(v any) any {
 		for hops := 0; hops < 6; hops++ {
 			str, ok := v.(string)
 			if !ok {
 				return v
 			}
-			refID, okR := parseFlightDollarRefHydrateGo(str, table)
+			refID, okR := parseFlightDollarRefHydrate(str, table)
 			if !okR {
 				return v
 			}
@@ -756,8 +756,8 @@ func extractShimanoTypenameSpecTableHydrateGo(nodes []any, table map[string]any)
 					}
 				}
 			}
-			for _, k := range sortedMapKeysSchemaGo(v) {
-				if unsafeObjectKeysHydrateGo[k] {
+			for _, k := range sortedMapKeysSchema(v) {
+				if unsafeObjectKeysHydrate[k] {
 					continue
 				}
 				walk(v[k], depth+1)
@@ -990,7 +990,7 @@ func ExtractFromParsedStateTree(root any, framework, baseURL string, htmlToMD fu
 			if (bestTitle == "" || depth < bestTitleDepth) &&
 				(lowerKey == "title" || lowerKey == "jobtitle" || lowerKey == "headline" || lowerKey == "pagetitle") &&
 				len(rawTrimmed) >= 4 && len(rawTrimmed) <= 180 &&
-				!reAnyAlphaTagHydrateGo.MatchString(rawTrimmed) {
+				!reAnyAlphaTagHydrate.MatchString(rawTrimmed) {
 				bestTitle = SanitizeSchemaPlainField(rawTrimmed, 180)
 				bestTitleDepth = depth
 				return
@@ -998,11 +998,11 @@ func ExtractFromParsedStateTree(root any, framework, baseURL string, htmlToMD fu
 			if bestDescription == "" &&
 				(lowerKey == "description" || lowerKey == "shortdescription" || lowerKey == "excerpt" || lowerKey == "subtitle") &&
 				len(rawTrimmed) >= 40 && len(rawTrimmed) <= 400 &&
-				!reAnyAlphaTagHydrateGo.MatchString(rawTrimmed) {
+				!reAnyAlphaTagHydrate.MatchString(rawTrimmed) {
 				bestDescription = SanitizeSchemaPlainField(rawTrimmed, 400)
 			}
 
-			isRichKey := richProseKeysHydrateGo[lowerKey] || reRichProseKeySubHydrateGo.MatchString(lowerKey)
+			isRichKey := richProseKeysHydrate[lowerKey] || reRichProseKeySubHydrate.MatchString(lowerKey)
 			if !isRichKey || len(rawTrimmed) < 120 {
 				return
 			}
@@ -1010,33 +1010,33 @@ func ExtractFromParsedStateTree(root any, framework, baseURL string, htmlToMD fu
 			if len(head100) > 100 {
 				head100 = head100[:100]
 			}
-			if !containsWhitespaceHydrateGo(head100) {
+			if !containsWhitespaceHydrate(head100) {
 				return
 			}
 
 			preClean := StripInvisibleSchemaChars(rawTrimmed)
-			hasHTML := strings.IndexByte(preClean, '<') >= 0 && reHydrateHTMLTagHydrateGo.MatchString(preClean)
-			if !hasHTML && strings.IndexByte(preClean, '{') >= 0 && strings.IndexByte(preClean, '`') < 0 && reI18nPlaceholderHydrateGo.MatchString(preClean) {
+			hasHTML := strings.IndexByte(preClean, '<') >= 0 && reHydrateHTMLTagHydrate.MatchString(preClean)
+			if !hasHTML && strings.IndexByte(preClean, '{') >= 0 && strings.IndexByte(preClean, '`') < 0 && reI18nPlaceholderHydrate.MatchString(preClean) {
 				return
 			}
-			if !hasHTML && looksLikeStyleOrClassTokensHydrateGo(preClean) {
+			if !hasHTML && looksLikeStyleOrClassTokensHydrate(preClean) {
 				return
 			}
 			var converted string
 			if hasHTML {
-				converted = convertHTMLFragmentHydrateGo(preClean, baseURL, htmlToMD)
+				converted = convertHTMLFragmentHydrate(preClean, baseURL, htmlToMD)
 			} else {
 				converted = preClean
 				if strings.IndexByte(converted, '&') >= 0 {
-					// Pre-escape `<` before entity decoding so `&lt;script&gt;` vs literal `<` never confuse downstream prose!
-					converted = preEscapeLtDecodeEntitiesHydrateGo(converted)
+					// Pre-escape `<` before entity decoding so `&lt;script&gt;` vs literal `<` stay unambiguous.
+					converted = preEscapeLtDecodeEntitiesHydrate(converted)
 				}
 			}
 			converted = StripInvisibleSchemaChars(converted)
-			converted = neutralizeAllUnsafeMarkdownLinksLinearGo(converted)
-			converted = escapeDangerousAngleBracketsSchemaGo(converted)
+			converted = neutralizeAllUnsafeMarkdownLinksLinear(converted)
+			converted = escapeDangerousAngleBracketsSchema(converted)
 
-			wc := countWordsSchemaGo(converted)
+			wc := countWordsSchema(converted)
 			if wc >= 25 && !seenBlocks[converted] {
 				seenBlocks[converted] = true
 				richSections = append(richSections, converted)
@@ -1052,8 +1052,8 @@ func ExtractFromParsedStateTree(root any, framework, baseURL string, htmlToMD fu
 			}
 
 		case map[string]any:
-			for _, k := range sortedMapKeysSchemaGo(v) {
-				if unsafeObjectKeysHydrateGo[k] || skipWalkKeysHydrateGo[strings.ToLower(k)] {
+			for _, k := range sortedMapKeysSchema(v) {
+				if unsafeObjectKeysHydrate[k] || skipWalkKeysHydrate[strings.ToLower(k)] {
 					continue
 				}
 				walkProse(v[k], depth+1, k)
@@ -1065,7 +1065,7 @@ func ExtractFromParsedStateTree(root any, framework, baseURL string, htmlToMD fu
 	distilledRecords := distillRecords(rootTarget, baseURL, 250)
 
 	proseJoined := strings.TrimSpace(strings.Join(richSections, "\n\n"))
-	proseWords := countWordsSchemaGo(proseJoined)
+	proseWords := countWordsSchema(proseJoined)
 
 	if proseWords < 35 && distilledRecords == nil {
 		return nil
@@ -1080,7 +1080,7 @@ func ExtractFromParsedStateTree(root any, framework, baseURL string, htmlToMD fu
 	}
 	bodyJoined := strings.TrimSpace(strings.Join(sections, "\n\n"))
 	finalMD := bodyJoined
-	if bestTitle != "" && !hasLeadingMarkdownH1HydrateGo(bodyJoined) {
+	if bestTitle != "" && !hasLeadingMarkdownH1Hydrate(bodyJoined) {
 		finalMD = "# " + escapeDeclMarkdownBrackets(bestTitle) + "\n\n" + bodyJoined
 	}
 
@@ -1113,20 +1113,20 @@ func RecoverSSRHydrationContent(rawHTML, baseURL string, htmlToMD func(frag, bas
 	if rawHTML == "" {
 		return nil
 	}
-	boundedHTML := sliceUTF8CleanBytesSchemaGo(rawHTML, maxHTMLScanBytesHydrateGo)
+	boundedHTML := sliceUTF8CleanBytesSchema(rawHTML, maxHTMLScanBytesHydrate)
 	hasScript := strings.Contains(boundedHTML, "<script") || strings.Contains(boundedHTML, "<SCRIPT") || indexFoldASCIIExtract(boundedHTML, "<script") >= 0
 	hasInertia := strings.Contains(boundedHTML, "data-page=")
 	if !hasScript && !hasInertia {
 		return nil
 	}
 
-	docTitle := extractHTMLTitleLinearHydrateGo(boundedHTML)
+	docTitle := extractHTMLTitleLinearHydrate(boundedHTML)
 
 	if hasScript {
 		rawJSON := ""
 		framework := ""
 
-		scanScriptBlocksLinearSchemaGo(boundedHTML, maxHTMLScanBytesHydrateGo, func(attrStr, inner string) bool {
+		scanScriptBlocksLinearSchema(boundedHTML, maxHTMLScanBytesHydrate, func(attrStr, inner string) bool {
 			if rawJSON != "" {
 				return false
 			}
@@ -1134,7 +1134,7 @@ func RecoverSSRHydrationContent(rawHTML, baseURL string, htmlToMD func(frag, bas
 			if trimmedInner == "" {
 				return true
 			}
-			idVal := extractScriptIDAttrHydrateGo(attrStr)
+			idVal := extractScriptIDAttrHydrate(attrStr)
 			switch {
 			case idVal == "__NEXT_DATA__":
 				rawJSON = trimmedInner
@@ -1192,7 +1192,7 @@ func RecoverSSRHydrationContent(rawHTML, baseURL string, htmlToMD func(frag, bas
 			}
 		}
 
-		if rawJSON != "" && len(rawJSON) <= maxHTMLScanBytesHydrateGo {
+		if rawJSON != "" && len(rawJSON) <= maxHTMLScanBytesHydrate {
 			var parsed any
 			if err := json.Unmarshal([]byte(rawJSON), &parsed); err == nil && parsed != nil {
 				rawHasUnicodeTag := HasRawOrEncodedUnicodeTag(rawJSON)
@@ -1204,7 +1204,7 @@ func RecoverSSRHydrationContent(rawHTML, baseURL string, htmlToMD func(frag, bas
 	}
 
 	if hasInertia {
-		if inertiaRes := extractInertiaHydrationHydrateGo(boundedHTML, baseURL, htmlToMD, docTitle); inertiaRes != nil {
+		if inertiaRes := extractInertiaHydrationHydrate(boundedHTML, baseURL, htmlToMD, docTitle); inertiaRes != nil {
 			return inertiaRes
 		}
 	}
@@ -1219,13 +1219,13 @@ func DistillCapturedJSONResponses(inputs []CapturedJSONPayloadInput, baseURL str
 	if len(inputs) == 0 || strings.TrimSpace(baseURL) == "" {
 		return nil
 	}
-	expectedOrigin, okOrigin := originOfPublicHTTPSHydrateGo(baseURL)
+	expectedOrigin, okOrigin := originOfPublicHTTPSHydrate(baseURL)
 	if !okOrigin {
 		return nil
 	}
 
 	injection := injectionText{maxDepth: 20}
-	var bestDistilled *distilledRecordsResultHydrateGo
+	var bestDistilled *distilledRecordsResultHydrate
 	bestSourceURL := ""
 
 	limit := len(inputs)
@@ -1245,7 +1245,7 @@ func DistillCapturedJSONResponses(inputs []CapturedJSONPayloadInput, baseURL str
 		if validURL == "" {
 			continue
 		}
-		respOrigin, okResp := originOfPublicHTTPSHydrateGo(validURL)
+		respOrigin, okResp := originOfPublicHTTPSHydrate(validURL)
 		if !okResp || respOrigin != expectedOrigin {
 			continue
 		}
@@ -1264,7 +1264,7 @@ func DistillCapturedJSONResponses(inputs []CapturedJSONPayloadInput, baseURL str
 
 		cand := distillRecords(parsed, baseURL, 250)
 		// A captured list of bare names is a menu or a label set, not the page's records.
-		if cand != nil && !titleOnlyRecordsHydrateGo(cand.records) && (bestDistilled == nil || len(cand.records) > len(bestDistilled.records)) {
+		if cand != nil && !titleOnlyRecordsHydrate(cand.records) && (bestDistilled == nil || len(cand.records) > len(bestDistilled.records)) {
 			bestDistilled = cand
 			bestSourceURL = validURL
 		}
@@ -1300,7 +1300,7 @@ func DistillCapturedJSONResponses(inputs []CapturedJSONPayloadInput, baseURL str
 // --- Unexported Hydration & Record Distillation Helpers (all suffixed with HydrateGo) ---
 
 // titleOnlyRecordsHydrateGo reports whether no record has a field besides its title.
-func titleOnlyRecordsHydrateGo(records []map[string]any) bool {
+func titleOnlyRecordsHydrate(records []map[string]any) bool {
 	for _, r := range records {
 		for k := range r {
 			if k != "title" {
@@ -1311,7 +1311,7 @@ func titleOnlyRecordsHydrateGo(records []map[string]any) bool {
 	return true
 }
 
-func unwrapRelayNodeHydrateGo(item any) map[string]any {
+func unwrapRelayNodeHydrate(item any) map[string]any {
 	obj, ok := item.(map[string]any)
 	if !ok {
 		return nil
@@ -1324,19 +1324,19 @@ func unwrapRelayNodeHydrateGo(item any) map[string]any {
 	return obj
 }
 
-func readCaseInsensitiveScalarHydrateGo(obj map[string]any, candidateKeys []string) string {
+func readCaseInsensitiveScalarHydrate(obj map[string]any, candidateKeys []string) string {
 	for _, key := range candidateKeys {
 		if val, exists := obj[key]; exists {
-			if s := extractNestedScalarHydrateGo(val); s != "" {
+			if s := extractNestedScalarHydrate(val); s != "" {
 				return s
 			}
 		}
 	}
-	sortedKeys := sortedMapKeysSchemaGo(obj)
+	sortedKeys := sortedMapKeysSchema(obj)
 	for _, want := range candidateKeys {
 		for _, k := range sortedKeys {
 			if strings.EqualFold(k, want) {
-				if s := extractNestedScalarHydrateGo(obj[k]); s != "" {
+				if s := extractNestedScalarHydrate(obj[k]); s != "" {
 					return s
 				}
 			}
@@ -1345,7 +1345,7 @@ func readCaseInsensitiveScalarHydrateGo(obj map[string]any, candidateKeys []stri
 	return ""
 }
 
-func extractNestedScalarHydrateGo(val any) string {
+func extractNestedScalarHydrate(val any) string {
 	switch v := val.(type) {
 	case string:
 		return strings.TrimSpace(v)
@@ -1380,12 +1380,12 @@ func extractNestedScalarHydrateGo(val any) string {
 	return ""
 }
 
-func resolveCandidateRecordURLHydrateGo(rawVal, baseURL string) string {
+func resolveCandidateRecordURLHydrate(rawVal, baseURL string) string {
 	if rawVal == "" {
 		return ""
 	}
 	trimmed := strings.TrimSpace(StripInvisibleSchemaChars(rawVal))
-	if trimmed == "" || strings.HasPrefix(trimmed, "#") || hasDisallowedURLSchemePrefixSchemaGo(trimmed) {
+	if trimmed == "" || strings.HasPrefix(trimmed, "#") || hasDisallowedURLSchemePrefixSchema(trimmed) {
 		return ""
 	}
 	if strings.HasPrefix(strings.ToLower(trimmed), "https://") {
@@ -1399,7 +1399,7 @@ func resolveCandidateRecordURLHydrateGo(rawVal, baseURL string) string {
 
 // --- Next.js RSC `$` Reference Dereferencing Helpers ---
 
-func isFlightChunkIDHydrateGo(s string) bool {
+func isFlightChunkIDHydrate(s string) bool {
 	if s == "" || len(s) > 12 {
 		return false
 	}
@@ -1416,7 +1416,7 @@ func isFlightChunkIDHydrateGo(s string) bool {
 // starting at pos (after optional leading whitespace). The body is exactly hexlen bytes of the
 // already-decoded string. The row is accepted only when the framed end lands on a row boundary
 // (see isFlightRowBoundaryHydrateGo); one trailing `\n` is consumed. Linear in the row length.
-func scanFlightTextRowHydrateGo(s string, pos int) (id, body string, next int, ok bool) {
+func scanFlightTextRowHydrate(s string, pos int) (id, body string, next int, ok bool) {
 	p := pos
 	for p < len(s) && (s[p] == ' ' || s[p] == '\t' || s[p] == '\r' || s[p] == '\n') {
 		p++
@@ -1425,7 +1425,7 @@ func scanFlightTextRowHydrateGo(s string, pos int) (id, body string, next int, o
 	for p < len(s) && p-idStart <= 12 && s[p] != ':' {
 		p++
 	}
-	if p >= len(s) || s[p] != ':' || p == idStart || !isFlightChunkIDHydrateGo(s[idStart:p]) {
+	if p >= len(s) || s[p] != ':' || p == idStart || !isFlightChunkIDHydrate(s[idStart:p]) {
 		return "", "", 0, false
 	}
 	id = s[idStart:p]
@@ -1437,7 +1437,7 @@ func scanFlightTextRowHydrateGo(s string, pos int) (id, body string, next int, o
 	hexStart := p
 	n := 0
 	for p < len(s) && p-hexStart < 8 {
-		d := hexDigitValueHydrateGo(s[p])
+		d := hexDigitValueHydrate(s[p])
 		if d < 0 {
 			break
 		}
@@ -1449,7 +1449,7 @@ func scanFlightTextRowHydrateGo(s string, pos int) (id, body string, next int, o
 	}
 	p++
 	end := p + n
-	if end > len(s) || !isFlightRowBoundaryHydrateGo(s, end) {
+	if end > len(s) || !isFlightRowBoundaryHydrate(s, end) {
 		return "", "", 0, false
 	}
 	body = s[p:end]
@@ -1460,7 +1460,7 @@ func scanFlightTextRowHydrateGo(s string, pos int) (id, body string, next int, o
 	return id, body, next, true
 }
 
-func hexDigitValueHydrateGo(c byte) int {
+func hexDigitValueHydrate(c byte) int {
 	switch {
 	case c >= '0' && c <= '9':
 		return int(c - '0')
@@ -1474,7 +1474,7 @@ func hexDigitValueHydrateGo(c byte) int {
 
 // isFlightRowBoundaryHydrateGo reports whether pos is the end of input, a line break, or the
 // start of another `<id>:` Flight row.
-func isFlightRowBoundaryHydrateGo(s string, pos int) bool {
+func isFlightRowBoundaryHydrate(s string, pos int) bool {
 	if pos >= len(s) {
 		return true
 	}
@@ -1485,10 +1485,10 @@ func isFlightRowBoundaryHydrateGo(s string, pos int) bool {
 	for p < len(s) && p-pos <= 12 && s[p] != ':' {
 		p++
 	}
-	return p < len(s) && s[p] == ':' && p > pos && isFlightChunkIDHydrateGo(s[pos:p])
+	return p < len(s) && s[p] == ':' && p > pos && isFlightChunkIDHydrate(s[pos:p])
 }
 
-func parseFlightDollarRefHydrateGo(s string, table map[string]any) (string, bool) {
+func parseFlightDollarRefHydrate(s string, table map[string]any) (string, bool) {
 	if len(s) < 2 || len(s) > 16 || s[0] != '$' {
 		return "", false
 	}
@@ -1499,14 +1499,14 @@ func parseFlightDollarRefHydrateGo(s string, table map[string]any) (string, bool
 	if len(rest) > 1 && (rest[0] == 'L' || rest[0] == '@' || rest[0] == 'S') {
 		rest = rest[1:]
 	}
-	if !isFlightChunkIDHydrateGo(rest) {
+	if !isFlightChunkIDHydrate(rest) {
 		return "", false
 	}
 	_, exists := table[rest]
 	return rest, exists
 }
 
-func resolveFlightReferencesHydrateGo(objs []any, table map[string]any, maxNodes int) []any {
+func resolveFlightReferencesHydrate(objs []any, table map[string]any, maxNodes int) []any {
 	allocated := 0
 	active := make(map[string]bool)
 
@@ -1517,7 +1517,7 @@ func resolveFlightReferencesHydrateGo(objs []any, table map[string]any, maxNodes
 		}
 		switch v := val.(type) {
 		case string:
-			if refID, ok := parseFlightDollarRefHydrateGo(v, table); ok {
+			if refID, ok := parseFlightDollarRefHydrate(v, table); ok {
 				if active[refID] {
 					return nil
 				}
@@ -1555,8 +1555,8 @@ func resolveFlightReferencesHydrateGo(objs []any, table map[string]any, maxNodes
 			}
 			allocated++
 			out := make(map[string]any, len(v))
-			for _, k := range sortedMapKeysSchemaGo(v) {
-				if unsafeObjectKeysHydrateGo[k] || skipWalkKeysHydrateGo[strings.ToLower(k)] {
+			for _, k := range sortedMapKeysSchema(v) {
+				if unsafeObjectKeysHydrate[k] || skipWalkKeysHydrate[strings.ToLower(k)] {
 					continue
 				}
 				if allocated >= maxNodes {
@@ -1578,7 +1578,7 @@ func resolveFlightReferencesHydrateGo(objs []any, table map[string]any, maxNodes
 	return out
 }
 
-func walkFlightProseStringsHydrateGo(objs []any, onString func(string)) {
+func walkFlightProseStringsHydrate(objs []any, onString func(string)) {
 	visited := 0
 	var walk func(v any, depth int)
 	walk = func(v any, depth int) {
@@ -1598,8 +1598,8 @@ func walkFlightProseStringsHydrateGo(objs []any, onString func(string)) {
 				walk(t[i], depth+1)
 			}
 		case map[string]any:
-			for _, k := range sortedMapKeysSchemaGo(t) {
-				if unsafeObjectKeysHydrateGo[k] || skipWalkKeysHydrateGo[strings.ToLower(k)] {
+			for _, k := range sortedMapKeysSchema(t) {
+				if unsafeObjectKeysHydrate[k] || skipWalkKeysHydrate[strings.ToLower(k)] {
 					continue
 				}
 				// React element props: `className` / `class` are styling tokens, never prose (PI walkers still scan them).
@@ -1617,8 +1617,8 @@ func walkFlightProseStringsHydrateGo(objs []any, onString func(string)) {
 
 // --- Inertia `data-page` Hydration with `<` Pre-Escaping Before Entity Decode ---
 
-func extractInertiaHydrationHydrateGo(boundedHTML, baseURL string, htmlToMD func(frag, base string) (string, []string), docTitle string) *HydratedFrameworkStateResult {
-	rawAttr, ok := extractDataPageAttrLinearHydrateGo(boundedHTML, 524_288)
+func extractInertiaHydrationHydrate(boundedHTML, baseURL string, htmlToMD func(frag, base string) (string, []string), docTitle string) *HydratedFrameworkStateResult {
+	rawAttr, ok := extractDataPageAttrLinearHydrate(boundedHTML, 524_288)
 	if !ok || rawAttr == "" || len(rawAttr) > 524_288 {
 		return nil
 	}
@@ -1632,7 +1632,7 @@ func extractInertiaHydrationHydrateGo(boundedHTML, baseURL string, htmlToMD func
 	if strings.IndexByte(rawAttr, '<') >= 0 {
 		guardedAttr = strings.ReplaceAll(rawAttr, "<", "&amp;lt;")
 	}
-	decodedJSON := decodeBasicEntitiesSchemaGo(guardedAttr)
+	decodedJSON := decodeBasicEntitiesSchema(guardedAttr)
 	var parsed any
 	if err := json.Unmarshal([]byte(decodedJSON), &parsed); err != nil || parsed == nil {
 		return nil
@@ -1651,9 +1651,9 @@ func extractInertiaHydrationHydrateGo(boundedHTML, baseURL string, htmlToMD func
 	return formatInertiaPage(inertiaObj, baseURL, htmlToMD, rawHasUnicodeTag)
 }
 
-func extractDataPageAttrLinearHydrateGo(src string, maxScanBytes int) (string, bool) {
-	capped := sliceUTF8CleanBytesSchemaGo(src, maxScanBytes)
-	dead := &htmlDeadStateSchemaGo{}
+func extractDataPageAttrLinearHydrate(src string, maxScanBytes int) (string, bool) {
+	capped := sliceUTF8CleanBytesSchema(src, maxScanBytes)
+	dead := &htmlDeadStateSchema{}
 	pos := strings.IndexByte(capped, '<')
 	for pos >= 0 && pos < len(capped) {
 		if dead.hasGtCache && dead.nextGtPos == -1 {
@@ -1663,7 +1663,7 @@ func extractDataPageAttrLinearHydrateGo(src string, maxScanBytes int) (string, b
 			break
 		}
 		first := capped[pos+1]
-		if first == '/' || first == '!' || first == '?' || !isASCIIAlphaSchemaGo(first) {
+		if first == '/' || first == '!' || first == '?' || !isASCIIAlphaSchema(first) {
 			rel := strings.IndexByte(capped[pos+1:], '<')
 			if rel < 0 {
 				break
@@ -1672,19 +1672,19 @@ func extractDataPageAttrLinearHydrateGo(src string, maxScanBytes int) (string, b
 			continue
 		}
 		p := pos + 2
-		for p < len(capped) && !isHTMLTagBoundaryByteSchemaGo(capped[p]) {
+		for p < len(capped) && !isHTMLTagBoundaryByteSchema(capped[p]) {
 			p++
 		}
 		if p >= len(capped) {
 			break
 		}
-		openEnd := findTagOpenEndQuoteAwareSchemaGo(capped, p, dead)
+		openEnd := findTagOpenEndQuoteAwareSchema(capped, p, dead)
 		if openEnd < 0 {
 			break
 		}
 		attrChunk := capped[p:openEnd]
 		if strings.Contains(attrChunk, "data-page") || indexFoldASCIIExtract(attrChunk, "data-page") >= 0 {
-			if val, found := extractNamedHTMLAttrHydrateGo(attrChunk, "data-page"); found && val != "" {
+			if val, found := extractNamedHTMLAttrHydrate(attrChunk, "data-page"); found && val != "" {
 				return val, true
 			}
 		}
@@ -1700,7 +1700,7 @@ func extractDataPageAttrLinearHydrateGo(src string, maxScanBytes int) (string, b
 	return "", false
 }
 
-func preEscapeLtDecodeEntitiesHydrateGo(s string) string {
+func preEscapeLtDecodeEntitiesHydrate(s string) string {
 	if s == "" {
 		return ""
 	}
@@ -1708,12 +1708,12 @@ func preEscapeLtDecodeEntitiesHydrateGo(s string) string {
 	if strings.IndexByte(clean, '<') >= 0 {
 		clean = strings.ReplaceAll(clean, "<", "&lt;")
 	}
-	decoded := decodeMarkdownEntitiesEscapingLinkBracketsPreservingLtGo(clean)
+	decoded := decodeMarkdownEntitiesEscapingLinkBracketsPreservingLt(clean)
 	return StripInvisibleSchemaChars(decoded)
 }
 
-func preEscapeUntrustedInlineHydrateGo(val any, maxLen int) string {
-	rawStr, ok := scalarStringOrNumberSchemaGo(val)
+func preEscapeUntrustedInlineHydrate(val any, maxLen int) string {
+	rawStr, ok := scalarStringOrNumberSchema(val)
 	if !ok {
 		if b, isB := val.(bool); isB {
 			if b {
@@ -1729,15 +1729,15 @@ func preEscapeUntrustedInlineHydrateGo(val any, maxLen int) string {
 	if strings.TrimSpace(cleaned) == "" {
 		return ""
 	}
-	// Pre-escape `<` to `&lt;` BEFORE `decodeMarkdownEntitiesEscapingLinkBracketsPreservingLtGo`!
+	// Pre-escape `<` to `&lt;` before `decodeMarkdownEntitiesEscapingLinkBracketsPreservingLt`.
 	if strings.IndexByte(cleaned, '<') >= 0 {
 		cleaned = strings.ReplaceAll(cleaned, "<", "&lt;")
 	}
-	decoded := StripInvisibleSchemaChars(decodeMarkdownEntitiesEscapingLinkBracketsPreservingLtGo(cleaned))
-	safe := escapeUnescapedMarkdownBracketsGo(decoded)
+	decoded := StripInvisibleSchemaChars(decodeMarkdownEntitiesEscapingLinkBracketsPreservingLt(cleaned))
+	safe := escapeUnescapedMarkdownBrackets(decoded)
 	safe = strings.ReplaceAll(safe, "<", "&lt;")
 	safe = strings.Join(strings.Fields(safe), " ")
-	if maxLen > 0 && utf16UnitsLenSchemaGo(safe) > maxLen {
+	if maxLen > 0 && utf16UnitsLenSchema(safe) > maxLen {
 		safe = strings.TrimSpace(sliceRunesMax(safe, maxLen))
 	}
 	return safe
@@ -1745,7 +1745,7 @@ func preEscapeUntrustedInlineHydrateGo(val any, maxLen int) string {
 
 // --- Shared Small Hydration Utilities ---
 
-func jsonIntHydrateGo(v any) (int, bool) {
+func jsonIntHydrate(v any) (int, bool) {
 	switch n := v.(type) {
 	case float64:
 		if math.IsNaN(n) || math.IsInf(n, 0) || math.Trunc(n) != n {
@@ -1770,46 +1770,46 @@ func jsonIntHydrateGo(v any) (int, bool) {
 	}
 }
 
-func convertHTMLFragmentHydrateGo(frag, baseURL string, htmlToMD func(frag, base string) (string, []string)) string {
+func convertHTMLFragmentHydrate(frag, baseURL string, htmlToMD func(frag, base string) (string, []string)) string {
 	md, _ := convertHTMLFragment(frag, baseURL, htmlToMD)
 	return strings.TrimSpace(md)
 }
 
-func extractHTMLTitleLinearHydrateGo(boundedHTML string) string {
-	headWin := sliceUTF8CleanBytesSchemaGo(boundedHTML, 65_536)
+func extractHTMLTitleLinearHydrate(boundedHTML string) string {
+	headWin := sliceUTF8CleanBytesSchema(boundedHTML, 65_536)
 	lower := asciiLowerExtractString(headWin)
 	openIdx := strings.Index(lower, "<title")
 	if openIdx < 0 {
 		return ""
 	}
 	afterName := openIdx + len("<title")
-	if afterName >= len(headWin) || !isHTMLTagBoundaryByteSchemaGo(headWin[afterName]) {
+	if afterName >= len(headWin) || !isHTMLTagBoundaryByteSchema(headWin[afterName]) {
 		return ""
 	}
-	openEnd := findTagOpenEndQuoteAwareSchemaGo(headWin, afterName, nil)
+	openEnd := findTagOpenEndQuoteAwareSchema(headWin, afterName, nil)
 	if openEnd < 0 || headWin[openEnd-1] == '/' {
 		return ""
 	}
-	closeIdx := findNextValidCloseTagSchemaGo(lower, headWin, "</title", openEnd+1)
+	closeIdx := findNextValidCloseTagSchema(lower, headWin, "</title", openEnd+1)
 	if closeIdx < 0 || closeIdx-(openEnd+1) > 4096 {
 		return ""
 	}
 	return SanitizeSchemaPlainField(headWin[openEnd+1:closeIdx], 300)
 }
 
-func extractScriptIDAttrHydrateGo(attrStr string) string {
-	val, ok := extractNamedHTMLAttrHydrateGo(attrStr, "id")
+func extractScriptIDAttrHydrate(attrStr string) string {
+	val, ok := extractNamedHTMLAttrHydrate(attrStr, "id")
 	if !ok {
 		return ""
 	}
 	return strings.TrimSpace(val)
 }
 
-func extractNamedHTMLAttrHydrateGo(attrStr, targetNameLower string) (string, bool) {
+func extractNamedHTMLAttrHydrate(attrStr, targetNameLower string) (string, bool) {
 	n := len(attrStr)
 	i := 0
 	for i < n {
-		for i < n && isHTMLAttrSpaceSchemaGo(attrStr[i]) {
+		for i < n && isHTMLAttrSpaceSchema(attrStr[i]) {
 			i++
 		}
 		if i >= n {
@@ -1820,7 +1820,7 @@ func extractNamedHTMLAttrHydrateGo(attrStr, targetNameLower string) (string, boo
 			continue
 		}
 		nameStart := i
-		for i < n && !isHTMLAttrSpaceSchemaGo(attrStr[i]) && attrStr[i] != '=' && attrStr[i] != '/' && attrStr[i] != '>' && attrStr[i] != '"' && attrStr[i] != '\'' {
+		for i < n && !isHTMLAttrSpaceSchema(attrStr[i]) && attrStr[i] != '=' && attrStr[i] != '/' && attrStr[i] != '>' && attrStr[i] != '"' && attrStr[i] != '\'' {
 			i++
 		}
 		if i == nameStart {
@@ -1828,7 +1828,7 @@ func extractNamedHTMLAttrHydrateGo(attrStr, targetNameLower string) (string, boo
 			continue
 		}
 		name := attrStr[nameStart:i]
-		for i < n && isHTMLAttrSpaceSchemaGo(attrStr[i]) {
+		for i < n && isHTMLAttrSpaceSchema(attrStr[i]) {
 			i++
 		}
 		if i >= n || attrStr[i] != '=' {
@@ -1838,7 +1838,7 @@ func extractNamedHTMLAttrHydrateGo(attrStr, targetNameLower string) (string, boo
 			continue
 		}
 		i++
-		for i < n && isHTMLAttrSpaceSchemaGo(attrStr[i]) {
+		for i < n && isHTMLAttrSpaceSchema(attrStr[i]) {
 			i++
 		}
 		if i >= n {
@@ -1859,7 +1859,7 @@ func extractNamedHTMLAttrHydrateGo(attrStr, targetNameLower string) (string, boo
 			i++
 		} else {
 			valStart := i
-			for i < n && !isHTMLAttrSpaceSchemaGo(attrStr[i]) && attrStr[i] != '"' && attrStr[i] != '\'' && attrStr[i] != '>' {
+			for i < n && !isHTMLAttrSpaceSchema(attrStr[i]) && attrStr[i] != '"' && attrStr[i] != '\'' && attrStr[i] != '>' {
 				i++
 			}
 			val = attrStr[valStart:i]
@@ -1871,19 +1871,19 @@ func extractNamedHTMLAttrHydrateGo(attrStr, targetNameLower string) (string, boo
 	return "", false
 }
 
-func originOfPublicHTTPSHydrateGo(rawURL string) (string, bool) {
+func originOfPublicHTTPSHydrate(rawURL string) (string, bool) {
 	u, err := url.Parse(strings.TrimSpace(rawURL))
 	if err != nil {
 		return "", false
 	}
-	if _, ok := normalizeAndValidatePublicHTTPSURLSchemaGo(u, ""); !ok {
+	if _, ok := normalizeAndValidatePublicHTTPSURLSchema(u, ""); !ok {
 		return "", false
 	}
 	host := strings.TrimSuffix(strings.ToLower(u.Hostname()), ".")
 	return "https://" + host, true
 }
 
-func containsWhitespaceHydrateGo(s string) bool {
+func containsWhitespaceHydrate(s string) bool {
 	for i := 0; i < len(s); i++ {
 		b := s[i]
 		if b == ' ' || b == '\t' || b == '\n' || b == '\r' {
@@ -1906,7 +1906,7 @@ func containsWhitespaceHydrateGo(s string) bool {
 // serialized JSON blob (`dangerouslySetInnerHTML.__html` JSON-LD) rather than human prose. RSC Flight payloads carry both as plain string leaves next to real copy, so the
 // keyless prose walker would otherwise surface them as page content. Single linear pass over at most the
 // first 4 KiB; callers apply it only when the leaf carries no HTML tags.
-func looksLikeStyleOrClassTokensHydrateGo(s string) bool {
+func looksLikeStyleOrClassTokensHydrate(s string) bool {
 	s = strings.TrimSpace(s)
 	// Serialized JSON blobs (e.g. `dangerouslySetInnerHTML.__html` JSON-LD) are data, never prose.
 	if (strings.HasPrefix(s, `{"`) && strings.HasSuffix(s, "}")) || (strings.HasPrefix(s, `[{"`) && strings.HasSuffix(s, "]")) {
@@ -1972,7 +1972,7 @@ func looksLikeStyleOrClassTokensHydrateGo(s string) bool {
 	return utilTokens*2 >= tokens && proseSignals*20 <= tokens
 }
 
-func hasLeadingMarkdownH1HydrateGo(s string) bool {
+func hasLeadingMarkdownH1Hydrate(s string) bool {
 	if !strings.HasPrefix(s, "#") || len(s) < 2 {
 		return false
 	}

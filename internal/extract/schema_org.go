@@ -40,17 +40,17 @@ type UniversalSchemaOrgResult struct {
 }
 
 const (
-	maxHTMLScanBytesSchemaGo = 2 * 1024 * 1024
-	maxPISchemaCharsSchemaGo = 1_572_864
+	maxHTMLScanBytesSchema = 2 * 1024 * 1024
+	maxPISchemaCharsSchema = 1_572_864
 )
 
 var (
-	reUnicodeTagJSONEscapeSchemaGo = newLazyRegexp(`(?i)\\u(?:db40\\{1,16}udc[0-7][0-9a-f]|\{[ \t]{0,4}0{0,8}e00[0-7][0-9a-f][ \t]{0,4}\})`)
-	reUnicodeTagHTMLEntitySchemaGo = newLazyRegexp(`&(?:amp;|#0{0,6}38;?|#[xX]0{0,6}26;?){0,4}#(?:[xX]0{0,8}[eE]00[0-7][0-9a-fA-F]|0{0,8}917(?:50[4-9]|5[1-9]\d|6[0-2]\d|63[01]));?`)
-	reRichHTMLTagProbeSchemaGo     = newLazyRegexp(`(?i)<(?:p|div|ul|ol|li|h[1-6]|section|article|br|strong|em|code|pre|blockquote|table|a)\b`)
-	reSchemaTypeIdentSchemaGo      = newLazyRegexp(`^[A-Za-z][A-Za-z0-9_-]{1,63}$`)
+	reUnicodeTagJSONEscapeSchema = newLazyRegexp(`(?i)\\u(?:db40\\{1,16}udc[0-7][0-9a-f]|\{[ \t]{0,4}0{0,8}e00[0-7][0-9a-f][ \t]{0,4}\})`)
+	reUnicodeTagHTMLEntitySchema = newLazyRegexp(`&(?:amp;|#0{0,6}38;?|#[xX]0{0,6}26;?){0,4}#(?:[xX]0{0,8}[eE]00[0-7][0-9a-fA-F]|0{0,8}917(?:50[4-9]|5[1-9]\d|6[0-2]\d|63[01]));?`)
+	reRichHTMLTagProbeSchema     = newLazyRegexp(`(?i)<(?:p|div|ul|ol|li|h[1-6]|section|article|br|strong|em|code|pre|blockquote|table|a)\b`)
+	reSchemaTypeIdentSchema      = newLazyRegexp(`^[A-Za-z][A-Za-z0-9_-]{1,63}$`)
 
-	articleTypesSchemaGo = map[string]bool{
+	articleTypesSchema = map[string]bool{
 		"article":          true,
 		"newsarticle":      true,
 		"blogposting":      true,
@@ -60,7 +60,7 @@ var (
 		"liveblogposting":  true,
 	}
 
-	eventTypesSchemaGo = map[string]bool{
+	eventTypesSchema = map[string]bool{
 		"event":            true,
 		"businessevent":    true,
 		"educationevent":   true,
@@ -71,14 +71,14 @@ var (
 		"hackathonevent":   true,
 	}
 
-	softwareTypesSchemaGo = map[string]bool{
+	softwareTypesSchema = map[string]bool{
 		"softwareapplication": true,
 		"webapplication":      true,
 		"mobileapplication":   true,
 		"videogame":           true,
 	}
 
-	localBusinessTypesSchemaGo = map[string]bool{
+	localBusinessTypesSchema = map[string]bool{
 		"localbusiness":      true,
 		"restaurant":         true,
 		"store":              true,
@@ -88,7 +88,7 @@ var (
 		"financialservice":   true,
 	}
 
-	organizationTypesSchemaGo = map[string]bool{
+	organizationTypesSchema = map[string]bool{
 		"organization":            true,
 		"corporation":             true,
 		"ngo":                     true,
@@ -131,7 +131,7 @@ func HasRawOrEncodedUnicodeTag(raw string) bool {
 				if wEnd > len(raw) {
 					wEnd = len(raw)
 				}
-				if reUnicodeTagJSONEscapeSchemaGo.MatchString(raw[wStart:wEnd]) {
+				if reUnicodeTagJSONEscapeSchema.MatchString(raw[wStart:wEnd]) {
 					return true
 				}
 				pos = hit + len(needle)
@@ -155,7 +155,7 @@ func HasRawOrEncodedUnicodeTag(raw string) bool {
 			if wEnd > len(raw) {
 				wEnd = len(raw)
 			}
-			if reUnicodeTagHTMLEntitySchemaGo.MatchString(raw[wStart:wEnd]) {
+			if reUnicodeTagHTMLEntitySchema.MatchString(raw[wStart:wEnd]) {
 				return true
 			}
 			pos = hit + 1
@@ -167,7 +167,7 @@ func HasRawOrEncodedUnicodeTag(raw string) bool {
 // DecodeBasicEntities decodes basic named HTML entities (`&amp;`, `&lt;`, `&gt;`, `&quot;`, `&#39;`, `&apos;`, `&nbsp;`)
 // and valid Unicode scalar numeric character references (`1..0x10FFFF` excluding surrogates), leaving invalid/NUL numeric entities intact.
 func DecodeBasicEntities(s string) string {
-	return decodeBasicEntitiesSchemaGo(s)
+	return decodeBasicEntitiesSchema(s)
 }
 
 func hasJSONLDScriptToken(s string) bool {
@@ -191,7 +191,7 @@ func IsJSONLDScriptAttr(attrStr string) bool {
 	n := len(attrStr)
 	i := 0
 	for i < n {
-		for i < n && isHTMLAttrSpaceSchemaGo(attrStr[i]) {
+		for i < n && isHTMLAttrSpaceSchema(attrStr[i]) {
 			i++
 		}
 		if i >= n {
@@ -202,7 +202,7 @@ func IsJSONLDScriptAttr(attrStr string) bool {
 			continue
 		}
 		nameStart := i
-		for i < n && !isHTMLAttrSpaceSchemaGo(attrStr[i]) && attrStr[i] != '=' && attrStr[i] != '/' && attrStr[i] != '>' && attrStr[i] != '"' && attrStr[i] != '\'' {
+		for i < n && !isHTMLAttrSpaceSchema(attrStr[i]) && attrStr[i] != '=' && attrStr[i] != '/' && attrStr[i] != '>' && attrStr[i] != '"' && attrStr[i] != '\'' {
 			i++
 		}
 		if i == nameStart {
@@ -211,14 +211,14 @@ func IsJSONLDScriptAttr(attrStr string) bool {
 			continue
 		}
 		attrName := attrStr[nameStart:i]
-		for i < n && isHTMLAttrSpaceSchemaGo(attrStr[i]) {
+		for i < n && isHTMLAttrSpaceSchema(attrStr[i]) {
 			i++
 		}
 		if i >= n || attrStr[i] != '=' {
 			continue
 		}
 		i++ // consume '='
-		for i < n && isHTMLAttrSpaceSchemaGo(attrStr[i]) {
+		for i < n && isHTMLAttrSpaceSchema(attrStr[i]) {
 			i++
 		}
 		if i >= n {
@@ -240,25 +240,25 @@ func IsJSONLDScriptAttr(attrStr string) bool {
 			i++ // consume closing quote
 		} else {
 			valStart := i
-			for i < n && !isHTMLAttrSpaceSchemaGo(attrStr[i]) && attrStr[i] != '"' && attrStr[i] != '\'' && attrStr[i] != '>' {
+			for i < n && !isHTMLAttrSpaceSchema(attrStr[i]) && attrStr[i] != '"' && attrStr[i] != '\'' && attrStr[i] != '>' {
 				i++
 			}
 			val = strings.TrimSuffix(attrStr[valStart:i], "/")
 			// If unquoted value terminated on a quote or non-boundary other than space/'/'/'>'/EOF, reject.
-			if i < n && attrStr[i] != '/' && attrStr[i] != '>' && !isHTMLAttrSpaceSchemaGo(attrStr[i]) {
+			if i < n && attrStr[i] != '/' && attrStr[i] != '>' && !isHTMLAttrSpaceSchema(attrStr[i]) {
 				if strings.EqualFold(attrName, "type") {
 					return false
 				}
 			}
 		}
 		if strings.EqualFold(attrName, "type") {
-			trimmedVal := trimASCIIWhitespaceSchemaGo(val)
+			trimmedVal := trimASCIIWhitespaceSchema(val)
 			if strings.IndexByte(trimmedVal, '&') >= 0 {
-				trimmedVal = decodeBasicEntitiesSchemaGo(trimmedVal)
+				trimmedVal = decodeBasicEntitiesSchema(trimmedVal)
 			}
 			mime := trimmedVal
 			if semi := strings.IndexByte(trimmedVal, ';'); semi >= 0 {
-				mime = trimASCIIWhitespaceSchemaGo(trimmedVal[:semi])
+				mime = trimASCIIWhitespaceSchema(trimmedVal[:semi])
 			}
 			if strings.EqualFold(mime, "application/ld+json") {
 				return true
@@ -309,7 +309,7 @@ func ExtractJSONLDObjects(rawHTML string, maxEntities int) []map[string]any {
 		}
 	}
 
-	scanScriptBlocksLinearSchemaGo(rawHTML, maxHTMLScanBytesSchemaGo, func(attrStr, inner string) bool {
+	scanScriptBlocksLinearSchema(rawHTML, maxHTMLScanBytesSchema, func(attrStr, inner string) bool {
 		if len(results) >= capCount {
 			return false
 		}
@@ -317,12 +317,12 @@ func ExtractJSONLDObjects(rawHTML string, maxEntities int) []map[string]any {
 			return true
 		}
 		raw := strings.TrimSpace(inner)
-		if raw == "" || len(raw) > maxHTMLScanBytesSchemaGo {
+		if raw == "" || len(raw) > maxHTMLScanBytesSchema {
 			return true
 		}
-		parsed := parseJSONValueSchemaGo(raw)
+		parsed := parseJSONValueSchema(raw)
 		if parsed == nil && strings.IndexByte(raw, '&') >= 0 {
-			parsed = parseJSONValueSchemaGo(decodeBasicEntitiesSchemaGo(raw))
+			parsed = parseJSONValueSchema(decodeBasicEntitiesSchema(raw))
 		}
 		pushItem(parsed, 0)
 		return len(results) < capCount
@@ -405,14 +405,14 @@ func SanitizeSchemaPlainField(raw any, maxLen int) string {
 	if maxLen <= 0 {
 		maxLen = 512
 	}
-	str, ok := scalarStringOrNumberSchemaGo(raw)
+	str, ok := scalarStringOrNumberSchema(raw)
 	if !ok || str == "" {
 		return ""
 	}
 	pre := StripInvisibleSchemaChars(str)
 	tagStripped := pre
 	for pass := 0; pass < 4 && strings.IndexByte(tagStripped, '<') >= 0 && strings.IndexByte(tagStripped, '>') >= 0; pass++ {
-		next := stripHTMLTagsQuoteAwareSchemaGo(tagStripped, " ", maxHTMLScanBytesSchemaGo)
+		next := stripHTMLTagsQuoteAwareSchema(tagStripped, " ", maxHTMLScanBytesSchema)
 		if next == tagStripped {
 			break
 		}
@@ -420,11 +420,11 @@ func SanitizeSchemaPlainField(raw any, maxLen int) string {
 	}
 	decoded := tagStripped
 	if strings.IndexByte(tagStripped, '&') >= 0 {
-		decoded = decodeBasicEntitiesSchemaGo(tagStripped)
+		decoded = decodeBasicEntitiesSchema(tagStripped)
 		// Entity-encoded markup (`&lt;table&gt;...` in an HTML-escaped hydration payload, e.g. a model README) decodes
 		// to real tags here: strip those too, so the field reads as text instead of escaped `&lt;td>` tag soup.
 		for pass := 0; pass < 4 && decoded != tagStripped && strings.IndexByte(decoded, '<') >= 0 && strings.IndexByte(decoded, '>') >= 0; pass++ {
-			next := stripHTMLTagsQuoteAwareSchemaGo(decoded, " ", maxHTMLScanBytesSchemaGo)
+			next := stripHTMLTagsQuoteAwareSchema(decoded, " ", maxHTMLScanBytesSchema)
 			if next == decoded {
 				break
 			}
@@ -432,14 +432,14 @@ func SanitizeSchemaPlainField(raw any, maxLen int) string {
 		}
 	}
 	// Strip again after entity decoding so `&#xE0069;` / `&#x202E;` never survive.
-	clean := collapseWhitespaceSchemaGo(StripInvisibleSchemaChars(decoded))
+	clean := collapseWhitespaceSchema(StripInvisibleSchemaChars(decoded))
 	if clean == "" {
 		return ""
 	}
-	clean = neutralizeAllUnsafeMarkdownLinksLinearGo(clean)
+	clean = neutralizeAllUnsafeMarkdownLinksLinear(clean)
 	clean = strings.ReplaceAll(clean, "<", "&lt;")
 	clean = strings.ReplaceAll(clean, ">", "&gt;")
-	if utf16UnitsLenSchemaGo(clean) > maxLen {
+	if utf16UnitsLenSchema(clean) > maxLen {
 		clean = strings.TrimSpace(sliceRunesMax(clean, maxLen))
 	}
 	return clean
@@ -458,18 +458,18 @@ func SanitizeSchemaRichMarkdown(raw any, baseURL string, htmlToMD func(frag, bas
 	if pre == "" {
 		return ""
 	}
-	hasHTML := strings.IndexByte(pre, '<') >= 0 && reRichHTMLTagProbeSchemaGo.MatchString(pre)
+	hasHTML := strings.IndexByte(pre, '<') >= 0 && reRichHTMLTagProbeSchema.MatchString(pre)
 	var md string
 	if hasHTML {
 		md, _ = convertHTMLFragment(pre, baseURL, htmlToMD)
 	} else {
-		md = decodeBasicEntitiesSchemaGo(stripHTMLTagsQuoteAwareSchemaGo(pre, " ", maxHTMLScanBytesSchemaGo))
+		md = decodeBasicEntitiesSchema(stripHTMLTagsQuoteAwareSchema(pre, " ", maxHTMLScanBytesSchema))
 	}
 	md = StripInvisibleSchemaChars(md)
-	md = neutralizeAllUnsafeMarkdownLinksLinearGo(md)
-	md = escapeDangerousAngleBracketsSchemaGo(md)
-	md = collapseBlankLinesMarkdownSchemaGo(md)
-	if utf16UnitsLenSchemaGo(md) > maxChars {
+	md = neutralizeAllUnsafeMarkdownLinksLinear(md)
+	md = escapeDangerousAngleBracketsSchema(md)
+	md = collapseBlankLinesMarkdownSchema(md)
+	if utf16UnitsLenSchema(md) > maxChars {
 		md = strings.TrimSpace(sliceRunesMax(md, maxChars))
 	}
 	return md
@@ -532,14 +532,14 @@ func SanitizeSchemaHTTPSURL(raw any, baseURL string) string {
 		return ""
 	}
 	cleaned := strings.TrimSpace(StripInvisibleSchemaChars(rawStr))
-	if cleaned == "" || hasDisallowedURLSchemePrefixSchemaGo(cleaned) {
+	if cleaned == "" || hasDisallowedURLSchemePrefixSchema(cleaned) {
 		return ""
 	}
-	if strings.HasPrefix(cleaned, "\\") || hasBackslashInAuthoritySchemaGo(cleaned) {
+	if strings.HasPrefix(cleaned, "\\") || hasBackslashInAuthoritySchema(cleaned) {
 		return ""
 	}
 	// Pre-encode interior spaces/tabs so `url.Parse` matches WHATWG URL resolution on spaces in paths/queries.
-	preEncoded := preEncodeWhitespaceForURLParseSchemaGo(cleaned)
+	preEncoded := preEncodeWhitespaceForURLParseSchema(cleaned)
 	var resolved *url.URL
 	if baseURL != "" {
 		baseParsed, err := url.Parse(strings.TrimSpace(baseURL))
@@ -563,7 +563,7 @@ func SanitizeSchemaHTTPSURL(raw any, baseURL string) string {
 		}
 		resolved = u
 	}
-	checked, ok := normalizeAndValidatePublicHTTPSURLSchemaGo(resolved, "")
+	checked, ok := normalizeAndValidatePublicHTTPSURLSchema(resolved, "")
 	if !ok {
 		return ""
 	}
@@ -591,7 +591,7 @@ func ExtractUniversalSchemaOrg(rawHTML, baseURL string, htmlToMD func(frag, base
 	var matched *UniversalSchemaOrgResult
 
 	for _, entity := range entities {
-		types := normalizeSchemaTypesSchemaGo(entity["@type"])
+		types := normalizeSchemaTypesSchema(entity["@type"])
 		if len(types) == 0 {
 			continue
 		}
@@ -604,32 +604,32 @@ func ExtractUniversalSchemaOrg(rawHTML, baseURL string, htmlToMD func(frag, base
 		}
 
 		if lowerSet["qapage"] {
-			if qa := extractQAOrForumThreadSchemaGo(entity, "QAPage", baseURL, htmlToMD); qa != nil {
+			if qa := extractQAOrForumThreadSchema(entity, "QAPage", baseURL, htmlToMD); qa != nil {
 				matched = qa
 				break
 			}
 		}
 		if lowerSet["discussionforumposting"] {
-			if forum := extractQAOrForumThreadSchemaGo(entity, "DiscussionForumPosting", baseURL, htmlToMD); forum != nil {
+			if forum := extractQAOrForumThreadSchema(entity, "DiscussionForumPosting", baseURL, htmlToMD); forum != nil {
 				matched = forum
 				break
 			}
 		}
 		if lowerSet["faqpage"] {
-			if faq := extractFAQPageSchemaGo(entity, baseURL, htmlToMD); faq != nil {
+			if faq := extractFAQPageSchema(entity, baseURL, htmlToMD); faq != nil {
 				matched = faq
 				break
 			}
 		}
 		if lowerSet["howto"] {
-			if ht := extractHowToSchemaGo(entity, baseURL, htmlToMD); ht != nil {
+			if ht := extractHowToSchema(entity, baseURL, htmlToMD); ht != nil {
 				matched = ht
 				break
 			}
 		}
 
 		if fallbackItemList == nil && (lowerSet["itemlist"] || lowerSet["collectionpage"] || lowerSet["searchresultspage"]) &&
-			!isSiteNavigationItemListSchemaGo(entity) {
+			!isSiteNavigationItemListSchema(entity) {
 			matchedType := "ItemList"
 			for _, t := range types {
 				lt := strings.ToLower(t)
@@ -638,38 +638,38 @@ func ExtractUniversalSchemaOrg(rawHTML, baseURL string, htmlToMD func(frag, base
 					break
 				}
 			}
-			fallbackItemList = extractItemListSchemaGo(entity, matchedType, baseURL)
+			fallbackItemList = extractItemListSchema(entity, matchedType, baseURL)
 		}
 
 		if fallbackDomain == nil {
-			if evType := findMatchingSchemaTypeSchemaGo(types, eventTypesSchemaGo); evType != "" {
-				fallbackDomain = extractDomainEntitySchemaGo(entity, evType, "event", baseURL)
+			if evType := findMatchingSchemaTypeSchema(types, eventTypesSchema); evType != "" {
+				fallbackDomain = extractDomainEntitySchema(entity, evType, "event", baseURL)
 			}
 			if fallbackDomain == nil {
-				if swType := findMatchingSchemaTypeSchemaGo(types, softwareTypesSchemaGo); swType != "" {
-					fallbackDomain = extractDomainEntitySchemaGo(entity, swType, "software", baseURL)
+				if swType := findMatchingSchemaTypeSchema(types, softwareTypesSchema); swType != "" {
+					fallbackDomain = extractDomainEntitySchema(entity, swType, "software", baseURL)
 				}
 			}
 			if fallbackDomain == nil && lowerSet["dataset"] {
-				fallbackDomain = extractDomainEntitySchemaGo(entity, "Dataset", "dataset", baseURL)
+				fallbackDomain = extractDomainEntitySchema(entity, "Dataset", "dataset", baseURL)
 			}
 			if fallbackDomain == nil && lowerSet["recipe"] {
-				fallbackDomain = extractDomainEntitySchemaGo(entity, "Recipe", "recipe", baseURL)
+				fallbackDomain = extractDomainEntitySchema(entity, "Recipe", "recipe", baseURL)
 			}
 			if fallbackDomain == nil && lowerSet["course"] {
-				fallbackDomain = extractDomainEntitySchemaGo(entity, "Course", "course", baseURL)
+				fallbackDomain = extractDomainEntitySchema(entity, "Course", "course", baseURL)
 			}
 			if fallbackDomain == nil {
-				if lbType := findMatchingSchemaTypeSchemaGo(types, localBusinessTypesSchemaGo); lbType != "" {
-					fallbackDomain = extractDomainEntitySchemaGo(entity, lbType, "localbusiness", baseURL)
+				if lbType := findMatchingSchemaTypeSchema(types, localBusinessTypesSchema); lbType != "" {
+					fallbackDomain = extractDomainEntitySchema(entity, lbType, "localbusiness", baseURL)
 				}
 			}
 		}
 
 		if lowerSet["videoobject"] {
-			if schemaEntityDescribesPageSchemaGo(entity, baseURL) {
+			if schemaEntityDescribesPageSchema(entity, baseURL) {
 				if fallbackDomain == nil {
-					fallbackDomain = extractDomainEntitySchemaGo(entity, "VideoObject", "video", baseURL)
+					fallbackDomain = extractDomainEntitySchema(entity, "VideoObject", "video", baseURL)
 				}
 			} else {
 				sawEmbeddedVideo = true
@@ -677,14 +677,14 @@ func ExtractUniversalSchemaOrg(rawHTML, baseURL string, htmlToMD func(frag, base
 		}
 
 		if fallbackArticle == nil {
-			if artType := findMatchingSchemaTypeSchemaGo(types, articleTypesSchemaGo); artType != "" {
-				fallbackArticle = extractArticleSchemaGo(entity, artType, baseURL, htmlToMD)
+			if artType := findMatchingSchemaTypeSchema(types, articleTypesSchema); artType != "" {
+				fallbackArticle = extractArticleSchema(entity, artType, baseURL, htmlToMD)
 			}
 		}
 
 		if fallbackOrg == nil {
-			if orgType := findMatchingSchemaTypeSchemaGo(types, organizationTypesSchemaGo); orgType != "" {
-				fallbackOrg = extractDomainEntitySchemaGo(entity, orgType, "organization", baseURL)
+			if orgType := findMatchingSchemaTypeSchema(types, organizationTypesSchema); orgType != "" {
+				fallbackOrg = extractDomainEntitySchema(entity, orgType, "organization", baseURL)
 			}
 		}
 	}
@@ -693,7 +693,7 @@ func ExtractUniversalSchemaOrg(rawHTML, baseURL string, htmlToMD func(frag, base
 	// NewsArticle/Article: only a VideoObject that describes this very page (watch pages) keeps precedence.
 	if matched == nil && fallbackItemList == nil && fallbackDomain == nil && sawEmbeddedVideo && fallbackArticle != nil {
 		if strings.TrimSpace(fallbackArticle.Markdown) == "" {
-			fallbackArticle.Markdown = articleTeaserMarkdownSchemaGo(fallbackArticle)
+			fallbackArticle.Markdown = articleTeaserMarkdownSchema(fallbackArticle)
 		}
 		if strings.TrimSpace(fallbackArticle.Markdown) != "" {
 			matched = fallbackArticle
@@ -741,20 +741,20 @@ func InspectRawSchemaOrgJSONLD(rawHTML string) string {
 	sawUnicodeTag := false
 	totalVisited := 0
 
-	scanScriptBlocksLinearSchemaGo(rawHTML, maxHTMLScanBytesSchemaGo, func(attrStr, inner string) bool {
+	scanScriptBlocksLinearSchema(rawHTML, maxHTMLScanBytesSchema, func(attrStr, inner string) bool {
 		if !IsJSONLDScriptAttr(attrStr) {
 			return true
 		}
 		raw := strings.TrimSpace(inner)
-		if raw == "" || len(raw) > maxHTMLScanBytesSchemaGo {
+		if raw == "" || len(raw) > maxHTMLScanBytesSchema {
 			return true
 		}
 		if !sawUnicodeTag && HasRawOrEncodedUnicodeTag(raw) {
 			sawUnicodeTag = true
 		}
-		parsed := parseJSONValueSchemaGo(raw)
+		parsed := parseJSONValueSchema(raw)
 		if parsed == nil && strings.IndexByte(raw, '&') >= 0 {
-			parsed = parseJSONValueSchemaGo(decodeBasicEntitiesSchemaGo(raw))
+			parsed = parseJSONValueSchema(decodeBasicEntitiesSchema(raw))
 		}
 		scriptVisited := 0
 
@@ -772,14 +772,14 @@ func InspectRawSchemaOrgJSONLD(rawHTML string) string {
 				totalVisited++
 				decoded := v
 				if strings.IndexByte(v, '&') >= 0 {
-					decoded = decodeBasicEntitiesSchemaGo(v)
+					decoded = decodeBasicEntitiesSchema(v)
 				}
 				if !sawUnicodeTag && HasRawOrEncodedUnicodeTag(decoded) {
 					sawUnicodeTag = true
 				}
-				if totalChars < maxPISchemaCharsSchemaGo {
-					rem := maxPISchemaCharsSchemaGo - totalChars
-					slice := sliceUTF8CleanBytesSchemaGo(decoded, rem)
+				if totalChars < maxPISchemaCharsSchema {
+					rem := maxPISchemaCharsSchema - totalChars
+					slice := sliceUTF8CleanBytesSchema(decoded, rem)
 					if slice != "" {
 						chunks = append(chunks, slice)
 						totalChars += len(slice)
@@ -806,7 +806,7 @@ func InspectRawSchemaOrgJSONLD(rawHTML string) string {
 				}
 				scriptVisited++
 				totalVisited++
-				keys := sortedMapKeysSchemaGo(v)
+				keys := sortedMapKeysSchema(v)
 				for _, k := range keys {
 					if scriptVisited > 100_000 || totalVisited > 250_000 {
 						break
@@ -832,7 +832,7 @@ func InspectRawSchemaOrgJSONLD(rawHTML string) string {
 
 // --- Unexported Schema.org extractors & linear HTML/URL helpers (all suffixed with SchemaGo) ---
 
-func findMatchingSchemaTypeSchemaGo(types []string, allowedLower map[string]bool) string {
+func findMatchingSchemaTypeSchema(types []string, allowedLower map[string]bool) string {
 	for _, t := range types {
 		if allowedLower[strings.ToLower(t)] {
 			return t
@@ -841,7 +841,7 @@ func findMatchingSchemaTypeSchemaGo(types []string, allowedLower map[string]bool
 	return ""
 }
 
-func normalizeSchemaTypesSchemaGo(rawType any) []string {
+func normalizeSchemaTypesSchema(rawType any) []string {
 	var out []string
 	pushOne := func(v any) {
 		s, ok := v.(string)
@@ -855,7 +855,7 @@ func normalizeSchemaTypesSchemaGo(rawType any) []string {
 		} else if strings.HasPrefix(lower, "http://schema.org/") {
 			trimmed = strings.TrimSpace(trimmed[len("http://schema.org/"):])
 		}
-		if trimmed != "" && reSchemaTypeIdentSchemaGo.MatchString(trimmed) {
+		if trimmed != "" && reSchemaTypeIdentSchema.MatchString(trimmed) {
 			out = append(out, trimmed)
 		}
 	}
@@ -873,7 +873,7 @@ func normalizeSchemaTypesSchemaGo(rawType any) []string {
 	return out
 }
 
-func extractAuthorNameSchemaGo(rawAuthor any) string {
+func extractAuthorNameSchema(rawAuthor any) string {
 	if rawAuthor == nil {
 		return ""
 	}
@@ -887,7 +887,7 @@ func extractAuthorNameSchemaGo(rawAuthor any) string {
 		}
 		var names []string
 		for i := 0; i < limit; i++ {
-			if n := extractAuthorNameSchemaGo(a[i]); n != "" {
+			if n := extractAuthorNameSchema(a[i]); n != "" {
 				names = append(names, n)
 			}
 		}
@@ -903,7 +903,7 @@ func extractAuthorNameSchemaGo(rawAuthor any) string {
 	}
 }
 
-func extractPublisherNameSchemaGo(rawPub any) string {
+func extractPublisherNameSchema(rawPub any) string {
 	if rawPub == nil {
 		return ""
 	}
@@ -917,23 +917,23 @@ func extractPublisherNameSchemaGo(rawPub any) string {
 	}
 }
 
-func formatSafeMarkdownLinkSchemaGo(label, safeHTTPSURL string) string {
-	safeLabel := escapeMarkdownLinkLabelGo(label)
+func formatSafeMarkdownLinkSchema(label, safeHTTPSURL string) string {
+	safeLabel := escapeMarkdownLinkLabel(label)
 	if safeHTTPSURL == "" {
 		return safeLabel
 	}
 	targetURL := safeHTTPSURL
 	if strings.IndexByte(targetURL, '&') >= 0 {
-		targetURL = decodeURIEntitiesLinearGo(targetURL)
+		targetURL = decodeURIEntitiesLinear(targetURL)
 	}
-	if isDisallowedMarkdownLinkDestinationGo(targetURL) {
+	if isDisallowedMarkdownLinkDestination(targetURL) {
 		return "[" + safeLabel + "](#)"
 	}
 	escapedURL := PercentEncodeUnsafeRecordURLChars(targetURL)
 	return "[" + safeLabel + "](" + escapedURL + ")"
 }
 
-func firstNonNilSchemaGo(vals ...any) any {
+func firstNonNilSchema(vals ...any) any {
 	for _, v := range vals {
 		if v != nil {
 			return v
@@ -942,8 +942,8 @@ func firstNonNilSchemaGo(vals ...any) any {
 	return nil
 }
 
-func extractFAQPageSchemaGo(obj map[string]any, baseURL string, htmlToMD func(frag, base string) (string, []string)) *UniversalSchemaOrgResult {
-	rawMain := firstNonNilSchemaGo(obj["mainEntity"], obj["hasPart"])
+func extractFAQPageSchema(obj map[string]any, baseURL string, htmlToMD func(frag, base string) (string, []string)) *UniversalSchemaOrgResult {
+	rawMain := firstNonNilSchema(obj["mainEntity"], obj["hasPart"])
 	var items []any
 	switch m := rawMain.(type) {
 	case []any:
@@ -967,7 +967,7 @@ func extractFAQPageSchemaGo(obj map[string]any, baseURL string, htmlToMD func(fr
 		if !ok {
 			continue
 		}
-		question := SanitizeSchemaPlainField(firstNonNilSchemaGo(qObj["name"], qObj["headline"], qObj["text"]), 400)
+		question := SanitizeSchemaPlainField(firstNonNilSchema(qObj["name"], qObj["headline"], qObj["text"]), 400)
 		ansRaw := qObj["acceptedAnswer"]
 		if ansRaw == nil {
 			if sArr, isArr := qObj["suggestedAnswer"].([]any); isArr && len(sArr) > 0 {
@@ -979,7 +979,7 @@ func extractFAQPageSchemaGo(obj map[string]any, baseURL string, htmlToMD func(fr
 		ansObj, _ := ansRaw.(map[string]any)
 		var ansSource any
 		if ansObj != nil {
-			ansSource = firstNonNilSchemaGo(ansObj["text"], ansObj["articleBody"])
+			ansSource = firstNonNilSchema(ansObj["text"], ansObj["articleBody"])
 		}
 		if ansSource == nil {
 			ansSource = qObj["answer"]
@@ -1003,17 +1003,17 @@ func extractFAQPageSchemaGo(obj map[string]any, baseURL string, htmlToMD func(fr
 			rec["url"] = safeURL
 		}
 		records = append(records, rec)
-		sections = append(sections, "## "+escapeUnescapedMarkdownBracketsGo(question)+"\n\n"+answerMD)
+		sections = append(sections, "## "+escapeUnescapedMarkdownBrackets(question)+"\n\n"+answerMD)
 	}
 
 	if len(records) == 0 {
 		return nil
 	}
-	title := SanitizeSchemaPlainField(firstNonNilSchemaGo(obj["name"], obj["headline"]), 300)
+	title := SanitizeSchemaPlainField(firstNonNilSchema(obj["name"], obj["headline"]), 300)
 	description := SanitizeSchemaPlainField(obj["description"], 1_000)
 	var mdParts []string
 	if title != "" {
-		mdParts = append(mdParts, "# "+escapeUnescapedMarkdownBracketsGo(title))
+		mdParts = append(mdParts, "# "+escapeUnescapedMarkdownBrackets(title))
 	}
 	mdParts = append(mdParts, sections...)
 
@@ -1039,7 +1039,7 @@ func extractFAQPageSchemaGo(obj map[string]any, baseURL string, htmlToMD func(fr
 	}
 }
 
-func extractQAOrForumThreadSchemaGo(obj map[string]any, schemaType, baseURL string, htmlToMD func(frag, base string) (string, []string)) *UniversalSchemaOrgResult {
+func extractQAOrForumThreadSchema(obj map[string]any, schemaType, baseURL string, htmlToMD func(frag, base string) (string, []string)) *UniversalSchemaOrgResult {
 	mainObj := obj
 	if schemaType == "QAPage" {
 		if me, ok := obj["mainEntity"].(map[string]any); ok {
@@ -1047,11 +1047,11 @@ func extractQAOrForumThreadSchemaGo(obj map[string]any, schemaType, baseURL stri
 		}
 	}
 
-	title := SanitizeSchemaPlainField(firstNonNilSchemaGo(mainObj["headline"], mainObj["name"], obj["name"], obj["headline"]), 350)
-	opBody := SanitizeSchemaRichMarkdown(firstNonNilSchemaGo(mainObj["text"], mainObj["articleBody"], mainObj["description"]), baseURL, htmlToMD, 16_000)
-	opAuthor := extractAuthorNameSchemaGo(firstNonNilSchemaGo(mainObj["author"], obj["author"]))
-	publishedTime := SanitizeSchemaPlainField(firstNonNilSchemaGo(mainObj["datePublished"], obj["datePublished"]), 64)
-	modifiedTime := SanitizeSchemaPlainField(firstNonNilSchemaGo(mainObj["dateModified"], obj["dateModified"]), 64)
+	title := SanitizeSchemaPlainField(firstNonNilSchema(mainObj["headline"], mainObj["name"], obj["name"], obj["headline"]), 350)
+	opBody := SanitizeSchemaRichMarkdown(firstNonNilSchema(mainObj["text"], mainObj["articleBody"], mainObj["description"]), baseURL, htmlToMD, 16_000)
+	opAuthor := extractAuthorNameSchema(firstNonNilSchema(mainObj["author"], obj["author"]))
+	publishedTime := SanitizeSchemaPlainField(firstNonNilSchema(mainObj["datePublished"], obj["datePublished"]), 64)
+	modifiedTime := SanitizeSchemaPlainField(firstNonNilSchema(mainObj["dateModified"], obj["dateModified"]), 64)
 
 	var records []map[string]any
 	var replySections []string
@@ -1064,15 +1064,15 @@ func extractQAOrForumThreadSchemaGo(obj map[string]any, schemaType, baseURL stri
 		if !ok {
 			return
 		}
-		txtSource := firstNonNilSchemaGo(r["text"], r["articleBody"], r["description"])
+		txtSource := firstNonNilSchema(r["text"], r["articleBody"], r["description"])
 		textMD := SanitizeSchemaRichMarkdown(txtSource, baseURL, htmlToMD, 8_000)
 		textPlain := SanitizeSchemaPlainField(txtSource, 2_000)
 		if textMD == "" || textPlain == "" {
 			return
 		}
-		author := extractAuthorNameSchemaGo(r["author"])
-		created := SanitizeSchemaPlainField(firstNonNilSchemaGo(r["datePublished"], r["dateCreated"]), 64)
-		upvotes, hasUpvotes := finiteNumberSchemaGo(r["upvoteCount"])
+		author := extractAuthorNameSchema(r["author"])
+		created := SanitizeSchemaPlainField(firstNonNilSchema(r["datePublished"], r["dateCreated"]), 64)
+		upvotes, hasUpvotes := finiteNumberSchema(r["upvoteCount"])
 		safeURL := SanitizeSchemaHTTPSURL(r["url"], baseURL)
 
 		role := "reply"
@@ -1108,10 +1108,10 @@ func extractQAOrForumThreadSchemaGo(obj map[string]any, schemaType, baseURL stri
 			metaParts = append(metaParts, "**Reply**")
 		}
 		if author != "" {
-			metaParts = append(metaParts, "by "+escapeUnescapedMarkdownBracketsGo(author))
+			metaParts = append(metaParts, "by "+escapeUnescapedMarkdownBrackets(author))
 		}
 		if created != "" {
-			metaParts = append(metaParts, "("+escapeUnescapedMarkdownBracketsGo(created)+")")
+			metaParts = append(metaParts, "("+escapeUnescapedMarkdownBrackets(created)+")")
 		}
 		if hasUpvotes {
 			metaParts = append(metaParts, fmt.Sprintf("· %v upvotes", rec["upvoteCount"]))
@@ -1134,7 +1134,7 @@ func extractQAOrForumThreadSchemaGo(obj map[string]any, schemaType, baseURL stri
 		pushReply(mainObj["suggestedAnswer"], false)
 	}
 
-	rawComments := firstNonNilSchemaGo(mainObj["comment"], obj["comment"])
+	rawComments := firstNonNilSchema(mainObj["comment"], obj["comment"])
 	if cArr, ok := rawComments.([]any); ok {
 		lim := len(cArr)
 		if lim > 80 {
@@ -1156,16 +1156,16 @@ func extractQAOrForumThreadSchemaGo(obj map[string]any, schemaType, baseURL stri
 
 	var opMetaBits []string
 	if opAuthor != "" {
-		opMetaBits = append(opMetaBits, "**Author**: "+escapeUnescapedMarkdownBracketsGo(opAuthor))
+		opMetaBits = append(opMetaBits, "**Author**: "+escapeUnescapedMarkdownBrackets(opAuthor))
 	}
 	if publishedTime != "" {
-		opMetaBits = append(opMetaBits, "**Posted**: "+escapeUnescapedMarkdownBracketsGo(publishedTime))
+		opMetaBits = append(opMetaBits, "**Posted**: "+escapeUnescapedMarkdownBrackets(publishedTime))
 	}
 	opMeta := strings.Join(opMetaBits, " · ")
 
 	var mdParts []string
 	if title != "" {
-		mdParts = append(mdParts, "# "+escapeUnescapedMarkdownBracketsGo(title))
+		mdParts = append(mdParts, "# "+escapeUnescapedMarkdownBrackets(title))
 	}
 	if opMeta != "" {
 		mdParts = append(mdParts, opMeta)
@@ -1211,10 +1211,10 @@ func extractQAOrForumThreadSchemaGo(obj map[string]any, schemaType, baseURL stri
 	return out
 }
 
-func extractHowToSchemaGo(obj map[string]any, baseURL string, htmlToMD func(frag, base string) (string, []string)) *UniversalSchemaOrgResult {
-	title := SanitizeSchemaPlainField(firstNonNilSchemaGo(obj["name"], obj["headline"]), 350)
+func extractHowToSchema(obj map[string]any, baseURL string, htmlToMD func(frag, base string) (string, []string)) *UniversalSchemaOrgResult {
+	title := SanitizeSchemaPlainField(firstNonNilSchema(obj["name"], obj["headline"]), 350)
 	description := SanitizeSchemaPlainField(obj["description"], 1_200)
-	totalTime := SanitizeSchemaPlainField(firstNonNilSchemaGo(obj["totalTime"], obj["performTime"]), 60)
+	totalTime := SanitizeSchemaPlainField(firstNonNilSchema(obj["totalTime"], obj["performTime"]), 60)
 
 	collectNamedList := func(raw any) []string {
 		arr, ok := raw.([]any)
@@ -1233,7 +1233,7 @@ func extractHowToSchemaGo(obj map[string]any, baseURL string, htmlToMD func(frag
 					out = append(out, v)
 				}
 			case map[string]any:
-				if v := SanitizeSchemaPlainField(firstNonNilSchemaGo(el["name"], el["text"]), 180); v != "" {
+				if v := SanitizeSchemaPlainField(firstNonNilSchema(el["name"], el["text"]), 180); v != "" {
 					out = append(out, v)
 				}
 			}
@@ -1262,7 +1262,7 @@ func extractHowToSchemaGo(obj map[string]any, baseURL string, htmlToMD func(frag
 				"position": pos,
 				"text":     txt,
 			})
-			stepLines = append(stepLines, fmt.Sprintf("%d. %s", pos, escapeUnescapedMarkdownBracketsGo(txt)))
+			stepLines = append(stepLines, fmt.Sprintf("%d. %s", pos, escapeUnescapedMarkdownBrackets(txt)))
 		case []any:
 			for _, sub := range st {
 				pushStep(sub)
@@ -1287,8 +1287,8 @@ func extractHowToSchemaGo(obj map[string]any, baseURL string, htmlToMD func(frag
 				}
 			}
 			stepName := SanitizeSchemaPlainField(st["name"], 240)
-			stepBody := SanitizeSchemaRichMarkdown(firstNonNilSchemaGo(st["text"], st["description"]), baseURL, htmlToMD, 4_000)
-			stepPlain := SanitizeSchemaPlainField(firstNonNilSchemaGo(st["text"], st["description"], st["name"]), 1_500)
+			stepBody := SanitizeSchemaRichMarkdown(firstNonNilSchema(st["text"], st["description"]), baseURL, htmlToMD, 4_000)
+			stepPlain := SanitizeSchemaPlainField(firstNonNilSchema(st["text"], st["description"], st["name"]), 1_500)
 			if stepPlain == "" && stepName == "" {
 				return
 			}
@@ -1309,17 +1309,17 @@ func extractHowToSchemaGo(obj map[string]any, baseURL string, htmlToMD func(frag
 			stepRecords = append(stepRecords, rec)
 			body := stepBody
 			if body == "" {
-				body = escapeUnescapedMarkdownBracketsGo(stepPlain)
+				body = escapeUnescapedMarkdownBrackets(stepPlain)
 			}
 			if stepName != "" && stepName != stepPlain {
-				stepLines = append(stepLines, fmt.Sprintf("%d. **%s** — %s", pos, escapeUnescapedMarkdownBracketsGo(stepName), strings.ReplaceAll(body, "\n", " ")))
+				stepLines = append(stepLines, fmt.Sprintf("%d. **%s** — %s", pos, escapeUnescapedMarkdownBrackets(stepName), strings.ReplaceAll(body, "\n", " ")))
 			} else {
 				stepLines = append(stepLines, fmt.Sprintf("%d. %s", pos, strings.ReplaceAll(body, "\n", " ")))
 			}
 		}
 	}
 
-	pushStep(firstNonNilSchemaGo(obj["step"], obj["steps"]))
+	pushStep(firstNonNilSchema(obj["step"], obj["steps"]))
 
 	if title == "" && len(stepRecords) == 0 {
 		return nil
@@ -1340,15 +1340,15 @@ func extractHowToSchemaGo(obj map[string]any, baseURL string, htmlToMD func(frag
 	}
 	if totalTime != "" {
 		structured["totalTime"] = totalTime
-		bullets = append(bullets, "- **Total Time**: "+escapeUnescapedMarkdownBracketsGo(totalTime))
+		bullets = append(bullets, "- **Total Time**: "+escapeUnescapedMarkdownBrackets(totalTime))
 	}
 	if len(supplies) > 0 {
 		structured["supply"] = supplies
-		bullets = append(bullets, "- **Supplies**: "+escapeUnescapedMarkdownBracketsGo(strings.Join(supplies, ", ")))
+		bullets = append(bullets, "- **Supplies**: "+escapeUnescapedMarkdownBrackets(strings.Join(supplies, ", ")))
 	}
 	if len(tools) > 0 {
 		structured["tool"] = tools
-		bullets = append(bullets, "- **Tools**: "+escapeUnescapedMarkdownBracketsGo(strings.Join(tools, ", ")))
+		bullets = append(bullets, "- **Tools**: "+escapeUnescapedMarkdownBrackets(strings.Join(tools, ", ")))
 	}
 	if len(stepRecords) > 0 {
 		structured["stepCount"] = len(stepRecords)
@@ -1357,7 +1357,7 @@ func extractHowToSchemaGo(obj map[string]any, baseURL string, htmlToMD func(frag
 	headerMD := strings.Join(bullets, "\n")
 	var mdBlocks []string
 	if title != "" {
-		mdBlocks = append(mdBlocks, "# "+escapeUnescapedMarkdownBracketsGo(title))
+		mdBlocks = append(mdBlocks, "# "+escapeUnescapedMarkdownBrackets(title))
 	}
 	if headerMD != "" {
 		mdBlocks = append(mdBlocks, headerMD)
@@ -1390,7 +1390,7 @@ func extractHowToSchemaGo(obj map[string]any, baseURL string, htmlToMD func(frag
 // isSiteNavigationItemListSchemaGo reports whether an ItemList's elements are all `SiteNavigationElement` entries:
 // site-wide header/footer menus (Store Locator, Deals, Coupons, ...) that retail themes emit on every page, including
 // redirect and error shells. Such a list is site chrome, never the page's own content.
-func isSiteNavigationItemListSchemaGo(obj map[string]any) bool {
+func isSiteNavigationItemListSchema(obj map[string]any) bool {
 	elems, ok := obj["itemListElement"].([]any)
 	if !ok {
 		if me, okMe := obj["mainEntity"].(map[string]any); okMe {
@@ -1413,7 +1413,7 @@ func isSiteNavigationItemListSchemaGo(obj map[string]any) bool {
 			return false
 		}
 		isNav := false
-		for _, t := range normalizeSchemaTypesSchemaGo(m["@type"]) {
+		for _, t := range normalizeSchemaTypesSchema(m["@type"]) {
 			if strings.EqualFold(t, "SiteNavigationElement") {
 				isNav = true
 				break
@@ -1427,7 +1427,7 @@ func isSiteNavigationItemListSchemaGo(obj map[string]any) bool {
 	return nav > 0
 }
 
-func extractItemListSchemaGo(obj map[string]any, schemaType, baseURL string) *UniversalSchemaOrgResult {
+func extractItemListSchema(obj map[string]any, schemaType, baseURL string) *UniversalSchemaOrgResult {
 	var listContainer map[string]any
 	if _, ok := obj["itemListElement"].([]any); ok {
 		listContainer = obj
@@ -1481,13 +1481,13 @@ func extractItemListSchemaGo(obj map[string]any, schemaType, baseURL string) *Un
 		if itemStr, okStr := elObj["item"].(string); okStr {
 			itemStringFallback = itemStr
 		}
-		itemURL := SanitizeSchemaHTTPSURL(firstNonNilSchemaGo(inner["url"], inner["@id"], elObj["url"], itemStringFallback), baseURL)
-		name := SanitizeSchemaPlainField(firstNonNilSchemaGo(inner["name"], inner["headline"], elObj["name"]), 240)
+		itemURL := SanitizeSchemaHTTPSURL(firstNonNilSchema(inner["url"], inner["@id"], elObj["url"], itemStringFallback), baseURL)
+		name := SanitizeSchemaPlainField(firstNonNilSchema(inner["name"], inner["headline"], elObj["name"]), 240)
 		if name == "" && itemURL == "" {
 			continue
 		}
 
-		desc := SanitizeSchemaPlainField(firstNonNilSchemaGo(inner["description"], elObj["description"]), 300)
+		desc := SanitizeSchemaPlainField(firstNonNilSchema(inner["description"], elObj["description"]), 300)
 		var offers map[string]any
 		if oMap, okO := inner["offers"].(map[string]any); okO {
 			offers = oMap
@@ -1497,7 +1497,7 @@ func extractItemListSchemaGo(obj map[string]any, schemaType, baseURL string) *Un
 		rawPrice := ""
 		rawCurrency := ""
 		if offers != nil {
-			rawPrice = SanitizeSchemaPlainField(firstNonNilSchemaGo(offers["price"], offers["lowPrice"]), 40)
+			rawPrice = SanitizeSchemaPlainField(firstNonNilSchema(offers["price"], offers["lowPrice"]), 40)
 			rawCurrency = SanitizeSchemaPlainField(offers["priceCurrency"], 12)
 		}
 		priceStr := ""
@@ -1513,7 +1513,7 @@ func extractItemListSchemaGo(obj map[string]any, schemaType, baseURL string) *Un
 		}
 
 		pos := len(records) + 1
-		if pNum, hasP := finiteNumberSchemaGo(elObj["position"]); hasP && pNum > 0 {
+		if pNum, hasP := finiteNumberSchema(elObj["position"]); hasP && pNum > 0 {
 			pos = int(math.Floor(pNum))
 		}
 		rec := map[string]any{
@@ -1535,16 +1535,16 @@ func extractItemListSchemaGo(obj map[string]any, schemaType, baseURL string) *Un
 
 		linkCell := "-"
 		if name != "" {
-			linkCell = formatSafeMarkdownLinkSchemaGo(name, itemURL)
+			linkCell = formatSafeMarkdownLinkSchema(name, itemURL)
 		} else if itemURL != "" {
 			linkCell = itemURL
 		}
 		var detailBits []string
 		if priceStr != "" {
-			detailBits = append(detailBits, escapeUnescapedMarkdownBracketsGo(priceStr))
+			detailBits = append(detailBits, escapeUnescapedMarkdownBrackets(priceStr))
 		}
 		if desc != "" {
-			detailBits = append(detailBits, escapeUnescapedMarkdownBracketsGo(desc))
+			detailBits = append(detailBits, escapeUnescapedMarkdownBrackets(desc))
 		}
 		detailCell := "-"
 		if len(detailBits) > 0 {
@@ -1562,11 +1562,11 @@ func extractItemListSchemaGo(obj map[string]any, schemaType, baseURL string) *Un
 		return nil
 	}
 
-	title := SanitizeSchemaPlainField(firstNonNilSchemaGo(obj["name"], obj["headline"], listContainer["name"]), 300)
-	description := SanitizeSchemaPlainField(firstNonNilSchemaGo(obj["description"], listContainer["description"]), 1_000)
+	title := SanitizeSchemaPlainField(firstNonNilSchema(obj["name"], obj["headline"], listContainer["name"]), 300)
+	description := SanitizeSchemaPlainField(firstNonNilSchema(obj["description"], listContainer["description"]), 1_000)
 
 	total := len(records)
-	if declTotal, okT := finiteNumberSchemaGo(firstNonNilSchemaGo(listContainer["numberOfItems"], obj["numberOfItems"])); okT && int(math.Floor(declTotal)) >= len(records) {
+	if declTotal, okT := finiteNumberSchema(firstNonNilSchema(listContainer["numberOfItems"], obj["numberOfItems"])); okT && int(math.Floor(declTotal)) >= len(records) {
 		total = int(math.Floor(declTotal))
 	}
 
@@ -1582,10 +1582,10 @@ func extractItemListSchemaGo(obj map[string]any, schemaType, baseURL string) *Un
 			compactRows[i] = []string{r[0], r[1]}
 		}
 	}
-	tableMD := formatGFMTableSchemaGo(headers, compactRows)
+	tableMD := formatGFMTableSchema(headers, compactRows)
 	var mdParts []string
 	if title != "" {
-		mdParts = append(mdParts, "# "+escapeUnescapedMarkdownBracketsGo(title))
+		mdParts = append(mdParts, "# "+escapeUnescapedMarkdownBrackets(title))
 	}
 	if description != "" {
 		mdParts = append(mdParts, escapeDeclMarkdownBlock(description))
@@ -1618,16 +1618,16 @@ func extractItemListSchemaGo(obj map[string]any, schemaType, baseURL string) *Un
 	}
 }
 
-func extractArticleSchemaGo(obj map[string]any, schemaType, baseURL string, htmlToMD func(frag, base string) (string, []string)) *UniversalSchemaOrgResult {
-	title := SanitizeSchemaPlainField(firstNonNilSchemaGo(obj["headline"], obj["name"]), 350)
-	description := SanitizeSchemaPlainField(firstNonNilSchemaGo(obj["description"], obj["abstract"]), 1_200)
-	author := extractAuthorNameSchemaGo(obj["author"])
-	siteName := extractPublisherNameSchemaGo(obj["publisher"])
-	publishedTime := SanitizeSchemaPlainField(firstNonNilSchemaGo(obj["datePublished"], obj["dateCreated"]), 64)
+func extractArticleSchema(obj map[string]any, schemaType, baseURL string, htmlToMD func(frag, base string) (string, []string)) *UniversalSchemaOrgResult {
+	title := SanitizeSchemaPlainField(firstNonNilSchema(obj["headline"], obj["name"]), 350)
+	description := SanitizeSchemaPlainField(firstNonNilSchema(obj["description"], obj["abstract"]), 1_200)
+	author := extractAuthorNameSchema(obj["author"])
+	siteName := extractPublisherNameSchema(obj["publisher"])
+	publishedTime := SanitizeSchemaPlainField(firstNonNilSchema(obj["datePublished"], obj["dateCreated"]), 64)
 	modifiedTime := SanitizeSchemaPlainField(obj["dateModified"], 64)
 	section := SanitizeSchemaPlainField(obj["articleSection"], 120)
-	bodyMD := SanitizeSchemaRichMarkdown(firstNonNilSchemaGo(obj["articleBody"], obj["text"]), baseURL, htmlToMD, 64_000)
-	bodyWords := countWordsSchemaGo(bodyMD)
+	bodyMD := SanitizeSchemaRichMarkdown(firstNonNilSchema(obj["articleBody"], obj["text"]), baseURL, htmlToMD, 64_000)
+	bodyWords := countWordsSchema(bodyMD)
 
 	if title == "" && bodyWords < 25 {
 		return nil
@@ -1635,16 +1635,16 @@ func extractArticleSchemaGo(obj map[string]any, schemaType, baseURL string, html
 
 	var metaBits []string
 	if author != "" {
-		metaBits = append(metaBits, "**Author**: "+escapeUnescapedMarkdownBracketsGo(author))
+		metaBits = append(metaBits, "**Author**: "+escapeUnescapedMarkdownBrackets(author))
 	}
 	if siteName != "" {
-		metaBits = append(metaBits, "**Publisher**: "+escapeUnescapedMarkdownBracketsGo(siteName))
+		metaBits = append(metaBits, "**Publisher**: "+escapeUnescapedMarkdownBrackets(siteName))
 	}
 	if publishedTime != "" {
-		metaBits = append(metaBits, "**Published**: "+escapeUnescapedMarkdownBracketsGo(publishedTime))
+		metaBits = append(metaBits, "**Published**: "+escapeUnescapedMarkdownBrackets(publishedTime))
 	}
 	if section != "" {
-		metaBits = append(metaBits, "**Section**: "+escapeUnescapedMarkdownBracketsGo(section))
+		metaBits = append(metaBits, "**Section**: "+escapeUnescapedMarkdownBrackets(section))
 	}
 	headerMD := strings.Join(metaBits, " · ")
 
@@ -1652,7 +1652,7 @@ func extractArticleSchemaGo(obj map[string]any, schemaType, baseURL string, html
 	if bodyWords >= 30 {
 		var parts []string
 		if title != "" {
-			parts = append(parts, "# "+escapeUnescapedMarkdownBracketsGo(title))
+			parts = append(parts, "# "+escapeUnescapedMarkdownBrackets(title))
 		}
 		if headerMD != "" {
 			parts = append(parts, headerMD)
@@ -1705,7 +1705,7 @@ func extractArticleSchemaGo(obj map[string]any, schemaType, baseURL string, html
 	}
 }
 
-var embeddedMediaSchemaTypesGo = map[string]bool{
+var embeddedMediaSchemaTypes = map[string]bool{
 	"videoobject":      true,
 	"audioobject":      true,
 	"imageobject":      true,
@@ -1716,7 +1716,7 @@ var embeddedMediaSchemaTypesGo = map[string]bool{
 	"radioclip":        true,
 }
 
-var pageIdentitySchemaTypesGo = map[string]bool{
+var pageIdentitySchemaTypes = map[string]bool{
 	"webpage":               true,
 	"article":               true,
 	"newsarticle":           true,
@@ -1744,32 +1744,32 @@ var pageIdentitySchemaTypesGo = map[string]bool{
 
 // isEmbeddedMediaSchemaEntityGo reports whether a JSON-LD entity is a media object (VideoObject, ImageObject,
 // AudioObject, etc.) embedded inside another page rather than describing the page itself (e.g. a watch page).
-func isEmbeddedMediaSchemaEntityGo(ent map[string]any, baseURL string) bool {
+func isEmbeddedMediaSchemaEntity(ent map[string]any, baseURL string) bool {
 	if ent == nil {
 		return false
 	}
-	types := normalizeSchemaTypesSchemaGo(ent["@type"])
+	types := normalizeSchemaTypesSchema(ent["@type"])
 	hasMedia := false
 	for _, rawType := range types {
 		t := strings.ToLower(strings.TrimSpace(rawType))
-		if pageIdentitySchemaTypesGo[t] {
+		if pageIdentitySchemaTypes[t] {
 			return false
 		}
-		if embeddedMediaSchemaTypesGo[t] {
+		if embeddedMediaSchemaTypes[t] {
 			hasMedia = true
 		}
 	}
 	if !hasMedia {
 		return false
 	}
-	return !schemaEntityDescribesPageSchemaGo(ent, baseURL)
+	return !schemaEntityDescribesPageSchema(ent, baseURL)
 }
 
 // schemaEntityDescribesPageSchemaGo reports whether a JSON-LD entity's own `url` (or `@id` when `url` is
 // absent) is the page being extracted (same host + path, ignoring query and trailing slash, rejecting
 // fragment identifiers like `#video-1` or `#primaryimage` used by `@graph` sub-entities). `mainEntityOfPage`
 // is deliberately ignored: publishers (e.g. NCAA.com) stamp the host article URL there on embedded VideoObjects.
-func schemaEntityDescribesPageSchemaGo(obj map[string]any, baseURL string) bool {
+func schemaEntityDescribesPageSchema(obj map[string]any, baseURL string) bool {
 	page, err := url.Parse(strings.TrimSpace(baseURL))
 	if err != nil || page.Host == "" {
 		return false
@@ -1800,22 +1800,22 @@ func schemaEntityDescribesPageSchemaGo(obj map[string]any, baseURL string) bool 
 
 // articleTeaserMarkdownSchemaGo renders a body-less Article entity (headline, byline/date line, description)
 // for pages whose JSON-LD carries no `articleBody`.
-func articleTeaserMarkdownSchemaGo(a *UniversalSchemaOrgResult) string {
+func articleTeaserMarkdownSchema(a *UniversalSchemaOrgResult) string {
 	if a == nil || a.Title == "" {
 		return ""
 	}
-	parts := []string{"# " + escapeUnescapedMarkdownBracketsGo(a.Title)}
+	parts := []string{"# " + escapeUnescapedMarkdownBrackets(a.Title)}
 	if a.HeaderMarkdown != "" {
 		parts = append(parts, a.HeaderMarkdown)
 	}
 	if a.Description != "" {
-		parts = append(parts, escapeUnescapedMarkdownBracketsGo(a.Description))
+		parts = append(parts, escapeUnescapedMarkdownBrackets(a.Description))
 	}
 	return strings.Join(parts, "\n\n")
 }
 
-func extractDomainEntitySchemaGo(obj map[string]any, schemaType, kind, baseURL string) *UniversalSchemaOrgResult {
-	title := SanitizeSchemaPlainField(firstNonNilSchemaGo(obj["name"], obj["headline"]), 350)
+func extractDomainEntitySchema(obj map[string]any, schemaType, kind, baseURL string) *UniversalSchemaOrgResult {
+	title := SanitizeSchemaPlainField(firstNonNilSchema(obj["name"], obj["headline"]), 350)
 	if title == "" {
 		return nil
 	}
@@ -1841,8 +1841,8 @@ func extractDomainEntitySchemaGo(obj map[string]any, schemaType, kind, baseURL s
 	case "event":
 		startDate := SanitizeSchemaPlainField(obj["startDate"], 80)
 		endDate := SanitizeSchemaPlainField(obj["endDate"], 80)
-		status := stripSchemaOrgURLPrefixSchemaGo(SanitizeSchemaPlainField(obj["eventStatus"], 80))
-		attendance := stripSchemaOrgURLPrefixSchemaGo(SanitizeSchemaPlainField(obj["eventAttendanceMode"], 80))
+		status := stripSchemaOrgURLPrefixSchema(SanitizeSchemaPlainField(obj["eventStatus"], 80))
+		attendance := stripSchemaOrgURLPrefixSchema(SanitizeSchemaPlainField(obj["eventAttendanceMode"], 80))
 		var locSource any
 		if locObj, ok := obj["location"].(map[string]any); ok {
 			locSource = locObj["name"]
@@ -1850,65 +1850,65 @@ func extractDomainEntitySchemaGo(obj map[string]any, schemaType, kind, baseURL s
 			locSource = obj["location"]
 		}
 		locName := SanitizeSchemaPlainField(locSource, 180)
-		organizer := extractPublisherNameSchemaGo(obj["organizer"])
+		organizer := extractPublisherNameSchema(obj["organizer"])
 		if startDate != "" {
 			structured["startDate"] = startDate
-			bullets = append(bullets, "- **Start**: "+escapeUnescapedMarkdownBracketsGo(startDate))
+			bullets = append(bullets, "- **Start**: "+escapeUnescapedMarkdownBrackets(startDate))
 		}
 		if endDate != "" {
 			structured["endDate"] = endDate
-			bullets = append(bullets, "- **End**: "+escapeUnescapedMarkdownBracketsGo(endDate))
+			bullets = append(bullets, "- **End**: "+escapeUnescapedMarkdownBrackets(endDate))
 		}
 		if locName != "" {
 			structured["location"] = locName
-			bullets = append(bullets, "- **Location**: "+escapeUnescapedMarkdownBracketsGo(locName))
+			bullets = append(bullets, "- **Location**: "+escapeUnescapedMarkdownBrackets(locName))
 		}
 		if attendance != "" {
 			structured["attendanceMode"] = attendance
-			bullets = append(bullets, "- **Mode**: "+escapeUnescapedMarkdownBracketsGo(attendance))
+			bullets = append(bullets, "- **Mode**: "+escapeUnescapedMarkdownBrackets(attendance))
 		}
 		if status != "" {
 			structured["eventStatus"] = status
 		}
 		if organizer != "" {
 			structured["organizer"] = organizer
-			bullets = append(bullets, "- **Organizer**: "+escapeUnescapedMarkdownBracketsGo(organizer))
+			bullets = append(bullets, "- **Organizer**: "+escapeUnescapedMarkdownBrackets(organizer))
 		}
 
 	case "software":
 		appCat := SanitizeSchemaPlainField(obj["applicationCategory"], 120)
 		osStr := SanitizeSchemaPlainField(obj["operatingSystem"], 160)
-		version := SanitizeSchemaPlainField(firstNonNilSchemaGo(obj["softwareVersion"], obj["version"]), 80)
+		version := SanitizeSchemaPlainField(firstNonNilSchema(obj["softwareVersion"], obj["version"]), 80)
 		ratingValue := ""
 		ratingCount := ""
 		if ratingObj, ok := obj["aggregateRating"].(map[string]any); ok {
 			ratingValue = SanitizeSchemaPlainField(ratingObj["ratingValue"], 20)
-			ratingCount = SanitizeSchemaPlainField(firstNonNilSchemaGo(ratingObj["ratingCount"], ratingObj["reviewCount"]), 24)
+			ratingCount = SanitizeSchemaPlainField(firstNonNilSchema(ratingObj["ratingCount"], ratingObj["reviewCount"]), 24)
 		}
 		if appCat != "" {
 			structured["applicationCategory"] = appCat
-			bullets = append(bullets, "- **Category**: "+escapeUnescapedMarkdownBracketsGo(appCat))
+			bullets = append(bullets, "- **Category**: "+escapeUnescapedMarkdownBrackets(appCat))
 		}
 		if osStr != "" {
 			structured["operatingSystem"] = osStr
-			bullets = append(bullets, "- **Operating System**: "+escapeUnescapedMarkdownBracketsGo(osStr))
+			bullets = append(bullets, "- **Operating System**: "+escapeUnescapedMarkdownBrackets(osStr))
 		}
 		if version != "" {
 			structured["softwareVersion"] = version
-			bullets = append(bullets, "- **Version**: "+escapeUnescapedMarkdownBracketsGo(version))
+			bullets = append(bullets, "- **Version**: "+escapeUnescapedMarkdownBrackets(version))
 		}
 		if ratingValue != "" {
 			structured["ratingValue"] = ratingValue
 			if ratingCount != "" {
 				structured["ratingCount"] = ratingCount
-				bullets = append(bullets, fmt.Sprintf("- **Rating**: %s (%s reviews)", escapeUnescapedMarkdownBracketsGo(ratingValue), escapeUnescapedMarkdownBracketsGo(ratingCount)))
+				bullets = append(bullets, fmt.Sprintf("- **Rating**: %s (%s reviews)", escapeUnescapedMarkdownBrackets(ratingValue), escapeUnescapedMarkdownBrackets(ratingCount)))
 			} else {
-				bullets = append(bullets, "- **Rating**: "+escapeUnescapedMarkdownBracketsGo(ratingValue))
+				bullets = append(bullets, "- **Rating**: "+escapeUnescapedMarkdownBrackets(ratingValue))
 			}
 		}
 
 	case "dataset":
-		creator := extractAuthorNameSchemaGo(firstNonNilSchemaGo(obj["creator"], obj["author"]))
+		creator := extractAuthorNameSchema(firstNonNilSchema(obj["creator"], obj["author"]))
 		var licSource any = obj["license"]
 		if licObj, ok := obj["license"].(map[string]any); ok {
 			licSource = licObj["name"]
@@ -1919,15 +1919,15 @@ func extractDomainEntitySchemaGo(obj map[string]any, schemaType, kind, baseURL s
 		if creator != "" {
 			structured["creator"] = creator
 			author = creator
-			bullets = append(bullets, "- **Creator**: "+escapeUnescapedMarkdownBracketsGo(creator))
+			bullets = append(bullets, "- **Creator**: "+escapeUnescapedMarkdownBrackets(creator))
 		}
 		if license != "" {
 			structured["license"] = license
-			bullets = append(bullets, "- **License**: "+escapeUnescapedMarkdownBracketsGo(license))
+			bullets = append(bullets, "- **License**: "+escapeUnescapedMarkdownBrackets(license))
 		}
 		if temporal != "" {
 			structured["temporalCoverage"] = temporal
-			bullets = append(bullets, "- **Coverage**: "+escapeUnescapedMarkdownBracketsGo(temporal))
+			bullets = append(bullets, "- **Coverage**: "+escapeUnescapedMarkdownBrackets(temporal))
 		}
 		if identifier != "" {
 			structured["identifier"] = identifier
@@ -1967,55 +1967,55 @@ func extractDomainEntitySchemaGo(obj map[string]any, schemaType, kind, baseURL s
 			}
 			tStr := strings.Join(tBits, ", ")
 			structured["timing"] = tStr
-			bullets = append(bullets, "- **Time**: "+escapeUnescapedMarkdownBracketsGo(tStr))
+			bullets = append(bullets, "- **Time**: "+escapeUnescapedMarkdownBrackets(tStr))
 		}
 		if recipeYield != "" {
 			structured["recipeYield"] = recipeYield
-			bullets = append(bullets, "- **Yield**: "+escapeUnescapedMarkdownBracketsGo(recipeYield))
+			bullets = append(bullets, "- **Yield**: "+escapeUnescapedMarkdownBrackets(recipeYield))
 		}
 		if len(ingredients) > 0 {
 			structured["recipeIngredient"] = ingredients
 		}
 
 	case "course":
-		provider := extractPublisherNameSchemaGo(firstNonNilSchemaGo(obj["provider"], obj["creator"]))
+		provider := extractPublisherNameSchema(firstNonNilSchema(obj["provider"], obj["creator"]))
 		courseCode := SanitizeSchemaPlainField(obj["courseCode"], 80)
 		eduLevel := SanitizeSchemaPlainField(obj["educationalLevel"], 120)
 		lang := SanitizeSchemaPlainField(obj["inLanguage"], 40)
 		if provider != "" {
 			structured["provider"] = provider
-			bullets = append(bullets, "- **Provider**: "+escapeUnescapedMarkdownBracketsGo(provider))
+			bullets = append(bullets, "- **Provider**: "+escapeUnescapedMarkdownBrackets(provider))
 		}
 		if courseCode != "" {
 			structured["courseCode"] = courseCode
-			bullets = append(bullets, "- **Course Code**: "+escapeUnescapedMarkdownBracketsGo(courseCode))
+			bullets = append(bullets, "- **Course Code**: "+escapeUnescapedMarkdownBrackets(courseCode))
 		}
 		if eduLevel != "" {
 			structured["educationalLevel"] = eduLevel
-			bullets = append(bullets, "- **Level**: "+escapeUnescapedMarkdownBracketsGo(eduLevel))
+			bullets = append(bullets, "- **Level**: "+escapeUnescapedMarkdownBrackets(eduLevel))
 		}
 		if lang != "" {
 			structured["inLanguage"] = lang
 		}
 
 	case "video":
-		uploadDate := SanitizeSchemaPlainField(firstNonNilSchemaGo(obj["uploadDate"], obj["datePublished"]), 64)
+		uploadDate := SanitizeSchemaPlainField(firstNonNilSchema(obj["uploadDate"], obj["datePublished"]), 64)
 		duration := SanitizeSchemaPlainField(obj["duration"], 40)
-		creator := extractAuthorNameSchemaGo(firstNonNilSchemaGo(obj["author"], obj["creator"]))
-		embedURL := SanitizeSchemaHTTPSURL(firstNonNilSchemaGo(obj["embedUrl"], obj["contentUrl"]), baseURL)
+		creator := extractAuthorNameSchema(firstNonNilSchema(obj["author"], obj["creator"]))
+		embedURL := SanitizeSchemaHTTPSURL(firstNonNilSchema(obj["embedUrl"], obj["contentUrl"]), baseURL)
 		if uploadDate != "" {
 			publishedTime = uploadDate
 			structured["uploadDate"] = uploadDate
-			bullets = append(bullets, "- **Uploaded**: "+escapeUnescapedMarkdownBracketsGo(uploadDate))
+			bullets = append(bullets, "- **Uploaded**: "+escapeUnescapedMarkdownBrackets(uploadDate))
 		}
 		if duration != "" {
 			structured["duration"] = duration
-			bullets = append(bullets, "- **Duration**: "+escapeUnescapedMarkdownBracketsGo(duration))
+			bullets = append(bullets, "- **Duration**: "+escapeUnescapedMarkdownBrackets(duration))
 		}
 		if creator != "" {
 			author = creator
 			structured["author"] = creator
-			bullets = append(bullets, "- **Creator**: "+escapeUnescapedMarkdownBracketsGo(creator))
+			bullets = append(bullets, "- **Creator**: "+escapeUnescapedMarkdownBrackets(creator))
 		}
 		if embedURL != "" {
 			structured["embedUrl"] = embedURL
@@ -2024,17 +2024,17 @@ func extractDomainEntitySchemaGo(obj map[string]any, schemaType, kind, baseURL s
 	case "localbusiness":
 		tel := SanitizeSchemaPlainField(obj["telephone"], 60)
 		priceRange := SanitizeSchemaPlainField(obj["priceRange"], 30)
-		addrStr := formatPostalAddressSchemaGo(obj["address"])
+		addrStr := formatPostalAddressSchema(obj["address"])
 		if tel == "" && addrStr == "" {
 			return nil
 		}
 		if addrStr != "" {
 			structured["address"] = addrStr
-			bullets = append(bullets, "- **Address**: "+escapeUnescapedMarkdownBracketsGo(addrStr))
+			bullets = append(bullets, "- **Address**: "+escapeUnescapedMarkdownBrackets(addrStr))
 		}
 		if tel != "" {
 			structured["telephone"] = tel
-			bullets = append(bullets, "- **Phone**: "+escapeUnescapedMarkdownBracketsGo(tel))
+			bullets = append(bullets, "- **Phone**: "+escapeUnescapedMarkdownBrackets(tel))
 		}
 		if priceRange != "" {
 			structured["priceRange"] = priceRange
@@ -2043,22 +2043,22 @@ func extractDomainEntitySchemaGo(obj map[string]any, schemaType, kind, baseURL s
 	case "organization":
 		tel := SanitizeSchemaPlainField(obj["telephone"], 60)
 		founding := SanitizeSchemaPlainField(obj["foundingDate"], 40)
-		addrStr := formatPostalAddressSchemaGo(obj["address"])
+		addrStr := formatPostalAddressSchema(obj["address"])
 		// Require rich Organization facts so bare publisher stubs inside @graph never create noise.
 		if addrStr == "" && tel == "" && founding == "" && len(description) < 40 {
 			return nil
 		}
 		if addrStr != "" {
 			structured["address"] = addrStr
-			bullets = append(bullets, "- **Address**: "+escapeUnescapedMarkdownBracketsGo(addrStr))
+			bullets = append(bullets, "- **Address**: "+escapeUnescapedMarkdownBrackets(addrStr))
 		}
 		if tel != "" {
 			structured["telephone"] = tel
-			bullets = append(bullets, "- **Phone**: "+escapeUnescapedMarkdownBracketsGo(tel))
+			bullets = append(bullets, "- **Phone**: "+escapeUnescapedMarkdownBrackets(tel))
 		}
 		if founding != "" {
 			structured["foundingDate"] = founding
-			bullets = append(bullets, "- **Founded**: "+escapeUnescapedMarkdownBracketsGo(founding))
+			bullets = append(bullets, "- **Founded**: "+escapeUnescapedMarkdownBrackets(founding))
 		}
 	}
 
@@ -2067,7 +2067,7 @@ func extractDomainEntitySchemaGo(obj map[string]any, schemaType, kind, baseURL s
 	}
 	headerMD := strings.Join(bullets, "\n")
 	var mdBlocks []string
-	mdBlocks = append(mdBlocks, "# "+escapeUnescapedMarkdownBracketsGo(title))
+	mdBlocks = append(mdBlocks, "# "+escapeUnescapedMarkdownBrackets(title))
 	if headerMD != "" {
 		mdBlocks = append(mdBlocks, headerMD)
 	}
@@ -2089,7 +2089,7 @@ func extractDomainEntitySchemaGo(obj map[string]any, schemaType, kind, baseURL s
 	}
 }
 
-func formatPostalAddressSchemaGo(rawAddr any) string {
+func formatPostalAddressSchema(rawAddr any) string {
 	if addrObj, ok := rawAddr.(map[string]any); ok {
 		keys := []string{"streetAddress", "addressLocality", "addressRegion", "postalCode", "addressCountry"}
 		var parts []string
@@ -2103,7 +2103,7 @@ func formatPostalAddressSchemaGo(rawAddr any) string {
 	return SanitizeSchemaPlainField(rawAddr, 200)
 }
 
-func stripSchemaOrgURLPrefixSchemaGo(s string) string {
+func stripSchemaOrgURLPrefixSchema(s string) string {
 	lower := strings.ToLower(s)
 	if strings.HasPrefix(lower, "https://schema.org/") {
 		return s[len("https://schema.org/"):]
@@ -2114,7 +2114,7 @@ func stripSchemaOrgURLPrefixSchemaGo(s string) string {
 	return s
 }
 
-func scalarStringOrNumberSchemaGo(raw any) (string, bool) {
+func scalarStringOrNumberSchema(raw any) (string, bool) {
 	switch v := raw.(type) {
 	case string:
 		return v, true
@@ -2134,7 +2134,7 @@ func scalarStringOrNumberSchemaGo(raw any) (string, bool) {
 	}
 }
 
-func finiteNumberSchemaGo(raw any) (float64, bool) {
+func finiteNumberSchema(raw any) (float64, bool) {
 	switch v := raw.(type) {
 	case float64:
 		return v, !math.IsNaN(v) && !math.IsInf(v, 0)
@@ -2150,7 +2150,7 @@ func finiteNumberSchemaGo(raw any) (float64, bool) {
 	}
 }
 
-func parseJSONValueSchemaGo(raw string) any {
+func parseJSONValueSchema(raw string) any {
 	trimmed := strings.TrimPrefix(raw, "\uFEFF")
 	var v any
 	if err := json.Unmarshal([]byte(trimmed), &v); err != nil {
@@ -2159,7 +2159,7 @@ func parseJSONValueSchemaGo(raw string) any {
 	return v
 }
 
-func sortedMapKeysSchemaGo(m map[string]any) []string {
+func sortedMapKeysSchema(m map[string]any) []string {
 	keys := make([]string, 0, len(m))
 	for k := range m {
 		keys = append(keys, k)
@@ -2168,7 +2168,7 @@ func sortedMapKeysSchemaGo(m map[string]any) []string {
 	return keys
 }
 
-func countWordsSchemaGo(s string) int {
+func countWordsSchema(s string) int {
 	count := 0
 	inWord := false
 	for i := 0; i < len(s); {
@@ -2187,7 +2187,7 @@ func countWordsSchemaGo(s string) int {
 	return count
 }
 
-func utf16UnitsLenSchemaGo(s string) int {
+func utf16UnitsLenSchema(s string) int {
 	if len(s) == 0 {
 		return 0
 	}
@@ -2204,7 +2204,7 @@ func utf16UnitsLenSchemaGo(s string) int {
 	return units
 }
 
-func sliceUTF8CleanBytesSchemaGo(s string, maxBytes int) string {
+func sliceUTF8CleanBytesSchema(s string, maxBytes int) string {
 	if maxBytes <= 0 || s == "" {
 		return ""
 	}
@@ -2218,14 +2218,14 @@ func sliceUTF8CleanBytesSchemaGo(s string, maxBytes int) string {
 	return s[:cut]
 }
 
-func collapseWhitespaceSchemaGo(s string) string {
+func collapseWhitespaceSchema(s string) string {
 	if s == "" {
 		return ""
 	}
 	return strings.Join(strings.Fields(s), " ")
 }
 
-func collapseBlankLinesMarkdownSchemaGo(s string) string {
+func collapseBlankLinesMarkdownSchema(s string) string {
 	norm := strings.ReplaceAll(s, "\r\n", "\n")
 	norm = strings.ReplaceAll(norm, "\r", "\n")
 	var sb strings.Builder
@@ -2247,7 +2247,7 @@ func collapseBlankLinesMarkdownSchemaGo(s string) string {
 
 // escapeDangerousAngleBracketsSchemaGo matches `/<(?=[ \t]*(?:javascript|vbscript|data|file|blob|\/?[a-zA-Z!]))/gi`
 // in linear O(N) time without regex lookahead.
-func escapeDangerousAngleBracketsSchemaGo(s string) string {
+func escapeDangerousAngleBracketsSchema(s string) string {
 	if strings.IndexByte(s, '<') < 0 {
 		return s
 	}
@@ -2285,7 +2285,7 @@ func escapeDangerousAngleBracketsSchemaGo(s string) string {
 }
 
 // decodeBasicEntitiesSchemaGo decodes the few HTML entities that JSON-LD text holds in practice.
-func decodeBasicEntitiesSchemaGo(s string) string {
+func decodeBasicEntitiesSchema(s string) string {
 	if strings.IndexByte(s, '&') < 0 {
 		return s
 	}
@@ -2358,7 +2358,7 @@ func decodeBasicEntitiesSchemaGo(s string) string {
 	return sb.String()
 }
 
-func escapeGFMCellSchemaGo(val string, maxLen int) string {
+func escapeGFMCellSchema(val string, maxLen int) string {
 	if maxLen <= 0 {
 		maxLen = 180
 	}
@@ -2372,14 +2372,14 @@ func escapeGFMCellSchemaGo(val string, maxLen int) string {
 	return dsl.CutTableCell(s, maxLen)
 }
 
-func formatGFMTableSchemaGo(headers []string, rows [][]string) string {
+func formatGFMTableSchema(headers []string, rows [][]string) string {
 	if len(headers) == 0 || len(rows) == 0 {
 		return ""
 	}
 	headCells := make([]string, len(headers))
 	sepCells := make([]string, len(headers))
 	for i, h := range headers {
-		headCells[i] = escapeGFMCellSchemaGo(h, 80)
+		headCells[i] = escapeGFMCellSchema(h, 80)
 		sepCells[i] = "---"
 	}
 	lines := make([]string, 0, len(rows)+2)
@@ -2392,7 +2392,7 @@ func formatGFMTableSchemaGo(headers []string, rows [][]string) string {
 			if i < len(r) {
 				cellVal = r[i]
 			}
-			cells[i] = escapeGFMCellSchemaGo(cellVal, 180)
+			cells[i] = escapeGFMCellSchema(cellVal, 180)
 		}
 		lines = append(lines, "| "+strings.Join(cells, " | ")+" |")
 	}
@@ -2401,33 +2401,33 @@ func formatGFMTableSchemaGo(headers []string, rows [][]string) string {
 
 // --- Linear HTML Tag & Script Scanners (O(N) with 3-state dead-path memoization) ---
 
-type htmlDeadStateSchemaGo struct {
+type htmlDeadStateSchema struct {
 	mask       []uint8
 	nextGtPos  int
 	hasGtCache bool
 }
 
-func isHTMLTagBoundaryByteSchemaGo(b byte) bool {
+func isHTMLTagBoundaryByteSchema(b byte) bool {
 	return b == ' ' || b == '\t' || b == '\n' || b == '\v' || b == '\f' || b == '\r' || b == '/' || b == '>'
 }
 
-func isHTMLAttrSpaceSchemaGo(b byte) bool {
+func isHTMLAttrSpaceSchema(b byte) bool {
 	return b == ' ' || b == '\t' || b == '\n' || b == '\r' || b == '\f'
 }
 
-func trimASCIIWhitespaceSchemaGo(s string) string {
+func trimASCIIWhitespaceSchema(s string) string {
 	start := 0
 	end := len(s)
-	for start < end && isHTMLAttrSpaceSchemaGo(s[start]) {
+	for start < end && isHTMLAttrSpaceSchema(s[start]) {
 		start++
 	}
-	for end > start && isHTMLAttrSpaceSchemaGo(s[end-1]) {
+	for end > start && isHTMLAttrSpaceSchema(s[end-1]) {
 		end--
 	}
 	return s[start:end]
 }
 
-func markDeadTagScanPathSchemaGo(src string, fromIdx, stopIdx int, mask []uint8) {
+func markDeadTagScanPathSchema(src string, fromIdx, stopIdx int, mask []uint8) {
 	state := uint8(0) // 0 = unquoted, 1 = ", 2 = '
 	for i := fromIdx; i < stopIdx; i++ {
 		bit := uint8(1) << state
@@ -2452,7 +2452,7 @@ func markDeadTagScanPathSchemaGo(src string, fromIdx, stopIdx int, mask []uint8)
 	}
 }
 
-func findTagOpenEndQuoteAwareSchemaGo(src string, fromIdx int, dead *htmlDeadStateSchemaGo) int {
+func findTagOpenEndQuoteAwareSchema(src string, fromIdx int, dead *htmlDeadStateSchema) int {
 	if dead != nil && dead.hasGtCache && dead.nextGtPos == -1 {
 		return -1
 	}
@@ -2476,7 +2476,7 @@ func findTagOpenEndQuoteAwareSchemaGo(src string, fromIdx int, dead *htmlDeadSta
 	state := uint8(0)
 	for i := fromIdx; i < len(src); i++ {
 		if dead != nil && dead.mask != nil && (dead.mask[i]&(uint8(1)<<state)) != 0 {
-			markDeadTagScanPathSchemaGo(src, fromIdx, i, dead.mask)
+			markDeadTagScanPathSchema(src, fromIdx, i, dead.mask)
 			return -1
 		}
 		ch := src[i]
@@ -2500,12 +2500,12 @@ func findTagOpenEndQuoteAwareSchemaGo(src string, fromIdx int, dead *htmlDeadSta
 		if dead.mask == nil {
 			dead.mask = make([]uint8, len(src))
 		}
-		markDeadTagScanPathSchemaGo(src, fromIdx, len(src), dead.mask)
+		markDeadTagScanPathSchema(src, fromIdx, len(src), dead.mask)
 	}
 	return -1
 }
 
-func findNextValidCloseTagSchemaGo(lower, src, closeNeedle string, fromIdx int) int {
+func findNextValidCloseTagSchema(lower, src, closeNeedle string, fromIdx int) int {
 	if fromIdx >= len(lower) {
 		return -1
 	}
@@ -2513,7 +2513,7 @@ func findNextValidCloseTagSchemaGo(lower, src, closeNeedle string, fromIdx int) 
 	for rel >= 0 {
 		closePos := fromIdx + rel
 		afterCloseName := closePos + len(closeNeedle)
-		if afterCloseName < len(src) && isHTMLTagBoundaryByteSchemaGo(src[afterCloseName]) {
+		if afterCloseName < len(src) && isHTMLTagBoundaryByteSchema(src[afterCloseName]) {
 			return closePos
 		}
 		fromIdx = afterCloseName
@@ -2526,11 +2526,11 @@ func findNextValidCloseTagSchemaGo(lower, src, closeNeedle string, fromIdx int) 
 }
 
 // scanScriptBlocksLinearSchemaGo scans `<script ...>...</script>` blocks in guaranteed O(N) time.
-func scanScriptBlocksLinearSchemaGo(rawHTML string, maxBytes int, onScript func(attrStr, inner string) bool) {
+func scanScriptBlocksLinearSchema(rawHTML string, maxBytes int, onScript func(attrStr, inner string) bool) {
 	if rawHTML == "" {
 		return
 	}
-	src := sliceUTF8CleanBytesSchemaGo(rawHTML, maxBytes)
+	src := sliceUTF8CleanBytesSchema(rawHTML, maxBytes)
 	if strings.IndexByte(src, 0) >= 0 {
 		src = strings.ReplaceAll(src, "\x00", "")
 	}
@@ -2541,12 +2541,12 @@ func scanScriptBlocksLinearSchemaGo(rawHTML string, maxBytes int, onScript func(
 	if firstHit < 0 {
 		return
 	}
-	dead := &htmlDeadStateSchemaGo{}
+	dead := &htmlDeadStateSchema{}
 	cachedClosePos := -2
 
 	for firstHit >= 0 && firstHit < len(src) {
 		afterNameIdx := firstHit + len(openNeedle)
-		if afterNameIdx >= len(src) || !isHTMLTagBoundaryByteSchemaGo(src[afterNameIdx]) {
+		if afterNameIdx >= len(src) || !isHTMLTagBoundaryByteSchema(src[afterNameIdx]) {
 			rel := indexFoldASCIIExtract(src[afterNameIdx:], openNeedle)
 			if rel < 0 {
 				break
@@ -2554,7 +2554,7 @@ func scanScriptBlocksLinearSchemaGo(rawHTML string, maxBytes int, onScript func(
 			firstHit = afterNameIdx + rel
 			continue
 		}
-		openEnd := findTagOpenEndQuoteAwareSchemaGo(src, afterNameIdx, dead)
+		openEnd := findTagOpenEndQuoteAwareSchema(src, afterNameIdx, dead)
 		if openEnd < 0 {
 			break
 		}
@@ -2572,7 +2572,7 @@ func scanScriptBlocksLinearSchemaGo(rawHTML string, maxBytes int, onScript func(
 			continue
 		}
 		if cachedClosePos != -1 && cachedClosePos < openEnd+1 {
-			cachedClosePos = findNextValidCloseTagFoldGo(src, closeNeedle, openEnd+1)
+			cachedClosePos = findNextValidCloseTagFold(src, closeNeedle, openEnd+1)
 		}
 		if cachedClosePos < 0 {
 			break
@@ -2599,12 +2599,12 @@ func scanScriptBlocksLinearSchemaGo(rawHTML string, maxBytes int, onScript func(
 }
 
 // stripHTMLTagsQuoteAwareSchemaGo strips HTML tags, comments, declarations, and CDATA in linear O(N) time.
-func stripHTMLTagsQuoteAwareSchemaGo(rawHTML, replacement string, maxBytes int) string {
-	src := sliceUTF8CleanBytesSchemaGo(rawHTML, maxBytes)
+func stripHTMLTagsQuoteAwareSchema(rawHTML, replacement string, maxBytes int) string {
+	src := sliceUTF8CleanBytesSchema(rawHTML, maxBytes)
 	if strings.IndexByte(src, '<') < 0 {
 		return src
 	}
-	dead := &htmlDeadStateSchemaGo{}
+	dead := &htmlDeadStateSchema{}
 	var sb strings.Builder
 	sb.Grow(len(src))
 	cursor := 0
@@ -2617,7 +2617,7 @@ func stripHTMLTagsQuoteAwareSchemaGo(rawHTML, replacement string, maxBytes int) 
 		if dead.hasGtCache && dead.nextGtPos == -1 {
 			break
 		}
-		tagEnd := tryFindHTMLTagEndSchemaGo(src, pos, dead, &noCommentCloseFrom, &noCDATACloseFrom)
+		tagEnd := tryFindHTMLTagEndSchema(src, pos, dead, &noCommentCloseFrom, &noCDATACloseFrom)
 		if tagEnd < 0 {
 			if pos+1 >= n {
 				break
@@ -2652,7 +2652,7 @@ func stripHTMLTagsQuoteAwareSchemaGo(rawHTML, replacement string, maxBytes int) 
 	return sb.String()
 }
 
-func tryFindHTMLTagEndSchemaGo(src string, ltIdx int, dead *htmlDeadStateSchemaGo, noCommentCloseFrom, noCDATACloseFrom *int) int {
+func tryFindHTMLTagEndSchema(src string, ltIdx int, dead *htmlDeadStateSchema, noCommentCloseFrom, noCDATACloseFrom *int) int {
 	n := len(src)
 	if ltIdx+2 > n {
 		return -1
@@ -2664,7 +2664,7 @@ func tryFindHTMLTagEndSchemaGo(src string, ltIdx int, dead *htmlDeadStateSchemaG
 	if first == '/' {
 		isClosing = true
 		p++
-		if p >= n || !isASCIIAlphaSchemaGo(src[p]) {
+		if p >= n || !isASCIIAlphaSchema(src[p]) {
 			return -1
 		}
 	} else if first == '!' || first == '?' {
@@ -2711,15 +2711,15 @@ func tryFindHTMLTagEndSchemaGo(src string, ltIdx int, dead *htmlDeadStateSchemaG
 			}
 			return afterCDATA + rel + 3
 		}
-		if !isASCIIAlphaSchemaGo(declNext) {
+		if !isASCIIAlphaSchema(declNext) {
 			return -1
 		}
-	} else if !isASCIIAlphaSchemaGo(first) {
+	} else if !isASCIIAlphaSchema(first) {
 		return -1
 	}
 
 	p++
-	for p < n && !isHTMLTagBoundaryByteSchemaGo(src[p]) {
+	for p < n && !isHTMLTagBoundaryByteSchema(src[p]) {
 		if src[p] == '<' {
 			return -1
 		}
@@ -2738,7 +2738,7 @@ func tryFindHTMLTagEndSchemaGo(src string, ltIdx int, dead *htmlDeadStateSchemaG
 		}
 		openEnd = p + rel
 	} else {
-		openEnd = findTagOpenEndQuoteAwareSchemaGo(src, p, dead)
+		openEnd = findTagOpenEndQuoteAwareSchema(src, p, dead)
 		if openEnd < 0 {
 			return -1
 		}
@@ -2746,14 +2746,14 @@ func tryFindHTMLTagEndSchemaGo(src string, ltIdx int, dead *htmlDeadStateSchemaG
 	return openEnd + 1
 }
 
-func isASCIIAlphaSchemaGo(b byte) bool {
+func isASCIIAlphaSchema(b byte) bool {
 	lower := b | 0x20
 	return lower >= 'a' && lower <= 'z'
 }
 
 // --- Public HTTPS URL Validation Helpers (SSRF / Port / Credentials / Rebinding Guards) ---
 
-func hasDisallowedURLSchemePrefixSchemaGo(s string) bool {
+func hasDisallowedURLSchemePrefixSchema(s string) bool {
 	colon := strings.IndexByte(s, ':')
 	if colon <= 0 {
 		return false
@@ -2767,7 +2767,7 @@ func hasDisallowedURLSchemePrefixSchemaGo(s string) bool {
 	}
 }
 
-func hasBackslashInAuthoritySchemaGo(s string) bool {
+func hasBackslashInAuthoritySchema(s string) bool {
 	if strings.IndexByte(s, '\\') < 0 {
 		return false
 	}
@@ -2793,7 +2793,7 @@ func hasBackslashInAuthoritySchemaGo(s string) bool {
 	return false
 }
 
-func preEncodeWhitespaceForURLParseSchemaGo(s string) string {
+func preEncodeWhitespaceForURLParseSchema(s string) string {
 	hasWS := false
 	for i := 0; i < len(s); i++ {
 		if s[i] == ' ' || s[i] == '\t' || s[i] == '\r' || s[i] == '\n' {
@@ -2828,7 +2828,7 @@ func isOtherPublicHost(rawHost, selfHost string) bool {
 	return IsSafePublicHostname(rawHost) && publichost.Canonical(rawHost) != publichost.Canonical(selfHost)
 }
 
-func normalizeAndValidatePublicHTTPSURLSchemaGo(u *url.URL, selfHost string) (string, bool) {
+func normalizeAndValidatePublicHTTPSURLSchema(u *url.URL, selfHost string) (string, bool) {
 	if u == nil || strings.ToLower(u.Scheme) != "https" || u.User != nil || u.Opaque != "" {
 		return "", false
 	}

@@ -14,7 +14,7 @@ func matchDeclarativeRoute(spec DeclarativeMatchSpec, u *url.URL, host string, r
 		return nil, false
 	}
 	parts := rawParts
-	if spec.OptionalLeadingLocale && len(parts) >= 2 && isLocaleSegmentGo(parts[0]) {
+	if spec.OptionalLeadingLocale && len(parts) >= 2 && isLocaleSegment(parts[0]) {
 		parts = parts[1:]
 	}
 	if !segmentsMatchRoute(spec, parts) {
@@ -48,12 +48,12 @@ func hostMatchesRoute(spec DeclarativeMatchSpec, host string) bool {
 		return false
 	}
 	return !matchesAnyHostPattern(host, spec.ExcludeHosts) &&
-		(!spec.SocrataHost || isLikelySocrataHostGo(host))
+		(!spec.SocrataHost || isLikelySocrataHost(host))
 }
 
 func matchesAnyHostPattern(host string, patterns []string) bool {
 	for _, p := range patterns {
-		if matchesHostPatternLinearGo(host, p) {
+		if matchesHostPatternLinear(host, p) {
 			return true
 		}
 	}
@@ -70,7 +70,7 @@ func pathMatchesRoute(spec DeclarativeMatchSpec, path string) bool {
 	if len(spec.PathEquals) > 0 && !containsFold(spec.PathEquals, path) {
 		return false
 	}
-	return !spec.ArcgisRestLayer || isArcgisRestLayerPathGo(path)
+	return !spec.ArcgisRestLayer || isArcgisRestLayerPath(path)
 }
 
 func containsFold(list []string, s string) bool {
@@ -321,7 +321,7 @@ func (p routeParams) capture(name, val, transform string, valid func(string) boo
 	if !valid(val) {
 		return false
 	}
-	out := applyParamTransformGo(val, transform)
+	out := applyParamTransform(val, transform)
 	if transform == "strip_dashes" && !valid(out) {
 		return false
 	}
@@ -407,7 +407,7 @@ func (p routeParams) captureQuery(rules []DeclarativeQueryParamSpec, u *url.URL)
 		if rule.Charset == "cpsc_query_term" {
 			val = strings.TrimSpace(val)
 		}
-		out := applyParamTransformGo(val, rule.Transform)
+		out := applyParamTransform(val, rule.Transform)
 		if rule.Transform == "strip_dashes" && !validateDeclarativeParam(out, rule.Charset, rule.AllowValues, nil, rule.MinLen, rule.MaxLen) {
 			return false
 		}
@@ -442,7 +442,7 @@ func singleQueryValue(query url.Values, rule DeclarativeQueryParamSpec) (val str
 
 func (p routeParams) derive(rules map[string]DeclarativeDerivedParamSpec) bool {
 	for name, rule := range rules {
-		v := applyParamTransformGo(p[rule.FromParam], rule.Transform)
+		v := applyParamTransform(p[rule.FromParam], rule.Transform)
 		if v == "" {
 			// An empty value would leave a hole in the twin URL; let a later route match instead.
 			return false

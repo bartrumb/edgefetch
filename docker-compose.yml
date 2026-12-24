@@ -1,6 +1,6 @@
 # Zero-Cloud Local Stack (`docker compose up --build`)
 # Launches the full EdgeFetch Hub (`/admin`, OAuth 2.1, `/mcp`, pure-Go BM25 search, `/data` artifacts) bound strictly
-# to loopback `http://127.0.0.1:8787` plus 2 Go worker containers (`agent-1`, `agent-2`) — zero cloud account needed!
+# to loopback `http://127.0.0.1:8787` plus 2 Go worker containers (`agent-1`, `agent-2`) — no cloud account needed.
 #
 # Quickstart:
 #   export CALLER_TOKEN="$(openssl rand -hex 24)"
@@ -13,7 +13,7 @@ services:
   hub:
     build:
       context: .
-      dockerfile: Dockerfile.all-in-one
+      dockerfile: deploy/docker/Dockerfile.all-in-one
     ports:
       - "127.0.0.1:8787:8787"
     environment:
@@ -35,7 +35,7 @@ services:
   agent-1:
     build:
       context: .
-      dockerfile: Dockerfile.agent
+      dockerfile: deploy/docker/Dockerfile.agent
     depends_on:
       - hub
     security_opt:
@@ -51,7 +51,7 @@ services:
   agent-2:
     build:
       context: .
-      dockerfile: Dockerfile.agent
+      dockerfile: deploy/docker/Dockerfile.agent
     depends_on:
       - hub
     security_opt:

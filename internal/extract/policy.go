@@ -266,7 +266,7 @@ func ResolveAdapterPolicyForURL(urlStr string) AdapterPolicy {
 				push(w.adapter, true)
 			}
 		case "infix":
-			if matchesHostPatternLinearGo(host, w.pattern) {
+			if matchesHostPatternLinear(host, w.pattern) {
 				if fallbackAdapterID == "" && w.adapter != nil && !w.adapter.UniversalEngine {
 					fallbackAdapterID = w.adapter.ID
 				}

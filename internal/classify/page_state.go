@@ -52,21 +52,21 @@ func pageState(state, reason string, confidence float64) *ContentStateResult {
 
 // readText derives the prose, its word count and, for a short page, the visible HTML and a missing title.
 func (p *page) readText() {
-	withoutFences := stripMarkdownFencesOnlyCSGo(capStringBytesUTF8CSGo(p.markdown, maxHTMLScanCharsCSGo))
+	withoutFences := stripMarkdownFencesOnly(capStringBytesUTF8(p.markdown, maxHTMLScanChars))
 	if strings.Contains(withoutFences, "</") {
-		withoutFences = reProseLeakBlocksCSGo.ReplaceAllString(withoutFences, " ")
+		withoutFences = reProseLeakBlocks.ReplaceAllString(withoutFences, " ")
 	}
 	p.prose = strings.TrimSpace(withoutFences)
-	p.words = countWordsUpToFromTextCSGo(p.prose, 350)
+	p.words = countWordsUpToFromText(p.prose, 350)
 	if p.rawHTML == "" {
 		return
 	}
 	titleSource := ""
 	if p.words < 110 {
-		p.visibleHTML = stripVisibleHTMLDropBlocksLinearCSGo(p.boundedHTML())
+		p.visibleHTML = stripVisibleHTMLDropBlocksLinear(p.boundedHTML())
 		titleSource = p.visibleHTML
 	} else {
-		titleSource = capStringBytesUTF8CSGo(p.rawHTML, 32_768)
+		titleSource = capStringBytesUTF8(p.rawHTML, 32_768)
 	}
 	if strings.TrimSpace(p.title) == "" && titleSource != "" {
 		p.title = extractRawTitle(titleSource)
@@ -78,7 +78,7 @@ func (p *page) is2xx() bool { return p.status >= 200 && p.status < 300 }
 // isThinHTML reports a successful HTML response with almost no prose, where only the markup can tell a shell from a page.
 func (p *page) isThinHTML() bool { return p.is2xx() && p.words < 20 && p.rawHTML != "" }
 
-func (p *page) boundedHTML() string { return capStringBytesUTF8CSGo(p.rawHTML, maxHTMLScanCharsCSGo) }
+func (p *page) boundedHTML() string { return capStringBytesUTF8(p.rawHTML, maxHTMLScanChars) }
 
 func (p *page) lowerHTML() string {
 	if p.lowered == "" {
@@ -89,21 +89,21 @@ func (p *page) lowerHTML() string {
 
 // hasRichSchema reports Article, Product or JobPosting class JSON-LD: such a page holds real content.
 func (p *page) hasRichSchema() bool {
-	return p.richSchema.ask(hasRichSchemaJSONLDCSGo, p.boundedHTML())
+	return p.richSchema.ask(hasRichSchemaJSONLD, p.boundedHTML())
 }
 
-func (p *page) hasH1() bool { return p.visibleH1.ask(hasNonEmptyH1CSGo, p.visibleHTML) }
+func (p *page) hasH1() bool { return p.visibleH1.ask(hasNonEmptyH1, p.visibleHTML) }
 
 func (p *page) visibleWords() int {
 	if p.visibleWordCount < 0 {
-		p.visibleWordCount = countWordsFromHTMLCSGo(p.visibleHTML)
+		p.visibleWordCount = countWordsFromHTML(p.visibleHTML)
 	}
 	return p.visibleWordCount
 }
 
 // plainTextOf returns the text of the first maxBytes of an HTML fragment.
 func plainTextOf(fragment string, maxBytes int) string {
-	return html.UnescapeString(stripTagsQuoteAwareCSGo(fragment, maxBytes))
+	return html.UnescapeString(stripTagsQuoteAware(fragment, maxBytes))
 }
 
 func containsAny(s string, needles ...string) bool {
@@ -226,14 +226,14 @@ func (p *page) parcelSearchShell(finU *url.URL) *ContentStateResult {
 	if strings.Contains(lowPath, "/datalet.aspx") &&
 		strings.EqualFold(finU.Query().Get("UseSearch"), "no") &&
 		!strings.Contains(lowRawShell, "dataletdata") &&
-		countWordsFromTextCSGo(p.markdown) < 50 {
+		countWordsFromText(p.markdown) < 50 {
 		return pageState("empty_shell", "Tyler iasWorld Datalet.aspx?UseSearch=no shell without parcel rows.", 0.90)
 	}
 	if strings.Contains(lowPath, "/commonsearch.aspx") &&
 		(strings.Contains(lowRawShell, "iasworld") || strings.Contains(lowRawShell, "frmsearch")) &&
 		!strings.Contains(lowRawShell, "dataletdata") &&
-		countWordsFromTextCSGo(p.markdown) < 50 &&
-		countWordsFromHTMLCSGo(p.rawHTML) < 40 {
+		countWordsFromText(p.markdown) < 50 &&
+		countWordsFromHTML(p.rawHTML) < 40 {
 		return pageState("empty_shell", "Tyler iasWorld commonsearch.aspx search form shell without parcel rows.", 0.90)
 	}
 	return nil
@@ -257,13 +257,13 @@ func (p *page) clientRouteRedirect() *ContentStateResult {
 
 // closedPosting recognises a job posting that is closed or expired, in the prose or, without prose, in the visible HTML.
 func (p *page) closedPosting() *ContentStateResult {
-	topSlice := p.title + "\n" + capStringBytesUTF8CSGo(p.prose, 900)
-	if p.words < 350 && reClosedPostingCSGo.MatchString(topSlice) {
+	topSlice := p.title + "\n" + capStringBytesUTF8(p.prose, 900)
+	if p.words < 350 && reClosedPosting.MatchString(topSlice) {
 		return pageState("closed_posting", "Page indicates the job posting is closed or no longer accepting applications.", 0.92)
 	}
 	if p.words == 0 && p.visibleHTML != "" && !p.hasRichSchema() {
 		visibleClosed := strings.TrimSpace(plainTextOf(p.visibleHTML, 32_768))
-		if countWordsFromTextCSGo(visibleClosed) < 120 && reClosedPostingCSGo.MatchString(p.title+"\n"+visibleClosed) {
+		if countWordsFromText(visibleClosed) < 120 && reClosedPosting.MatchString(p.title+"\n"+visibleClosed) {
 			return pageState("closed_posting", "Page indicates the job posting or job board is closed or disabled.", 0.92)
 		}
 	}
@@ -274,7 +274,7 @@ func (p *page) closedPosting() *ContentStateResult {
 func (p *page) notFoundTitle() *ContentStateResult {
 	if p.is2xx() || p.status == 404 || p.status == 410 {
 		trimmedTitle := strings.TrimSpace(p.title)
-		if trimmedTitle != "" && (reUnambiguousErrorTitleCSGo.MatchString(trimmedTitle) || strings.EqualFold(trimmedTitle, "Page not found | AppFolio")) {
+		if trimmedTitle != "" && (reUnambiguousErrorTitle.MatchString(trimmedTitle) || strings.EqualFold(trimmedTitle, "Page not found | AppFolio")) {
 			return pageState("soft_404", "HTTP "+strconv.Itoa(p.status)+" response has an unambiguous 404/Not Found <title>.", 0.91)
 		}
 	}
@@ -284,7 +284,7 @@ func (p *page) notFoundTitle() *ContentStateResult {
 // apiErrorEnvelope recognises a JSON or XML error object without data.
 func (p *page) apiErrorEnvelope() *ContentStateResult {
 	if (p.is2xx() || p.status == 400 || p.status == 401 || p.status == 403 || p.status == 404 || p.status == 410 || (p.status >= 500 && p.status <= 599)) && p.words < 120 {
-		if p.rawHTML != "" && (isAPIErrorJSONShellCSGo(p.rawHTML) || isXMLShortErrorShellCSGo(p.rawHTML) || isStatusIOErrorJSONBody(p.rawHTML)) {
+		if p.rawHTML != "" && (isAPIErrorJSONShell(p.rawHTML) || isXMLShortErrorShell(p.rawHTML) || isStatusIOErrorJSONBody(p.rawHTML)) {
 			errState := "soft_404"
 			if p.status >= 500 || p.status == 403 {
 				errState = "temporarily_unavailable"
@@ -299,25 +299,25 @@ func (p *page) apiErrorEnvelope() *ContentStateResult {
 func (p *page) notFoundBody() *ContentStateResult {
 	if (p.is2xx() || p.status == 404 || p.status == 410) && p.words < 120 {
 		h1Text := ""
-		if m := reSoft404H1CSGo.FindStringSubmatch(p.prose); len(m) == 2 {
+		if m := reSoft404H1.FindStringSubmatch(p.prose); len(m) == 2 {
 			h1Text = m[1]
 		}
 		headingText := strings.TrimSpace(p.title + " " + h1Text)
-		isNotFoundHeading := headingText != "" && (reNotFoundHeadingCSGo.MatchString(headingText) || ((p.status == 404 || p.status == 410) && reNotFound404StatusHeadingCSGo.MatchString(headingText)))
-		isNotFoundBody := p.prose != "" && (reNotFoundBodyCSGo.MatchString(p.prose) || reForumStatusSoft404CSGo.MatchString(p.prose) || isStatusIOErrorJSONBody(p.prose))
+		isNotFoundHeading := headingText != "" && (reNotFoundHeading.MatchString(headingText) || ((p.status == 404 || p.status == 410) && reNotFound404StatusHeading.MatchString(headingText)))
+		isNotFoundBody := p.prose != "" && (reNotFoundBody.MatchString(p.prose) || reForumStatusSoft404.MatchString(p.prose) || isStatusIOErrorJSONBody(p.prose))
 		if !isNotFoundBody && p.words < 40 && p.visibleHTML != "" && !p.hasRichSchema() {
-			visibleWindow := capStringBytesUTF8CSGo(stripVisibleSoft404NoiseCSGo(p.visibleHTML), 98_304)
-			visibleBody := strings.TrimSpace(html.UnescapeString(stripTagsQuoteAwareCSGo(visibleWindow, 98_304)))
-			if countWordsFromTextCSGo(visibleBody) < 60 &&
-				(reNotFoundBodyCSGo.MatchString(visibleBody) ||
-					reForumStatusSoft404CSGo.MatchString(visibleBody) ||
+			visibleWindow := capStringBytesUTF8(stripVisibleSoft404Noise(p.visibleHTML), 98_304)
+			visibleBody := strings.TrimSpace(html.UnescapeString(stripTagsQuoteAware(visibleWindow, 98_304)))
+			if countWordsFromText(visibleBody) < 60 &&
+				(reNotFoundBody.MatchString(visibleBody) ||
+					reForumStatusSoft404.MatchString(visibleBody) ||
 					isStatusIOErrorJSONBody(p.visibleHTML) ||
-					isAPIErrorJSONShellCSGo(p.rawHTML) ||
-					isXMLShortErrorShellCSGo(p.rawHTML) ||
-					(countWordsFromTextCSGo(visibleBody) < 20 &&
-						reMetaErrorPageDescCSGo.MatchString(capStringBytesUTF8CSGo(p.visibleHTML, 16_384)) &&
-						reGenericErrorHeadingCSGo.MatchString(visibleBody)) ||
-					(countWordsFromTextCSGo(visibleBody) < 30 &&
+					isAPIErrorJSONShell(p.rawHTML) ||
+					isXMLShortErrorShell(p.rawHTML) ||
+					(countWordsFromText(visibleBody) < 20 &&
+						reMetaErrorPageDesc.MatchString(capStringBytesUTF8(p.visibleHTML, 16_384)) &&
+						reGenericErrorHeading.MatchString(visibleBody)) ||
+					(countWordsFromText(visibleBody) < 30 &&
 						strings.EqualFold(strings.TrimSpace(p.title), "Application Error") &&
 						(strings.Contains(strings.ToLower(visibleBody), "system error") ||
 							strings.Contains(strings.ToLower(visibleBody), "unexpected error")))) {

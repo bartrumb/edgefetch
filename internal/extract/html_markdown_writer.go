@@ -44,7 +44,7 @@ var headingTags = []string{"h1", "h2", "h3", "h4", "h5", "h6"}
 
 // write converts html. The result still holds placeholders; finish puts the code back.
 func (w *htmlMarkdownWriter) write(html string) string {
-	md := replaceHTMLOpenTagsLinearFullDocGo(html, []string{"wbr"}, func(scannedTagFullDocGo) string { return "" }, maxHTMLScanCharsFullDocGo)
+	md := replaceHTMLOpenTagsLinear(html, []string{"wbr"}, func(scannedTag) string { return "" }, maxHTMLScanChars)
 	md = separateAdjacentElements(md)
 	md = dropEmptyCodeFrameCaptions(md)
 	md = w.writePreBlocks(md)
@@ -64,7 +64,7 @@ func (w *htmlMarkdownWriter) write(html string) string {
 	md = w.writeImages(md)
 	md = writeLists(md)
 	md = w.writeBlockLinks(md)
-	return replaceHTMLTagsQuoteAwareLinearFullDocGo(md, leftoverTagText, maxHTMLScanCharsFullDocGo, true)
+	return replaceHTMLTagsQuoteAwareLinear(md, leftoverTagText, maxHTMLScanChars, true)
 }
 
 // separateAdjacentElements puts a space between links and code spans that touch, so that their texts do not run
@@ -72,12 +72,12 @@ func (w *htmlMarkdownWriter) write(html string) string {
 func separateAdjacentElements(html string) string {
 	if indexFoldASCIIExtract(html, "<a") >= 0 {
 		if indexFoldASCIIExtract(html, "</a><a") >= 0 {
-			html = insertSpaceBetweenAdjacentCloseOpenTagFullDocGo(html, "</a>", "<a")
+			html = insertSpaceBetweenAdjacentCloseOpenTag(html, "</a>", "<a")
 		}
-		html = insertSpaceBeforeAnchorLinearFullDocGo(html)
+		html = insertSpaceBeforeAnchorLinear(html)
 	}
 	if indexFoldASCIIExtract(html, "</code><code") >= 0 {
-		html = insertSpaceBetweenAdjacentCloseOpenTagFullDocGo(html, "</code>", "<code")
+		html = insertSpaceBetweenAdjacentCloseOpenTag(html, "</code>", "<code")
 	}
 	return html
 }
@@ -88,43 +88,43 @@ func dropEmptyCodeFrameCaptions(html string) string {
 	if indexFoldASCIIExtract(html, "<figcaption") < 0 {
 		return html
 	}
-	return replacePairedHTMLElementsLinearFullDocGo(html, []string{"figcaption"}, func(full, _, attrs, inner string) string {
-		if !hasClassTokenFullDocGo(attrs, "header") || len(inner) > 600 {
+	return replacePairedHTMLElementsLinear(html, []string{"figcaption"}, func(full, _, attrs, inner string) string {
+		if !hasClassToken(attrs, "header") || len(inner) > 600 {
 			return full
 		}
 		lower := asciiLowerExtractString(inner)
 		if !strings.Contains(lower, "title") || !strings.Contains(lower, "sr-only") {
 			return full
 		}
-		visible := replacePairedHTMLElementsLinearFullDocGo(inner, []string{"span"}, func(span, _, spanAttrs, _ string) string {
-			if hasClassTokenFullDocGo(spanAttrs, "sr-only") {
+		visible := replacePairedHTMLElementsLinear(inner, []string{"span"}, func(span, _, spanAttrs, _ string) string {
+			if hasClassToken(spanAttrs, "sr-only") {
 				return ""
 			}
 			return span
 		}, 600, 600)
-		if cleanInlineHTMLFullDocGo(visible) == "" {
+		if cleanInlineHTML(visible) == "" {
 			return ""
 		}
 		return full
-	}, maxHTMLScanCharsFullDocGo, 600)
+	}, maxHTMLScanChars, 600)
 }
 
 func (w *htmlMarkdownWriter) writePreBlocks(html string) string {
 	if indexFoldASCIIExtract(html, "<pre") < 0 {
 		return html
 	}
-	return replacePairedHTMLElementsLinearFullDocGo(html, []string{"pre"}, func(_, _, attrs, inner string) string {
+	return replacePairedHTMLElementsLinear(html, []string{"pre"}, func(_, _, attrs, inner string) string {
 		if indexFoldASCIIExtract(inner, "<button") >= 0 {
-			inner = stripHTMLTagsLinearFullDocGo(inner, []string{"button"}, "", maxHTMLScanCharsFullDocGo)
+			inner = stripHTMLTagsLinear(inner, []string{"button"}, "", maxHTMLScanChars)
 		}
 		codeAttrs, code := unwrapCodeElement(inner)
-		lang := inferCodeFenceLangFullDocGo(attrs, codeAttrs)
+		lang := inferCodeFenceLang(attrs, codeAttrs)
 		if strings.Contains(code, "ec-line") {
 			code = breakExpressiveCodeLines(code)
 		}
-		text := DecodeHTMLEntities(stripHTMLTagsQuoteAwareLinearFullDocGo(code, "", maxHTMLScanCharsFullDocGo))
+		text := DecodeHTMLEntities(stripHTMLTagsQuoteAwareLinear(code, "", maxHTMLScanChars))
 		return w.stashFence(MakeSafeCodeFence(strings.TrimSpace(text), lang, false))
-	}, maxHTMLScanCharsFullDocGo, maxHTMLScanCharsFullDocGo)
+	}, maxHTMLScanChars, maxHTMLScanChars)
 }
 
 // unwrapCodeElement takes the <code> out of a <pre>. A <pre> that holds more than one <code> keeps its content, and
@@ -136,7 +136,7 @@ func unwrapCodeElement(preInner string) (attrs, code string) {
 		return "", code
 	}
 	found := false
-	replacePairedHTMLElementsLinearFullDocGo(trimmed, []string{"code"}, func(full, _, codeAttrs, inner string) string {
+	replacePairedHTMLElementsLinear(trimmed, []string{"code"}, func(full, _, codeAttrs, inner string) string {
 		if !found {
 			found = true
 			attrs = codeAttrs
@@ -152,24 +152,24 @@ func unwrapCodeElement(preInner string) (attrs, code string) {
 // breakExpressiveCodeLines turns each `<div class="ec-line">` of Expressive Code into a line of its own.
 func breakExpressiveCodeLines(code string) string {
 	code = strings.NewReplacer("\r\n", "", "\n", "").Replace(code)
-	return replaceHTMLOpenTagsLinearFullDocGo(code, []string{"div"}, func(t scannedTagFullDocGo) string {
-		if hasClassTokenFullDocGo(t.attrs, "ec-line") {
+	return replaceHTMLOpenTagsLinear(code, []string{"div"}, func(t scannedTag) string {
+		if hasClassToken(t.attrs, "ec-line") {
 			return "\n"
 		}
 		return t.rawTag
-	}, maxHTMLScanCharsFullDocGo)
+	}, maxHTMLScanChars)
 }
 
 func (w *htmlMarkdownWriter) writeFigures(html string) string {
 	if indexFoldASCIIExtract(html, "<figure") < 0 {
 		return html
 	}
-	return replacePairedHTMLElementsLinearFullDocGo(html, []string{"figure"}, func(full, _, _, inner string) string {
+	return replacePairedHTMLElementsLinear(html, []string{"figure"}, func(full, _, _, inner string) string {
 		if md, ok := w.figureMarkdown(inner); ok {
 			return md
 		}
 		return full
-	}, maxHTMLScanCharsFullDocGo, 8000)
+	}, maxHTMLScanChars, 8000)
 }
 
 // figureMarkdown writes a <figure> that is an image with an optional caption; ok is false for any other figure.
@@ -177,14 +177,14 @@ func (w *htmlMarkdownWriter) figureMarkdown(inner string) (md string, ok bool) {
 	if strings.Contains(asciiLowerExtractString(inner), "<figure") {
 		return "", false
 	}
-	content := asciiLowerExtractString(stripHTMLTagsLinearFullDocGo(inner, []string{"figcaption"}, "", 8000))
+	content := asciiLowerExtractString(stripHTMLTagsLinear(inner, []string{"figcaption"}, "", 8000))
 	if strings.Contains(content, "<pre") || strings.Contains(content, "<table") || strings.Contains(content, "<p") {
 		return "", false
 	}
 	var attrs map[string]string
-	scanHTMLTagsLinearFullDocGo(inner, func(t scannedTagFullDocGo) bool {
+	scanHTMLTagsLinear(inner, func(t scannedTag) bool {
 		if !t.isClosing && t.tagNameLower == "img" {
-			attrs = parseTagAttrsFullDocGo(t.attrs)
+			attrs = parseTagAttrs(t.attrs)
 			return false
 		}
 		return true
@@ -197,9 +197,9 @@ func (w *htmlMarkdownWriter) figureMarkdown(inner string) (md string, ok bool) {
 		return "", false
 	}
 	caption := ""
-	replacePairedHTMLElementsLinearFullDocGo(inner, []string{"figcaption"}, func(_, _, _, text string) string {
+	replacePairedHTMLElementsLinear(inner, []string{"figcaption"}, func(_, _, _, text string) string {
 		if caption == "" {
-			caption = cleanInlineHTMLMarkdownProseFullDocGo(text)
+			caption = cleanInlineHTMLMarkdownProse(text)
 		}
 		return ""
 	}, 8000, 1200)
@@ -217,20 +217,20 @@ func (w *htmlMarkdownWriter) figureMarkdown(inner string) (md string, ok bool) {
 // imageMarkdown writes an <img> with its alt text; image is "" for a decorative image or one without an address.
 func (w *htmlMarkdownWriter) imageMarkdown(attrs map[string]string) (image, alt string) {
 	src := attrs["src"]
-	if isLazyPlaceholderImageURLFullDocGo(src) {
+	if isLazyPlaceholderImageURL(src) {
 		src = ""
 	}
-	src = firstNonEmptyFullDocGo(
+	src = firstNonEmptyString(
 		src,
 		attrs["data-src"],
-		ExtractLargestURLFromSrcset(firstNonEmptyFullDocGo(attrs["srcset"], attrs["data-srcset"])),
+		ExtractLargestURLFromSrcset(firstNonEmptyString(attrs["srcset"], attrs["data-srcset"])),
 		attrs["src"],
 	)
-	imageURL := resolveHTTPSHrefFullDocGo(src, w.baseURL, false)
-	if imageURL == "" || isDecorativeOrTinyImageFullDocGo(attrs, imageURL) {
+	imageURL := resolveHTTPSHref(src, w.baseURL, false)
+	if imageURL == "" || isDecorativeOrTinyImage(attrs, imageURL) {
 		return "", ""
 	}
-	alt = sanitizeMarkdownImageAltGo(cleanInlineHTMLFullDocGo(attrs["alt"]))
+	alt = sanitizeMarkdownImageAlt(cleanInlineHTML(attrs["alt"]))
 	return "![" + alt + "](" + imageURL + ")", alt
 }
 
@@ -238,36 +238,36 @@ func (w *htmlMarkdownWriter) writeImages(html string) string {
 	if !w.includeImages || indexFoldASCIIExtract(html, "<img") < 0 {
 		return html
 	}
-	return replaceHTMLOpenTagsLinearFullDocGo(html, []string{"img"}, func(tag scannedTagFullDocGo) string {
-		if hasInlineEventHandlerAttrGo(tag.attrs) {
+	return replaceHTMLOpenTagsLinear(html, []string{"img"}, func(tag scannedTag) string {
+		if hasInlineEventHandlerAttr(tag.attrs) {
 			return ""
 		}
-		image, _ := w.imageMarkdown(parseTagAttrsFullDocGo(tag.attrs))
+		image, _ := w.imageMarkdown(parseTagAttrs(tag.attrs))
 		if image == "" {
 			return ""
 		}
 		return "\n\n" + image + "\n\n"
-	}, maxHTMLScanCharsFullDocGo)
+	}, maxHTMLScanChars)
 }
 
 func (w *htmlMarkdownWriter) writeTables(html string) string {
 	if indexFoldASCIIExtract(html, "<table") < 0 {
 		return html
 	}
-	return replacePairedHTMLElementsLinearFullDocGo(html, []string{"table"}, func(full, _, _, inner string) string {
+	return replacePairedHTMLElementsLinear(html, []string{"table"}, func(full, _, _, inner string) string {
 		if strings.Contains(asciiLowerExtractString(inner), "<table") {
 			return full
 		}
 		return markdownTable(w.tableRows(inner))
-	}, maxHTMLScanCharsFullDocGo, maxHTMLScanCharsFullDocGo)
+	}, maxHTMLScanChars, maxHTMLScanChars)
 }
 
 func (w *htmlMarkdownWriter) tableRows(table string) [][]string {
 	var rows [][]string
-	replacePairedHTMLElementsLinearFullDocGo(table, []string{"tr"}, func(_, _, _, row string) string {
+	replacePairedHTMLElementsLinear(table, []string{"tr"}, func(_, _, _, row string) string {
 		var cells []string
 		hasText := false
-		replacePairedHTMLElementsLinearFullDocGo(row, []string{"th", "td"}, func(_, _, _, cell string) string {
+		replacePairedHTMLElementsLinear(row, []string{"th", "td"}, func(_, _, _, cell string) string {
 			md := w.tableCellMarkdown(cell)
 			cells = append(cells, md)
 			hasText = hasText || md != ""
@@ -277,7 +277,7 @@ func (w *htmlMarkdownWriter) tableRows(table string) [][]string {
 			rows = append(rows, cells)
 		}
 		return ""
-	}, maxHTMLScanCharsFullDocGo, 65536)
+	}, maxHTMLScanChars, 65536)
 	return rows
 }
 
@@ -286,7 +286,7 @@ func markdownTable(rows [][]string) string {
 	if len(rows) == 0 {
 		return ""
 	}
-	cols := usedSpreadsheetColumnsGo(rows)
+	cols := usedSpreadsheetColumns(rows)
 	if cols == 0 {
 		return ""
 	}
@@ -309,25 +309,25 @@ func markdownTable(rows [][]string) string {
 
 func (w *htmlMarkdownWriter) tableCellMarkdown(cell string) string {
 	const maxCell, maxElement = 16384, 8192
-	cell = insertSpaceBetweenAdjacentCloseOpenTagFullDocGo(cell, "</a>", "<a")
-	cell = replaceHTMLOpenTagsLinearFullDocGo(cell, []string{"br"}, func(scannedTagFullDocGo) string {
+	cell = insertSpaceBetweenAdjacentCloseOpenTag(cell, "</a>", "<a")
+	cell = replaceHTMLOpenTagsLinear(cell, []string{"br"}, func(scannedTag) string {
 		return " / "
 	}, maxCell)
-	cell = replacePairedHTMLElementsLinearFullDocGo(cell, []string{"code"}, w.codeSpan, maxCell, maxElement)
-	cell = replacePairedHTMLElementsLinearFullDocGo(cell, []string{"a"}, func(_, _, attrs, inner string) string {
+	cell = replacePairedHTMLElementsLinear(cell, []string{"code"}, w.codeSpan, maxCell, maxElement)
+	cell = replacePairedHTMLElementsLinear(cell, []string{"a"}, func(_, _, attrs, inner string) string {
 		return orSpace(w.linkMarkdown(attrs, inner))
 	}, maxCell, maxElement)
 	emphasis := func(mark string) func(_, _, _, inner string) string {
 		return func(_, _, _, inner string) string {
-			if text := cleanInlineHTMLMarkdownProseFullDocGo(inner); text != "" {
+			if text := cleanInlineHTMLMarkdownProse(inner); text != "" {
 				return mark + text + mark
 			}
 			return " "
 		}
 	}
-	cell = replacePairedHTMLElementsLinearFullDocGo(cell, []string{"strong", "b"}, emphasis("**"), maxCell, maxElement)
-	cell = replacePairedHTMLElementsLinearFullDocGo(cell, []string{"em", "i"}, emphasis("*"), maxCell, maxElement)
-	return strings.ReplaceAll(cleanInlineHTMLMarkdownProseFullDocGo(cell), "|", `\|`)
+	cell = replacePairedHTMLElementsLinear(cell, []string{"strong", "b"}, emphasis("**"), maxCell, maxElement)
+	cell = replacePairedHTMLElementsLinear(cell, []string{"em", "i"}, emphasis("*"), maxCell, maxElement)
+	return strings.ReplaceAll(cleanInlineHTMLMarkdownProse(cell), "|", `\|`)
 }
 
 func orSpace(s string) string {
@@ -341,11 +341,11 @@ func (w *htmlMarkdownWriter) writeInlineCode(html string) string {
 	if indexFoldASCIIExtract(html, "<code") < 0 && indexFoldASCIIExtract(html, "<kbd") < 0 {
 		return html
 	}
-	return replacePairedHTMLElementsLinearFullDocGo(html, []string{"code", "kbd"}, w.codeSpan, maxHTMLScanCharsFullDocGo, maxHTMLScanCharsFullDocGo)
+	return replacePairedHTMLElementsLinear(html, []string{"code", "kbd"}, w.codeSpan, maxHTMLScanChars, maxHTMLScanChars)
 }
 
 func (w *htmlMarkdownWriter) codeSpan(_, _, _, inner string) string {
-	return w.stashInline(formatInlineCodeSpanGo(cleanInlineHTMLFullDocGo(inner)))
+	return w.stashInline(formatInlineCodeSpan(cleanInlineHTML(inner)))
 }
 
 // writeLinkedHeadings writes `<a href="..."><h2>Title</h2></a>` as a heading with a link in it.
@@ -353,7 +353,7 @@ func (w *htmlMarkdownWriter) writeLinkedHeadings(html string) string {
 	if indexFoldASCIIExtract(html, "<a") < 0 || indexFoldASCIIExtract(html, "<h") < 0 {
 		return html
 	}
-	return replacePairedHTMLElementsLinearFullDocGo(html, []string{"a"}, func(full, _, attrs, inner string) string {
+	return replacePairedHTMLElementsLinear(html, []string{"a"}, func(full, _, attrs, inner string) string {
 		level, heading := soleHeading(strings.TrimSpace(inner))
 		if level == 0 {
 			return full
@@ -361,18 +361,18 @@ func (w *htmlMarkdownWriter) writeLinkedHeadings(html string) string {
 		marker := "\n\n" + strings.Repeat("#", level) + " "
 		href := w.linkTarget(attrs)
 		if href == "" {
-			text := cleanHeadingPermalinksFullDocGo(cleanInlineHTMLMarkdownProseFullDocGo(heading))
+			text := cleanHeadingPermalinks(cleanInlineHTMLMarkdownProse(heading))
 			if text == "" {
 				return ""
 			}
 			return marker + text + "\n\n"
 		}
-		text := cleanHeadingPermalinksFullDocGo(cleanInlineHTMLFullDocGo(heading))
+		text := cleanHeadingPermalinks(cleanInlineHTML(heading))
 		if text == "" {
 			return ""
 		}
-		return marker + "[" + escapeMarkdownLinkLabelGo(text) + "](" + href + ")\n\n"
-	}, maxHTMLScanCharsFullDocGo, 8192)
+		return marker + "[" + escapeMarkdownLinkLabel(text) + "](" + href + ")\n\n"
+	}, maxHTMLScanChars, 8192)
 }
 
 // soleHeading returns the level and content of the heading that html consists of, or level 0.
@@ -380,7 +380,7 @@ func soleHeading(html string) (level int, inner string) {
 	if len(html) < 7 || html[0] != '<' || (html[1] != 'h' && html[1] != 'H') || html[2] < '1' || html[2] > '6' {
 		return 0, ""
 	}
-	replacePairedHTMLElementsLinearFullDocGo(html, headingTags, func(full, tag, _, text string) string {
+	replacePairedHTMLElementsLinear(html, headingTags, func(full, tag, _, text string) string {
 		if level == 0 && len(full) == len(html) {
 			level, inner = int(tag[1]-'0'), text
 		}
@@ -393,13 +393,13 @@ func writeHeadings(html string) string {
 	if indexFoldASCIIExtract(html, "<h") < 0 {
 		return html
 	}
-	return replacePairedHTMLElementsLinearFullDocGo(html, headingTags, func(_, tag, _, inner string) string {
-		text := cleanHeadingPermalinksFullDocGo(cleanInlineHTMLMarkdownProseFullDocGo(inner))
+	return replacePairedHTMLElementsLinear(html, headingTags, func(_, tag, _, inner string) string {
+		text := cleanHeadingPermalinks(cleanInlineHTMLMarkdownProse(inner))
 		if text == "" {
 			return ""
 		}
 		return "\n\n" + strings.Repeat("#", int(tag[1]-'0')) + " " + text + "\n\n"
-	}, maxHTMLScanCharsFullDocGo, 8192)
+	}, maxHTMLScanChars, 8192)
 }
 
 func writeDetails(html string) string {
@@ -413,22 +413,22 @@ func writeDetails(html string) string {
 			break
 		}
 		next, changed := replaceInnermostDetailsExtract(html, func(attrs, inner string) string {
-			parsed := parseTagAttrsFullDocGo(attrs)
+			parsed := parseTagAttrs(attrs)
 			_, isOpen := parsed["open"]
 
 			label := ""
 			bodyInner := inner
 			if indexFoldASCIIExtract(inner, "<summary") >= 0 {
 				took := false
-				bodyInner = replacePairedHTMLElementsLinearFullDocGo(inner, []string{"summary"}, func(full, _, _, sumInner string) string {
+				bodyInner = replacePairedHTMLElementsLinear(inner, []string{"summary"}, func(full, _, _, sumInner string) string {
 					if took {
 						return full
 					}
 					took = true
-					text := reSummarySeeAllFullDocGo.ReplaceAllString(cleanInlineHTMLMarkdownProseFullDocGo(sumInner), "")
-					label = cleanHeadingPermalinksFullDocGo(text)
+					text := reSummarySeeAll.ReplaceAllString(cleanInlineHTMLMarkdownProse(sumInner), "")
+					label = cleanHeadingPermalinks(text)
 					return ""
-				}, maxHTMLScanCharsFullDocGo, 4096)
+				}, maxHTMLScanChars, 4096)
 			}
 			kind := "Collapsed section"
 			if isOpen {
@@ -449,7 +449,7 @@ func writeDetails(html string) string {
 	return html
 }
 
-var detailsTagFirstByteMaskFullDocGo = buildTagFirstByteMaskFullDocGo("d")
+var detailsTagFirstByteMask = buildTagFirstByteMask("d")
 
 // replaceInnermostDetailsExtract replaces every innermost <details>...</details> block (containing no nested
 // <details> open tag) in a single O(N) linear scan using the shared quote- and dead-state-aware HTML tag scanner.
@@ -460,7 +460,7 @@ func replaceInnermostDetailsExtract(html string, fn func(attrs, inner string) st
 	var openAttrs string
 	changed := false
 
-	scanHTMLTagsFilteredSkippingRawTextFullDocGo(html, &detailsTagFirstByteMaskFullDocGo, func(t scannedTagFullDocGo) bool {
+	scanHTMLTagsFilteredSkippingRawText(html, &detailsTagFirstByteMask, func(t scannedTag) bool {
 		if t.tagNameLower != "details" {
 			return true
 		}
@@ -483,7 +483,7 @@ func replaceInnermostDetailsExtract(html string, fn func(attrs, inner string) st
 			changed = true
 		}
 		return true
-	}, maxHTMLScanCharsFullDocGo, true)
+	}, maxHTMLScanChars, true)
 	if !changed {
 		return html, false
 	}
@@ -495,9 +495,9 @@ func writeSummaries(html string) string {
 	if indexFoldASCIIExtract(html, "<summary") < 0 {
 		return html
 	}
-	return replacePairedHTMLElementsLinearFullDocGo(html, []string{"summary"}, func(_, _, _, inner string) string {
-		text := reSummarySeeAllFullDocGo.ReplaceAllString(cleanInlineHTMLMarkdownProseFullDocGo(inner), "")
-		text = cleanHeadingPermalinksFullDocGo(text)
+	return replacePairedHTMLElementsLinear(html, []string{"summary"}, func(_, _, _, inner string) string {
+		text := reSummarySeeAll.ReplaceAllString(cleanInlineHTMLMarkdownProse(inner), "")
+		text = cleanHeadingPermalinks(text)
 		if text == "" {
 			return ""
 		}
@@ -505,15 +505,15 @@ func writeSummaries(html string) string {
 			return "\n\n" + text + "\n\n"
 		}
 		return "\n\n**" + text + "**\n\n"
-	}, maxHTMLScanCharsFullDocGo, 4096)
+	}, maxHTMLScanChars, 4096)
 }
 
 func (w *htmlMarkdownWriter) linkTarget(attrs string) string {
-	return resolveHTTPSHrefFullDocGo(parseTagAttrsFullDocGo(attrs)["href"], w.baseURL, true)
+	return resolveHTTPSHref(parseTagAttrs(attrs)["href"], w.baseURL, true)
 }
 
 func (w *htmlMarkdownWriter) linkMarkdown(attrs, inner string) string {
-	return formatAnchorMarkdownWithBadgeImagesFullDocGo(inner, w.baseURL, w.linkTarget(attrs), w.includeImages)
+	return formatAnchorMarkdownWithBadgeImages(inner, w.baseURL, w.linkTarget(attrs), w.includeImages)
 }
 
 // writeInlineLinks writes the links around text. A link around a list, table or other block stays until writeBlockLinks,
@@ -522,21 +522,21 @@ func (w *htmlMarkdownWriter) writeInlineLinks(html string) string {
 	if indexFoldASCIIExtract(html, "<a") < 0 {
 		return html
 	}
-	return replacePairedHTMLElementsLinearFullDocGo(html, []string{"a"}, func(full, _, attrs, inner string) string {
-		if reBlockInsideInlineFullDocGo.MatchString(inner) {
+	return replacePairedHTMLElementsLinear(html, []string{"a"}, func(full, _, attrs, inner string) string {
+		if reBlockInsideInline.MatchString(inner) {
 			return full
 		}
 		return orSpace(w.linkMarkdown(attrs, inner))
-	}, maxHTMLScanCharsFullDocGo, 16384)
+	}, maxHTMLScanChars, 16384)
 }
 
 func (w *htmlMarkdownWriter) writeBlockLinks(html string) string {
 	if indexFoldASCIIExtract(html, "<a") < 0 {
 		return html
 	}
-	return replacePairedHTMLElementsLinearFullDocGo(html, []string{"a"}, func(_, _, attrs, inner string) string {
+	return replacePairedHTMLElementsLinear(html, []string{"a"}, func(_, _, attrs, inner string) string {
 		return w.linkMarkdown(attrs, inner)
-	}, maxHTMLScanCharsFullDocGo, 16384)
+	}, maxHTMLScanChars, 16384)
 }
 
 // textMark writes a kind of inline element as text between two Markdown marks.
@@ -562,64 +562,64 @@ func (m *textMark) write(html string) string {
 	if !present {
 		return html
 	}
-	return replacePairedHTMLElementsLinearFullDocGo(html, m.tags, func(full, _, _, inner string) string {
-		if reBlockInsideInlineFullDocGo.MatchString(inner) {
+	return replacePairedHTMLElementsLinear(html, m.tags, func(full, _, _, inner string) string {
+		if reBlockInsideInline.MatchString(inner) {
 			return full
 		}
-		text := cleanInlineHTMLMarkdownProseFullDocGo(inner)
+		text := cleanInlineHTMLMarkdownProse(inner)
 		if text == "" {
 			return m.empty
 		}
 		return m.mark + text + m.mark
-	}, maxHTMLScanCharsFullDocGo, 8192)
+	}, maxHTMLScanChars, 8192)
 }
 
 func writeDefinitionTerms(html string) string {
 	if indexFoldASCIIExtract(html, "<dt") < 0 {
 		return html
 	}
-	return replacePairedHTMLElementsLinearFullDocGo(html, []string{"dt"}, func(_, _, _, inner string) string {
-		term := replaceHTMLTagsQuoteAwareLinearFullDocGo(inner, func(t scannedTagFullDocGo) string {
+	return replacePairedHTMLElementsLinear(html, []string{"dt"}, func(_, _, _, inner string) string {
+		term := replaceHTMLTagsQuoteAwareLinear(inner, func(t scannedTag) string {
 			if t.tagNameLower == "span" {
 				return ""
 			}
 			return t.rawTag
 		}, 2000, false)
 		// The term becomes bold as a whole, so emphasis inside it goes.
-		term = reDtStarSpaceFullDocGo.ReplaceAllString(term, "$1 $2")
-		term = reDtStarPlainFullDocGo.ReplaceAllString(term, "$1")
-		term = cleanHeadingPermalinksFullDocGo(cleanInlineHTMLMarkdownProseFullDocGo(term))
+		term = reDtStarSpace.ReplaceAllString(term, "$1 $2")
+		term = reDtStarPlain.ReplaceAllString(term, "$1")
+		term = cleanHeadingPermalinks(cleanInlineHTMLMarkdownProse(term))
 		if term == "" {
 			return ""
 		}
 		term = strings.TrimPrefix(strings.TrimSuffix(term, "**"), "**")
 		return "\n\n**" + term + "**\n\n"
-	}, maxHTMLScanCharsFullDocGo, 1800)
+	}, maxHTMLScanChars, 1800)
 }
 
 func writeBlockquotes(html string) string {
 	if indexFoldASCIIExtract(html, "<blockquote") < 0 {
 		return html
 	}
-	return replacePairedHTMLElementsLinearFullDocGo(html, []string{"blockquote"}, func(_, _, _, inner string) string {
-		text := cleanInlineHTMLMarkdownProseFullDocGo(inner)
+	return replacePairedHTMLElementsLinear(html, []string{"blockquote"}, func(_, _, _, inner string) string {
+		text := cleanInlineHTMLMarkdownProse(inner)
 		if text == "" {
 			return ""
 		}
 		return "\n\n> " + text + "\n\n"
-	}, maxHTMLScanCharsFullDocGo, 16384)
+	}, maxHTMLScanChars, 16384)
 }
 
 // leftoverTagText returns the white space for a tag that no earlier step wrote.
-func leftoverTagText(tag scannedTagFullDocGo) string {
+func leftoverTagText(tag scannedTag) string {
 	switch {
 	case !tag.isClosing && tag.tagNameLower == "hr":
 		return "\n\n---\n\n"
 	case !tag.isClosing && tag.tagNameLower == "br":
 		return "\n"
-	case tag.isClosing && blockCloseTagsFullDocGo[tag.tagNameLower]:
+	case tag.isClosing && blockCloseTags[tag.tagNameLower]:
 		return "\n\n"
-	case tag.isClosing && spaceCloseTagsFullDocGo[tag.tagNameLower]:
+	case tag.isClosing && spaceCloseTags[tag.tagNameLower]:
 		return " "
 	}
 	return ""
@@ -631,7 +631,7 @@ func writeLists(html string) string {
 	}
 	var l markdownListWriter
 	textStart := 0
-	scanHTMLTagsLinearFullDocGo(html, func(tag scannedTagFullDocGo) bool {
+	scanHTMLTagsLinear(html, func(tag scannedTag) bool {
 		name := tag.tagNameLower
 		if name != "ul" && name != "ol" && name != "li" {
 			return true
@@ -649,7 +649,7 @@ func writeLists(html string) string {
 			l.depth++
 		}
 		return true
-	}, maxHTMLScanCharsFullDocGo, false)
+	}, maxHTMLScanChars, false)
 	l.text(html[textStart:])
 	return strings.Join(l.out, "")
 }
@@ -704,12 +704,12 @@ func (l *markdownListWriter) text(html string) {
 		return
 	}
 	item := &l.items[len(l.items)-1]
-	isBlock := hasListBlockMarkerQuickFullDocGo(html)
+	isBlock := hasListBlockMarkerQuick(html)
 	var text string
 	if isBlock {
 		text = blockListItemText(html)
 	} else {
-		text = cleanInlineHTMLMarkdownProseFullDocGo(html)
+		text = cleanInlineHTMLMarkdownProse(html)
 	}
 	if text == "" {
 		return
@@ -730,7 +730,7 @@ func (l *markdownListWriter) text(html string) {
 func blockListItemText(html string) string {
 	parts := SplitMarkdownByCodeFences(html)
 	for i := 0; i < len(parts); i += 2 { // odd parts are code
-		parts[i] = stripHTMLTagsQuoteAwareLinearFullDocGo(parts[i], " ", maxHTMLScanCharsFullDocGo)
+		parts[i] = stripHTMLTagsQuoteAwareLinear(parts[i], " ", maxHTMLScanChars)
 	}
 	return strings.TrimSpace(strings.Join(parts, ""))
 }
@@ -744,12 +744,12 @@ func (w *htmlMarkdownWriter) finish(md string) string {
 	}
 	md = restoreInlineCode(strings.Join(parts, ""), w.stash)
 	if strings.Contains(md, "```") {
-		md = replaceMdnLangHeadersLinearFullDocGo(md)
+		md = replaceMdnLangHeadersLinear(md)
 	}
 	if strings.Contains(asciiLowerExtractString(md[max(len(md)-800, 0):]), "help improve mdn") {
-		md = reHelpImproveMdnFullDocGo.ReplaceAllString(md, "")
+		md = reHelpImproveMdn.ReplaceAllString(md, "")
 	}
-	return strings.TrimSpace(collapseExcessBlankLinesGo(md))
+	return strings.TrimSpace(collapseExcessBlankLines(md))
 }
 
 func restoreTasksAndCode(md string, stash []string) string {
@@ -757,51 +757,51 @@ func restoreTasksAndCode(md string, stash []string) string {
 		md = strings.ReplaceAll(md, "@@EFTASKX@@", "[x]")
 		md = strings.ReplaceAll(md, "@@EFTASKO@@", "[ ]")
 	}
-	md = replaceSentinelPrefixFullDocGo(md, fencePlaceholder, "@@", stash)
-	return replaceSentinelPrefixFullDocGo(md, codePlaceholder, "@@", stash)
+	md = replaceSentinelPrefix(md, fencePlaceholder, "@@", stash)
+	return replaceSentinelPrefix(md, codePlaceholder, "@@", stash)
 }
 
 func restoreInlineCode(md string, stash []string) string {
-	return replaceSentinelPrefixFullDocGo(md, "`"+inlinePlaceholder, "@@`", stash)
+	return replaceSentinelPrefix(md, "`"+inlinePlaceholder, "@@`", stash)
 }
 
 func (w *htmlMarkdownWriter) cleanProse(prose string) string {
-	prose = decodeMarkdownProseEntitiesPreservingLinksAndLtGo(prose)
-	prose = sanitizeAndResolveMarkdownProseLinksLinearGo(prose, w.baseURL)
+	prose = decodeMarkdownProseEntitiesPreservingLinksAndLt(prose)
+	prose = sanitizeAndResolveMarkdownProseLinksLinear(prose, w.baseURL)
 	if !w.includeImages {
-		prose = stripMarkdownImagesLinearFullDocGo(prose)
+		prose = stripMarkdownImagesLinear(prose)
 	}
 	var kept []string
 	for _, line := range strings.Split(prose, "\n") {
 		line = cleanProseLine(line)
-		if line != "" && len(line) <= 220 && reBoilerplateLineFullDocGo.MatchString(line) {
+		if line != "" && len(line) <= 220 && reBoilerplateLine.MatchString(line) {
 			continue
 		}
 		kept = append(kept, line)
 	}
-	return collapseExcessBlankLinesGo(strings.Join(kept, "\n"))
+	return collapseExcessBlankLines(strings.Join(kept, "\n"))
 }
 
 // cleanProseLine collapses the white space of a line but keeps the indent of a nested list item.
 func cleanProseLine(line string) string {
 	if len(line) >= 5 {
 		if t := strings.TrimLeft(line, " \t"); strings.HasPrefix(t, "-") && strings.IndexByte(t, '[') >= 0 {
-			line = reTaskLineNormFullDocGo.ReplaceAllString(line, "$1[x]")
+			line = reTaskLineNorm.ReplaceAllString(line, "$1[x]")
 		}
 	}
 	if len(line) >= 4 && line[0] == ' ' && line[1] == ' ' {
-		if m := reListIndentLineFullDocGo.FindStringSubmatch(line); len(m) >= 3 {
+		if m := reListIndentLine.FindStringSubmatch(line); len(m) >= 3 {
 			return m[1] + collapseLineSpace(m[2])
 		}
 	}
 	line = collapseLineSpace(line)
 	if strings.Contains(line, "¶") {
-		line = reTrailPilcrowLinkFullDocGo.ReplaceAllString(line, "")
-		line = reTrailPilcrowRawFullDocGo.ReplaceAllString(line, "")
+		line = reTrailPilcrowLink.ReplaceAllString(line, "")
+		line = reTrailPilcrowRaw.ReplaceAllString(line, "")
 	}
 	return line
 }
 
 func collapseLineSpace(line string) string {
-	return collapseTagBoundaryPunctuationFullDocGo(collapseHorizontalSpaceRunFullDocGo(strings.TrimSpace(line)))
+	return collapseTagBoundaryPunctuation(collapseHorizontalSpaceRun(strings.TrimSpace(line)))
 }

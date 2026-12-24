@@ -1020,7 +1020,7 @@ test('the agent asks a connected MCP server first and keeps the result private',
       assert.equal(r2PutCount, 0, 'Private MCP results must NEVER be written to shared R2 cache');
       assert.ok(capturedToolNames.includes('query_mcp'));
       assert.ok(capturedToolNames.includes('mcp__linear__search_issues'), 'Tool names go strictly in structured tools channel');
-      assert.match(capturedSystemPrompt, /TIER-1 CONNECTED MCP ROUTING/);
+      assert.match(capturedSystemPrompt, /CONNECTED MCP ROUTING/);
       assert.doesNotMatch(capturedSystemPrompt, /search_issues/, 'Remote MCP tool names must NEVER appear in SYSTEM message');
 
       // Verify cross-user isolation on `loadAgentRun`: `user_bob` cannot read `user_alice`'s private agent run!

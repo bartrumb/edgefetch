@@ -340,7 +340,7 @@ func (r *serverRun) hubConfig() hub.Config {
 func (r *serverRun) serve(ctx context.Context, ln net.Listener, handler http.Handler) int {
 	srv := newHTTPServer(r.addr, handler)
 	if r.modes.hub {
-		// Long-lived /agent/ws WebSockets must not be killed by a 30s HTTP ReadTimeout!
+		// Keep long-lived /agent/ws WebSockets alive past the 30s HTTP ReadTimeout.
 		srv.ReadTimeout = 0
 		hubauth.TrackConnState(srv, hubauth.ConnGuardOptions{})
 	}

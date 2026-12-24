@@ -174,7 +174,7 @@ func ScrubTwinURLSecrets(rawURL string) string {
 	return u.String()
 }
 
-func isValidCpscRecallNumGo(s string) bool {
+func isValidCpscRecallNum(s string) bool {
 	if len(s) < 2 || len(s) > 24 {
 		return false
 	}
@@ -193,7 +193,7 @@ func isValidCpscRecallNumGo(s string) bool {
 	return strippedLen >= 2 && strippedLen <= 24
 }
 
-func isValidCpscQueryTermGo(s string, maxLen int) bool {
+func isValidCpscQueryTerm(s string, maxLen int) bool {
 	if len(s) < 2 || len(s) > maxLen || strings.Contains(s, "..") {
 		return false
 	}
@@ -208,10 +208,10 @@ func isValidCpscQueryTermGo(s string, maxLen int) bool {
 	return true
 }
 
-func hasInvalidPercentEscapeGo(s string) bool {
+func hasInvalidPercentEscape(s string) bool {
 	for i := 0; i < len(s); i++ {
 		if s[i] == '%' {
-			if i+2 >= len(s) || !isHexDigitGo(s[i+1]) || !isHexDigitGo(s[i+2]) {
+			if i+2 >= len(s) || !isHexDigit(s[i+1]) || !isHexDigit(s[i+2]) {
 				return true
 			}
 			i += 2
@@ -220,7 +220,7 @@ func hasInvalidPercentEscapeGo(s string) bool {
 	return false
 }
 
-func isHexDigitGo(b byte) bool {
+func isHexDigit(b byte) bool {
 	return (b >= '0' && b <= '9') || (b >= 'a' && b <= 'f') || (b >= 'A' && b <= 'F')
 }
 
@@ -255,7 +255,7 @@ func CheckUnboundedTwinEndpointGuard(rawURL string) (blocked bool, message strin
 				auth = auth[:colon]
 			}
 			h := strings.TrimSuffix(strings.ToLower(auth), ".")
-			if (h == "www.saferproducts.gov" || h == "saferproducts.gov") && hasInvalidPercentEscapeGo(pathPart) {
+			if (h == "www.saferproducts.gov" || h == "saferproducts.gov") && hasInvalidPercentEscape(pathPart) {
 				return true, "Malformed percent-encoding on saferproducts.gov endpoint."
 			}
 		}
@@ -330,9 +330,9 @@ func CheckUnboundedTwinEndpointGuard(rawURL string) (blocked bool, message strin
 			}
 		}
 	}
-	hasValidRecall := len(recallMatches) == 1 && isValidCpscRecallNumGo(recallMatches[0])
-	hasValidType := len(recallMatches) == 0 && len(productTypeMatches) == 1 && isValidCpscQueryTermGo(productTypeMatches[0], 60)
-	hasValidDesc := len(recallMatches) == 0 && len(productDescMatches) == 1 && isValidCpscQueryTermGo(productDescMatches[0], 80)
+	hasValidRecall := len(recallMatches) == 1 && isValidCpscRecallNum(recallMatches[0])
+	hasValidType := len(recallMatches) == 0 && len(productTypeMatches) == 1 && isValidCpscQueryTerm(productTypeMatches[0], 60)
+	hasValidDesc := len(recallMatches) == 0 && len(productDescMatches) == 1 && isValidCpscQueryTerm(productDescMatches[0], 80)
 	if !hasValidRecall && !hasValidType && !hasValidDesc && !(hasOtherFilter && len(recallMatches) == 0) {
 		return true, unboundedCpscRecallMessage
 	}

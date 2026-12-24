@@ -101,10 +101,10 @@ func formatChangelogBeamerHTML(rawHTML, origURL string, htmlToMD func(frag, base
 		recs = append(recs, rec)
 
 		var secParts []string
-		secParts = append(secParts, "## "+escapeMarkdownBracketsOnlyGo(fTitle))
+		secParts = append(secParts, "## "+escapeMarkdownBracketsOnly(fTitle))
 		var metaBits []string
 		if cat != "" {
-			metaBits = append(metaBits, "**"+escapeMarkdownBracketsOnlyGo(cat)+"**")
+			metaBits = append(metaBits, "**"+escapeMarkdownBracketsOnly(cat)+"**")
 		}
 		if pubDate != "" {
 			metaBits = append(metaBits, pubDate)
@@ -124,7 +124,7 @@ func formatChangelogBeamerHTML(rawHTML, origURL string, htmlToMD func(frag, base
 		return nil, false
 	}
 	title := firstNonEmpty(ExtractSlugTitleFromURL(origURL), "Beamer Changelog")
-	md := "# " + escapeMarkdownBracketsOnlyGo(title) + "\n\n" + strings.Join(blocks, "\n\n")
+	md := "# " + escapeMarkdownBracketsOnly(title) + "\n\n" + strings.Join(blocks, "\n\n")
 	docOut := &DeclarativeFormattedDoc{
 		Title:     title,
 		Markdown:  md,

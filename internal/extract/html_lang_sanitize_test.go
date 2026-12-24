@@ -28,7 +28,7 @@ func TestHTMLLangRejectsRouteParamLeak(t *testing.T) {
 		if doc.Language != tc.want {
 			t.Errorf("lang %q: got Language %q, want %q", tc.lang, doc.Language, tc.want)
 		}
-		if got := sanitizeHTMLLangAttrFullDocGo(tc.lang); got != tc.want {
+		if got := sanitizeHTMLLangAttr(tc.lang); got != tc.want {
 			t.Errorf("sanitizeHTMLLangAttrFullDocGo(%q) = %q, want %q", tc.lang, got, tc.want)
 		}
 	}

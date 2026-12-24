@@ -1415,7 +1415,7 @@ func sanitizeMarkdownBody(md string, hooks *SanitizerHooks) string {
 	if hooks != nil && hooks.SanitizeMarkdown != nil {
 		out := hooks.SanitizeMarkdown(md)
 		// Fail-closed backstop: escapeDangerousRawHTMLOutsideFences is idempotent on already-clean Markdown
-		// while guaranteeing no custom hook can ever leak `<script>` or `javascript:` links!
+		// while guaranteeing no custom hook can ever leak `<script>` or `javascript:` links.
 		return escapeDangerousRawHTMLOutsideFences(out)
 	}
 	return escapeDangerousRawHTMLOutsideFences(md)
@@ -2004,7 +2004,7 @@ func escapeDangerousRawHTMLOutsideFences(s string) string {
 
 		if inFence && !blank && fenceMinIndent > 0 && allLeadSpaces < fenceMinIndent {
 			// CommonMark §5.2: a fenced code block opened inside a list item closes immediately
-			// when a subsequent non-blank line dedents below the list item's required content indent!
+			// when a subsequent non-blank line dedents below the list item's required content indent.
 			inFence = false
 			fenceCh = 0
 			fenceLen = 0
@@ -2170,7 +2170,7 @@ func isDangerousLinkDestination(rawDest string) bool {
 		rest := norm[colon+1:]
 		return rest == "" || strings.HasPrefix(rest, "//")
 	default:
-		// Blocks `javascript`, `vbscript`, `data`, `file`, `blob`, `ws`, `wss`, `ftp`, etc. fail-closed!
+		// Blocks `javascript`, `vbscript`, `data`, `file`, `blob`, `ws`, `wss`, `ftp`, etc. fail-closed.
 		return true
 	}
 }

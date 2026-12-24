@@ -75,7 +75,7 @@ func TestECFRSectionReadsGovInfoAnnualText(t *testing.T) {
 
 func TestAfterFirstDotParamTransform(t *testing.T) {
 	for in, want := range map[string]string{"1910.37": "37", "1.6012-2": "6012-2", "273": "", "": ""} {
-		if got := applyParamTransformGo(in, "after_first_dot"); got != want {
+		if got := applyParamTransform(in, "after_first_dot"); got != want {
 			t.Fatalf("after_first_dot(%q) = %q, want %q", in, got, want)
 		}
 	}

@@ -19,7 +19,7 @@ var (
 
 // IsDNSNotFound reports whether a fetch failed because the domain does not exist.
 func IsDNSNotFound(outcome, problem string) bool {
-	return strings.EqualFold(outcome, "dns_not_found") || reDNSNotFoundCSGo.MatchString(problem)
+	return strings.EqualFold(outcome, "dns_not_found") || reDNSNotFound.MatchString(problem)
 }
 
 // IsSchemeDowngrade reports whether a fetch failed because the site redirected from https to http.

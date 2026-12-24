@@ -502,7 +502,7 @@ func skipHTMLCommentDeclHTMLCached(src string, commentStart int, nextStd, nextBa
 	return bangPos + 4
 }
 
-func findNextValidCloseTagFoldGo(src, closeNeedleLower string, from int) int {
+func findNextValidCloseTagFold(src, closeNeedleLower string, from int) int {
 	pos := from
 	n := len(src)
 	needleLen := len(closeNeedleLower)
@@ -513,7 +513,7 @@ func findNextValidCloseTagFoldGo(src, closeNeedleLower string, from int) int {
 		}
 		hit := pos + rel
 		after := hit + needleLen
-		if after < n && isHTMLTagBoundaryByteGo(src[after]) {
+		if after < n && isHTMLTagBoundaryByte(src[after]) {
 			return hit
 		}
 		pos = after
@@ -608,7 +608,7 @@ func stripHTMLDropTagsDeclHTML(rawHTML string, dropTags map[string]bool) string 
 		// Fast skip for tags whose first letter cannot match any dropTag (still quote-aware for '>' inside attrs).
 		if !firstCharMask[firstCh] {
 			p := nameStart + 1
-			for p < n && !isHTMLTagBoundaryByteGo(src[p]) {
+			for p < n && !isHTMLTagBoundaryByte(src[p]) {
 				p++
 			}
 			if isClosing {
@@ -668,7 +668,7 @@ func stripHTMLDropTagsDeclHTML(rawHTML string, dropTags map[string]bool) string 
 				break
 			}
 		}
-		if p < n && !isHTMLTagBoundaryByteGo(src[p]) {
+		if p < n && !isHTMLTagBoundaryByte(src[p]) {
 			pos = nameStart + 1
 			continue
 		}
@@ -743,7 +743,7 @@ func stripHTMLDropTagsDeclHTML(rawHTML string, dropTags map[string]bool) string 
 			pos = last
 			continue
 		}
-		closeIdx := findNextValidCloseTagFoldGo(src, "</"+tagLower, tagEnd)
+		closeIdx := findNextValidCloseTagFold(src, "</"+tagLower, tagEnd)
 		if closeIdx < 0 {
 			last = n
 			break
@@ -776,7 +776,7 @@ func extractMetaContentDeclHTML(rawHTML, key string) string {
 	pos := 0
 	var noDbl, noSgl bool
 	for pos < len(src) {
-		tag, ok := scanNextHTMLTagQuoteAwareGo(src, pos, &noDbl, &noSgl)
+		tag, ok := scanNextHTMLTagQuoteAware(src, pos, &noDbl, &noSgl)
 		if !ok {
 			break
 		}
@@ -784,7 +784,7 @@ func extractMetaContentDeclHTML(rawHTML, key string) string {
 		if tag.isClosing || tag.tagLower != "meta" {
 			continue
 		}
-		attrs := parseHTMLTagAttrsGo(tag.attrs)
+		attrs := parseHTMLTagAttrs(tag.attrs)
 		nameVal := attrs["name"]
 		if nameVal == "" {
 			nameVal = attrs["property"]
@@ -817,7 +817,7 @@ func extractAllMetaContentsDeclHTML(rawHTML, key string) []string {
 	pos := 0
 	var noDbl, noSgl bool
 	for pos < len(src) {
-		tag, ok := scanNextHTMLTagQuoteAwareGo(src, pos, &noDbl, &noSgl)
+		tag, ok := scanNextHTMLTagQuoteAware(src, pos, &noDbl, &noSgl)
 		if !ok {
 			break
 		}
@@ -825,7 +825,7 @@ func extractAllMetaContentsDeclHTML(rawHTML, key string) []string {
 		if tag.isClosing || tag.tagLower != "meta" {
 			continue
 		}
-		attrs := parseHTMLTagAttrsGo(tag.attrs)
+		attrs := parseHTMLTagAttrs(tag.attrs)
 		nameVal := attrs["name"]
 		if nameVal == "" {
 			nameVal = attrs["property"]
@@ -1332,7 +1332,7 @@ func runMarkdownCleanPresetDeclHTML(preset string, ctx *htmlExtractContextDeclHT
 			}
 			sourceText = strings.Join(parts, "\n")
 		} else {
-			if xmlTitle, xmlMD, xmlLinks, xmlOk := extractXML2RFCMarkdownGo(ctx.rawHTML, ctx.baseURL, ""); xmlOk {
+			if xmlTitle, xmlMD, xmlLinks, xmlOk := extractXML2RFCMarkdown(ctx.rawHTML, ctx.baseURL, ""); xmlOk {
 				return &DeclarativePostFetchResult{
 					ExtractorID:  extractorID,
 					Title:        xmlTitle,
@@ -1369,8 +1369,8 @@ func runMarkdownCleanPresetDeclHTML(preset string, ctx *htmlExtractContextDeclHT
 					continue
 				}
 			}
-			safeLine := escapeUnescapedMarkdownBracketsGo(rawLine)
-			safeLine = escapeDangerousRawHTMLInLineDeclGo(safeLine)
+			safeLine := escapeUnescapedMarkdownBrackets(rawLine)
+			safeLine = escapeDangerousRawHTMLInLineDecl(safeLine)
 			trimmedSafe := strings.TrimLeft(safeLine, " \t")
 			if strings.HasPrefix(trimmedSafe, "#") {
 				leadingLen := len(safeLine) - len(trimmedSafe)
@@ -1621,12 +1621,12 @@ func executeDeclarativeHTMLRouteDeclHTMLWithOpts(
 	}
 	switch hr.Mode {
 	case "dsl_v2":
-		return executeDSLV2HTMLRouteGo(hr, ctx, params, extractorID, sanitizeMarkdown)
+		return executeDSLV2HTMLRoute(hr, ctx, params, extractorID, sanitizeMarkdown)
 	case "xml_items_table":
 		if hr.XML == nil {
 			return nil
 		}
-		formatted, ok := formatXMLTwinGo(strings.TrimPrefix(ctx.rawHTML, "\ufeff"), hr.XML, params)
+		formatted, ok := formatXMLTwin(strings.TrimPrefix(ctx.rawHTML, "\ufeff"), hr.XML, params)
 		if !ok || formatted == nil {
 			return nil
 		}
@@ -1872,7 +1872,7 @@ func IsObviousUnhydratedCSRShell(rawHTML string) bool {
 	return true
 }
 
-func isBgpHeNetBaseURLGo(baseURL string) bool {
+func isBgpHeNetBaseURL(baseURL string) bool {
 	if baseURL == "" || !strings.Contains(strings.ToLower(baseURL), "bgp.he.net") {
 		return false
 	}
@@ -1883,10 +1883,10 @@ func isBgpHeNetBaseURLGo(baseURL string) bool {
 	return strings.TrimSuffix(strings.ToLower(u.Hostname()), ".") == "bgp.he.net"
 }
 
-func trimBgpHeNetTruncatedHTMLGo(rawHTML string) string {
+func trimBgpHeNetTruncatedHTML(rawHTML string) string {
 	sliced := rawHTML
 	if len(sliced) > 1_048_576 {
-		sliced = truncateUTF8SafeFullDocGo(sliced, 1_048_576)
+		sliced = truncateUTF8Safe(sliced, 1_048_576)
 	}
 	if lastOpen := strings.LastIndex(sliced, "<!--"); lastOpen >= 0 && !strings.Contains(sliced[lastOpen+4:], "-->") {
 		sliced = sliced[:lastOpen]
@@ -1927,7 +1927,7 @@ func ApplyDeclarativeHTMLExtractorLazy(
 		return nil, false
 	}
 	if host == "bgp.he.net" {
-		rawHTML = trimBgpHeNetTruncatedHTMLGo(rawHTML)
+		rawHTML = trimBgpHeNetTruncatedHTML(rawHTML)
 	}
 
 	reg := loadRegistry()
@@ -2140,7 +2140,7 @@ func ResolveTwinOnValidatedManifestWithOptions(cp *DeclarativeAdapterManifest, r
 	}
 	domainOK := cp.UniversalEngine
 	for _, dp := range cp.Domains {
-		if matchesHostPatternLinearGo(host, dp) {
+		if matchesHostPatternLinear(host, dp) {
 			domainOK = true
 			break
 		}
@@ -2177,7 +2177,7 @@ func ExtractHTMLOnValidatedManifest(cp *DeclarativeAdapterManifest, rawHTML, bas
 	host := strings.TrimSuffix(strings.ToLower(u.Hostname()), ".")
 	domainOK := cp.UniversalEngine
 	for _, dp := range cp.Domains {
-		if matchesHostPatternLinearGo(host, dp) {
+		if matchesHostPatternLinear(host, dp) {
 			domainOK = true
 			break
 		}

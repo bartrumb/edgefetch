@@ -239,7 +239,7 @@ export function createAskNode(deps: NodeDeps): AskNode {
           hasActions: Array.isArray(body.actions),
           ...(path === '/v1/jobs' && Array.isArray(body.unverifiedLeads)
             ? {
-                unverifiedLeads: body.unverifiedLeads,
+                unverifiedLeads: body.unverifiedLeads.filter((x) => typeof x === 'object' && x !== null && !Array.isArray(x)),
                 ...(typeof payload.company === 'string' ? { company: payload.company } : {}),
                 ...(Array.isArray(payload.domains) ? { domains: payload.domains.filter((d): d is string => typeof d === 'string') } : {}),
               }

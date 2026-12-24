@@ -34,7 +34,7 @@ const shimanoProseForTest = "The drive unit delivers smooth assistance on steep 
 
 func TestScanFlightTextRowNoTrailingNewline(t *testing.T) {
 	s := flightTextRowForTest("a", "héllo wörld") + `b:{"x":1}` + "\n"
-	id, body, next, ok := scanFlightTextRowHydrateGo(s, 0)
+	id, body, next, ok := scanFlightTextRowHydrate(s, 0)
 	if !ok || id != "a" || body != "héllo wörld" {
 		t.Fatalf("framed T row: ok=%v id=%q body=%q", ok, id, body)
 	}
@@ -44,15 +44,15 @@ func TestScanFlightTextRowNoTrailingNewline(t *testing.T) {
 
 	// Length that does not land on a row boundary must be rejected (fallback path).
 	bad := "a:T3,hello world\n"
-	if _, _, _, okBad := scanFlightTextRowHydrateGo(bad, 0); okBad {
+	if _, _, _, okBad := scanFlightTextRowHydrate(bad, 0); okBad {
 		t.Fatalf("expected misframed T row to be rejected")
 	}
 	// Non-T rows are not text rows.
-	if _, _, _, okJSON := scanFlightTextRowHydrateGo(`5:["$","div",null,{}]`, 0); okJSON {
+	if _, _, _, okJSON := scanFlightTextRowHydrate(`5:["$","div",null,{}]`, 0); okJSON {
 		t.Fatalf("expected JSON row to be rejected by T scanner")
 	}
 	// Framed end at EOF and at a newline are boundaries.
-	if _, body2, _, ok2 := scanFlightTextRowHydrateGo("\n  1f:T5,abcde", 0); !ok2 || body2 != "abcde" {
+	if _, body2, _, ok2 := scanFlightTextRowHydrate("\n  1f:T5,abcde", 0); !ok2 || body2 != "abcde" {
 		t.Fatalf("expected EOF boundary acceptance, got ok=%v body=%q", ok2, body2)
 	}
 }

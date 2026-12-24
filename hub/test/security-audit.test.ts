@@ -913,7 +913,7 @@ test('forged markers, hostile hosts, and cleaning after conversion', async () =>
       }),
     });
     assert.equal(r2CatRun.status, 200);
-    assert.ok(String(r2CatRun.body.artifactId).startsWith('catalog/'));
+    assert.match(String(r2CatRun.body.artifactId), /^[0-9a-f]{64}$/);
     const r2Reloaded = await getCatalogRecords({
       catalogId: String(r2CatRun.body.catalogId),
       env: { ARTIFACTS: catalogBucket as unknown as R2Bucket },

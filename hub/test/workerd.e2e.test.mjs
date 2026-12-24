@@ -1378,7 +1378,7 @@ test('extractors, jobs, catalog and batch scrape', async () => {
     assert.equal(catJson.products, 5);
     assert.equal(catJson.variants, 41);
     assert.equal(catJson.pagesRead, 2);
-    assert.match(catJson.artifactId ?? '', /^catalog\/cat_[A-Za-z0-9_-]+\.ndjson$/);
+    assert.match(catJson.artifactId ?? '', /^[0-9a-f]{64}$/);
 
     const catStatusRes = await mf.dispatchFetch(`${ORIGIN}/v1/catalog/${catJson.catalogId}`, { headers: authz });
     assert.equal(catStatusRes.status, 200);

@@ -139,6 +139,10 @@ type outcome = websearch.SearchEvent
 func (cfg SearchConfig) call(ctx context.Context, client *http.Client, c websearch.SearchCall) outcome {
 	switch {
 	case c.Cache != nil:
+		if c.Cache.Provider == "__fused__" {
+			snap, hit := fusedCacheGet(c.Cache.Key, time.Duration(c.Cache.MaxAgeMs)*time.Millisecond, time.Now())
+			return outcome{StoredFused: snap, CacheHit: hit}
+		}
 		items, hit := cacheGet(c.Cache.Key, time.Duration(c.Cache.MaxAgeMs)*time.Millisecond, time.Now())
 		return outcome{Stored: items, CacheHit: hit}
 	case c.Collection != nil:
@@ -262,6 +266,9 @@ func ExecuteWebSearch(ctx context.Context, cfg SearchConfig, p SearchParams) (*w
 		next = search.Step(&providerHealth, out)
 		if next.Store != nil {
 			cachePut(next.Store.Key, next.Store.Items, time.Duration(next.Store.TTLMs)*time.Millisecond, time.Now())
+		}
+		if next.StoreFused != nil {
+			fusedCachePut(next.StoreFused.Key, next.StoreFused.Snapshot, time.Duration(next.StoreFused.TTLMs)*time.Millisecond, time.Now())
 		}
 	}
 	spend.add(next.Reply.Spend, time.Now())

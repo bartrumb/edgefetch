@@ -32,6 +32,7 @@ func TestEveryGoFormatterIsUsed(t *testing.T) {
 
 	used := map[bool][]string{}
 	for _, m := range loadRegistry().manifests {
+		m.ensureRoutes()
 		for _, r := range m.Routes {
 			if name, ok := strings.CutPrefix(r.Uses, goFormatterPrefix); ok {
 				used[false] = append(used[false], name)

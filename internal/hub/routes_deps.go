@@ -69,6 +69,7 @@ type ArtifactSlicePage struct {
 	Offset          int    `json:"offset"`
 	RequestedOffset *int   `json:"requestedOffset,omitempty"`
 	OffsetClamped   bool   `json:"offsetClamped,omitempty"`
+	SyntheticFences bool   `json:"syntheticFences,omitempty"`
 	Truncated       bool   `json:"truncated"`
 	NextOffset      *int   `json:"nextOffset,omitempty"`
 	MimeType        string `json:"mimeType,omitempty"`
@@ -553,9 +554,16 @@ func (h *RouteHandler) readArtifact(ctx context.Context, req ArtifactSliceReques
 			fmtFallback = "raw_no_derived_markdown"
 		}
 	}
+	rawSlice := md[cut.Start:cut.End]
+	sliceText := rawSlice
+	syntheticFences := false
+	if !ent.raw && !strings.EqualFold(fmtOut, "raw") {
+		sliceText = extract.SanitizeMarkdownPageSlice(md, cut.Start, rawSlice, false, nil)
+		syntheticFences = extract.HasSyntheticFences(rawSlice, sliceText)
+	}
 	pg := &ArtifactSlicePage{
-		ArtifactID: req.ArtifactID, Content: md[cut.Start:cut.End], Format: fmtOut, RequestedFormat: reqFmt, FormatFallback: fmtFallback, TotalChars: len(md),
-		ReturnedChars: cut.End - cut.Start, Offset: cut.Start, Truncated: cut.Next != nil, NextOffset: cut.Next,
+		ArtifactID: req.ArtifactID, Content: sliceText, Format: fmtOut, RequestedFormat: reqFmt, FormatFallback: fmtFallback, TotalChars: len(md),
+		ReturnedChars: len(sliceText), Offset: cut.Start, Truncated: cut.Next != nil, NextOffset: cut.Next, SyntheticFences: syntheticFences,
 	}
 	if req.Offset > len(md) {
 		reqOff := req.Offset
@@ -774,6 +782,9 @@ func (h *RouteHandler) HandleArtifactByID(w http.ResponseWriter, r *http.Request
 	}
 	if pg.OffsetClamped {
 		resp["offsetClamped"] = true
+	}
+	if pg.SyntheticFences {
+		resp["syntheticFences"] = true
 	}
 	writeJSON(w, http.StatusOK, resp)
 }

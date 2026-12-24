@@ -114,6 +114,7 @@ type siteMap struct {
 	// childSitemaps lists the sitemaps that robots.txt and the sitemap indexes name.
 	childSitemaps []string
 	childSeen     map[string]bool
+	childFetched  int
 }
 
 func (h *RouteHandler) executeMap(ctx context.Context, payload map[string]any, hdr http.Header) (map[string]any, string, int) {
@@ -247,9 +248,11 @@ func (m *siteMap) answer(items []*mapEntry) (map[string]any, string, int) {
 			"url":     m.rootURL, "sources": m.sources,
 		}, m.via, http.StatusServiceUnavailable
 	}
+	discovered := len(items)
 	if len(items) > m.opts.limit {
 		items = items[:m.opts.limit]
 	}
+	unexpanded := max(0, len(m.childSitemaps)-m.childFetched)
 	links := make([]string, 0, len(items))
 	entries := make([]mapEntry, 0, len(items))
 	for _, e := range items {
@@ -258,6 +261,14 @@ func (m *siteMap) answer(items []*mapEntry) (map[string]any, string, int) {
 	}
 	out := map[string]any{
 		"ok": true, "url": m.rootURL, "total": len(items), "links": links, "entries": entries, "sources": m.sources,
+	}
+	if discovered > len(items) || unexpanded > 0 {
+		out["truncated"] = true
+		out["hasMore"] = true
+		out["discoveredTotal"] = discovered
+		if unexpanded > 0 {
+			out["unexpandedSitemaps"] = unexpanded
+		}
 	}
 	if trace := m.trace(); len(trace) > 0 {
 		out["trace"] = trace

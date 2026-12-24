@@ -43,7 +43,7 @@ var sharedRaw atomic.Pointer[[]byte]
 // data instead of copying its JSON. The embedded bundle is almost all specs, so copies would hold it in memory twice.
 func UnmarshalSharingRaw(data []byte, v any) error {
 	sharedRaw.Store(&data)
-	defer sharedRaw.Store(nil)
+	defer sharedRaw.CompareAndSwap(&data, nil)
 	return json.Unmarshal(data, v)
 }
 
@@ -55,6 +55,25 @@ func isPartOf(b, buf []byte) bool {
 	}
 	start, at := uintptr(unsafe.Pointer(&buf[0])), uintptr(unsafe.Pointer(&b[0]))
 	return at >= start && at-start <= uintptr(len(buf)) && uintptr(len(b)) <= uintptr(len(buf))-(at-start)
+}
+
+// RawBytes holds raw JSON bytes without decoding them, sharing the parent buffer during UnmarshalSharingRaw.
+type RawBytes []byte
+
+// UnmarshalJSON records raw JSON bytes: zero-copy subslice inside UnmarshalSharingRaw, bytes.Clone otherwise.
+func (r *RawBytes) UnmarshalJSON(b []byte) error {
+	if buf := sharedRaw.Load(); buf != nil && isPartOf(b, *buf) {
+		*r = b[:len(b):len(b)]
+		return nil
+	}
+	*r = bytes.Clone(b)
+	return nil
+}
+
+// HasArrayElements reports whether r holds a non-empty JSON array (`[...]`).
+func (r RawBytes) HasArrayElements() bool {
+	trimmed := bytes.TrimSpace(r)
+	return len(trimmed) > 2 && trimmed[0] == '['
 }
 
 // UnmarshalJSON records the spec's JSON without decoding it: a copy, or the bytes themselves in UnmarshalSharingRaw.

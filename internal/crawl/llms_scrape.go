@@ -433,7 +433,7 @@ func (c *Crawler) enrichResult(ctx context.Context, r Request, opts Options, raw
 	ct := strings.ToLower(res.ContentType)
 	isOriginMarkdown := strings.Contains(ct, "text/markdown") || strings.Contains(ct, "text/x-markdown")
 
-	if res.PDFEngine == "" && shouldDiscoverLlms(r, opts) && res.Outcome == classify.OutcomeOK && r.URL != "" {
+	if res.PDFEngine == "" && shouldDiscoverLlms(r, opts) && res.Outcome == classify.OutcomeOK && res.Status != http.StatusNotModified && r.URL != "" {
 		targetForLlms := res.FinalURL
 		if targetForLlms == "" {
 			targetForLlms = r.URL

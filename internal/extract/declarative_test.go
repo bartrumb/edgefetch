@@ -224,6 +224,7 @@ func TestDeclarativeManifestsCatalogIntegrity(t *testing.T) {
 			}
 		}
 		for _, man := range defaultReg.manifests {
+			man.ensureRoutes()
 			if man.Extract != nil {
 				checkBullets(man.ID, "extract.metaLine", man.Extract.MetaLine)
 				checkBullets(man.ID, "extract.bullets", man.Extract.Bullets)

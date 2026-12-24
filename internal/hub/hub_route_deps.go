@@ -102,7 +102,7 @@ func (s *Server) openArtifactSet(_ context.Context, req ArtifactSliceRequest, sh
 }
 
 func (s *Server) readArtifactPage(_ context.Context, req ArtifactSliceRequest) (*ArtifactSlicePage, int, string, error) {
-	pg, st, code := s.store.ReadArtifactPage(firstNonEmpty(req.OwnerID, "owner"), req.CallerIsOwner, req.ArtifactID, req.Offset, req.Limit)
+	pg, st, code := s.store.ReadArtifactPageWithFormat(firstNonEmpty(req.OwnerID, "owner"), req.CallerIsOwner, req.ArtifactID, req.Format, req.Offset, req.Limit)
 	if st != http.StatusOK || pg == nil {
 		return nil, st, code, nil
 	}
@@ -110,6 +110,7 @@ func (s *Server) readArtifactPage(_ context.Context, req ArtifactSliceRequest) (
 	totalChars, _ := pg["totalChars"].(int)
 	hasMore, _ := pg["hasMore"].(bool)
 	offVal, _ := pg["offset"].(int)
+	syntheticFences, _ := pg["syntheticFences"].(bool)
 	var nextPtr *int
 	if hasMore {
 		if nxt, ok := pg["nextOffset"].(int); ok {
@@ -136,6 +137,7 @@ func (s *Server) readArtifactPage(_ context.Context, req ArtifactSliceRequest) (
 		TotalChars:      totalChars,
 		ReturnedChars:   len(content),
 		Offset:          offVal,
+		SyntheticFences: syntheticFences,
 		Truncated:       hasMore,
 		NextOffset:      nextPtr,
 	}, http.StatusOK, "", nil

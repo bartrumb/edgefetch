@@ -735,6 +735,61 @@ type DeclarativeAdapterManifest struct {
 	Routes               []DeclarativeRouteSpec     `json:"routes,omitempty"`
 	HTMLRoutes           []DeclarativeHTMLRouteSpec `json:"htmlRoutes,omitempty"`
 	Catalog              *DeclarativeCatalogConfig  `json:"catalog,omitempty"`
+
+	// lazy defers decoding Routes and HTMLRoutes for embedded manifests until an adapter's host/ID is matched,
+	// avoiding ~8-10 MiB of eager Go heap growth on first lookup in the WASM reactor. Stored behind a pointer so
+	// copying DeclarativeAdapterManifest by value never copies a sync.Once.
+	lazy *lazyManifestRoutes
+}
+
+type lazyManifestRoutes struct {
+	once          sync.Once
+	rawRoutes     dsl.RawBytes
+	rawHTMLRoutes dsl.RawBytes
+}
+
+func (m *DeclarativeAdapterManifest) hasTwinRoutes() bool {
+	if m == nil {
+		return false
+	}
+	if m.lazy != nil {
+		return m.lazy.rawRoutes.HasArrayElements()
+	}
+	return len(m.Routes) > 0
+}
+
+func (m *DeclarativeAdapterManifest) hasHTMLRoutes() bool {
+	if m == nil {
+		return false
+	}
+	if m.lazy != nil {
+		return m.lazy.rawHTMLRoutes.HasArrayElements()
+	}
+	return len(m.HTMLRoutes) > 0
+}
+
+// ensureRoutes decodes lazy raw route slices on first access. Safe for concurrent callers.
+func (m *DeclarativeAdapterManifest) ensureRoutes() {
+	if m == nil || m.lazy == nil {
+		return
+	}
+	m.lazy.once.Do(func() {
+		if m.lazy.rawRoutes.HasArrayElements() {
+			var routes []DeclarativeRouteSpec
+			if err := dsl.UnmarshalSharingRaw(m.lazy.rawRoutes, &routes); err != nil {
+				panic(fmt.Sprintf("extract: decode lazy routes for %q: %v", m.ID, err))
+			}
+			m.Routes = routes
+		}
+		if m.lazy.rawHTMLRoutes.HasArrayElements() {
+			var htmlRoutes []DeclarativeHTMLRouteSpec
+			if err := dsl.UnmarshalSharingRaw(m.lazy.rawHTMLRoutes, &htmlRoutes); err != nil {
+				panic(fmt.Sprintf("extract: decode lazy htmlRoutes for %q: %v", m.ID, err))
+			}
+			m.HTMLRoutes = htmlRoutes
+		}
+		resolveSharedRouteDSLV2(m)
+	})
 }
 
 // DeclarativeManifest is an alias for DeclarativeAdapterManifest.
@@ -1639,10 +1694,10 @@ func registerManifestInRegistry(reg *declarativeRegistry, m *DeclarativeAdapterM
 	}
 
 	modes := []string{}
-	if len(m.Routes) > 0 {
+	if m.hasTwinRoutes() {
 		modes = append(modes, "twin")
 	}
-	if len(m.HTMLRoutes) > 0 {
+	if m.hasHTMLRoutes() {
 		modes = append(modes, "html")
 	}
 	if m.Catalog != nil {
@@ -1769,17 +1824,97 @@ func loadRegistry() *declarativeRegistry {
 			return
 		}
 
-		var bundle compiledManifestBundle
-		if dErr := dsl.UnmarshalSharingRaw(raw, &bundle); dErr != nil {
+		var rawBundle struct {
+			Version   int            `json:"version"`
+			Manifests []dsl.RawBytes `json:"manifests"`
+		}
+		if dErr := dsl.UnmarshalSharingRaw(raw, &rawBundle); dErr != nil {
 			regInitErr = fmt.Errorf("decode manifests/compiled.json: %w", dErr)
 			panic("extract: " + regInitErr.Error())
 		}
-		if bundle.Version != 1 && bundle.Version != 2 {
-			regInitErr = fmt.Errorf("unsupported compiled.json version %d", bundle.Version)
+		if rawBundle.Version != 1 && rawBundle.Version != 2 {
+			regInitErr = fmt.Errorf("unsupported compiled.json version %d", rawBundle.Version)
 			panic("extract: " + regInitErr.Error())
 		}
-		for i := range bundle.Manifests {
-			if regErr := registerManifestInRegistry(reg, &bundle.Manifests[i], seenIDs, twinOwners); regErr != nil {
+		type lazyManifestHeader struct {
+			ID                   string                    `json:"id"`
+			Name                 string                    `json:"name"`
+			Category             string                    `json:"category"`
+			Description          string                    `json:"description"`
+			Domains              []string                  `json:"domains"`
+			UniversalEngine      bool                      `json:"universalEngine,omitempty"`
+			HashRoutes           bool                      `json:"hashRoutes,omitempty"`
+			CompleteOutput       bool                      `json:"completeOutput,omitempty"`
+			ExampleURLs          []string                  `json:"exampleUrls"`
+			AuthMode             string                    `json:"auth_mode,omitempty"`
+			RequiresPageKeyOptIn bool                      `json:"requires_page_key_opt_in,omitempty"`
+			UserAgentProfile     string                    `json:"user_agent_profile,omitempty"`
+			MinIntervalMs        int                       `json:"min_interval_ms,omitempty"`
+			MaxCacheTtlMs        int                       `json:"max_cache_ttl_ms,omitempty"`
+			MaxConcurrent        int                       `json:"max_concurrent,omitempty"`
+			StrictRobots         bool                      `json:"strict_robots,omitempty"`
+			DSL                  int                       `json:"dsl,omitempty"`
+			DSLV2                *dsl.LazySpec             `json:"dslV2,omitempty"`
+			Uses                 string                    `json:"uses,omitempty"`
+			Params               map[string]string         `json:"params,omitempty"`
+			Justification        string                    `json:"justification,omitempty"`
+			Match                *DeclarativeMatchSpec     `json:"match,omitempty"`
+			Twin                 *DeclarativeTwinSpec      `json:"twin,omitempty"`
+			Extract              *DeclarativeExtractSpec   `json:"extract,omitempty"`
+			Routes               dsl.RawBytes              `json:"routes,omitempty"`
+			HTMLRoutes           dsl.RawBytes              `json:"htmlRoutes,omitempty"`
+			Catalog              *DeclarativeCatalogConfig `json:"catalog,omitempty"`
+		}
+		n := len(rawBundle.Manifests)
+		backing := make([]DeclarativeAdapterManifest, n)
+		reg.manifests = make([]*DeclarativeAdapterManifest, 0, n)
+		reg.summaries = make([]DeclarativeAdapterSummary, 0, n)
+		reg.byID = make(map[string]*DeclarativeAdapterManifest, n)
+		for i, rawManifest := range rawBundle.Manifests {
+			var hdr lazyManifestHeader
+			if dErr := dsl.UnmarshalSharingRaw(rawManifest, &hdr); dErr != nil {
+				regInitErr = fmt.Errorf("decode manifests/compiled.json[%d]: %w", i, dErr)
+				panic("extract: " + regInitErr.Error())
+			}
+			m := &backing[i]
+			*m = DeclarativeAdapterManifest{
+				ID:                   hdr.ID,
+				Name:                 hdr.Name,
+				Category:             hdr.Category,
+				Description:          hdr.Description,
+				Domains:              hdr.Domains,
+				UniversalEngine:      hdr.UniversalEngine,
+				HashRoutes:           hdr.HashRoutes,
+				CompleteOutput:       hdr.CompleteOutput,
+				ExampleURLs:          hdr.ExampleURLs,
+				AuthMode:             hdr.AuthMode,
+				RequiresPageKeyOptIn: hdr.RequiresPageKeyOptIn,
+				UserAgentProfile:     hdr.UserAgentProfile,
+				MinIntervalMs:        hdr.MinIntervalMs,
+				MaxCacheTtlMs:        hdr.MaxCacheTtlMs,
+				MaxConcurrent:        hdr.MaxConcurrent,
+				StrictRobots:         hdr.StrictRobots,
+				DSL:                  hdr.DSL,
+				DSLV2:                hdr.DSLV2,
+				Uses:                 hdr.Uses,
+				Params:               hdr.Params,
+				Justification:        hdr.Justification,
+				Match:                hdr.Match,
+				Twin:                 hdr.Twin,
+				Extract:              hdr.Extract,
+				Catalog:              hdr.Catalog,
+			}
+			if hdr.Routes.HasArrayElements() || hdr.HTMLRoutes.HasArrayElements() {
+				m.lazy = &lazyManifestRoutes{rawRoutes: hdr.Routes, rawHTMLRoutes: hdr.HTMLRoutes}
+				if m.UniversalEngine || m.Match != nil ||
+					bytes.Contains(hdr.Routes, []byte("page-key")) ||
+					bytes.Contains(hdr.Routes, []byte("requiresPageKeyOptIn")) ||
+					bytes.Contains(hdr.Routes, []byte("requires_page_key_opt_in")) {
+					m.ensureRoutes()
+					m.lazy = nil
+				}
+			}
+			if regErr := registerManifestInRegistry(reg, m, seenIDs, twinOwners); regErr != nil {
 				regInitErr = regErr
 				panic("extract: " + regInitErr.Error())
 			}

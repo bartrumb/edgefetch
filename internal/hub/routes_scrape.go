@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -817,6 +818,7 @@ func (h *RouteHandler) buildExtractedScrapeOutput(
 		}
 	}
 	in.Text = firstNonEmpty(in.Text, in.Markdown)
+	in.InteractNavigated = req.interactSpec != nil && slices.ContainsFunc(res.ActionResults, func(a browser.ActionResult) bool { return a.URLChanged })
 	out := h.scrapeEnvelope(in)
 	if !usedCompanion && res.Llms != nil && res.Llms.CompanionStale && (page == nil || page.staleAltSHA256 == "") {
 		addScrapeWarnings(out, fmt.Sprintf("companion Markdown (%s, Last-Modified %s) is older than origin HTML (Last-Modified %s); served live origin HTML instead",

@@ -35,6 +35,7 @@ func TestMoneyManifestsAndSamFpdsSeparation(t *testing.T) {
 		if !ok || m == nil {
 			t.Fatalf("missing Category J manifest %q in manifests/", id)
 		}
+		m.ensureRoutes()
 		if len(m.ExampleURLs) == 0 {
 			t.Fatalf("manifest %q has empty exampleUrls", id)
 		}

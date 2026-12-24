@@ -363,6 +363,12 @@ func (s *Store) OpenArtifactText(callerOwnerID string, callerIsOwner bool, artif
 
 // ReadArtifactPage returns a slice page enforcing private tenant isolation (verbatim for raw artifacts, fence-safe for Markdown).
 func (s *Store) ReadArtifactPage(callerOwnerID string, callerIsOwner bool, artifactID string, offset, maxChars int) (page map[string]any, status int, errCode string) {
+	return s.ReadArtifactPageWithFormat(callerOwnerID, callerIsOwner, artifactID, "", offset, maxChars)
+}
+
+// ReadArtifactPageWithFormat returns a slice page enforcing private tenant isolation. Passing requestedFormat="raw"
+// on a Markdown artifact returns exact verbatim characters without synthetic code-fence closing/reopening.
+func (s *Store) ReadArtifactPageWithFormat(callerOwnerID string, callerIsOwner bool, artifactID, requestedFormat string, offset, maxChars int) (page map[string]any, status int, errCode string) {
 	art, status, errCode := s.OpenArtifactText(callerOwnerID, callerIsOwner, artifactID)
 	if art == nil {
 		return nil, status, errCode
@@ -370,20 +376,28 @@ func (s *Store) ReadArtifactPage(callerOwnerID string, callerIsOwner bool, artif
 	maxChars = artifactpage.Limit(maxChars)
 	total := len(art.Text)
 	cut := artifactpage.Cut(total, offset, maxChars, func(i int) bool { return !utf8.RuneStart(art.Text[i]) })
-	sliceText := art.Slice(cut.Start, cut.End)
+	rawSlice := art.Text[cut.Start:cut.End]
+	wantsRaw := art.Raw || strings.EqualFold(strings.TrimSpace(requestedFormat), "raw")
+	sliceText := rawSlice
+	syntheticFences := false
+	format := "raw"
+	if !wantsRaw {
+		format = "markdown"
+		sliceText = art.Slice(cut.Start, cut.End)
+		syntheticFences = extract.HasSyntheticFences(rawSlice, sliceText)
+	}
 	var nextOffset any
 	if cut.Next != nil {
 		nextOffset = *cut.Next
 	}
-	format := "markdown"
-	if art.Raw {
-		format = "raw"
-	}
 	out := map[string]any{"ok": true, "id": art.ID, "artifactId": art.ID, "url": art.URL, "title": art.Title, "format": format}
 	out["offset"], out["maxChars"], out["totalChars"] = cut.Start, maxChars, total
 	out["content"], out["nextOffset"], out["hasMore"] = sliceText, nextOffset, cut.Next != nil
-	if !art.Raw {
+	if format != "raw" {
 		out["markdown"] = sliceText
+	}
+	if syntheticFences {
+		out["syntheticFences"] = true
 	}
 	return out, 200, ""
 }

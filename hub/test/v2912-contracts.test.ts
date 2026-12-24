@@ -7,7 +7,7 @@ import test from 'node:test';
 import { type HubSocketLike } from '../src/agent-hub';
 import { readArtifactPage } from '../src/artifact-read';
 import { bytesToBase64, gzip, sha256Hex } from '../src/bytes';
-import { storeRawRelayArtifact } from '../src/storage';
+import { storeMarkdown, storeRawRelayArtifact } from '../src/storage';
 import { executeSearchCall, resetSearchProviderPacingForTests } from '../src/web-search';
 import { NodeFsR2Bucket, NodeSqliteD1Database } from './stubs/cf-storage-mocks.ts';
 import { createTestHubEngine } from './support/stores.ts';
@@ -251,4 +251,123 @@ test('executeSearchCall caches OAuth member RRF queries (including 0-hit Brave) 
   } finally {
     globalThis.fetch = origFetch;
   }
+});
+
+test('v2.9.14 fused search cache skips live edge-map node and OpenRouter rerank calls on warm repeat', async () => {
+  resetSearchProviderPacingForTests();
+  const db = new NodeSqliteD1Database(':memory:');
+  let providerCalls = 0;
+  let rerankCalls = 0;
+  let nodeCalls = 0;
+  const origFetch = globalThis.fetch;
+  globalThis.fetch = (async (input: string | URL | Request) => {
+    const u = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+    if (u.includes('openrouter.ai')) {
+      rerankCalls++;
+      return new Response(
+        JSON.stringify({
+          results: [
+            { index: 1, relevance_score: 0.99 },
+            { index: 0, relevance_score: 0.4 },
+          ],
+        }),
+        {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        },
+      );
+    }
+    if (u.includes('serper.dev')) {
+      providerCalls++;
+      return new Response(
+        JSON.stringify({
+          organic: [
+            { title: 'EdgeFetch Search', link: 'https://edgefetch.dev/concepts/search/', snippet: 'Fused RRF search' },
+            { title: 'EdgeFetch Architecture', link: 'https://edgefetch.dev/concepts/architecture/', snippet: 'Hub architecture' },
+          ],
+        }),
+        { status: 200, headers: { 'content-type': 'application/json' } },
+      );
+    }
+    if (u.includes('api.search.brave.com')) {
+      providerCalls++;
+      return new Response(JSON.stringify({ web: { results: [] } }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      });
+    }
+    throw new Error(`unexpected fetch: ${u}`);
+  }) as typeof fetch;
+
+  const askNode = async () => {
+    nodeCalls++;
+    return {
+      status: 200,
+      via: 'agent:site-arm64',
+      body: { entries: [{ url: 'https://edgefetch.dev/concepts/search/', title: 'Search', description: 'Docs' }] },
+    };
+  };
+
+  try {
+    const env = {
+      META: db as unknown as D1Database,
+      SERPER_API_KEY: 'test-serper-key',
+      BRAVE_API_KEY: 'test-brave-key',
+      OPENROUTER_API_KEY: 'test-openrouter-key',
+      SEARCH_RERANK_MODEL: 'cohere/rerank-5-fast',
+    };
+    const r1 = await executeSearchCall({
+      payload: { query: 'search site:edgefetch.dev', maxResults: 5 },
+      env,
+      askNode,
+      userId: 'gh_alice',
+      directSurface: true,
+    });
+    assert.equal(r1.status, 200);
+    assert.equal(r1.body.cached, false);
+    assert.equal(nodeCalls, 1);
+    assert.equal(rerankCalls, 1);
+    assert.equal(providerCalls, 2);
+
+    const r2 = await executeSearchCall({
+      payload: { query: 'search site:edgefetch.dev', maxResults: 5 },
+      env,
+      askNode,
+      userId: 'gh_alice',
+      directSurface: true,
+    });
+    assert.equal(r2.status, 200);
+    assert.equal(r2.body.cached, true);
+    assert.equal(r2.body.costUsd, 0);
+    assert.equal(nodeCalls, 1, 'warm fused search must make 0 live edge-map node calls');
+    assert.equal(rerankCalls, 1, 'warm fused search must make 0 live OpenRouter rerank calls');
+    assert.equal(providerCalls, 2, 'warm fused search must make 0 live provider calls');
+    const trace = r2.body.trace as Array<{ step: string; code?: string }>;
+    assert.equal(trace[0]?.step, 'cache');
+    assert.equal(trace[0]?.code, 'hit');
+    const rerank = r2.body.rerank as { applied?: boolean; latencyMs?: number };
+    assert.equal(rerank?.applied, true);
+    assert.equal(rerank?.latencyMs, 0);
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+});
+
+test('v2.9.14 readArtifactPage honors format=raw on md: artifacts and sets syntheticFences on fence-repaired pages', async () => {
+  await withBucket(async (bucket) => {
+    const md = '```ts\n' + 'const x = 1;\n'.repeat(30) + '```\n';
+    const mdId = await storeMarkdown({ bucket, userId: 'owner', privateOnly: false, markdown: md });
+
+    const pageMd = await readArtifactPage({ bucket, blobSha256: mdId, format: 'markdown', offset: 0, limit: 80 });
+    assert.equal(pageMd.ok, true);
+    assert.equal(pageMd.page.format, 'markdown');
+    assert.equal(pageMd.page.syntheticFences, true);
+    assert.ok(pageMd.page.content?.endsWith('```'), 'markdown mode closes unclosed fence');
+
+    const pageRaw = await readArtifactPage({ bucket, blobSha256: mdId, format: 'raw', offset: 0, limit: 80 });
+    assert.equal(pageRaw.ok, true);
+    assert.equal(pageRaw.page.format, 'raw');
+    assert.equal(pageRaw.page.syntheticFences, undefined);
+    assert.equal(pageRaw.page.content, md.slice(0, 80), 'format=raw returns exact verbatim slice without synthetic fences');
+  });
 });

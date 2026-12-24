@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/bartrumb/edgefetch/v2/internal/extract"
 )
@@ -115,6 +116,17 @@ func (h *RouteHandler) cutMarkdown(ctx context.Context, out map[string]any, req 
 	}
 	page, next := slice(md, offset, maxChars)
 	out["markdown"], out["truncated"], out["totalChars"] = page, next != nil, count(len(md))
+	rawStart := offset
+	for rawStart > 0 && rawStart < len(md) && !utf8.RuneStart(md[rawStart]) {
+		rawStart--
+	}
+	rawEnd := len(md)
+	if next != nil {
+		rawEnd = *next
+	}
+	if rawStart <= rawEnd && rawEnd <= len(md) && extract.HasSyntheticFences(md[rawStart:rawEnd], page) {
+		out["syntheticFences"] = true
+	}
 	if req.offset > 0 {
 		out["offset"] = count(offset)
 	}

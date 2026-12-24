@@ -220,6 +220,7 @@ interface ArtifactPage {
   mimeType?: string;
   note?: string;
   sourceTruncated?: true;
+  syntheticFences?: true;
   content?: string;
   _mcpImageData?: string;
   _mcpImageMimeType?: string;
@@ -296,6 +297,11 @@ export async function readArtifactPage(
     }
   }
   const { start, end, ...place } = pageBounds(text, 0, text.length, offset, limit);
+  const rawSlice = text.slice(start, end);
+  const wantsRawOnMarkdown = params.format === 'raw' && found.doc.format === 'markdown';
+  const content = wantsRawOnMarkdown ? rawSlice : sliceOf(found.doc, start, end);
+  const format = wantsRawOnMarkdown ? ('raw' as const) : about.format;
+  const syntheticFences = !wantsRawOnMarkdown && content !== rawSlice ? { syntheticFences: true as const } : {};
   const fallback =
     params.format === 'markdown' && asked.kind !== 'markdown' && found.doc.format === 'raw'
       ? { requestedFormat: 'markdown' as const, formatFallback: 'raw_no_derived_markdown' as const }
@@ -305,12 +311,14 @@ export async function readArtifactPage(
     ok: true,
     page: {
       ...about,
+      format,
       ...fallback,
+      ...syntheticFences,
       totalChars: text.length,
       ...place,
       ...clamp,
       ...(imageMimeType ? { mimeType: imageMimeType } : {}),
-      content: sliceOf(found.doc, start, end),
+      content,
     },
   };
 }

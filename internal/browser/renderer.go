@@ -83,7 +83,7 @@ type Task struct {
 	SessionID                string // Optional existing session to resume
 	KeepSession              bool   // Retain tab open for follow-up `interact` calls
 	CloseSession             bool   // Close `SessionID` immediately after or without running actions
-	IncludeActionScreenshots bool   // Capture & forward action screenshots (including ref-annotated JPEG on `observe`)
+	IncludeActionScreenshots bool   // Forward action screenshots explicitly requested via screenshot actions or actions[].screenshot:true
 }
 
 // Output holds the rendered DOM, HTTP metadata, screenshot, action outputs, and optional session handle.

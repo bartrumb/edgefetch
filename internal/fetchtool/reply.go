@@ -130,7 +130,7 @@ func (reply *Reply) single(r Result) {
 	if outcome == "dns_not_found" {
 		reply.IsError = true
 		maps.Copy(reply.Fields, map[string]any{
-			"error": outcome, "retryable": false, "message": classify.DNSNotFoundMessage, "httpStatus": statusUnprocessable,
+			"outcome": outcome, "error": outcome, "retryable": false, "message": classify.DNSNotFoundMessage, "httpStatus": statusUnprocessable,
 		})
 	}
 	if outcome == "blocked" {
@@ -170,6 +170,9 @@ func (reply *Reply) single(r Result) {
 				}
 			}
 		}
+	}
+	if reply.IsError && outcome != "" && reply.Fields["outcome"] == nil {
+		reply.Fields["outcome"] = outcome
 	}
 	if !reply.IsError && outcome == "ok" && (mediaType(r.ContentType) == "text/html" || mediaType(r.ContentType) == "application/xhtml+xml") {
 		reply.Fields["hint"] = "Raw HTML returned; prefer scrape (1-15 URLs) or extract (query-ranked passages) for clean main-content Markdown and metadata."

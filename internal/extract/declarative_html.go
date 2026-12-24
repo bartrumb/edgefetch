@@ -1943,7 +1943,7 @@ func ApplyDeclarativeHTMLExtractorLazy(
 		if !a.UniversalEngine {
 			explicitOwnerHost = true
 		}
-		if len(a.HTMLRoutes) > 0 && !seen[a] {
+		if a.hasHTMLRoutes() && !seen[a] {
 			seen[a] = true
 			candidates = append(candidates, a)
 		}
@@ -1997,6 +1997,7 @@ func ApplyDeclarativeHTMLExtractorLazy(
 
 	rec := newHTMLOutcomeRecorder(ctx, rawParts)
 	for idx, adapter := range candidates {
+		adapter.ensureRoutes()
 		if idx == hostMatchedCount && len(rawHTML) > 128*1024 {
 			if slimHTML := stripOversizedScriptsForUniversalScanDeclHTML(rawHTML); slimHTML != rawHTML {
 				ctx.rawHTML = slimHTML
@@ -2118,7 +2119,11 @@ func LookupBuiltInManifest(id string) *DeclarativeAdapterManifest {
 	if reg == nil || reg.byID == nil {
 		return nil
 	}
-	return reg.byID[id]
+	m := reg.byID[id]
+	if m != nil {
+		m.ensureRoutes()
+	}
+	return m
 }
 
 // ResolveTwinOnValidatedManifestWithOptions evaluates twin resolution against an already-validated DeclarativeAdapterManifest under the given options.

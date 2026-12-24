@@ -403,6 +403,7 @@ func (m *siteMap) readChildSitemaps(ctx context.Context) {
 		if item.URL == "" {
 			continue
 		}
+		m.childFetched++
 		count := 0
 		if from := m.servedFrom(item, item.URL); from != nil {
 			if isIndex, locs := m.parseSitemap(item, from); !isIndex {

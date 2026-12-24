@@ -22,6 +22,7 @@ func TestEmbeddedCompiledBundleStrictDecode(t *testing.T) {
 		t.Fatalf("strict decode of embedded compiled.json: %v", err)
 	}
 	specs := 0
+	twinOwners := make(map[string]string)
 	for i := range strict.Manifests {
 		m := &strict.Manifests[i]
 		if err := MaterializeDSLV2Specs(m); err != nil {
@@ -31,6 +32,14 @@ func TestEmbeddedCompiledBundleStrictDecode(t *testing.T) {
 			specs++
 		}
 		for _, r := range m.Routes {
+			tid := r.Twin.ID
+			if tid == "" {
+				tid = m.ID
+			}
+			if prev, exists := twinOwners[tid]; exists && prev != m.ID {
+				t.Fatalf("duplicate twin id %q claimed by both %q and %q", tid, prev, m.ID)
+			}
+			twinOwners[tid] = m.ID
 			if r.DSLV2 != nil {
 				specs++
 			}

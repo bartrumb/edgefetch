@@ -7532,6 +7532,12 @@
             "maximum": 16777216,
             "description": "Maximum inline preview size in characters/bytes (256..16777216; inline is capped at 40000 unless allowLarge:true). Larger bodies return an artifactId readable via read_artifact."
           },
+          "maxChars": {
+            "type": "integer",
+            "minimum": 256,
+            "maximum": 16777216,
+            "description": "Maximum inline preview size in characters (256..16777216; alias for maxBytes on text responses, capped at 40000 unless allowLarge:true)."
+          },
           "allowLarge": {
             "type": "boolean",
             "default": false,

@@ -107,9 +107,6 @@ func (r *Renderer) runTask(ctx context.Context, cdp *cdpConn, sess *retainedSess
 		if sess.blockedByChallenge() != nil {
 			return failed(), ErrChallengeDetected
 		}
-		if task.IncludeActionScreenshots && strings.EqualFold(strings.TrimSpace(act.Type), "observe") {
-			act.Screenshot = true
-		}
 		ar, err := r.runActionStep(ctx, cdp, sess, events, i, act, &out.ActionScreenshots, &out.ActionScrapes, &out.JavascriptReturns, &out.PDFBase64)
 		if err != nil {
 			out.ActionResults = append(out.ActionResults, ActionResult{

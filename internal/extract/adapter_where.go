@@ -640,6 +640,7 @@ func (t *urlRouteTrace) listDomainPeers() {
 }
 
 func (t *urlRouteTrace) addHostCandidate(a *DeclarativeAdapterManifest, matchKind, pattern string) {
+	a.ensureRoutes()
 	t.rep.HostCandidates = append(t.rep.HostCandidates, WhereHostCandidate{
 		AdapterID:       a.ID,
 		Category:        a.Category,
@@ -836,12 +837,14 @@ func whereAdapterByIdentifier(query string, reg *declarativeRegistry, symbols ma
 
 	// 1. Direct adapter ID match
 	if m := reg.byID[qLow]; m != nil {
+		m.ensureRoutes()
 		addAdapter(m)
 	}
 
 	// 2. Match route twin.id, htmlRoutes[].id, route uses, or mode name across manifests
 	matchedFormatterMode := false
 	for _, m := range reg.manifests {
+		m.ensureRoutes()
 		for _, r := range m.Routes {
 			if strings.EqualFold(r.Twin.ID, qNorm) {
 				addAdapter(m)

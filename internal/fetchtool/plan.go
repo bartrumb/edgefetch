@@ -320,6 +320,14 @@ func (c Call) inlineChars() int {
 	if ok {
 		asked = max(minInlineChars, asked)
 	}
+	if !c.Batch {
+		if mc, okMC := number(c.Args["maxChars"]); okMC {
+			mc = max(minInlineChars, mc)
+			if !ok || mc < asked {
+				asked, ok = mc, true
+			}
+		}
+	}
 	chars, _ := extract.ClampMCPInlineChars(asked, fallback, most, allowLarge)
 	return chars
 }

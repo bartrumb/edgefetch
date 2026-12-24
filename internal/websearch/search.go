@@ -90,7 +90,8 @@ type Search struct {
 	Scores  []float64    `json:"scores,omitempty"`
 	Results []Result     `json:"results,omitempty"`
 	// TextVia is what read the pages for include_raw_content.
-	TextVia string `json:"textVia,omitempty"`
+	TextVia       string `json:"textVia,omitempty"`
+	FusedCacheKey string `json:"fusedCacheKey,omitempty"`
 
 	health *Health
 }
@@ -130,6 +131,7 @@ const (
 type callKind string
 
 const (
+	toFusedCache callKind = "fusedCache"
 	toCache      callKind = "cache"
 	toProvider   callKind = "provider"
 	toCollection callKind = "collection"
@@ -219,8 +221,9 @@ type SearchEvent struct {
 	RetryAfter string `json:"retryAfter,omitempty"`
 	Body       string `json:"body,omitempty"`
 
-	Stored   []Item `json:"stored,omitempty"`   // from the cache
-	CacheHit bool   `json:"cacheHit,omitempty"` // true when the cache held an entry (even an empty 0-hit list)
+	Stored      []Item              `json:"stored,omitempty"`      // from the cache
+	StoredFused *FusedCacheSnapshot `json:"storedFused,omitempty"` // from the post-rerank fused cache
+	CacheHit    bool                `json:"cacheHit,omitempty"`    // true when the cache held an entry (even an empty 0-hit list)
 
 	Hits []CollectionHit `json:"hits,omitempty"` // of a collection
 
@@ -242,9 +245,33 @@ type PageMarkup struct {
 type SearchAction struct {
 	Calls []SearchCall `json:"calls,omitempty"`
 	// WaitMs is the longest wait for an open call. 0 is no limit.
-	WaitMs int64        `json:"waitMs,omitempty"`
-	Store  *StoredList  `json:"store,omitempty"` // for the cache
-	Reply  *SearchReply `json:"reply,omitempty"`
+	WaitMs     int64        `json:"waitMs,omitempty"`
+	Store      *StoredList  `json:"store,omitempty"`      // for the provider cache
+	StoreFused *StoredFused `json:"storeFused,omitempty"` // for the post-rerank fused cache
+	Reply      *SearchReply `json:"reply,omitempty"`
+}
+
+// FusedProviderHit records one external provider's hit count inside a cached post-rerank search snapshot.
+type FusedProviderHit struct {
+	Provider string `json:"provider"`
+	Hits     int    `json:"hits"`
+}
+
+// FusedCacheSnapshot is the complete post-fusion, post-rerank search output stored in search_cache so warm repeat
+// queries skip live edge-map discovery and live reranker API calls.
+type FusedCacheSnapshot struct {
+	Results   []Result           `json:"results"`
+	Providers []FusedProviderHit `json:"providers,omitempty"`
+	Maps      []string           `json:"maps,omitempty"`
+	WikiVia   string             `json:"wikiVia,omitempty"`
+	Rerank    *rerank.Info       `json:"rerank,omitempty"`
+}
+
+// StoredFused is a post-rerank fused search snapshot for the cache.
+type StoredFused struct {
+	Key      string             `json:"key"`
+	Snapshot FusedCacheSnapshot `json:"snapshot"`
+	TTLMs    int64              `json:"ttlMs"`
 }
 
 // StoredList is a provider's list for the cache.
@@ -314,6 +341,13 @@ func StartSearch(h *Health, in SearchInput) (*Search, SearchAction) {
 		health:  h,
 	}
 	var act SearchAction
+	if s.isCaching() && len(in.Collections) == 0 && !want.CollectionsChosen {
+		s.FusedCacheKey = buildFusedCacheKey(plan, want, strings.TrimSpace(in.UserID))
+		s.start(&act, &openCall{Kind: toFusedCache, Provider: "__fused__"}, SearchCall{
+			Cache: &CacheCall{Provider: "__fused__", Key: s.FusedCacheKey, MaxAgeMs: plan.CacheMaxAgeMs},
+		})
+		return s, act
+	}
 	for i, c := range in.Collections {
 		s.Collections = append(s.Collections, List{Provider: "collection:" + c.Name})
 		s.start(&act, &openCall{Kind: toCollection, Slot: i}, SearchCall{Collection: &CollectionCall{
@@ -323,6 +357,42 @@ func StartSearch(h *Health, in SearchInput) (*Search, SearchAction) {
 	s.startSiteMaps(&act)
 	s.goOn(in.NowMs, &act)
 	return s, act
+}
+
+func buildFusedCacheKey(plan Plan, want wanted, uid string) string {
+	b, _ := json.Marshal(struct {
+		Q          string           `json:"q"`
+		Mode       string           `json:"mode"`
+		Class      string           `json:"class"`
+		Max        int              `json:"max"`
+		Div        bool             `json:"div"`
+		Detail     string           `json:"detail"`
+		Phases     [][]string       `json:"phases"`
+		Fallback   []string         `json:"fallback"`
+		Inc        []string         `json:"inc"`
+		Exc        []string         `json:"exc"`
+		EdgeMap    any              `json:"edgeMap"`
+		CanEdgeMap bool             `json:"canEdgeMap"`
+		Wiki       bool             `json:"wiki"`
+		WikiGuess  string           `json:"wikiGuess"`
+		Inputs     map[string]Input `json:"inputs"`
+		RerankKey  bool             `json:"rerankKey"`
+		RerankMod  string           `json:"rerankMod"`
+		RerankOpt  string           `json:"rerankOpt"`
+		Budget     float64          `json:"budget"`
+	}{
+		Q: NormalizeQuery(plan.Query), Mode: plan.Mode, Class: plan.Class, Max: plan.MaxResults,
+		Div: plan.Diversity, Detail: plan.Detail, Phases: plan.Phases, Fallback: plan.Fallback,
+		Inc: plan.EffectiveIncludeDomains, Exc: plan.ExcludeDomains, EdgeMap: plan.EdgeMap,
+		CanEdgeMap: plan.CanEdgeMap, Wiki: plan.Wikipedia.Resolver, WikiGuess: plan.Wikipedia.GuessURL,
+		Inputs: plan.Inputs, RerankKey: want.HasRerankKey, RerankMod: want.RerankModel,
+		RerankOpt: string(want.Rerank), Budget: plan.BudgetUSD,
+	})
+	prefix := "fused:v1:"
+	if want.TenantCache {
+		prefix = "private:" + uid + ":fused:v1:"
+	}
+	return prefix + string(b)
 }
 
 func refusal(plan Plan, isPrivate bool) *SearchReply {
@@ -379,6 +449,8 @@ func (s *Search) Step(h *Health, ev SearchEvent) SearchAction {
 	if c := s.Open[ev.ID]; c != nil {
 		delete(s.Open, ev.ID)
 		switch c.Kind {
+		case toFusedCache:
+			s.fusedCacheReplied(ev, &act)
 		case toCache:
 			s.cacheReplied(c, ev, &act)
 		case toProvider:
@@ -442,6 +514,7 @@ func (s *Search) goOn(now int64, act *SearchAction) {
 	if s.Phase == reranks && !s.isWaitingFor(toReranker) {
 		s.Results = Finalize(s.Pool, s.Plan.MaxResults, s.Order, s.Scores, FinalizeOptions{Diversity: s.Plan.Diversity, Detail: s.Plan.Detail})
 		s.markInjected()
+		s.maybeStoreFused(act)
 		s.Phase = readsPages
 		s.readPages(act)
 	}
@@ -485,6 +558,94 @@ func (s *Search) askProviders(now int64, act *SearchAction) {
 				s.askProvider(id, slot, now, act)
 			}
 		}
+	}
+}
+
+func (s *Search) fusedCacheReplied(ev SearchEvent, act *SearchAction) {
+	if !ev.CacheHit || ev.StoredFused == nil {
+		s.startSiteMaps(act)
+		return
+	}
+	snap := ev.StoredFused
+	s.Results = slices.Clone(snap.Results)
+	var viaParts []string
+	for _, m := range snap.Maps {
+		if m != "" {
+			viaParts = append(viaParts, m)
+			s.Lists = append(s.Lists, List{Provider: m})
+		}
+	}
+	cachedNames := make([]string, 0, len(snap.Providers))
+	for _, p := range snap.Providers {
+		if p.Provider == "" {
+			continue
+		}
+		s.Calls = append(s.Calls, CallRecord{Provider: p.Provider, Hits: p.Hits, Cached: true})
+		s.Lists = append(s.Lists, List{Provider: p.Provider})
+		cachedNames = append(cachedNames, p.Provider)
+	}
+	if len(cachedNames) > 0 {
+		viaParts = append(viaParts, s.Want.CacheName+"("+strings.Join(cachedNames, "+")+")")
+	} else if s.Want.CacheName != "" {
+		viaParts = append(viaParts, s.Want.CacheName)
+	}
+	if snap.WikiVia != "" {
+		viaParts = append(viaParts, snap.WikiVia)
+		s.Lists = append(s.Lists, List{Provider: snap.WikiVia})
+	}
+	s.Sources = Sources{Via: viaParts, Cache: "hit", Cached: true}
+	if snap.Rerank != nil {
+		r := *snap.Rerank
+		r.LatencyMs = 0
+		s.Rerank = &r
+	}
+	s.Phase = readsPages
+	s.readPages(act)
+}
+
+func (s *Search) maybeStoreFused(act *SearchAction) {
+	if s.FusedCacheKey == "" || !s.isCaching() || len(s.errors()) > 0 || (s.Rerank != nil && s.Rerank.Fallback != "") {
+		return
+	}
+	ttl := s.Plan.CacheTTLMs
+	if len(s.Results) == 0 {
+		ttl = min(ttl, emptyProviderCacheTTLMs)
+	}
+	if ttl <= 0 {
+		return
+	}
+	var providers []FusedProviderHit
+	for _, c := range s.Calls[len(s.Plan.Skipped):] {
+		if !c.Skipped && c.Code == "" && c.Provider != "" {
+			providers = append(providers, FusedProviderHit{Provider: c.Provider, Hits: c.Hits})
+		}
+	}
+	if len(providers) == 0 {
+		return
+	}
+	var mapLabels []string
+	for _, l := range s.Maps {
+		if len(l.Items) > 0 && l.Provider != "" {
+			mapLabels = append(mapLabels, l.Provider)
+		}
+	}
+	wikiVia := ""
+	for _, l := range s.Lists {
+		if strings.HasPrefix(l.Provider, "wikipedia-direct:") {
+			wikiVia = l.Provider
+			break
+		}
+	}
+	act.StoreFused = &StoredFused{
+		Key: s.FusedCacheKey,
+		Snapshot: FusedCacheSnapshot{
+			Results:   slices.Clone(s.Results),
+			Providers: providers,
+			Maps:      mapLabels,
+			WikiVia:   wikiVia,
+			Rerank:    s.Rerank,
+		},
+		TTLMs: ttl,
 	}
 }
 

@@ -28,6 +28,7 @@ type scrapeEnvelopeInput struct {
 	CanonicalURL               string
 	ContentSource, RenderedVia string
 	Rendered, IncludeHTML      bool
+	InteractNavigated          bool
 	Author, SiteName           string
 	PublishedTime              string
 	ModifiedTime, ValidThrough string
@@ -144,7 +145,9 @@ func (h *RouteHandler) scrapeEnvelope(in scrapeEnvelopeInput) map[string]any {
 	if in.CompanionSHA256 != "" {
 		out["companionSha256"] = in.CompanionSHA256
 	}
-	addRedirect(out, in.URL, in.FinalURL)
+	if !in.InteractNavigated {
+		addRedirect(out, in.URL, in.FinalURL)
+	}
 	state := classify.ClassifyContentStateFull(classify.ContentStateInput{
 		Status: in.Status, URL: in.URL, FinalURL: in.FinalURL, Title: in.Title, Markdown: in.Markdown,
 		RawHTML: rawBodyForContentState(in.RawBody, in.ContentType), Rendered: in.Rendered || in.RenderedVia != "",

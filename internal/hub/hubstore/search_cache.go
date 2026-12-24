@@ -33,6 +33,48 @@ func cacheGet(key string, maxAge time.Duration, now time.Time) ([]websearch.Item
 	return e.items, true
 }
 
+type cachedFused struct {
+	snapshot websearch.FusedCacheSnapshot
+	created  time.Time
+	expires  time.Time
+}
+
+// fusedSearchCache keeps post-rerank fused snapshots until their class lifetime ends.
+var fusedSearchCache = struct {
+	mu      sync.Mutex
+	entries map[string]cachedFused
+}{entries: map[string]cachedFused{}}
+
+func fusedCacheGet(key string, maxAge time.Duration, now time.Time) (*websearch.FusedCacheSnapshot, bool) {
+	fusedSearchCache.mu.Lock()
+	defer fusedSearchCache.mu.Unlock()
+	e, ok := fusedSearchCache.entries[key]
+	if !ok || now.After(e.expires) || now.Sub(e.created) > maxAge {
+		return nil, false
+	}
+	cp := e.snapshot
+	return &cp, true
+}
+
+func fusedCachePut(key string, snap websearch.FusedCacheSnapshot, ttl time.Duration, now time.Time) {
+	if ttl <= 0 {
+		return
+	}
+	fusedSearchCache.mu.Lock()
+	defer fusedSearchCache.mu.Unlock()
+	if _, exists := fusedSearchCache.entries[key]; !exists && len(fusedSearchCache.entries) >= searchCacheMaxEntries {
+		var oldest string
+		var oldestAt time.Time
+		for k, e := range fusedSearchCache.entries {
+			if oldest == "" || e.expires.Before(oldestAt) {
+				oldest, oldestAt = k, e.expires
+			}
+		}
+		delete(fusedSearchCache.entries, oldest)
+	}
+	fusedSearchCache.entries[key] = cachedFused{snapshot: snap, created: now, expires: now.Add(ttl)}
+}
+
 // cachePut stores a list, evicting the entry closest to expiry when full.
 func cachePut(key string, items []websearch.Item, ttl time.Duration, now time.Time) {
 	if ttl <= 0 {

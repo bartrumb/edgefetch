@@ -39,7 +39,7 @@ func resolveDeclarativeTwinWithRegistry(reg *declarativeRegistry, rawURL string,
 	var hostCandidates []*DeclarativeAdapterManifest
 	seen := make(map[*DeclarativeAdapterManifest]bool)
 	reg.forEachHostAdapter(host, func(a *DeclarativeAdapterManifest, _ *declarativeWildcard) {
-		if len(a.Routes) > 0 && !seen[a] {
+		if a.hasTwinRoutes() && !seen[a] {
 			seen[a] = true
 			hostCandidates = append(hostCandidates, a)
 		}
@@ -48,6 +48,7 @@ func resolveDeclarativeTwinWithRegistry(reg *declarativeRegistry, rawURL string,
 	rawParts := splitNonEmptyEscapedSegments(u.EscapedPath())
 	hashURL, hashParts, hasHashRoute := hashRouteAsPath(u)
 	for _, adapter := range hostCandidates {
+		adapter.ensureRoutes()
 		if match, ok := resolveManifestTwinOnParsedURL(adapter, u, host, rawParts, opts); ok {
 			return match, true
 		}

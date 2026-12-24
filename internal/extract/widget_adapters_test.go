@@ -35,6 +35,7 @@ func TestWidgetAdaptersLeavePagesAlone(t *testing.T) {
 		if m == nil {
 			t.Fatalf("%s: adapter not registered", id)
 		}
+		m.ensureRoutes()
 		var hr *DeclarativeHTMLRouteSpec
 		for i := range m.HTMLRoutes {
 			if m.HTMLRoutes[i].ID == id {

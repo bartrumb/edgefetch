@@ -155,6 +155,7 @@ func FormatAdapterDSLV2TwinWithFetchURLAndParams(adapterID, rawBody, origURL, fe
 	if m == nil {
 		return nil, false
 	}
+	m.ensureRoutes()
 	mergeParams := func(base map[string]string) map[string]string {
 		if len(extraParams) == 0 {
 			return base

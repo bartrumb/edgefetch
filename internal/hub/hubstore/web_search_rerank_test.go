@@ -67,7 +67,14 @@ func TestExecuteWebSearchRerankReordersFusedHeadAndFallsBack(t *testing.T) {
 	}
 
 	bad := &openRouterRoundTripper{reply: func(string) (int, string) { return 502, "upstream" }}
-	out = run(bad, "cohere/rerank-5-fast")
+	badRes, badErr := ExecuteWebSearch(context.Background(), SearchConfig{
+		SearxngURL: searx.URL, OperatorClient: &http.Client{Transport: bad, Timeout: 5 * time.Second},
+		OpenRouterAPIKey: "or-k", RerankModel: "cohere/rerank-5-fast",
+	}, SearchParams{Query: "precise answer fallback", Limit: 3, Sources: []string{"web"}})
+	if badErr != nil {
+		t.Fatal(badErr)
+	}
+	out = badRes.Body
 	if first(out) != "https://a.example.com/" || out["rerank"].(*rerank.Info).Applied != false {
 		t.Fatalf("a rerank failure must keep the fused order: %+v", out)
 	}

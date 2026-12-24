@@ -212,7 +212,7 @@ window.addEventListener("message", function(ev) {
 		URL:                      "https://example.com/xframe",
 		WaitForMs:                300,
 		IncludeActionScreenshots: true,
-		Actions:                  []InteractAction{{Type: "observe"}},
+		Actions:                  []InteractAction{{Type: "observe", Screenshot: true}},
 	})
 	if err != nil {
 		t.Fatalf("CHECK 6 cross-origin observe: %v", err)

@@ -115,6 +115,13 @@ func (h *RouteHandler) cutMarkdown(ctx context.Context, out map[string]any, req 
 	}
 	page, next := slice(md, offset, maxChars)
 	out["markdown"], out["truncated"], out["totalChars"] = page, next != nil, count(len(md))
+	rawEnd := len(md)
+	if next != nil {
+		rawEnd = *next
+	}
+	if page != md[offset:rawEnd] {
+		out["syntheticFences"] = true
+	}
 	if req.offset > 0 {
 		out["offset"] = count(offset)
 	}

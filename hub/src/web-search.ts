@@ -86,6 +86,7 @@ interface SearchStep {
     calls?: Call[];
     waitMs?: number;
     store?: { key: string; items: unknown[]; ttlMs: number };
+    storeFused?: { key: string; snapshot: unknown; ttlMs: number };
     reply?: SearchReply & {
       attributes?: Json;
       telemetry?: SearchSummary;
@@ -161,8 +162,9 @@ async function search(host: SearchHost): Promise<SearchReply> {
     clearTimeout(timer);
     open.delete(event.id);
     ({ state, action } = searchStep({ state, event: { ...event, nowMs: Date.now() } }));
-    const { store } = action;
+    const { store, storeFused } = action;
     if (store && env.META) await writeCachedList(env.META, await sha256Hex(store.key), store.items, Date.now(), store.ttlMs);
+    if (storeFused && env.META) await writeCachedList(env.META, await sha256Hex(storeFused.key), [storeFused.snapshot], Date.now(), storeFused.ttlMs);
   }
 
   const { status, via, body, attributes = {}, telemetry, query = '', spend = [], operatorHint } = action.reply;
@@ -271,6 +273,11 @@ async function readCache({ provider, key, maxAgeMs }: NonNullable<Call['cache']>
   const hit = span?.startSpan('edgefetch.search.cache', { kind: 1, startTimeMs, attributes });
   hit?.setStatus(true);
   hit?.end();
+  if (provider === '__fused__') {
+    const snap = stored[0];
+    if (!snap || typeof snap !== 'object') return {};
+    return { cacheHit: true, storedFused: snap };
+  }
   return { cacheHit: true, stored };
 }
 

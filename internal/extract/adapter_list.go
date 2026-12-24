@@ -78,6 +78,7 @@ func AdapterIDs() []string {
 		}
 	}
 	for _, m := range loadRegistry().manifests {
+		m.ensureRoutes()
 		add(m.ID)
 		if m.Twin != nil {
 			add(m.Twin.ID)

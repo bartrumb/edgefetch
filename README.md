@@ -164,6 +164,14 @@ bench/                22-page live benchmark harness and real-page results
 docs/                 Architecture, protocol, adapter DSL, security log, and OpenAPI
 ```
 
+### Related repositories
+
+| Repository | What it is |
+|---|---|
+| [edgefetch-homeassistant](https://github.com/bartrumb/edgefetch-homeassistant) | Home Assistant integration, installed through HACS |
+| [homebrew-tap](https://github.com/bartrumb/homebrew-tap) | Homebrew formula for `brew install bartrumb/tap/edgefetch` |
+| [edgefetch-site](https://github.com/bartrumb/edgefetch-site) | Source of [edgefetch.dev](https://edgefetch.dev) |
+
 ---
 
 ## Limits

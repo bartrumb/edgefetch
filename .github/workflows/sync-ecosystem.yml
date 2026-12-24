@@ -15,7 +15,7 @@ permissions: {}
 
 jobs:
   dispatch-ecosystem:
-    name: Notify Downstream Repos (edgefetch-python, edgefetch-homeassistant, edgefetch-site)
+    name: Notify Downstream Repos (edgefetch-homeassistant, edgefetch-site)
     if: github.repository == 'bartrumb/edgefetch'
     runs-on: ubuntu-24.04
     steps:
@@ -43,7 +43,7 @@ jobs:
 
           echo "### Ecosystem Repository Sync" >> "$GITHUB_STEP_SUMMARY"
           failed=0
-          for repo in edgefetch-python edgefetch-homeassistant edgefetch-site; do
+          for repo in edgefetch-homeassistant edgefetch-site; do
             http_code=$(curl -sS -o /tmp/dispatch-resp.txt -w '%{http_code}' -X POST \
               -H "Accept: application/vnd.github+json" \
               -H "Authorization: Bearer ${DISPATCH_TOKEN}" \

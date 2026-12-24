@@ -4,6 +4,18 @@ All notable changes to EdgeFetch are documented in this file. This project adher
 
 ## [Unreleased]
 
+## [2.9.15] - 2026-12-24
+
+### Added
+- **`interact` `click`/`hover` by visible `text`.** `interact` actions now accept `text` on `click` and `hover` to resolve visible interactive controls by normalized text (exact match first, then shortest substring with positive bounding rect) and dispatch trusted CDP mouse input (#685).
+- **MCP `durationMs` and `via` timing parity.** Cloudflare Hub MCP handlers for `map`, `jobs`, `salaries`, and `read_artifact` now populate top-level `durationMs` (and `via`) consistently (#685).
+
+### Fixed
+- **Post-rerank fused search cache with default collection bound.** `search` now checks the post-rerank `__fused__` cache alongside implicit default collection lookups (`!CollectionsChosen`), serving warm repeats directly when the default collection has 0 hits without re-running live `edge-map` node discovery or rerank calls, while bypassing cleanly when collection hits match (#685).
+- **`search` `limit` runtime alias and honest type errors.** `search` keeps its deduplicated `maxResults` MCP schema while accepting numeric or numeric-string `limit` (and other numeric options) at runtime and returning `400 invalid_argument` instead of `"search body must be a JSON object"` on wrong-type fields (#685).
+- **Fast cold companion-Markdown scrapes.** Cold scrapes now honor `<link rel="alternate" type="text/markdown">` from `<head>` before guessing `<path>.md`, enforcing same-host HTTPS (including port and userinfo checks) and fetching companion Markdown without redundant artificial self-pauses while preserving SSRF, `robots.txt`, `Crawl-delay`, `429`/`Retry-After`, and circuit-breaker rules (#685).
+- **Docs and test suite hygiene.** Updated `docs/ADAPTERS.md` for `compiled.json.gz` embedding, listed related repositories in docs, and renamed version-stamped test files and test names to describe what they test (#685, #686).
+
 ## [2.9.14] - 2026-12-24
 
 ### Added

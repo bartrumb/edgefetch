@@ -233,6 +233,8 @@ type RouteDeps struct {
 	ListConnectedMcp func(ctx context.Context, ownerID string) ([]ConnectedMcpConfig, error)
 	// SaveConnectedMcpTools stores the sanitised tool list of a connector, which call_tool is later checked against.
 	SaveConnectedMcpTools func(ownerID, serverID, remoteURL string, tools []mcpfed.CachedMCPToolSchema)
+	// Now returns the current time for content-state expiry checks; nil uses time.Now.
+	Now func() time.Time
 }
 
 const interactSessionTTL = 3 * time.Minute
@@ -376,6 +378,13 @@ func (h *RouteHandler) getenv(key string) string {
 		return h.deps.Getenv(key)
 	}
 	return ""
+}
+
+func (h *RouteHandler) now() time.Time {
+	if h != nil && h.deps.Now != nil {
+		return h.deps.Now()
+	}
+	return time.Now()
 }
 
 // effectiveRobotsBypassHosts are the sites whose robots.txt a request may ask to ignore: those this hub's owner listed or,

@@ -8,7 +8,6 @@ import (
 	"net/url"
 	"regexp"
 	"strings"
-	"time"
 	"unicode/utf8"
 
 	"github.com/bartrumb/edgefetch/v2/internal/classify"
@@ -54,7 +53,7 @@ func (h *RouteHandler) twinAnswer(ctx context.Context, r scrapeRun) *scrapeAnswe
 		if doc == nil || (doc.Result.Outcome != classify.OutcomeChallenge && doc.Result.Outcome != classify.OutcomeNotFound) {
 			return nil
 		}
-		body, _ := originErrorResponse(r.u, doc.Result, decodeReplyBodyString(doc.Result), time.Now())
+		body, _ := originErrorResponse(r.u, doc.Result, decodeReplyBodyString(doc.Result), h.now())
 		body["via"], body["extractorId"] = doc.Via, doc.AdapterID
 		outcome, status := fmt.Sprint(body["outcome"]), http.StatusForbidden
 		if outcome == string(classify.OutcomeNotFound) {
@@ -63,7 +62,7 @@ func (h *RouteHandler) twinAnswer(ctx context.Context, r scrapeRun) *scrapeAnswe
 		return &scrapeAnswer{body: body, via: doc.Via, status: status, problem: outcome, outcome: outcome}
 	}
 	state := classify.ClassifyContentStateFull(classify.ContentStateInput{
-		Status: doc.Result.Status, URL: r.u, FinalURL: doc.FinalURL, Title: doc.Title, Markdown: doc.Markdown, RawHTML: doc.Body, NowMs: time.Now().UnixMilli(),
+		Status: doc.Result.Status, URL: r.u, FinalURL: doc.FinalURL, Title: doc.Title, Markdown: doc.Markdown, RawHTML: doc.Body, NowMs: h.now().UnixMilli(),
 	})
 	scrubbedFetch := extract.ScrubTwinURLSecrets(doc.FetchURL)
 	meta := map[string]any{"title": doc.Title, "sourceURL": r.u, "alternateMarkdownUrl": scrubbedFetch}
@@ -184,7 +183,7 @@ func (h *RouteHandler) atsAnswer(ctx context.Context, r scrapeRun) *scrapeAnswer
 		return nil
 	}
 	if res.Outcome == classify.OutcomeChallenge && sameSiteHost(spec.FetchURL, r.u) {
-		body, status := originErrorResponse(r.u, res, decodeReplyBodyString(res), time.Now())
+		body, status := originErrorResponse(r.u, res, decodeReplyBodyString(res), h.now())
 		body["via"], body["extractorId"] = via, spec.ID
 		return &scrapeAnswer{body: body, via: via, status: status, problem: fmt.Sprint(body["outcome"]), outcome: fmt.Sprint(body["outcome"])}
 	}

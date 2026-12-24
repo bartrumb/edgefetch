@@ -5,7 +5,6 @@ import (
 	"net/url"
 	"slices"
 	"strings"
-	"time"
 	"unicode/utf8"
 
 	"github.com/bartrumb/edgefetch/v2/internal/browser"
@@ -183,7 +182,7 @@ func (p *pageReading) needsBrowser() bool {
 		return false // Workday shows this shell for a job that is gone
 	}
 	state := classify.ClassifyContentStateFull(classify.ContentStateInput{
-		Status: p.res.Status, URL: p.run.u, FinalURL: p.finalURL, Title: p.doc.Title, Markdown: p.doc.Markdown, RawHTML: p.raw, NowMs: time.Now().UnixMilli(),
+		Status: p.res.Status, URL: p.run.u, FinalURL: p.finalURL, Title: p.doc.Title, Markdown: p.doc.Markdown, RawHTML: p.raw, NowMs: p.h.now().UnixMilli(),
 	}).State
 	return state != "closed_posting" && state != "temporarily_unavailable"
 }

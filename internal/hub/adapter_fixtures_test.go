@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/bartrumb/edgefetch/v2/internal/classify"
 	"github.com/bartrumb/edgefetch/v2/internal/crawl"
@@ -85,6 +86,9 @@ func TestScrapeReadsEveryAdaptersRecordedPage(t *testing.T) {
 	if err != nil || len(files) < 400 {
 		t.Fatalf("%d fixtures, %v", len(files), err)
 	}
+	// Recorded fixtures are historical snapshots whose JobPosting validThrough dates
+	// must be evaluated against the snapshot epoch rather than wall-clock time.
+	recordedFixtureClock := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
 	for _, file := range files {
 		name := filepath.Base(filepath.Dir(filepath.Dir(file))) + "/" + filepath.Base(file)
 		raw, err := os.ReadFile(file)
@@ -109,7 +113,7 @@ func TestScrapeReadsEveryAdaptersRecordedPage(t *testing.T) {
 				if fx.AllowPageKeyTwins != nil {
 					req.AllowPageKeyTwins = *fx.AllowPageKeyTwins
 				}
-				return scrapeInternetAs(ctx, t, site, req)
+				return scrapeInternetAt(ctx, t, site, req, recordedFixtureClock)
 			}
 			twin, _ := extract.ResolveDeclarativeTwinWithOptions(fx.InputURL, extract.DeclarativeResolveOptions{AllowPageKeyTwins: fx.AllowPageKeyTwins})
 			site := &anySite{status: http.StatusOK, contentType: recordedContentType(fx.MockPayload, fx.Mode == "html"), body: fx.MockPayload}
@@ -162,4 +166,29 @@ func sameAddress(a, b string) bool {
 	ua, errA := url.Parse(a)
 	ub, errB := url.Parse(b)
 	return errA == nil && errB == nil && ua.Host == ub.Host && ua.Path == ub.Path
+}
+
+func TestScrapeValidThroughExpiryRespectsRouteClock(t *testing.T) {
+	body := `<!doctype html><html><head><title>Staff Engineer</title>` +
+		`<script type="application/ld+json">{"@context":"https://schema.org","@type":"JobPosting",` +
+		`"title":"Staff Engineer","datePosted":"2026-12-01","validThrough":"2026-12-22T23:55:00.000Z",` +
+		`"hiringOrganization":{"@type":"Organization","name":"Acme Labs"},` +
+		`"jobLocation":{"@type":"Place","address":{"@type":"PostalAddress","addressLocality":"Austin","addressRegion":"TX","addressCountry":"US"}},` +
+		`"description":"<p>Design reliable distributed web extraction services and API adapters for production traffic.</p>"}</script>` +
+		`</head><body><main><h1>Staff Engineer</h1><p>Design reliable distributed web extraction services and API adapters for production traffic.</p></main></body></html>`
+	req := ScrapeRequest{URL: "https://jobs.example.com/roles/staff-engineer", NoCache: true, Formats: []any{"markdown"}}
+
+	// Within the 24-hour grace window after validThrough: still active.
+	withinGrace := time.Date(2026, 12, 23, 12, 0, 0, 0, time.UTC)
+	outActive, statusActive := scrapeInternetAt(t.Context(), t, &anySite{status: http.StatusOK, contentType: "text/html", body: body}, req, withinGrace)
+	if statusActive != http.StatusOK || outActive["contentState"] != "active" {
+		t.Fatalf("within grace: status=%d contentState=%v reason=%v", statusActive, outActive["contentState"], outActive["contentStateReason"])
+	}
+
+	// Past the 24-hour grace window after validThrough: closed_posting.
+	pastGrace := time.Date(2026, 12, 24, 0, 5, 0, 0, time.UTC)
+	outClosed, statusClosed := scrapeInternetAt(t.Context(), t, &anySite{status: http.StatusOK, contentType: "text/html", body: body}, req, pastGrace)
+	if statusClosed != http.StatusOK || outClosed["contentState"] != "closed_posting" {
+		t.Fatalf("past grace: status=%d contentState=%v reason=%v", statusClosed, outClosed["contentState"], outClosed["contentStateReason"])
+	}
 }

@@ -4,7 +4,6 @@ import (
 	"net/url"
 	"regexp"
 	"strings"
-	"time"
 
 	"github.com/bartrumb/edgefetch/v2/internal/classify"
 	"github.com/bartrumb/edgefetch/v2/internal/docformat"
@@ -143,7 +142,7 @@ func (h *RouteHandler) scrapeEnvelope(in scrapeEnvelopeInput) map[string]any {
 	state := classify.ClassifyContentStateFull(classify.ContentStateInput{
 		Status: in.Status, URL: in.URL, FinalURL: in.FinalURL, Title: in.Title, Markdown: in.Markdown,
 		RawHTML: rawBodyForContentState(in.RawBody, in.ContentType), Rendered: in.Rendered || in.RenderedVia != "",
-		ValidThrough: in.ValidThrough, NowMs: time.Now().UnixMilli(),
+		ValidThrough: in.ValidThrough, NowMs: h.now().UnixMilli(),
 	})
 	out["contentState"] = state.State
 	if state.Reason != "" {

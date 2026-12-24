@@ -91,7 +91,7 @@ func (c *call) addDiscovered(domain string, boards []DiscoveredATSBoard) {
 // readCareersPages finds the board of a company given by name through its own careers page, so a board of the same name
 // on another job-board host is not taken for it.
 func (c *call) readCareersPages() {
-	if c.in.company == "" || len(c.in.domains) > 0 || c.in.offset != 0 {
+	if c.in.company == "" || len(c.in.domains) > 0 || c.in.boardOffset != 0 {
 		return
 	}
 	domains := CompanyCareersDomains(c.in.company)
@@ -218,7 +218,7 @@ func (c *call) boardPage(candidate, url string) PageRequest {
 // probeCompanyBoards reads the boards the company is known to use, and those its name suggests. A board that lists jobs
 // holds every opening, so no web search is needed after one.
 func (c *call) probeCompanyBoards() {
-	if c.careersHit || c.in.company == "" || len(c.in.domains) > 0 || c.scope.slug == "" || c.in.offset != 0 {
+	if c.careersHit || c.in.company == "" || len(c.in.domains) > 0 || c.scope.slug == "" || c.in.boardOffset != 0 {
 		return
 	}
 	known := c.knownBoards(c.in.company)

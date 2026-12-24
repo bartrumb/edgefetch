@@ -356,8 +356,18 @@ func TestCrawlJobHelpersAndBatchFormatting(t *testing.T) {
 	}
 	md1 := 1
 	stEcho := StatusReply(Record{ID: "crw_echo", UserID: "owner", Status: "completed", Limit: 2, MaxDepth: &md1}, 0, 25, 1)
-	if stEcho["limit"] != 2 || stEcho["maxDepth"] != 1 || stEcho["pageLimit"] != 25 {
-		t.Fatalf("StatusReply must echo crawl limit=2, maxDepth=1 and pageLimit=25; got %+v", stEcho)
+	if stEcho["limit"] != 2 || stEcho["maxDepth"] != 1 {
+		t.Fatalf("StatusReply must echo crawl limit=2 and maxDepth=1; got %+v", stEcho)
+	}
+	if _, hasPageLimit := stEcho["pageLimit"]; hasPageLimit {
+		t.Fatalf("StatusReply must not emit pageLimit; got %+v", stEcho)
+	}
+	if _, hasRPS := stEcho["resultPageSize"]; hasRPS {
+		t.Fatalf("StatusReply must omit resultPageSize when hasMore=false; got %+v", stEcho)
+	}
+	stMore := StatusReply(Record{ID: "crw_more", UserID: "owner", Status: "completed", Limit: 50, MaxDepth: &md1}, 0, 25, 30)
+	if stMore["limit"] != 50 || stMore["hasMore"] != true || stMore["nextOffset"] != 25 || stMore["resultPageSize"] != 25 {
+		t.Fatalf("StatusReply with hasMore=true must emit resultPageSize=25; got %+v", stMore)
 	}
 	md0 := 0
 	stZero := StatusReply(Record{ID: "crw_zero", UserID: "owner", Status: "completed", Limit: 1, MaxDepth: &md0}, 0, 25, 1)

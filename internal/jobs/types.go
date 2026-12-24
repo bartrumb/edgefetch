@@ -132,6 +132,8 @@ type StructuredJobRecord struct {
 	PayUnknown    bool           `json:"payUnknown,omitempty"`
 	// PayCurrencyMismatch: pay is listed, but not in USD, so a USD minBase could not be compared.
 	PayCurrencyMismatch bool `json:"payCurrencyMismatch,omitempty"`
+	// PayBasisMismatch: pay is listed in USD, but in another basis (such as OTE or total comp) than the filter requested.
+	PayBasisMismatch bool `json:"payBasisMismatch,omitempty"`
 	// RemoteBasis says why the posting passed `remote: true`: "workplace_type", "location_text" or "hybrid".
 	RemoteBasis    string  `json:"remoteBasis,omitempty"`
 	PayVerified    *bool   `json:"payVerified,omitempty"`

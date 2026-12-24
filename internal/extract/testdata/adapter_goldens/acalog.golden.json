@@ -46,6 +46,11 @@
     "ok": false
   },
   {
+    "fixture": "default.json",
+    "case": "negative:adapter-directory-prose-mention",
+    "ok": false
+  },
+  {
     "fixture": "index-script-notice.json",
     "case": "positive",
     "ok": true,

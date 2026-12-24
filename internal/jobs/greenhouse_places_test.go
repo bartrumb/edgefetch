@@ -51,3 +51,50 @@ func TestGreenhouseBoardNamesEachPlaceOnce(t *testing.T) {
 		}
 	}
 }
+
+func TestDeduplicateJobLocations(t *testing.T) {
+	cases := []struct {
+		name string
+		in   []string
+		want []string
+	}{
+		{
+			name: "collapses US state and country suffixes keeping most specific",
+			in:   []string{"Austin, TX", "Austin, TX, United States", "Austin, US", "Austin, Texas, USA"},
+			want: []string{"Austin, TX, United States"},
+		},
+		{
+			name: "collapses order-independently when fuller label arrives last",
+			in:   []string{"Austin, TX", "Austin, US", "Austin, TX, United States"},
+			want: []string{"Austin, TX, United States"},
+		},
+		{
+			name: "collapses UK country aliases",
+			in:   []string{"London, UK", "London, United Kingdom"},
+			want: []string{"London, United Kingdom"},
+		},
+		{
+			name: "keeps distinct states separate",
+			in:   []string{"Portland, OR", "Portland, ME"},
+			want: []string{"Portland, OR", "Portland, ME"},
+		},
+		{
+			name: "keeps distinct cities and remote labels",
+			in:   []string{"Austin, TX", "San Francisco, CA", "Remote - US"},
+			want: []string{"Austin, TX", "San Francisco, CA", "Remote - US"},
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got := DeduplicateJobLocations(tc.in)
+			if len(got) != len(tc.want) {
+				t.Fatalf("DeduplicateJobLocations(%v) = %v, want %v", tc.in, got, tc.want)
+			}
+			for i := range tc.want {
+				if got[i] != tc.want[i] {
+					t.Errorf("idx %d: got %q, want %q (full=%v)", i, got[i], tc.want[i], got)
+				}
+			}
+		})
+	}
+}

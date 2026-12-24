@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"regexp"
 	"slices"
+	"strings"
 	"sync"
 
 	"github.com/bartrumb/edgefetch/v2/internal/mcpfed"
@@ -46,7 +47,8 @@ type Answer struct {
 var viewedFields = []string{
 	"ok", "status", "outcome", "error", "message", "visibility", "nextOffset", "matches",
 	"screenshotArtifactId", "screenshotNote", "actionScreenshots", "actionScreenshotArtifacts",
-	"coverage", "unverifiedLeads", "truncated", "markdownArtifactId",
+	"coverage", "unverifiedLeads", "fallbackSearch", "fallbackRan", "leadsDropped", "leadsDroppedReasons",
+	"strictPay", "payUnknownExcludedCount", "truncated", "markdownArtifactId", "url", "finalUrl",
 }
 
 // viewOf names the fields of a tool's body that Finish needs, or is nil for all of it. Pages can be larger than a
@@ -143,19 +145,49 @@ func (f *finishing) read(status int, raw json.RawMessage) {
 				}
 			}
 		}
+	case "crawl":
+		f.remove = append(f.remove, "pageLimit")
 	case "jobs":
+		if !f.failed && f.FallbackSearch {
+			legacyNode := f.body["fallbackSearch"] == nil
+			if legacyNode {
+				f.set["fallbackSearch"] = true
+			}
+			if legacyNode && f.body["coverage"] == "none" && f.body["fallbackRan"] == nil {
+				f.set["fallbackRan"] = true
+			}
+		}
+		if !f.failed && f.body["strictPay"] == true && f.body["payUnknownExcludedCount"] == nil {
+			f.set["payUnknownExcludedCount"] = 0
+		}
 		if !f.failed && f.body["coverage"] == "none" {
 			hasLeads := false
 			if n, ok := f.body["unverifiedLeads"].(float64); ok && n > 0 {
 				hasLeads = true
 			}
 			if !hasLeads {
-				f.set["suggestion"] = `No ATS board postings could be read (coverage="none"); retry with fallbackSearch:true for web-search career leads, or pass boardUrl / urls / domains if you know the company's job board.`
+				fallbackAlreadyRan := f.FallbackSearch || f.body["fallbackRan"] == true || f.body["fallbackSearch"] == true
+				if fallbackAlreadyRan {
+					if dropped, ok := f.body["leadsDropped"].(float64); ok && dropped > 0 {
+						f.set["suggestion"] = fmt.Sprintf(`No ATS board postings could be read (coverage="none"), and fallback web search found no verified company leads (%d off-topic or redirect hit(s) dropped); pass boardUrl / urls / domains if you know the company's job board.`, int(dropped))
+					} else {
+						f.set["suggestion"] = `No ATS board postings or matching web-search career leads were found (coverage="none"); pass boardUrl / urls / domains if you know the company's job board.`
+					}
+				} else {
+					f.set["suggestion"] = `No ATS board postings could be read (coverage="none"); retry with fallbackSearch:true for web-search career leads, or pass boardUrl / urls / domains if you know the company's job board.`
+				}
 			}
 		}
 	case "interact":
 		f.dropStoredScreenshots()
-		f.remove = append(f.remove, "actionResults")
+		f.remove = append(f.remove, "actionResults", "records")
+		if !f.failed {
+			if u, _ := f.body["url"].(string); strings.TrimSpace(u) == "" {
+				if fu, _ := f.body["finalUrl"].(string); strings.TrimSpace(fu) != "" {
+					f.set["url"] = fu
+				}
+			}
+		}
 	case "company", "salaries":
 		if !f.IncludeMarkdown {
 			f.remove = append(f.remove, "markdown")

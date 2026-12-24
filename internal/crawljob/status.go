@@ -89,7 +89,7 @@ func PageRange(offset, limit int) (from, count int) {
 }
 
 // StatusReply describes a crawl and the pages from offset on, out of those a hub has stored.
-// "limit" echoes the crawl's configured max-pages budget (r.Limit); "pageLimit" is the pagination slice size.
+// "limit" echoes the crawl's configured max-pages budget (r.Limit); "resultPageSize" is emitted only when hasMore is true.
 func StatusReply(r Record, offset, pageLimit, stored int) map[string]any {
 	crawlLimit := r.Limit
 	if crawlLimit < 1 {
@@ -99,13 +99,13 @@ func StatusReply(r Record, offset, pageLimit, stored int) map[string]any {
 		"id": r.ID, "rootUrl": r.RootURL, "status": r.Status,
 		"discoveredCount": r.Counts.Discovered, "fetchedCount": r.Counts.Fetched, "failedCount": r.Counts.Failed,
 		"createdAt": r.CreatedAt, "updatedAt": r.UpdatedAt, "finishedAt": r.FinishedAt,
-		"offset": offset, "limit": crawlLimit, "pageLimit": pageLimit, "hasMore": false, "nextOffset": nil,
+		"offset": offset, "limit": crawlLimit, "hasMore": false, "nextOffset": nil,
 	}
 	if r.MaxDepth != nil {
 		out["maxDepth"] = *r.MaxDepth
 	}
 	if offset >= 0 && pageLimit >= 0 && offset < stored && pageLimit < stored-offset {
-		out["hasMore"], out["nextOffset"] = true, offset+pageLimit
+		out["hasMore"], out["nextOffset"], out["resultPageSize"] = true, offset+pageLimit, pageLimit
 	}
 	if r.CollectionID != "" {
 		out["collectionId"] = tenant.CollectionName(r.CollectionID, r.UserID)

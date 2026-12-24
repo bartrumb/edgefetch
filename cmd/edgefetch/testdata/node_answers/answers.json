@@ -1012,7 +1012,7 @@
         },
         "extractorId": "npm-registry",
         "finalUrl": "https://www.npmjs.com/package/parity-widget",
-        "markdown": "# parity-widget@1.2.0\n\nA tiny widget.",
+        "markdown": "# parity-widget@1.2.0\n\nA tiny widget.\n\n- **Install**: `npm`",
         "markdownArtifactId": "md:<id>",
         "metadata": {
           "alternateMarkdownUrl": "https://registry.npmjs.org/parity-widget",
@@ -1021,10 +1021,10 @@
           "sourceURL": "https://www.npmjs.com/package/parity-widget",
           "title": "parity-widget@1.2.0"
         },
-        "nextOffset": 37,
+        "nextOffset": 58,
         "ok": true,
         "pipelineVersion": 52,
-        "remainingChars": 213,
+        "remainingChars": 192,
         "rendered": false,
         "sourceUrl": "https://registry.npmjs.org/parity-widget",
         "sourceUsed": "adapter_twin",

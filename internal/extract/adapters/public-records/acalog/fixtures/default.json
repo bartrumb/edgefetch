@@ -38,5 +38,14 @@
       "finalUrl": "https://csulb.catalog.acalog.com/ajax/preview_course.php?catoid=12&coid=1397",
       "payload": "<!doctype html><html><head><title>Loading...</title></head><body><div id=\"app\"></div></body></html>"
     }
+  ],
+  "formatterOnlyNegativeCases": [
+    {
+      "name": "adapter-directory-prose-mention",
+      "status": 200,
+      "inputUrl": "https://edgefetch.dev/adapters/directory/",
+      "finalUrl": "https://edgefetch.dev/adapters/directory/",
+      "payload": "<!doctype html><html><head><title>Adapter Directory | EdgeFetch</title><meta property=\"og:site_name\" content=\"EdgeFetch\"></head><body><main><h1>Adapter Directory</h1><article><h2>Acalog University Course Catalogs</h2><p>Extracts Acalog university catalog course descriptions from <code>preview_course_nopop.php</code> and <code>content.php</code> on <code>*.acalog.com</code> domains while honoring robots.txt.</p></article></main></body></html>"
+    }
   ]
 }

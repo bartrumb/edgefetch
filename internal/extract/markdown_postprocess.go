@@ -800,12 +800,14 @@ func sliceMarkdownWithOffsetAndMaxChars(
 		for cut > 0 && cut < len(windowSrc) && (windowSrc[cut]&0xC0) == 0x80 {
 			cut--
 		}
-		minCut := int(float64(maxChars) * 0.6)
-		if paraBreak := strings.LastIndex(windowSrc[:cut], "\n\n"); paraBreak >= minCut {
+		minParaCut := int(float64(maxChars) * 0.85)
+		minLineCut := int(float64(maxChars) * 0.75)
+		minSpaceCut := int(float64(maxChars) * 0.60)
+		if paraBreak := strings.LastIndex(windowSrc[:cut], "\n\n"); paraBreak >= minParaCut {
 			cut = paraBreak
-		} else if lineBreak := strings.LastIndexByte(windowSrc[:cut], '\n'); lineBreak >= minCut {
+		} else if lineBreak := strings.LastIndexByte(windowSrc[:cut], '\n'); lineBreak >= minLineCut {
 			cut = lineBreak
-		} else if spaceBreak := strings.LastIndexByte(windowSrc[:cut], ' '); spaceBreak >= minCut {
+		} else if spaceBreak := strings.LastIndexByte(windowSrc[:cut], ' '); spaceBreak >= minSpaceCut {
 			cut = spaceBreak
 		}
 		rawSliced := strings.TrimRight(windowSrc[:cut], " \t\r\n")

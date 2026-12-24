@@ -803,7 +803,7 @@ func (h *RouteHandler) buildExtractedScrapeOutput(
 	} else if rawBody == "" && res.SourceTruncated { // the node sent the text of the page, not the page
 		addSourceCut(out, res.Bytes)
 	}
-	if len(records) > 0 {
+	if len(records) > 0 && (req.interactSpec == nil || opts.wants("records")) {
 		out["records"] = extract.EncodeRecordURLs(records)
 	}
 	if branding != nil {

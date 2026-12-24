@@ -23,14 +23,17 @@ type callInput struct {
 	includeHybrid    bool
 	minBase          *float64
 	minBaseMode      string
+	basis            string
 	strictPay        bool
 	postedWithinDays *float64
 	exclude          []JobExcludeEntry
 
-	limit     int
-	offset    int
-	icimsPage string
-	resume    *continuation
+	limit          int
+	offset         int
+	boardOffset    int
+	hasBoardOffset bool
+	icimsPage      string
+	resume         *continuation
 
 	includeBuiltIn     bool
 	includePublicFeeds bool
@@ -50,6 +53,8 @@ var (
 	rePathOnward   = newLazyRegexp(`/.*$`)
 	reDomainName   = newLazyRegexp(`(?i)^[a-z0-9.-]+\.[a-z]{2,}$`)
 	reIcimsCursor  = newLazyRegexp(`(?i)^pr=([0-9]+)$`)
+	reBoardCursor  = newLazyRegexp(`(?i)^board:([0-9]+)$`)
+	reMatchCursor  = newLazyRegexp(`(?i)^match:([0-9]+)$`)
 	reOnlyDigits   = newLazyRegexp(`^[0-9]+$`)
 	remoteLocation = map[string]bool{"remote": true, "anywhere": true, "work from home": true, "wfh": true}
 )
@@ -125,6 +130,12 @@ func readCallInput(payload map[string]any) (callInput, map[string]any) {
 	if mode := payload["minBaseMode"]; mode == "ceiling" || mode == "overlap" {
 		in.minBaseMode = mode.(string)
 	}
+	if rawBasis, isText := payload["basis"].(string); isText {
+		switch strings.ToLower(trimSpaceJS(rawBasis)) {
+		case "base", "total", "ote", "all":
+			in.basis = strings.ToLower(trimSpaceJS(rawBasis))
+		}
+	}
 	if f, isNum := number(payload["postedWithinDays"]); isNum && f > 0 {
 		in.postedWithinDays = &f
 	}
@@ -146,17 +157,34 @@ func readCallInput(payload map[string]any) (callInput, map[string]any) {
 	return in, nil
 }
 
-// readPosition reads where the search starts: an offset into a board, an iCIMS page, or the rest of a broad search.
+// readPosition reads where the search starts: a matched-result offset / "match:<n>" cursor,
+// a raw boardOffset / numeric board cursor, an iCIMS page, or the rest of a broad search.
 func (in *callInput) readPosition(payload map[string]any) {
 	cursor, _ := payload["cursor"].(string)
 	cursor = trimSpaceJS(cursor)
 	if m := reIcimsCursor.FindStringSubmatch(cursor); m != nil {
 		in.icimsPage = m[1]
 	}
-	if f, isNum := number(payload["offset"]); isNum && f >= 0 {
-		in.offset = int(min(10000, math.Floor(f)))
+	if f, isNum := number(payload["boardOffset"]); isNum && f >= 0 {
+		in.boardOffset = int(min(10000, math.Floor(f)))
+		in.hasBoardOffset = true
+	} else if m := reBoardCursor.FindStringSubmatch(cursor); m != nil {
+		n, err := strconv.Atoi(m[1])
+		if err != nil {
+			n = 10000
+		}
+		in.boardOffset = min(10000, n)
 	} else if reOnlyDigits.MatchString(cursor) {
 		n, err := strconv.Atoi(cursor)
+		if err != nil {
+			n = 10000
+		}
+		in.boardOffset = min(10000, n)
+	}
+	if f, isNum := number(payload["offset"]); isNum && f >= 0 {
+		in.offset = int(min(10000, math.Floor(f)))
+	} else if m := reMatchCursor.FindStringSubmatch(cursor); m != nil {
+		n, err := strconv.Atoi(m[1])
 		if err != nil {
 			n = 10000
 		}

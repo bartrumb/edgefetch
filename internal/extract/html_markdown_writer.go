@@ -51,10 +51,12 @@ func (w *htmlMarkdownWriter) write(html string) string {
 	md = w.writeFigures(md)
 	md = w.writeTables(md)
 	md = w.writeInlineCode(md)
+	md = separateAdjacentInlineLabels(md)
 	md = w.writeLinkedHeadings(md)
 	md = writeHeadings(md)
 	md = writeDetails(md)
 	md = writeSummaries(md)
+	md = writeSelects(md)
 	md = w.writeInlineLinks(md)
 	for _, mark := range textMarks {
 		md = mark.write(md)
@@ -78,6 +80,34 @@ func separateAdjacentElements(html string) string {
 	}
 	if indexFoldASCIIExtract(html, "</code><code") >= 0 {
 		html = insertSpaceBetweenAdjacentCloseOpenTag(html, "</code>", "<code")
+	}
+	return html
+}
+
+// separateAdjacentInlineLabels runs after <pre> and <code> are stashed so syntax-highlighted token spans inside code
+// blocks are untouched while touching prose labels/sub-labels (e.g. <strong>Title</strong><span>sub</span>) gain a space.
+func separateAdjacentInlineLabels(html string) string {
+	for _, pair := range [][2]string{
+		{"</strong>", "<span"},
+		{"</b>", "<span"},
+		{"</strong>", "<small"},
+		{"</b>", "<small"},
+		{"</strong>", "<em"},
+		{"</b>", "<em"},
+		{"</a>", "<span"},
+		{"</a>", "<small"},
+		{"</a>", "<strong"},
+		{"</a>", "<b"},
+		{"</span>", "<strong"},
+		{"</span>", "<b"},
+		{"</span>", "<small"},
+		{"</button>", "<a"},
+		{"</button>", "<button"},
+		{"</button>", "<span"},
+	} {
+		if indexFoldASCIIExtract(html, pair[0]+pair[1]) >= 0 {
+			html = insertSpaceBetweenAdjacentCloseOpenTag(html, pair[0], pair[1])
+		}
 	}
 	return html
 }
@@ -506,6 +536,51 @@ func writeSummaries(html string) string {
 		}
 		return "\n\n**" + text + "**\n\n"
 	}, maxHTMLScanChars, 4096)
+}
+
+// writeSelects replaces <select> controls with their currently selected <option> label(s) (or the first non-empty
+// option for a single-select with no explicit `selected` attribute), preventing unselected option lists from
+// concatenating into prose.
+func writeSelects(html string) string {
+	if indexFoldASCIIExtract(html, "<select") < 0 {
+		return html
+	}
+	return replacePairedHTMLElementsLinear(html, []string{"select"}, func(_, _, attrs, inner string) string {
+		selAttrs := parseTagAttrs(attrs)
+		_, isMultiple := selAttrs["multiple"]
+		var firstLabel string
+		var selected []string
+		replacePairedHTMLElementsLinear(inner, []string{"option"}, func(_, _, optAttrs, optInner string) string {
+			parsed := parseTagAttrs(optAttrs)
+			label := cleanInlineHTML(optInner)
+			if label == "" {
+				label = strings.TrimSpace(firstNonEmptyString(parsed["label"], parsed["value"]))
+			}
+			if label == "" {
+				return ""
+			}
+			if firstLabel == "" {
+				firstLabel = label
+			}
+			if _, ok := parsed["selected"]; ok {
+				selected = append(selected, label)
+			}
+			return ""
+		}, maxHTMLScanChars, 2048)
+		if isMultiple {
+			if len(selected) == 0 {
+				return " "
+			}
+			return " " + strings.Join(selected, ", ") + " "
+		}
+		if len(selected) > 0 {
+			return " " + selected[0] + " "
+		}
+		if firstLabel != "" {
+			return " " + firstLabel + " "
+		}
+		return " "
+	}, maxHTMLScanChars, 16384)
 }
 
 func (w *htmlMarkdownWriter) linkTarget(attrs string) string {

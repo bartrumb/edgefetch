@@ -2,6 +2,10 @@ package jobs
 
 import "testing"
 
+func buildUnverifiedLeadsForCompany(hits []FallbackSearchHit, limit int, company string, domains []string) []UnverifiedLead {
+	return BuildUnverifiedLeadsReport(hits, limit, company, domains).Leads
+}
+
 func TestPlanFallbackSearchIsOptIn(t *testing.T) {
 	base := FallbackSearchPlanInput{Coverage: CoverageNone, Company: "Examplecorp", Query: "Platform Engineer"}
 	if p := PlanFallbackSearch(base); p.Run {
@@ -32,7 +36,7 @@ func TestPlanFallbackSearchUsesDomainWhenNoCompany(t *testing.T) {
 }
 
 func TestBuildUnverifiedLeadsFlagsAndFilters(t *testing.T) {
-	leads := BuildUnverifiedLeadsForCompany([]FallbackSearchHit{
+	leads := buildUnverifiedLeadsForCompany([]FallbackSearchHit{
 		{Title: "Careers at Examplecorp", URL: "https://careers.example.com/jobs#top", Snippet: "Open roles"},
 		{Title: "dup", URL: "https://careers.example.com/jobs"},
 		{Title: "insecure", URL: "http://careers.example.com/other"},
@@ -51,7 +55,7 @@ func TestBuildUnverifiedLeadsFlagsAndFilters(t *testing.T) {
 	if leads[0].URL != "https://careers.example.com/jobs" || leads[1].Title != "jobs.example.org" || leads[1].Snippet != "Role description" {
 		t.Fatalf("unexpected leads: %+v", leads)
 	}
-	if got := BuildUnverifiedLeadsForCompany(nil, 5, "", nil); got == nil || len(got) != 0 {
+	if got := buildUnverifiedLeadsForCompany(nil, 5, "", nil); got == nil || len(got) != 0 {
 		t.Fatalf("no hits must give an empty, non-nil slice, got %#v", got)
 	}
 }
@@ -69,12 +73,12 @@ func TestBuildUnverifiedLeadsUnwrapsRedirectsAndDropsOffCompanyNoise(t *testing.
 		{Title: "NSPE Job Board", URL: "https://www.nspe.org/resources/career-center", Snippet: "Professional engineers careers"},
 		{Title: "O*NET OnLine Engineering", URL: "https://www.onetonline.org/find/career?c=15", Snippet: "Occupational engineering overview"},
 	}
-	leads := BuildUnverifiedLeadsForCompany(hits, 10, "NotARealCompanyXYZ123", nil)
+	leads := buildUnverifiedLeadsForCompany(hits, 10, "NotARealCompanyXYZ123", nil)
 	if len(leads) != 1 || leads[0].URL != "https://notarealcompanyxyz123.example/careers" || leads[0].Verified {
 		t.Fatalf("expected only unwrapped company lead, got %+v", leads)
 	}
 	// When all hits are opaque wrappers or generic directories, result is empty non-nil slice.
-	noiseOnly := BuildUnverifiedLeadsForCompany(hits[3:], 10, "NotARealCompanyXYZ123", nil)
+	noiseOnly := buildUnverifiedLeadsForCompany(hits[3:], 10, "NotARealCompanyXYZ123", nil)
 	if noiseOnly == nil || len(noiseOnly) != 0 {
 		t.Fatalf("expected empty non-nil leads for off-company noise, got %#v", noiseOnly)
 	}
@@ -88,15 +92,51 @@ func TestBuildUnverifiedLeadsPreservesSearchCompanyCareersAndWorkdaySubdomains(t
 		{Title: "Google SERP", URL: "https://www.google.com/search?q=google+careers", Snippet: "Google careers"},
 		{Title: "Google Opaque Goto", URL: "https://www.google.com/goto?id=xyz", Snippet: "Google careers"},
 	}
-	leads := BuildUnverifiedLeadsForCompany(hits, 10, "Google", nil)
+	leads := buildUnverifiedLeadsForCompany(hits, 10, "Google", nil)
 	if len(leads) != 3 {
 		t.Fatalf("expected 3 legitimate Google career URLs preserved (SERP & opaque goto dropped), got %d: %+v", len(leads), leads)
 	}
-	ddg := BuildUnverifiedLeadsForCompany([]FallbackSearchHit{
+	ddg := buildUnverifiedLeadsForCompany([]FallbackSearchHit{
 		{Title: "DuckDuckGo Hiring", URL: "https://duckduckgo.com/hiring", Snippet: "Open positions at DuckDuckGo"},
 		{Title: "DDG SERP", URL: "https://duckduckgo.com/?q=duckduckgo+hiring", Snippet: "DuckDuckGo hiring"},
 	}, 10, "DuckDuckGo", nil)
 	if len(ddg) != 1 || ddg[0].URL != "https://duckduckgo.com/hiring" {
 		t.Fatalf("expected duckduckgo.com/hiring preserved and SERP dropped, got %+v", ddg)
+	}
+}
+
+func TestBuildUnverifiedLeadsReportTracksDropReasonsAndStrictCompanyToken(t *testing.T) {
+	hits := []FallbackSearchHit{
+		{Title: "Google Redirect", URL: "https://www.google.com/goto?id=abc", Snippet: "NotARealCompanyXYZ123"},
+		{Title: "Private IP Redirect", URL: "https://www.google.com/url?q=https%3A%2F%2F127.0.0.1%2Fcareers", Snippet: "NotARealCompanyXYZ123"},
+		{Title: "Insecure", URL: "http://notarealcompanyxyz123.example/careers", Snippet: "NotARealCompanyXYZ123"},
+		{Title: "Generic Directory", URL: "https://careers.example.com/jobs", Snippet: "Engineering roles"},
+		{Title: "Valid 1", URL: "https://notarealcompanyxyz123.example/jobs#top", Snippet: "NotARealCompanyXYZ123 careers"},
+		{Title: "Valid Dup", URL: "https://notarealcompanyxyz123.example/jobs", Snippet: "NotARealCompanyXYZ123 careers"},
+	}
+	rep := BuildUnverifiedLeadsReport(hits, 10, "NotARealCompanyXYZ123", nil)
+	if len(rep.Leads) != 1 || rep.Leads[0].URL != "https://notarealcompanyxyz123.example/jobs" {
+		t.Fatalf("expected 1 kept lead, got %+v", rep.Leads)
+	}
+	if rep.Dropped != 5 {
+		t.Fatalf("expected 5 dropped leads, got %d (%+v)", rep.Dropped, rep.DroppedReasons)
+	}
+	for reason, want := range map[string]int{
+		"redirect_url":          1,
+		"non_public_host":       1,
+		"non_https_or_invalid":  1,
+		"company_token_missing": 1,
+		"duplicate":             1,
+	} {
+		if rep.DroppedReasons[reason] != want {
+			t.Errorf("drop reason %q = %d, want %d (all=%+v)", reason, rep.DroppedReasons[reason], want, rep.DroppedReasons)
+		}
+	}
+	// Substring trap regression: example.com must NOT match "Examplecorp".
+	trap := BuildUnverifiedLeadsReport([]FallbackSearchHit{
+		{Title: "Hit 0", URL: "https://careers.example.com/jobs", Snippet: "Open roles"},
+	}, 10, "Examplecorp", nil)
+	if len(trap.Leads) != 0 || trap.Dropped != 1 || trap.DroppedReasons["company_token_missing"] != 1 {
+		t.Fatalf("expected example.com dropped for Examplecorp, got %+v", trap)
 	}
 }

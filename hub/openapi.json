@@ -4,7 +4,7 @@
   "info": {
     "title": "EdgeFetch Hub API",
     "summary": "Self-hosted web scraping, search, browser automation, and MCP coordinator for AI agents.",
-    "version": "2.9.9",
+    "version": "2.9.10",
     "description": "EdgeFetch Hub coordinates polite outbound-only Go worker nodes (HTTP/2, Headless Chromium, Poppler PDF/OCR, and built-in keyless site adapters) with strict RFC 9309 robots.txt and Content-Signal compliance, D1 FTS5 hybrid search, R2 content-addressed artifacts, self-hosted OAuth 2.1 PKCE, and Streamable HTTP Model Context Protocol (`POST /mcp`).",
     "contact": {
       "name": "EdgeFetch",
@@ -4997,7 +4997,8 @@
                   ]
                 },
                 "selector": {
-                  "type": "string"
+                  "type": "string",
+                  "description": "CSS selector targeting an element (for click, fill, type, select, press, hover, wait, or to scope observe to interactive descendants of a container)."
                 },
                 "ref": {
                   "type": "integer",
@@ -5322,10 +5323,20 @@
             "default": "floor",
             "description": "How minBase compares against salary ranges: \"floor\" (pay.min >= minBase) or \"overlap\" / \"ceiling\" (pay.max >= minBase)."
           },
+          "basis": {
+            "type": "string",
+            "enum": [
+              "base",
+              "total",
+              "ote",
+              "all"
+            ],
+            "description": "Optional pay-basis filter (\"base\", \"total\", \"ote\", or \"all\"). Defaults to \"base\" when minBase is set so total-comp/OTE postings are not mixed into base-salary comparisons unless basis: \"all\" is passed."
+          },
           "strictPay": {
             "type": "boolean",
             "default": false,
-            "description": "When true and minBase is set, exclude every posting whose pay cannot be compared: not listed, not checked because it was past the detail-enrichment limit, or listed in another currency. The response counts them in payUnknownExcludedCount (of which payUnverifiedCount were never checked) and a note says how many were excluded. Without strictPay such postings are returned with payUnknown: true (no pay found) or payCurrencyMismatch: true (pay listed, not in USD)."
+            "description": "When true and minBase is set, exclude every posting whose pay cannot be compared: not listed, not checked because it was past the detail-enrichment limit, listed in another currency, or listed in another pay basis. The response always emits payUnknownExcludedCount (plus payCurrencyExcludedCount / payBasisExcludedCount when non-zero) and a note explaining exclusions. Without strictPay such postings are returned with payUnknown: true, payCurrencyMismatch: true, or payBasisMismatch: true."
           },
           "postedWithinDays": {
             "type": "integer",
@@ -5336,7 +5347,7 @@
           "fallbackSearch": {
             "type": "boolean",
             "default": false,
-            "description": "Opt in: when coverage is \"none\" (no board could be read), run one web search for \"<company> <query> careers\" and return its hits as unverifiedLeads (verified: false), never mixed into jobs. Spends search budget. If the search backend is unavailable the call still succeeds with warnings: [\"search_backend_unavailable\"]."
+            "description": "Opt in: when coverage is \"none\" (no board could be read), run one web search for \"<company> <query> careers\" and return its hits as unverifiedLeads (verified: false), never mixed into jobs. Spends search budget. Echoes fallbackSearch: true and fallbackRan: true, plus leadsDropped / leadsDroppedReasons when hits were discarded. If the search backend is unavailable the call still succeeds with warnings: [\"search_backend_unavailable\"]."
           },
           "limit": {
             "type": "integer",
@@ -5348,11 +5359,17 @@
             "type": "integer",
             "minimum": 0,
             "default": 0,
-            "description": "Board pagination offset for paging large job boards (e.g. pass 100 after reading 0..99)."
+            "description": "Matched-result pagination offset (e.g. pass 3 after reading limit: 3, or pass nextCursor such as \"match:3\" in cursor)."
+          },
+          "boardOffset": {
+            "type": "integer",
+            "minimum": 0,
+            "default": 0,
+            "description": "Raw ATS job-board feed pagination offset for paging very large boards (e.g. pass 100 after reading rows 0..99, or pass a numeric board nextCursor in cursor)."
           },
           "cursor": {
             "type": "string",
-            "description": "Pagination cursor returned in nextCursor from a previous truncated jobs response."
+            "description": "Pagination cursor returned in nextCursor from a previous truncated jobs response (\"match:<n>\" for matched-result pages, or a numeric board offset for raw ATS board pages)."
           },
           "includeHybrid": {
             "type": "boolean",
@@ -8101,7 +8118,7 @@
       },
       "McpTool_CrawlInput": {
         "title": "Site Crawl (Run / Poll Status / Cancel) (MCP crawl)",
-        "description": "Crawls multiple pages of a website breadth-first (respecting robots.txt and path filters) and indexes them into a searchable collection (collectionId defaults to crawlId). Small crawls (limit <= 5, unless async:true) wait up to 25 seconds and return completed data inline; larger crawls (including the default limit of 25) return status:\"queued\" and a crawlId to poll or cancel with { crawlId }. Replies echo the crawl's configured limit and maxDepth (with pageLimit for status pagination).",
+        "description": "Crawls multiple pages of a website breadth-first (respecting robots.txt and path filters) and indexes them into a searchable collection (collectionId defaults to crawlId). Small crawls (limit <= 5, unless async:true) wait up to 25 seconds and return completed data inline; larger crawls (including the default limit of 25) return status:\"queued\" and a crawlId to poll or cancel with { crawlId }. Replies echo the crawl's configured limit and maxDepth (and resultPageSize only when status results span multiple pages).",
         "type": "object",
         "properties": {
           "url": {
@@ -8388,7 +8405,8 @@
                   ]
                 },
                 "selector": {
-                  "type": "string"
+                  "type": "string",
+                  "description": "CSS selector targeting an element (for click, fill, type, select, press, hover, wait, or to scope observe to interactive descendants of a container)."
                 },
                 "ref": {
                   "type": "integer",
@@ -8660,10 +8678,20 @@
             "default": "floor",
             "description": "How minBase compares against salary ranges: \"floor\" (pay.min >= minBase) or \"overlap\" / \"ceiling\" (pay.max >= minBase)."
           },
+          "basis": {
+            "type": "string",
+            "enum": [
+              "base",
+              "total",
+              "ote",
+              "all"
+            ],
+            "description": "Optional pay-basis filter (\"base\", \"total\", \"ote\", or \"all\"). Defaults to \"base\" when minBase is set so total-comp/OTE postings are not mixed into base-salary comparisons unless basis: \"all\" is passed."
+          },
           "strictPay": {
             "type": "boolean",
             "default": false,
-            "description": "When true and minBase is set, exclude every posting whose pay cannot be compared: not listed, not checked because it was past the detail-enrichment limit, or listed in another currency. The response counts them in payUnknownExcludedCount (of which payUnverifiedCount were never checked) and a note says how many were excluded. Without strictPay such postings are returned with payUnknown: true (no pay found) or payCurrencyMismatch: true (pay listed, not in USD)."
+            "description": "When true and minBase is set, exclude every posting whose pay cannot be compared: not listed, not checked because it was past the detail-enrichment limit, listed in another currency, or listed in another pay basis. The response always emits payUnknownExcludedCount (plus payCurrencyExcludedCount / payBasisExcludedCount when non-zero) and a note explaining exclusions. Without strictPay such postings are returned with payUnknown: true, payCurrencyMismatch: true, or payBasisMismatch: true."
           },
           "postedWithinDays": {
             "type": "integer",
@@ -8674,7 +8702,7 @@
           "fallbackSearch": {
             "type": "boolean",
             "default": false,
-            "description": "Opt in: when coverage is \"none\" (no board could be read), run one web search for \"<company> <query> careers\" and return its hits as unverifiedLeads (verified: false), never mixed into jobs. Spends search budget. If the search backend is unavailable the call still succeeds with warnings: [\"search_backend_unavailable\"]."
+            "description": "Opt in: when coverage is \"none\" (no board could be read), run one web search for \"<company> <query> careers\" and return its hits as unverifiedLeads (verified: false), never mixed into jobs. Spends search budget. Echoes fallbackSearch: true and fallbackRan: true, plus leadsDropped / leadsDroppedReasons when hits were discarded. If the search backend is unavailable the call still succeeds with warnings: [\"search_backend_unavailable\"]."
           },
           "limit": {
             "type": "integer",
@@ -8686,11 +8714,17 @@
             "type": "integer",
             "minimum": 0,
             "default": 0,
-            "description": "Board pagination offset for paging large job boards (e.g. pass 100 after reading 0..99)."
+            "description": "Matched-result pagination offset (e.g. pass 3 after reading limit: 3, or pass nextCursor such as \"match:3\" in cursor)."
+          },
+          "boardOffset": {
+            "type": "integer",
+            "minimum": 0,
+            "default": 0,
+            "description": "Raw ATS job-board feed pagination offset for paging very large boards (e.g. pass 100 after reading rows 0..99, or pass a numeric board nextCursor in cursor)."
           },
           "cursor": {
             "type": "string",
-            "description": "Pagination cursor returned in nextCursor from a previous truncated jobs response."
+            "description": "Pagination cursor returned in nextCursor from a previous truncated jobs response (\"match:<n>\" for matched-result pages, or a numeric board offset for raw ATS board pages)."
           },
           "includeHybrid": {
             "type": "boolean",

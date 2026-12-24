@@ -239,6 +239,9 @@ func (h *RouteHandler) ExecuteInteract(ctx context.Context, payload map[string]a
 	}
 
 	effURL := firstNonEmpty(strField(scOut["finalUrl"]), rawURL, existing.url)
+	if strField(scOut["url"]) == "" && effURL != "" {
+		scOut["url"] = effURL
+	}
 	h.mem.mu.Lock()
 	if closeReq || (st != http.StatusOK && existing.backendSessionID == "") {
 		delete(h.mem.interactSessions, sessionID)

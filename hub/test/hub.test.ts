@@ -1700,7 +1700,7 @@ test('bot walls, error pages that are not indexed, and the pause per host', asyn
       fetchFn: v24Fetch,
     });
     const caps = await sdk.capabilities();
-    assert.equal(caps.version, '2.9.9');
+    assert.equal(caps.version, '2.9.10');
     assert.equal((caps.capabilities as { webBotAuth: boolean }).webBotAuth, true);
     const hostsOut = await sdk.hosts(25);
     assert.equal(hostsOut.ok, true);
@@ -3599,7 +3599,7 @@ test('storage, ingest, activity log, workflows and MCP routes', async () => {
     assert.ok((await sqlAct.listEvents(10)).length >= 3);
     assert.ok((await sqlAct.listPortalEvents(5, 5))!.length >= 3);
     assert.equal((await sqlAct.listMcpClients())[0]?.calls, 2);
-    // Hubs up to 2.9.9 stored a caller key as an OAuth client; opening the log again corrects it, and only it.
+    // Hubs up to 2.9.10 stored a caller key as an OAuth client; opening the log again corrects it, and only it.
     await sqlAct.recordMcpCall({ principal: 'key:old', authType: 'oauth', userAgent: 'ua', method: 'ping', now: 202 });
     await sqlAct.recordMcpCall({ principal: 'oauth:app', authType: 'oauth', userAgent: 'ua', method: 'ping', now: 203 });
     doSqlite.exec(ACTIVITY_SQLITE_SCHEMA);
@@ -8708,7 +8708,7 @@ test('node processing: relayToNode picks only nodes on 2.9.4+, binds the reply t
   // A current node gets the envelope; a reply from the wrong node or with the wrong nonce is refused.
   const cur = createAgentHubProtocolSocket(['site:site-new']);
   sockets.push(cur);
-  engine.registerAgent(cur, 'site-new', { arch: 'arm64', version: '2.9.9' });
+  engine.registerAgent(cur, 'site-new', { arch: 'arm64', version: '2.9.10' });
   const searching = engine.relayToNode({ ...envelope, userId: 'gh_7', search: 'any' });
   const asked = lastRelay(sockets.at(-1)!)!;
   const askedSite = sockets.at(-1)!.tags[0]!.slice('site:'.length);
@@ -8732,7 +8732,7 @@ test('node processing: relayToNode picks only nodes on 2.9.4+, binds the reply t
   // A busy node is skipped for the next one.
   const cur2 = createAgentHubProtocolSocket(['site:site-new2']);
   sockets.push(cur2);
-  engine.registerAgent(cur2, 'site-new2', { arch: 'amd64', version: '2.9.9' });
+  engine.registerAgent(cur2, 'site-new2', { arch: 'amd64', version: '2.9.10' });
   const RELAY_NODE_BUSY_503_ERROR_REPLY = { status: 503, headers: { 'content-type': 'application/json' }, bodyB64: btoa('{"ok":false,"error":"relay_node_busy"}') };
   const p2 = engine.relayToNode(envelope);
   await new Promise((r) => setImmediate(r));
@@ -8805,7 +8805,7 @@ test('fleet stats + 3-node LRU load distribution survive WebSocket reconnects an
       });
     });
     sockets.push(ws);
-    engine.registerAgent(ws, siteId, { arch: arch, version: '2.9.9', publicIp });
+    engine.registerAgent(ws, siteId, { arch: arch, version: '2.9.10', publicIp });
     return ws;
   };
 
@@ -8897,7 +8897,7 @@ test('node processing: relayToNode distributes evenly across 3 nodes across DO h
       });
     });
     sockets.push(ws);
-    engine.registerAgent(ws, siteId, { arch: arch, version: '2.9.9', publicIp });
+    engine.registerAgent(ws, siteId, { arch: arch, version: '2.9.10', publicIp });
     return ws;
   };
 
@@ -8989,7 +8989,7 @@ test('fleet_plan WASM op and AgentHubEngine produce identical dispatch order and
       }
     });
     sockets.push(ws);
-    const att = engine.registerAgent(ws, c.siteId, { arch: 'amd64', version: '2.9.9', publicIp: c.publicIp });
+    const att = engine.registerAgent(ws, c.siteId, { arch: 'amd64', version: '2.9.10', publicIp: c.publicIp });
     ws.serializeAttachment({ ...att, connectedAt: c.connectedAt, lastJobAt: c.lastJobAt });
   }
   const triedOrder: string[] = [];
@@ -9179,7 +9179,7 @@ test('dispatchFetch guards: >4 MiB 413 call_too_large (ASCII + multi-byte UTF-8)
     }
   });
   sockets.push(ws);
-  engine.registerAgent(ws, 's1', { arch: 'amd64', version: '2.9.9', publicIp: '98.42.55.10' });
+  engine.registerAgent(ws, 's1', { arch: 'amd64', version: '2.9.10', publicIp: '98.42.55.10' });
 
   replyPayload = JSON.stringify({ results: [null] });
   const rNull = await engine.dispatchFetch(
@@ -9263,13 +9263,13 @@ test('dispatchFetch guards: >4 MiB 413 call_too_large (ASCII + multi-byte UTF-8)
   assert.equal(upd1.arch, 'arm64');
   assert.equal(upd1.maxJobs, 3);
   assert.deepEqual(upd1.capabilities, ['browser-v1', 'artifacts-v1']);
-  const upd2 = engine.updateAgentHello(ws, { version: '2.9.9', capabilities: ['browser-v1', 123, 'artifacts-v1'] } as never);
+  const upd2 = engine.updateAgentHello(ws, { version: '2.9.10', capabilities: ['browser-v1', 123, 'artifacts-v1'] } as never);
   assert.ok(upd2);
-  assert.equal(upd2.version, '2.9.9');
+  assert.equal(upd2.version, '2.9.10');
   assert.deepEqual(upd2.capabilities, ['browser-v1', 'artifacts-v1']);
   const upd3 = engine.updateAgentHello(ws, { trackerListVersion: 20261201 } as never);
   assert.ok(upd3);
-  assert.equal(upd3.version, '2.9.9');
+  assert.equal(upd3.version, '2.9.10');
 
   // 7. 429 bot-challenge header past index 64 + large batch must still be classified as challenge (not plain 429 cooldown)
   const manyHeaders: Record<string, string> = {};
@@ -9324,7 +9324,7 @@ test('dispatchFetch guards: >4 MiB 413 call_too_large (ASCII + multi-byte UTF-8)
     }
   });
   sockets.push(wsArt);
-  engine.registerAgent(wsArt, 's-art', { arch: 'amd64', version: '2.9.9', capabilities: ['artifacts-v1'] });
+  engine.registerAgent(wsArt, 's-art', { arch: 'amd64', version: '2.9.10', capabilities: ['artifacts-v1'] });
   const rArt = await engine.dispatchFetch(
     JSON.stringify({ requests: [{ id: 'r-art', url: 'https://art.example/p' }] }),
     {},

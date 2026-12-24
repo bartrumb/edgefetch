@@ -5,7 +5,7 @@ import "context"
 // buildObservation turns a DOM snapshot plus AX info into numbered lines and the ref map. It is pure (no CDP) so it
 // can be unit-tested directly.
 func buildObservation(snap *domSnapshot, ax map[int64]axInfo, vpW, vpH float64) (lines string, refs map[int]elementRef, total int) {
-	lines, refs, _, total = buildObservationWithOOPIFs(snap, ax, nil, vpW, vpH)
+	lines, refs, _, total = buildObservationWithOptions(snap, ax, nil, vpW, vpH, "", nil, false)
 	return lines, refs, total
 }
 

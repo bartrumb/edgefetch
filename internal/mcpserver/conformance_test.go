@@ -346,3 +346,57 @@ func TestMCPCompanyAndSalariesOmitMarkdownUnlessRequested(t *testing.T) {
 		}
 	}
 }
+
+func TestMCPV2910JobsFallbackLoopStrictPayAndCrawlSingleCap(t *testing.T) {
+	// 1. jobs with fallbackSearch:true and coverage:none must NEVER tell caller to retry with fallbackSearch:true.
+	pJobs := Open(requestFrom(fullScopes, map[string]string{"version": "2025-11-25"}), []byte(callOf("jobs", `{"company":"NotARealCompanyXYZ123","query":"engineer","limit":3,"fallbackSearch":true}`)))
+	if len(pJobs.Steps) != 1 || pJobs.Steps[0].Call == nil {
+		t.Fatalf("expected jobs call, got %+v", pJobs)
+	}
+	bodyJobs := map[string]any{
+		"ok": true, "coverage": "none", "count": 0, "jobs": []any{}, "unverifiedLeads": []any{},
+		"fallbackSearch": true, "fallbackRan": true, "leadsDropped": 3,
+		"leadsDroppedReasons": map[string]any{"redirect_url": 1, "company_token_missing": 2},
+	}
+	ansJobs := Finish(pJobs.Steps[0].Call.State, Outcome{Status: 200}, pJobs.Steps[0].Call.Body(bodyJobs))
+	ansJobs.FillIn(bodyJobs)
+	outJobs := simulateChatGPTMCPBridge(ansJobs.Reply)
+	if s, _ := outJobs["suggestion"].(string); strings.Contains(s, "fallbackSearch:true") {
+		t.Fatalf("fallbackSearch already ran; suggestion must not loop with fallbackSearch:true, got %q", s)
+	}
+	if outJobs["fallbackSearch"] != true || outJobs["fallbackRan"] != true || outJobs["leadsDropped"] != float64(3) {
+		t.Fatalf("expected fallback telemetry preserved, got %#v", outJobs)
+	}
+
+	// 2. jobs with strictPay:true always emits explicit integer payUnknownExcludedCount (even when 0).
+	pStrict := Open(requestFrom(fullScopes, map[string]string{"version": "2025-11-25"}), []byte(callOf("jobs", `{"company":"Cloudflare","strictPay":true,"basis":"base"}`)))
+	if len(pStrict.Steps) != 1 || pStrict.Steps[0].Call == nil {
+		t.Fatalf("expected strictPay jobs call, got %+v", pStrict)
+	}
+	if pStrict.Steps[0].Call.State.Warning != "" {
+		t.Fatalf("basis should be accepted without warning, got %q", pStrict.Steps[0].Call.State.Warning)
+	}
+	bodyStrict := map[string]any{"ok": true, "coverage": "full", "count": 1, "strictPay": true, "jobs": []any{map[string]any{"title": "Eng"}}}
+	ansStrict := Finish(pStrict.Steps[0].Call.State, Outcome{Status: 200}, pStrict.Steps[0].Call.Body(bodyStrict))
+	ansStrict.FillIn(bodyStrict)
+	outStrict := simulateChatGPTMCPBridge(ansStrict.Reply)
+	if v, ok := outStrict["payUnknownExcludedCount"]; !ok || v != float64(0) {
+		t.Fatalf("expected explicit payUnknownExcludedCount=0 when strictPay=true, got %#v", outStrict)
+	}
+
+	// 3. crawl strips legacy pageLimit from MCP payload, keeping limit and maxDepth unambiguous.
+	pCrawl := Open(requestFrom(fullScopes, map[string]string{"version": "2025-11-25"}), []byte(callOf("crawl", `{"url":"https://example.com","limit":2,"maxDepth":1}`)))
+	if len(pCrawl.Steps) != 1 || pCrawl.Steps[0].Call == nil {
+		t.Fatalf("expected crawl call, got %+v", pCrawl)
+	}
+	bodyCrawl := map[string]any{"ok": true, "crawlId": "crw_1", "status": "completed", "limit": 2, "maxDepth": 1, "pageLimit": 25, "pages": []any{}}
+	ansCrawl := Finish(pCrawl.Steps[0].Call.State, Outcome{Status: 200}, pCrawl.Steps[0].Call.Body(bodyCrawl))
+	ansCrawl.FillIn(bodyCrawl)
+	outCrawl := simulateChatGPTMCPBridge(ansCrawl.Reply)
+	if _, hasPageLimit := outCrawl["pageLimit"]; hasPageLimit {
+		t.Fatalf("crawl MCP payload must strip pageLimit, got %#v", outCrawl)
+	}
+	if outCrawl["limit"] != float64(2) || outCrawl["maxDepth"] != float64(1) {
+		t.Fatalf("crawl limit/maxDepth must remain intact, got %#v", outCrawl)
+	}
+}

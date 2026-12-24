@@ -456,6 +456,9 @@ export class AgentHubDO extends DurableObject<Env> {
   async oauthRevokeByTokenHash(h: string): Promise<void> {
     await this.oauth.revokeByTokenHash(h);
   }
+  async oauthFindTokenClient(h: string): Promise<{ grantId: string; clientId: string } | null> {
+    return (await this.oauth.findTokenClient?.(h)) ?? null;
+  }
   async oauthCheckAuthLockout(
     bucket: string,
     now: number,

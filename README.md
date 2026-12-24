@@ -25,7 +25,7 @@
   <a href="#architecture">Architecture</a> ·
   <a href="#install">Install &amp; MCP</a> ·
   <a href="#run-a-hub">Self-Hosted Hub</a> ·
-  <a href="https://edgefetch.dev/#playground">Adapter Playground</a> ·
+  <a href="https://edgefetch.dev/adapters/playground/">Adapter Playground</a> ·
   <a href="bench/REAL-PAGES.md">Benchmarks</a> ·
   <a href="https://edgefetch.dev">Docs</a>
 </p>
@@ -45,7 +45,7 @@ edgefetch scrape https://crates.io/crates/serde
 
 Most web-scraping tools jump straight to headless Chromium, burn tokens on HTML boilerplate, or require opening ports on your network. EdgeFetch takes a different approach:
 
-**1. API-first via 491 pure-data YAML adapters.** Many sites that block generic HTML scrapers publish the same data through official JSON, XML, RSS, or CSV endpoints. EdgeFetch ships [491 declarative adapters](internal/extract/adapters) (zero executable code — try them live in the [browser WASM playground](https://edgefetch.dev/#playground)) that resolve a page URL straight to the site's official API:
+**1. API-first via 491 pure-data YAML adapters.** Many sites that block generic HTML scrapers publish the same data through official JSON, XML, RSS, or CSV endpoints. EdgeFetch ships [491 declarative adapters](internal/extract/adapters) (zero executable code — try them live in the [browser WASM playground](https://edgefetch.dev/adapters/playground/)) that resolve a page URL straight to the site's official API:
 
 | You ask for | EdgeFetch reads |
 |---|---|

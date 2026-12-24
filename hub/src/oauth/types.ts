@@ -209,6 +209,7 @@ export interface OAuthStore extends CallerKeyStoreMethods {
   listGrants(now: number, userId?: string): Promise<OAuthGrantSummary[]> | OAuthGrantSummary[];
   revokeGrant(grantId: string, userId?: string): Promise<boolean> | boolean;
   revokeByTokenHash(tokenHash: string): Promise<void> | void;
+  findTokenClient?(tokenHash: string): Promise<{ grantId: string; clientId: string } | null> | { grantId: string; clientId: string } | null;
   upsertUser(user: HubUserRecord): Promise<HubUserRecord> | HubUserRecord;
   getUser(userId: string): Promise<HubUserRecord | null> | HubUserRecord | null;
   listUsers(): Promise<HubUserRecord[]> | HubUserRecord[];

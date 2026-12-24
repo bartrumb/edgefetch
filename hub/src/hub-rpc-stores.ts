@@ -19,6 +19,7 @@ export function hubOAuthStore(hub: Hub): OAuthStore {
     listGrants: (now, userId) => hub().oauthListGrants(now, userId),
     revokeGrant: (id, userId) => hub().oauthRevokeGrant(id, userId),
     revokeByTokenHash: (h) => hub().oauthRevokeByTokenHash(h),
+    findTokenClient: (h) => hub().oauthFindTokenClient(h),
     createCallerKey: (k) => hub().oauthCreateCallerKey(k),
     listCallerKeys: () => hub().oauthListCallerKeys(),
     revokeCallerKey: (id, now, actor) => hub().oauthRevokeCallerKey(id, now, actor),

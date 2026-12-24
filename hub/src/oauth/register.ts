@@ -37,14 +37,21 @@ export async function handleRegister(c: OAuthEndpointContext): Promise<Response>
       return oauthRefuse(span, refusal, cors);
     }
     const clientId = `mcp_${randomUrlToken(18)}`;
-    const clientSecret = `efs_${randomUrlToken(32)}`;
-    const clientSecretHash = await sha256Base64Url(clientSecret);
+    let wantsSecret = false;
+    try {
+      const parsed = JSON.parse(body.text) as { token_endpoint_auth_method?: unknown };
+      const method = typeof parsed?.token_endpoint_auth_method === 'string' ? parsed.token_endpoint_auth_method.trim().toLowerCase() : '';
+      wantsSecret = method === 'client_secret_post' || method === 'client_secret_basic';
+    } catch {
+      // Invalid JSON is rejected by readRegistration below.
+    }
+    const clientSecret = wantsSecret ? `efs_${randomUrlToken(32)}` : undefined;
+    const clientSecretHash = clientSecret ? await sha256Base64Url(clientSecret) : undefined;
     const { client, refusal, reply, diagnostic } = readRegistration(site, body.text, {
       logRejected,
       userAgent,
       clientId,
-      clientSecret,
-      clientSecretHash,
+      ...(clientSecret && clientSecretHash ? { clientSecret, clientSecretHash } : {}),
       now,
     });
     if (refusal) {

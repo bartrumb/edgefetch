@@ -26,11 +26,13 @@ RUN apk add --no-cache \
       chromium \
       chromium-swiftshader \
       font-noto \
+      font-wqy-zenhei \
       poppler-utils \
       ttf-freefont \
       tzdata \
     && mkdir -p /tmp /var/cache/fontconfig \
-    && chmod 1777 /tmp /var/cache/fontconfig
+    && chmod 1777 /tmp /var/cache/fontconfig \
+    && fc-cache -f
 
 COPY --from=build /out/edgefetch /edgefetch
 # The real binary, not /usr/bin/chromium-browser: on Alpine that is a /bin/sh launcher script, and the AppArmor

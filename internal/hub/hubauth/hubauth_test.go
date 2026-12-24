@@ -21,6 +21,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/bartrumb/edgefetch/v2/internal/hubrules"
 	"github.com/bartrumb/edgefetch/v2/internal/otel"
 )
 
@@ -1093,32 +1094,77 @@ func TestV2913GeminiConfidentialOAuthLifecycle(t *testing.T) {
 		t.Fatalf("grace retry returned different tokens: got (%v,%v) want (%v,%v)", tok1Grace["access_token"], tok1Grace["refresh_token"], a1, r1)
 	}
 
-	// 8. Wrong client_secret on revoke returns 401 and keeps grant alive.
+	// 8. Wrong client_secret, omitted client_id, or another client_id on revoke keeps confidential grant alive.
 	badRev, _ := http.PostForm(srv.URL+"/oauth/revoke", url.Values{"token": {r1}, "client_id": {clientID}, "client_secret": {"efs_nope"}})
 	if badRev.StatusCode != http.StatusUnauthorized {
 		t.Fatalf("expected 401 for wrong secret on revoke, got %d", badRev.StatusCode)
 	}
 	_ = badRev.Body.Close()
+	anonRev, _ := http.PostForm(srv.URL+"/oauth/revoke", url.Values{"token": {r1}})
+	if anonRev.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("expected 401 for omitted client_id revoking confidential token, got %d", anonRev.StatusCode)
+	}
+	_ = anonRev.Body.Close()
+	crossRev, _ := http.PostForm(srv.URL+"/oauth/revoke", url.Values{"token": {r1}, "client_id": {"mcp_unrelated_public"}})
+	if crossRev.StatusCode != http.StatusOK {
+		t.Fatalf("expected 200 no-op for cross-client revoke, got %d", crossRev.StatusCode)
+	}
+	_ = crossRev.Body.Close()
 	if mcpCheck(a1) != http.StatusOK {
-		t.Fatalf("A1 should still be valid after rejected revoke")
+		t.Fatalf("A1 should still be valid after rejected/cross-client revokes")
 	}
 
-	// 9. After 60s overlap, A0 expires (401); A1 remains valid.
-	now = now.Add(51 * time.Second)
+	// 8b. Rapid back-to-back rotation evicts older overlapped token A0 so at most 1 overlap token stays alive,
+	// and a 6th-rotation-in-60s grace replay is exempt from 429 slow_down.
+	now = now.Add(5 * time.Second)
+	ref2Res, _ := http.PostForm(srv.URL+"/oauth/token", url.Values{"grant_type": {"refresh_token"}, "refresh_token": {r1}, "client_id": {clientID}, "client_secret": {clientSecret}})
+	if ref2Res.StatusCode != http.StatusOK {
+		t.Fatalf("rapid refresh 2 failed: %d", ref2Res.StatusCode)
+	}
+	var tok2 map[string]any
+	_ = json.NewDecoder(ref2Res.Body).Decode(&tok2)
+	_ = ref2Res.Body.Close()
+	a2, r2 := tok2["access_token"].(string), tok2["refresh_token"].(string)
 	if mcpCheck(a0) != http.StatusUnauthorized {
-		t.Fatalf("expected A0 expired after 60s overlap window")
+		t.Fatalf("expected older overlap token A0 evicted on rapid back-to-back rotation")
 	}
-	if mcpCheck(a1) != http.StatusOK {
-		t.Fatalf("expected A1 still valid")
+	if mcpCheck(a1) != http.StatusOK || mcpCheck(a2) != http.StatusOK {
+		t.Fatalf("expected A1 (single overlap) and A2 (current) valid after rapid rotation")
+	}
+	// Saturate per-grant rotation window to MaxRotations and verify grace replay of r1 still returns 200 (A2, R2).
+	mgr.mu.Lock()
+	for grantID := range mgr.st.Grants {
+		mgr.loginFails[rotationBucket+grantID] = loginBucket{Count: hubrules.MaxRotations, ResetAt: now.UnixMilli() + 60_000}
+	}
+	mgr.mu.Unlock()
+	grace6Res, _ := http.PostForm(srv.URL+"/oauth/token", url.Values{"grant_type": {"refresh_token"}, "refresh_token": {r1}, "client_id": {clientID}, "client_secret": {clientSecret}})
+	if grace6Res.StatusCode != http.StatusOK {
+		b, _ := io.ReadAll(grace6Res.Body)
+		t.Fatalf("expected 200 grace replay at MaxRotations, got %d %s", grace6Res.StatusCode, string(b))
+	}
+	var tok2Grace map[string]any
+	_ = json.NewDecoder(grace6Res.Body).Decode(&tok2Grace)
+	_ = grace6Res.Body.Close()
+	if tok2Grace["access_token"] != a2 || tok2Grace["refresh_token"] != r2 {
+		t.Fatalf("6th-rotation grace replay returned wrong tokens")
 	}
 
-	// 10. Replay of R0 past 30s grace window revokes entire grant immediately (A1 -> 401).
-	replayRes, _ := http.PostForm(srv.URL+"/oauth/token", refForm)
+	// 9. After 60s overlap, A1 expires (401); A2 remains valid.
+	now = now.Add(61 * time.Second)
+	if mcpCheck(a1) != http.StatusUnauthorized {
+		t.Fatalf("expected A1 expired after 60s overlap window")
+	}
+	if mcpCheck(a2) != http.StatusOK {
+		t.Fatalf("expected A2 still valid")
+	}
+
+	// 10. Replay of R1 past 30s grace window revokes entire grant immediately (A2 -> 401).
+	replayRes, _ := http.PostForm(srv.URL+"/oauth/token", url.Values{"grant_type": {"refresh_token"}, "refresh_token": {r1}, "client_id": {clientID}, "client_secret": {clientSecret}})
 	if replayRes.StatusCode != http.StatusBadRequest {
 		t.Fatalf("expected 400 on out-of-window replay, got %d", replayRes.StatusCode)
 	}
 	_ = replayRes.Body.Close()
-	if mcpCheck(a1) != http.StatusUnauthorized {
-		t.Fatalf("expected A1 revoked after out-of-window replay")
+	if mcpCheck(a2) != http.StatusUnauthorized {
+		t.Fatalf("expected A2 revoked after out-of-window replay")
 	}
 }

@@ -553,9 +553,9 @@ func TestV2913ConfidentialClientRulesAndGrace(t *testing.T) {
 		ScopesJSON: `["crawl:read","crawl:fetch"]`, Resource: "https://hub.example.com/mcp", UserID: "owner", UserRole: "owner",
 		RotationCounter: 1, CreatedAt: 1_000, ExpiresAt: 9_000_000,
 	}
-	hint := CheckActiveRefreshWithGrace(usedRow, activeRow, true, usedAt+5_000, 1, usedAt+60_000)
-	if hint == nil || !hint.GraceHit || hint.RotationCounter != 0 {
-		t.Fatalf("expected grace hint inside 30s for confidential client, got %+v", hint)
+	hint := CheckActiveRefreshWithGrace(usedRow, activeRow, true, usedAt+5_000, MaxRotations, usedAt+60_000)
+	if hint == nil || !hint.GraceHit || hint.Limited || hint.RotationCounter != 0 {
+		t.Fatalf("expected non-limited grace hint inside 30s even at MaxRotations for confidential client, got %+v", hint)
 	}
 	if CheckActiveRefreshWithGrace(usedRow, activeRow, false, usedAt+5_000, 1, usedAt+60_000) != nil {
 		t.Fatalf("public client must never receive grace hint")
@@ -566,9 +566,11 @@ func TestV2913ConfidentialClientRulesAndGrace(t *testing.T) {
 	gracePlan := PrepareRefreshRotation(PrepareRotationInput{
 		ClientID: "mcp_gem1", ConfidentialClient: true, NowMs: usedAt + 5_000,
 		NextRefreshHash: "h_r1", Row: usedRow, ActiveRefreshRow: activeRow,
+		// Even at the 6th rotation/min ceiling, an idempotent 30s grace replay must succeed without 429 slow_down.
+		RLRow: &RefreshRateWindow{Count: MaxRotations, ResetAt: usedAt + 60_000},
 	})
 	if !gracePlan.GraceReplay || gracePlan.Proceed || gracePlan.EndGrantID != "" || gracePlan.Result == nil || !gracePlan.Result.GraceHit {
-		t.Fatalf("expected zero-write GraceReplay plan, got %+v", gracePlan)
+		t.Fatalf("expected zero-write GraceReplay plan even at MaxRotations, got %+v", gracePlan)
 	}
 	expiredGrace := PrepareRefreshRotation(PrepareRotationInput{
 		ClientID: "mcp_gem1", ConfidentialClient: true, NowMs: usedAt + ConfidentialRefreshGraceMs + 1,

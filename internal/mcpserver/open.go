@@ -127,6 +127,7 @@ type State struct {
 	ArtifactID      string          `json:"artifactId,omitempty"`
 	PagedArtifact   string          `json:"pagedArtifact,omitempty"`
 	IncludeMarkdown bool            `json:"includeMarkdown,omitempty"`
+	FallbackSearch  bool            `json:"fallbackSearch,omitempty"`
 	Warning         string          `json:"warning,omitempty"`
 	Unknown         string          `json:"unknown,omitempty"` // names of arguments that the tool does not have
 	Principal       string          `json:"principal"`

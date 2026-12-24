@@ -563,3 +563,90 @@ func TestStaleRefReturnsRecoverableError(t *testing.T) {
 		}
 	}
 }
+
+func TestObservePrioritizesViewportWhenScrolledPastCapAndSupportsSelectorScope(t *testing.T) {
+	sb := &snapBuilder{}
+	nodes := []fxNode{
+		{parent: -1, nodeType: 9, name: "#document", backend: 1},
+		el(0, "HTML", 2, []float64{0, 0, 1366, 20000}, 1),
+		el(1, "BODY", 3, []float64{0, 0, 1366, 20000}, 2),
+		el(2, "DIV", 4, []float64{0, 0, 1366, 15000}, 3, "id", "top-list"),
+	}
+	// 320 buttons inside #top-list at y = 10..12810.
+	for i := 0; i < 320; i++ {
+		idx := len(nodes)
+		nodes = append(nodes, el(3, "BUTTON", int64(1000+i), []float64{10, float64(10 + i*40), 120, 30}, 4+i))
+		nodes = append(nodes, txt(idx, fmt.Sprintf("Top %d", i)))
+	}
+	// A #filters container near the bottom at y = 16000 with 2 target buttons past index 300.
+	filterDiv := len(nodes)
+	nodes = append(nodes, el(2, "SECTION", 5000, []float64{0, 16000, 1366, 400}, 500, "id", "filters", "class", "panel"))
+	btnA := len(nodes)
+	nodes = append(nodes, el(filterDiv, "BUTTON", 5001, []float64{10, 16020, 120, 30}, 501))
+	nodes = append(nodes, txt(btnA, "Apply Filter"))
+	btnB := len(nodes)
+	nodes = append(nodes, el(filterDiv, "BUTTON", 5002, []float64{150, 16060, 120, 30}, 502))
+	nodes = append(nodes, txt(btnB, "Reset Filter"))
+
+	doc := sb.doc("https://shop.example/catalog", "main-frame", nodes)
+	doc.ContentHeight = 20000
+	doc.ScrollOffsetY = 15950 // scrolled directly onto #filters
+	snap := &domSnapshot{Documents: []snapDocument{doc}, Strings: sb.strs}
+
+	// 1. Scrolled observe (>300 total) must include viewport elements past index 300 in ascending document order.
+	lines, refs, _, total := buildObservationWithOptions(snap, nil, nil, 1366, 900, "", nil, false)
+	if total != 322 || len(refs) != 300 {
+		t.Fatalf("scrolled observe total=%d refs=%d, want 322/300", total, len(refs))
+	}
+	if !strings.Contains(lines, `"Apply Filter"`) || !strings.Contains(lines, `"Reset Filter"`) {
+		t.Fatalf("scrolled observe missed in-viewport elements past DOM index 300:\n%s", lines[max(0, len(lines)-400):])
+	}
+	if !strings.Contains(lines, "selector on observe") {
+		t.Fatalf("expected updated truncation hint mentioning selector, got tail:\n%s", lines[max(0, len(lines)-200):])
+	}
+	if strings.Index(lines, `"Apply Filter"`) > strings.Index(lines, `"Reset Filter"`) {
+		t.Fatalf("viewport-prioritized elements must stay in document order")
+	}
+
+	// 2. Selector-scoped observe (#filters) returns only the 2 buttons inside #filters.
+	scopedLines, scopedRefs, _, scopedTotal := buildObservationWithOptions(snap, nil, nil, 1366, 900, "#filters", nil, false)
+	if scopedTotal != 2 || len(scopedRefs) != 2 {
+		t.Fatalf("selector #filters observe total=%d refs=%d, want 2/2; lines=%s", scopedTotal, len(scopedRefs), scopedLines)
+	}
+	if !strings.Contains(scopedLines, `[1] button "Apply Filter"`) || !strings.Contains(scopedLines, `[2] button "Reset Filter"`) {
+		t.Fatalf("unexpected selector-scoped lines:\n%s", scopedLines)
+	}
+
+	// 3. CDP DOM.querySelectorAll path in observePage resolves container backendNodeId and scopes observe.
+	cdp, tr := newFakeCDP(t, func(method string, params map[string]any) (any, error) {
+		switch method {
+		case "DOMSnapshot.captureSnapshot":
+			return snap, nil
+		case "Accessibility.getFullAXTree":
+			return map[string]any{"nodes": []any{}}, nil
+		case "DOM.getDocument":
+			return map[string]any{"root": map[string]any{"nodeId": 1}}, nil
+		case "DOM.querySelectorAll":
+			if params["selector"] == "section.panel" {
+				return map[string]any{"nodeIds": []int64{42}}, nil
+			}
+			return map[string]any{"nodeIds": []int64{}}, nil
+		case "DOM.describeNode":
+			return map[string]any{"node": map[string]any{"backendNodeId": 5000}}, nil
+		}
+		return map[string]any{}, nil
+	})
+	sess := newRefSession()
+	cdpLines, _, cdpTotal, err := observePage(context.Background(), cdp, sess, "section.panel")
+	if err != nil || cdpTotal != 2 || !strings.Contains(cdpLines, `"Apply Filter"`) {
+		t.Fatalf("CDP selector observe failed: total=%d err=%v lines=%s", cdpTotal, err, cdpLines)
+	}
+	if len(tr.callsTo("DOM.querySelectorAll")) != 1 {
+		t.Fatalf("expected 1 DOM.querySelectorAll call, got %d", len(tr.callsTo("DOM.querySelectorAll")))
+	}
+
+	// 4. Verify select/fill scripts sync option `selected` attribute for serialized HTML.
+	if !strings.Contains(fillObjectFn, `toggleAttribute("selected"`) {
+		t.Fatalf("fillObjectFn must sync option selected attribute")
+	}
+}

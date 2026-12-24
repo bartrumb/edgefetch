@@ -422,7 +422,7 @@ func (st *actionStep) hover(ctx context.Context) error {
 }
 
 func (st *actionStep) observe(ctx context.Context) error {
-	lines, boxes, total, err := observePage(ctx, st.cdp, st.sess)
+	lines, boxes, total, err := observePage(ctx, st.cdp, st.sess, st.act.Selector)
 	if err != nil {
 		return err
 	}
@@ -491,6 +491,9 @@ func (st *actionStep) fill(ctx context.Context) error {
 		const val = %s;
 		const setter = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), "value")?.set;
 		if (setter) setter.call(el, val); else el.value = val;
+		if (el.tagName === "SELECT" && el.options) {
+			for (const o of el.options) o.toggleAttribute("selected", o.selected);
+		}
 		el.dispatchEvent(new Event("input", { bubbles: true }));
 		el.dispatchEvent(new Event("change", { bubbles: true }));
 		return "ok";

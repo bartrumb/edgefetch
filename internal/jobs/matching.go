@@ -3,7 +3,6 @@ package jobs
 import (
 	"fmt"
 	"math"
-	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -460,6 +459,7 @@ type FilterAndRankParams struct {
 	GeoLocationsFilter      []string              `json:"geoLocationsFilter"`
 	MinBase                 *float64              `json:"minBase"`
 	MinBaseMode             string                `json:"minBaseMode"`
+	Basis                   string                `json:"basis,omitempty"`
 	StrictPay               bool                  `json:"strictPay"`
 	// IncludeHybrid lets `remote: true` also return postings marked hybrid that name a remote location. Off by default:
 	// a hybrid posting is not remote, even when one of its locations says "Remote".
@@ -469,6 +469,7 @@ type FilterAndRankParams struct {
 	PayUnverifiedURLs []string `json:"payUnverifiedUrls"`
 	PostedWithinDays  *float64 `json:"postedWithinDays"`
 	Limit             int      `json:"limit"`
+	Offset            int      `json:"offset,omitempty"`
 	NowMs             int64    `json:"nowMs"`
 }
 
@@ -479,6 +480,8 @@ type RankedJobIndex struct {
 	PayUnknown bool   `json:"payUnknown,omitempty"`
 	// PayCurrencyMismatch is set when the posting lists pay, but not in USD, so minBase could not be compared.
 	PayCurrencyMismatch bool `json:"payCurrencyMismatch,omitempty"`
+	// PayBasisMismatch is set when the posting lists USD pay in another basis (such as OTE or total) than requested.
+	PayBasisMismatch bool `json:"payBasisMismatch,omitempty"`
 	// RemoteBasis says why a posting passed `remote: true` (see RemoteBasisFor).
 	RemoteBasis string `json:"remoteBasis,omitempty"`
 	// PayVerified is no longer set: StrictPay now excludes postings whose pay was not checked (see
@@ -496,8 +499,12 @@ type FilterAndRankResult struct {
 	// (pay never checked).
 	PayUnverifiedCount int `json:"payUnverifiedCount"`
 	// PayUnknownExcludedCount counts postings that matched every other filter but were dropped by StrictPay because
-	// their pay is unknown (not listed, or not in USD).
+	// their pay is unknown (not listed, not in USD, or in a different pay basis).
 	PayUnknownExcludedCount int `json:"payUnknownExcludedCount"`
+	// PayCurrencyExcludedCount counts strictPay exclusions caused by non-USD currency.
+	PayCurrencyExcludedCount int `json:"payCurrencyExcludedCount,omitempty"`
+	// PayBasisExcludedCount counts strictPay exclusions caused by non-matching pay basis (e.g. OTE/total vs base).
+	PayBasisExcludedCount int `json:"payBasisExcludedCount,omitempty"`
 	// Notes are client-facing notes about the filtering (for example how many postings StrictPay excluded).
 	Notes []string `json:"notes"`
 }
@@ -526,18 +533,39 @@ func parseJSCompatibleTimestampMs(raw string) (int64, bool) {
 // maxMergedLocations bounds the locations a result takes over from other postings of the same job.
 const maxMergedLocations = 32
 
-// mergeLocations returns own followed by the places in more that it does not have yet.
+// mergeLocations returns own followed by the places in more that it does not have yet, collapsing equivalent
+// city/state/country duplicates (e.g. "Austin, TX", "Austin, US", "Austin, TX, United States").
 func mergeLocations(own, more []string) []string {
-	out := append([]string{}, own...)
-	for _, place := range more {
-		if len(out) >= maxMergedLocations {
-			break
-		}
-		if place != "" && !slices.ContainsFunc(out, func(have string) bool { return strings.EqualFold(have, place) }) {
-			out = append(out, place)
-		}
+	combined := make([]string, 0, len(own)+len(more))
+	combined = append(combined, own...)
+	combined = append(combined, more...)
+	deduped := DeduplicateJobLocations(combined)
+	if len(deduped) > maxMergedLocations {
+		return deduped[:maxMergedLocations]
 	}
-	return out
+	return deduped
+}
+
+func annualMultiplierForPay(p *NormalizedPay) float64 {
+	if p == nil {
+		return 1.0
+	}
+	effPeriod := string(p.Period)
+	if effPeriod == "" {
+		effPeriod = p.Interval
+	}
+	switch effPeriod {
+	case "hour":
+		return 2080
+	case "day":
+		return 260
+	case "week":
+		return 52
+	case "month":
+		return 12
+	default:
+		return 1.0
+	}
 }
 
 // FilterAndRankJobs deduplicates, scopes, filters, and ranks collected job postings.
@@ -556,9 +584,15 @@ func FilterAndRankJobs(params FilterAndRankParams) FilterAndRankResult {
 		limit = 20
 	}
 
-	// keptByKey gives, for a company and title, the posting that stands for it: its index in Collected, or -1 when
-	// StrictPay dropped it.
+	// keptByKey gives, for a company and title, the surviving posting's index in Collected.
+	// droppedByKey tracks keys tentatively dropped by StrictPay so a later valid USD sibling can still win.
+	type strictDropKind struct {
+		unverified bool
+		currency   bool
+		basis      bool
+	}
 	keptByKey := make(map[string]int)
+	droppedByKey := make(map[string]strictDropKind)
 	moreLocations := make(map[int][]string)
 	seenURLs := make(map[string]bool)
 	var matchedIndices []RankedJobIndex
@@ -568,6 +602,9 @@ func FilterAndRankJobs(params FilterAndRankParams) FilterAndRankResult {
 	}
 	payUnverifiedCount := 0
 	payUnknownExcludedCount := 0
+	payCurrencyExcludedCount := 0
+	payBasisExcludedCount := 0
+	reqBasis := strings.ToLower(strings.TrimSpace(params.Basis))
 
 	for idx, rawJob := range params.Collected {
 		cleanURLKey := strings.ToLower(strings.TrimRight(rawJob.URL, "/"))
@@ -618,16 +655,21 @@ func FilterAndRankJobs(params FilterAndRankParams) FilterAndRankResult {
 			continue
 		}
 
-		payUnknown, payCurrencyMismatch := false, false
-		strictPayDrop, strictPayDropUnverified := false, false
+		payUnknown, payCurrencyMismatch, payBasisMismatch := false, false, false
+		strictPayDrop, strictPayDropUnverified, strictPayDropCurrency, strictPayDropBasis := false, false, false, false
 		if params.MinBase != nil {
+			wantBasis := PayBasisBase
+			if reqBasis == string(PayBasisOTE) || reqBasis == string(PayBasisTotal) {
+				wantBasis = PayBasis(reqBasis)
+			}
 			if rawJob.Pay == nil || rawJob.Pay.Currency != "USD" {
 				if params.StrictPay {
-					// strictPay never returns a posting whose pay is unknown. It is dropped once it passes every
+					// strictPay never returns a posting whose pay cannot be compared. It is dropped once it passes every
 					// other filter, so the drop can be counted and reported (never silent); a posting past the
 					// detail-enrichment limit (pay never checked) is counted separately.
 					strictPayDrop = true
 					strictPayDropUnverified = rawJob.Pay == nil && payUnverified[PayVerifyKey(rawJob.URL)]
+					strictPayDropCurrency = rawJob.Pay != nil && rawJob.Pay.Currency != "USD"
 				}
 				// Pay listed in another currency is known, just not comparable with a USD minBase: say which.
 				if rawJob.Pay != nil {
@@ -635,9 +677,16 @@ func FilterAndRankJobs(params FilterAndRankParams) FilterAndRankResult {
 				} else {
 					payUnknown = true
 				}
-			} else {
-				if rawJob.Pay.Basis != PayBasisBase {
+			} else if reqBasis != "all" && rawJob.Pay.Basis != wantBasis {
+				if params.StrictPay {
+					strictPayDrop = true
+					strictPayDropBasis = true
+				} else {
 					continue
+				}
+			} else {
+				if reqBasis == "all" && rawJob.Pay.Basis != PayBasisBase {
+					payBasisMismatch = true
 				}
 				rawCompared := 0.0
 				if params.MinBaseMode == "ceiling" || params.MinBaseMode == "overlap" {
@@ -653,25 +702,22 @@ func FilterAndRankJobs(params FilterAndRankParams) FilterAndRankResult {
 						rawCompared = *rawJob.Pay.Max
 					}
 				}
-				effPeriod := string(rawJob.Pay.Period)
-				if effPeriod == "" {
-					effPeriod = rawJob.Pay.Interval
-				}
-				annualMult := 1.0
-				switch effPeriod {
-				case "hour":
-					annualMult = 2080
-				case "day":
-					annualMult = 260
-				case "week":
-					annualMult = 52
-				case "month":
-					annualMult = 12
-				}
-				comparedPay := rawCompared * annualMult
+				comparedPay := rawCompared * annualMultiplierForPay(rawJob.Pay)
 				if math.IsNaN(comparedPay) || math.IsInf(comparedPay, 0) || comparedPay < *params.MinBase {
 					continue
 				}
+			}
+		} else if reqBasis != "" && reqBasis != "all" {
+			wantBasis := PayBasis(reqBasis)
+			if rawJob.Pay == nil {
+				if params.StrictPay {
+					strictPayDrop = true
+					strictPayDropUnverified = payUnverified[PayVerifyKey(rawJob.URL)]
+				} else {
+					payUnknown = true
+				}
+			} else if rawJob.Pay.Basis != wantBasis {
+				continue
 			}
 		}
 
@@ -689,27 +735,55 @@ func FilterAndRankJobs(params FilterAndRankParams) FilterAndRankResult {
 		}
 
 		seenURLs[cleanURLKey] = true
+		if strictPayDrop {
+			if _, alreadyKept := keptByKey[dedupKey]; alreadyKept {
+				// Never merge a strictPay-dropped sibling's non-USD/unknown locations into a kept USD posting.
+				continue
+			}
+			if _, alreadyDropped := droppedByKey[dedupKey]; !alreadyDropped {
+				droppedByKey[dedupKey] = strictDropKind{
+					unverified: strictPayDropUnverified,
+					currency:   strictPayDropCurrency,
+					basis:      strictPayDropBasis,
+				}
+				payUnknownExcludedCount++
+				if strictPayDropUnverified {
+					payUnverifiedCount++
+				}
+				if strictPayDropCurrency {
+					payCurrencyExcludedCount++
+				}
+				if strictPayDropBasis {
+					payBasisExcludedCount++
+				}
+			}
+			continue
+		}
 		if kept, ok := keptByKey[dedupKey]; ok {
 			// The same job in another city, or found twice: one result that names every location.
-			if kept >= 0 {
-				moreLocations[kept] = append(moreLocations[kept], rawJob.Locations...)
-			}
+			moreLocations[kept] = append(moreLocations[kept], rawJob.Locations...)
 			continue
+		}
+		if prevDrop, wasDropped := droppedByKey[dedupKey]; wasDropped {
+			delete(droppedByKey, dedupKey)
+			payUnknownExcludedCount--
+			if prevDrop.unverified {
+				payUnverifiedCount--
+			}
+			if prevDrop.currency {
+				payCurrencyExcludedCount--
+			}
+			if prevDrop.basis {
+				payBasisExcludedCount--
+			}
 		}
 		keptByKey[dedupKey] = idx
-		if strictPayDrop {
-			keptByKey[dedupKey] = -1
-			payUnknownExcludedCount++
-			if strictPayDropUnverified {
-				payUnverifiedCount++
-			}
-			continue
-		}
 		matchedIndices = append(matchedIndices, RankedJobIndex{
 			Index:               idx,
 			MatchedOn:           matchedOn,
 			PayUnknown:          payUnknown,
 			PayCurrencyMismatch: payCurrencyMismatch,
+			PayBasisMismatch:    payBasisMismatch,
 			RemoteBasis:         remoteBasis,
 		})
 	}
@@ -737,10 +811,9 @@ func FilterAndRankJobs(params FilterAndRankParams) FilterAndRankResult {
 	})
 
 	matchedTotal := len(matchedIndices)
-	finalIndices := matchedIndices
-	if len(finalIndices) > limit {
-		finalIndices = finalIndices[:limit]
-	}
+	start := min(max(0, params.Offset), matchedTotal)
+	end := min(matchedTotal, start+limit)
+	finalIndices := matchedIndices[start:end]
 
 	finalJobs := make([]StructuredJobRecord, 0, len(finalIndices))
 	unknownCount := 0
@@ -750,6 +823,7 @@ func FilterAndRankJobs(params FilterAndRankParams) FilterAndRankResult {
 		copied.MatchedOn = ri.MatchedOn
 		copied.PayUnknown = ri.PayUnknown
 		copied.PayCurrencyMismatch = ri.PayCurrencyMismatch
+		copied.PayBasisMismatch = ri.PayBasisMismatch
 		copied.RemoteBasis = ri.RemoteBasis
 		copied.PayVerified = ri.PayVerified
 		if ri.PayUnknown {
@@ -768,20 +842,30 @@ func FilterAndRankJobs(params FilterAndRankParams) FilterAndRankResult {
 	}
 	notes := []string{}
 	if payUnknownExcludedCount > 0 {
-		n := fmt.Sprintf("strictPay excluded %d matching posting(s) whose pay is unknown (not listed, or not in USD)", payUnknownExcludedCount)
+		reasonDesc := "not listed, or not in USD"
+		if payBasisExcludedCount > 0 {
+			reasonDesc = "not listed, not in USD, or in a different pay basis (such as OTE/total)"
+		}
+		n := fmt.Sprintf("strictPay excluded %d matching posting(s) whose pay is unknown (%s)", payUnknownExcludedCount, reasonDesc)
 		if payUnverifiedCount > 0 {
 			n += fmt.Sprintf("; %d of them were past the detail enrichment limit, so their pay was never checked", payUnverifiedCount)
 		}
-		notes = append(notes, n+". Drop `strictPay` to see them flagged `payUnknown: true`.")
+		if payBasisExcludedCount > 0 {
+			notes = append(notes, n+". Drop `strictPay` (or pass `basis: \"all\"` for other pay bases) to see them flagged `payUnknown: true` / `payBasisMismatch: true`.")
+		} else {
+			notes = append(notes, n+". Drop `strictPay` to see them flagged `payUnknown: true`.")
+		}
 	}
 	return FilterAndRankResult{
-		FinalJobs:               finalJobs,
-		FinalIndices:            finalIndices,
-		MatchedTotal:            matchedTotal,
-		PayUnknownCount:         payUnknownPtr,
-		PayUnverifiedCount:      payUnverifiedCount,
-		PayUnknownExcludedCount: payUnknownExcludedCount,
-		Notes:                   notes,
+		FinalJobs:                finalJobs,
+		FinalIndices:             finalIndices,
+		MatchedTotal:             matchedTotal,
+		PayUnknownCount:          payUnknownPtr,
+		PayUnverifiedCount:       payUnverifiedCount,
+		PayUnknownExcludedCount:  payUnknownExcludedCount,
+		PayCurrencyExcludedCount: payCurrencyExcludedCount,
+		PayBasisExcludedCount:    payBasisExcludedCount,
+		Notes:                    notes,
 	}
 }
 

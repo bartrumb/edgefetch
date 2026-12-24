@@ -415,7 +415,8 @@ test('MCP provider conformance (pass 2): crawl echoes limit/maxDepth, salaries n
     if (st.ok) {
       assert.equal(st.crawl.limit, 2, 'crawl status must echo configured crawl limit (2), not pagination default (25)');
       assert.equal(st.crawl.maxDepth, 1, 'crawl status must echo configured maxDepth (1)');
-      assert.equal(st.crawl.pageLimit, 25, 'status pagination slice size is reported in pageLimit');
+      assert.equal('pageLimit' in st.crawl, false, 'crawl status must not expose a misleading second cap field pageLimit');
+      assert.equal('resultPageSize' in st.crawl, false, 'resultPageSize is omitted when hasMore is false');
     }
   }
 

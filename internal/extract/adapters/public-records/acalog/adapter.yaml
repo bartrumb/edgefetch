@@ -136,11 +136,21 @@ htmlRoutes:
           steps:
             - op: regex
               pattern: (?:/ajax/|/portfolio\.php|/search_advanced\.php)
-        _prefilter:
+        _urlSignal:
+          template: "{requestUrl}"
+          lower: true
+          steps:
+            - op: regex
+              pattern: (?:\.acalog\.com|preview_course|preview_program|content\.php\?[^#\s]*catoid=\d)
+        _domSignal:
           regexExtract:
             source: markup
-            pattern: (?i)(acalog-clients|acalog-navigation|\.acalog\.com|preview_course|preview_program|catoid=)
+            pattern: (?i)(<(?:script|link)\b[^>]{0,300}acalog-clients|(?:id|class)\s*=\s*["'][^"']*(?:acalog-navigation|acalog-noscript|course_preview_title)|href\s*=\s*["'][^"']*(?:preview_course|preview_program|content\.php\?[^"']*catoid=\d))
             group: 1
+        _prefilter:
+          coalesceVars:
+            - _urlSignal
+            - _domSignal
         siteNameMeta:
           metaKeys:
             - og:site_name

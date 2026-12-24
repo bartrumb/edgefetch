@@ -225,8 +225,14 @@ export function createAskNode(deps: NodeDeps): AskNode {
           setSessionId?: string;
           deleteSession?: boolean;
           deleteActionResults?: boolean;
+          setUrl?: string;
+          deleteRecords?: boolean;
+          setFallbackSearch?: boolean;
+          setFallbackRan?: boolean;
           replaceUnverifiedLeads?: boolean;
           unverifiedLeads?: unknown[];
+          leadsDropped?: number;
+          leadsDroppedReasons?: Record<string, number>;
           appendedFailed?: unknown[];
         }>('node_shape_reply', {
           path,
@@ -237,11 +243,24 @@ export function createAskNode(deps: NodeDeps): AskNode {
           keepSession: Boolean(payload.keepSession || plan.keepsSession),
           hasFailedResults: Array.isArray(body.failedResults),
           hasActions: Array.isArray(body.actions),
-          ...(path === '/v1/jobs' && Array.isArray(body.unverifiedLeads)
+          ...(path === '/v1/interact'
             ? {
-                unverifiedLeads: body.unverifiedLeads.filter((x) => typeof x === 'object' && x !== null && !Array.isArray(x)),
+                bodyUrl: typeof body.url === 'string' ? body.url : '',
+                finalUrl: typeof body.finalUrl === 'string' ? body.finalUrl : '',
+                reqUrl: typeof payload.url === 'string' ? payload.url : '',
+                wantsRecords: Array.isArray(payload.formats) && payload.formats.includes('records'),
+              }
+            : {}),
+          ...(path === '/v1/jobs'
+            ? {
+                fallbackSearch: payload.fallbackSearch === true,
+                coverage: typeof body.coverage === 'string' ? body.coverage : '',
+                ...(typeof payload.query === 'string' ? { query: payload.query } : {}),
                 ...(typeof payload.company === 'string' ? { company: payload.company } : {}),
                 ...(Array.isArray(payload.domains) ? { domains: payload.domains.filter((d): d is string => typeof d === 'string') } : {}),
+                ...(Array.isArray(body.unverifiedLeads)
+                  ? { unverifiedLeads: body.unverifiedLeads.filter((x) => typeof x === 'object' && x !== null && !Array.isArray(x)) }
+                  : {}),
               }
             : {}),
           refused,
@@ -256,7 +275,31 @@ export function createAskNode(deps: NodeDeps): AskNode {
         if (shaped.setSessionId) body.sessionId = shaped.setSessionId;
         else if (shaped.deleteSession) delete body.sessionId;
         if (shaped.deleteActionResults) delete body.actionResults;
-        if (shaped.replaceUnverifiedLeads) body.unverifiedLeads = shaped.unverifiedLeads ?? [];
+        if (shaped.setUrl) body.url = shaped.setUrl;
+        if (shaped.deleteRecords && 'records' in body) {
+          delete body.records;
+          if (typeof body.returned === 'number' && typeof body.total === 'number') {
+            delete body.returned;
+            delete body.total;
+          }
+        }
+        if (shaped.setFallbackSearch && body.fallbackSearch === undefined) body.fallbackSearch = true;
+        if (shaped.setFallbackRan && body.fallbackRan === undefined) body.fallbackRan = true;
+        if (shaped.replaceUnverifiedLeads) {
+          body.unverifiedLeads = shaped.unverifiedLeads ?? [];
+          if (shaped.leadsDropped && shaped.leadsDropped > 0) {
+            const prevDropped = typeof body.leadsDropped === 'number' ? body.leadsDropped : 0;
+            body.leadsDropped = prevDropped + shaped.leadsDropped;
+            const prevReasons =
+              body.leadsDroppedReasons && typeof body.leadsDroppedReasons === 'object' && !Array.isArray(body.leadsDroppedReasons)
+                ? { ...(body.leadsDroppedReasons as Record<string, number>) }
+                : {};
+            for (const [k, v] of Object.entries(shaped.leadsDroppedReasons ?? {})) {
+              prevReasons[k] = (prevReasons[k] ?? 0) + v;
+            }
+            body.leadsDroppedReasons = prevReasons;
+          }
+        }
         const { via } = shaped;
         if (shaped.setBodyVia) body.via = shaped.setBodyVia;
         await logFetches(result);

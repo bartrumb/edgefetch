@@ -302,6 +302,13 @@ type ShapeReplyInput struct {
 	KeepSession      bool             `json:"keepSession"`
 	HasFailedResults bool             `json:"hasFailedResults"`
 	HasActions       bool             `json:"hasActions,omitempty"`
+	BodyURL          string           `json:"bodyUrl,omitempty"`
+	FinalURL         string           `json:"finalUrl,omitempty"`
+	ReqURL           string           `json:"reqUrl,omitempty"`
+	WantsRecords     bool             `json:"wantsRecords,omitempty"`
+	FallbackSearch   bool             `json:"fallbackSearch,omitempty"`
+	Coverage         string           `json:"coverage,omitempty"`
+	Query            string           `json:"query,omitempty"`
 	UnverifiedLeads  []map[string]any `json:"unverifiedLeads,omitempty"`
 	Company          string           `json:"company,omitempty"`
 	Domains          []string         `json:"domains,omitempty"`
@@ -315,8 +322,14 @@ type ShapeReplyOutput struct {
 	SetSessionID           string                `json:"setSessionId,omitempty"`
 	DeleteSession          bool                  `json:"deleteSession,omitempty"`
 	DeleteActionResults    bool                  `json:"deleteActionResults,omitempty"`
+	SetURL                 string                `json:"setUrl,omitempty"`
+	DeleteRecords          bool                  `json:"deleteRecords,omitempty"`
+	SetFallbackSearch      bool                  `json:"setFallbackSearch,omitempty"`
+	SetFallbackRan         bool                  `json:"setFallbackRan,omitempty"`
 	ReplaceUnverifiedLeads bool                  `json:"replaceUnverifiedLeads,omitempty"`
 	UnverifiedLeads        []jobs.UnverifiedLead `json:"unverifiedLeads,omitempty"`
+	LeadsDropped           int                   `json:"leadsDropped,omitempty"`
+	LeadsDroppedReasons    map[string]int        `json:"leadsDroppedReasons,omitempty"`
 	AppendedFailed         []map[string]any      `json:"appendedFailed,omitempty"`
 }
 
@@ -339,10 +352,31 @@ func ShapeReply(in ShapeReplyInput) ShapeReplyOutput {
 		if in.HasActions {
 			out.DeleteActionResults = true
 		}
+		if strings.TrimSpace(in.BodyURL) == "" {
+			if u := strings.TrimSpace(in.FinalURL); u != "" {
+				out.SetURL = u
+			} else if u := strings.TrimSpace(in.ReqURL); u != "" {
+				out.SetURL = u
+			}
+		}
+		if !in.WantsRecords {
+			out.DeleteRecords = true
+		}
+	}
+	if in.Path == "/v1/jobs" && in.FallbackSearch {
+		out.SetFallbackSearch = true
+		if in.Coverage == "none" && (strings.TrimSpace(in.Company) != "" || strings.TrimSpace(in.Query) != "" || len(in.Domains) > 0) {
+			out.SetFallbackRan = true
+		}
 	}
 	if in.Path == "/v1/jobs" && len(in.UnverifiedLeads) > 0 {
+		rep := jobs.CleanUnverifiedLeadMapsReport(in.UnverifiedLeads, in.Company, in.Domains)
 		out.ReplaceUnverifiedLeads = true
-		out.UnverifiedLeads = jobs.CleanUnverifiedLeadMaps(in.UnverifiedLeads, in.Company, in.Domains)
+		out.UnverifiedLeads = rep.Leads
+		if rep.Dropped > 0 {
+			out.LeadsDropped = rep.Dropped
+			out.LeadsDroppedReasons = rep.DroppedReasons
+		}
 	}
 	if (in.HasFailedResults || in.Path == "/v1/scrape") && len(in.Refused) > 0 {
 		out.AppendedFailed = make([]map[string]any, 0, len(in.Refused))

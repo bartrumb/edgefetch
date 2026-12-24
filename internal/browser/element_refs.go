@@ -424,6 +424,9 @@ const fillObjectFn = `function(val) {
 	this.focus();
 	const setter = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(this), "value")?.set;
 	if (setter) setter.call(this, val); else this.value = val;
+	if (this.tagName === "SELECT" && this.options) {
+		for (const o of this.options) o.toggleAttribute("selected", o.selected);
+	}
 	this.dispatchEvent(new Event("input", { bubbles: true }));
 	this.dispatchEvent(new Event("change", { bubbles: true }));
 	return "ok";

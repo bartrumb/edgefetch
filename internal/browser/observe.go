@@ -3,19 +3,23 @@ package browser
 import (
 	"context"
 	"fmt"
+	"math"
 	"net/url"
+	"sort"
 	"strconv"
 	"strings"
 	"unicode"
 )
 
 const (
-	observeMaxElements   = 300
-	observeMaxFrameDepth = 3
-	observeMaxAXFrames   = 8
-	observeMaxOverlays   = 256
-	observeNameRunes     = 80
-	observeTextScanNodes = 2000
+	observeMaxElements     = 300
+	observeMaxScanElements = 5000
+	observeMaxScopeRoots   = 64
+	observeMaxFrameDepth   = 3
+	observeMaxAXFrames     = 8
+	observeMaxOverlays     = 256
+	observeNameRunes       = 80
+	observeTextScanNodes   = 2000
 )
 
 // observeComputedStyles is the computed-style projection requested from DOMSnapshot.captureSnapshot; indices below
@@ -130,15 +134,17 @@ type oopifSnapshot struct {
 // observeBuilder walks a DOMSnapshot (main document first, child frames inline at their <iframe>) and collects
 // visible, unoccluded interactive elements in document order.
 type observeBuilder struct {
-	snap     *domSnapshot
-	ax       map[int64]axInfo
-	oopifs   map[int64]*oopifSnapshot
-	mainURL  *url.URL
-	vpW, vpH float64
-	mainEnd  []int
-	overlays []observeOverlay
-	out      []observedElement
-	total    int
+	snap       *domSnapshot
+	ax         map[int64]axInfo
+	oopifs     map[int64]*oopifSnapshot
+	mainURL    *url.URL
+	vpW, vpH   float64
+	mainEnd    []int
+	overlays   []observeOverlay
+	hasScope   bool
+	scopeNodes map[int]bool
+	all        []observedElement
+	total      int
 }
 
 func (b *observeBuilder) str(i int) string {
@@ -431,10 +437,20 @@ func (b *observeBuilder) walk(docIdx, depth int, ox, oy float64, anchor, anchorP
 	hidden := make([]bool, n)
 	inStrong := make([]bool, n)
 	strong := make([]bool, n)
+	var inScope []bool
+	if isMain && b.hasScope {
+		inScope = make([]bool, n)
+	}
 	for i := 0; i < n; i++ {
 		if p := d.Nodes.ParentIndex[i]; p >= 0 && p < i {
 			hidden[i] = hidden[p]
 			inStrong[i] = inStrong[p] || strong[p]
+			if inScope != nil && inScope[p] {
+				inScope[i] = true
+			}
+		}
+		if inScope != nil && b.scopeNodes[i] {
+			inScope[i] = true
 		}
 		if li := layoutOf[i]; li >= 0 && b.style(d, li, styOpacity) == "0" {
 			hidden[i] = true
@@ -459,6 +475,9 @@ func (b *observeBuilder) walk(docIdx, depth int, ox, oy float64, anchor, anchorP
 
 	for i := 0; i < n; i++ {
 		if d.Nodes.NodeType[i] != 1 {
+			continue
+		}
+		if inScope != nil && !inScope[i] {
 			continue
 		}
 		li := layoutOf[i]
@@ -492,8 +511,8 @@ func (b *observeBuilder) walk(docIdx, depth int, ox, oy float64, anchor, anchorP
 			}
 			if visible {
 				b.total++
-				if len(b.out) < observeMaxElements {
-					b.out = append(b.out, b.describe(d, i, tag, a, end, docURL, frameID, inputValue, checked, weak, x, y, w, h))
+				if len(b.all) < observeMaxScanElements {
+					b.all = append(b.all, b.describe(d, i, tag, a, end, docURL, frameID, inputValue, checked, weak, x, y, w, h))
 				}
 			}
 		}
@@ -525,8 +544,8 @@ func (b *observeBuilder) walk(docIdx, depth int, ox, oy float64, anchor, anchorP
 				}
 				cb.walk(0, depth+1, x-childDoc.ScrollOffsetX, y-childDoc.ScrollOffsetY, childAnchor, childPaint, make(map[int]bool, len(oopif.snap.Documents)))
 				b.total += cb.total
-				for _, cel := range cb.out {
-					if len(b.out) >= observeMaxElements {
+				for _, cel := range cb.all {
+					if len(b.all) >= observeMaxScanElements {
 						break
 					}
 					cel.ref.cdpSessionID = oopif.cdpSessionID
@@ -534,7 +553,7 @@ func (b *observeBuilder) walk(docIdx, depth int, ox, oy float64, anchor, anchorP
 					if cel.ref.frameID == "" {
 						cel.ref.frameID = oopif.frameID
 					}
-					b.out = append(b.out, cel)
+					b.all = append(b.all, cel)
 				}
 			}
 		}
@@ -663,20 +682,185 @@ func indexAXNodes(nodes []axNode, into map[int64]axInfo) {
 }
 
 func buildObservationWithOOPIFs(snap *domSnapshot, ax map[int64]axInfo, oopifs map[int64]*oopifSnapshot, vpW, vpH float64) (lines string, refs map[int]elementRef, boxes []observeBadgeBox, total int) {
+	return buildObservationWithOptions(snap, ax, oopifs, vpW, vpH, "", nil, false)
+}
+
+func selectObservedElements(all []observedElement, rootScrollY, vpH float64, limit int, scoped bool) []observedElement {
+	if len(all) <= limit {
+		return all
+	}
+	if rootScrollY <= 1 && !scoped {
+		return all[:limit]
+	}
+	if vpH <= 0 {
+		vpH = 900
+	}
+	vpTop := rootScrollY
+	vpBot := rootScrollY + vpH
+	vpMid := rootScrollY + vpH/2
+	type scored struct {
+		idx  int
+		tier int
+		dist float64
+	}
+	cand := make([]scored, len(all))
+	for i, el := range all {
+		tier := 2
+		if el.y+el.h >= vpTop && el.y <= vpBot {
+			tier = 0
+		} else if el.y+el.h >= vpTop-vpH && el.y <= vpBot+vpH {
+			tier = 1
+		}
+		cand[i] = scored{idx: i, tier: tier, dist: math.Abs((el.y + el.h/2) - vpMid)}
+	}
+	sort.SliceStable(cand, func(i, j int) bool {
+		if cand[i].tier != cand[j].tier {
+			return cand[i].tier < cand[j].tier
+		}
+		if cand[i].dist != cand[j].dist {
+			return cand[i].dist < cand[j].dist
+		}
+		return cand[i].idx < cand[j].idx
+	})
+	chosenIdx := make([]int, limit)
+	for i := 0; i < limit; i++ {
+		chosenIdx[i] = cand[i].idx
+	}
+	sort.Ints(chosenIdx)
+	out := make([]observedElement, limit)
+	for i, idx := range chosenIdx {
+		out[i] = all[idx]
+	}
+	return out
+}
+
+func matchSimpleObserveSelectorPart(tag string, attrs map[string]string, part string) bool {
+	part = strings.TrimSpace(part)
+	if part == "" {
+		return false
+	}
+	if part == "*" {
+		return true
+	}
+	// Strip optional single attribute predicate [name] or [name="val"].
+	if bi := strings.IndexByte(part, '['); bi >= 0 && strings.HasSuffix(part, "]") {
+		attrExpr := strings.TrimSpace(part[bi+1 : len(part)-1])
+		part = strings.TrimSpace(part[:bi])
+		if eq := strings.IndexByte(attrExpr, '='); eq >= 0 {
+			k := strings.ToLower(strings.TrimSpace(attrExpr[:eq]))
+			v := strings.Trim(strings.TrimSpace(attrExpr[eq+1:]), `"'`)
+			if attrs[k] != v {
+				return false
+			}
+		} else {
+			if _, ok := attrs[strings.ToLower(attrExpr)]; !ok {
+				return false
+			}
+		}
+		if part == "" {
+			return true
+		}
+	}
+	var wantTag, wantID string
+	var wantClasses []string
+	cur := part
+	if dot := strings.IndexAny(cur, "#."); dot != 0 {
+		if dot < 0 {
+			wantTag = strings.ToLower(cur)
+			cur = ""
+		} else {
+			wantTag = strings.ToLower(cur[:dot])
+			cur = cur[dot:]
+		}
+	}
+	for len(cur) > 0 {
+		kind := cur[0]
+		rest := cur[1:]
+		next := strings.IndexAny(rest, "#.")
+		tok := rest
+		if next >= 0 {
+			tok = rest[:next]
+			cur = rest[next:]
+		} else {
+			cur = ""
+		}
+		if kind == '#' {
+			wantID = tok
+		} else if kind == '.' && tok != "" {
+			wantClasses = append(wantClasses, tok)
+		}
+	}
+	if wantTag != "" && wantTag != tag {
+		return false
+	}
+	if wantID != "" && attrs["id"] != wantID {
+		return false
+	}
+	if len(wantClasses) > 0 {
+		classes := strings.Fields(attrs["class"])
+		for _, wc := range wantClasses {
+			found := false
+			for _, c := range classes {
+				if c == wc {
+					found = true
+					break
+				}
+			}
+			if !found {
+				return false
+			}
+		}
+	}
+	return wantTag != "" || wantID != "" || len(wantClasses) > 0
+}
+
+func matchSimpleObserveSelector(tag string, attrs map[string]string, selector string) bool {
+	for _, part := range strings.Split(selector, ",") {
+		if matchSimpleObserveSelectorPart(tag, attrs, part) {
+			return true
+		}
+	}
+	return false
+}
+
+func buildObservationWithOptions(snap *domSnapshot, ax map[int64]axInfo, oopifs map[int64]*oopifSnapshot, vpW, vpH float64, selector string, scopeBackendIDs map[int64]bool, hasCDPScope bool) (lines string, refs map[int]elementRef, boxes []observeBadgeBox, total int) {
 	b := &observeBuilder{snap: snap, ax: ax, oopifs: oopifs, vpW: vpW, vpH: vpH}
+	sel := strings.TrimSpace(selector)
 	var rootScrollX, rootScrollY float64
 	if len(snap.Documents) > 0 {
-		rootScrollX = snap.Documents[0].ScrollOffsetX
-		rootScrollY = snap.Documents[0].ScrollOffsetY
-		if u, err := url.Parse(b.str(snap.Documents[0].DocumentURL)); err == nil {
+		d0 := &snap.Documents[0]
+		rootScrollX = d0.ScrollOffsetX
+		rootScrollY = d0.ScrollOffsetY
+		if u, err := url.Parse(b.str(d0.DocumentURL)); err == nil {
 			b.mainURL = u
+		}
+		if hasCDPScope || sel != "" {
+			b.hasScope = true
+			b.scopeNodes = make(map[int]bool)
+			n := len(d0.Nodes.NodeType)
+			for i := 0; i < n && i < len(d0.Nodes.BackendNodeID) && i < len(d0.Nodes.NodeName); i++ {
+				if d0.Nodes.NodeType[i] != 1 {
+					continue
+				}
+				if hasCDPScope {
+					if scopeBackendIDs[d0.Nodes.BackendNodeID[i]] {
+						b.scopeNodes[i] = true
+					}
+				} else {
+					tag := strings.ToLower(b.str(d0.Nodes.NodeName[i]))
+					if matchSimpleObserveSelector(tag, b.attrs(d0, i), sel) {
+						b.scopeNodes[i] = true
+					}
+				}
+			}
 		}
 		b.walk(0, 0, 0, 0, 0, -1, make(map[int]bool, len(snap.Documents)))
 	}
-	refs = make(map[int]elementRef, len(b.out))
-	boxes = make([]observeBadgeBox, 0, len(b.out))
+	selected := selectObservedElements(b.all, rootScrollY, vpH, observeMaxElements, sel != "")
+	refs = make(map[int]elementRef, len(selected))
+	boxes = make([]observeBadgeBox, 0, len(selected))
 	var sb strings.Builder
-	for k, el := range b.out {
+	for k, el := range selected {
 		refNum := k + 1
 		refs[refNum] = el.ref
 		boxes = append(boxes, observeBadgeBox{
@@ -689,8 +873,8 @@ func buildObservationWithOOPIFs(snap *domSnapshot, ax map[int64]axInfo, oopifs m
 		sb.WriteString(el.line(refNum))
 		sb.WriteByte('\n')
 	}
-	if b.total > len(b.out) {
-		fmt.Fprintf(&sb, "... %d more interactive elements not listed (cap %d); scroll and observe again\n", b.total-len(b.out), observeMaxElements)
+	if b.total > len(selected) {
+		fmt.Fprintf(&sb, "... %d more interactive elements not listed (cap %d); scroll or pass selector on observe to narrow scope\n", b.total-len(selected), observeMaxElements)
 	}
 	if b.total == 0 {
 		sb.WriteString("(no visible interactive elements)\n")
@@ -810,9 +994,41 @@ func captureOOPIFSnapshotsForObserve(ctx context.Context, cdp *cdpConn, sess *re
 	return out
 }
 
+func resolveObserveScopeBackendIDs(ctx context.Context, cdp *cdpConn, sid, selector string) (map[int64]bool, bool) {
+	var doc struct {
+		Root struct {
+			NodeID int64 `json:"nodeId"`
+		} `json:"root"`
+	}
+	if err := cdp.call(ctx, sid, "DOM.getDocument", map[string]any{"depth": 0}, &doc); err != nil || doc.Root.NodeID == 0 {
+		return nil, false
+	}
+	var q struct {
+		NodeIDs []int64 `json:"nodeIds"`
+	}
+	if err := cdp.call(ctx, sid, "DOM.querySelectorAll", map[string]any{"nodeId": doc.Root.NodeID, "selector": selector}, &q); err != nil {
+		return nil, false
+	}
+	allowed := make(map[int64]bool, min(len(q.NodeIDs), observeMaxScopeRoots))
+	for i, nid := range q.NodeIDs {
+		if i >= observeMaxScopeRoots {
+			break
+		}
+		var desc struct {
+			Node struct {
+				BackendNodeID int64 `json:"backendNodeId"`
+			} `json:"node"`
+		}
+		if err := cdp.call(ctx, sid, "DOM.describeNode", map[string]any{"nodeId": nid}, &desc); err == nil && desc.Node.BackendNodeID > 0 {
+			allowed[desc.Node.BackendNodeID] = true
+		}
+	}
+	return allowed, true
+}
+
 // observePage captures the DOM snapshot + accessibility trees (including attached cross-origin OOPIFs), numbers the
 // visible interactive elements, and replaces the session's ref map.
-func observePage(ctx context.Context, cdp *cdpConn, sess *retainedSession) (string, []observeBadgeBox, int, error) {
+func observePage(ctx context.Context, cdp *cdpConn, sess *retainedSession, selector string) (string, []observeBadgeBox, int, error) {
 	sid := sess.cdpSessionID
 	var snap domSnapshot
 	if err := cdp.call(ctx, sid, "DOMSnapshot.captureSnapshot", map[string]any{
@@ -852,6 +1068,11 @@ func observePage(ctx context.Context, cdp *cdpConn, sess *retainedSession) (stri
 		indexAXNodes(tree.Nodes, ax)
 	}
 	oopifs := captureOOPIFSnapshotsForObserve(ctx, cdp, sess, &snap)
+	var scopeBackendIDs map[int64]bool
+	hasCDPScope := false
+	if sel := strings.TrimSpace(selector); sel != "" {
+		scopeBackendIDs, hasCDPScope = resolveObserveScopeBackendIDs(ctx, cdp, sid, sel)
+	}
 	sess.mu.Lock()
 	vpW, vpH := float64(sess.viewportWidth), float64(sess.viewportHeight)
 	sess.mu.Unlock()
@@ -861,7 +1082,7 @@ func observePage(ctx context.Context, cdp *cdpConn, sess *retainedSession) (stri
 	if vpH <= 0 {
 		vpH = 900
 	}
-	lines, refs, boxes, total := buildObservationWithOOPIFs(&snap, ax, oopifs, vpW, vpH)
+	lines, refs, boxes, total := buildObservationWithOptions(&snap, ax, oopifs, vpW, vpH, selector, scopeBackendIDs, hasCDPScope)
 	sess.setElementRefs(refs)
 	return lines, boxes, total, nil
 }

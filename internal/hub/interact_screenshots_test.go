@@ -57,3 +57,62 @@ func TestInteractActionScreenshotsForwardedOnlyBehindFlag(t *testing.T) {
 		t.Fatalf("unexpected IncludeScreenshots propagation: %+v", seenInclude)
 	}
 }
+
+func TestInteractResumedSessionBackfillsURLAndSuppressesUnrequestedRecords(t *testing.T) {
+	rte := newRouteTestEnv(t, nil)
+	rte.mu.Lock()
+	rte.hasBrowser = true
+	rte.mockHandler = func(rq crawl.Request, _ crawl.Options) crawl.Result {
+		pageHTML := `<!doctype html><html><head><title>App</title><script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"EdgeFetch","description":"Web scraping engine"}</script></head><body><main><h1>EdgeFetch</h1><p>` +
+			`Self-hosted web scraping engine with 491 adapters and clean Markdown output. ` +
+			`</p><button>Go</button></main></body></html>`
+		return crawl.Result{
+			URL:           rq.URL,
+			FinalURL:      "https://example.com/app",
+			Status:        http.StatusOK,
+			Outcome:       classify.OutcomeOK,
+			Rendered:      true,
+			Body:          pageHTML,
+			SessionID:     "bsess_1",
+			ActionResults: []browser.ActionResult{{Index: 0, Type: "observe", ElementCount: 1, Elements: `[1] button "Go"`}},
+		}
+	}
+	rte.mu.Unlock()
+
+	rec1, b1 := doJSONReq(t, rte.handler, "POST", "/v1/interact", map[string]any{
+		"url":         "https://example.com/app",
+		"keepSession": true,
+		"maxChars":    500,
+		"actions":     []any{map[string]any{"type": "observe"}},
+	}, nil, nil)
+	if rec1.Code != http.StatusOK {
+		t.Fatalf("first interact failed: code=%d body=%+v", rec1.Code, b1)
+	}
+	if _, hasRecords := b1["records"]; hasRecords {
+		t.Fatalf("unrequested records leaked on /v1/interact: %+v", b1)
+	}
+	if _, hasReturned := b1["returned"]; hasReturned {
+		t.Fatalf("unrequested records returned/total leaked on /v1/interact: %+v", b1)
+	}
+	sid, _ := b1["sessionId"].(string)
+	if sid == "" {
+		t.Fatalf("expected sessionId on keepSession=true, got %+v", b1)
+	}
+
+	// Resume session without url: top-level "url" must be backfilled from finalUrl/session URL.
+	rec2, b2 := doJSONReq(t, rte.handler, "POST", "/v1/interact", map[string]any{
+		"sessionId":    sid,
+		"closeSession": true,
+		"maxChars":     120,
+		"actions":      []any{map[string]any{"type": "observe"}},
+	}, nil, nil)
+	if rec2.Code != http.StatusOK {
+		t.Fatalf("resumed interact failed: code=%d body=%+v", rec2.Code, b2)
+	}
+	if b2["url"] != "https://example.com/app" {
+		t.Fatalf("resumed interact must backfill top-level url, got %#v", b2["url"])
+	}
+	if _, hasRecords := b2["records"]; hasRecords {
+		t.Fatalf("resumed interact must not leak unrequested records: %+v", b2)
+	}
+}

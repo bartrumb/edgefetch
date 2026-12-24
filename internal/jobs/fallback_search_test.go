@@ -100,3 +100,39 @@ func TestBuildUnverifiedLeadsPreservesSearchCompanyCareersAndWorkdaySubdomains(t
 		t.Fatalf("expected duckduckgo.com/hiring preserved and SERP dropped, got %+v", ddg)
 	}
 }
+
+func TestBuildUnverifiedLeadsReportTracksDropReasonsAndStrictCompanyToken(t *testing.T) {
+	hits := []FallbackSearchHit{
+		{Title: "Google Redirect", URL: "https://www.google.com/goto?id=abc", Snippet: "NotARealCompanyXYZ123"},
+		{Title: "Private IP Redirect", URL: "https://www.google.com/url?q=https%3A%2F%2F127.0.0.1%2Fcareers", Snippet: "NotARealCompanyXYZ123"},
+		{Title: "Insecure", URL: "http://notarealcompanyxyz123.example/careers", Snippet: "NotARealCompanyXYZ123"},
+		{Title: "Generic Directory", URL: "https://careers.example.com/jobs", Snippet: "Engineering roles"},
+		{Title: "Valid 1", URL: "https://notarealcompanyxyz123.example/jobs#top", Snippet: "NotARealCompanyXYZ123 careers"},
+		{Title: "Valid Dup", URL: "https://notarealcompanyxyz123.example/jobs", Snippet: "NotARealCompanyXYZ123 careers"},
+	}
+	rep := BuildUnverifiedLeadsReport(hits, 10, "NotARealCompanyXYZ123", nil)
+	if len(rep.Leads) != 1 || rep.Leads[0].URL != "https://notarealcompanyxyz123.example/jobs" {
+		t.Fatalf("expected 1 kept lead, got %+v", rep.Leads)
+	}
+	if rep.Dropped != 5 {
+		t.Fatalf("expected 5 dropped leads, got %d (%+v)", rep.Dropped, rep.DroppedReasons)
+	}
+	for reason, want := range map[string]int{
+		"redirect_url":          1,
+		"non_public_host":       1,
+		"non_https_or_invalid":  1,
+		"company_token_missing": 1,
+		"duplicate":             1,
+	} {
+		if rep.DroppedReasons[reason] != want {
+			t.Errorf("drop reason %q = %d, want %d (all=%+v)", reason, rep.DroppedReasons[reason], want, rep.DroppedReasons)
+		}
+	}
+	// Substring trap regression: example.com must NOT match "Examplecorp".
+	trap := BuildUnverifiedLeadsReport([]FallbackSearchHit{
+		{Title: "Hit 0", URL: "https://careers.example.com/jobs", Snippet: "Open roles"},
+	}, 10, "Examplecorp", nil)
+	if len(trap.Leads) != 0 || trap.Dropped != 1 || trap.DroppedReasons["company_token_missing"] != 1 {
+		t.Fatalf("expected example.com dropped for Examplecorp, got %+v", trap)
+	}
+}

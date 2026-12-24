@@ -184,7 +184,7 @@ var (
 	}
 
 	spaceCloseTags = map[string]bool{
-		"span": true, "button": true, "label": true, "time": true, "td": true, "th": true,
+		"span": true, "button": true, "label": true, "time": true, "td": true, "th": true, "select": true, "option": true,
 	}
 
 	reURLAmpOnly        = newLazyRegexp(`(?i)&(?:amp|#0*38|#x0*26);`)

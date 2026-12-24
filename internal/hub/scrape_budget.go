@@ -33,8 +33,8 @@ func (h *RouteHandler) cutToMaxChars(ctx context.Context, out map[string]any, re
 }
 
 func (h *RouteHandler) cutListsAndJSON(ctx context.Context, out map[string]any, req ScrapeRequest, room int, ownerID string) {
-	cutRecords(out, "records", room)
-	cutRecords(out, "jobs", room)
+	cutRecords(out, "records", room, req.options().wants("records"))
+	cutRecords(out, "jobs", room, true)
 	budget := min(maxListBudget, max(minListBudget, req.MaxChars))
 	cutChunks(out, budget)
 	h.cutJSONText(ctx, out, budget, req, ownerID)
@@ -87,7 +87,7 @@ func markdownShare(out map[string]any, maxChars int, opts scrapeOptions) int {
 }
 
 // cutRecords keeps the first items of a list that fit in room characters.
-func cutRecords(out map[string]any, key string, room int) {
+func cutRecords(out map[string]any, key string, room int, requested bool) {
 	items := jsonList(out[key])
 	if len(items) == 0 {
 		return
@@ -97,8 +97,10 @@ func cutRecords(out map[string]any, key string, room int) {
 		return
 	}
 	delete(out, key)
-	if cut.Records != nil {
+	if len(cut.Records) > 0 {
 		out[key] = cut.Records
+	} else if !requested {
+		return
 	}
 	if out["total"] == nil {
 		out["total"] = len(items)

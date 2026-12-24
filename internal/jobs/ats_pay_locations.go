@@ -182,7 +182,7 @@ func extractAshbyLocations(job map[string]any) []string {
 			}
 		}
 	}
-	return out
+	return DeduplicateJobLocations(out)
 }
 
 func parseAshbyPay(job map[string]any, descText string) *NormalizedPay {
@@ -319,6 +319,127 @@ func extractGreenhouseLocations(job map[string]any) []string {
 				addLoc(m["value"])
 			}
 		}
+	}
+	return DeduplicateJobLocations(out)
+}
+
+// usStateNameToAbbr maps full US state names to 2-letter postal abbreviations for location deduplication.
+var usStateNameToAbbr = map[string]string{
+	"alabama": "al", "alaska": "ak", "arizona": "az", "arkansas": "ar", "california": "ca",
+	"colorado": "co", "connecticut": "ct", "delaware": "de", "district of columbia": "dc",
+	"florida": "fl", "georgia": "ga", "hawaii": "hi", "idaho": "id", "illinois": "il",
+	"indiana": "in", "iowa": "ia", "kansas": "ks", "kentucky": "ky", "louisiana": "la",
+	"maine": "me", "maryland": "md", "massachusetts": "ma", "michigan": "mi", "minnesota": "mn",
+	"mississippi": "ms", "missouri": "mo", "montana": "mt", "nebraska": "ne", "nevada": "nv",
+	"new hampshire": "nh", "new jersey": "nj", "new mexico": "nm", "new york": "ny",
+	"north carolina": "nc", "north dakota": "nd", "ohio": "oh", "oklahoma": "ok", "oregon": "or",
+	"pennsylvania": "pa", "rhode island": "ri", "south carolina": "sc", "south dakota": "sd",
+	"tennessee": "tn", "texas": "tx", "utah": "ut", "vermont": "vt", "virginia": "va",
+	"washington": "wa", "west virginia": "wv", "wisconsin": "wi", "wyoming": "wy",
+}
+
+func normalizeLocationPart(raw string) string {
+	p := strings.ToLower(strings.Join(strings.Fields(raw), " "))
+	switch p {
+	case "us", "u.s.", "u.s.a.", "usa", "united states of america":
+		return "united states"
+	case "uk", "u.k.", "great britain":
+		return "united kingdom"
+	}
+	if abbr, ok := usStateNameToAbbr[p]; ok {
+		return abbr
+	}
+	return p
+}
+
+func isOrderedPartSubsequence(sub, full []string) bool {
+	if len(sub) == 0 || len(sub) > len(full) {
+		return false
+	}
+	si := 0
+	for fi := 0; fi < len(full) && si < len(sub); fi++ {
+		if full[fi] == sub[si] {
+			si++
+		}
+	}
+	return si == len(sub)
+}
+
+// DeduplicateJobLocations collapses equivalent location labels (such as "Austin, TX", "Austin, US",
+// and "Austin, TX, United States") while keeping the fuller label in the earliest slot and preserving order.
+func DeduplicateJobLocations(locs []string) []string {
+	type locEntry struct {
+		label string
+		parts []string
+		multi bool
+	}
+	var entries []locEntry
+	for _, raw := range locs {
+		clean := strings.Join(strings.Fields(raw), " ")
+		if clean == "" {
+			continue
+		}
+		multi := strings.ContainsAny(clean, "|;")
+		var parts []string
+		if !multi {
+			for _, seg := range strings.Split(clean, ",") {
+				if np := normalizeLocationPart(seg); np != "" {
+					parts = append(parts, np)
+				}
+			}
+			// Collapse exact self-repetition like "New York City, NY, New York City, NY".
+			if h := len(parts) / 2; h > 1 && len(parts)%2 == 0 && slices.Equal(parts[:h], parts[h:]) {
+				rawSegs := strings.Split(clean, ",")
+				if len(rawSegs) == len(parts) {
+					clean = strings.TrimSpace(strings.Join(rawSegs[:h], ","))
+				}
+				parts = parts[:h]
+			}
+		}
+		dup := false
+		for i, existing := range entries {
+			if strings.EqualFold(existing.label, clean) {
+				dup = true
+				break
+			}
+			if multi || existing.multi || len(parts) == 0 || len(existing.parts) == 0 {
+				continue
+			}
+			// Same single place in shorter/longer form: only collapse when the leading locality matches
+			// (so "Austin, TX" and "Austin, US" collapse into "Austin, TX, United States",
+			// while standalone country chips like "United States" stay distinct from "Austin, TX, United States"
+			// unless they are identical).
+			if parts[0] == existing.parts[0] {
+				if isOrderedPartSubsequence(parts, existing.parts) {
+					if len(parts) == len(existing.parts) && len(clean) > len(existing.label) {
+						entries[i] = locEntry{label: clean, parts: parts}
+					}
+					dup = true
+					break
+				}
+				if isOrderedPartSubsequence(existing.parts, parts) {
+					entries[i] = locEntry{label: clean, parts: parts}
+					// Drop any later entries subsumed by the upgraded fuller label.
+					kept := entries[:i+1]
+					for _, later := range entries[i+1:] {
+						if !later.multi && len(later.parts) > 0 && later.parts[0] == parts[0] && isOrderedPartSubsequence(later.parts, parts) {
+							continue
+						}
+						kept = append(kept, later)
+					}
+					entries = kept
+					dup = true
+					break
+				}
+			}
+		}
+		if !dup {
+			entries = append(entries, locEntry{label: clean, parts: parts, multi: multi})
+		}
+	}
+	out := make([]string, 0, len(entries))
+	for _, e := range entries {
+		out = append(out, e.label)
 	}
 	return out
 }

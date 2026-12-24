@@ -275,4 +275,19 @@ func TestReadMultiURLScrapePlan(t *testing.T) {
 	if !jobsShaped.ReplaceUnverifiedLeads || len(jobsShaped.UnverifiedLeads) != 1 || jobsShaped.UnverifiedLeads[0].URL != "https://notarealcompanyxyz123.example/careers" {
 		t.Fatalf("expected ShapeReply to unwrap valid lead and drop goto/generic leads, got %+v", jobsShaped)
 	}
+	if jobsShaped.LeadsDropped != 2 || jobsShaped.LeadsDroppedReasons["redirect_url"] != 1 || jobsShaped.LeadsDroppedReasons["company_token_missing"] != 1 {
+		t.Fatalf("expected ShapeReply dropped lead diagnostics, got %+v", jobsShaped)
+	}
+	jobsFB := ShapeReply(ShapeReplyInput{
+		Path: "/v1/jobs", SiteID: "s1", FallbackSearch: true, Coverage: "none", Company: "NotARealCompanyXYZ123", Query: "engineer",
+	})
+	if !jobsFB.SetFallbackSearch || !jobsFB.SetFallbackRan {
+		t.Fatalf("expected ShapeReply to backfill fallbackSearch/fallbackRan on /v1/jobs, got %+v", jobsFB)
+	}
+	intResumed := ShapeReply(ShapeReplyInput{
+		Path: "/v1/interact", SiteID: "s1", FinalURL: "https://example.com/page", WantsRecords: false,
+	})
+	if intResumed.SetURL != "https://example.com/page" || !intResumed.DeleteRecords {
+		t.Fatalf("expected ShapeReply to backfill url and strip unrequested records on /v1/interact, got %+v", intResumed)
+	}
 }

@@ -148,7 +148,10 @@ func includeMarkdownArgs(args map[string]json.RawMessage, call *State) map[strin
 	return out
 }
 
-func jobsArgs(args map[string]json.RawMessage, _ *State) map[string]json.RawMessage {
+func jobsArgs(args map[string]json.RawMessage, call *State) map[string]json.RawMessage {
+	if call != nil {
+		call.FallbackSearch = isTrue(args["fallbackSearch"])
+	}
 	boardURL := strings.TrimSpace(textOf(args["boardUrl"]))
 	if boardURL == "" {
 		return args

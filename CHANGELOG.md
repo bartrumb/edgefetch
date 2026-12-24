@@ -4,6 +4,45 @@ All notable changes to EdgeFetch are documented in this file. This project adher
 
 ## [Unreleased]
 
+## [2.9.10] - 2026-12-23
+
+### Added
+- **Fallback-search diagnostics and loop prevention on `jobs`.** When `fallbackSearch: true` runs, `jobs` now echoes
+  `fallbackSearch: true` and `fallbackRan: true`, reports discarded web-search hits via `leadsDropped` and
+  `leadsDroppedReasons` (`redirect_url`, `company_token_missing`, `non_https_or_invalid`, `non_public_host`, `duplicate`),
+  and never suggests retrying with `fallbackSearch:true` after fallback has already executed.
+- **Matched-result pagination (`offset`, `cursor: "match:<n>"`) and explicit `boardOffset` on `jobs`.** `jobs` now
+  supports paging matched results via `offset` or `cursor: "match:<n>"` (emitting `truncated: true`, `complete: false`,
+  `matchedTotal`, and `nextCursor: "match:<n>"` while preserving `boardSource: "discovered"` and `discoveredBoards`),
+  while keeping `boardOffset` and numeric `cursor` values for paging large raw ATS board feeds.
+- **Explicit `basis` pay filter and `strictPay` exclusion breakdowns on `jobs`.** Added `basis` (`"base" | "total" | "ote" | "all"`)
+  to `jobs`, explicit integer `payUnknownExcludedCount` (including `0`) on MCP `jobs` replies when `strictPay: true`,
+  per-cause `payCurrencyExcludedCount` and `payBasisExcludedCount` counts, and sibling-dedup isolation so an earlier
+  excluded non-USD sibling never blocks a later valid USD sibling or merges non-USD locations into it.
+- **Viewport-prioritized `observe` cap and optional `selector` scoping on `interact`.** When a scrolled page has more
+  than 300 visible interactive elements, `observe` now prioritizes elements in and near the current viewport before
+  sorting the selected 300 back into document order, and accepts an optional `selector` on `{ type: "observe", selector }`
+  to scope numbered refs to a container subtree.
+
+### Fixed
+- **Single unambiguous crawl cap on `crawl`.** Omitted the unconditional `pageLimit: 25` field from `crawl` status
+  replies (emitting `resultPageSize` only when `hasMore: true`) and stripped legacy `pageLimit` from MCP `crawl` payloads
+  so callers see only their configured `limit` and `maxDepth`.
+- **Job location deduplication.** Collapsed redundant ATS location labels (e.g. `"Austin, TX"`, `"Austin, US"`, and
+  `"Austin, TX, United States"` -> `"Austin, TX, United States"`) across Greenhouse, Ashby, and merged multi-location
+  postings.
+- **`acalog` universal adapter false positives.** Tightened `acalog`'s prefilter to require real Acalog URL patterns or
+  HTML attributes (`<script|link ... acalog-clients>`, `acalog-navigation`, `course_preview_title`, `href="...catoid=..."`)
+  rather than bare prose mentions of `*.acalog.com` or `preview_course_nopop.php`.
+- **Resumed `interact` sessions, unrequested `records`, and `maxChars` budget fill.** Backfilled top-level `url` when
+  resuming an `interact` `sessionId` with `url` omitted, suppressed unrequested Schema.org `records` (and empty
+  `records: []` / `returned: 0` leaks under `maxChars`) on `interact`, and tightened `SliceMarkdown` snap thresholds
+  (`0.85` paragraph / `0.75` line / `0.60` word) so sliced pages fill close to `maxChars`.
+- **`<select><option>` rendering and adjacent inline label spacing.** Synced `<option selected>` attributes during
+  browser `select` actions, rendered `<select>` controls as their selected/active option instead of gluing every `<option>`
+  together, and added post-code-stash spacing for adjacent inline label boundaries (`</strong><span>`, `</a><span>`,
+  `</button><a>`) while leaving syntax-highlighted `<pre><code><span>` tokens untouched.
+
 ## [2.9.9] - 2026-12-23
 
 ### Added

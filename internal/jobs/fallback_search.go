@@ -86,10 +86,22 @@ type UnverifiedLead struct {
 	Verified bool   `json:"verified"`
 }
 
+// FallbackLeadsReport holds the cleaned unverified leads and counts of any discarded web-search hits.
+type FallbackLeadsReport struct {
+	Leads          []UnverifiedLead `json:"leads"`
+	Dropped        int              `json:"dropped"`
+	DroppedReasons map[string]int   `json:"droppedReasons,omitempty"`
+}
+
 // BuildUnverifiedLeadsForCompany keeps HTTPS hits with a host (unwrapping/dropping search-engine redirect wrappers),
 // filters hits for company relevance when company or domains are given, de-duplicates them by URL, trims their text,
 // and flags each lead `verified: false`.
 func BuildUnverifiedLeadsForCompany(hits []FallbackSearchHit, limit int, company string, domains []string) []UnverifiedLead {
+	return BuildUnverifiedLeadsReport(hits, limit, company, domains).Leads
+}
+
+// BuildUnverifiedLeadsReport runs the same filtering as BuildUnverifiedLeadsForCompany and also counts why hits were dropped.
+func BuildUnverifiedLeadsReport(hits []FallbackSearchHit, limit int, company string, domains []string) FallbackLeadsReport {
 	if limit <= 0 || limit > FallbackSearchMaxLeads {
 		limit = FallbackSearchMaxLeads
 	}
@@ -110,6 +122,12 @@ func BuildUnverifiedLeadsForCompany(hits []FallbackSearchHit, limit int, company
 
 	out := make([]UnverifiedLead, 0, limit)
 	seen := map[string]bool{}
+	dropped := 0
+	reasons := map[string]int{}
+	drop := func(reason string) {
+		dropped++
+		reasons[reason]++
+	}
 	for _, h := range hits {
 		if len(out) >= limit {
 			break
@@ -117,13 +135,21 @@ func BuildUnverifiedLeadsForCompany(hits []FallbackSearchHit, limit int, company
 		raw := strings.TrimSpace(h.URL)
 		u, err := url.Parse(raw)
 		if err != nil || u.Scheme != "https" || u.Host == "" || u.User != nil {
+			drop("non_https_or_invalid")
 			continue
 		}
+		isRedir, isSERP := isSearchRedirectOrSERPURL(u)
 		u, ok := unwrapSearchRedirectURL(u)
 		if !ok || u == nil || u.Scheme != "https" || u.Host == "" || u.User != nil {
+			if isRedir || isSERP {
+				drop("redirect_url")
+			} else {
+				drop("non_https_or_invalid")
+			}
 			continue
 		}
 		if reason, _ := publichost.CheckURL(u, ""); reason != "" {
+			drop("non_public_host")
 			continue
 		}
 		u.Fragment = ""
@@ -137,10 +163,12 @@ func BuildUnverifiedLeadsForCompany(hits []FallbackSearchHit, limit int, company
 		}
 		cleanSnippet := truncateFallbackText(snippet, 300)
 		if (compactKey != "" || len(cleanDomains) > 0) && !leadMatchesCompany(u, title, cleanSnippet, companyKey, compactKey, cleanDomains) {
+			drop("company_token_missing")
 			continue
 		}
 		key := strings.ToLower(u.String())
 		if seen[key] {
+			drop("duplicate")
 			continue
 		}
 		seen[key] = true
@@ -152,12 +180,20 @@ func BuildUnverifiedLeadsForCompany(hits []FallbackSearchHit, limit int, company
 			Verified: false,
 		})
 	}
-	return out
+	if len(reasons) == 0 {
+		reasons = nil
+	}
+	return FallbackLeadsReport{Leads: out, Dropped: dropped, DroppedReasons: reasons}
 }
 
 // CleanUnverifiedLeadMaps re-filters raw unverifiedLeads maps (for example from a relayed node reply)
 // using the same redirect-wrapper stripping and company-relevance checks as BuildUnverifiedLeadsForCompany.
 func CleanUnverifiedLeadMaps(rawLeads []map[string]any, company string, domains []string) []UnverifiedLead {
+	return CleanUnverifiedLeadMapsReport(rawLeads, company, domains).Leads
+}
+
+// CleanUnverifiedLeadMapsReport re-filters raw unverifiedLeads maps and reports how many were dropped and why.
+func CleanUnverifiedLeadMapsReport(rawLeads []map[string]any, company string, domains []string) FallbackLeadsReport {
 	hits := make([]FallbackSearchHit, 0, len(rawLeads))
 	for _, m := range rawLeads {
 		title, _ := m["title"].(string)
@@ -166,7 +202,7 @@ func CleanUnverifiedLeadMaps(rawLeads []map[string]any, company string, domains 
 		desc, _ := m["description"].(string)
 		hits = append(hits, FallbackSearchHit{Title: title, URL: rawURL, Snippet: snippet, Description: desc})
 	}
-	return BuildUnverifiedLeadsForCompany(hits, FallbackSearchMaxLeads, company, domains)
+	return BuildUnverifiedLeadsReport(hits, FallbackSearchMaxLeads, company, domains)
 }
 
 var genericCareerDirectoryStems = map[string]bool{
@@ -290,8 +326,8 @@ func leadMatchesCompany(u *url.URL, title, snippet, companyKey, compactKey strin
 		return true
 	}
 	stem := fallbackHostStem(host)
-	if len(stem) >= 4 && !genericCareerDirectoryStems[stem] && compactKey != "" {
-		if strings.Contains(compactKey, stem) || strings.Contains(stem, compactKey) {
+	if len(stem) >= 4 && !genericCareerDirectoryStems[stem] && len(compactKey) >= 4 {
+		if strings.Contains(stem, compactKey) {
 			return true
 		}
 	}

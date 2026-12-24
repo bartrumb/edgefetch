@@ -66,10 +66,10 @@ func (c *call) coveredByBoard(url string) bool {
 	return read.reqIDs[ExtractWorkdayReqID(url)] || read.matched >= c.in.limit
 }
 
-// startingPage adds the caller's search words and position to a board URL.
+// startingPage adds the caller's search words and raw boardOffset to a board URL.
 func (c *call) startingPage(url string) string {
 	info := ClassifyFullBoardKey(url)
-	offset := strconv.Itoa(c.in.offset)
+	offset := strconv.Itoa(c.in.boardOffset)
 	edited, ok := editURL(url)
 	if !ok {
 		return url
@@ -79,10 +79,10 @@ func (c *call) startingPage(url string) string {
 		if c.in.query != "" && !edited.hasParam("q") {
 			edited.setParam("q", c.in.query)
 		}
-		if c.in.offset > 0 && !edited.hasParam("offset") {
+		if c.in.boardOffset > 0 && !edited.hasParam("offset") {
 			edited.setParam("offset", offset)
 		}
-	case c.in.offset > 0 && info != nil && info.IsBoard:
+	case c.in.boardOffset > 0 && info != nil && info.IsBoard:
 		if !edited.hasParam("offset") {
 			edited.setParam("offset", offset)
 		}
@@ -173,7 +173,7 @@ type boardPages struct {
 
 func (c *call) readJobBoard(url string, r *PageReply, board *DiscoveredATSBoard) {
 	info := ClassifyFullBoardKey(url)
-	if info != nil && !r.Truncated && c.in.offset == 0 {
+	if info != nil && !r.Truncated && c.in.boardOffset == 0 {
 		c.readBoards[info.Key] = true
 	}
 	if c.in.company != "" && len(c.in.domains) == 0 && len(r.Jobs) > 0 && isBoardPage(url) && c.inScope(url) && onKnownATSHost(url) {
@@ -186,7 +186,7 @@ func (c *call) readJobBoard(url string, r *PageReply, board *DiscoveredATSBoard)
 	if b.cut && b.next != "" && reWorkdaySite.MatchString(url) {
 		c.readMoreWorkday(url, b)
 	}
-	end := c.in.offset + len(b.rows)
+	end := c.in.boardOffset + len(b.rows)
 	cut := b.cut
 	if b.total != nil {
 		cut = *b.total > end
@@ -216,7 +216,7 @@ func (c *call) readJobBoard(url string, r *PageReply, board *DiscoveredATSBoard)
 		}
 	}
 	c.collected = append(c.collected, b.rows...)
-	if info != nil && info.Platform == "workday" && c.in.offset == 0 {
+	if info != nil && info.Platform == "workday" && c.in.boardOffset == 0 {
 		read := c.workdayBoards[info.Key]
 		if read == nil {
 			read = &workdayBoardRead{reqIDs: map[string]bool{}}
@@ -263,7 +263,7 @@ func adapterOf(url string, r *PageReply) string {
 
 // readMoreWorkday reads further pages of a Workday board until enough rows match.
 func (c *call) readMoreWorkday(url string, b *boardPages) {
-	start, last := c.in.offset, c.in.offset+80
+	start, last := c.in.boardOffset, c.in.boardOffset+80
 	enough := max(c.in.limit*2, 12)
 	if c.in.minBase != nil {
 		enough = max(c.in.limit*3, 18)

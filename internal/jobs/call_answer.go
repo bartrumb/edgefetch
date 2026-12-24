@@ -3,6 +3,7 @@ package jobs
 import (
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -42,15 +43,15 @@ func (c *call) rank() FilterAndRankResult {
 		HasCompanyOrDomainScope: c.in.company != "" || len(c.in.domains) > 0,
 		AllowedCompanyTokens:    tokens.list, AllowedBoardPrefixes: prefixes.list, ExcludeList: c.in.exclude,
 		WantRemote: c.in.remote, GeoLocationsFilter: c.in.places, MinBase: c.in.minBase, MinBaseMode: c.in.minBaseMode,
-		StrictPay: c.in.strictPay, IncludeHybrid: c.in.includeHybrid, PayUnverifiedURLs: c.payUnchecked.list,
-		PostedWithinDays: c.in.postedWithinDays, Limit: c.in.limit, NowMs: time.Now().UnixMilli(),
+		Basis: c.in.basis, StrictPay: c.in.strictPay, IncludeHybrid: c.in.includeHybrid, PayUnverifiedURLs: c.payUnchecked.list,
+		PostedWithinDays: c.in.postedWithinDays, Limit: c.in.limit, Offset: c.in.offset, NowMs: time.Now().UnixMilli(),
 	})
 }
 
 // addLimitNotes explains what the call left out, and how to get the rest.
 func (c *call) addLimitNotes() {
 	if c.boardCut && c.nextCursor != "" && !c.noted("cursor:") {
-		c.note(fmt.Sprintf("Board listing was cut short; pass `cursor: \"%s\"` (or `offset: %s`) to fetch the next page.", c.nextCursor, c.nextCursor))
+		c.note(fmt.Sprintf("Board listing was cut short; pass `cursor: \"%s\"` (or `boardOffset: %s`) to fetch the next page.", c.nextCursor, c.nextCursor))
 	}
 	if c.remaining != nil {
 		c.note(fmt.Sprintf("Checked %d candidate job board(s)/posting(s) in this call; %d more remain. "+
@@ -92,6 +93,12 @@ func (c *call) respond() CallResult {
 		if !slices.Contains(c.notes, n) {
 			c.note(n)
 		}
+	}
+	moreMatches := !c.boardCut && ranked.MatchedTotal > c.in.offset+len(ranked.FinalJobs)
+	if moreMatches {
+		nextResult := strconv.Itoa(c.in.offset + len(ranked.FinalJobs))
+		c.note(fmt.Sprintf("Showing %d of %d matching posting(s); pass `cursor: \"match:%s\"` (or `offset: %s`) for the next page.",
+			len(ranked.FinalJobs), ranked.MatchedTotal, nextResult, nextResult))
 	}
 	c.addLimitNotes()
 
@@ -161,6 +168,14 @@ func (c *call) addSearchDetails(body map[string]any, ranked FilterAndRankResult,
 	}
 	if c.in.offset > 0 {
 		body["offset"] = c.in.offset
+	} else if c.in.boardOffset > 0 {
+		body["offset"] = c.in.boardOffset
+	}
+	if c.in.hasBoardOffset && c.in.boardOffset > 0 {
+		body["boardOffset"] = c.in.boardOffset
+	}
+	if c.in.basis != "" {
+		body["basis"] = c.in.basis
 	}
 	if c.in.minBase != nil {
 		body["minBaseMode"], body["strictPay"], body["payUnknownCount"] = c.in.minBaseMode, c.in.strictPay, 0
@@ -173,11 +188,30 @@ func (c *call) addSearchDetails(body map[string]any, ranked FilterAndRankResult,
 		if c.in.strictPay && ranked.PayUnverifiedCount > 0 {
 			body["payUnverifiedCount"] = ranked.PayUnverifiedCount
 		}
+		if c.in.strictPay && ranked.PayCurrencyExcludedCount > 0 {
+			body["payCurrencyExcludedCount"] = ranked.PayCurrencyExcludedCount
+		}
+		if c.in.strictPay && ranked.PayBasisExcludedCount > 0 {
+			body["payBasisExcludedCount"] = ranked.PayBasisExcludedCount
+		}
+	} else if c.in.basis != "" && c.in.strictPay {
+		body["strictPay"] = true
+		if ranked.PayUnknownExcludedCount > 0 {
+			body["payUnknownExcludedCount"] = ranked.PayUnknownExcludedCount
+		}
+		if ranked.PayUnverifiedCount > 0 {
+			body["payUnverifiedCount"] = ranked.PayUnverifiedCount
+		}
 	}
-	if c.boardCut || ranked.MatchedTotal > c.in.limit {
+	moreMatches := !c.boardCut && ranked.MatchedTotal > c.in.offset+len(ranked.FinalJobs)
+	if c.boardCut || ranked.MatchedTotal > c.in.offset+len(ranked.FinalJobs) {
 		body["truncated"] = true
 	}
-	if c.nextCursor != "" {
+	if moreMatches {
+		body["complete"] = false
+		body["matchedTotal"] = ranked.MatchedTotal
+		body["nextCursor"] = "match:" + strconv.Itoa(c.in.offset+len(ranked.FinalJobs))
+	} else if c.nextCursor != "" {
 		body["nextCursor"] = c.nextCursor
 	}
 	if c.pages.noBudget {
@@ -195,15 +229,24 @@ func (c *call) addSearchDetails(body map[string]any, ranked FilterAndRankResult,
 // the jobs, never jobs. A search that fails is a warning.
 func (c *call) addFallbackLeads(body map[string]any, coverage JobsCoverage) {
 	warnings := c.sourceWarnings
+	if c.in.fallbackSearch {
+		body["fallbackSearch"] = true
+	}
 	plan := PlanFallbackSearch(FallbackSearchPlanInput{
 		Enabled: c.in.fallbackSearch, Coverage: coverage, Company: c.in.company, Query: c.in.query, Domains: c.in.domains,
 	})
 	if plan.Run {
+		body["fallbackRan"] = true
 		leads := []UnverifiedLead{}
 		if r := c.webSearch(WebSearchRequest{Query: plan.Query, MaxResults: plan.Limit}); r.backendDown() {
 			warnings = append(warnings, FallbackSearchWarningBackendUnavailable)
 		} else {
-			leads = BuildUnverifiedLeadsForCompany(r.Hits, plan.Limit, c.in.company, c.in.domains)
+			rep := BuildUnverifiedLeadsReport(r.Hits, plan.Limit, c.in.company, c.in.domains)
+			leads = rep.Leads
+			if rep.Dropped > 0 {
+				body["leadsDropped"] = rep.Dropped
+				body["leadsDroppedReasons"] = rep.DroppedReasons
+			}
 		}
 		body["unverifiedLeads"] = leads
 	}

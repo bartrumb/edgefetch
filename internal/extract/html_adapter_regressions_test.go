@@ -388,3 +388,50 @@ func TestEmbeddedMediaJSONLDScopedAwayFromPageMetadata(t *testing.T) {
 		t.Fatalf("embedded VideoObject before Recipe let teaser Article override Recipe: got %+v", recipeRes)
 	}
 }
+
+func TestSelectRenderingAdjacentLabelsAndCodeSpanPreservation(t *testing.T) {
+	raw := `<!doctype html><html><head><title>Directory</title></head><body><main>
+		<h1>Adapters</h1>
+		<p>Category: <select id="cat"><option value="">All categories</option><option value="commerce-social">commerce-social</option><option value="finance">finance</option></select></p>
+		<p>Active: <select id="active"><option value="">All categories</option><option value="commerce-social" selected>commerce-social</option><option value="finance">finance</option></select></p>
+		<div class="diagram"><strong>Local server</strong><span>one person on one machine</span></div>
+		<div class="dl"><a href="https://example.com/dl">Linux</a><span>tar.gz</span></div>
+		<pre><code><span class="tok">fmt</span><span class="tok">.Println</span>(<span class="tok">"ok"</span>)</code></pre>
+	</main></body></html>`
+	doc := ExtractHTMLDocumentFull(raw, FullExtractOptions{
+		BaseURL:         "https://docs.example.com/adapters/",
+		OnlyMainContent: true,
+	})
+	md := doc.Markdown
+	if strings.Contains(md, "All categoriescommerce-social") {
+		t.Fatalf("unselected <option> elements glued together:\n%s", md)
+	}
+	if !strings.Contains(md, "Category: All categories") {
+		t.Fatalf("default <select> should show first option, got:\n%s", md)
+	}
+	if !strings.Contains(md, "Active: commerce-social") {
+		t.Fatalf("selected <option> should be rendered, got:\n%s", md)
+	}
+	if !strings.Contains(md, "**Local server** one person on one machine") {
+		t.Fatalf("adjacent <strong><span> did not separate:\n%s", md)
+	}
+	if !strings.Contains(md, "[Linux](https://example.com/dl) tar.gz") {
+		t.Fatalf("adjacent </a><span> did not separate:\n%s", md)
+	}
+	if !strings.Contains(md, `fmt.Println("ok")`) {
+		t.Fatalf("syntax-highlighted <pre><code><span> tokens were corrupted:\n%s", md)
+	}
+}
+
+func TestSliceMarkdownFillsBudgetInsteadOfEarlyParagraphCut(t *testing.T) {
+	p1 := strings.Repeat("alpha ", 54) // ~324 chars (64.8% of 500)
+	p2 := strings.Repeat("beta ", 50)  // ~250 chars
+	full := strings.TrimSpace(p1) + "\n\n" + strings.TrimSpace(p2)
+	page, next := SliceMarkdown(full, 0, 500)
+	if next == nil {
+		t.Fatalf("expected truncated slice with nextOffset")
+	}
+	if len(page) < 425 || len(page) > 500 {
+		t.Fatalf("expected tiered SliceMarkdown to fill close to 500-char budget (425..500), got %d chars: %q", len(page), page)
+	}
+}

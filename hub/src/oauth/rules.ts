@@ -73,6 +73,8 @@ interface OAuthLimits {
   defaultScopes: string[];
   codeTtlMs: number;
   accessTokenTtlMs: number;
+  accessOverlapGraceMs: number;
+  confidentialRefreshGraceMs: number;
   refreshTokenTtlMs: number;
   /** Of a browser signed in to `/admin`. */
   sessionTtlMs: number;
@@ -104,6 +106,8 @@ export interface OAuthClient {
   clientName: string;
   redirectUris: string[];
   applicationType?: string;
+  tokenEndpointAuthMethod?: 'none' | 'client_secret_post' | 'client_secret_basic';
+  clientSecretHash?: string;
 }
 
 /** What a person is asked to allow. */
@@ -217,7 +221,7 @@ export function readOAuthForm(
   contentType: string,
   body: string,
   authorization?: string,
-): { params?: Record<string, string>; problem?: string } {
+): { params?: Record<string, string>; problem?: string; hasBasicAuth?: boolean } {
   return callCoreWasm('oauth_form', { contentType, body, ...(authorization ? { authorization } : {}) });
 }
 
@@ -234,13 +238,51 @@ export interface RegistrationRejectionDiag {
 export function readRegistration(
   site: OAuthSite,
   body: string,
-  opts?: { logRejected?: boolean; userAgent?: string; clientId?: string; now?: number },
+  opts?: {
+    logRejected?: boolean;
+    userAgent?: string;
+    clientId?: string;
+    clientSecret?: string;
+    clientSecretHash?: string;
+    now?: number;
+  },
 ): { client: OAuthClient; refusal?: OAuthRefusal; reply?: object; diagnostic?: RegistrationRejectionDiag } {
   return callCoreWasm('oauth_register', {
     ...site,
     body,
     ...(opts?.logRejected ? { logRejected: true, userAgent: opts.userAgent ?? '' } : {}),
     ...(opts?.clientId ? { clientId: opts.clientId, now: opts.now ?? 0 } : {}),
+    ...(opts?.clientSecret && opts?.clientSecretHash
+      ? { clientSecret: opts.clientSecret, clientSecretHash: opts.clientSecretHash }
+      : {}),
+  });
+}
+
+export function verifyClientAuth(
+  client: OAuthClient | null,
+  clientId: string,
+  presentedSecretHash: string,
+): OAuthRefusal | undefined {
+  return callCoreWasm<{ refusal?: OAuthRefusal }>('oauth_verify_client', {
+    client,
+    clientId,
+    presentedSecretHash,
+  }).refusal;
+}
+
+export function rejectedTokenDiag(input: {
+  grantType?: string;
+  clientId?: string;
+  authMethod?: string;
+  userAgent?: string;
+  refusal: OAuthRefusal;
+}): Record<string, string> {
+  return callCoreWasm('oauth_token_rejected_diag', {
+    grantType: input.grantType ?? '',
+    clientId: input.clientId ?? '',
+    authMethod: input.authMethod ?? '',
+    userAgent: input.userAgent ?? '',
+    refusal: input.refusal,
   });
 }
 

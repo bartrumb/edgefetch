@@ -1,7 +1,6 @@
 /** Single-use authorization codes. */
 import { settingsForRules } from '../../github-auth';
 import { callCoreWasm } from '../../wasm-bridge';
-import { callerAuthAls } from '../caller-context';
 import type { UserQuota } from '../rules';
 import { OAuthQuotaExceededError, type OAuthCodeRecord, type OAuthStore } from '../types';
 import { type LiveUserSqlRow, normalizeLiveUserRow, type OAuthDb, sqlInt, sqlStr } from './schema';
@@ -35,7 +34,7 @@ export function codeMethods(db: OAuthDb): Pick<OAuthStore, 'putCode' | 'consumeC
         )
         .toArray()[0];
       const prep = callCoreWasm<PrepareCodePlan>('oauth_prepare_code', {
-        settings: settingsForRules(callerAuthAls.getStore()?.githubAuthEnv),
+        settings: settingsForRules(db.getGitHubAuthEnv()),
         userId: code.userId ?? '',
         userRole: code.userRole ?? '',
         scopes: code.scopes,

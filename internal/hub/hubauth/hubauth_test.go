@@ -901,3 +901,224 @@ func TestOAuthTokenAcceptsBasicAuthClientIDAndRejectsConflict(t *testing.T) {
 	}
 	_ = dupRes.Body.Close()
 }
+
+func TestV2913GeminiConfidentialOAuthLifecycle(t *testing.T) {
+	now := time.Unix(1_700_000_000, 0)
+	callerTok := "ef_caller_secret_token_gem_123456789"
+	relayHosts := []string{
+		"oauth-redirect.googleusercontent.com",
+		"oauth-redirect-sandbox.googleusercontent.com",
+		"oauth-redirect-test.googleusercontent.com",
+	}
+	var logBuf bytes.Buffer
+	mgr, srv := newTestServer(t, Config{
+		DataDir:           t.TempDir(),
+		CallerToken:       callerTok,
+		RedirectAllowlist: relayHosts,
+		Now:               func() time.Time { return now },
+		Logger:            slog.New(slog.NewJSONHandler(&logBuf, nil)),
+		Getenv: func(k string) string {
+			if k == "EDGEFETCH_OAUTH_REGISTER_LOG" {
+				return "1"
+			}
+			return ""
+		},
+	})
+
+	// 1. Discovery metadata paths (/.well-known/oauth-authorization-server/mcp + /mcp/.well-known/openid-configuration).
+	for _, path := range []string{
+		"/.well-known/oauth-authorization-server",
+		"/.well-known/oauth-authorization-server/mcp",
+		"/.well-known/openid-configuration/mcp",
+		"/mcp/.well-known/openid-configuration",
+	} {
+		res, err := http.Get(srv.URL + path)
+		if err != nil || res.StatusCode != http.StatusOK {
+			t.Fatalf("GET %s failed: res=%v err=%v", path, res, err)
+		}
+		var doc map[string]any
+		_ = json.NewDecoder(res.Body).Decode(&doc)
+		_ = res.Body.Close()
+		rawMethods, _ := json.Marshal(doc["token_endpoint_auth_methods_supported"])
+		if string(rawMethods) != `["none","client_secret_post","client_secret_basic"]` {
+			t.Fatalf("%s auth methods = %s", path, string(rawMethods))
+		}
+	}
+	corsReq, _ := http.NewRequest(http.MethodGet, srv.URL+"/mcp/.well-known/openid-configuration", nil)
+	corsReq.Header.Set("Origin", "https://oauth-redirect.googleusercontent.com")
+	corsRes, err := http.DefaultClient.Do(corsReq)
+	if err != nil || corsRes.StatusCode != http.StatusOK {
+		t.Fatalf("CORS discovery GET failed: res=%v err=%v", corsRes, err)
+	}
+	_ = corsRes.Body.Close()
+	if got := corsRes.Header.Get("Access-Control-Allow-Origin"); got != "https://oauth-redirect.googleusercontent.com" {
+		t.Fatalf("Access-Control-Allow-Origin on /mcp/.well-known/openid-configuration = %q", got)
+	}
+
+	// 2. Gemini 6-URI client_secret_post DCR returns client_secret + client_secret_expires_at:0, never stored plaintext.
+	geminiBody := `{
+		"client_name": "Gemini",
+		"token_endpoint_auth_method": "client_secret_post",
+		"grant_types": ["authorization_code", "refresh_token"],
+		"response_types": ["code"],
+		"redirect_uris": [
+			"https://oauth-redirect.googleusercontent.com/r/user_bound_custom-mcp-gem1",
+			"https://oauth-redirect.googleusercontent.com/a/user_bound_custom-mcp-gem1",
+			"https://oauth-redirect-sandbox.googleusercontent.com/r/user_bound_custom-mcp-gem1",
+			"https://oauth-redirect-sandbox.googleusercontent.com/a/user_bound_custom-mcp-gem1",
+			"https://oauth-redirect-test.googleusercontent.com/r/user_bound_custom-mcp-gem1",
+			"https://oauth-redirect-test.googleusercontent.com/a/user_bound_custom-mcp-gem1"
+		]
+	}`
+	regRes, err := http.Post(srv.URL+"/oauth/register", "application/json", strings.NewReader(geminiBody))
+	if err != nil || regRes.StatusCode != http.StatusCreated {
+		t.Fatalf("register failed: %v %v", regRes, err)
+	}
+	var reg map[string]any
+	_ = json.NewDecoder(regRes.Body).Decode(&reg)
+	_ = regRes.Body.Close()
+	clientID, _ := reg["client_id"].(string)
+	clientSecret, _ := reg["client_secret"].(string)
+	if reg["token_endpoint_auth_method"] != "client_secret_post" || !strings.HasPrefix(clientSecret, "efs_") || reg["client_secret_expires_at"] != float64(0) {
+		t.Fatalf("unexpected registration reply: %+v", reg)
+	}
+	mgr.mu.Lock()
+	stored := mgr.st.Clients[clientID]
+	mgr.mu.Unlock()
+	if stored.ClientSecretHash == "" || stored.ClientSecretHash == clientSecret {
+		t.Fatalf("expected hashed secret only in store, got %+v", stored)
+	}
+
+	// 3. Issue authorization code.
+	verifier, challenge := pkcePair("gemini-v2913-verifier-abcdefghijklmnopqrstuvwxyz-012345")
+	redir := "https://oauth-redirect.googleusercontent.com/r/user_bound_custom-mcp-gem1"
+	q := url.Values{
+		"response_type": {"code"}, "client_id": {clientID}, "redirect_uri": {redir},
+		"code_challenge": {challenge}, "code_challenge_method": {"S256"}, "scope": {"crawl:read crawl:fetch"},
+		"state": {"st_gem"}, "resource": {srv.URL + "/mcp/"},
+	}
+	getRes, err := http.Get(srv.URL + "/oauth/authorize?" + q.Encode())
+	if err != nil || getRes.StatusCode != http.StatusOK {
+		t.Fatalf("GET authorize failed: %v %v", getRes, err)
+	}
+	htmlBytes, _ := io.ReadAll(getRes.Body)
+	_ = getRes.Body.Close()
+	csrfCookie := regexp.MustCompile(`ef_oauth_csrf=([^;]+)`).FindStringSubmatch(getRes.Header.Get("Set-Cookie"))
+	sealedMatch := regexp.MustCompile(`name="sealed"\s+value="([^"]+)"`).FindStringSubmatch(string(htmlBytes))
+	csrfMatch := regexp.MustCompile(`name="csrf"\s+value="([^"]+)"`).FindStringSubmatch(string(htmlBytes))
+	noRedir := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	approveForm := url.Values{"sealed": {sealedMatch[1]}, "csrf": {csrfMatch[1]}, "decision": {"approve"}, "owner_token": {callerTok}}
+	approveReq, _ := http.NewRequest(http.MethodPost, srv.URL+"/oauth/authorize", strings.NewReader(approveForm.Encode()))
+	approveReq.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	approveReq.Header.Set("Cookie", "ef_oauth_csrf="+csrfCookie[1])
+	approveReq.Header.Set("Origin", srv.URL)
+	approveRes, err := noRedir.Do(approveReq)
+	if err != nil || approveRes.StatusCode != http.StatusFound {
+		t.Fatalf("POST authorize failed: %v %v", approveRes, err)
+	}
+	loc, _ := url.Parse(approveRes.Header.Get("Location"))
+	_ = approveRes.Body.Close()
+	code := loc.Query().Get("code")
+
+	// 4. Wrong client_secret on code exchange returns 401 invalid_client WITHOUT burning code.
+	badTokForm := url.Values{
+		"grant_type": {"authorization_code"}, "code": {code}, "code_verifier": {verifier},
+		"client_id": {clientID}, "client_secret": {"efs_wrong_secret"}, "redirect_uri": {redir},
+	}
+	badTokRes, _ := http.PostForm(srv.URL+"/oauth/token", badTokForm)
+	if badTokRes.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("expected 401 for wrong client_secret, got %d", badTokRes.StatusCode)
+	}
+	_ = badTokRes.Body.Close()
+	if strings.Contains(logBuf.String(), "efs_wrong_secret") || strings.Contains(logBuf.String(), code) || strings.Contains(logBuf.String(), verifier) {
+		t.Fatalf("token rejection log leaked secret material: %s", logBuf.String())
+	}
+	if !strings.Contains(logBuf.String(), "edgefetch.oauth_token_rejected") {
+		t.Fatalf("expected edgefetch.oauth_token_rejected log, got %s", logBuf.String())
+	}
+
+	// 5. Valid client_secret_post exchange succeeds with the unburned code.
+	tokForm := url.Values{
+		"grant_type": {"authorization_code"}, "code": {code}, "code_verifier": {verifier},
+		"client_id": {clientID}, "client_secret": {clientSecret}, "redirect_uri": {redir},
+	}
+	tokRes, _ := http.PostForm(srv.URL+"/oauth/token", tokForm)
+	if tokRes.StatusCode != http.StatusOK {
+		b, _ := io.ReadAll(tokRes.Body)
+		t.Fatalf("valid exchange failed: %d %s", tokRes.StatusCode, string(b))
+	}
+	var tok0 map[string]any
+	_ = json.NewDecoder(tokRes.Body).Decode(&tok0)
+	_ = tokRes.Body.Close()
+	a0, r0 := tok0["access_token"].(string), tok0["refresh_token"].(string)
+
+	// 6. Proactive refresh at +55m rotates R0 -> (A1, R1) and keeps A0 valid for 60s overlap.
+	now = now.Add(55 * time.Minute)
+	refForm := url.Values{"grant_type": {"refresh_token"}, "refresh_token": {r0}, "client_id": {clientID}, "client_secret": {clientSecret}}
+	ref1Res, _ := http.PostForm(srv.URL+"/oauth/token", refForm)
+	if ref1Res.StatusCode != http.StatusOK {
+		t.Fatalf("refresh 1 failed: %d", ref1Res.StatusCode)
+	}
+	var tok1 map[string]any
+	_ = json.NewDecoder(ref1Res.Body).Decode(&tok1)
+	_ = ref1Res.Body.Close()
+	a1, r1 := tok1["access_token"].(string), tok1["refresh_token"].(string)
+
+	mcpCheck := func(tok string) int {
+		req, _ := http.NewRequest(http.MethodPost, srv.URL+"/mcp", nil)
+		req.Header.Set("Authorization", "Bearer "+tok)
+		res, _ := http.DefaultClient.Do(req)
+		_ = res.Body.Close()
+		return res.StatusCode
+	}
+	if mcpCheck(a0) != http.StatusOK {
+		t.Fatalf("expected prior access token A0 valid inside 60s overlap window")
+	}
+
+	// 7. Concurrent retry of R0 at +10s with valid client_secret_basic returns identical (A1, R1) idempotently.
+	now = now.Add(10 * time.Second)
+	graceForm := url.Values{"grant_type": {"refresh_token"}, "refresh_token": {r0}}
+	graceReq, _ := http.NewRequest(http.MethodPost, srv.URL+"/oauth/token", strings.NewReader(graceForm.Encode()))
+	graceReq.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	graceReq.Header.Set("Authorization", "Basic "+base64.StdEncoding.EncodeToString([]byte(url.QueryEscape(clientID)+":"+url.QueryEscape(clientSecret))))
+	graceRes, _ := http.DefaultClient.Do(graceReq)
+	if graceRes.StatusCode != http.StatusOK {
+		b, _ := io.ReadAll(graceRes.Body)
+		t.Fatalf("grace retry failed: %d %s", graceRes.StatusCode, string(b))
+	}
+	var tok1Grace map[string]any
+	_ = json.NewDecoder(graceRes.Body).Decode(&tok1Grace)
+	_ = graceRes.Body.Close()
+	if tok1Grace["access_token"] != a1 || tok1Grace["refresh_token"] != r1 {
+		t.Fatalf("grace retry returned different tokens: got (%v,%v) want (%v,%v)", tok1Grace["access_token"], tok1Grace["refresh_token"], a1, r1)
+	}
+
+	// 8. Wrong client_secret on revoke returns 401 and keeps grant alive.
+	badRev, _ := http.PostForm(srv.URL+"/oauth/revoke", url.Values{"token": {r1}, "client_id": {clientID}, "client_secret": {"efs_nope"}})
+	if badRev.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("expected 401 for wrong secret on revoke, got %d", badRev.StatusCode)
+	}
+	_ = badRev.Body.Close()
+	if mcpCheck(a1) != http.StatusOK {
+		t.Fatalf("A1 should still be valid after rejected revoke")
+	}
+
+	// 9. After 60s overlap, A0 expires (401); A1 remains valid.
+	now = now.Add(51 * time.Second)
+	if mcpCheck(a0) != http.StatusUnauthorized {
+		t.Fatalf("expected A0 expired after 60s overlap window")
+	}
+	if mcpCheck(a1) != http.StatusOK {
+		t.Fatalf("expected A1 still valid")
+	}
+
+	// 10. Replay of R0 past 30s grace window revokes entire grant immediately (A1 -> 401).
+	replayRes, _ := http.PostForm(srv.URL+"/oauth/token", refForm)
+	if replayRes.StatusCode != http.StatusBadRequest {
+		t.Fatalf("expected 400 on out-of-window replay, got %d", replayRes.StatusCode)
+	}
+	_ = replayRes.Body.Close()
+	if mcpCheck(a1) != http.StatusUnauthorized {
+		t.Fatalf("expected A1 revoked after out-of-window replay")
+	}
+}

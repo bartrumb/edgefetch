@@ -303,7 +303,9 @@ func handleOAuthRPC(op string, payload json.RawMessage) (any, bool, error) {
 		return map[string]any{
 			"supportedScopes": hubrules.SupportedScopes, "defaultScopes": hubrules.DefaultScopes,
 			"codeTtlMs": hubrules.CodeTTLMs, "accessTokenTtlMs": hubrules.AccessTokenTTLMs,
-			"refreshTokenTtlMs": int64(hubrules.RefreshTokenTTLMs), "sessionTtlMs": hubrules.SessionTTLMs,
+			"accessOverlapGraceMs":       hubrules.AccessOverlapGraceMs,
+			"confidentialRefreshGraceMs": hubrules.ConfidentialRefreshGraceMs,
+			"refreshTokenTtlMs":          int64(hubrules.RefreshTokenTTLMs), "sessionTtlMs": hubrules.SessionTTLMs,
 			"attemptWindowMs": hubrules.AttemptWindowMs, "maxFailedLogins": hubrules.MaxFailedLogins,
 			"maxFailedCallbacks": hubrules.MaxFailedCallbacks, "maxRegistrations": hubrules.MaxRegistrations,
 			"maxRegistrationBodyBytes": hubrules.MaxRegistrationBodyBytes,
@@ -363,37 +365,69 @@ func handleOAuthRPC(op string, payload json.RawMessage) (any, bool, error) {
 		}
 		return answer(payload, func(in input) any {
 			params, err := hubrules.ReadForm(in.ContentType, in.Body)
+			hasBasic := in.Authorization != "" && hubrules.HasBasicAuthScheme(in.Authorization)
 			if err == nil && in.Authorization != "" {
 				err = hubrules.ApplyBasicClientAuth(params, in.Authorization)
 			}
 			if err != nil {
-				return map[string]any{"problem": err.Error()}
+				return map[string]any{"problem": err.Error(), "hasBasicAuth": hasBasic}
 			}
-			return map[string]any{"params": params}
+			return map[string]any{"params": params, "hasBasicAuth": hasBasic}
 		})
 
 	case "oauth_register":
 		type input struct {
 			site
-			Body        string `json:"body"`
-			LogRejected bool   `json:"logRejected"`
-			UserAgent   string `json:"userAgent"`
-			ClientID    string `json:"clientId"`
-			Now         int64  `json:"now"`
+			Body             string `json:"body"`
+			LogRejected      bool   `json:"logRejected"`
+			UserAgent        string `json:"userAgent"`
+			ClientID         string `json:"clientId"`
+			ClientSecret     string `json:"clientSecret"`
+			ClientSecretHash string `json:"clientSecretHash"`
+			Now              int64  `json:"now"`
 		}
 		return answer(payload, func(in input) any {
 			client, refusal := hubrules.ReadRegistration(in.Body, in.Origin, in.Allowed)
 			if refusal == nil && in.ClientID != "" {
 				client.ClientID = in.ClientID
 			}
+			replyClient := client
+			if refusal == nil && client.NeedsSecret() && in.ClientSecret != "" && in.ClientSecretHash != "" {
+				client.ClientSecretHash = in.ClientSecretHash
+				replyClient.ClientSecretHash = in.ClientSecretHash
+				replyClient.ClientSecret = in.ClientSecret
+			}
+			client.ClientSecret = ""
 			out := map[string]any{"client": client, "refusal": refusal}
 			if refusal == nil && in.ClientID != "" {
-				out["reply"] = client.RegistrationReply(in.Now)
+				out["reply"] = replyClient.RegistrationReply(in.Now)
 			}
 			if refusal != nil && in.LogRejected {
 				out["diagnostic"] = hubrules.SummarizeRejectedRegistration(in.Body, in.UserAgent, refusal)
 			}
 			return out
+		})
+
+	case "oauth_verify_client":
+		type input struct {
+			Client              *hubrules.Client `json:"client"`
+			ClientID            string           `json:"clientId"`
+			PresentedSecretHash string           `json:"presentedSecretHash"`
+		}
+		return answer(payload, func(in input) any {
+			return map[string]any{"refusal": hubrules.VerifyClientSecret(in.Client, in.ClientID, in.PresentedSecretHash)}
+		})
+
+	case "oauth_token_rejected_diag":
+		type input struct {
+			GrantType  string               `json:"grantType"`
+			ClientID   string               `json:"clientId"`
+			AuthMethod string               `json:"authMethod"`
+			UserAgent  string               `json:"userAgent"`
+			Refusal    *hubrules.OAuthError `json:"refusal"`
+		}
+		return answer(payload, func(in input) any {
+			return hubrules.SummarizeRejectedTokenRequest(in.GrantType, in.ClientID, in.AuthMethod, in.UserAgent, in.Refusal)
 		})
 
 	case "oauth_register_rejected_diag":
@@ -491,13 +525,15 @@ func handleOAuthRPC(op string, payload json.RawMessage) (any, bool, error) {
 
 	case "oauth_active_refresh":
 		type input struct {
-			Row         *hubrules.StoredRefreshRow `json:"row"`
-			Now         int64                      `json:"now"`
-			WindowCount int                        `json:"windowCount"`
-			WindowEnd   int64                      `json:"windowEnd"`
+			Row                *hubrules.StoredRefreshRow `json:"row"`
+			ActiveRefreshRow   *hubrules.StoredRefreshRow `json:"activeRefreshRow,omitempty"`
+			ConfidentialClient bool                       `json:"confidentialClient,omitempty"`
+			Now                int64                      `json:"now"`
+			WindowCount        int                        `json:"windowCount"`
+			WindowEnd          int64                      `json:"windowEnd"`
 		}
 		return answer(payload, func(in input) any {
-			return map[string]any{"active": hubrules.CheckActiveRefresh(in.Row, in.Now, in.WindowCount, in.WindowEnd)}
+			return map[string]any{"active": hubrules.CheckActiveRefreshWithGrace(in.Row, in.ActiveRefreshRow, in.ConfidentialClient, in.Now, in.WindowCount, in.WindowEnd)}
 		})
 
 	case "oauth_prepare_rotation":

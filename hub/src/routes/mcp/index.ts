@@ -19,7 +19,7 @@ export async function handleMcp(c: RouteContext): Promise<Response | null> {
     resolveEffectiveBypassAllowlist, getMergedPortalState,
   } = c;
 
-  if (url.pathname === '/mcp' || isMcpRootRequest(request, url)) {
+  if (url.pathname === '/mcp' || url.pathname === '/mcp/' || isMcpRootRequest(request, url)) {
     return await handleMcpRequest(request, url, {
       ...(() => {
         const store = accessPolicyStore();

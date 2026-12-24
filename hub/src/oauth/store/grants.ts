@@ -80,8 +80,13 @@ export function grantMethods(db: OAuthDb): Pick<OAuthStore, 'listGrants' | 'revo
       return Boolean(existing && existing.c > 0);
     },
     revokeByTokenHash(tokenHash) {
+      ensureMultiUserColumns();
       const row = sql
-        .exec<{ grant_id: string }>('SELECT grant_id FROM oauth_tokens WHERE token_hash = ?', tokenHash)
+        .exec<{ grant_id: string }>(
+          "SELECT grant_id FROM oauth_tokens WHERE token_hash = ? OR (kind = 'access' AND prev_access_hash = ?) LIMIT 1",
+          tokenHash,
+          tokenHash,
+        )
         .toArray()[0];
       if (row?.grant_id) {
         sql.exec('DELETE FROM oauth_tokens WHERE grant_id = ?', row.grant_id);

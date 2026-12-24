@@ -1,7 +1,6 @@
 /** Access and refresh tokens: issuing a pair and looking tokens up. Rotation is in `token-rotation.ts`. */
 import { settingsForRules } from '../../github-auth';
 import { callCoreWasm } from '../../wasm-bridge';
-import { callerAuthAls } from '../caller-context';
 import type { UserQuota } from '../rules';
 import { OAuthQuotaExceededError, type OAuthStore, type OAuthTokenRecord } from '../types';
 import { type LiveUserSqlRow, normalizeLiveUserRow, normalizeRoleForUser, type OAuthDb } from './schema';
@@ -48,7 +47,7 @@ export function tokenMethods(db: OAuthDb): Pick<
         )
         .toArray()[0];
       const prep = callCoreWasm<PrepareTokenPairPlan>('oauth_prepare_token_pair', {
-        settings: settingsForRules(callerAuthAls.getStore()?.githubAuthEnv),
+        settings: settingsForRules(db.getGitHubAuthEnv()),
         userId: p.userId ?? '',
         userRole: p.userRole ?? '',
         scopes: p.scopes,
@@ -183,6 +182,7 @@ export function tokenMethods(db: OAuthDb): Pick<
       ensureMultiUserColumns();
       const rows = sql
         .exec<{
+          token_hash: string;
           grant_id: string;
           kind: string;
           client_id: string;
@@ -191,13 +191,22 @@ export function tokenMethods(db: OAuthDb): Pick<
           resource: string;
           user_id?: string;
           user_role?: string;
+          prev_access_hash?: string | null;
+          prev_access_expires_at?: number | null;
           created_at: number;
           expires_at: number;
-        }>("SELECT * FROM oauth_tokens WHERE token_hash = ? AND kind = 'access'", tokenHash)
+        }>("SELECT * FROM oauth_tokens WHERE kind = 'access' AND (token_hash = ? OR prev_access_hash = ?) LIMIT 1", tokenHash, tokenHash)
         .toArray();
       const r = rows[0];
       if (!r) return null;
-      if (r.expires_at <= now) {
+      const isPrev = r.token_hash !== tokenHash && r.prev_access_hash === tokenHash;
+      if (isPrev) {
+        const prevExpires = Number(r.prev_access_expires_at ?? 0);
+        if (r.expires_at <= now || prevExpires <= now) {
+          sql.exec('UPDATE oauth_tokens SET prev_access_hash = NULL, prev_access_expires_at = NULL WHERE token_hash = ?', r.token_hash);
+          return null;
+        }
+      } else if (r.expires_at <= now) {
         sql.exec('DELETE FROM oauth_tokens WHERE token_hash = ?', tokenHash);
         return null;
       }
@@ -212,10 +221,11 @@ export function tokenMethods(db: OAuthDb): Pick<
         userId,
         userRole: normalizeRoleForUser(userId, r.user_role),
         createdAt: r.created_at,
-        expiresAt: r.expires_at,
+        expiresAt: isPrev ? Number(r.prev_access_expires_at ?? r.expires_at) : r.expires_at,
       };
     },
-    getRefreshTokenLineageHint: (refreshHash, now) => findActiveRefreshToken(db, refreshHash, now),
+    getRefreshTokenLineageHint: (refreshHash, now, confidentialClient) =>
+      findActiveRefreshToken(db, refreshHash, now, confidentialClient),
     rotateRefreshToken: (params) => rotateRefreshToken(db, params),
   };
 }

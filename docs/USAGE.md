@@ -402,7 +402,7 @@ List only the hosts of apps you connect to your hub in `OAUTH_REDIRECT_ALLOWLIST
 |---|---|
 | Claude | `claude.ai` (and `claude.com` if used) |
 | ChatGPT / OpenAI | `chatgpt.com` (`/connector_platform_oauth_redirect`, and `/connector/oauth/{id}` when `iss` is omitted), `platform.openai.com` |
-| Gemini | `oauth-redirect.googleusercontent.com`, `oauth-redirect-sandbox.googleusercontent.com`, `oauth-redirect-test.googleusercontent.com` — EdgeFetch restricts these three Google relay hosts to Gemini's `/(r\|a)/user_bound_custom-mcp-<id>` paths |
+| Gemini | `oauth-redirect.googleusercontent.com`, `oauth-redirect-sandbox.googleusercontent.com`, `oauth-redirect-test.googleusercontent.com` — EdgeFetch restricts these three Google relay hosts to Gemini's `/(r\|a)/user_bound_custom-mcp-<id>` paths, and honors Gemini's `client_secret_post` Dynamic Client Registration and rotating OAuth refresh lifecycle automatically |
 | Perplexity | `www.perplexity.ai`, `enterprise.perplexity.ai` (`/rest/connections/oauth_callback`) |
 | Mistral Le Chat | `callback.mistral.ai` (`/v1/integrations_auth/oauth2_callback`) |
 | Grok / xAI | `grok.com` (`/connectors-oauth-exchange-code/`, per community reports), `x.ai`, `console.x.ai` |

@@ -627,7 +627,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			writeJSON(w, code, map[string]string{"error": "loopback_origin_rejected", "message": msg})
 			return
 		}
-	} else if r.URL.Path == "/mcp" && s.routes != nil && !s.routes.admitMCPOrigin(w, r) {
+	} else if (r.URL.Path == "/mcp" || r.URL.Path == "/mcp/") && s.routes != nil && !s.routes.admitMCPOrigin(w, r) {
 		// A browser sends its preflight without a token.
 		return
 	}
@@ -643,7 +643,11 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		if !dec.Allowed {
 			challenge := dec.WWWAuthenticate
 			if dec.Status == http.StatusUnauthorized && !s.cfg.DisableOAuth && !ownerOnly && (challenge == "" || challenge == "Bearer") && origin != "" {
-				challenge = hubrules.BearerChallenge(origin)
+				if strings.TrimSpace(r.Header.Get("Authorization")) != "" || strings.TrimSpace(r.Header.Get("X-Api-Key")) != "" {
+					challenge = hubrules.InvalidTokenChallenge(origin)
+				} else {
+					challenge = hubrules.BearerChallenge(origin)
+				}
 			}
 			if challenge != "" {
 				w.Header().Set("WWW-Authenticate", challenge)
@@ -705,7 +709,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case r.URL.Path == "/fetch" && r.Method == http.MethodPost:
 		s.withCallerConcurrencyGate(w, r, s.handleCallerFetch)
 
-	case s.routes != nil && r.URL.Path == "/mcp":
+	case s.routes != nil && (r.URL.Path == "/mcp" || r.URL.Path == "/mcp/"):
 		s.withCallerConcurrencyGate(w, r, s.routes.HandleMCP)
 
 	default:

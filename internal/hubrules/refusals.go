@@ -114,6 +114,7 @@ func CallerRefused(reason string) string { return callerRefused[reason] }
 
 // RegistrationReply is the answer to a new client (RFC 7591).
 func (c Client) RegistrationReply(nowMs int64) map[string]any {
+	authMethod := c.EffectiveAuthMethod()
 	reply := map[string]any{
 		"client_id":                  c.ClientID,
 		"client_id_issued_at":        nowMs / 1000,
@@ -121,7 +122,11 @@ func (c Client) RegistrationReply(nowMs int64) map[string]any {
 		"redirect_uris":              c.RedirectURIs,
 		"grant_types":                []string{"authorization_code", "refresh_token"},
 		"response_types":             []string{"code"},
-		"token_endpoint_auth_method": "none",
+		"token_endpoint_auth_method": authMethod,
+	}
+	if authMethod != "none" && c.ClientSecret != "" {
+		reply["client_secret"] = c.ClientSecret
+		reply["client_secret_expires_at"] = int64(0)
 	}
 	if c.ApplicationType != "" {
 		reply["application_type"] = c.ApplicationType

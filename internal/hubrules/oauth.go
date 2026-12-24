@@ -19,11 +19,13 @@ var (
 
 // Lifetimes in milliseconds, and how often something may be tried.
 const (
-	SessionTTLMs      = 8 * 60 * 60_000 // a browser signed in to /admin
-	ConsentTTLMs      = 10 * 60_000
-	CodeTTLMs         = 90_000
-	AccessTokenTTLMs  = 60 * 60_000
-	RefreshTokenTTLMs = 90 * 24 * 60 * 60_000
+	SessionTTLMs               = 8 * 60 * 60_000 // a browser signed in to /admin
+	ConsentTTLMs               = 10 * 60_000
+	CodeTTLMs                  = 90_000
+	AccessTokenTTLMs           = 60 * 60_000
+	AccessOverlapGraceMs       = 60_000
+	ConfidentialRefreshGraceMs = 30_000
+	RefreshTokenTTLMs          = 90 * 24 * 60 * 60_000
 
 	AttemptWindowMs          = 10 * 60_000
 	MaxFailedLogins          = 5
@@ -80,7 +82,11 @@ func ParseResource(raw, origin string) (resource string, ok bool) {
 		return Resource(origin), true
 	}
 	u, ok := webURL(raw)
-	if !ok || originOf(u) != originOfAddress(origin) || rootPath(u) != "/" && u.Path != "/mcp" {
+	trimmedPath := ""
+	if u != nil {
+		trimmedPath = strings.TrimRight(u.Path, "/")
+	}
+	if !ok || originOf(u) != originOfAddress(origin) || rootPath(u) != "/" && trimmedPath != "/mcp" {
 		return "", false
 	}
 	return Resource(origin), true
@@ -92,10 +98,40 @@ func TokenIsFor(resource, origin string) bool { return strings.EqualFold(resourc
 
 // Client is a registered OAuth client.
 type Client struct {
-	ClientID        string   `json:"clientId"`
-	ClientName      string   `json:"clientName"`
-	RedirectURIs    []string `json:"redirectUris"`
-	ApplicationType string   `json:"applicationType,omitempty"`
+	ClientID                string   `json:"clientId"`
+	ClientName              string   `json:"clientName"`
+	RedirectURIs            []string `json:"redirectUris"`
+	ApplicationType         string   `json:"applicationType,omitempty"`
+	TokenEndpointAuthMethod string   `json:"tokenEndpointAuthMethod,omitempty"`
+	ClientSecret            string   `json:"clientSecret,omitempty"`     // plaintext ONLY in registration reply, never persisted
+	ClientSecretHash        string   `json:"clientSecretHash,omitempty"` // SHA-256 base64url hash persisted in store
+}
+
+// EffectiveAuthMethod returns the normalized token endpoint auth method for this client.
+func (c Client) EffectiveAuthMethod() string {
+	switch c.TokenEndpointAuthMethod {
+	case "client_secret_post", "client_secret_basic":
+		return c.TokenEndpointAuthMethod
+	}
+	return "none"
+}
+
+// NeedsSecret reports whether this client authenticates with a client_secret.
+func (c Client) NeedsSecret() bool {
+	return c.EffectiveAuthMethod() != "none"
+}
+
+// VerifyClientSecret verifies that a confidential client presented its registered secret hash.
+// Public clients (nil or empty ClientSecretHash) always pass.
+func VerifyClientSecret(client *Client, clientID, presentedSecretHash string) *OAuthError {
+	if client == nil || client.ClientSecretHash == "" {
+		return nil
+	}
+	id := strings.TrimSpace(clientID)
+	if id == "" || client.ClientID != id || presentedSecretHash == "" || !SameText(presentedSecretHash, client.ClientSecretHash) {
+		return &OAuthError{Status: 401, Outcome: "invalid_client", Code: "invalid_client", Description: "Client authentication failed"}
+	}
+	return nil
 }
 
 // ReadRegistration checks the body of a client registration (RFC 7591). The caller adds the client ID.
@@ -111,6 +147,9 @@ func ReadRegistration(body, origin string, allowed []string) (Client, *OAuthErro
 	c := Client{ClientName: clientName(fields["client_name"], defaultClientName), RedirectURIs: redirects}
 	if kind, _ := jsonText(fields["application_type"]); kind == "native" || kind == "web" {
 		c.ApplicationType = kind
+	}
+	if method, _ := jsonText(fields["token_endpoint_auth_method"]); method == "client_secret_post" || method == "client_secret_basic" {
+		c.TokenEndpointAuthMethod = method
 	}
 	return c, nil
 }
@@ -379,9 +418,37 @@ func SessionMayConsent(signedIn, withGitHub bool, redirectURI string) bool {
 	return signedIn && (withGitHub || IsLoopbackRedirect(redirectURI))
 }
 
+// SummarizeRejectedTokenRequest extracts strictly secret-free diagnostic fields for a refused /oauth/token request.
+// Never includes authorization codes, refresh tokens, client secrets, or PKCE verifiers.
+func SummarizeRejectedTokenRequest(grantType, clientID, authMethod, userAgent string, refused *OAuthError) map[string]string {
+	out := map[string]string{
+		"msg":        "edgefetch.oauth_token_rejected",
+		"grantType":  cleanDiagString(grantType, 64),
+		"clientId":   cleanDiagString(clientID, 128),
+		"authMethod": cleanDiagString(authMethod, 64),
+		"userAgent":  cleanDiagString(userAgent, 256),
+	}
+	if refused != nil {
+		reason := cleanDiagString(refused.Outcome, 64)
+		if reason == "" {
+			reason = cleanDiagString(refused.Code, 64)
+		}
+		out["reason"] = reason
+		out["code"] = cleanDiagString(refused.Code, 64)
+		out["problem"] = cleanDiagString(refused.Description, 256)
+	}
+	return out
+}
+
 // BearerChallenge formats the RFC 9728 WWW-Authenticate discovery header for origin.
 func BearerChallenge(origin string) string {
 	return fmt.Sprintf("Bearer resource_metadata=%q, scope=%q", strings.TrimRight(origin, "/")+"/.well-known/oauth-protected-resource", strings.Join(DefaultScopes, " "))
+}
+
+// InvalidTokenChallenge formats the RFC 6750 §3.1 + RFC 9728 challenge when a presented Bearer token is expired, revoked, or invalid.
+func InvalidTokenChallenge(origin string) string {
+	return fmt.Sprintf("Bearer error=\"invalid_token\", error_description=\"The access token is expired, revoked, or invalid\", resource_metadata=%q, scope=%q",
+		strings.TrimRight(origin, "/")+"/.well-known/oauth-protected-resource", strings.Join(DefaultScopes, " "))
 }
 
 // encodeURIComponent matches JavaScript encodeURIComponent byte-for-byte.
@@ -677,7 +744,8 @@ func ServerMetadata(origin string) map[string]any {
 		"response_types_supported":                       []string{"code"},
 		"response_modes_supported":                       []string{"query"},
 		"grant_types_supported":                          []string{"authorization_code", "refresh_token"},
-		"token_endpoint_auth_methods_supported":          []string{"none"},
+		"token_endpoint_auth_methods_supported":          []string{"none", "client_secret_post", "client_secret_basic"},
+		"revocation_endpoint_auth_methods_supported":     []string{"none", "client_secret_post", "client_secret_basic"},
 		"code_challenge_methods_supported":               []string{"S256"},
 		"authorization_response_iss_parameter_supported": true,
 		"client_id_metadata_document_supported":          true,

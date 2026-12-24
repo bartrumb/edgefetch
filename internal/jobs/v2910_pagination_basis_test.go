@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"strings"
+	"sync"
 	"testing"
 )
 
@@ -23,9 +24,12 @@ func TestJobsMatchedPaginationPreservesDiscoveredBoardAndBoardOffsetStillPagesBo
 			"snippet":       "Build systems.",
 		})
 	}
+	var seenMu sync.Mutex
 	var seenURLs []string
 	scrape := func(_ context.Context, req PageRequest) (int, map[string]any, error) {
+		seenMu.Lock()
 		seenURLs = append(seenURLs, req.URL)
+		seenMu.Unlock()
 		switch req.URL {
 		case careersURL:
 			return 200, map[string]any{
@@ -107,7 +111,9 @@ func TestJobsMatchedPaginationPreservesDiscoveredBoardAndBoardOffsetStillPagesBo
 		{"company": "Synthcloud", "boardOffset": 100},
 		{"company": "Synthcloud", "cursor": "100"},
 	} {
+		seenMu.Lock()
 		seenURLs = nil
+		seenMu.Unlock()
 		resRaw := ExecuteCall(t.Context(), CallOptions{
 			Scrape:  scrape,
 			Cache:   NewPageCache(),
@@ -116,14 +122,17 @@ func TestJobsMatchedPaginationPreservesDiscoveredBoardAndBoardOffsetStillPagesBo
 		if resRaw.Status != 200 || resRaw.Body["count"] != 2 {
 			t.Fatalf("raw board pagination %v: status=%d count=%v", rawPayload, resRaw.Status, resRaw.Body["count"])
 		}
+		seenMu.Lock()
+		gotURLs := append([]string(nil), seenURLs...)
+		seenMu.Unlock()
 		foundOffsetURL := false
-		for _, u := range seenURLs {
+		for _, u := range gotURLs {
 			if strings.HasSuffix(u, "?offset=100") {
 				foundOffsetURL = true
 			}
 		}
 		if !foundOffsetURL {
-			t.Fatalf("raw board pagination %v did not query ?offset=100; seen=%v", rawPayload, seenURLs)
+			t.Fatalf("raw board pagination %v did not query ?offset=100; seen=%v", rawPayload, gotURLs)
 		}
 	}
 }

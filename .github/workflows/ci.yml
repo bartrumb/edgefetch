@@ -164,25 +164,17 @@ jobs:
       - name: Run go vet
         run: go vet ./...
 
-      - name: Run staticcheck & govulncheck (pinned Go 1.27-compatible versions)
-        run: |
-          go install honnef.co/go/tools/cmd/staticcheck@v0.8.2
-          go install golang.org/x/vuln/cmd/govulncheck@v1.10.0
-          "$(go env GOPATH)/bin/staticcheck" ./...
-          "$(go env GOPATH)/bin/govulncheck" ./...
-
-      - name: Check for unused Go functions
-        run: bash scripts/check-unused-go.sh
-
       # -race with -coverprofile forces covermode=atomic, which multiplies runtime across every package and pushes
       # CPU-budget tests past their ceilings. Run -race without coverage instrumentation here, run the 41 CPU-budget
-      # tests with -race below (uninstrumented for coverage), and collect non-race coverage (including all deterministic
-      # catalog sweeps) with -p 1 below so packages do not contend with parallel sweeps. Budgets are unchanged and every test runs.
+      # tests with -race below (uninstrumented for coverage), run the 22 single-threaded pure-data catalog/scanner
+      # sweeps in parallel in go-extra on pull requests, and collect full non-race coverage on pushes to main
+      # (matching the hub job's push-only parity run). Staticcheck, govulncheck, and check-unused-go also run in
+      # parallel in go-extra so both Go runners finish in ~8.5 min. Budgets are unchanged and every test runs.
       - name: Run tests with ThreadSanitizer race detector (-race)
         env:
           CPU_BUDGET_TESTS: '^(TestAdversarial2MiB10000ElementJSONCollectionPipeline|TestAdversarialDeeplyNestedAndOversizedParseJSON|TestAdversarial2MiB50000UnclosedHTMLTagsAndTables|TestAdversarial2MiBCSVStreamingCap|TestAdversarialScalarExpansionCappedAt64KiB|TestSelectAllReadersAreLinear|TestDSLJSLiteralCostIsLinear|TestJSObjectsScriptTagIsLinear|TestAdversarial240KBPerformanceBudget|TestRedactEmbeddedURLsLinear1MiBUnder15ms|TestRedactEmbeddedURLs90DiverseLeakVectorsAndLinear1MiB|TestLinearCPUBudgetsUnder40ms|TestCommunityNegativeShellsAndPerfBudget|TestCyclingComponentsPerfBudget|TestCyclingOEMsAdversarialUnclosedDiv100KLatencyAndCPSCQueryTerm|TestCyclingOEMsRegressionsAndPerfBudget|TestDevInfraHTMLAndCWSScan|TestDevInfraStreamingAndLatencyFixes|TestEduCanvasFalsePositiveAndEdlioLatency|TestFinanceSECCompanyFactsStreamingLatency|TestGovPreemptionsAndLatency|TestJobsParadoxOliviaLatency|TestResaleRegressionsAndPerfBudget|TestSecurityIntelHTMLExtractorsAndFixtures|TestSocialCreatorFixturesGoldenAndNegativeShells|TestStoreAddonsPreemptionAnd2MBPerfBudget|TestMultiPassEntitySanitizeMarkdownAndPerf|TestAmpChainAndCommentHardening|TestRobotsCanonicalPathBOMTruncationAndSub25msComplexity|TestYAMLAndSanitizerHardening|TestCyclingComponentsETRTOAndAllNineHTMLExtractors|TestCyclingOEMsFixturesGoldenAndNegative|TestDevInfraJSONAndTextFormatters|TestMediaLyricsFixturesGoldenAndNegativeShells|TestResaleFixturesGoldenAndNegativeShells|TestScholarlyHTMLExtractorsAndNegativeGuards|TestSecStreamingAndLatencyFixes|TestSecurityIntelJSONAndTextFormatters|TestStoreAddonsNegativeShellsAndLatencyBudget|TestTradeHTMLExtractorsAndGuardrails|TestTradeJSONAndXMLFormatters)$'
-          SINGLE_THREADED_TESTS: '^Test(AdaptersPassOnNothingHostile|AdaptersTakeTimeInLineWithThePage|AllPureDataRoutesV1ToV2ByteIdentical|ReplyStaysUnderTheInlineCap|AdapterGoldens|EveryAdapterCompiles|SchemaAndCompilerAgree|QuadraticPatternsStopWithACursor|DeclarativeManifestsCatalogIntegrity|HealthTransportManifestsAndCollisionGuards|IpArchivesManifestsParseAndRoutingGuards|LocalManifestSchemasValidationAndRouting|MoneyManifestsAndSamFpdsSeparation|RegulatorsHealthManifestsAndRoutingPrecedence|AllManifestsParseAndClaimDistinctPages|SocialCreatorManifestsAndRouting)$'
-        run: go test -v -race -count=1 -timeout 20m -skip "$CPU_BUDGET_TESTS|$SINGLE_THREADED_TESTS" ./...
+          SINGLE_THREADED_TESTS: '^Test(AdaptersPassOnNothingHostile|AdaptersTakeTimeInLineWithThePage|AllPureDataRoutesV1ToV2ByteIdentical|ReplyStaysUnderTheInlineCap|AdapterGoldens|EveryAdapterCompiles|SchemaAndCompilerAgree|QuadraticPatternsStopWithACursor|DeclarativeManifestsCatalogIntegrity|HealthTransportManifestsAndCollisionGuards|IpArchivesManifestsParseAndRoutingGuards|LocalManifestSchemasValidationAndRouting|MoneyManifestsAndSamFpdsSeparation|RegulatorsHealthManifestsAndRoutingPrecedence|AllManifestsParseAndClaimDistinctPages|SocialCreatorManifestsAndRouting|ValidateDeclarativeManifestsOverlapHostingCatalogAndRedirects|EmbeddedCompiledBundleStrictDecode|CompiledManifestMatchOrderUnchanged|PageScreenAgreesWithExecute|HostlessExtractorsDoNotClaimProse|WhereAdapterNamesTheAdapterOfAURL)$'
+        run: go test -race -count=1 -timeout 20m -skip "$CPU_BUDGET_TESTS|$SINGLE_THREADED_TESTS" ./...
 
       - name: Run CPU-budget tests with -race (no coverage instrumentation)
         env:
@@ -191,9 +183,11 @@ jobs:
           go test -v -race -count=1 -run "$CPU_BUDGET_TESTS" ./internal/mcpfed ./internal/politeness ./internal/extract ./internal/extract/dsl | tee cpu-budget.log
           test "$(grep -c '^--- PASS: ' cpu-budget.log)" -eq 41
 
-      # Pure-computation sweeps over the full adapter catalog and artifact scanner run here along with every other
-      # non-CPU-budget Go test (serialized per package with -p 1 so parallel sweeps do not starve sibling packages).
+      # Pushes to main only: pull requests already run every race test above plus all 22 deterministic single-threaded
+      # catalog/scanner sweeps in go-extra. Running the serialized coverage sweep on main keeps coverage reporting
+      # without adding ~7 min of redundant wall-clock time to every pull request.
       - name: Run full test suite with coverage (non-race, includes single-threaded sweeps)
+        if: github.event_name == 'push'
         env:
           CPU_BUDGET_TESTS: '^(TestAdversarial2MiB10000ElementJSONCollectionPipeline|TestAdversarialDeeplyNestedAndOversizedParseJSON|TestAdversarial2MiB50000UnclosedHTMLTagsAndTables|TestAdversarial2MiBCSVStreamingCap|TestAdversarialScalarExpansionCappedAt64KiB|TestSelectAllReadersAreLinear|TestDSLJSLiteralCostIsLinear|TestJSObjectsScriptTagIsLinear|TestAdversarial240KBPerformanceBudget|TestRedactEmbeddedURLsLinear1MiBUnder15ms|TestRedactEmbeddedURLs90DiverseLeakVectorsAndLinear1MiB|TestLinearCPUBudgetsUnder40ms|TestCommunityNegativeShellsAndPerfBudget|TestCyclingComponentsPerfBudget|TestCyclingOEMsAdversarialUnclosedDiv100KLatencyAndCPSCQueryTerm|TestCyclingOEMsRegressionsAndPerfBudget|TestDevInfraHTMLAndCWSScan|TestDevInfraStreamingAndLatencyFixes|TestEduCanvasFalsePositiveAndEdlioLatency|TestFinanceSECCompanyFactsStreamingLatency|TestGovPreemptionsAndLatency|TestJobsParadoxOliviaLatency|TestResaleRegressionsAndPerfBudget|TestSecurityIntelHTMLExtractorsAndFixtures|TestSocialCreatorFixturesGoldenAndNegativeShells|TestStoreAddonsPreemptionAnd2MBPerfBudget|TestMultiPassEntitySanitizeMarkdownAndPerf|TestAmpChainAndCommentHardening|TestRobotsCanonicalPathBOMTruncationAndSub25msComplexity|TestYAMLAndSanitizerHardening|TestCyclingComponentsETRTOAndAllNineHTMLExtractors|TestCyclingOEMsFixturesGoldenAndNegative|TestDevInfraJSONAndTextFormatters|TestMediaLyricsFixturesGoldenAndNegativeShells|TestResaleFixturesGoldenAndNegativeShells|TestScholarlyHTMLExtractorsAndNegativeGuards|TestSecStreamingAndLatencyFixes|TestSecurityIntelJSONAndTextFormatters|TestStoreAddonsNegativeShellsAndLatencyBudget|TestTradeHTMLExtractorsAndGuardrails|TestTradeJSONAndXMLFormatters)$'
         run: go test -p 1 -count=1 -timeout 15m -skip "$CPU_BUDGET_TESTS" -coverprofile=coverage.out ./... && go tool cover -func=coverage.out | tail -n 15
@@ -201,9 +195,9 @@ jobs:
   go-extra:
     name: Go 32-bit Vet, Fuzz Smoke, Benchmarks & WASM
     runs-on: ubuntu-24.04
-    # Split from the go job so both run in parallel. Every step here compiles internal/extract, which embeds the
-    # generated compiled.json.gz, so it regenerates first. Benchmarks run with -run='^$' so they do not re-run the
-    # full test suite that the go job already executes.
+    # Split from the go job so both run in parallel (~8.5 min each). Runs staticcheck, govulncheck, unused-function
+    # checks, 32-bit cross-arch vet, fuzz smoke, microbenchmarks, WASI WASM build, and (on pull requests) the 22
+    # deterministic single-threaded catalog/golden/scanner sweeps skipped by go -race.
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -224,6 +218,25 @@ jobs:
         run: |
           (cd hub && npm ci --ignore-scripts --no-audit --no-fund)
           bash scripts/generate.sh
+
+      - name: Run staticcheck & govulncheck (pinned Go 1.27-compatible versions)
+        run: |
+          go install honnef.co/go/tools/cmd/staticcheck@v0.8.2
+          go install golang.org/x/vuln/cmd/govulncheck@v1.10.0
+          "$(go env GOPATH)/bin/staticcheck" ./...
+          "$(go env GOPATH)/bin/govulncheck" ./...
+
+      - name: Check for unused Go functions
+        run: bash scripts/check-unused-go.sh
+
+      - name: Run deterministic catalog, golden & scanner sweeps
+        if: github.event_name == 'pull_request'
+        env:
+          SINGLE_THREADED_TESTS: '^Test(AdaptersPassOnNothingHostile|AdaptersTakeTimeInLineWithThePage|AllPureDataRoutesV1ToV2ByteIdentical|ReplyStaysUnderTheInlineCap|AdapterGoldens|EveryAdapterCompiles|SchemaAndCompilerAgree|QuadraticPatternsStopWithACursor|DeclarativeManifestsCatalogIntegrity|HealthTransportManifestsAndCollisionGuards|IpArchivesManifestsParseAndRoutingGuards|LocalManifestSchemasValidationAndRouting|MoneyManifestsAndSamFpdsSeparation|RegulatorsHealthManifestsAndRoutingPrecedence|AllManifestsParseAndClaimDistinctPages|SocialCreatorManifestsAndRouting|ValidateDeclarativeManifestsOverlapHostingCatalogAndRedirects|EmbeddedCompiledBundleStrictDecode|CompiledManifestMatchOrderUnchanged|PageScreenAgreesWithExecute|HostlessExtractorsDoNotClaimProse|WhereAdapterNamesTheAdapterOfAURL)$'
+        run: |
+          set -o pipefail
+          go test -p 1 -count=1 -timeout 12m -run "$SINGLE_THREADED_TESTS" ./internal/adaptercompile ./internal/artifactsearch ./internal/extract | tee sweeps.log
+          test "$(grep -c '^ok' sweeps.log)" -eq 3
 
       - name: Vet the 32-bit release targets
         # GoReleaser also ships linux/arm (v7) and linux/mipsle; untyped constants and int conversions that are fine on
@@ -431,7 +444,7 @@ jobs:
             curl -fsS http://127.0.0.1:18080/healthz >/dev/null && break
             sleep 0.5
           done
-          # Verify PID 1 AppArmor label (`enforce`), dropped UID 65532, NoNewPrivs=1, and PR_SET_DUMPABLE=0 (`/proc/<pid>/environ` unreadable by UID 65532)!
+          # Verify PID 1 AppArmor label (`enforce`), dropped UID 65532, NoNewPrivs=1, and PR_SET_DUMPABLE=0 (`/proc/<pid>/environ` unreadable by UID 65532).
           ef_pid=$(docker inspect -f '{{.State.Pid}}' ef-smoke)
           ef_attr=$(sudo cat "/proc/${ef_pid}/attr/current")
           ef_status=$(sudo grep -E '^(Uid|Gid|NoNewPrivs):' "/proc/${ef_pid}/status")
@@ -453,14 +466,14 @@ jobs:
             echo "ERROR: task environ readable by 65532"
             exit 1
           fi
-          # Verify LockDownSecretPaths locked /data (0700 0:0) and /data/options.json (0600 0:0) so UID 65532 cannot read it!
+          # Verify LockDownSecretPaths locked /data (0700 0:0) and /data/options.json (0600 0:0) so UID 65532 cannot read it.
           test "$(sudo stat -c '%a %u:%g' /tmp/ef-ha-data)" = "700 0:0"
           test "$(sudo stat -c '%a %u:%g' /tmp/ef-ha-data/options.json)" = "600 0:0"
           if sudo setpriv --reuid=65532 --regid=65532 --clear-groups cat /tmp/ef-ha-data/options.json >/dev/null 2>&1; then
-            echo "SECURITY FAILURE: UID 65532 was able to read /data/options.json!"
+            echo "SECURITY FAILURE: UID 65532 was able to read /data/options.json"
             exit 1
           fi
-          # Verify HAOS AppArmor container runs HTTP/2 scrape cleanly while keeping Chromium fail-closed without EDGEFETCH_ALLOW_NO_SANDBOX!
+          # Verify HAOS AppArmor container runs HTTP/2 scrape cleanly while keeping Chromium fail-closed without EDGEFETCH_ALLOW_NO_SANDBOX.
           resp=$(curl -fsS -H "Authorization: Bearer ci-smoke-token-0123456789abcdef" \
             -H "Content-Type: application/json" \
             -d '{"maxSeconds":30,"options":{"includeBody":false,"timeoutMs":20000},"requests":[{"id":"http-smoke","url":"https://example.com/","kind":"scrape","formats":["markdown"]},{"id":"render-fail-closed","url":"https://example.com/","kind":"render","formats":["markdown"]}]}' \
@@ -473,7 +486,7 @@ jobs:
           echo "$resp" | grep -q '"id":"http-smoke".*"outcome":"ok"'
           echo "$resp" | grep -q '"id":"render-fail-closed".*"outcome":"error"'
 
-          # Exercise REAL Chromium OS namespace + seccomp sandbox (`browserSandbox: "on"`, ZERO EDGEFETCH_ALLOW_NO_SANDBOX)!
+          # Exercise Chromium OS namespace + seccomp sandbox (`browserSandbox: "on"`, without EDGEFETCH_ALLOW_NO_SANDBOX).
           docker run -d --rm --name ef-seccomp-smoke \
             --security-opt seccomp=./deploy/seccomp/chromium-sandbox.json \
             --security-opt no-new-privileges:true \
@@ -523,7 +536,7 @@ jobs:
           docker stop ef-seccomp-smoke
 
           # Smoke-test Dockerfile.all-in-one H3 UID isolation: Hub runs as node (1000), worker runs as 65532,
-          # and UID 65532 gets Permission denied reading /proc/<hub_pid>/environ and /data/hub!
+          # and UID 65532 gets Permission denied reading /proc/<hub_pid>/environ and /data/hub.
           docker run -d --rm --name ef-aio-smoke \
             -v /tmp/ef-aio-data:/data \
             -e CALLER_TOKEN=ci-aio-caller-token-0123456789abcdef \

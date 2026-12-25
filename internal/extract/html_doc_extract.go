@@ -1344,6 +1344,7 @@ func stripHTMLTagsLinear(rawHTML string, tagNamesLower []string, replacement str
 
 	// Balanced O(N) stripping so nested `<nav><nav>...</nav></nav>` or `<aside>...<aside>...</aside>...</aside>` strips outer cleanly.
 	var out []string
+	changed := false
 	lastKeepIdx := 0
 	skipTag := ""
 	skipDepth := 0
@@ -1375,8 +1376,11 @@ func stripHTMLTagsLinear(rawHTML string, tagNamesLower []string, replacement str
 			return true
 		}
 		if targetSet[tName] {
+			changed = true
 			if tag.isClosing {
-				out = append(out, scanSrc[lastKeepIdx:tag.index])
+				if tag.index > lastKeepIdx {
+					out = append(out, scanSrc[lastKeepIdx:tag.index])
+				}
 				if replacement == "" && tag.end < len(scanSrc) {
 					endSuf := tag.end + 24
 					if endSuf > len(scanSrc) {
@@ -1389,7 +1393,9 @@ func stripHTMLTagsLinear(rawHTML string, tagNamesLower []string, replacement str
 				lastKeepIdx = tag.end
 				return true
 			}
-			out = append(out, scanSrc[lastKeepIdx:tag.index])
+			if tag.index > lastKeepIdx {
+				out = append(out, scanSrc[lastKeepIdx:tag.index])
+			}
 			if isSelf {
 				if replacement != "" {
 					out = append(out, replacement)
@@ -1412,7 +1418,7 @@ func stripHTMLTagsLinear(rawHTML string, tagNamesLower []string, replacement str
 		return true
 	}, maxChars, false, false)
 
-	if len(out) == 0 && skipDepth == 0 {
+	if !changed && skipDepth == 0 {
 		return src
 	}
 	if skipDepth > 0 {

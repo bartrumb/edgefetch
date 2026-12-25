@@ -1459,7 +1459,11 @@ func replaceMdnLangHeadersLinear(md string) string {
 		if winStart < last {
 			winStart = last
 		}
-		lineEndRel := strings.IndexByte(md[fenceIdx+3:], '\n')
+		remEnd := fenceIdx + 3 + 65
+		if remEnd > n {
+			remEnd = n
+		}
+		lineEndRel := strings.IndexByte(md[fenceIdx+3:remEnd], '\n')
 		if lineEndRel >= 0 && lineEndRel <= 64 {
 			winEnd := fenceIdx + 3 + lineEndRel + 1
 			idx := reMdnLangHeader.FindStringSubmatchIndex(md[winStart:winEnd])

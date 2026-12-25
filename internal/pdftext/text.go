@@ -8,6 +8,7 @@ import (
 	"math"
 	"slices"
 	"strings"
+	"unicode/utf8"
 )
 
 var (
@@ -31,7 +32,10 @@ func PagedText(ctx context.Context, b []byte, maxPages int) (text string, more b
 }
 
 func readText(ctx context.Context, b []byte, maxPages int, pageBreak string) (text string, more bool, err error) {
-	f := parse(b)
+	f := parse(ctx, b)
+	if err := ctx.Err(); err != nil {
+		return "", false, err
+	}
 	if f.locked {
 		return "", false, ErrEncrypted
 	}
@@ -41,8 +45,11 @@ func readText(ctx context.Context, b []byte, maxPages int, pageBreak string) (te
 		pages = pages[:maxPages]
 	}
 	for i, p := range pages {
+		if r.out.Len() >= maxTextSize {
+			break
+		}
 		if i > 0 {
-			r.out.WriteString(pageBreak)
+			r.writeLimited(pageBreak)
 		}
 		r.line = line{}
 		r.run(f.content(p.dict["Contents"]), p.resources, state{ctm: identity, scale: 1}, 0)
@@ -171,7 +178,7 @@ func (r *reader) run(content []byte, res dict, st state, depth int) {
 		return
 	}
 	var (
-		l       = &lexer{b: content}
+		l       = &lexer{b: content, budget: r.file.budget}
 		args    []any
 		stack   []state
 		tm, tlm = identity, identity
@@ -259,6 +266,9 @@ func (r *reader) run(content []byte, res dict, st state, depth int) {
 			if len(args) > 0 {
 				arr, _ := args[0].([]any)
 				for _, v := range arr {
+					if r.stopped() {
+						return
+					}
 					switch v := v.(type) {
 					case []byte:
 						tm = r.show(st, tm, v)
@@ -313,12 +323,44 @@ func (r *reader) font(v any) *font {
 	return r.fonts[key]
 }
 
+func (r *reader) stopped() bool {
+	if r.out.Len() >= maxTextSize {
+		return true
+	}
+	r.ops++
+	if r.ops > maxOps {
+		return true
+	}
+	if r.ops&2047 == 0 && r.ctx != nil && r.ctx.Err() != nil {
+		return true
+	}
+	return false
+}
+
+func (r *reader) writeLimited(s string) {
+	rem := maxTextSize - r.out.Len()
+	if rem <= 0 || s == "" {
+		return
+	}
+	if len(s) > rem {
+		cut := rem
+		for cut > 0 && !utf8.RuneStart(s[cut]) {
+			cut--
+		}
+		s = s[:cut]
+	}
+	r.out.WriteString(s)
+}
+
 // show writes a string and returns the text matrix after it.
 func (r *reader) show(st state, tm matrix, s []byte) matrix {
 	if st.font == nil {
 		return tm
 	}
-	for _, g := range st.font.glyphs(s) {
+	st.font.forEachGlyph(s, func(g glyph) bool {
+		if r.stopped() {
+			return false
+		}
 		m := matrix{st.size * st.scale, 0, 0, st.size, 0, st.rise}.mul(tm).mul(st.ctm)
 		advance := g.width*st.size + st.charSpace
 		if g.space {
@@ -328,7 +370,8 @@ func (r *reader) show(st state, tm matrix, s []byte) matrix {
 			r.glyph(g, m)
 		}
 		tm = matrix{1, 0, 0, 1, advance * st.scale, 0}.mul(tm)
-	}
+		return r.out.Len() < maxTextSize
+	})
 	return tm
 }
 
@@ -373,7 +416,7 @@ func (r *reader) glyph(g glyph, m matrix) {
 	if blank {
 		r.pad(" ")
 	} else {
-		r.out.WriteString(g.text)
+		r.writeLimited(g.text)
 		ln.space = false
 	}
 	ln.started = true
@@ -383,12 +426,12 @@ func (r *reader) glyph(g glyph, m matrix) {
 
 func (r *reader) pad(s string) {
 	if !r.line.space {
-		r.out.WriteString(s)
+		r.writeLimited(s)
 		r.line.space = true
 	}
 }
 
 func (r *reader) newline(n int) {
-	r.out.WriteString("\n\n"[:n])
+	r.writeLimited("\n\n"[:n])
 	r.line.space = true
 }

@@ -122,6 +122,79 @@ func TestLimitsAndErrors(t *testing.T) {
 	}
 }
 
+func TestWorkAndOutputBounds(t *testing.T) {
+	t.Run("long CMap value is capped and single text operator respects maxTextSize", func(t *testing.T) {
+		longHex := strings.Repeat("0041", 128)
+		cmap := "1 beginbfchar\n<41> <" + longHex + ">\nendbfchar\n"
+		mapped := parseCMap([]byte(cmap), newParseBudget(context.Background(), len(cmap)))
+		if got := len(mapped[0x41]); got != maxCMapValueBytes/2 {
+			t.Fatalf("expected CMap value capped at %d bytes, got %d", maxCMapValueBytes/2, got)
+		}
+
+		// Repeat enough glyphs in one Tj operator to exceed maxTextSize if unchecked inside show().
+		font := "<< /Type /Font /Subtype /Type1 /ToUnicode 100 0 R >>"
+		streamObj := fmt.Sprintf("<< /Length %d >>\nstream\n%s\nendstream", len(cmap), cmap)
+		glyphCount := (maxTextSize / (maxCMapValueBytes / 2)) + 2000
+		pdf := build(font, []string{"BT /F1 10 Tf (" + strings.Repeat("A", glyphCount) + ") Tj ET"}, streamObj)
+		text, _, err := Text(context.Background(), pdf, 1)
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if len(text) > maxTextSize {
+			t.Fatalf("text length %d exceeded maxTextSize %d", len(text), maxTextSize)
+		}
+	})
+
+	t.Run("repeated font width and CMap ranges bound total work steps", func(t *testing.T) {
+		ctx, cancel := context.WithCancel(context.Background())
+		cancel()
+
+		b := newParseBudget(ctx, 4096)
+		repeatedCMap := strings.Repeat("1 beginbfrange\n<0000> <00FF> <0041>\nendbfrange\n", 100)
+		_ = parseCMap([]byte(repeatedCMap), b)
+		if b.steps > 8192 {
+			t.Fatalf("expected cancelled CMap parse to stop in bounded steps, ran %d", b.steps)
+		}
+
+		f := &file{objs: map[int]any{}, budget: newParseBudget(context.Background(), 4096)}
+		ft := &font{widths: map[int]float64{}, scale: 0.001, missing: 1000}
+		w := make([]any, 0, 300)
+		for range 100 {
+			w = append(w, float64(0), float64(4095), float64(500))
+		}
+		f.wideWidths(ft, w)
+		if f.budget.steps > maxFontSteps+1024 {
+			t.Fatalf("wideWidths exceeded bounded step count: %d", f.budget.steps)
+		}
+	})
+
+	t.Run("trailer tokens without dict and duplicate object stream offsets stay bounded", func(t *testing.T) {
+		raw := []byte("%PDF-1.4\n" + strings.Repeat("trailer(", 2048))
+		f := parse(context.Background(), raw)
+		if f.budget.scannedBytes > len(raw)*2 {
+			t.Fatalf("non-dict trailer tokens scanned %d bytes for %d-byte input", f.budget.scannedBytes, len(raw))
+		}
+
+		head := strings.Repeat("7 0 ", 256)
+		body := head + "(" + strings.Repeat("x", 4096) + ")"
+		z := deflate(body)
+		pdf := fmt.Sprintf("%%PDF-1.5\n9 0 obj << /Type /ObjStm /N 256 /First %d /Filter /FlateDecode /Length %d >>\nstream\n%s\nendstream endobj\ntrailer << /Root 1 0 R >>\n", len(head), len(z), z)
+		f2 := parse(context.Background(), []byte(pdf))
+		if f2.budget.scannedBytes > len(body)*2 {
+			t.Fatalf("duplicate ObjStm offsets scanned %d bytes for %d-byte stream", f2.budget.scannedBytes, len(body))
+		}
+	})
+
+	t.Run("cancelled context stops during parsing", func(t *testing.T) {
+		ctx, cancel := context.WithCancel(context.Background())
+		cancel()
+		raw := []byte("%PDF-1.4\n" + strings.Repeat("1 0 obj << /A (hello) >> endobj\n", 1000))
+		if _, _, err := Text(ctx, raw, 5); !errors.Is(err, context.Canceled) {
+			t.Fatalf("expected context.Canceled, got %v", err)
+		}
+	})
+}
+
 func FuzzText(f *testing.F) {
 	f.Add(build(helvetica, []string{"BT /F1 10 Tf 72 700 Td [(Attention) -250 (is)] TJ ET"}))
 	f.Add([]byte("%PDF-1.4\n1 0 obj [[[[<</A(\\"))

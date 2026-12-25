@@ -31,6 +31,7 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/agent"
 	"github.com/bartrumb/edgefetch/v2/internal/botauth"
 	"github.com/bartrumb/edgefetch/v2/internal/crawl"
+	"github.com/bartrumb/edgefetch/v2/internal/fallbackroots"
 	"github.com/bartrumb/edgefetch/v2/internal/politeness"
 	"github.com/bartrumb/edgefetch/v2/internal/priv"
 	"github.com/bartrumb/edgefetch/v2/internal/ws"
@@ -660,6 +661,7 @@ func defaultVerifySecretsUnreadable(startedAsRoot bool, goos, path string) error
 }
 
 func main() {
+	fallbackroots.Register()
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, syscall.SIGINT)
 	defer stop()
 
@@ -669,6 +671,7 @@ func main() {
 }
 
 func runMain(ctx context.Context, args []string, stdout, stderr io.Writer, deps mainDeps) int {
+	fallbackroots.Register()
 	if selfExe, err := os.Executable(); err == nil {
 		_ = RecoverInterruptedUpdate(selfExe)
 	}

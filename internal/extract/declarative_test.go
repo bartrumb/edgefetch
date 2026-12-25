@@ -1409,7 +1409,7 @@ func TestHardenedChromiumSeccompProfileInvariants(t *testing.T) {
 		"mount", "umount", "umount2", "pivot_root",
 		"setns", "clone3", "socketcall",
 		"adjtimex", "clock_adjtime", "clock_adjtime64", "fanotify_mark",
-		"chown", "chown32", "fchown", "fchown32", "fchownat", "lchown", "lchown32",
+		"chown32", "fchown32", "lchown32",
 		"mknod", "mknodat", "vmsplice", "remap_file_pages", "swapon", "swapoff", "reboot", "acct",
 	} {
 		if allowed[mustDeny] {
@@ -1423,7 +1423,10 @@ func TestHardenedChromiumSeccompProfileInvariants(t *testing.T) {
 		t.Fatalf("SECURITY: socket(2) must NOT be unconditionally allowed (must filter out AF_PACKET/SOCK_RAW); unconditional=%v argRules=%d", unconditionalAllow["socket"], argGated["socket"])
 	}
 
-	for _, mustAllowSandbox := range []string{"clone", "unshare", "chroot", "seccomp", "prctl"} {
+	// scripts/all-in-one-entrypoint.sh runs as UID 0 only long enough to set /data (0710 root:1000) and
+	// /data/hub (0700 1000:1000) on fresh named volumes before su-exec drops CAP_CHOWN; after privilege drop,
+	// UID 1000 and UID 65532 cannot chown cross-UID files, and Chromium's user namespace maps only UID 65532.
+	for _, mustAllowSandbox := range []string{"clone", "unshare", "chroot", "seccomp", "prctl", "chown", "fchown", "fchownat", "lchown"} {
 		if !allowed[mustAllowSandbox] {
 			t.Fatalf("expected Chromium sandbox syscall %q in SCMP_ACT_ALLOW", mustAllowSandbox)
 		}

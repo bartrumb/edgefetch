@@ -428,7 +428,7 @@ jobs:
           docker buildx build --load --platform linux/amd64 -t edgefetch-ci:smoke -f addon/Dockerfile .
           sed 's/^profile edgefetch/profile c3b8e9a1_edgefetch/' addon/apparmor.txt > /tmp/haos_edgefetch.apparmor
           sudo apparmor_parser -r /tmp/haos_edgefetch.apparmor
-          mkdir -p /tmp/ef-ha-data /tmp/ef-aio-data
+          mkdir -p /tmp/ef-ha-data
           chmod 0755 /tmp/ef-ha-data
           printf '{"hub_url":"https://example.com","agent_token":"0123456789abcdef0123456789abcdef","site_id":"ci-node"}' > /tmp/ef-ha-data/options.json
           chmod 0644 /tmp/ef-ha-data/options.json
@@ -440,7 +440,7 @@ jobs:
             -p 127.0.0.1:18080:8080 \
             --entrypoint /edgefetch \
             edgefetch-ci:smoke --mode=server --addr=0.0.0.0:8080
-          trap 'sudo dmesg | grep -i edgefetch || true; docker logs ef-smoke || true; docker stop ef-smoke || true; docker logs ef-seccomp-smoke 2>/dev/null || true; docker stop ef-seccomp-smoke 2>/dev/null || true; docker logs ef-aio-smoke 2>/dev/null || true; docker stop ef-aio-smoke 2>/dev/null || true' EXIT
+          trap 'kill "${sserver_pid:-}" 2>/dev/null || true; sudo dmesg | grep -i edgefetch || true; docker logs ef-smoke || true; docker stop ef-smoke || true; docker logs ef-seccomp-smoke 2>/dev/null || true; docker stop ef-seccomp-smoke 2>/dev/null || true; docker logs ef-aio-smoke 2>/dev/null || true; docker stop ef-aio-smoke 2>/dev/null || true; docker logs ef-nocert-srv 2>/dev/null || true; docker stop ef-nocert-srv 2>/dev/null || true; docker volume rm ef-aio-data 2>/dev/null || true; docker rm -f ef-nocert-extract 2>/dev/null || true' EXIT
           for i in $(seq 1 20); do
             curl -fsS http://127.0.0.1:18080/healthz >/dev/null && break
             sleep 0.5
@@ -536,21 +536,35 @@ jobs:
           docker logs ef-seccomp-smoke 2>&1 | grep -q '"sandbox":"on"'
           docker stop ef-seccomp-smoke
 
-          # Smoke-test Dockerfile.all-in-one H3 UID isolation: Hub runs as node (1000), worker runs as 65532,
-          # and UID 65532 gets Permission denied reading /proc/<hub_pid>/environ and /data/hub.
+          # Smoke-test Dockerfile.all-in-one with the documented seccomp profile + fresh named volume:
+          # verify startup succeeds, H3 UID isolation holds (hub=1000, worker=65532, /data and hub environ unreadable),
+          # and a rendered scrape succeeds with Chromium OS sandbox on.
+          docker volume rm ef-aio-data 2>/dev/null || true
+          docker volume create ef-aio-data >/dev/null
+          aio_token="ci-aio-caller-token-0123456789abcdef"
           docker run -d --rm --name ef-aio-smoke \
-            -v /tmp/ef-aio-data:/data \
-            -e CALLER_TOKEN=ci-aio-caller-token-0123456789abcdef \
+            --security-opt seccomp=./deploy/seccomp/chromium-sandbox.json \
+            -v ef-aio-data:/data \
+            -e "CALLER_TOKEN=${aio_token}" \
             -e OPENAI_API_KEY=sk-ci-hub-only-secret-do-not-leak \
             -p 127.0.0.1:18787:8787 \
             edgefetch-aio:smoke
           for i in $(seq 1 30); do
-            if curl -fsS -H "Authorization: Bearer ci-aio-caller-token-0123456789abcdef" http://127.0.0.1:18787/agents 2>/dev/null | grep -q '"local-fat-1"'; then
+            if curl -fsS -H "Authorization: Bearer ${aio_token}" http://127.0.0.1:18787/agents 2>/dev/null | grep -q '"local-fat-1"'; then
               break
             fi
             sleep 0.5
           done
-          curl -fsS -H "Authorization: Bearer ci-aio-caller-token-0123456789abcdef" http://127.0.0.1:18787/agents | grep -q '"local-fat-1"'
+          curl -fsS -H "Authorization: Bearer ${aio_token}" http://127.0.0.1:18787/agents | grep -q '"local-fat-1"'
+          aio_resp=$(curl -fsS -H "Authorization: Bearer ${aio_token}" \
+            -H "Content-Type: application/json" \
+            -d '{"url":"https://example.com/","render":true}' \
+            http://127.0.0.1:18787/v1/scrape)
+          echo "=== ef-aio-smoke render response ==="
+          echo "${aio_resp}"
+          echo "${aio_resp}" | grep -q '"ok":true'
+          echo "${aio_resp}" | grep -q '"rendered":true'
+          docker logs ef-aio-smoke 2>&1 | grep -q '"sandbox":"on"'
           hub_pid=$(docker exec ef-aio-smoke sh -c 'for f in /proc/[0-9]*/cmdline; do p="${f%/cmdline}"; p="${p#/proc/}"; [ "$p" = "$$" ] && continue; argv0=$(tr "\0" "\n" < "$f" 2>/dev/null | sed -n "1p"); argv1=$(tr "\0" "\n" < "$f" 2>/dev/null | sed -n "2p"); case "$argv0:$argv1" in */edgefetch:--mode=hub|edgefetch:--mode=hub) echo "$p"; break ;; esac; done')
           agent_pid=$(docker exec ef-aio-smoke sh -c 'for f in /proc/[0-9]*/cmdline; do p="${f%/cmdline}"; p="${p#/proc/}"; [ "$p" = "$$" ] && continue; argv0=$(tr "\0" "\n" < "$f" 2>/dev/null | sed -n "1p"); argv1=$(tr "\0" "\n" < "$f" 2>/dev/null | sed -n "2p"); case "$argv0:$argv1" in */edgefetch:--mode=agent|edgefetch:--mode=agent) echo "$p"; break ;; esac; done')
           echo "=== ef-aio-smoke hub_pid=${hub_pid} agent_pid=${agent_pid} ==="
@@ -564,6 +578,53 @@ jobs:
           if docker exec -u 65532:65532 ef-aio-smoke ls /data >/dev/null 2>&1; then exit 1; fi
           if docker exec -u 65532:65532 ef-aio-smoke ls /data/hub >/dev/null 2>&1; then exit 1; fi
           docker stop ef-aio-smoke
+          for i in $(seq 1 20); do
+            docker container inspect ef-aio-smoke >/dev/null 2>&1 || break
+            sleep 0.25
+          done
+          docker volume rm ef-aio-data >/dev/null
+
+          # Smoke-test embedded Mozilla fallback root certificates inside bare debian:stable-slim
+          # (no ca-certificates package): public HTTPS scrape must succeed and an unknown self-signed CA must be refused.
+          docker create --name ef-nocert-extract edgefetch-ci:smoke >/dev/null
+          docker cp ef-nocert-extract:/edgefetch /tmp/edgefetch-nocert-bin
+          docker rm ef-nocert-extract >/dev/null
+          chmod +x /tmp/edgefetch-nocert-bin
+          docker run --rm -v /tmp/edgefetch-nocert-bin:/usr/local/bin/edgefetch:ro \
+            debian:stable-slim sh -eu -c '
+              test ! -e /etc/ssl/certs/ca-certificates.crt
+              test ! -e /etc/ssl/cert.pem
+              out=$(edgefetch scrape https://example.com/)
+              echo "$out" | grep -qi "Example Domain"
+              echo "=== bare debian public HTTPS scrape OK ==="
+            '
+          # Verify unknown-authority refusal against a live local TLS server with a self-signed cert.
+          openssl req -x509 -newkey rsa:2048 -keyout /tmp/ef-untrusted.key -out /tmp/ef-untrusted.crt \
+            -days 1 -nodes -subj "/CN=localhost" -addext "subjectAltName=DNS:localhost,IP:127.0.0.1" 2>/dev/null
+          openssl s_server -accept 127.0.0.1:19443 -cert /tmp/ef-untrusted.crt -key /tmp/ef-untrusted.key -www >/tmp/ef-sserver.log 2>&1 &
+          sserver_pid=$!
+          sleep 0.5
+          docker run -d --rm --name ef-nocert-srv --network host \
+            -v /tmp/edgefetch-nocert-bin:/usr/local/bin/edgefetch:ro \
+            debian:stable-slim sh -eu -c '
+              test ! -e /etc/ssl/certs/ca-certificates.crt
+              test ! -e /etc/ssl/cert.pem
+              exec edgefetch --mode=server --allow-private --addr=127.0.0.1:18089
+            ' >/dev/null
+          for i in $(seq 1 20); do
+            curl -fsS http://127.0.0.1:18089/healthz >/dev/null && break
+            sleep 0.25
+          done
+          untrusted_out=$(curl -fsS -H "Content-Type: application/json" \
+            -d '{"maxSeconds":15,"options":{"includeBody":false,"timeoutMs":10000},"requests":[{"id":"untrusted","url":"https://127.0.0.1:19443/","kind":"scrape","formats":["markdown"]}]}' \
+            http://127.0.0.1:18089/fetch)
+          docker stop ef-nocert-srv >/dev/null
+          kill "$sserver_pid" 2>/dev/null || true
+          wait "$sserver_pid" 2>/dev/null || true
+          echo "=== untrusted CA refusal output ==="
+          echo "$untrusted_out"
+          echo "$untrusted_out" | grep -q '"outcome":"error"'
+          echo "$untrusted_out" | grep -q "unknown authority"
 
   secret-scan:
     name: Secret Scan (gitleaks on the commits a PR or push adds)

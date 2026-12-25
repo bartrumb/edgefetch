@@ -77,6 +77,7 @@ step generated-fresh bash -c 'before=$(git status --porcelain); bash scripts/gen
 step version-lockstep node scripts/release-version.mjs check
 step release-version-test node --test scripts/release-version.test.mjs
 step changelog-addon-copy cmp CHANGELOG.md addon/CHANGELOG.md
+step fallback-roots-check node scripts/update-fallback-roots.mjs --check
 step hub-static-checks bash -c 'cd hub && npm run adapter:check && npm run psl:check && npm run wasm:check-budget'
 step adapter-hostile-input bash -c 'cd hub && npm run adapter:test'
 step telemetry-collector node --test telemetry/test/collector.test.ts

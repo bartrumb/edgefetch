@@ -55,3 +55,5 @@ ccabb8c9780603e56391737e0d7f0f69677ea10b:internal/otlp/otlp_test.go:generic-api-
 d09efe84f3ee08a46f0ad7180e7e545c55aea8a4:internal/release/release.go:generic-api-key:27
 # Dummy JWT in path-redaction unit test (commit 7608f198).
 7608f198428ebe467afb47266a1890d93714c127:internal/agentloop/page_turn_test.go:jwt:83
+# Ephemeral CI smoke-test bearer token in ef-aio-smoke (commit d7f838cb); now passed via $aio_token variable.
+d7f838cbfa250142847009ed06a7b79c4efe2f94:.github/workflows/ci.yml:curl-auth-header:558

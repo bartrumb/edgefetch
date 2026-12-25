@@ -273,6 +273,12 @@ func StopsHost(kind Kind, o Outcome) bool {
 // DefaultAgentPageAccept negotiates Markdown for Agents first, falling back cleanly to HTML.
 const DefaultAgentPageAccept = "text/markdown, text/html;q=0.9, application/xhtml+xml;q=0.8, */*;q=0.7"
 
+// DefaultHTMLFirstAccept requests HTML first for URLs matched by a site-specific HTML adapter.
+const DefaultHTMLFirstAccept = "text/html,application/xhtml+xml;q=0.9,*/*;q=0.8"
+
+// NegotiatedMarkdownFallbackAccept asks for site-offered Markdown after a site HTML adapter returned nothing on 200 OK.
+const NegotiatedMarkdownFallbackAccept = "text/markdown, text/x-markdown;q=0.9, text/html;q=0.1"
+
 // maxJSONFamilyAcceptLen bounds a caller-requested `KindJSON` Accept header.
 const maxJSONFamilyAcceptLen = 128
 
@@ -346,6 +352,9 @@ func AcceptFor(kind Kind, requested string) (string, error) {
 		}
 		return "application/json", nil
 	case KindPage:
+		if requested == DefaultHTMLFirstAccept || requested == DefaultAgentPageAccept || requested == NegotiatedMarkdownFallbackAccept {
+			return requested, nil
+		}
 		return DefaultAgentPageAccept, nil
 	case KindCatalog:
 		return "text/html", nil

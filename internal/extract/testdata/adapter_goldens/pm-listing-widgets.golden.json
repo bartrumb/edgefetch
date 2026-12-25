@@ -1,5 +1,29 @@
 [
   {
+    "fixture": "custom-domain.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Available Rentals",
+      "markdown": "# Available Rentals\n\n- **Platform**: Propertyware | **Manager**: Cedar Management\n\n## Available Rentals\n\n### [510 Oak Ave, Apt 4](https://rentals.example.org/available/101)\n- Rent: $1,650 | Beds: 1 | Baths: 1 | Sq Ft: 720",
+      "links": [
+        "https://rentals.example.org/available/101"
+      ],
+      "records": [
+        {
+          "baths": "1",
+          "beds": "1",
+          "platform": "Propertyware",
+          "rent": "$1,650",
+          "sqft": "720",
+          "title": "510 Oak Ave, Apt 4",
+          "url": "https://rentals.example.org/available/101"
+        }
+      ]
+    },
+    "damaged": "d453eb97f65df8af"
+  },
+  {
     "fixture": "default.json",
     "case": "positive",
     "ok": true,

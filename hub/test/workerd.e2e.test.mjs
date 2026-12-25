@@ -665,7 +665,7 @@ test('storage with and without its bindings, migrations and conditional uploads'
         liedRowCount: 0,
         bombRowCount: 0,
         expiredBlobSha: 'ee'.repeat(32),
-        derivedPipelineVersion: 52,
+        derivedPipelineVersion: 53,
         derivedR2Text: 'Verified stored article payload!',
         unverifiedDeriveStatus: 'unverified',
         capacityStopStatus: 'capacity_reached',
@@ -751,7 +751,7 @@ test('storage with and without its bindings, migrations and conditional uploads'
       const liveScrapeJson = await liveScrapeRes.json();
       assert.equal(liveScrapeJson.ok, true);
       assert.equal(liveScrapeJson.cached, false);
-      assert.equal(liveScrapeJson.pipelineVersion, 52);
+      assert.equal(liveScrapeJson.pipelineVersion, 53);
       assert.equal(liveScrapeJson.llms?.found, true);
       assert.deepEqual(liveScrapeJson.json, { name: 'Astral Docs', url: 'https://docs.astral.sh' });
       assert.match(liveScrapeJson.markdown, /universal lockfile/i);
@@ -766,7 +766,7 @@ test('storage with and without its bindings, migrations and conditional uploads'
       assert.equal(cachedScrapeRes.status, 200);
       const cachedScrapeJson = await cachedScrapeRes.json();
       assert.equal(cachedScrapeJson.cached, true);
-      assert.equal(cachedScrapeJson.pipelineVersion, 52);
+      assert.equal(cachedScrapeJson.pipelineVersion, 53);
       assert.match(cachedScrapeJson.markdown, /universal lockfile/i);
       assert.equal(uvRootReads(), 1);
 

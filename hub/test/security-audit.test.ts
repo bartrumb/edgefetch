@@ -881,7 +881,7 @@ test('content kinds, site Markdown, WooCommerce, PyPI and repeated carousels', a
 });
 
 test('forged markers, hostile hosts, and cleaning after conversion', async () => {
-  assert.equal(SCRAPE_PIPELINE_VERSION, 52);
+  assert.equal(SCRAPE_PIPELINE_VERSION, 53);
 
   // 3. Byte budget, R2 flush, per-principal concurrency `429`, sleep budget, and `maxBytes` forwarding
   const snapshot1Fixture = loadCapturedFixture('shopify-products-snapshot-1');

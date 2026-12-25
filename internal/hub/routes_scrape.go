@@ -612,6 +612,43 @@ func (h *RouteHandler) scrapePage(ctx context.Context, r scrapeRun, known map[st
 	if res.Outcome == classify.OutcomeOK {
 		_, relayed := relayCallerOf(ctx)
 		finalURL := firstNonEmpty(res.FinalURL, res.URL, u)
+		if !res.HTMLAdapterAttempted && res.ContentSource == "origin-markdown" && r.kind() == classify.KindScrape && interactSpec == nil &&
+			r.opts.onlyMain && !r.opts.scoped() &&
+			(r.req.PreferOriginMarkdown == nil || *r.req.PreferOriginMarkdown) &&
+			!r.opts.wants("html", "rawHtml") && extract.HasSiteHTMLAdapterRoute(finalURL) {
+			// Older nodes (<= v2.9.19) send Accept: text/markdown first even on URLs claimed by a site-specific HTML
+			// adapter. Fetch HTML once through the node and prefer the adapter output when it succeeds; otherwise keep
+			// the site's negotiated Markdown already in hand.
+			htmlCall := crawl.FetchCall{
+				MaxSeconds: defaultScrapeSeconds,
+				Options:    crawl.Options{Concurrency: 1, IncludeBody: true, RespectRobots: crawl.Bool(r.respectRobots), DiscoverLlms: crawl.Bool(false)},
+				Requests: []crawl.Request{{
+					ID: "scrape-html-adapter", URL: finalURL, Kind: classify.KindScrape,
+					Accept: classify.DefaultHTMLFirstAccept, DiscoverLlms: crawl.Bool(false),
+					PreferLlmsMarkdown: crawl.Bool(false),
+				}},
+			}
+			r.opts.applyTo(&htmlCall, r.req)
+			htmlCall.Requests[0].Accept = classify.DefaultHTMLFirstAccept
+			htmlCall.Requests[0].DiscoverLlms = crawl.Bool(false)
+			htmlCall.Requests[0].PreferLlmsMarkdown = crawl.Bool(false)
+			if htmlRes, htmlVia, ok := h.fetchForScrape(ctx, r, htmlCall); ok {
+				htmlBody := decodeReplyBodyString(htmlRes)
+				htmlFinalURL := firstNonEmpty(htmlRes.FinalURL, htmlRes.URL, finalURL)
+				if htmlBody != "" && docformat.LooksLikeHTML(htmlBody, htmlRes.ContentType) {
+					ext := extract.ExtractHTMLDocumentFull(htmlBody, extract.FullExtractOptions{
+						BaseURL:         htmlFinalURL,
+						OnlyMainContent: r.opts.onlyMain,
+						IncludeImages:   r.opts.includeImages,
+						IncludeTags:     r.opts.includeTags,
+						ExcludeTags:     r.opts.excludeTags,
+					})
+					if extract.IsSiteSpecificExtractorID(ext.ExtractorID) && strings.TrimSpace(ext.Markdown) != "" {
+						res, rawBody, via, finalURL = htmlRes, htmlBody, htmlVia, htmlFinalURL
+					}
+				}
+			}
+		}
 		if r.opts.pdf.skip && isPDFReply(res, finalURL) {
 			return &scrapeAnswer{body: skippedPDFAnswer(u, finalURL, via, res, relayed), via: via, status: http.StatusOK, outcome: string(res.Outcome)}
 		}

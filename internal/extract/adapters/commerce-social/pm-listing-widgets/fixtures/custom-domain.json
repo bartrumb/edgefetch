@@ -1,0 +1,12 @@
+{
+  "adapterId": "pm-listing-widgets",
+  "mode": "html",
+  "inputUrl": "https://rentals.example.org/available",
+  "mockPayload": "<!doctype html><html><head><title>Available Rentals | Cedar Propertyware</title><meta property=\"og:site_name\" content=\"Cedar Management\"></head><body><h1>Available Rentals</h1><div class=\"pw-listing\"><a href=\"https://rentals.example.org/available/101\"><h2>510 Oak Ave, Apt 4</h2></a><p>$1,650 / month | 1 Bed | 1 Bath | 720 sq ft</p></div></body></html>",
+  "expectTitleIncludes": "Available Rentals",
+  "expectMarkdownIncludes": [
+    "Propertyware",
+    "510 Oak Ave, Apt 4",
+    "$1,650"
+  ]
+}

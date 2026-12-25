@@ -542,6 +542,51 @@ func buildAdapterDetailWhere(m *DeclarativeAdapterManifest, symbols map[string]W
 	}
 }
 
+// IsSiteSpecificExtractorID reports whether an extractor ID came from a site-specific adapter rather than a
+// generic cross-site Schema.org extractor (`schema-*`).
+func IsSiteSpecificExtractorID(id string) bool {
+	clean := strings.TrimSpace(id)
+	return clean != "" && !strings.HasPrefix(clean, "schema-")
+}
+
+// HasSiteHTMLAdapterRoute reports whether at least one adapter that explicitly claims rawURL's host in its
+// `domains` list has a matching HTML route (excluding generic `schema-*` extractors and unmatched-host
+// universal engines). Used before fetching so site-specific HTML adapters run before negotiated/companion Markdown.
+func HasSiteHTMLAdapterRoute(rawURL string) bool {
+	u, err := url.Parse(strings.TrimSpace(rawURL))
+	if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Hostname() == "" {
+		return false
+	}
+	host := strings.TrimSuffix(strings.ToLower(u.Hostname()), ".")
+	if host == "" {
+		return false
+	}
+	reg := loadRegistry()
+	if reg == nil {
+		return false
+	}
+	pathParts := splitNonEmptyEscapedSegments(u.EscapedPath())
+	matched := false
+	seen := make(map[*DeclarativeAdapterManifest]struct{})
+	reg.forEachHostAdapter(host, func(a *DeclarativeAdapterManifest, _ *declarativeWildcard) {
+		if matched || a == nil || strings.HasPrefix(a.ID, "schema-") {
+			return
+		}
+		if _, dup := seen[a]; dup {
+			return
+		}
+		seen[a] = struct{}{}
+		a.ensureRoutes()
+		for _, route := range a.HTMLRoutes {
+			if _, ok, _ := diagnoseDeclarativeRouteMatch(route.Match, u, host, pathParts); ok {
+				matched = true
+				return
+			}
+		}
+	})
+	return matched
+}
+
 // WhereAdapter inspects either an `https://...` URL (tracing exact runtime host/wildcard/universal candidate
 // evaluation, winning pre-fetch twin, post-fetch HTML chain, manifest path, and Go `file:line`)
 // or an adapter ID / formatter mode / Go function name.

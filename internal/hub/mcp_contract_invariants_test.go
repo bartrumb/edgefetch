@@ -376,3 +376,76 @@ func TestGoHubMCPContractInvariantsAll20ToolsAndArtifacts(t *testing.T) {
 		}
 	}
 }
+
+func TestPersistResponseScreenshotsRespectsRelayEphemeralAndInteractPrivacy(t *testing.T) {
+	tinyPNG := base64.StdEncoding.EncodeToString([]byte{
+		0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
+		0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52,
+	})
+	rte := newRouteTestEnv(t, nil)
+	realSrv := NewServer(Config{CallerToken: strings.Repeat("t", 32), DataDir: t.TempDir(), DisableOAuth: true, DisableUpdateCheck: true})
+	t.Cleanup(func() { _ = realSrv.Close() })
+	rte.handler.deps.PersistRawArtifact = realSrv.persistRawArtifact
+	rte.handler.deps.ReadArtifactPage = realSrv.readArtifactPage
+	rte.handler.deps.OpenArtifactText = realSrv.openArtifactText
+	rte.mu.Lock()
+	rte.hasBrowser = true
+	rte.mockHandler = func(rq crawl.Request, _ crawl.Options) crawl.Result {
+		return crawl.Result{
+			URL:               rq.URL,
+			FinalURL:          rq.URL,
+			Status:            http.StatusOK,
+			Outcome:           classify.OutcomeOK,
+			Rendered:          true,
+			ContentType:       "text/html; charset=utf-8",
+			Body:              `<html><body><main><p>Interactive page</p></main></body></html>`,
+			ScreenshotBase64:  tinyPNG,
+			ActionScreenshots: []string{tinyPNG},
+		}
+	}
+	rte.mu.Unlock()
+
+	// 1. Relayed calls must NOT persist screenshots locally on the node.
+	relayCtx := WithRelayCaller(t.Context(), RelayCaller{UserID: "owner", Principal: "cloudflare-hub"})
+	relayedOut, _, relayedSt := rte.handler.ExecuteScrape(relayCtx, ScrapeRequest{
+		URL: "https://example.com/relay", Formats: []any{"markdown", "screenshot"},
+	}, http.Header{}, "owner")
+	if relayedSt != http.StatusOK {
+		t.Fatalf("relayed scrape status=%d body=%+v", relayedSt, relayedOut)
+	}
+	if _, hasID := relayedOut["screenshotArtifactId"]; hasID {
+		t.Fatalf("relayed scrape must not attach node-local screenshotArtifactId: %+v", relayedOut)
+	}
+
+	// 2. Ephemeral scrapes must NOT persist screenshots to disk.
+	ephOut, _, ephSt := rte.handler.ExecuteScrape(t.Context(), ScrapeRequest{
+		URL: "https://example.com/ephemeral", Formats: []any{"markdown", "screenshot"}, Ephemeral: true,
+	}, http.Header{}, "owner")
+	if ephSt != http.StatusOK {
+		t.Fatalf("ephemeral scrape status=%d body=%+v", ephSt, ephOut)
+	}
+	if _, hasID := ephOut["screenshotArtifactId"]; hasID {
+		t.Fatalf("ephemeral scrape must not persist screenshotArtifactId: %+v", ephOut)
+	}
+
+	// 3. Interactive session main screenshot must be private (404 for another tenant, 200 for owner).
+	interOut, _, interSt := rte.handler.ExecuteInteract(t.Context(), map[string]any{
+		"url":                "https://example.com/interact",
+		"formats":            []any{"markdown", "screenshot"},
+		"includeScreenshots": true,
+		"actions":            []any{map[string]any{"type": "observe"}},
+	}, http.Header{}, "owner")
+	if interSt != http.StatusOK {
+		t.Fatalf("interact status=%d body=%+v", interSt, interOut)
+	}
+	shotID, _ := interOut["screenshotArtifactId"].(string)
+	if len(shotID) != 64 {
+		t.Fatalf("expected 64-hex screenshotArtifactId on non-ephemeral interact, got %+v", interOut)
+	}
+	if _, bobStatus, _ := realSrv.store.OpenArtifactText("bob", false, shotID); bobStatus != http.StatusNotFound {
+		t.Fatalf("interactive main screenshot must be private (404 for bob), got status=%d", bobStatus)
+	}
+	if _, ownerStatus, _ := realSrv.store.OpenArtifactText("owner", true, shotID); ownerStatus != http.StatusOK {
+		t.Fatalf("interactive main screenshot must be readable by owner, got status=%d", ownerStatus)
+	}
+}

@@ -354,7 +354,9 @@ export async function startLocalGoHub({ binPath, openRouterKey = '', fetchImpl =
     try {
       child.kill();
     } catch {}
-    rmSync(dataDir, { recursive: true, force: true });
+    try {
+      rmSync(dataDir, { recursive: true, force: true });
+    } catch {}
     throw new Error(`Local Go hub failed to start on ${baseUrl}: ${redactSecrets(logTail, [token, openRouterKey])}`);
   }
 
@@ -420,8 +422,20 @@ function createStdioMcpSession(binPath, extraArgs = ['mcp']) {
     }
   });
 
+  child.once('exit', (code, signal) => {
+    for (const [id, waiter] of pending) {
+      pending.delete(id);
+      clearTimeout(waiter.timer);
+      waiter.reject(new Error(`stdio MCP process exited early (code=${code}, signal=${signal})`));
+    }
+  });
+
   const rpc = (method, params) =>
     new Promise((resolvePromise, reject) => {
+      if (child.exitCode !== null) {
+        reject(new Error(`stdio MCP process already exited (code=${child.exitCode})`));
+        return;
+      }
       const id = nextId++;
       const t0 = performance.now();
       const timer = setTimeout(() => {
@@ -430,6 +444,7 @@ function createStdioMcpSession(binPath, extraArgs = ['mcp']) {
       }, 60_000);
       pending.set(id, {
         timer,
+        reject,
         resolve: (msg) => {
           if (msg.error) reject(new Error(`stdio MCP ${method} error: ${JSON.stringify(msg.error)}`));
           else resolvePromise({ result: msg.result, elapsedMs: Math.round(performance.now() - t0) });
@@ -451,6 +466,10 @@ function createStdioMcpSession(binPath, extraArgs = ['mcp']) {
       try {
         child.stdin.end();
       } catch {}
+      if (child.exitCode !== null) {
+        done();
+        return;
+      }
       const timer = setTimeout(() => {
         try {
           child.kill();

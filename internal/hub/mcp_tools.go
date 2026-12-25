@@ -49,7 +49,16 @@ func ensureMCPEnvelope(ctx context.Context, reply mcpToolReply, started time.Tim
 		reply.body["via"] = "hub"
 	}
 	if _, relayed := relayCallerOf(ctx); !relayed {
-		if reply.body["durationMs"] == nil {
+		validDur := false
+		switch d := reply.body["durationMs"].(type) {
+		case int:
+			validDur = d >= 0
+		case int64:
+			validDur = d >= 0
+		case float64:
+			validDur = d >= 0
+		}
+		if !validDur {
 			reply.body["durationMs"] = max(int64(0), time.Since(started).Milliseconds())
 		}
 	}

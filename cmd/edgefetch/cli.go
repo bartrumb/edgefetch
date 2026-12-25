@@ -765,7 +765,7 @@ func failureHint(res crawl.Result, rendered bool) string {
 }
 
 func formatStandaloneDataDoc(res *crawl.Result) {
-	if res == nil || res.Outcome != classify.OutcomeOK || strings.TrimSpace(res.Markdown) != "" || res.Body == "" {
+	if res == nil || res.Outcome != classify.OutcomeOK || strings.TrimSpace(res.Markdown) != "" || res.Body == "" || res.BodyEncoding == "base64" {
 		return
 	}
 	if docformat.LooksLikeHTML(res.Body, res.ContentType) {

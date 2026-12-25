@@ -152,10 +152,11 @@ func (s *Store) saveStateLocked() error {
 	return atomicWriteFile(s.statePath, raw)
 }
 
-// blobNamespaceDir replaces colons with underscores so private namespaces (e.g. "raw_priv:owner") are valid
-// directory names on Windows NTFS as well as POSIX filesystems.
+// blobNamespaceDir percent-encodes colons so private namespaces (e.g. "raw_priv:owner") are valid
+// directory names on Windows NTFS as well as POSIX filesystems. Because sanitizeIdentifier only emits
+// [a-zA-Z0-9._:-] (never '%'), mapping ':' -> "%3A" is injective and collision-free.
 func blobNamespaceDir(ns string) string {
-	return strings.ReplaceAll(ns, ":", "_")
+	return strings.ReplaceAll(ns, ":", "%3A")
 }
 
 // PutGzipBlob verifies compressed + uncompressed SHA-256 digests and stores gzBytes under namespace.
@@ -239,7 +240,10 @@ func (s *Store) GetGzipBlob(namespace, blobSHA string) ([]byte, bool, error) {
 	b, err := os.ReadFile(filepath.Join(s.dataDir, "artifacts", blobNamespaceDir(ns), cleanBlob[:2], cleanBlob+".gz"))
 	if errors.Is(err, os.ErrNotExist) && strings.Contains(ns, ":") {
 		// Backward-compatibility read fallback for legacy POSIX stores created before colon escaping.
-		b, err = os.ReadFile(filepath.Join(s.dataDir, "artifacts", ns, cleanBlob[:2], cleanBlob+".gz"))
+		// Ignore fallback errors (e.g. ERROR_INVALID_NAME on Windows NTFS) so missing blobs still return (nil, false, nil).
+		if legacy, lErr := os.ReadFile(filepath.Join(s.dataDir, "artifacts", ns, cleanBlob[:2], cleanBlob+".gz")); lErr == nil {
+			b, err = legacy, nil
+		}
 	}
 	if errors.Is(err, os.ErrNotExist) {
 		return nil, false, nil

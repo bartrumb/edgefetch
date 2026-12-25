@@ -651,4 +651,12 @@ func TestPrivateArtifactsUseColonSafeDiskDirectories(t *testing.T) {
 	if status != 200 || pg == nil || pg["content"] != "# Private" {
 		t.Fatalf("ReadArtifactPageWithFormat private md: status=%d code=%q pg=%+v", status, code, pg)
 	}
+	// Missing blob in a colon-containing private namespace must return (nil, false, nil), never a path error.
+	if b, ok, gErr := st.GetGzipBlob("raw_priv:owner", strings.Repeat("a", 64)); gErr != nil || ok || len(b) != 0 {
+		t.Fatalf("GetGzipBlob missing private blob: ok=%v err=%v", ok, gErr)
+	}
+	// Colon encoding must be injective: "raw_priv:alice" and "raw_priv_alice" must map to distinct directories.
+	if blobNamespaceDir("raw_priv:alice") == blobNamespaceDir("raw_priv_alice") {
+		t.Fatalf("blobNamespaceDir collision between colon and underscore namespaces: %q", blobNamespaceDir("raw_priv:alice"))
+	}
 }

@@ -655,7 +655,13 @@ func (h *RouteHandler) scrapePage(ctx context.Context, r scrapeRun, known map[st
 	if refused := explainFailedSource(r, out, res, finalVia); refused != nil {
 		return refused
 	}
-	h.persistResponseScreenshots(ctx, out, r.ownerID, r.req.Visibility)
+	if _, relayed := relayCallerOf(ctx); !relayed && !r.req.Ephemeral {
+		shotVis := r.req.Visibility
+		if r.req.interactSpec != nil || len(r.req.Actions) > 0 {
+			shotVis = "private"
+		}
+		h.persistResponseScreenshots(ctx, out, r.ownerID, shotVis)
+	}
 	return finishedAnswer(out, finalVia, strField(out["extractorId"]))
 }
 

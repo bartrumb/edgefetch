@@ -103,10 +103,11 @@ func (s *Scanner) Finish(artifactID, format string, totalChars, maxChars int, te
 		res.Matches = append(res.Matches, out)
 	}
 	if n := len(res.Matches); n > 0 && s.Q.Skip+n < s.Total {
-		c := s.Q.cursorAt(s.Matches[n-1].Next, s.Q.Before+s.Q.Skip+n, s.Matches[n-1].Tok)
+		c := s.Q.cursorAt(s.Matches[n-1].Next, s.Q.Before+s.Q.Skip+n, 0, s.Matches[n-1].Tok)
 		res.NextCursor = &c
 	} else if s.Stopped {
-		c := s.Q.cursorAt(s.StopOff, res.TotalMatches, s.StopTok)
+		remSkip := max(0, s.Q.Skip-s.Total)
+		c := s.Q.cursorAt(s.StopOff, res.TotalMatches, remSkip, s.StopTok)
 		res.NextCursor = &c
 	}
 	return res, nil

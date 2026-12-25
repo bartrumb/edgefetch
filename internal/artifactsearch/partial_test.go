@@ -165,14 +165,14 @@ func TestPartialSearchStartsAtTheCursorBlock(t *testing.T) {
 func TestForgedFilterCursorIsRejectedOrHarmless(t *testing.T) {
 	q := mustQuery(t, map[string]any{"filter": "id=1"})
 	for _, tok := range []string{"a", "a~0~1~0~0~0~", "x~0~1~0~0~0~~", "a~99~1~0~0~0~~", "a~0~-1~0~0~0~~", "o~0~1~0~0~99~~", "a~0~1~0~0~0~!~"} {
-		if _, err := ParseQuery(map[string]any{"filter": "id=1", "cursor": q.cursorAt(5, 0, tok)}, "scope"); err == nil {
+		if _, err := ParseQuery(map[string]any{"filter": "id=1", "cursor": q.cursorAt(5, 0, 0, tok)}, "scope"); err == nil {
 			t.Errorf("token %q accepted", tok)
 		}
 	}
-	if _, err := ParseQuery(map[string]any{"text": "a", "cursor": mustQuery(t, map[string]any{"text": "a"}).cursorAt(5, 0, "a~0~1~0~0~0~~")}, "scope"); err == nil {
+	if _, err := ParseQuery(map[string]any{"text": "a", "cursor": mustQuery(t, map[string]any{"text": "a"}).cursorAt(5, 0, 0, "a~0~1~0~0~0~~")}, "scope"); err == nil {
 		t.Error("token accepted on a text cursor")
 	}
-	fq, err := ParseQuery(map[string]any{"filter": "id=1", "cursor": q.cursorAt(3, 0, "l~0~2000000000~0~0~0~~")}, "scope")
+	fq, err := ParseQuery(map[string]any{"filter": "id=1", "cursor": q.cursorAt(3, 0, 0, "l~0~2000000000~0~0~0~~")}, "scope")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -193,5 +193,62 @@ func TestPartialSearchResumesBeforeTheRecordArray(t *testing.T) {
 	got, last, fed := searchBlocks(t, cutBlocks(rand.New(rand.NewSource(3)), doc, 15_000), map[string]any{"filter": "id=1"}, true, 20_000)
 	if !reflect.DeepEqual(got, want.Matches) || len(fed) < 5 || *last.TotalRecords != *want.TotalRecords {
 		t.Fatalf("got %d matches in %d calls, records %d", len(got), len(fed), *last.TotalRecords)
+	}
+}
+
+func TestPartialSearchWithOffsetRespectsByteCapAndMatchesWholeDoc(t *testing.T) {
+	// 1. High offset with zero matches must still suspend at maxBytes per call instead of reading all 40 blocks.
+	var emptyBlocks []string
+	for i := 0; i < 40; i++ {
+		emptyBlocks = append(emptyBlocks, strings.Repeat("filler line without hit\n", 10))
+	}
+	gotEmpty, lastEmpty, fedEmpty := searchBlocks(t, emptyBlocks, map[string]any{"text": "absent", "offset": 50, "limit": 5}, true, 3*len(emptyBlocks[0]))
+	if len(gotEmpty) != 0 || lastEmpty.TotalMatches != 0 || !lastEmpty.TotalMatchesComplete {
+		t.Fatalf("empty offset search: got=%d total=%d complete=%v", len(gotEmpty), lastEmpty.TotalMatches, lastEmpty.TotalMatchesComplete)
+	}
+	if len(fedEmpty) < 8 || fedEmpty[0] > 5 {
+		t.Fatalf("offset must not bypass per-call byte cap: fed=%v", fedEmpty)
+	}
+
+	// 2. Multi-block text & JSON filter docs with offset > matches per batch must carry remaining skip across cursors.
+	var textDoc, ndDoc strings.Builder
+	for i := 0; i < 30; i++ {
+		fmt.Fprintf(&textDoc, "row %02d padding text alpha beta gamma needle-%d tail\n", i, i%4)
+		fmt.Fprintf(&ndDoc, `{"id":%d,"pad":"%s"}`+"\n", i%3, strings.Repeat("x", 40))
+	}
+	r := rand.New(rand.NewSource(19))
+	for _, tc := range []struct {
+		name string
+		doc  string
+		args map[string]any
+		skip int
+	}{
+		{"text", textDoc.String(), map[string]any{"query": "needle", "limit": 3, "offset": 7, "context": 6}, 7},
+		{"filter", ndDoc.String(), map[string]any{"filter": "id=1", "limit": 2, "offset": 4}, 4},
+	} {
+		for _, u16 := range []bool{false, true} {
+			allArgs := map[string]any{"limit": 100}
+			for k, v := range tc.args {
+				if k != "limit" && k != "offset" {
+					allArgs[k] = v
+				}
+			}
+			whole := run(t, tc.doc, allArgs, u16)
+			if len(whole.Matches) <= tc.skip {
+				t.Fatalf("%s: expected >%d matches, got %d", tc.name, tc.skip, len(whole.Matches))
+			}
+			blocks := cutBlocks(r, tc.doc, 65)
+			got, last, fed := searchBlocks(t, blocks, tc.args, u16, 120)
+			want := whole.Matches[tc.skip:]
+			if !reflect.DeepEqual(got, want) {
+				t.Fatalf("%s u16=%v: got %d matches, want %d\ngot=%+v\nwant=%+v", tc.name, u16, len(got), len(want), got, want)
+			}
+			if last.TotalMatches != whole.TotalMatches || !last.TotalMatchesComplete {
+				t.Fatalf("%s u16=%v: totalMatches=%d complete=%v, want %d true", tc.name, u16, last.TotalMatches, last.TotalMatchesComplete, whole.TotalMatches)
+			}
+			if len(fed) < 3 {
+				t.Fatalf("%s u16=%v: expected multiple bounded calls, got fed=%v", tc.name, u16, fed)
+			}
+		}
 	}
 }

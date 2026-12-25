@@ -722,7 +722,8 @@ func stemToken(t string) string {
 	if n >= 6 && strings.HasSuffix(t, "ies") {
 		return t[:n-3] + "y"
 	}
-	if strings.HasSuffix(t, "ches") || strings.HasSuffix(t, "shes") || strings.HasSuffix(t, "xes") || strings.HasSuffix(t, "zes") {
+	if strings.HasSuffix(t, "shes") || strings.HasSuffix(t, "xes") || strings.HasSuffix(t, "zes") ||
+		strings.HasSuffix(t, "tches") || strings.HasSuffix(t, "rches") || strings.HasSuffix(t, "nches") || strings.HasSuffix(t, "lches") {
 		return t[:n-2]
 	}
 	if strings.HasSuffix(t, "s") && !strings.HasSuffix(t, "ss") && !strings.HasSuffix(t, "us") && !strings.HasSuffix(t, "is") && !strings.HasSuffix(t, "os") {
@@ -784,17 +785,16 @@ func Rank(chunks []Chunk, query string, topK int) []Chunk {
 	}
 	const k1, b = 1.5, 0.75
 	type scoredEntry struct {
-		chunk       Chunk
-		bw          float64
-		matchedMask uint16
+		chunk        Chunk
+		bw           float64
+		matchedTerms []bool
 	}
 	entries := make([]scoredEntry, len(chunks))
 	for i, c := range chunks {
 		tf := tfs[i]
 		headLower := strings.ToLower(c.Heading)
 		raw := 0.0
-		matched := 0
-		var mask uint16
+		matchedTerms := make([]bool, len(terms))
 		for qi, q := range terms {
 			st := termStems[qi]
 			cnt := tf[q]
@@ -805,8 +805,7 @@ func Rank(chunks []Chunk, query string, topK int) []Chunk {
 			if f == 0 {
 				continue
 			}
-			matched++
-			mask |= 1 << qi
+			matchedTerms[qi] = true
 			norm := (f * (k1 + 1)) / (f + k1*(1-b+b*float64(len(toks[i]))/avgLen))
 			boost := 1.0
 			if strings.Contains(headLower, q) || (st != q && strings.Contains(headLower, st)) {
@@ -814,23 +813,21 @@ func Rank(chunks []Chunk, query string, topK int) []Chunk {
 			}
 			raw += idf[qi] * norm * boost
 		}
-		if matched > 1 && len(terms) > 1 {
-			raw *= 1 + 0.15*float64(matched-1)/float64(len(terms)-1)
-		}
 		bw := boilerplateWeight(c.Text, c.Heading)
 		raw *= bw
 		c.Score = round4(raw)
-		entries[i] = scoredEntry{chunk: c, bw: bw, matchedMask: mask}
+		entries[i] = scoredEntry{chunk: c, bw: bw, matchedTerms: matchedTerms}
 	}
+
+	sort.SliceStable(entries, func(i, j int) bool {
+		if entries[i].chunk.Score != entries[j].chunk.Score {
+			return entries[i].chunk.Score > entries[j].chunk.Score
+		}
+		return entries[i].chunk.Ordinal < entries[j].chunk.Ordinal
+	})
 
 	limit := min(topK, len(entries))
 	if limit <= 1 || len(terms) <= 1 {
-		sort.SliceStable(entries, func(i, j int) bool {
-			if entries[i].chunk.Score != entries[j].chunk.Score {
-				return entries[i].chunk.Score > entries[j].chunk.Score
-			}
-			return entries[i].chunk.Ordinal < entries[j].chunk.Ordinal
-		})
 		out := make([]Chunk, limit)
 		for i := range limit {
 			out[i] = entries[i].chunk
@@ -840,7 +837,7 @@ func Rank(chunks []Chunk, query string, topK int) []Chunk {
 
 	used := make([]bool, len(entries))
 	selected := make([]Chunk, 0, limit)
-	var covered uint16
+	covered := make([]bool, len(terms))
 	for len(selected) < limit {
 		bestIdx := -1
 		bestEff := -1.0
@@ -850,13 +847,13 @@ func Rank(chunks []Chunk, query string, topK int) []Chunk {
 			}
 			eff := e.chunk.Score
 			if len(selected) > 0 {
-				if uncovered := e.matchedMask &^ covered; uncovered != 0 {
-					novelty := 0.0
-					for qi := range terms {
-						if uncovered&(1<<qi) != 0 {
-							novelty += idf[qi]
-						}
+				novelty := 0.0
+				for qi := range terms {
+					if e.matchedTerms[qi] && !covered[qi] {
+						novelty += idf[qi]
 					}
+				}
+				if novelty > 0 {
 					eff += 0.85 * novelty * e.bw
 				}
 			}
@@ -869,7 +866,11 @@ func Rank(chunks []Chunk, query string, topK int) []Chunk {
 			break
 		}
 		used[bestIdx] = true
-		covered |= entries[bestIdx].matchedMask
+		for qi := range terms {
+			if entries[bestIdx].matchedTerms[qi] {
+				covered[qi] = true
+			}
+		}
 		selected = append(selected, entries[bestIdx].chunk)
 	}
 	for i, e := range entries {

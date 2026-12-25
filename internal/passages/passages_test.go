@@ -245,6 +245,11 @@ func TestRankMultiTermPolitenessDiversification(t *testing.T) {
 	if len(hits) < 3 {
 		t.Fatalf("expected >=3 stored hits, got %d", len(hits))
 	}
+	for i := 1; i < len(hits); i++ {
+		if hits[i-1].Score < hits[i].Score {
+			t.Errorf("stored hit scores must be non-increasing: hits[%d]=%.2f < hits[%d]=%.2f (%+v)", i-1, hits[i-1].Score, i, hits[i].Score, hits)
+		}
+	}
 	var sRobots, sCrawlDelay, sCaptcha bool
 	for _, h := range hits[:3] {
 		txt := stored[h.Index].Text
@@ -261,5 +266,46 @@ func TestRankMultiTermPolitenessDiversification(t *testing.T) {
 	if !sRobots || !sCrawlDelay || !sCaptcha {
 		t.Fatalf("top 3 stored hits must cover all 3 concepts (robots=%v crawlDelay=%v captcha=%v); got headings: [%q, %q, %q]",
 			sRobots, sCrawlDelay, sCaptcha, stored[hits[0].Index].Heading, stored[hits[1].Index].Heading, stored[hits[2].Index].Heading)
+	}
+}
+
+func TestStemTokenAndHighTermCountNovelty(t *testing.T) {
+	for in, want := range map[string]string{
+		"caches":   "cache",
+		"matches":  "match",
+		"searches": "search",
+		"captchas": "captcha",
+		"adapters": "adapter",
+		"policies": "policy",
+		"status":   "status",
+		"access":   "access",
+	} {
+		if got := stemToken(in); got != want {
+			t.Errorf("stemToken(%q) = %q, want %q", in, got, want)
+		}
+	}
+
+	// Exported RankStored with >16 terms must not overflow a 16-bit mask and must keep monotonic scores.
+	terms := []string{
+		"alpha", "bravo", "charlie", "delta", "echo", "foxtrot", "golf", "hotel",
+		"india", "juliet", "kilo", "lima", "mike", "november", "oscar", "papa",
+		"quebec", "romeo", "sierra", "tango",
+	}
+	found := []StoredPassage{
+		{Title: "Doc", Heading: "Alpha", Text: "alpha alpha alpha alpha bravo", Ordinal: 0, Rank: -1},
+		{Title: "Doc", Heading: "Alpha 2", Text: "alpha alpha alpha bravo", Ordinal: 1, Rank: -1},
+		{Title: "Doc", Heading: "Sierra", Text: "sierra unique concept past bit sixteen", Ordinal: 2, Rank: -1},
+	}
+	hits := RankStored(found, terms)
+	if len(hits) != 3 {
+		t.Fatalf("expected 3 hits, got %d", len(hits))
+	}
+	if hits[0].Index != 0 || hits[1].Index != 2 {
+		t.Fatalf("expected term #19 (index 18 'sierra') novelty to promote passage 2 to slot 1, got %+v", hits)
+	}
+	for i := 1; i < len(hits); i++ {
+		if hits[i-1].Score < hits[i].Score {
+			t.Fatalf("scores not monotonic for >16 terms: %+v", hits)
+		}
 	}
 }

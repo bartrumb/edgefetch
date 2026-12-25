@@ -564,6 +564,38 @@ func TestCatalogUnsupportedStorefrontAndPermanentErrors(t *testing.T) {
 	if !ans3.Failed || out3["error"] != "rate_limited" || out3["retryable"] != true {
 		t.Fatalf("expected error=rate_limited retryable=true, got %+v", out3)
 	}
+
+	// Transient catalog refusals emitted with "error" (and no "reason") must stay retryable:true.
+	for _, tc := range []struct {
+		code   string
+		status int
+	}{
+		{"catalog_busy", 429},
+		{"storage_unavailable", 503},
+		{"catalog_records_unavailable", 503},
+		{"hub_unavailable", 503},
+	} {
+		c := openCatalog()
+		b := map[string]any{"ok": false, "error": tc.code, "via": "hub", "durationMs": 5}
+		ans := Finish(c.State, Outcome{Status: tc.status, DurationMs: 5}, c.Body(b))
+		ans.FillIn(b)
+		var out map[string]any
+		_ = json.Unmarshal([]byte(textIn(ans.Reply)), &out)
+		if !ans.Failed || out["error"] != tc.code || out["retryable"] != true {
+			t.Fatalf("%s (HTTP %d): expected Failed=true retryable=true, got failed=%v out=%+v", tc.code, tc.status, ans.Failed, out)
+		}
+	}
+
+	// Permanent catalog validation error without "reason" must be retryable:false.
+	cPerm := openCatalog()
+	bPerm := map[string]any{"ok": false, "error": "invalid_url", "via": "hub", "durationMs": 2}
+	ansPerm := Finish(cPerm.State, Outcome{Status: 400, DurationMs: 2}, cPerm.Body(bPerm))
+	ansPerm.FillIn(bPerm)
+	var outPerm map[string]any
+	_ = json.Unmarshal([]byte(textIn(ansPerm.Reply)), &outPerm)
+	if !ansPerm.Failed || outPerm["error"] != "invalid_url" || outPerm["retryable"] != false {
+		t.Fatalf("invalid_url: expected Failed=true retryable=false, got failed=%v out=%+v", ansPerm.Failed, outPerm)
+	}
 }
 
 func TestSearchArtifactAliasesAndNextCall(t *testing.T) {
@@ -591,5 +623,20 @@ func TestSearchArtifactAliasesAndNextCall(t *testing.T) {
 	}
 	if _, hasOffset := ncArgs["offset"]; hasOffset {
 		t.Fatalf("nextCall should paginate via cursor without offset, got %+v", ncArgs)
+	}
+
+	// String-coerced caseSensitive/context/limit must also be echoed into nextCall so cursor key validation matches.
+	stepStr := Open(requestFrom(fullScopes, nil), []byte(callOf("search_artifact", `{"artifactId":"abc","text":"ETag","caseSensitive":"true","limit":"4","context":"10"}`))).Steps[0]
+	if stepStr.Call == nil {
+		t.Fatalf("expected call for stringified args, got %+v", stepStr)
+	}
+	ansStr := Finish(stepStr.Call.State, Outcome{Status: 200, DurationMs: 5}, stepStr.Call.Body(body))
+	ansStr.FillIn(body)
+	var outStr map[string]any
+	_ = json.Unmarshal([]byte(textIn(ansStr.Reply)), &outStr)
+	ncStr, _ := outStr["nextCall"].(map[string]any)
+	ncStrArgs, _ := ncStr["arguments"].(map[string]any)
+	if ncStrArgs["caseSensitive"] != true || ncStrArgs["limit"] != float64(4) || ncStrArgs["context"] != float64(10) {
+		t.Fatalf("expected string-coerced echo in nextCall, got %+v", ncStrArgs)
 	}
 }

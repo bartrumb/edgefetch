@@ -205,20 +205,29 @@ func (f *finishing) read(status int, raw json.RawMessage) {
 		}
 	case "catalog":
 		reason := strings.TrimSpace(strOf(f.body["reason"]))
+		errCode := strings.TrimSpace(strOf(f.body["error"]))
 		emptyReason := strings.TrimSpace(strOf(f.body["emptyReason"]))
 		if emptyReason == "unsupported_storefront" || reason == "unsupported_storefront" {
 			f.failed = false
 			f.set["ok"] = true
 			f.set["retryable"] = false
 		} else if f.failed {
+			code := reason
+			if code == "" {
+				code = errCode
+			}
 			if f.body["error"] == nil && reason != "" {
 				f.set["error"] = reason
 			}
 			if f.body["retryable"] == nil {
-				f.set["retryable"] = slices.Contains([]string{
-					"no_agents", "no_agent_connected", "time_budget_exceeded", "sleep_budget_exceeded",
+				transient := slices.Contains([]string{
+					"no_agents", "no_agent_connected", "hub_unavailable", "time_budget_exceeded", "sleep_budget_exceeded",
 					"rate_limited", "robots_unreachable", "storage_unavailable", "catalog_records_unavailable", "catalog_busy",
-				}, reason)
+				}, code)
+				if !transient && code == "" {
+					transient = status == 429 || status == 503 || status == 504
+				}
+				f.set["retryable"] = transient
 			}
 		}
 	case "read_artifact":

@@ -514,4 +514,10 @@ func TestQueryAliasAndOffsetPaginationMatchesCursor(t *testing.T) {
 			}
 		})
 	}
+	if _, err := ParseQuery(map[string]any{"pattern": "ETag", "query": "ETag"}, "scope"); err == nil || err.Code != "invalid_query" {
+		t.Fatalf("expected invalid_query when combining pattern and query, got %v", err)
+	}
+	if _, err := ParseQuery(map[string]any{"text": "ETag", "query": "Other"}, "scope"); err == nil || err.Code != "invalid_query" {
+		t.Fatalf("expected invalid_query when text and query differ, got %v", err)
+	}
 }

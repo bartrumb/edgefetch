@@ -311,13 +311,27 @@ func searchArtifactArgs(args map[string]json.RawMessage, call *State) map[string
 			var b bool
 			if json.Unmarshal(raw, &b) == nil {
 				echo["caseSensitive"] = b
+			} else {
+				var s string
+				if json.Unmarshal(raw, &s) == nil {
+					if parsed, err := strconv.ParseBool(strings.TrimSpace(s)); err == nil {
+						echo["caseSensitive"] = parsed
+					}
+				}
 			}
 		}
 		for _, k := range []string{"context", "limit"} {
 			if raw := args[k]; len(raw) > 0 {
 				var n float64
-				if json.Unmarshal(raw, &n) == nil {
+				if json.Unmarshal(raw, &n) == nil && !math.IsNaN(n) && !math.IsInf(n, 0) {
 					echo[k] = wholeOf(raw)
+				} else {
+					var s string
+					if json.Unmarshal(raw, &s) == nil {
+						if f, err := strconv.ParseFloat(strings.TrimSpace(s), 64); err == nil && !math.IsNaN(f) && !math.IsInf(f, 0) {
+							echo[k] = int(math.Floor(f))
+						}
+					}
 				}
 			}
 		}

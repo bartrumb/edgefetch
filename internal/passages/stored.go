@@ -145,14 +145,18 @@ func RankStored(found []StoredPassage, terms []string) []StoredHit {
 		n := float64(holding[ti])
 		idf[ti] = math.Log(1 + (float64(len(found))-n+0.5)/(n+0.5) + 0.35)
 	}
+	round2 := func(x float64) float64 {
+		v, _ := strconv.ParseFloat(strconv.FormatFloat(max(0.12, x), 'f', 2, 64), 64)
+		return v
+	}
 	type rankedHit struct {
-		hit      StoredHit
-		bodyMask uint16
+		hit       StoredHit
+		bodyTerms []bool
 	}
 	ranked := []rankedHit{}
 	for i, p := range parsed {
 		matched, score := 0.0, 0.0
-		var bodyMask uint16
+		bodyTerms := make([]bool, len(terms))
 		for ti, term := range terms {
 			st := termStems[ti]
 			cnt := p.count[term]
@@ -165,7 +169,7 @@ func RankStored(found []StoredPassage, terms []string) []StoredHit {
 			}
 			matched++
 			if p.bodyCount[term] > 0 || (st != term && p.bodyCount[st] > 0) {
-				bodyMask |= 1 << ti
+				bodyTerms[ti] = true
 			}
 			weight := idf[ti]
 			if containsTerm(p.title, term, st) {
@@ -182,12 +186,11 @@ func RankStored(found []StoredPassage, terms []string) []StoredHit {
 		score += 0.65 * matched / float64(len(terms))
 		score += min(4, 0.25*max(0, -found[i].Rank))
 		score += min(0.45, 0.5*matched/math.Sqrt(float64(max(8, p.textWords))))
-		rounded, _ := strconv.ParseFloat(strconv.FormatFloat(max(0.12, score), 'f', 2, 64), 64)
-		hit := StoredHit{Index: i, Score: rounded}
+		hit := StoredHit{Index: i, Score: round2(score)}
 		if snippet, shortened := Snippet(found[i].Text, terms); shortened {
 			hit.Snippet = snippet
 		}
-		ranked = append(ranked, rankedHit{hit: hit, bodyMask: bodyMask})
+		ranked = append(ranked, rankedHit{hit: hit, bodyTerms: bodyTerms})
 	}
 	if len(ranked) <= 1 || len(terms) <= 1 {
 		slices.SortStableFunc(ranked, func(x, y rankedHit) int {
@@ -202,7 +205,7 @@ func RankStored(found []StoredPassage, terms []string) []StoredHit {
 	}
 	used := make([]bool, len(ranked))
 	hits := make([]StoredHit, 0, len(ranked))
-	var covered uint16
+	covered := make([]bool, len(terms))
 	for len(hits) < len(ranked) {
 		bestIdx := -1
 		bestEff := -1.0
@@ -212,13 +215,13 @@ func RankStored(found []StoredPassage, terms []string) []StoredHit {
 			}
 			eff := r.hit.Score
 			if len(hits) > 0 {
-				if uncovered := r.bodyMask &^ covered; uncovered != 0 {
-					novelty := 0.0
-					for ti := range terms {
-						if uncovered&(1<<ti) != 0 {
-							novelty += idf[ti]
-						}
+				novelty := 0.0
+				for ti := range terms {
+					if r.bodyTerms[ti] && !covered[ti] {
+						novelty += idf[ti]
 					}
+				}
+				if novelty > 0 {
 					eff += 1.25 * novelty
 				}
 			}
@@ -233,8 +236,16 @@ func RankStored(found []StoredPassage, terms []string) []StoredHit {
 			}
 		}
 		used[bestIdx] = true
-		covered |= ranked[bestIdx].bodyMask
-		hits = append(hits, ranked[bestIdx].hit)
+		for ti := range terms {
+			if ranked[bestIdx].bodyTerms[ti] {
+				covered[ti] = true
+			}
+		}
+		chosen := ranked[bestIdx].hit
+		if len(hits) > 0 {
+			chosen.Score = round2(min(hits[len(hits)-1].Score, bestEff))
+		}
+		hits = append(hits, chosen)
 	}
 	return hits
 }

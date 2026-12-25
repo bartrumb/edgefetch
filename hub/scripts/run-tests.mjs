@@ -134,6 +134,7 @@ const suiteSpecs = [
   ['test/artifact-catalog-sticky-node.test.ts', 'artifact-catalog-sticky-node.test.mjs'],
   ['test/raw-relay-artifact-and-search-cache.test.ts', 'raw-relay-artifact-and-search-cache.test.mjs'],
   ['test/gemini-confidential-oauth.test.ts', 'gemini-confidential-oauth.test.mjs'],
+  ['test/mcp-contract-invariants.test.ts', 'mcp-contract-invariants.test.mjs'],
 ];
 
 // A suite missing from the list above would silently never run, here or in CI.

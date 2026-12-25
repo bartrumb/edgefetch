@@ -19,10 +19,12 @@ Extracts public rental unit listings, rent pricing, bed/bath counts, and detail 
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
+| `html` | `pm-listing-widgets` | hosts: `*.managebuilding.com, *.propertyware.com, *.rentmanager.com` | Pure Data (DSL v2) | - |
 | `html` | `pm-listing-widgets` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
+- [`fixtures/custom-domain.json`](./fixtures/custom-domain.json)
 - [`fixtures/default.json`](./fixtures/default.json)
 
 ```bash

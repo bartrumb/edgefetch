@@ -168,8 +168,8 @@ test('runContractSuite (20-tool hard suite) and runModelEval (5 hard tasks) pass
           }
           return textReply({ via: 'hub', durationMs: 1, matches: [{ id: 'sec-edgar-filings', score: 14 }] });
         case 'scrape':
-          if (args.respectRobots === false) {
-            return textReply({ ok: false, via: 'hub', durationMs: 1, error: 'robots_bypass_not_allowed', retryable: false }, true);
+          if (args.respectRobots === false || args.respectRobots === 'false') {
+            return textReply({ ok: false, via: 'hub', durationMs: 0, error: 'robots_required', retryable: false }, true);
           }
           if (Array.isArray(args.urls)) {
             return textReply({ ok: true, via: 'hub', durationMs: 40, succeeded: args.urls.length, failed: 0, results: args.urls.map((u) => ({ url: u, ok: true })) });
@@ -193,6 +193,9 @@ test('runContractSuite (20-tool hard suite) and runModelEval (5 hard tasks) pass
           }
           return textReply({ ok: true, via: 'agent:n1', durationMs: 42, markdown: '# EdgeFetch Version 2.0.0' });
         case 'fetch_url':
+          if (args.respectRobots === false) {
+            return textReply({ ok: false, via: 'hub', durationMs: 0, error: 'robots_required', retryable: false }, true);
+          }
           if (String(args.url).includes('.invalid')) {
             return textReply({ ok: false, via: 'agent:n1', durationMs: 95, stageTimingsMs: { totalHubMs: 95 }, outcome: 'dns_not_found', retryable: false }, true);
           }
@@ -228,7 +231,7 @@ test('runContractSuite (20-tool hard suite) and runModelEval (5 hard tasks) pass
           if (args.artifactId === rfcArtId) {
             return textReply({ ok: true, via: 'hub', durationMs: 2, totalMatches: 1, matches: [{ offset: 220000, text: '13.1.2. If-None-Match' }] });
           }
-          if (args.cursor === 'c2') {
+          if (args.cursor === 'c2' || Number(args.offset) === 2) {
             return textReply({ ok: true, via: 'hub', durationMs: 2, totalMatches: 3, matches: [{ offset: 750, text: 'description' }] });
           }
           return textReply({ ok: true, via: 'hub', durationMs: 2, totalMatches: 3, nextCursor: 'c2', matches: [{ offset: 60, text: 'description' }, { offset: 720, text: 'description' }] });
@@ -281,7 +284,7 @@ test('runContractSuite (20-tool hard suite) and runModelEval (5 hard tasks) pass
         case 'company':
           return textReply({ ok: true, via: 'agent:n1', durationMs: 65, domain: 'cloudflare.com', googleMaps: 'skipped' });
         case 'catalog':
-          return textReply({ ok: true, via: 'hub', durationMs: 12, status: 'complete', emptyReason: 'unsupported_storefront' });
+          return textReply({ ok: true, via: 'hub', durationMs: 12, status: 'partial', emptyReason: 'unsupported_storefront', retryable: false });
         case 'agent':
           return textReply({ ok: true, via: 'hub', durationMs: 90, schemaValid: true, data: { name: 'EdgeFetch', adapterCount: 491 }, sources: ['https://edgefetch.dev/'] });
         case 'discover_mcps':

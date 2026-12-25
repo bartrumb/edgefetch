@@ -156,7 +156,7 @@ func (s *Scanner) Feed(chunk string, final bool) *Error {
 	s.fillText(final)
 	if s.Partial && !s.Stopped && !final {
 		s.Left -= len(chunk)
-		if s.Left <= 0 || s.Full || len(s.Matches) >= s.Q.Limit {
+		if (s.Left <= 0 && s.Total >= s.Q.Skip) || s.Full || len(s.Matches) >= s.Q.Limit {
 			s.suspend()
 		}
 	}
@@ -257,6 +257,9 @@ func (s *Scanner) stop(at int) {
 // emit records the match Buf[start:end]. Starts never go backwards.
 func (s *Scanner) emit(start, end int) {
 	s.Total++
+	if s.Total <= s.Q.Skip {
+		return
+	}
 	if s.Full || len(s.Matches) >= s.Q.Limit {
 		return
 	}

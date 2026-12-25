@@ -3,6 +3,7 @@ package mcpserver
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"regexp"
 	"slices"
 	"strings"
@@ -45,7 +46,8 @@ type Answer struct {
 
 // viewedFields are the fields of a body that Finish looks at.
 var viewedFields = []string{
-	"ok", "status", "outcome", "error", "message", "problem", "blocked", "retryable", "visibility", "nextOffset", "matches",
+	"ok", "status", "outcome", "error", "message", "problem", "blocked", "retryable", "visibility", "nextOffset", "nextCursor", "matches",
+	"reason", "emptyReason",
 	"screenshotArtifactId", "screenshotNote", "actionScreenshots", "actionScreenshotArtifacts",
 	"coverage", "unverifiedLeads", "fallbackSearch", "fallbackRan", "leadsDropped", "leadsDroppedReasons",
 	"strictPay", "payUnknownExcludedCount", "payUnverifiedCount", "truncated", "markdownArtifactId", "url", "finalUrl",
@@ -201,6 +203,24 @@ func (f *finishing) read(status int, raw json.RawMessage) {
 		if !f.IncludeMarkdown {
 			f.remove = append(f.remove, "markdown")
 		}
+	case "catalog":
+		reason := strings.TrimSpace(strOf(f.body["reason"]))
+		emptyReason := strings.TrimSpace(strOf(f.body["emptyReason"]))
+		if emptyReason == "unsupported_storefront" || reason == "unsupported_storefront" {
+			f.failed = false
+			f.set["ok"] = true
+			f.set["retryable"] = false
+		} else if f.failed {
+			if f.body["error"] == nil && reason != "" {
+				f.set["error"] = reason
+			}
+			if f.body["retryable"] == nil {
+				f.set["retryable"] = slices.Contains([]string{
+					"no_agents", "no_agent_connected", "time_budget_exceeded", "sleep_budget_exceeded",
+					"rate_limited", "robots_unreachable", "storage_unavailable", "catalog_records_unavailable", "catalog_busy",
+				}, reason)
+			}
+		}
 	case "read_artifact":
 		if f.failed {
 			f.artifactFailure(status)
@@ -223,8 +243,17 @@ func (f *finishing) read(status int, raw json.RawMessage) {
 	case "search_artifact":
 		if f.failed {
 			f.artifactFailure(status)
-		} else if f.PagedArtifact != "" && f.body["nextOffset"] != nil {
-			f.set = object{"artifactId": f.PagedArtifact, "limitClamped": true, "hint": inlineCapHint}
+		} else {
+			if f.PagedArtifact != "" && f.body["nextOffset"] != nil {
+				f.set["artifactId"] = f.PagedArtifact
+				f.set["limitClamped"] = true
+				f.set["hint"] = inlineCapHint
+			}
+			if nc, _ := f.body["nextCursor"].(string); nc != "" && len(f.Echo) > 0 {
+				nextArgs := maps.Clone(f.Echo)
+				nextArgs["cursor"] = nc
+				f.set["nextCall"] = object{"tool": "search_artifact", "arguments": nextArgs}
+			}
 		}
 	case "search_collection":
 		if f.failed {
@@ -267,6 +296,11 @@ func (f *finishing) read(status int, raw json.RawMessage) {
 }
 
 const inlineCapHint = "Output capped at 40000 characters for MCP clients; call read_artifact with this artifactId and offset=nextOffset for the rest, or pass allowLarge:true."
+
+func strOf(v any) string {
+	s, _ := v.(string)
+	return s
+}
 
 // dropStoredScreenshots leaves out screenshots that the hub stored: the client can read them by their artifact ID.
 func (f *finishing) dropStoredScreenshots() {

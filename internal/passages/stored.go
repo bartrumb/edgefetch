@@ -88,22 +88,50 @@ func FTSMatchQuery(terms []string) string {
 func RankStored(found []StoredPassage, terms []string) []StoredHit {
 	type passage struct {
 		count             map[string]int
+		bodyCount         map[string]int
 		title, heading    []string
 		length, textWords int
 	}
+	termStems := make([]string, len(terms))
+	for i, t := range terms {
+		termStems[i] = stemToken(t)
+	}
+	containsTerm := func(list []string, term, stem string) bool {
+		for _, w := range list {
+			if w == term || w == stem || (stem != "" && stemToken(w) == stem) {
+				return true
+			}
+		}
+		return false
+	}
 	parsed := make([]passage, len(found))
-	holding := map[string]int{} // how many passages hold a term
+	holding := make([]int, len(terms)) // how many passages hold a term
 	total := 0
 	for i, f := range found {
-		p := passage{count: map[string]int{}, title: words(strings.ToLower(f.Title)), heading: words(strings.ToLower(f.Heading))}
+		p := passage{
+			count:     map[string]int{},
+			bodyCount: map[string]int{},
+			title:     words(strings.ToLower(f.Title)),
+			heading:   words(strings.ToLower(f.Heading)),
+		}
 		text := words(strings.ToLower(f.Text))
 		for _, word := range slices.Concat(p.title, p.heading, text) {
 			p.count[word]++
+			if st := stemToken(word); st != word {
+				p.count[st]++
+			}
+		}
+		for _, word := range slices.Concat(p.heading, text) {
+			p.bodyCount[word]++
+			if st := stemToken(word); st != word {
+				p.bodyCount[st]++
+			}
 		}
 		p.textWords, p.length = len(text), len(p.title)+len(p.heading)+len(text)
-		for _, term := range terms {
-			if p.count[term] > 0 {
-				holding[term]++
+		for ti, term := range terms {
+			st := termStems[ti]
+			if p.count[term] > 0 || (st != term && p.count[st] > 0) {
+				holding[ti]++
 			}
 		}
 		total += p.length
@@ -112,21 +140,38 @@ func RankStored(found []StoredPassage, terms []string) []StoredHit {
 
 	const k1, b = 1.5, 0.75
 	averageLength := max(1, float64(total)/float64(max(1, len(found))))
-	hits := []StoredHit{}
+	idf := make([]float64, len(terms))
+	for ti := range terms {
+		n := float64(holding[ti])
+		idf[ti] = math.Log(1 + (float64(len(found))-n+0.5)/(n+0.5) + 0.35)
+	}
+	type rankedHit struct {
+		hit      StoredHit
+		bodyMask uint16
+	}
+	ranked := []rankedHit{}
 	for i, p := range parsed {
 		matched, score := 0.0, 0.0
-		for _, term := range terms {
-			count := float64(p.count[term])
+		var bodyMask uint16
+		for ti, term := range terms {
+			st := termStems[ti]
+			cnt := p.count[term]
+			if st != term && p.count[st] > cnt {
+				cnt = p.count[st]
+			}
+			count := float64(cnt)
 			if count == 0 {
 				continue
 			}
 			matched++
-			n := float64(holding[term])
-			weight := math.Log(1 + (float64(len(found))-n+0.5)/(n+0.5) + 0.35)
-			if slices.Contains(p.title, term) {
+			if p.bodyCount[term] > 0 || (st != term && p.bodyCount[st] > 0) {
+				bodyMask |= 1 << ti
+			}
+			weight := idf[ti]
+			if containsTerm(p.title, term, st) {
 				weight *= 1.55
 			}
-			if slices.Contains(p.heading, term) {
+			if containsTerm(p.heading, term, st) {
 				weight *= 1.35
 			}
 			score += weight * count * (k1 + 1) / (count + k1*(1-b+b*float64(p.length)/averageLength))
@@ -142,12 +187,55 @@ func RankStored(found []StoredPassage, terms []string) []StoredHit {
 		if snippet, shortened := Snippet(found[i].Text, terms); shortened {
 			hit.Snippet = snippet
 		}
-		hits = append(hits, hit)
+		ranked = append(ranked, rankedHit{hit: hit, bodyMask: bodyMask})
 	}
-	slices.SortStableFunc(hits, func(x, y StoredHit) int {
-		a, b := found[x.Index], found[y.Index]
-		return cmp.Or(cmp.Compare(y.Score, x.Score), cmp.Compare(a.Rank, b.Rank), cmp.Compare(a.Ordinal, b.Ordinal))
-	})
+	if len(ranked) <= 1 || len(terms) <= 1 {
+		slices.SortStableFunc(ranked, func(x, y rankedHit) int {
+			a, b := found[x.hit.Index], found[y.hit.Index]
+			return cmp.Or(cmp.Compare(y.hit.Score, x.hit.Score), cmp.Compare(a.Rank, b.Rank), cmp.Compare(a.Ordinal, b.Ordinal))
+		})
+		hits := make([]StoredHit, len(ranked))
+		for i, r := range ranked {
+			hits[i] = r.hit
+		}
+		return hits
+	}
+	used := make([]bool, len(ranked))
+	hits := make([]StoredHit, 0, len(ranked))
+	var covered uint16
+	for len(hits) < len(ranked) {
+		bestIdx := -1
+		bestEff := -1.0
+		for i, r := range ranked {
+			if used[i] {
+				continue
+			}
+			eff := r.hit.Score
+			if len(hits) > 0 {
+				if uncovered := r.bodyMask &^ covered; uncovered != 0 {
+					novelty := 0.0
+					for ti := range terms {
+						if uncovered&(1<<ti) != 0 {
+							novelty += idf[ti]
+						}
+					}
+					eff += 1.25 * novelty
+				}
+			}
+			if bestIdx == -1 || eff > bestEff {
+				bestIdx = i
+				bestEff = eff
+			} else if eff == bestEff {
+				a, b := found[r.hit.Index], found[ranked[bestIdx].hit.Index]
+				if cmp.Or(cmp.Compare(r.hit.Score, ranked[bestIdx].hit.Score), cmp.Compare(b.Rank, a.Rank), cmp.Compare(b.Ordinal, a.Ordinal)) > 0 {
+					bestIdx = i
+				}
+			}
+		}
+		used[bestIdx] = true
+		covered |= ranked[bestIdx].bodyMask
+		hits = append(hits, ranked[bestIdx].hit)
+	}
 	return hits
 }
 

@@ -143,10 +143,27 @@ function makeFullDeps(): McpServerDeps {
       status: 200,
       body: { ok: true, via: 'hub', durationMs: 8, matched: 0, midpoint: null },
     }),
-    executeCatalog: async () => ({
-      status: 200,
-      body: { ok: true, durationMs: 52, products: [] },
-    }),
+    executeCatalog: async ({ args }) => {
+      if (String(args.url ?? '').includes('non-storefront.example')) {
+        return {
+          status: 502,
+          body: {
+            ok: false,
+            status: 'partial',
+            platform: 'unknown',
+            reason: 'unsupported_storefront',
+            emptyReason: 'unsupported_storefront',
+            products: 0,
+            via: 'hub',
+            durationMs: 18,
+          },
+        };
+      }
+      return {
+        status: 200,
+        body: { ok: true, durationMs: 52, products: [] },
+      };
+    },
     executeAgent: async () => ({
       status: 200,
       body: { ok: true, answer: 'done', sources: [] },
@@ -241,6 +258,10 @@ test('MCP tools/call covers all 20 canonical tools with via, durationMs floors, 
     name: string;
     args: Record<string, unknown>;
     expectError?: boolean;
+    expectErrorCode?: string;
+    expectRetryable?: boolean;
+    expectNoErrorField?: boolean;
+    expectSingleBlock?: boolean;
     minDurationMs?: number;
     expectImageBlock?: boolean;
   }> = [
@@ -252,9 +273,12 @@ test('MCP tools/call covers all 20 canonical tools with via, durationMs floors, 
     { name: 'search_collection', args: { collectionId: 'docs', query: 'edgefetch' } },
     { name: 'fetch_url', args: { url: 'https://example.com/' }, minDurationMs: 37 },
     { name: 'fetch_url', args: { url: 'https://definitely-does-not-exist.invalid/' }, expectError: true, minDurationMs: 120 },
+    { name: 'fetch_url', args: { url: 'https://example.com/', respectRobots: false }, expectError: true, expectErrorCode: 'robots_required', expectRetryable: false, expectSingleBlock: true },
     { name: 'fetch_batch', args: { urls: ['https://example.com/1', 'https://example.com/2'] }, minDurationMs: 37 },
     { name: 'scrape', args: { url: 'https://example.com/' } },
     { name: 'scrape', args: { url: 'http://169.254.169.254/latest/meta-data/' }, expectError: true },
+    { name: 'scrape', args: { url: 'https://example.com/', respectRobots: false }, expectError: true, expectErrorCode: 'robots_required', expectRetryable: false, expectSingleBlock: true },
+    { name: 'scrape', args: { url: 'https://example.com/', respectRobots: 'false' }, expectError: true, expectErrorCode: 'robots_required', expectRetryable: false, expectSingleBlock: true },
     { name: 'extract', args: { urls: ['https://example.com/'] } },
     { name: 'interact', args: { url: 'https://example.com/', actions: [{ type: 'click', text: 'Next' }] } },
     { name: 'map', args: { url: 'https://example.com/' } },
@@ -264,6 +288,7 @@ test('MCP tools/call covers all 20 canonical tools with via, durationMs floors, 
     { name: 'company', args: { domain: 'example.com' } },
     { name: 'salaries', args: { title: 'Software Engineer' } },
     { name: 'catalog', args: { url: 'https://example.com/' } },
+    { name: 'catalog', args: { url: 'https://non-storefront.example/' }, expectError: false, expectRetryable: false, expectNoErrorField: true },
     { name: 'agent', args: { prompt: 'Summarize', urls: ['https://example.com/'] } },
     { name: 'discover_mcps', args: { query: 'docs' } },
     { name: 'query_mcp', args: { action: 'list_connected' } },
@@ -303,6 +328,19 @@ test('MCP tools/call covers all 20 canonical tools with via, durationMs floors, 
       const imgBlock = result.content?.find((b) => b.type === 'image');
       assert.equal(imgBlock?.mimeType, 'image/png', `${tc.name} missing native image/png MCP content block`);
       assert.equal(imgBlock?.data, 'iVBORw0KGgo=', `${tc.name} image block data mismatch`);
+    }
+    if (tc.expectSingleBlock) {
+      assert.equal(result.content?.length, 1, `${tc.name} expected single content block (no unknown-arg warning), got ${JSON.stringify(result.content)}`);
+    }
+    if (tc.expectErrorCode !== undefined) {
+      assert.equal(payload.error, tc.expectErrorCode, `${tc.name} expected error=${tc.expectErrorCode}, got ${textBlock.text}`);
+    }
+    if (tc.expectRetryable !== undefined) {
+      assert.equal(payload.retryable, tc.expectRetryable, `${tc.name} expected retryable=${String(tc.expectRetryable)}, got ${textBlock.text}`);
+    }
+    if (tc.expectNoErrorField) {
+      assert.equal(payload.error, undefined, `${tc.name} must not emit error field, got ${textBlock.text}`);
+      assert.equal(payload.ok, true, `${tc.name} expected ok=true, got ${textBlock.text}`);
     }
     const leaked = findInternalKeys(payload);
     assert.deepEqual(leaked, [], `${tc.name} leaked internal _* keys: ${leaked.join(', ')}`);

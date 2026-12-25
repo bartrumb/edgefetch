@@ -456,9 +456,18 @@ func (o *opening) check(call *Call, runnable bool) *Outcome {
 	if refusal != nil {
 		return &Outcome{Failed: true, Body: refusal}
 	}
+	if t.sites != nil {
+		normalized, bad := normalizeRobotsArgs(call.Args)
+		if bad != nil {
+			return &Outcome{Failed: true, Body: bad}
+		}
+		call.Args = normalized
+		args = object{}
+		_ = json.Unmarshal(compact(call.Args), &args)
+	}
 	call.OpenedSites = t.openedSites(args)
 	if call.OpenedSites != nil && len(call.OpenedSites) == 0 {
-		return refused(robotsRefusal)
+		return &Outcome{Failed: true, Body: robotsRefusalBody()}
 	}
 	if t.args != nil {
 		call.Args = t.args(call.Args, &call.State)
@@ -519,12 +528,22 @@ func (o *opening) checkScrape(_ *Call, args object) object {
 
 const robotsRefusal = "Disabling robots.txt via MCP is not permitted."
 
+func robotsRefusalBody() object {
+	return object{
+		"ok":         false,
+		"error":      "robots_required",
+		"message":    robotsRefusal,
+		"retryable":  false,
+		"via":        "hub",
+		"durationMs": 0,
+	}
+}
+
 // RefuseSites answers a call that asks to read pages robots.txt closes, unless the owner's list has every site.
 func (c Call) RefuseSites(allowlist []string) *Answer {
 	for _, site := range c.OpenedSites {
 		if address, ok := site.(string); !ok || !mcpfed.IsRobotsBypassHostAllowed(address, allowlist) {
-			text := robotsRefusal
-			answer := Finish(c.State, Outcome{Failed: true, Text: &text}, nil)
+			answer := Finish(c.State, Outcome{Failed: true, Body: robotsRefusalBody()}, nil)
 			return &answer
 		}
 	}

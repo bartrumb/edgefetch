@@ -479,3 +479,39 @@ func TestScopeAndNotTextError(t *testing.T) {
 		t.Fatalf("NotTextError=%+v", NotTextError)
 	}
 }
+
+func TestQueryAliasAndOffsetPaginationMatchesCursor(t *testing.T) {
+	doc := strings.Join([]string{
+		"line1 ETag alpha",
+		"line2 ETag beta",
+		"line3 ETag gamma",
+		"line4 ETag delta",
+		"line5 ETag epsilon",
+		"line6 ETag zeta",
+		"line7 ETag eta",
+	}, "\n")
+	for _, u16 := range []bool{false, true} {
+		t.Run(fmt.Sprintf("utf16=%v", u16), func(t *testing.T) {
+			p1 := run(t, doc, map[string]any{"query": "ETag", "limit": 3, "context": 5}, u16)
+			if p1.TotalMatches != 7 || len(p1.Matches) != 3 || p1.NextCursor == nil {
+				t.Fatalf("page 1 via query alias failed: %+v", p1)
+			}
+			p2Cursor := run(t, doc, map[string]any{"query": "ETag", "limit": 3, "context": 5, "cursor": *p1.NextCursor}, u16)
+			p2Offset := run(t, doc, map[string]any{"query": "ETag", "limit": 3, "context": 5, "offset": 3}, u16)
+			if p2Offset.TotalMatches != 7 || len(p2Offset.Matches) != 3 {
+				t.Fatalf("page 2 via offset failed: %+v", p2Offset)
+			}
+			if !reflect.DeepEqual(p2Offset.Matches, p2Cursor.Matches) {
+				t.Fatalf("offset page 2 != cursor page 2:\noffset=%+v\ncursor=%+v", p2Offset.Matches, p2Cursor.Matches)
+			}
+			if p2Offset.NextCursor == nil || p2Cursor.NextCursor == nil || *p2Offset.NextCursor != *p2Cursor.NextCursor {
+				t.Fatalf("offset nextCursor=%v != cursor nextCursor=%v", p2Offset.NextCursor, p2Cursor.NextCursor)
+			}
+			// Page 3 via offset:6 gets the final 1 match and nil NextCursor.
+			p3 := run(t, doc, map[string]any{"query": "ETag", "limit": 3, "context": 5, "offset": 6}, u16)
+			if p3.TotalMatches != 7 || len(p3.Matches) != 1 || p3.NextCursor != nil {
+				t.Fatalf("page 3 via offset=6 failed: %+v", p3)
+			}
+		})
+	}
+}

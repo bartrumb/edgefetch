@@ -326,7 +326,7 @@ type Result struct {
 	Images            []extract.ImageInfo            `json:"images,omitempty"`
 	Branding          *extract.BrandingProfile       `json:"branding,omitempty"`
 	Llms              *extract.LlmsDiscovery         `json:"llms,omitempty"`
-	CompanionModified bool                           `json:"companionModified,omitempty"`
+	CompanionVerified bool                           `json:"companionVerified,omitempty"`
 	Rendered          bool                           `json:"rendered,omitempty"`
 	BlockedTrackers   *int                           `json:"blockedTrackers,omitempty"`
 	SessionID         string                         `json:"sessionId,omitempty"`

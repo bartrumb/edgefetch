@@ -199,7 +199,7 @@ func TestCompanionNotModifiedProbeVerifiesBothETags(t *testing.T) {
 		return nil
 	}
 
-	// 1. Both HTML and companion .md return 304 -> CompanionModified=false, 0 /llms.txt hits, 0 self-pause sleep.
+	// 1. Both HTML and companion .md return 304 -> CompanionVerified=true, 0 /llms.txt hits, 0 self-pause sleep.
 	res1 := c.Run(context.Background(), []Request{{
 		ID:                   "comp-reval-ok",
 		URL:                  srv.URL + "/obs/",
@@ -209,14 +209,14 @@ func TestCompanionNotModifiedProbeVerifiesBothETags(t *testing.T) {
 		CompanionIfNoneMatch: `W/"md-v1"`,
 		DiscoverLlms:         Bool(true),
 	}}, Options{PauseMs: 1500, PauseJitterMs: 500, DiscoverLlms: Bool(true)})
-	if len(res1) != 1 || res1[0].Status != http.StatusNotModified || res1[0].Outcome != classify.OutcomeOK || res1[0].CompanionModified {
-		t.Fatalf("expected clean 304 with CompanionModified=false, got %+v", res1)
+	if len(res1) != 1 || res1[0].Status != http.StatusNotModified || res1[0].Outcome != classify.OutcomeOK || !res1[0].CompanionVerified {
+		t.Fatalf("expected clean 304 with CompanionVerified=true, got %+v", res1)
 	}
 	if llmsHits.Load() != 0 || compHits.Load() != 1 || totalSleepMs.Load() != 0 {
 		t.Fatalf("expected llmsHits=0 compHits=1 sleep=0, got llms=%d comp=%d sleep=%dms", llmsHits.Load(), compHits.Load(), totalSleepMs.Load())
 	}
 
-	// 2. HTML returns 304, but companion .md changed (ETag mismatch -> 200) -> CompanionModified=true.
+	// 2. HTML returns 304, but companion .md changed (ETag mismatch -> 200) -> CompanionVerified=false.
 	compETag.Store(`W/"md-v2"`)
 	res2 := c.Run(context.Background(), []Request{{
 		ID:                   "comp-reval-changed",
@@ -227,11 +227,11 @@ func TestCompanionNotModifiedProbeVerifiesBothETags(t *testing.T) {
 		CompanionIfNoneMatch: `W/"md-v1"`,
 		DiscoverLlms:         Bool(true),
 	}}, Options{PauseMs: 10, PauseJitterMs: 0, DiscoverLlms: Bool(true)})
-	if len(res2) != 1 || res2[0].Status != http.StatusNotModified || !res2[0].CompanionModified {
-		t.Fatalf("expected CompanionModified=true when companion ETag changed, got %+v", res2)
+	if len(res2) != 1 || res2[0].Status != http.StatusNotModified || res2[0].CompanionVerified {
+		t.Fatalf("expected CompanionVerified=false when companion ETag changed, got %+v", res2)
 	}
 
-	// 3. HTML returns 304, but companion .md was deleted (404) -> CompanionModified=true.
+	// 3. HTML returns 304, but companion .md was deleted (404) -> CompanionVerified=false.
 	compETag.Store("")
 	res3 := c.Run(context.Background(), []Request{{
 		ID:                   "comp-reval-deleted",
@@ -242,7 +242,7 @@ func TestCompanionNotModifiedProbeVerifiesBothETags(t *testing.T) {
 		CompanionIfNoneMatch: `W/"md-v1"`,
 		DiscoverLlms:         Bool(true),
 	}}, Options{PauseMs: 10, PauseJitterMs: 0, DiscoverLlms: Bool(true)})
-	if len(res3) != 1 || res3[0].Status != http.StatusNotModified || !res3[0].CompanionModified {
-		t.Fatalf("expected CompanionModified=true when companion deleted (404), got %+v", res3)
+	if len(res3) != 1 || res3[0].Status != http.StatusNotModified || res3[0].CompanionVerified {
+		t.Fatalf("expected CompanionVerified=false when companion deleted (404), got %+v", res3)
 	}
 }

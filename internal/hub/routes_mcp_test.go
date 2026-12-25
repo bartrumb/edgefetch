@@ -875,3 +875,69 @@ func TestAsyncAgentWithoutLLMReturns202Immediately(t *testing.T) {
 	}
 	t.Fatalf("GET /v1/agent/%s did not leave processing after releasing search", agentID)
 }
+
+func TestHubLocalMCPToolsIncludeViaAndDurationMs(t *testing.T) {
+	rte := newRouteTestEnv(t, http.DefaultClient)
+
+	callTool := func(name string, args map[string]any, p *AuthPrincipal) map[string]any {
+		t.Helper()
+		rec, rpc := doJSONReq(t, rte.handler, "POST", "/mcp", map[string]any{
+			"jsonrpc": "2.0",
+			"id":      1,
+			"method":  "tools/call",
+			"params":  map[string]any{"name": name, "arguments": args},
+		}, nil, p)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("MCP %s status=%d body=%s", name, rec.Code, rec.Body.String())
+		}
+		resObj, _ := rpc["result"].(map[string]any)
+		content, _ := resObj["content"].([]any)
+		if len(content) == 0 {
+			t.Fatalf("MCP %s empty content: %+v", name, rpc)
+		}
+		first, _ := content[0].(map[string]any)
+		var payload map[string]any
+		if err := json.Unmarshal([]byte(strField(first["text"])), &payload); err != nil {
+			t.Fatalf("MCP %s unmarshal payload: %v (raw=%q)", name, err, strField(first["text"]))
+		}
+		return payload
+	}
+
+	owner := &AuthPrincipal{Authenticated: true, IsOwner: true, Kind: "api_key", UserID: "owner", Scopes: []string{"*"}}
+	artifactID := rte.handler.persistArtifact(context.Background(), "alpha beta Hello telemetry needle delta", "owner", "public")
+	if artifactID == "" {
+		t.Fatal("expected non-empty artifactId from persistArtifact")
+	}
+
+	for _, tc := range []struct {
+		name string
+		args map[string]any
+	}{
+		{"list_agents", map[string]any{}},
+		{"find_extractors", map[string]any{"query": "pypi", "limit": 3}},
+		{"search_artifact", map[string]any{"artifactId": artifactID, "text": "Hello"}},
+		{"search_collection", map[string]any{"collectionId": "docs", "query": "needle"}},
+	} {
+		payload := callTool(tc.name, tc.args, owner)
+		if payload["via"] != "hub" {
+			t.Fatalf("MCP %s expected via=hub, got %+v", tc.name, payload)
+		}
+		dur, ok := payload["durationMs"].(float64)
+		if !ok || dur < 0 {
+			t.Fatalf("MCP %s expected numeric durationMs >= 0, got %+v", tc.name, payload)
+		}
+	}
+
+	// Non-owner member sees redacted fleet while still receiving via=hub and durationMs.
+	member := &AuthPrincipal{Authenticated: true, IsOwner: false, Kind: "oauth", UserID: "member-1", Scopes: []string{"crawl:read", "mcp:call"}}
+	memberFleet := callTool("list_agents", map[string]any{}, member)
+	if memberFleet["via"] != "hub" {
+		t.Fatalf("member list_agents expected via=hub, got %+v", memberFleet)
+	}
+	if _, ok := memberFleet["durationMs"].(float64); !ok {
+		t.Fatalf("member list_agents expected numeric durationMs, got %+v", memberFleet)
+	}
+	if agents, _ := memberFleet["agents"].([]any); len(agents) != 0 || memberFleet["connected"] != float64(0) {
+		t.Fatalf("member list_agents must redact agents list: %+v", memberFleet)
+	}
+}

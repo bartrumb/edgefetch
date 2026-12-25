@@ -11,6 +11,7 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"github.com/bartrumb/edgefetch/v2/internal/classify"
 	"github.com/bartrumb/edgefetch/v2/internal/crawl"
 )
 
@@ -79,9 +80,10 @@ func TestConditionalRevalidationSetsOriginStatus304(t *testing.T) {
 			sentIfNoneMatch = call.Requests[0].IfNoneMatch
 			return crawl.FetchReply{
 				Results: []crawl.Result{{
-					ID:     call.Requests[0].ID,
-					URL:    call.Requests[0].URL,
-					Status: http.StatusNotModified,
+					ID:      call.Requests[0].ID,
+					URL:     call.Requests[0].URL,
+					Status:  http.StatusNotModified,
+					Outcome: classify.OutcomeOK,
 				}},
 			}, "agent:site-1", http.StatusOK, nil
 		},
@@ -215,15 +217,47 @@ func TestCompanionMarkdownConditionalRevalidationAndStaleInvalidate(t *testing.T
 		t.Fatalf("expected 304 revalidation against v2 companion etag, got status=%d via=%q out=%+v", st4, via4, out4)
 	}
 
-	// 5. Explicit discoverLlmsTxt:false must not serve a cached companion_markdown entry.
+	// 5. Explicit discoverLlmsTxt:false must not serve a cached companion_markdown entry (even with matching If-None-Match).
 	discoverFalse := false
 	maxAgeWarm := int64(60_000)
+	hdrWithETag := http.Header{"If-None-Match": []string{`W/"md-2"`}}
 	out5, _, st5 := h.ExecuteScrape(context.Background(), ScrapeRequest{
 		URL:             pageURL,
 		DiscoverLlmsTxt: &discoverFalse,
 		MaxAgeMs:        &maxAgeWarm,
-	}, http.Header{}, "owner")
+	}, hdrWithETag, "owner")
 	if st5 != http.StatusOK || out5["sourceUsed"] == "companion_markdown" || !strings.Contains(strField(out5["markdown"]), "Observability HTML") {
-		t.Fatalf("discoverLlmsTxt:false must bypass cached companion_markdown and serve HTML, got status=%d out=%+v", st5, out5)
+		t.Fatalf("discoverLlmsTxt:false with If-None-Match must bypass cached companion_markdown and serve HTML, got status=%d out=%+v", st5, out5)
+	}
+
+	// 6. Rolling-deploy older node simulation: if a node returns 304 without CompanionVerified=true, the hub fails closed and re-fetches unconditionally.
+	var legacyCalls atomic.Int32
+	hLegacy := NewRouteHandler(RouteDeps{
+		AllowURL: func(*url.URL) error { return nil },
+		DispatchFetch: func(ctx context.Context, call crawl.FetchCall, _, _ string, _ http.Header) (crawl.FetchReply, string, int, error) {
+			n := legacyCalls.Add(1)
+			if n == 2 {
+				// Simulate an older node that ignores CompanionURL and returns 304 without CompanionVerified.
+				return crawl.FetchReply{Results: []crawl.Result{{
+					ID: call.Requests[0].ID, URL: call.Requests[0].URL, FinalURL: call.Requests[0].URL,
+					Status: http.StatusNotModified, Outcome: classify.OutcomeOK,
+				}}}, "agent:older-node", http.StatusOK, nil
+			}
+			opts := call.Options
+			opts.PauseMs = 1
+			opts.PauseJitterMs = 0
+			return crawl.FetchReply{Results: c.Run(ctx, call.Requests, opts)}, "agent:older-node", http.StatusOK, nil
+		},
+	})
+	if _, _, st := hLegacy.ExecuteScrape(context.Background(), ScrapeRequest{
+		URL: pageURL, PreferOriginMarkdown: &preferTrue, MaxAgeMs: &maxAge0,
+	}, http.Header{}, "owner"); st != http.StatusOK {
+		t.Fatalf("legacy cold scrape failed: %d", st)
+	}
+	outLegacy, viaLegacy, stLegacy := hLegacy.ExecuteScrape(context.Background(), ScrapeRequest{
+		URL: pageURL, PreferOriginMarkdown: &preferTrue, MaxAgeMs: &maxAge0,
+	}, http.Header{}, "owner")
+	if stLegacy != http.StatusOK || viaLegacy != "agent:older-node" || outLegacy["cached"] != false || legacyCalls.Load() != 3 {
+		t.Fatalf("older node omitting CompanionVerified must fail closed and trigger unconditional re-fetch: calls=%d status=%d via=%q out=%+v", legacyCalls.Load(), stLegacy, viaLegacy, outLegacy)
 	}
 }

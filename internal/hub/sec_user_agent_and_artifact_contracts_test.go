@@ -115,7 +115,7 @@ func TestSECUserAgentAndArtifactContracts(t *testing.T) {
 		DispatchFetch: func(_ context.Context, call crawl.FetchCall, _, _ string, _ http.Header) (crawl.FetchReply, string, int, error) {
 			llmsCalls++
 			if call.Requests[0].IfNoneMatch != "" {
-				return crawl.FetchReply{Results: []crawl.Result{{ID: "scrape-1", URL: call.Requests[0].URL, Status: http.StatusNotModified}}}, "agent:node-1", http.StatusOK, nil
+				return crawl.FetchReply{Results: []crawl.Result{{ID: "scrape-1", URL: call.Requests[0].URL, Status: http.StatusNotModified, Outcome: classify.OutcomeOK}}}, "agent:node-1", http.StatusOK, nil
 			}
 			html := "<html><head><title>Doc</title></head><body><main><p>" + strings.Repeat("hello world ", 200) + "</p></main></body></html>"
 			return crawl.FetchReply{Results: []crawl.Result{{

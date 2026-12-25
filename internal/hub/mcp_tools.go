@@ -135,12 +135,20 @@ func (h *RouteHandler) artifactForMCP(ctx context.Context, name string, args map
 		Offset: intField(args["offset"], 0, 0, 1<<30), Limit: intField(args["limit"], 0, 0, 1<<30),
 	}
 	if name == "search_artifact" {
+		t0 := time.Now()
 		search, _ := args["args"].(map[string]any)
 		found, problem := h.searchArtifact(ctx, req, search, extract.MCPSafeInlineChars)
 		if problem != nil {
 			return mcpReply(problem.Status, artifactSearchErrorBody(problem))
 		}
-		return mcpReply(http.StatusOK, found)
+		var out map[string]any
+		convertJSON(found, &out)
+		if out == nil {
+			out = map[string]any{}
+		}
+		out["via"] = "hub"
+		out["durationMs"] = time.Since(t0).Milliseconds()
+		return mcpReply(http.StatusOK, out)
 	}
 	if req.Format == "image" {
 		if strings.HasPrefix(strings.ToLower(strings.TrimSpace(req.ArtifactID)), "set:") {

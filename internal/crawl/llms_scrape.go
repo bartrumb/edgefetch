@@ -506,8 +506,8 @@ func (c *Crawler) enrichResult(ctx context.Context, r Request, opts Options, raw
 				if refURL == "" {
 					refURL = r.URL
 				}
-				if !sameHostHTTPS(r.CompanionURL, refURL) || !c.probeCompanionNotModified(ctx, r.CompanionURL, r.CompanionIfNoneMatch, opts) {
-					res.CompanionModified = true
+				if sameHostHTTPS(r.CompanionURL, refURL) && c.probeCompanionNotModified(ctx, r.CompanionURL, r.CompanionIfNoneMatch, opts) {
+					res.CompanionVerified = true
 				}
 			}
 		} else {

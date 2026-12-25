@@ -21,7 +21,15 @@ func Send(ctx context.Context, client *http.Client, apiKey string, r *Request) (
 	}
 	req.Header.Set("Authorization", "Bearer "+strings.TrimSpace(apiKey))
 	req.Header.Set("Content-Type", "application/json")
-	resp, err := client.Do(req)
+	base := http.DefaultClient
+	if client != nil {
+		base = client
+	}
+	noRedir := *base
+	noRedir.CheckRedirect = func(*http.Request, []*http.Request) error {
+		return http.ErrUseLastResponse
+	}
+	resp, err := noRedir.Do(req)
 	if err != nil {
 		return 0, nil, failureOf(err)
 	}

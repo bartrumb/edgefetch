@@ -161,6 +161,18 @@ func (cfg SearchConfig) call(ctx context.Context, client *http.Client, c websear
 }
 
 // askProvider sends one request to a provider, with its secret and under a span.
+func noRedirectHTTPClient(client *http.Client) *http.Client {
+	base := http.DefaultClient
+	if client != nil {
+		base = client
+	}
+	cp := *base
+	cp.CheckRedirect = func(*http.Request, []*http.Request) error {
+		return http.ErrUseLastResponse
+	}
+	return &cp
+}
+
 func (cfg SearchConfig) askProvider(ctx context.Context, client *http.Client, c *websearch.ProviderCall) outcome {
 	ctx, span, _ := otel.StartChildSpan(ctx, cfg.OtelExporter, "edgefetch.search."+c.Provider, 3, map[string]any{
 		"search.provider": c.Provider, "http.request.method": c.Method, "url.full": c.URL,
@@ -181,10 +193,12 @@ func (cfg SearchConfig) askProvider(ctx context.Context, client *http.Client, c 
 	for k, v := range c.Headers {
 		req.Header.Set(k, v)
 	}
+	doClient := client
 	if c.SecretEnv != "" {
 		req.Header.Set(c.SecretHeader, c.SecretPrefix+cfg.secret(c.SecretEnv))
+		doClient = noRedirectHTTPClient(client)
 	}
-	resp, err := client.Do(req)
+	resp, err := doClient.Do(req)
 	if err != nil {
 		return fail("_transport_error")
 	}

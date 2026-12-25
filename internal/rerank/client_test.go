@@ -51,6 +51,24 @@ func TestSend(t *testing.T) {
 	if _, _, failure := Send(gone, fc, "key", req); failure != "timeout" {
 		t.Fatalf("failure = %q", failure)
 	}
+
+	// Redirect responses must not be followed so Authorization is never forwarded to another origin.
+	followed := false
+	sink := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		followed = true
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer sink.Close()
+	redir := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Location", sink.URL+"/leak")
+		w.WriteHeader(http.StatusFound)
+	}))
+	defer redir.Close()
+	rc := redir.Client()
+	rc.Transport = rewriteTo(redir.URL)
+	if status, _, failure := Send(context.Background(), rc, "key", req); status != http.StatusFound || failure != "" || followed {
+		t.Fatalf("redirect must not be followed: status=%d failure=%q followed=%v", status, failure, followed)
+	}
 }
 
 type rewriteTransport struct{ target string }

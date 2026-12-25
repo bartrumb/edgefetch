@@ -125,3 +125,33 @@ func TestExecuteWebSearchPreservesProviderFailureReply(t *testing.T) {
 		t.Fatalf("unconfigured search err = %v, want ErrSearchNotConfigured", err)
 	}
 }
+
+func TestAskProviderWithSecretDoesNotFollowRedirects(t *testing.T) {
+	followed := false
+	sink := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		followed = true
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer sink.Close()
+
+	var seenKey string
+	provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		seenKey = r.Header.Get("X-API-KEY")
+		w.Header().Set("Location", sink.URL+"/target")
+		w.WriteHeader(http.StatusFound)
+	}))
+	defer provider.Close()
+
+	cfg := SearchConfig{SerperAPIKey: "serper-test-key"}
+	out := cfg.askProvider(context.Background(), provider.Client(), &websearch.ProviderCall{
+		Provider:     "serper",
+		Method:       http.MethodPost,
+		URL:          provider.URL,
+		SecretEnv:    "SERPER_API_KEY",
+		SecretHeader: "X-API-KEY",
+		TimeoutMs:    5000,
+	})
+	if out.Status != http.StatusFound || followed || seenKey != "serper-test-key" {
+		t.Fatalf("expected 302 without redirect follow: status=%d followed=%v seenKey=%q", out.Status, followed, seenKey)
+	}
+}

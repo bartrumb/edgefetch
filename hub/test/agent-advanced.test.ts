@@ -3231,14 +3231,19 @@ test('the default order is Serper, then Brave when Serper finds little', async (
 
 test('fusion mode asks Serper and Brave together, and explicit settings keep the order', async () => {
   const calls: string[] = [];
-  const providerFetchFn = (async (input: RequestInfo | URL) => {
+  const seenRedirects: Array<{ url: string; redirect: RequestRedirect | undefined }> = [];
+  const providerFetchFn = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const u = String(input);
     calls.push(u);
+    seenRedirects.push({ url: u, redirect: init?.redirect });
     if (u.startsWith('https://google.serper.dev/search')) {
       return Response.json({ organic: Array.from({ length: 4 }, (_, i) => ({ link: `https://serper.example/r${i}`, title: `S${i}`, snippet: 's' })) });
     }
     if (u.startsWith('https://api.search.brave.com/')) {
       return Response.json({ web: { results: [{ url: 'https://brave.example/r0', title: 'B0', description: 'b' }] } });
+    }
+    if (u.startsWith('https://openrouter.ai/')) {
+      return Response.json({ results: [{ index: 0, relevance_score: 0.9 }, { index: 1, relevance_score: 0.5 }] });
     }
     return new Response('{}', { status: 404 });
   }) as unknown as typeof fetch;
@@ -3246,6 +3251,7 @@ test('fusion mode asks Serper and Brave together, and explicit settings keep the
   const hit = (prefix: string) => calls.filter((c) => c.startsWith(prefix)).length;
   const run = async (payload: Record<string, unknown>, env: Record<string, string>, defaultMode?: 'rrf' | 'waterfall') => {
     calls.length = 0;
+    seenRedirects.length = 0;
     resetSearchProviderPacingForTests();
     return await executeSearchCall({
       payload: { noCache: true, ...payload } as never,
@@ -3256,10 +3262,11 @@ test('fusion mode asks Serper and Brave together, and explicit settings keep the
     });
   };
 
-  const fused = await run({ query: 'q one' }, both, 'rrf');
+  const fused = await run({ query: 'q one', rerank: true }, { ...both, OPENROUTER_API_KEY: 'or-k', SEARCH_RERANK_MODEL: 'cohere/rerank-5-fast' }, 'rrf');
   assert.equal(fused.status, 200, JSON.stringify(fused.body).slice(0, 300));
   assert.equal(hit('https://google.serper.dev/'), 1);
   assert.equal(hit('https://api.search.brave.com/'), 1, 'rrf default queries Brave in parallel even when Serper satisfies');
+  assert.ok(seenRedirects.length >= 3 && seenRedirects.every((r) => r.redirect === 'manual'), `keyed search and rerank calls must disable redirects: ${JSON.stringify(seenRedirects)}`);
   assert.ok(((fused.body.results as Array<{ url: string }>) ?? []).some((r) => r.url === 'https://brave.example/r0'), 'Brave hit fused in');
 
   await run({ query: 'q two', mode: 'waterfall' }, both, 'rrf');

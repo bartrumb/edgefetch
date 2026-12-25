@@ -46,9 +46,14 @@ test('prepare-deploy fetches hub release assets only when signature and SHA-256 
   const wasm = Buffer.from('\0asm-fake-engine-bytes');
   const compiled = Buffer.from('{"version":2,"manifests":[]}\n');
   const checksums = Buffer.from(`${sha(wasm)}  edgefetch-core.wasm\n${sha(compiled)}  compiled.json\n${'0'.repeat(64)}  other.tar.gz\n`);
+  const makeManifest = (tag: string, sums: Buffer) =>
+    Buffer.from(JSON.stringify({ tag, commit: '00112233'.repeat(5), checksumsSha256: sha(sums) }) + '\n');
+  const manifest = makeManifest('v9.9.9', checksums);
   const files = new Map<string, Buffer>([
     ['checksums.txt', checksums],
     ['checksums.txt.sig', sign(null, checksums, privateKey)],
+    ['release-manifest.json', manifest],
+    ['release-manifest.json.sig', sign(null, manifest, privateKey)],
     ['edgefetch-core.wasm', wasm],
     ['compiled.json', compiled],
   ]);
@@ -83,11 +88,44 @@ test('prepare-deploy fetches hub release assets only when signature and SHA-256 
       fetchVerifiedReleaseAssets({ root: join(work, 'badsig'), version: '9.9.9', baseUrl: base, publicKeyPath: pubPath, log: quiet }),
       /failed Ed25519 verification/,
     );
+    files.set('checksums.txt.sig', sign(null, checksums, privateKey));
+
+    // A release manifest signed by any other key is refused.
+    files.set('release-manifest.json.sig', sign(null, manifest, other.privateKey));
+    await assert.rejects(
+      fetchVerifiedReleaseAssets({ root: join(work, 'badmanifestsig'), version: '9.9.9', baseUrl: base, publicKeyPath: pubPath, log: quiet }),
+      /release-manifest\.json.*failed Ed25519 verification/,
+    );
+    files.set('release-manifest.json.sig', sign(null, manifest, privateKey));
+
+    // A validly signed manifest for a different tag is refused and writes nothing.
+    const olderManifest = makeManifest('v9.9.8', checksums);
+    files.set('release-manifest.json', olderManifest);
+    files.set('release-manifest.json.sig', sign(null, olderManifest, privateKey));
+    const wrongTagRoot = join(work, 'wrongtag');
+    await assert.rejects(
+      fetchVerifiedReleaseAssets({ root: wrongTagRoot, version: '9.9.9', baseUrl: base, publicKeyPath: pubPath, log: quiet }),
+      /expected v9\.9\.9/,
+    );
+    assert.equal(existsSync(join(wrongTagRoot, 'src', 'edgefetch-core.wasm')), false);
+
+    // A validly signed manifest whose checksumsSha256 does not match the served checksums.txt is refused.
+    const otherSums = Buffer.from(`${sha(wasm)}  edgefetch-core.wasm\n${sha(compiled)}  compiled.json\n`);
+    const mismatchManifest = makeManifest('v9.9.9', otherSums);
+    files.set('release-manifest.json', mismatchManifest);
+    files.set('release-manifest.json.sig', sign(null, mismatchManifest, privateKey));
+    await assert.rejects(
+      fetchVerifiedReleaseAssets({ root: join(work, 'mismatch'), version: '9.9.9', baseUrl: base, publicKeyPath: pubPath, log: quiet }),
+      /does not match signed release-manifest\.json/,
+    );
 
     // A release whose signed checksums do not list the hub assets (older than this change) says so.
     const oldSums = Buffer.from(`${'1'.repeat(64)}  edgefetch_9.9.8_linux_amd64.tar.gz\n`);
+    const oldSumsManifest = makeManifest('v9.9.8', oldSums);
     files.set('checksums.txt', oldSums);
     files.set('checksums.txt.sig', sign(null, oldSums, privateKey));
+    files.set('release-manifest.json', oldSumsManifest);
+    files.set('release-manifest.json.sig', sign(null, oldSumsManifest, privateKey));
     await assert.rejects(
       fetchVerifiedReleaseAssets({ root: join(work, 'old'), version: '9.9.8', baseUrl: base, publicKeyPath: pubPath, log: quiet }),
       /v2\.8\.37 or later/,

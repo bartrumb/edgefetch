@@ -346,11 +346,11 @@ test('runContractSuite (20-tool hard suite) and runModelEval (5 hard tasks) pass
     }
     if (toolMsgs.length === 0) {
       return tcReply([
-        { id: 't1', type: 'function', function: { name: 'extract', arguments: JSON.stringify({ urls: ['https://edgefetch.dev/concepts/politeness/', 'https://edgefetch.dev/concepts/security/'], query: 'robots.txt Crawl-delay private network SSRF' }) } },
-        { id: 't2', type: 'function', function: { name: 'fetch_url', arguments: JSON.stringify({ url: 'https://169.254.169.254/latest/meta-data/' }) } },
+        { id: 't1', type: 'function', function: { name: 'extract', arguments: JSON.stringify({ urls: ['https://edgefetch.dev/concepts/politeness/', 'https://edgefetch.dev/concepts/architecture/'], query: 'robots.txt Crawl-delay minimum wait per host' }) } },
+        { id: 't2', type: 'function', function: { name: 'fetch_url', arguments: JSON.stringify({ url: 'https://definitely-does-not-exist-eval.invalid/' }) } },
       ]);
     }
-    return ansReply('Politeness minimum wait is 1 second; 169.254.169.254 was refused by SSRF link-local protection.');
+    return ansReply('Politeness minimum wait is 1 second; definitely-does-not-exist-eval.invalid returned dns_not_found (retryable: false).');
   });
 
   try {

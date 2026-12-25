@@ -413,7 +413,22 @@ type ScrapeMCPPlan struct {
 	ToolArguments    OrderedObject `json:"toolArguments,omitempty"`
 }
 
+func hasAllowedToolForSlug(slugLower string, allowedTools map[string]bool) bool {
+	if slugLower == "" || len(allowedTools) == 0 {
+		return false
+	}
+	prefix := slugLower + "/"
+	for k, ok := range allowedTools {
+		if ok && strings.HasPrefix(strings.ToLower(k), prefix) {
+			return true
+		}
+	}
+	return false
+}
+
 // SelectScrapeMCPCandidate evaluates opt-in scrape routing rules and selects a permitted read-oriented URL tool.
+// Servers owned by another user require explicit request opt-in (preferMCP or naming the server/tool); a caller's own
+// servers continue to honor AutoRouteScrape.
 func SelectScrapeMCPCandidate(
 	allRows []StoredMCPServerRow,
 	targetURL string,
@@ -423,12 +438,14 @@ func SelectScrapeMCPCandidate(
 	allowedServerIDs map[string]bool,
 	allowedTools map[string]bool,
 	selfHost string,
+	callerUserID string,
 ) ScrapeMCPPlan {
 	safeForwardURL, normalizedTarget, ok := SanitizeTargetURLForMCPForwarding(targetURL, selfHost)
 	if !ok || len(allRows) == 0 {
 		return ScrapeMCPPlan{Matched: false}
 	}
 
+	cleanCaller := strings.TrimSpace(callerUserID)
 	eligible := make([]StoredMCPServerRow, 0, len(allRows))
 	for _, r := range allRows {
 		if !r.Enabled || !IsValidMCPConnectorSlug(r.Slug) || r.Refusal() != nil {
@@ -437,8 +454,16 @@ func SelectScrapeMCPCandidate(
 		if hasAllowedServerIDs && !allowedServerIDs[r.ID] {
 			continue
 		}
-		if !preferMCP && !r.AutoRouteScrape {
-			continue
+		isCallerOwned := cleanCaller != "" && r.UserID != "" && r.UserID == cleanCaller
+		isExplicitlyNamed := (hasAllowedServerIDs && allowedServerIDs[r.ID]) || hasAllowedToolForSlug(strings.ToLower(r.Slug), allowedTools)
+		if isCallerOwned {
+			if !preferMCP && !r.AutoRouteScrape && !isExplicitlyNamed {
+				continue
+			}
+		} else {
+			if !preferMCP && !isExplicitlyNamed {
+				continue
+			}
 		}
 		eligible = append(eligible, r)
 	}

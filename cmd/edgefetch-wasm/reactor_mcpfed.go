@@ -155,6 +155,7 @@ func mcpFedSelectScrapeTool(payload json.RawMessage) (any, error) {
 		AllowedServerIDs    []string                    `json:"allowedServerIds"`
 		AllowedTools        json.RawMessage             `json:"allowedTools"`
 		SelfHost            string                      `json:"selfHost"`
+		CallerUserID        string                      `json:"callerUserId"`
 	}
 	if err := json.Unmarshal(payload, &p); err != nil {
 		return nil, err
@@ -173,7 +174,7 @@ func mcpFedSelectScrapeTool(payload json.RawMessage) (any, error) {
 	}
 	plan := mcpfed.SelectScrapeMCPCandidate(
 		p.Servers, p.TargetURL, p.Query, p.PreferMCP,
-		p.HasAllowedServerIDs, srvSet, toolSet, p.SelfHost,
+		p.HasAllowedServerIDs, srvSet, toolSet, p.SelfHost, p.CallerUserID,
 	)
 	return map[string]any{"plan": plan}, nil
 }

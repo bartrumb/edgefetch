@@ -344,6 +344,7 @@ export async function tryScrapeViaConnectedMcp(
     allowedServerIds: [...(allowedServerIds ?? [])],
     allowedTools: [...(params.allowedMcpTools ?? [])],
     selfHost: params.selfHost ?? '',
+    callerUserId: params.userId,
   });
   if (!plan.matched) return null;
 

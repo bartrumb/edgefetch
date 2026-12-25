@@ -55,7 +55,10 @@ const TOOLS: Record<string, Tool> = {
   query_mcp: passedTo('executeQueryMcp'),
   list_agents: {
     uses: 'listFleet',
-    run: async ({ deps }) => ({ status: 200, body: { ...(await deps.listFleet()) } }),
+    run: async ({ deps }) => {
+      const t0 = Date.now();
+      return { status: 200, body: { via: 'hub', ...(await deps.listFleet()), durationMs: Math.max(0, Date.now() - t0) } };
+    },
   },
   read_artifact: {
     uses: 'readArtifact',
@@ -64,17 +67,33 @@ const TOOLS: Record<string, Tool> = {
   },
   search_artifact: {
     uses: 'searchArtifact',
-    run: ({ args, userId, deps }) =>
-      stored(deps.searchArtifact!({ ...(args as unknown as Parameters<NonNullable<McpServerDeps['searchArtifact']>>[0]), userId }), (out) => out.result),
+    run: ({ args, userId, deps }) => {
+      const t0 = Date.now();
+      return stored(deps.searchArtifact!({ ...(args as unknown as Parameters<NonNullable<McpServerDeps['searchArtifact']>>[0]), userId }), (out) => ({
+        via: 'hub',
+        durationMs: Math.max(0, Date.now() - t0),
+        ...out.result,
+      }));
+    },
   },
   search_collection: {
     uses: 'searchCollection',
-    run: ({ args, userId, deps }) =>
-      stored(deps.searchCollection!({ ...(args as unknown as Parameters<NonNullable<McpServerDeps['searchCollection']>>[0]), userId }), ({ hits }) => ({ hits })),
+    run: ({ args, userId, deps }) => {
+      const t0 = Date.now();
+      return stored(deps.searchCollection!({ ...(args as unknown as Parameters<NonNullable<McpServerDeps['searchCollection']>>[0]), userId }), ({ hits }) => ({
+        via: 'hub',
+        durationMs: Math.max(0, Date.now() - t0),
+        hits,
+      }));
+    },
   },
   find_extractors: {
     uses: 'findExtractors',
-    run: async ({ args, deps }) => ({ status: 200, body: { matches: deps.findExtractors!(args as { query: string }) } }),
+    run: async ({ args, deps }) => {
+      const t0 = Date.now();
+      const matches = deps.findExtractors!(args as { query: string });
+      return { status: 200, body: { via: 'hub', durationMs: Math.max(0, Date.now() - t0), matches } };
+    },
   },
   discover_mcps: { uses: 'discoverMcps', run: ({ args, deps }) => deps.discoverMcps!(args) },
 };

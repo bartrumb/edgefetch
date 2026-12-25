@@ -367,23 +367,36 @@ func (h *RouteHandler) scrapeAllowed(ctx context.Context, r scrapeRun, span *ote
 			ifNoneMatch = strings.TrimSpace(r.hdr.Get("If-None-Match"))
 		}
 		if hit, status, via := h.checkScrapeCache(ctx, r.req.cacheURL(r.u, r.opts), r.ownerID, maxAgeMs, ifNoneMatch); status != 0 {
-			if hit != nil && status == http.StatusOK {
-				if r.req.DiscoverLlmsTxt != nil && !*r.req.DiscoverLlmsTxt && !r.opts.wants("llmsTxt") {
-					delete(hit, "llms")
-					delete(hit, "llmsTxt")
+			skipCompanionHit := r.req.DiscoverLlmsTxt != nil && !*r.req.DiscoverLlmsTxt && hit != nil && strField(hit["sourceUsed"]) == "companion_markdown"
+			if !skipCompanionHit {
+				if hit != nil && status == http.StatusOK {
+					if r.req.DiscoverLlmsTxt != nil && !*r.req.DiscoverLlmsTxt && !r.opts.wants("llmsTxt") {
+						delete(hit, "llms")
+						delete(hit, "llmsTxt")
+					}
+					keepPage(ctx, hit, false)
+					h.cutToMaxChars(ctx, hit, r.req, r.ownerID)
+					if !r.req.skipFormatProjection {
+						projectScrapeFormats(hit, r.opts.formats)
+					}
 				}
-				keepPage(ctx, hit, false)
-				h.cutToMaxChars(ctx, hit, r.req, r.ownerID)
-				if !r.req.skipFormatProjection {
-					projectScrapeFormats(hit, r.opts.formats)
-				}
+				return &scrapeAnswer{body: hit, via: via, status: status}
 			}
-			return &scrapeAnswer{body: hit, via: via, status: status}
 		}
 	case maxAgeMs == 0:
 		known, knownETag = h.peekScrapeCacheForRevalidation(ctx, r.req.cacheURL(r.u, r.opts), r.ownerID)
 		if fromAdapterAPI(known) { // its ETag belongs to the API, not to the page
 			known, knownETag = nil, ""
+		} else if known != nil && strField(known["sourceUsed"]) == "companion_markdown" {
+			// Companion Markdown requires both the origin HTML ETag and the companion .md ETag/URL (and llms discovery enabled).
+			origETag := strField(known["_originEtag"])
+			compURL := strField(known["sourceUrl"])
+			compETag := strField(known["etag"])
+			if (r.req.DiscoverLlmsTxt != nil && !*r.req.DiscoverLlmsTxt) || origETag == "" || compURL == "" || compETag == "" {
+				known, knownETag = nil, ""
+			} else {
+				knownETag = origETag
+			}
 		}
 	}
 
@@ -463,11 +476,17 @@ func (h *RouteHandler) scrapePage(ctx context.Context, r scrapeRun, known map[st
 	u, interactSpec := r.u, r.interact()
 	// The query is not sent: the hub needs the whole page for the other formats, and picks the passages itself.
 	discoverLlms := r.req.DiscoverLlmsTxt == nil || *r.req.DiscoverLlmsTxt || r.opts.wants("llmsTxt")
+	compURL, compETag := "", ""
+	if known != nil && strField(known["sourceUsed"]) == "companion_markdown" {
+		compURL = strField(known["sourceUrl"])
+		compETag = strField(known["etag"])
+	}
 	call := crawl.FetchCall{
 		MaxSeconds: defaultScrapeSeconds,
 		Options:    crawl.Options{Concurrency: 1, IncludeBody: true, RespectRobots: crawl.Bool(r.respectRobots), DiscoverLlms: crawl.Bool(discoverLlms)},
 		Requests: []crawl.Request{{
 			ID: "scrape-1", URL: u, Kind: r.kind(), IfNoneMatch: knownETag,
+			CompanionURL: compURL, CompanionIfNoneMatch: compETag,
 			DiscoverLlms: crawl.Bool(discoverLlms), RenderMode: r.req.RenderMode, Mobile: r.req.Mobile, Interact: interactSpec,
 			StoreLarge: interactSpec == nil,
 		}},
@@ -491,6 +510,28 @@ func (h *RouteHandler) scrapePage(ctx context.Context, r scrapeRun, known map[st
 	}
 	markChallengeResults(&reply)
 	res := reply.Results[0]
+	if res.Status == http.StatusNotModified && res.CompanionModified {
+		// Origin HTML was 304, but the companion .md changed or disappeared: re-fetch unconditionally once.
+		known = nil
+		call.Requests[0].IfNoneMatch = ""
+		call.Requests[0].CompanionURL = ""
+		call.Requests[0].CompanionIfNoneMatch = ""
+		reply, via, dStatus, err = h.fetchPage(ctx, r, call)
+		if err != nil {
+			return &scrapeAnswer{
+				body:          map[string]any{"ok": false, "error": dispatchErrorBody(err)["error"], "message": err.Error()},
+				via:           via,
+				status:        firstPositiveStatus(dStatus, http.StatusServiceUnavailable),
+				retryAfterSec: retryAfterSeconds(err),
+				problem:       err.Error(),
+			}
+		}
+		if len(reply.Results) == 0 {
+			return &scrapeAnswer{body: map[string]any{"ok": false, "error": "empty_reply"}, via: via, status: http.StatusBadGateway, problem: "empty_reply"}
+		}
+		markChallengeResults(&reply)
+		res = reply.Results[0]
+	}
 	if bypassHost := crawl.RobotsBypassHostFromTrace(res.Trace); bypassHost != "" && span != nil {
 		span.SetAttribute("edgefetch.robots.bypassed", true)
 		span.SetAttribute("edgefetch.robots.bypass_host", bypassHost)
@@ -896,7 +937,7 @@ func (h *RouteHandler) buildExtractedScrapeOutput(
 	h.addLlmsTxt(ctx, out, res, run)
 	originETag := firstNonEmpty(res.ETag, lowerHeadersMap(res.ResponseHeaders)["etag"])
 	if page != nil {
-		if len(page.sources()) > 0 {
+		if len(page.sources()) > 0 && (!usedCompanion || live) {
 			originETag = "" // the page can stay the same while the source changes
 		}
 		if req.CheckPromptInjection {

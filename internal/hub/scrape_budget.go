@@ -21,7 +21,7 @@ func (h *RouteHandler) cutToMaxChars(ctx context.Context, out map[string]any, re
 	opts := req.options()
 	if opts.wants("markdown", "text") {
 		h.cutMarkdown(ctx, out, req, markdownShare(out, req.MaxChars, opts), ownerID)
-		if opts.wants("text") && (fromAdapterAPI(out) || strings.HasSuffix(strField(out["via"]), ocrViaSuffix)) {
+		if opts.wants("text") && (fromAdapterAPI(out) || strField(out["sourceUsed"]) == "companion_markdown" || strings.HasSuffix(strField(out["via"]), ocrViaSuffix)) {
 			out["text"] = out["markdown"]
 		}
 	}

@@ -26,6 +26,9 @@ var reHostedATS = regexp.MustCompile(`^(?:greenhouse(?:-eu)?|ashby|lever(?:-eu)?
 
 // fromAdapterAPI reports that an answer was made from a site's API and not from its page.
 func fromAdapterAPI(out map[string]any) bool {
+	if su := strField(out["sourceUsed"]); su != "" {
+		return su == "adapter_twin"
+	}
 	meta, _ := out["metadata"].(map[string]any)
 	return strField(meta["alternateMarkdownUrl"]) != ""
 }

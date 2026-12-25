@@ -68,8 +68,10 @@ type Request struct {
 	Kind            classify.Kind `json:"kind"`
 	KindAuto        bool          `json:"kindAuto,omitempty"`
 	Accept          string        `json:"accept,omitempty"`
-	IfNoneMatch     string        `json:"ifNoneMatch,omitempty"`
-	IfModifiedSince string        `json:"ifModifiedSince,omitempty"`
+	IfNoneMatch          string        `json:"ifNoneMatch,omitempty"`
+	IfModifiedSince      string        `json:"ifModifiedSince,omitempty"`
+	CompanionURL         string        `json:"companionUrl,omitempty"`
+	CompanionIfNoneMatch string        `json:"companionIfNoneMatch,omitempty"`
 	Formats         []string      `json:"formats,omitempty"`
 	OnlyMainContent *bool         `json:"onlyMainContent,omitempty"`
 	// IncludeImages keeps inline images in the Markdown (default true, like the hub). The `images` format is
@@ -324,6 +326,7 @@ type Result struct {
 	Images            []extract.ImageInfo            `json:"images,omitempty"`
 	Branding          *extract.BrandingProfile       `json:"branding,omitempty"`
 	Llms              *extract.LlmsDiscovery         `json:"llms,omitempty"`
+	CompanionModified bool                           `json:"companionModified,omitempty"`
 	Rendered          bool                           `json:"rendered,omitempty"`
 	BlockedTrackers   *int                           `json:"blockedTrackers,omitempty"`
 	SessionID         string                         `json:"sessionId,omitempty"`

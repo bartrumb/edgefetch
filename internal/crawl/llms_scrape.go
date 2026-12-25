@@ -245,6 +245,57 @@ func (c *Crawler) runAuxiliaryFetchProbe(ctx context.Context, targetURL, accept 
 	return res, raw, true
 }
 
+// probeCompanionNotModified checks whether a cached companion Markdown file is still unchanged (304 Not Modified)
+// using a conditional metadata probe (no artificial self-pause, while still enforcing URL policy, robots.txt,
+// Crawl-delay, PenaltyDelay, circuit breakers, and same-host redirects).
+func (c *Crawler) probeCompanionNotModified(ctx context.Context, targetURL, ifNoneMatch string, opts Options) bool {
+	if strings.TrimSpace(targetURL) == "" || strings.TrimSpace(ifNoneMatch) == "" {
+		return false
+	}
+	parsed, err := url.Parse(targetURL)
+	if err != nil {
+		return false
+	}
+	if c.allow != nil {
+		if err := c.allow(parsed); err != nil {
+			return false
+		}
+	}
+	if c.hostStateFor(hostOf(targetURL)).PenaltyDelay(c.Now()) > 0 {
+		return false
+	}
+	auxOpts := opts
+	auxOpts.IncludeBody = false
+	auxOpts.MaxBytes = companionMaxBytes(auxOpts.MaxBytes)
+	if auxOpts.TimeoutMs > 8_000 {
+		auxOpts.TimeoutMs = 8_000
+	}
+	auxOpts.Retries = 0
+	gap := time.Duration(opts.GapMs) * time.Millisecond
+	silentLog := slog.New(slog.NewTextHandler(io.Discard, nil))
+	res, cancelled := c.runRequestWithRedirects(
+		ctx,
+		Request{
+			ID:            "aux-reval",
+			URL:           targetURL,
+			Kind:          classify.KindText,
+			Accept:        "text/markdown",
+			IfNoneMatch:   ifNoneMatch,
+			DiscoverLlms:  Bool(false),
+			metadataProbe: true,
+			auxiliary:     true,
+			RedirectsTo:   SameHost,
+		},
+		auxOpts,
+		true,
+		0,
+		0,
+		gap,
+		silentLog,
+	)
+	return !cancelled && res.Outcome == classify.OutcomeOK && res.Status == http.StatusNotModified && res.CfMitigated == ""
+}
+
 func (c *Crawler) discoverHostLlms(ctx context.Context, pageURL string, opts Options) *extract.LlmsDiscovery {
 	u, err := url.Parse(pageURL)
 	if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" {
@@ -448,66 +499,78 @@ func (c *Crawler) enrichResult(ctx context.Context, r Request, opts Options, raw
 	ct := strings.ToLower(res.ContentType)
 	isOriginMarkdown := strings.Contains(ct, "text/markdown") || strings.Contains(ct, "text/x-markdown")
 
-	if res.PDFEngine == "" && shouldDiscoverLlms(r, opts) && res.Outcome == classify.OutcomeOK && res.Status != http.StatusNotModified && r.URL != "" {
-		targetForLlms := res.FinalURL
-		if targetForLlms == "" {
-			targetForLlms = r.URL
-		}
-		disc := c.discoverHostLlms(ctx, targetForLlms, opts)
-		preferMd := !isOriginMarkdown && (r.PreferLlmsMarkdown == nil || *r.PreferLlmsMarkdown)
-		htmlAlt := ""
-		if preferMd && len(rawBody) > 0 && !extract.IsPDFBytes(rawBody) {
-			headPrefix := rawBody[:min(len(rawBody), 64<<10)]
-			if alt := extract.ExtractHTMLMarkdownAlternateURL(string(headPrefix), targetForLlms); sameHostHTTPS(alt, targetForLlms) {
-				htmlAlt = alt
-			}
-		}
-		candidate := ""
-		if disc != nil {
-			candidate = disc.CompanionMdURL
-		}
-		if candidate == "" && htmlAlt != "" {
-			candidate = htmlAlt
-		}
-		if candidate == "" && preferMd && disc != nil && disc.Found {
-			candidate = extract.CandidateCompanionMarkdownURL(targetForLlms)
-		}
-		if preferMd && candidate != "" {
-			if comp, ok := c.tryFetchCompanionMarkdown(ctx, candidate, opts); ok {
-				if disc == nil {
-					disc = &extract.LlmsDiscovery{Found: false}
+	if res.PDFEngine == "" && shouldDiscoverLlms(r, opts) && res.Outcome == classify.OutcomeOK && r.URL != "" {
+		if res.Status == http.StatusNotModified {
+			if r.CompanionURL != "" && r.CompanionIfNoneMatch != "" {
+				refURL := res.FinalURL
+				if refURL == "" {
+					refURL = r.URL
 				}
-				disc.CompanionMdURL = candidate
-				disc.CompanionContentType = comp.contentType
-				disc.CompanionETag = comp.etag
-				disc.CompanionLastModified = comp.lastModified
-				disc.CompanionCacheControl = comp.cacheControl
-				disc.CompanionCacheStatus = comp.cacheStatus
-				disc.CompanionAge = comp.age
-				disc.CompanionSHA256 = comp.sha256
-				originLastMod := res.LastModified
-				if originLastMod == "" {
-					originLastMod = headerFoldValue(res.ResponseHeaders, "last-modified")
-				}
-				originT, okOrigin := ParseHTTPOrRFC3339Time(originLastMod)
-				compT, okComp := ParseHTTPOrRFC3339Time(comp.lastModified)
-				if okOrigin && okComp && originT.After(compT) {
-					disc.CompanionStale = true
-				} else {
-					disc.UsedCompanionMd = true
-					mdBody := comp.body
-					if r.Query != "" {
-						mdBody = extract.RerankPassages(mdBody, r.Query, 24_000)
-					}
-					if r.RedactPII {
-						mdBody = extract.RedactPII(mdBody)
-					}
-					res.Markdown = mdBody
+				if !sameHostHTTPS(r.CompanionURL, refURL) || !c.probeCompanionNotModified(ctx, r.CompanionURL, r.CompanionIfNoneMatch, opts) {
+					res.CompanionModified = true
 				}
 			}
-		}
-		if disc != nil {
-			res.Llms = disc
+		} else {
+			targetForLlms := res.FinalURL
+			if targetForLlms == "" {
+				targetForLlms = r.URL
+			}
+			disc := c.discoverHostLlms(ctx, targetForLlms, opts)
+			preferMd := !isOriginMarkdown && (r.PreferLlmsMarkdown == nil || *r.PreferLlmsMarkdown)
+			htmlAlt := ""
+			if preferMd && len(rawBody) > 0 && !extract.IsPDFBytes(rawBody) {
+				headPrefix := rawBody[:min(len(rawBody), 64<<10)]
+				if alt := extract.ExtractHTMLMarkdownAlternateURL(string(headPrefix), targetForLlms); sameHostHTTPS(alt, targetForLlms) {
+					htmlAlt = alt
+				}
+			}
+			candidate := ""
+			if disc != nil {
+				candidate = disc.CompanionMdURL
+			}
+			if candidate == "" && htmlAlt != "" {
+				candidate = htmlAlt
+			}
+			if candidate == "" && preferMd && disc != nil && disc.Found {
+				candidate = extract.CandidateCompanionMarkdownURL(targetForLlms)
+			}
+			if preferMd && candidate != "" {
+				if comp, ok := c.tryFetchCompanionMarkdown(ctx, candidate, opts); ok {
+					if disc == nil {
+						disc = &extract.LlmsDiscovery{Found: false}
+					}
+					disc.CompanionMdURL = candidate
+					disc.CompanionContentType = comp.contentType
+					disc.CompanionETag = comp.etag
+					disc.CompanionLastModified = comp.lastModified
+					disc.CompanionCacheControl = comp.cacheControl
+					disc.CompanionCacheStatus = comp.cacheStatus
+					disc.CompanionAge = comp.age
+					disc.CompanionSHA256 = comp.sha256
+					originLastMod := res.LastModified
+					if originLastMod == "" {
+						originLastMod = headerFoldValue(res.ResponseHeaders, "last-modified")
+					}
+					originT, okOrigin := ParseHTTPOrRFC3339Time(originLastMod)
+					compT, okComp := ParseHTTPOrRFC3339Time(comp.lastModified)
+					if okOrigin && okComp && originT.After(compT) {
+						disc.CompanionStale = true
+					} else {
+						disc.UsedCompanionMd = true
+						mdBody := comp.body
+						if r.Query != "" {
+							mdBody = extract.RerankPassages(mdBody, r.Query, 24_000)
+						}
+						if r.RedactPII {
+							mdBody = extract.RedactPII(mdBody)
+						}
+						res.Markdown = mdBody
+					}
+				}
+			}
+			if disc != nil {
+				res.Llms = disc
+			}
 		}
 	}
 

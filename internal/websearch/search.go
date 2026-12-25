@@ -600,13 +600,19 @@ func (s *Search) fusedCacheReplied(ev SearchEvent, _ *SearchAction) {
 func (s *Search) applyFusedSnapshot(snap *FusedCacheSnapshot, act *SearchAction) {
 	s.Results = slices.Clone(snap.Results)
 	var viaParts []string
-	for _, m := range snap.Maps {
-		if m != "" {
-			viaParts = append(viaParts, m)
-			s.Lists = append(s.Lists, List{Provider: m})
+	cachedNames := make([]string, 0, len(snap.Providers)+1)
+	if len(snap.Maps) > 0 {
+		hasMap := false
+		for _, m := range snap.Maps {
+			if m != "" {
+				hasMap = true
+				s.Lists = append(s.Lists, List{Provider: m})
+			}
+		}
+		if hasMap {
+			cachedNames = append(cachedNames, "edge-map")
 		}
 	}
-	cachedNames := make([]string, 0, len(snap.Providers))
 	for _, p := range snap.Providers {
 		if p.Provider == "" {
 			continue

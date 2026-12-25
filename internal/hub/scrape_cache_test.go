@@ -2,7 +2,13 @@ package hub
 
 import (
 	"context"
+	"io"
+	"log/slog"
 	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/bartrumb/edgefetch/v2/internal/crawl"
@@ -93,5 +99,131 @@ func TestConditionalRevalidationSetsOriginStatus304(t *testing.T) {
 	}
 	if _, leaked := out["_originEtag"]; leaked {
 		t.Fatalf("_originEtag must not leak in revalidated response: %+v", out)
+	}
+}
+
+func TestCompanionMarkdownConditionalRevalidationAndStaleInvalidate(t *testing.T) {
+	var mdVersion atomic.Int32
+	mdVersion.Store(1)
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/robots.txt":
+			w.Header().Set("Content-Type", "text/plain")
+			_, _ = w.Write([]byte("User-agent: *\nAllow: /\n"))
+		case "/llms.txt":
+			w.WriteHeader(http.StatusNotFound)
+		case "/obs/":
+			if r.Header.Get("If-None-Match") == `W/"html-1"` {
+				w.Header().Set("ETag", `W/"html-1"`)
+				w.WriteHeader(http.StatusNotModified)
+				return
+			}
+			w.Header().Set("Content-Type", "text/html; charset=utf-8")
+			w.Header().Set("ETag", `W/"html-1"`)
+			// Include embedded __NEXT_DATA__ JSON so page.scripts != nil, ensuring originETag is preserved for companion_markdown.
+			_, _ = w.Write([]byte(`<!doctype html><html><head><title>Observability</title><link rel="alternate" type="text/markdown" href="/obs/index.md"></head><body><main><h1>Observability HTML</h1><p>Live HTML version of the observability page with enough text to render cleanly.</p></main><script id="__NEXT_DATA__" type="application/json">{"props":{"pageProps":{"title":"Observability","body":"Hydrated fallback"}}}</script></body></html>`))
+		case "/obs/index.md":
+			ver := mdVersion.Load()
+			etag := `W/"md-1"`
+			body := "# Observability v1\n\nCompanion Markdown body version one for revalidation testing."
+			if ver == 2 {
+				etag = `W/"md-2"`
+				body = "# Observability v2\n\nCompanion Markdown body version two after upstream edit."
+			}
+			if r.Header.Get("If-None-Match") == etag {
+				w.Header().Set("ETag", etag)
+				w.WriteHeader(http.StatusNotModified)
+				return
+			}
+			w.Header().Set("Content-Type", "text/markdown; charset=utf-8")
+			w.Header().Set("ETag", etag)
+			_, _ = w.Write([]byte(body))
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	defer srv.Close()
+
+	c := crawl.NewCrawler(srv.Client().Transport, func(*url.URL) error { return nil }, "EdgeFetchTest/1.0", slog.New(slog.NewTextHandler(io.Discard, nil)))
+	h := NewRouteHandler(RouteDeps{
+		AllowURL: func(*url.URL) error { return nil },
+		DispatchFetch: func(ctx context.Context, call crawl.FetchCall, _, _ string, _ http.Header) (crawl.FetchReply, string, int, error) {
+			opts := call.Options
+			opts.PauseMs = 1
+			opts.PauseJitterMs = 0
+			return crawl.FetchReply{Results: c.Run(ctx, call.Requests, opts)}, "agent:node-1", http.StatusOK, nil
+		},
+	})
+
+	maxAge0 := int64(0)
+	preferTrue := true
+	pageURL := srv.URL + "/obs/"
+
+	// 1. Cold companion-Markdown scrape caches both _originEtag and companion etag.
+	out1, via1, st1 := h.ExecuteScrape(context.Background(), ScrapeRequest{
+		URL:                  pageURL,
+		PreferOriginMarkdown: &preferTrue,
+		MaxAgeMs:             &maxAge0,
+	}, http.Header{}, "owner")
+	if st1 != http.StatusOK || via1 != "agent:node-1" || out1["cached"] != false || out1["sourceUsed"] != "companion_markdown" {
+		t.Fatalf("cold companion scrape unexpected: status=%d via=%q out=%+v", st1, via1, out1)
+	}
+	if out1["etag"] != `W/"md-1"` {
+		t.Fatalf("expected companion etag W/\"md-1\", got %v", out1["etag"])
+	}
+
+	// 2. Sequential warm maxAgeMs:0 call validates both HTML (304) and companion .md (304).
+	out2, via2, st2 := h.ExecuteScrape(context.Background(), ScrapeRequest{
+		URL:                  pageURL,
+		PreferOriginMarkdown: &preferTrue,
+		MaxAgeMs:             &maxAge0,
+	}, http.Header{}, "owner")
+	if st2 != http.StatusOK || via2 != "cache:r2-d1" || out2["cached"] != true || out2["revalidated"] != true || out2["originStatus"] != http.StatusNotModified {
+		t.Fatalf("expected companion 304 revalidation, got status=%d via=%q out=%+v", st2, via2, out2)
+	}
+	if out2["sourceUsed"] != "companion_markdown" || out2["etag"] != `W/"md-1"` {
+		t.Fatalf("revalidated companion lost provenance/etag: %+v", out2)
+	}
+	if meta2, _ := out2["metadata"].(map[string]any); meta2["originEtag"] != `W/"html-1"` {
+		t.Fatalf("expected metadata.originEtag preserved on 304, got %+v", meta2)
+	}
+	if _, leaked := out2["_originEtag"]; leaked {
+		t.Fatalf("_originEtag must not leak on companion 304: %+v", out2)
+	}
+
+	// 3. Companion .md changes while HTML stays 304 -> re-fetches unconditionally and serves updated Markdown + new ETag.
+	mdVersion.Store(2)
+	out3, via3, st3 := h.ExecuteScrape(context.Background(), ScrapeRequest{
+		URL:                  pageURL,
+		PreferOriginMarkdown: &preferTrue,
+		MaxAgeMs:             &maxAge0,
+	}, http.Header{}, "owner")
+	if st3 != http.StatusOK || via3 != "agent:node-1" || out3["cached"] != false || out3["originStatus"] != http.StatusOK {
+		t.Fatalf("expected fresh fetch when companion changed, got status=%d via=%q out=%+v", st3, via3, out3)
+	}
+	if out3["etag"] != `W/"md-2"` || !strings.Contains(strField(out3["markdown"]), "Observability v2") {
+		t.Fatalf("expected updated companion v2 body & etag, got etag=%v md=%q", out3["etag"], strField(out3["markdown"]))
+	}
+
+	// 4. Subsequent maxAgeMs:0 call 304-revalidates cleanly against the new v2 companion ETag.
+	out4, via4, st4 := h.ExecuteScrape(context.Background(), ScrapeRequest{
+		URL:                  pageURL,
+		PreferOriginMarkdown: &preferTrue,
+		MaxAgeMs:             &maxAge0,
+	}, http.Header{}, "owner")
+	if st4 != http.StatusOK || via4 != "cache:r2-d1" || out4["cached"] != true || out4["revalidated"] != true || out4["originStatus"] != http.StatusNotModified || out4["etag"] != `W/"md-2"` {
+		t.Fatalf("expected 304 revalidation against v2 companion etag, got status=%d via=%q out=%+v", st4, via4, out4)
+	}
+
+	// 5. Explicit discoverLlmsTxt:false must not serve a cached companion_markdown entry.
+	discoverFalse := false
+	maxAgeWarm := int64(60_000)
+	out5, _, st5 := h.ExecuteScrape(context.Background(), ScrapeRequest{
+		URL:             pageURL,
+		DiscoverLlmsTxt: &discoverFalse,
+		MaxAgeMs:        &maxAgeWarm,
+	}, http.Header{}, "owner")
+	if st5 != http.StatusOK || out5["sourceUsed"] == "companion_markdown" || !strings.Contains(strField(out5["markdown"]), "Observability HTML") {
+		t.Fatalf("discoverLlmsTxt:false must bypass cached companion_markdown and serve HTML, got status=%d out=%+v", st5, out5)
 	}
 }

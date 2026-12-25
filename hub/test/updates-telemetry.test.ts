@@ -39,13 +39,13 @@ test('checkHubUpdateStatus asks GitHub once an hour, whatever nodes are connecte
   };
   const t0 = 1_700_000_000_000;
   const check = (nowMs: number, env = {}, agents = [{ siteId: 'pi', version: '2.8.0' }]) =>
-    checkHubUpdateStatus({ currentVersion: '2.9.18', agents, env: { SAFE_PUBLIC_FETCH, ...env }, nowMs });
+    checkHubUpdateStatus({ currentVersion: '2.9.19', agents, env: { SAFE_PUBLIC_FETCH, ...env }, nowMs });
 
   assert.equal((await check(t0, { EDGEFETCH_DISABLE_UPDATE_CHECK: '1' })).pillStatus, 'disabled');
   assert.deepEqual(asked, []);
 
   const behind = await check(t0);
-  assert.deepEqual(asked, ['https://api.github.com/repos/bartrumb/edgefetch/releases/latest EdgeFetch-Hub/2.9.18']);
+  assert.deepEqual(asked, ['https://api.github.com/repos/bartrumb/edgefetch/releases/latest EdgeFetch-Hub/2.9.19']);
   assert.equal(behind.pillLabel, 'Update available (v2.9.3)');
   assert.deepEqual(behind.outdatedAgents, [{ siteId: 'pi', version: 'v2.8.0' }]);
   assert.equal((await check(t0 + 30 * 60_000, {}, [])).pillStatus, 'up_to_date');
@@ -102,7 +102,7 @@ test('/admin Update Pill + POST /admin/api/telemetry CSRF toggle + hub_settings 
     };
     assert.equal(st0.devTelemetry?.enabled, false);
     assert.equal(st0.devTelemetry?.source, 'default_off');
-    assert.ok(st0.updateStatus?.pillLabel.includes('v2.9.18'));
+    assert.ok(st0.updateStatus?.pillLabel.includes('v2.9.19'));
 
     // POST /admin/api/telemetry without CSRF -> 403
     const badCsrf = await hubWorker.fetch(

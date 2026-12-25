@@ -301,8 +301,9 @@ if (isMainModule) {
   const rawSource = inputPath
     ? readFileSync(resolve(inputPath), 'utf8')
     : await (async () => {
-        const resp = await fetch(CERTDATA_SOURCE_URL);
+        const resp = await fetch(CERTDATA_SOURCE_URL, { signal: AbortSignal.timeout(30_000) });
         if (!resp.ok) {
+          await resp.body?.cancel();
           throw new Error(`Failed to fetch ${CERTDATA_SOURCE_URL}: HTTP ${resp.status}`);
         }
         return await resp.text();

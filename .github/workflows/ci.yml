@@ -428,7 +428,7 @@ jobs:
           docker buildx build --load --platform linux/amd64 -t edgefetch-ci:smoke -f addon/Dockerfile .
           sed 's/^profile edgefetch/profile c3b8e9a1_edgefetch/' addon/apparmor.txt > /tmp/haos_edgefetch.apparmor
           sudo apparmor_parser -r /tmp/haos_edgefetch.apparmor
-          mkdir -p /tmp/ef-ha-data /tmp/ef-aio-data
+          mkdir -p /tmp/ef-ha-data
           chmod 0755 /tmp/ef-ha-data
           printf '{"hub_url":"https://example.com","agent_token":"0123456789abcdef0123456789abcdef","site_id":"ci-node"}' > /tmp/ef-ha-data/options.json
           chmod 0644 /tmp/ef-ha-data/options.json
@@ -440,7 +440,7 @@ jobs:
             -p 127.0.0.1:18080:8080 \
             --entrypoint /edgefetch \
             edgefetch-ci:smoke --mode=server --addr=0.0.0.0:8080
-          trap 'kill "${sserver_pid:-}" 2>/dev/null || true; sudo dmesg | grep -i edgefetch || true; docker logs ef-smoke || true; docker stop ef-smoke || true; docker logs ef-seccomp-smoke 2>/dev/null || true; docker stop ef-seccomp-smoke 2>/dev/null || true; docker logs ef-aio-smoke 2>/dev/null || true; docker stop ef-aio-smoke 2>/dev/null || true; docker stop ef-nocert-srv 2>/dev/null || true; docker volume rm ef-aio-data 2>/dev/null || true; docker rm -f ef-nocert-extract 2>/dev/null || true' EXIT
+          trap 'kill "${sserver_pid:-}" 2>/dev/null || true; sudo dmesg | grep -i edgefetch || true; docker logs ef-smoke || true; docker stop ef-smoke || true; docker logs ef-seccomp-smoke 2>/dev/null || true; docker stop ef-seccomp-smoke 2>/dev/null || true; docker logs ef-aio-smoke 2>/dev/null || true; docker stop ef-aio-smoke 2>/dev/null || true; docker logs ef-nocert-srv 2>/dev/null || true; docker stop ef-nocert-srv 2>/dev/null || true; docker volume rm ef-aio-data 2>/dev/null || true; docker rm -f ef-nocert-extract 2>/dev/null || true' EXIT
           for i in $(seq 1 20); do
             curl -fsS http://127.0.0.1:18080/healthz >/dev/null && break
             sleep 0.5

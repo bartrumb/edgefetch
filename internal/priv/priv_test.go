@@ -42,16 +42,20 @@ func TestLockDownSecretPathsDataFirstSymlinkAndErrorFailClosed(t *testing.T) {
 		t.Fatalf("expected non-root no-op, got err=%v ops=%v", err, ops)
 	}
 
-	// 2. Root locks `/data` (0700) FIRST, before `options.json` (0600), even when `options.json` is absent.
+	// 2. Root leaves `/data` untouched when `options.json` does not exist.
 	emptyData := filepath.Join(tmp, "empty-data")
 	if err := os.MkdirAll(emptyData, 0o755); err != nil {
 		t.Fatalf("mkdir empty-data: %v", err)
 	}
+	ops = nil
 	if err := lockDownSecretPathsWith(0, emptyData, chownRec, chmodRec, filepath.Join(emptyData, "options.json")); err != nil {
-		t.Fatalf("expected missing options.json to still lock /data cleanly: %v", err)
+		t.Fatalf("expected missing options.json to be a clean no-op: %v", err)
 	}
-	if st, err := os.Stat(emptyData); err != nil || st.Mode().Perm() != 0o700 {
-		t.Fatalf("expected empty-data mode 0700, got %v (err=%v)", st.Mode().Perm(), err)
+	if len(ops) != 0 {
+		t.Fatalf("expected zero chown/chmod ops when options.json is absent, got %v", ops)
+	}
+	if st, err := os.Stat(emptyData); err != nil || st.Mode().Perm() != 0o755 {
+		t.Fatalf("expected empty-data mode 0755 untouched, got %o (err=%v)", st.Mode().Perm(), err)
 	}
 
 	// 3. Verify strict ordering: dataDir chown+chmod runs BEFORE options.json chown+chmod.
@@ -136,27 +140,31 @@ func TestLockDownSecretPathsBranchesAndPublicEntrypoints(t *testing.T) {
 	if err := os.WriteFile(regFile, []byte("x"), 0o600); err != nil {
 		t.Fatalf("write regFile: %v", err)
 	}
-	if err := lockDownSecretPathsWith(0, filepath.Join(regFile, "child"), noopChown, realChmod); !errors.Is(err, syscall.ENOTDIR) {
+	badData := filepath.Join(regFile, "child")
+	if err := lockDownSecretPathsWith(0, badData, noopChown, realChmod, filepath.Join(badData, "options.json")); !errors.Is(err, syscall.ENOTDIR) {
 		t.Fatalf("expected ENOTDIR error on dataDir, got %v", err)
 	}
 
-	// 4. dataDir is symlink -> fail closed.
+	// 4. dataDir is symlink -> fail closed when target options file exists inside it.
 	symDir := filepath.Join(tmp, "sym-data")
 	if err := os.Symlink(subDir, symDir); err != nil {
 		t.Fatalf("symlink symDir: %v", err)
 	}
-	if err := lockDownSecretPathsWith(0, symDir, noopChown, realChmod); err == nil || !strings.Contains(err.Error(), "refusing symlink secret directory") {
+	if err := os.WriteFile(filepath.Join(subDir, "options.json"), []byte("{}"), 0o600); err != nil {
+		t.Fatalf("write subDir options.json: %v", err)
+	}
+	if err := lockDownSecretPathsWith(0, symDir, noopChown, realChmod, filepath.Join(symDir, "options.json")); err == nil || !strings.Contains(err.Error(), "refusing symlink secret directory") {
 		t.Fatalf("expected symlink dataDir error, got %v", err)
 	}
 
-	// 5. dataDir is not a directory -> fail closed.
-	if err := lockDownSecretPathsWith(0, regFile, noopChown, realChmod); err == nil || !strings.Contains(err.Error(), "is not a directory") {
+	// 5. dataDir is not a directory -> fail closed when target path references it.
+	if err := lockDownSecretPathsWith(0, regFile, noopChown, realChmod, regFile); err == nil || !strings.Contains(err.Error(), "is not a directory") {
 		t.Fatalf("expected non-directory dataDir error, got %v", err)
 	}
 
-	// 6. dataDir chmod failure -> fail closed.
+	// 6. dataDir chmod failure -> fail closed when target options file exists inside it.
 	boom := errors.New("simulated EPERM")
-	if err := lockDownSecretPathsWith(0, subDir, noopChown, func(string, os.FileMode) error { return boom }); err == nil || !strings.Contains(err.Error(), "chmod") {
+	if err := lockDownSecretPathsWith(0, subDir, noopChown, func(string, os.FileMode) error { return boom }, filepath.Join(subDir, "options.json")); err == nil || !strings.Contains(err.Error(), "chmod") {
 		t.Fatalf("expected dataDir chmod error, got %v", err)
 	}
 
@@ -338,14 +346,18 @@ func TestLockDownSecretPathsRefusesHardlinksFIFOsAndSymlinkTOCTOU(t *testing.T) 
 	}
 	_ = os.Remove(fifoPath)
 
-	// 3. Symlinked dataDir MUST be refused.
+	// 3. Symlinked dataDir MUST be refused when a target secret path exists inside it.
 	symData := filepath.Join(tmp, "sym-data")
 	if err := os.Symlink(dataDir, symData); err != nil {
 		t.Fatalf("symlink dataDir: %v", err)
 	}
-	if err := lockDownSecretPathsWith(0, symData, noopChown, nil); err == nil || !strings.Contains(err.Error(), "symlink") {
+	if err := os.WriteFile(optsPath, []byte("{}"), 0o600); err != nil {
+		t.Fatalf("write optsPath: %v", err)
+	}
+	if err := lockDownSecretPathsWith(0, symData, noopChown, nil, filepath.Join(symData, "options.json")); err == nil || !strings.Contains(err.Error(), "symlink") {
 		t.Fatalf("SECURITY: expected symlink dataDir to fail closed, got %v", err)
 	}
+	_ = os.Remove(optsPath)
 
 	// 4. Tight file<->symlink TOCTOU swap race: using real Fchmod (chmodFn == nil), victim MUST NEVER become 0600!
 	var stop atomic.Bool

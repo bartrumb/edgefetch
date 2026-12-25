@@ -4,6 +4,17 @@ All notable changes to EdgeFetch are documented in this file. This project adher
 
 ## [Unreleased]
 
+## [2.9.18] - 2026-12-25
+
+### Added
+- **Dual-runtime full-feature MCP benchmark (`bench/mcp-eval.mjs` `--target cloud|go|both`).** Exercises direct Go CLI & stdio `edgefetch mcp`, all 20 canonical MCP tools across both the standalone Pure-Go Hub and Cloudflare Workers Hub (26 deterministic contract probes), and 5 multi-turn OpenRouter agentic tasks across Claude, GPT, Gemini, and Grok (#693).
+- **Pure-Go Hub 20-tool MCP contract invariants (`internal/hub/mcp_contract_invariants_test.go`).** Verifies cross-provider schema portability, envelope fields, artifact clamping/fallback, collection indexing, and screenshot artifact privacy on the Go Hub (#693).
+
+### Fixed
+- **Unified MCP envelope normalization on both Hubs.** Cloudflare Hub (`hub/src/mcp.ts`) and Pure-Go Hub (`internal/hub/mcp_tools.go`) now strip internal `_*` keys and default missing `via` (`"hub"`) and numeric `durationMs` across all 20 MCP tools including `crawl`, `company`, `catalog`, `agent`, `discover_mcps`, `query_mcp`, multi-URL `scrape`, and SSRF refusals (#693).
+- **Consistent `fetch_batch(includeBody: false)` `bodyOmitted` & Pure-Go `read_artifact` parity.** `fetch_batch` now emits `bodyOmitted: true` alongside `hasMore` and `nextCall` when bodies are omitted; Pure-Go Hub `read_artifact` serializes `hasMore`, `offsetClamped`, and `formatFallback: "raw_no_derived_markdown"` on `set:` artifacts (#693).
+- **Pure-Go Hub screenshot artifact persistence, Windows NTFS private blobs, `scrape(collectionId)`, and standalone CLI/stdio parity.** Persists non-ephemeral/non-relayed screenshots as artifacts (private for `interact`), percent-encodes `:` in on-disk private blob namespaces for Windows NTFS compatibility, supports `scrape(collectionId)` BM25 indexing on Go Hub, formats RSS/data documents in standalone CLI/stdio `scrape`, and defaults stdio `fetch_batch` to `KindScrape` (#693).
+
 ## [2.9.17] - 2026-12-24
 
 ### Added

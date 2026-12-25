@@ -261,7 +261,7 @@ function connect(cfg) {
       ws.send(
         JSON.stringify({
           type: 'hello',
-          version: '2.9.15',
+          version: '2.9.16',
           arch: 'browser-mv3',
           goVersion: 'mv3-extension',
           capabilities: [],

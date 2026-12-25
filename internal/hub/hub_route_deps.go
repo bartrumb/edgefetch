@@ -111,6 +111,12 @@ func (s *Server) readArtifactPage(_ context.Context, req ArtifactSliceRequest) (
 	hasMore, _ := pg["hasMore"].(bool)
 	offVal, _ := pg["offset"].(int)
 	syntheticFences, _ := pg["syntheticFences"].(bool)
+	offsetClamped, _ := pg["offsetClamped"].(bool)
+	var reqOffPtr *int
+	if reqOff, ok := pg["requestedOffset"].(int); ok {
+		v := reqOff
+		reqOffPtr = &v
+	}
 	var nextPtr *int
 	if hasMore {
 		if nxt, ok := pg["nextOffset"].(int); ok {
@@ -137,8 +143,11 @@ func (s *Server) readArtifactPage(_ context.Context, req ArtifactSliceRequest) (
 		TotalChars:      totalChars,
 		ReturnedChars:   len(content),
 		Offset:          offVal,
+		RequestedOffset: reqOffPtr,
+		OffsetClamped:   offsetClamped,
 		SyntheticFences: syntheticFences,
 		Truncated:       hasMore,
+		HasMore:         hasMore,
 		NextOffset:      nextPtr,
 	}, http.StatusOK, "", nil
 }

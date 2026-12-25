@@ -11,6 +11,8 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -615,5 +617,38 @@ func TestExecuteWebSearchHonorsContextCancelDuringPacingWait(t *testing.T) {
 	}
 	if hits.Load() != 1 {
 		t.Fatalf("cancelled search still fired provider call: hits = %d, want 1", hits.Load())
+	}
+}
+
+func TestPrivateArtifactsUseColonSafeDiskDirectories(t *testing.T) {
+	dir := t.TempDir()
+	st, err := NewStore(dir, 0)
+	if err != nil {
+		t.Fatalf("NewStore: %v", err)
+	}
+	rawID, _, err := st.PersistRawArtifact("owner", "https://example.com/shot.png", "", "iVBORw0KGgo=", true)
+	if err != nil || len(rawID) != 64 {
+		t.Fatalf("PersistRawArtifact private: id=%q err=%v", rawID, err)
+	}
+	mdID, _, _, err := st.PersistMarkdownArtifact("alice", "https://example.com/doc", "Doc", "# Private", true)
+	if err != nil || len(mdID) != 64 {
+		t.Fatalf("PersistMarkdownArtifact private: id=%q err=%v", mdID, err)
+	}
+	entries, err := os.ReadDir(filepath.Join(dir, "artifacts"))
+	if err != nil {
+		t.Fatalf("ReadDir artifacts: %v", err)
+	}
+	for _, ent := range entries {
+		if strings.Contains(ent.Name(), ":") {
+			t.Fatalf("artifact namespace directory %q must not contain colon for Windows NTFS compatibility", ent.Name())
+		}
+	}
+	art, status, code := st.OpenArtifactText("owner", true, rawID)
+	if status != 200 || art == nil || art.Text != "iVBORw0KGgo=" {
+		t.Fatalf("OpenArtifactText private raw: status=%d code=%q art=%+v", status, code, art)
+	}
+	pg, status, code := st.ReadArtifactPageWithFormat("alice", false, mdID, "markdown", 0, 100)
+	if status != 200 || pg == nil || pg["content"] != "# Private" {
+		t.Fatalf("ReadArtifactPageWithFormat private md: status=%d code=%q pg=%+v", status, code, pg)
 	}
 }

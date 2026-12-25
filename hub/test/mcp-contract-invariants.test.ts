@@ -96,10 +96,19 @@ function makeFullDeps(): McpServerDeps {
         }),
       };
     },
-    executeScrape: async () => ({
-      status: 200,
-      body: { ok: true, via: 'cache:r2-d1', cached: true, durationMs: 4, url: 'https://example.com/', markdown: '# Example' },
-    }),
+    executeScrape: async ({ args }) => {
+      if (String(args.url ?? '').includes('169.254.169.254')) {
+        // Deliberately omit via/durationMs on SSRF refusal to prove hub/src/mcp.ts injects them on errors too.
+        return {
+          status: 403,
+          body: { ok: false, outcome: 'blocked', blockedReason: 'ssrf', error: 'ssrf', retryable: false },
+        };
+      }
+      return {
+        status: 200,
+        body: { ok: true, via: 'cache:r2-d1', cached: true, durationMs: 4, url: 'https://example.com/', markdown: '# Example' },
+      };
+    },
     executeExtract: async () => ({
       status: 200,
       body: { ok: true, via: 'agent:node-1', durationMs: 19, results: [{ url: 'https://example.com/', passages: [] }], failedResults: [] },
@@ -112,9 +121,11 @@ function makeFullDeps(): McpServerDeps {
       status: 200,
       body: { ok: true, via: 'agent:node-1', durationMs: 21, url: 'https://example.com/', urls: ['https://example.com/'], total: 1 },
     }),
+    // Deliberately omit via/durationMs on crawl, company, catalog, agent, discoverMcps, and queryMcp
+    // so the test proves hub/src/mcp.ts callTool normalizes the MCP envelope for every tool.
     executeCrawl: async () => ({
       status: 200,
-      body: { ok: true, via: 'hub', durationMs: 15, status: 'completed', limit: 2, pages: [] },
+      body: { ok: true, status: 'completed', limit: 2, pages: [] },
     }),
     executeSearch: async () => ({
       status: 200,
@@ -126,7 +137,7 @@ function makeFullDeps(): McpServerDeps {
     }),
     executeCompany: async () => ({
       status: 200,
-      body: { ok: true, via: 'agent:node-1', durationMs: 41, domain: 'example.com' },
+      body: { ok: true, domain: 'example.com' },
     }),
     executeSalaries: async () => ({
       status: 200,
@@ -134,19 +145,19 @@ function makeFullDeps(): McpServerDeps {
     }),
     executeCatalog: async () => ({
       status: 200,
-      body: { ok: true, via: 'agent:node-1', durationMs: 52, products: [] },
+      body: { ok: true, durationMs: 52, products: [] },
     }),
     executeAgent: async () => ({
       status: 200,
-      body: { ok: true, via: 'hub', durationMs: 65, answer: 'done', sources: [] },
+      body: { ok: true, answer: 'done', sources: [] },
     }),
     discoverMcps: async () => ({
       status: 200,
-      body: { ok: true, via: 'hub', durationMs: 14, servers: [] },
+      body: { ok: true, servers: [] },
     }),
     executeQueryMcp: async () => ({
       status: 200,
-      body: { ok: true, via: 'hub', durationMs: 9, servers: [] },
+      body: { ok: true, servers: [] },
     }),
   };
 }
@@ -243,6 +254,7 @@ test('MCP tools/call covers all 20 canonical tools with via, durationMs floors, 
     { name: 'fetch_url', args: { url: 'https://definitely-does-not-exist.invalid/' }, expectError: true, minDurationMs: 120 },
     { name: 'fetch_batch', args: { urls: ['https://example.com/1', 'https://example.com/2'] }, minDurationMs: 37 },
     { name: 'scrape', args: { url: 'https://example.com/' } },
+    { name: 'scrape', args: { url: 'http://169.254.169.254/latest/meta-data/' }, expectError: true },
     { name: 'extract', args: { urls: ['https://example.com/'] } },
     { name: 'interact', args: { url: 'https://example.com/', actions: [{ type: 'click', text: 'Next' }] } },
     { name: 'map', args: { url: 'https://example.com/' } },

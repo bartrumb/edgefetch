@@ -110,14 +110,27 @@ async function callTool(call: NonNullable<Step['call']>, caller: Caller, deps: M
     outcome = { thrown: err instanceof Error ? err.message : 'Unexpected tool execution failure' };
   }
   const { body, ...how } = outcome;
-  recordRobotsBypass(body?.trace);
+  const elapsedMs = Math.max(0, Date.now() - startedAt);
+  let normalizedBody = body;
+  if (body && typeof body === 'object' && !Array.isArray(body)) {
+    const next: Message = { ...body };
+    for (const internalKey of ['_etag', '_llmsProbed', '_originEtag', '_backendSessionId', '_rawStart']) {
+      delete next[internalKey];
+    }
+    if (typeof next.via !== 'string' || next.via.trim() === '') next.via = 'hub';
+    if (typeof next.durationMs !== 'number' || !Number.isFinite(next.durationMs) || next.durationMs < 0) {
+      next.durationMs = elapsedMs;
+    }
+    normalizedBody = next;
+  }
+  recordRobotsBypass(normalizedBody?.trace);
   const answer = callCoreWasm<Answer>('mcp_finish', {
     state: call.state,
-    outcome: { ...how, durationMs: Date.now() - startedAt },
-    body: body && call.view ? viewOf(body, call.view) : body,
+    outcome: { ...how, durationMs: elapsedMs },
+    body: normalizedBody && call.view ? viewOf(normalizedBody, call.view) : normalizedBody,
   });
   if (answer.fill) {
-    const src = body ?? {};
+    const src = normalizedBody ?? {};
     const shown: Record<string, unknown> = {};
     for (const [field, value] of Object.entries(src)) {
       if (field === '_mcpImageData' || field === '_mcpImageMimeType') continue;

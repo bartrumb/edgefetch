@@ -334,6 +334,7 @@ func executeMCPStdioToolCall(
 		if twinOK {
 			toolSpan.SetAttribute("edgefetch.adapter_id", res.ExtractorID)
 		}
+		formatStandaloneDataDoc(&res)
 		sanitizeStandaloneCrawlResult(&res)
 		if sp.MaxChars > 0 {
 			res.Markdown = truncateUTF8Safe(res.Markdown, sp.MaxChars)
@@ -402,7 +403,7 @@ func executeMCPStdioToolCall(
 		toolSpan.SetAttribute("url.full", bp.URLs[0])
 		k := classify.Kind(bp.Kind)
 		if k == "" {
-			k = classify.KindPage
+			k = classify.KindScrape
 		}
 		reqs := make([]crawl.Request, 0, len(bp.URLs))
 		for i, rawU := range bp.URLs {

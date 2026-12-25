@@ -71,6 +71,7 @@ type ArtifactSlicePage struct {
 	OffsetClamped   bool   `json:"offsetClamped,omitempty"`
 	SyntheticFences bool   `json:"syntheticFences,omitempty"`
 	Truncated       bool   `json:"truncated"`
+	HasMore         bool   `json:"hasMore"`
 	NextOffset      *int   `json:"nextOffset,omitempty"`
 	MimeType        string `json:"mimeType,omitempty"`
 	Note            string `json:"note,omitempty"`
@@ -522,12 +523,16 @@ func (h *RouteHandler) readArtifact(ctx context.Context, req ArtifactSliceReques
 			return nil, http.StatusNotFound, "artifact_not_found"
 		}
 		pg := &ArtifactSlicePage{ArtifactID: set.ID, Content: text, Format: "raw", TotalChars: set.Index.Bytes, ReturnedChars: len(text), Offset: start}
-		if req.Offset > set.Index.Bytes {
+		if strings.EqualFold(strings.TrimSpace(req.Format), "markdown") {
+			pg.RequestedFormat = "markdown"
+			pg.FormatFallback = "raw_no_derived_markdown"
+		}
+		if req.Offset > set.Index.Bytes || req.Offset < 0 {
 			reqOff := req.Offset
 			pg.RequestedOffset, pg.OffsetClamped = &reqOff, true
 		}
 		if end := start + len(text); end < set.Index.Bytes {
-			pg.Truncated, pg.NextOffset = true, &end
+			pg.Truncated, pg.HasMore, pg.NextOffset = true, true, &end
 		}
 		return pg, http.StatusOK, ""
 	}
@@ -563,7 +568,7 @@ func (h *RouteHandler) readArtifact(ctx context.Context, req ArtifactSliceReques
 	}
 	pg := &ArtifactSlicePage{
 		ArtifactID: req.ArtifactID, Content: sliceText, Format: fmtOut, RequestedFormat: reqFmt, FormatFallback: fmtFallback, TotalChars: len(md),
-		ReturnedChars: len(sliceText), Offset: cut.Start, Truncated: cut.Next != nil, NextOffset: cut.Next, SyntheticFences: syntheticFences,
+		ReturnedChars: len(sliceText), Offset: cut.Start, Truncated: cut.Next != nil, HasMore: cut.Next != nil, NextOffset: cut.Next, SyntheticFences: syntheticFences,
 	}
 	if req.Offset > len(md) {
 		reqOff := req.Offset

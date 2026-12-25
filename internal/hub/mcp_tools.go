@@ -34,6 +34,31 @@ func mcpReply(status int, body any) mcpToolReply {
 func (h *RouteHandler) runMCPTool(
 	ctx context.Context, span *otel.ActiveSpan, hdr http.Header, call mcpserver.Call, p AuthPrincipal,
 ) mcpToolReply {
+	started := time.Now()
+	return ensureMCPEnvelope(ctx, h.dispatchMCPTool(ctx, span, hdr, call, p), started)
+}
+
+func ensureMCPEnvelope(ctx context.Context, reply mcpToolReply, started time.Time) mcpToolReply {
+	if reply.body == nil {
+		return reply
+	}
+	for _, internalKey := range []string{"_etag", "_llmsProbed", "_originEtag", "_backendSessionId", "_rawStart"} {
+		delete(reply.body, internalKey)
+	}
+	if strField(reply.body["via"]) == "" {
+		reply.body["via"] = "hub"
+	}
+	if _, relayed := relayCallerOf(ctx); !relayed {
+		if reply.body["durationMs"] == nil {
+			reply.body["durationMs"] = max(int64(0), time.Since(started).Milliseconds())
+		}
+	}
+	return reply
+}
+
+func (h *RouteHandler) dispatchMCPTool(
+	ctx context.Context, span *otel.ActiveSpan, hdr http.Header, call mcpserver.Call, p AuthPrincipal,
+) mcpToolReply {
 	args := map[string]any{}
 	convertJSON(call.Args, &args)
 	if address := strings.TrimSpace(strField(args["url"])); address != "" {

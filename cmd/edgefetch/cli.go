@@ -24,6 +24,7 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/browser"
 	"github.com/bartrumb/edgefetch/v2/internal/classify"
 	"github.com/bartrumb/edgefetch/v2/internal/crawl"
+	"github.com/bartrumb/edgefetch/v2/internal/docformat"
 	"github.com/bartrumb/edgefetch/v2/internal/extract"
 	"github.com/bartrumb/edgefetch/v2/internal/otel"
 	"github.com/bartrumb/edgefetch/v2/internal/otlp"
@@ -654,6 +655,7 @@ func runScrapeCLI(ctx context.Context, args []string, stdout, stderr io.Writer, 
 		}
 		res = reply.Results[0]
 	}
+	formatStandaloneDataDoc(&res)
 	sanitizeStandaloneCrawlResult(&res)
 	if maxChars > 0 && len(res.Markdown) > maxChars {
 		cut := maxChars
@@ -760,6 +762,29 @@ func failureHint(res crawl.Result, rendered bool) string {
 		}
 	}
 	return ""
+}
+
+func formatStandaloneDataDoc(res *crawl.Result) {
+	if res == nil || res.Outcome != classify.OutcomeOK || strings.TrimSpace(res.Markdown) != "" || res.Body == "" {
+		return
+	}
+	if docformat.LooksLikeHTML(res.Body, res.ContentType) {
+		return
+	}
+	doc := docformat.Render(docformat.Input{
+		Body:        res.Body,
+		ContentType: res.ContentType,
+		URL:         firstNonEmpty(res.FinalURL, res.URL),
+	})
+	if doc == nil || strings.TrimSpace(doc.Markdown) == "" {
+		return
+	}
+	res.Markdown = extract.SanitizeScrapedMarkdown(doc.Markdown)
+	res.Title = firstNonEmpty(res.Title, doc.Title)
+	res.Description = firstNonEmpty(res.Description, doc.Description)
+	if len(res.Links) == 0 && len(doc.Links) > 0 {
+		res.Links = doc.Links
+	}
 }
 
 func sanitizeStandaloneCrawlResult(res *crawl.Result) {

@@ -301,6 +301,38 @@ jobs:
           subject-digest: ${{ steps.push.outputs.digest }}
           push-to-registry: true
 
+  notify-home-assistant:
+    name: Tell Home Assistant the Release Images Are Ready
+    runs-on: ubuntu-24.04
+    # Waits for both architectures. The GitHub release and the version bump on main can each appear before the
+    # test-gated images do, so neither is a safe signal to install.
+    needs: [publish-ha-addon-release]
+    if: startsWith(github.ref, 'refs/tags/v')
+    environment: release
+    permissions: {}
+    steps:
+      - name: Call the Home Assistant webhook
+        env:
+          WEBHOOK_URL: ${{ secrets.HOME_ASSISTANT_RELEASE_WEBHOOK_URL }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          set -uo pipefail
+          if [ -z "$WEBHOOK_URL" ]; then
+            echo "HOME_ASSISTANT_RELEASE_WEBHOOK_URL is not set; nothing to notify."
+            exit 0
+          fi
+          # curl's error text can name the host, which log masking of the whole URL would not hide, so only the exit
+          # code and HTTP status are printed. The images are already published, so a failed call is only a warning.
+          rc=0
+          status="$(curl -s -o /dev/null -w '%{http_code}' --connect-timeout 10 --max-time 30 --retry 3 \
+            --retry-all-errors -H 'Content-Type: application/json' \
+            --data "{\"version\":\"${REF_NAME#v}\"}" "$WEBHOOK_URL" 2>/dev/null)" || rc=$?
+          if [ "$rc" -ne 0 ] || [ "$status" != "200" ]; then
+            echo "::warning title=Home Assistant not notified::curl exit ${rc}, HTTP ${status}."
+          else
+            echo "Home Assistant accepted the call for ${REF_NAME}."
+          fi
+
   publish-standalone-multiarch:
     name: Publish Multi-Arch OCI Agent Images (edge)
     runs-on: ubuntu-24.04

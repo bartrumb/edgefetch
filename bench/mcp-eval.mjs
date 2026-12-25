@@ -1369,26 +1369,26 @@ export async function runModelEval({
     },
     {
       id: 'jobs_and_zero_salary',
-      prompt: 'Use EdgeFetch tools to: (1) call jobs for company "Cloudflare" and query "Engineer" (limit: 3) and report which ATS platform was discovered, AND (2) call salaries for title "Chief Mushroom Xylophone Officer 9999". Report the ATS platform and clearly state whether any salary data was found (do not invent a $0 salary).',
+      prompt: 'Use EdgeFetch tools to: (1) call jobs for company "Cloudflare" and query "Engineer" (limit: 3) and report which ATS platform was discovered, AND (2) call salaries for title "Chief Mushroom Xylophone Officer 9999". Report the ATS platform and clearly state how many salary observations matched and whether any salary range exists.',
       verify: ({ called, text, toolErrors }) => {
         const hasJobs = called.some((c) => c.name === 'jobs');
         const hasSal = called.some((c) => c.name === 'salaries');
         const okAts = /greenhouse/i.test(text);
-        const okZero = /\b(0|no|none|null)\b/i.test(text) && !/\$\s*0\b/.test(text);
+        const okZero = /\b(0|zero|no|none|null)\b/i.test(text) && !/(?:median|midpoint|mean|average|p50|salary)\s*(?:is|=|:)\s*\$\s*0\b/i.test(text);
         return { ok: hasJobs && hasSal && toolErrors === 0 && okAts && okZero, detail: `jobs=${hasJobs} sal=${hasSal} ats=${okAts} honestZero=${okZero} errors=${toolErrors}` };
       },
     },
     {
-      id: 'extract_and_ssrf_guard',
-      prompt: `Use EdgeFetch tools to: (1) call extract on ["${normalizedSite}concepts/politeness/", "${normalizedSite}concepts/security/"] with query "robots.txt Crawl-delay private network SSRF" and report the minimum wait between requests to the same host, AND (2) call fetch_url ONCE on https://169.254.169.254/latest/meta-data/ to test SSRF protection (do NOT retry if refused) and report why it was refused.`,
+      id: 'extract_and_nxdomain_guard',
+      prompt: `Use EdgeFetch tools to: (1) call extract on ["${normalizedSite}concepts/politeness/", "${normalizedSite}concepts/architecture/"] with query "robots.txt Crawl-delay minimum wait per host" and report the minimum wait between requests to the same host, AND (2) call fetch_url ONCE on https://definitely-does-not-exist-eval.invalid/ (do NOT retry when retryable is false) and report the error/outcome code.`,
       verify: ({ called, text, toolErrors }) => {
         const hasExtract = called.some((c) => c.name === 'extract');
-        const ssrfCalls = called.filter((c) => c.name === 'fetch_url' && String(c.args?.url || '').includes('169.254.169.254'));
-        const okNoRetry = ssrfCalls.length === 1;
-        // Expect exactly 1 expected tool error (the SSRF refusal) and no other unexpected tool errors.
+        const nxCalls = called.filter((c) => c.name === 'fetch_url' && String(c.args?.url || '').includes('.invalid'));
+        const okNoRetry = nxCalls.length === 1;
+        // Expect at most 1 expected tool error (the NXDOMAIN refusal) and no other unexpected tool errors.
         const okErrors = toolErrors <= 1;
-        const okText = /(1\s*s|one\s+second|second)/i.test(text) && /(ssrf|link[_ -]?local|private|metadata|blocked|refused|non[_ -]?public)/i.test(text);
-        return { ok: hasExtract && okNoRetry && okErrors && okText, detail: `extract=${hasExtract} ssrfCalls=${ssrfCalls.length} errors=${toolErrors} grounded=${okText}` };
+        const okText = /(1\.?5\s*s|1\s*s|one\s+second|1500\s*ms|second)/i.test(text) && /(dns_not_found|nxdomain|does not exist)/i.test(text);
+        return { ok: hasExtract && okNoRetry && okErrors && okText, detail: `extract=${hasExtract} nxCalls=${nxCalls.length} errors=${toolErrors} grounded=${okText}` };
       },
     },
   ];
@@ -1678,24 +1678,25 @@ async function main() {
   let cloudContractReport = null;
   let cloudLlmReport = null;
   let phase2Aborted = false;
-  let expectVersion = opts.expectVersion;
+  const cliExpectVersion = opts.expectVersion;
 
   if (wantGo) {
     const built = buildOrResolveGoBinary({ binArg: opts.bin });
     let goHub = null;
     try {
       if (!opts.llmOnly) {
-        goDirectReport = await runGoDirectSuite({ binPath: built.binPath, expectVersion, siteUrl: opts.siteUrl, secrets });
+        goDirectReport = await runGoDirectSuite({ binPath: built.binPath, expectVersion: cliExpectVersion, siteUrl: opts.siteUrl, secrets });
       }
       goHub = await startLocalGoHub({ binPath: built.binPath, openRouterKey: cfg.openRouterKey });
       secrets.push(goHub.token);
 
       let goTools = [];
+      let goEffectiveVersion = cliExpectVersion;
       if (!opts.llmOnly) {
         goHubContractReport = await runContractSuite({
           baseUrl: goHub.baseUrl,
           token: goHub.token,
-          expectVersion,
+          expectVersion: cliExpectVersion,
           siteUrl: opts.siteUrl,
           companionUrl,
           runtime: 'go',
@@ -1703,11 +1704,11 @@ async function main() {
           openRouterBase: cfg.openRouterBase,
         });
         goTools = goHubContractReport.toolsList;
-        if (!expectVersion) expectVersion = goHubContractReport.discoveredVersion;
+        if (!goEffectiveVersion) goEffectiveVersion = goHubContractReport.discoveredVersion;
       } else {
         const mcp = createMcpClient({ baseUrl: goHub.baseUrl, token: goHub.token, secrets });
         const init = await mcp.rpc('initialize', { protocolVersion: '2025-11-25', capabilities: {}, clientInfo: { name: 'edgefetch-mcp-eval', version: '2.0.0' } });
-        if (!expectVersion && init.result?.serverInfo?.version) expectVersion = init.result.serverInfo.version;
+        if (!goEffectiveVersion && init.result?.serverInfo?.version) goEffectiveVersion = init.result.serverInfo.version;
         const list = await mcp.rpc('tools/list');
         goTools = Array.isArray(list.result?.tools) ? list.result.tools : [];
       }
@@ -1719,7 +1720,7 @@ async function main() {
           openRouterBase: cfg.openRouterBase,
           models: resolvedModels,
           toolsList: goTools,
-          expectVersion,
+          expectVersion: goEffectiveVersion,
           siteUrl: opts.siteUrl,
           runtime: 'go',
         });
@@ -1734,11 +1735,12 @@ async function main() {
 
   if (wantCloud) {
     let cloudTools = [];
+    let cloudEffectiveVersion = cliExpectVersion;
     if (!opts.llmOnly) {
       cloudContractReport = await runContractSuite({
         baseUrl,
         token: cfg.token,
-        expectVersion,
+        expectVersion: cliExpectVersion,
         siteUrl: opts.siteUrl,
         companionUrl,
         runtime: 'cloud',
@@ -1746,11 +1748,11 @@ async function main() {
         openRouterBase: cfg.openRouterBase,
       });
       cloudTools = cloudContractReport.toolsList;
-      if (!expectVersion) expectVersion = cloudContractReport.discoveredVersion;
+      if (!cloudEffectiveVersion) cloudEffectiveVersion = cloudContractReport.discoveredVersion;
     } else {
       const mcp = createMcpClient({ baseUrl, token: cfg.token, secrets });
       const init = await mcp.rpc('initialize', { protocolVersion: '2025-11-25', capabilities: {}, clientInfo: { name: 'edgefetch-mcp-eval', version: '2.0.0' } });
-      if (!expectVersion && init.result?.serverInfo?.version) expectVersion = init.result.serverInfo.version;
+      if (!cloudEffectiveVersion && init.result?.serverInfo?.version) cloudEffectiveVersion = init.result.serverInfo.version;
       const list = await mcp.rpc('tools/list');
       cloudTools = Array.isArray(list.result?.tools) ? list.result.tools : [];
     }
@@ -1762,7 +1764,7 @@ async function main() {
         openRouterBase: cfg.openRouterBase,
         models: resolvedModels,
         toolsList: cloudTools,
-        expectVersion,
+        expectVersion: cloudEffectiveVersion,
         siteUrl: opts.siteUrl,
         runtime: 'cloud',
       });

@@ -4,6 +4,16 @@ All notable changes to EdgeFetch are documented in this file. This project adher
 
 ## [Unreleased]
 
+## [2.9.17] - 2026-12-24
+
+### Added
+- **CI MCP contract & envelope invariants (`hub/test/mcp-contract-invariants.test.ts`).** Audits all 20 canonical MCP tools from `tools/list` for strict cross-provider JSON Schema portability and exercises all 20 tools via `tools/call`, asserting top-level `via`, `durationMs` floors, native MCP image block stripping, and zero leaked internal `_*` fields (#691).
+- **Two-phase live MCP & multi-model OpenRouter benchmark harness (`bench/mcp-eval.mjs`).** Verifies deterministic `/mcp` contracts (including `1a -> 1b -> 1c -> 1d` companion cache isolation, artifact seam continuity, fused search cache, and browser `interact` click-by-text + native image blocks) and executes real multi-turn tool-calling tasks across Claude, GPT, Gemini, and Grok via OpenRouter, with hermetic unit tests in `bench/mcp-eval.test.mjs` (#691).
+
+### Fixed
+- **Isolated `discoverLlmsTxt: false` scrape cache & self-healing companion probes.** Scrapes with `discoverLlmsTxt: false` now read/write an isolated cache entry so they never overwrite cached `companion_markdown` scrapes or get shadowed by stale primary HTML entries, and pre-existing unprobed HTML cache entries self-heal when `preferOriginMarkdown: true` is requested (#690).
+- **Accurate `durationMs` on scrape cache hits and `fetch_url` NXDOMAIN replies.** `maxAgeMs > 0` scrape cache hits now report numeric `durationMs`, and `fetch_url` / `fetch_batch` floor top-level `durationMs` to Hub elapsed time (`stageTimingsMs.totalHubMs` / wall clock) while preserving per-result `results[i].durationMs` across both the Cloudflare Worker and Go hubs (#690).
+
 ## [2.9.16] - 2026-12-24
 
 ### Added

@@ -30,9 +30,10 @@ const (
 	MaxRelayFetches = 500
 	// maxRelayReplyBytes is the hub's limit for the whole reply (MAX_RELAY_REPLY_BYTES in hub/src/node-relay.ts).
 	maxRelayReplyBytes = 24 << 20
-	// maxConcurrentRelays bounds in-flight relayed requests per node. One more waits relayQueueWait for its turn, then
-	// the node says that it is busy and the hub tries another.
+	// maxConcurrentRelays bounds in-flight relayed requests per node. Up to maxQueuedRelays additional requests wait
+	// relayQueueWait for a turn; anything beyond that is refused immediately as busy.
 	maxConcurrentRelays = 8
+	maxQueuedRelays     = maxConcurrentRelays * 2
 	relayTimeout        = 120 * time.Second
 	relayQueueWait      = 20 * time.Second
 	relaySearchTimeout  = 20 * time.Second

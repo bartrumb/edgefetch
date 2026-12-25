@@ -1006,3 +1006,73 @@ func TestPenaltyDelaySeparatesOriginPenaltiesFromOwnPause(t *testing.T) {
 		t.Fatalf("RetryAfter(\"+30\") should be rejected (RFC 9110 delay-seconds is 1*DIGIT)")
 	}
 }
+
+func TestRegistryRobotsCacheMemoryBudgetEvictsLRUWithoutDroppingPoliteness(t *testing.T) {
+	var sb strings.Builder
+	sb.WriteString("User-agent: *\n")
+	for i := 0; sb.Len() < RobotsMaxBytes; i++ {
+		fmt.Fprintf(&sb, "Disallow:/%x\n", i)
+	}
+	bigRobots := sb.String()
+
+	reg := NewRegistry()
+	base := time.Unix(1_800_000_000, 0)
+	exp := base.Add(time.Hour)
+
+	// Host 0 stays in-flight (Acquire held) and must never be evicted while active.
+	pinned := reg.Get("pinned.example", base)
+	if err := pinned.Acquire(context.Background()); err != nil {
+		t.Fatalf("Acquire pinned: %v", err)
+	}
+	defer pinned.Release()
+	pinned.SetRobots(base, ParseRobotsTxt(bigRobots, "edgefetch", exp), 0)
+
+	// Host 1 has a polite penalty recorded alongside its cached robots entry.
+	lruHost := reg.Get("host01.example", base.Add(time.Second))
+	lruHost.SetRobots(base.Add(time.Second), ParseRobotsTxt(bigRobots, "edgefetch", exp), 10*time.Second)
+
+	// Populate 10 additional hosts with 1 MiB robots.txt entries (far over MaxTotalRobotsCacheBytes).
+	for i := 2; i <= 11; i++ {
+		ts := base.Add(time.Duration(i) * time.Second)
+		hs := reg.Get(fmt.Sprintf("host%02d.example", i), ts)
+		ent := ParseRobotsTxt(bigRobots, "edgefetch", exp)
+		if ent.Allowed("/0") {
+			t.Fatalf("parsed 1 MiB robots.txt must still enforce Disallow rules")
+		}
+		hs.SetRobots(ts, ent, 0)
+	}
+
+	// Pinned in-flight host and the most recent host keep their cached entries.
+	checkNow := base.Add(12 * time.Second)
+	if pinned.CachedRobots(checkNow) == nil {
+		t.Fatal("in-flight host must not have its cached robots evicted")
+	}
+	if reg.Get("host11.example", checkNow).CachedRobots(checkNow) == nil {
+		t.Fatal("most recently stored host must retain its cached robots entry")
+	}
+
+	// Evicted LRU host returns nil CachedRobots (forcing fresh re-fetch, never silent allow) while keeping PenaltyDelay.
+	if lruHost.CachedRobots(checkNow) != nil {
+		t.Fatal("expected oldest idle host robots cache to be evicted under memory budget")
+	}
+	if lruHost.PenaltyDelay(base.Add(5*time.Second)) <= 0 {
+		t.Fatal("evicting cached robots entry must preserve host PenaltyDelay")
+	}
+
+	// Verify total estimated cached bytes across the Registry stays within budget (excluding pinned in-flight host).
+	var totalBytes int64
+	cachedCount := 0
+	reg.mu.Lock()
+	for _, v := range reg.hosts {
+		v.mu.Lock()
+		if v.robots != nil {
+			cachedCount++
+			totalBytes += v.robots.approxBytes()
+		}
+		v.mu.Unlock()
+	}
+	reg.mu.Unlock()
+	if totalBytes > MaxTotalRobotsCacheBytes {
+		t.Fatalf("total cached robots bytes = %d, exceeds MaxTotalRobotsCacheBytes (%d) across %d hosts", totalBytes, MaxTotalRobotsCacheBytes, cachedCount)
+	}
+}

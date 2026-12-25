@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -163,5 +164,107 @@ func TestSearchOnHubNamesTheJobAndReadsTheReply(t *testing.T) {
 	status = http.StatusNotFound
 	if _, err := searchOnHub(context.Background(), srv.Client(), cfg, "job-1", "nonce-1", q); err == nil {
 		t.Fatal("a refused search must be an error")
+	}
+}
+
+func TestRunSessionBoundsQueuedRelayRequests(t *testing.T) {
+	log := slog.New(slog.NewJSONHandler(io.Discard, nil))
+	cr := crawl.NewCrawler(http.DefaultTransport, crawl.PublicHTTPS, crawl.DefaultUserAgent, log)
+	queue := newDispatchQueue(1, nil)
+	busySem := make(chan struct{}, maxQueuedDispatches)
+	var dispatchWG sync.WaitGroup
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	admittedCap := maxConcurrentRelays + maxQueuedRelays
+	overflow := 4
+	totalSent := admittedCap + overflow
+
+	release := make(chan struct{})
+	var mu sync.Mutex
+	replies := make(map[string]int, totalSent)
+	busyDone := make(chan struct{})
+	allDone := make(chan struct{})
+	var busyCount int
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/agent/relay-reply" {
+			jobID := r.Header.Get("X-Job-Id")
+			var resp RelayResponse
+			if zr, err := gzip.NewReader(r.Body); err == nil {
+				_ = json.NewDecoder(zr).Decode(&resp)
+				_ = zr.Close()
+			}
+			mu.Lock()
+			replies[jobID] = resp.Status
+			if resp.Status == http.StatusServiceUnavailable {
+				busyCount++
+				if busyCount == overflow {
+					close(busyDone)
+				}
+			}
+			if len(replies) == totalSent {
+				close(allDone)
+			}
+			mu.Unlock()
+			w.WriteHeader(http.StatusOK)
+			return
+		}
+		sc, err := websocket.Accept(w, r, nil)
+		if err != nil {
+			return
+		}
+		defer sc.CloseNow()
+		_, _, _ = sc.Read(r.Context()) // hello
+		for i := 0; i < totalSent; i++ {
+			msg := fmt.Sprintf(`{"type":"relay","jobId":"j-%d","jobNonce":"n-%d","relay":{"method":"GET","path":"/v1/hosts"}}`, i, i)
+			if err := sc.Write(r.Context(), websocket.MessageText, []byte(msg)); err != nil {
+				return
+			}
+		}
+		select {
+		case <-busyDone:
+			close(release)
+		case <-time.After(5 * time.Second):
+			close(release)
+		}
+		select {
+		case <-allDone:
+			cancel()
+		case <-time.After(10 * time.Second):
+			cancel()
+		}
+		_, _, _ = sc.Read(r.Context())
+	}))
+	defer srv.Close()
+
+	opts := RuntimeOpts{
+		PingInterval: time.Second,
+		ReadWatchdog: 5 * time.Second,
+		HubRelay: func(_ context.Context, _ RelayRequest) RelayResponse {
+			<-release
+			return RelayResponse{Status: http.StatusOK}
+		},
+	}.withDefaults()
+	err := runSession(ctx, Config{HubURL: srv.URL, AgentToken: "agent-secret-token-0123456789-abcdef", SiteID: "site-relay-cap", UserAgent: crawl.DefaultUserAgent},
+		cr, crawl.PublicHTTPS, srv.Client(), log, opts, 0, "", queue, busySem, &dispatchWG)
+	dispatchWG.Wait()
+	if err != nil {
+		t.Fatalf("runSession: %v", err)
+	}
+
+	mu.Lock()
+	defer mu.Unlock()
+	okCount, svCount := 0, 0
+	for _, st := range replies {
+		switch st {
+		case http.StatusOK:
+			okCount++
+		case http.StatusServiceUnavailable:
+			svCount++
+		}
+	}
+	if svCount != overflow || okCount != admittedCap {
+		t.Fatalf("relay replies: ok=%d (want %d), 503=%d (want %d), total=%d", okCount, admittedCap, svCount, overflow, len(replies))
 	}
 }

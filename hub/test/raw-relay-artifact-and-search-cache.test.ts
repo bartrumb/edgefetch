@@ -184,6 +184,140 @@ test('AgentHubEngine.relayToNode preserves stickyHost while sticky node has spar
   await Promise.all([held1, held2, held3]);
 });
 
+test('AgentHubEngine.relayToNode immediately fails over when an in-flight node socket disconnects or reconnects', async () => {
+  const now = 1_798_200_000_000;
+  let seq = 0;
+  const envelope = {
+    method: 'POST',
+    path: '/v1/map',
+    headers: { 'content-type': 'application/json' },
+    bodyB64: btoa(JSON.stringify({ url: 'https://edgefetch.dev/', limit: 15 })),
+  };
+
+  type MockSock = HubSocketLike & {
+    siteId: string;
+    tags: string[];
+    readyState: number;
+    relays: Array<{ jobId: string; jobNonce: string }>;
+  };
+
+  const makeSocket = (siteId: string, connectedAt: number, opts: { hold?: boolean; keepOpenOnClose?: boolean } = {}): MockSock => {
+    let att: unknown = {
+      siteId,
+      arch: 'amd64',
+      version: '2.9.18',
+      capabilities: ['artifacts-v1'],
+      maxJobs: 3,
+      connectedAt,
+      lastJobAt: 0,
+      jobsOk: 0,
+      jobsErr: 0,
+    };
+    const sock: MockSock = {
+      siteId,
+      tags: [`site:${siteId}`],
+      readyState: 1,
+      relays: [],
+      send(raw: string) {
+        const msg = JSON.parse(raw) as { type?: string; jobId?: string; jobNonce?: string };
+        if (msg.type !== 'relay' || !msg.jobId || !msg.jobNonce) return;
+        sock.relays.push({ jobId: msg.jobId, jobNonce: msg.jobNonce });
+        if (!opts.hold) {
+          queueMicrotask(() => {
+            engine.deliverRelayReply(msg.jobId!, msg.jobNonce!, siteId, {
+              status: 200,
+              headers: { 'content-type': 'application/json' },
+              bodyB64: btoa('{"ok":true}'),
+            });
+          });
+        }
+      },
+      close() {
+        if (!opts.keepOpenOnClose) sock.readyState = 3;
+      },
+      deserializeAttachment: () => att,
+      serializeAttachment: (v) => {
+        if (sock.readyState !== 1) throw new Error('WebSocket is closed');
+        att = v;
+      },
+    };
+    return sock;
+  };
+
+  // Case 1: handleDisconnect mid-relay fails over immediately to site-b instead of waiting timeoutMs.
+  const sockets: MockSock[] = [];
+  let engine = createTestHubEngine({
+    getSockets: (tag) => (tag ? sockets.filter((s) => s.tags.includes(tag)) : sockets),
+    now: () => now,
+    uuid: () => `00000000-0000-0000-0000-${String(++seq).padStart(12, '0')}`,
+  });
+
+  const wsA = makeSocket('site-a', now - 2000, { hold: true });
+  const wsB = makeSocket('site-b', now - 1000, { hold: false });
+  sockets.push(wsA, wsB);
+
+  const t0 = Date.now();
+  const p1 = engine.relayToNode(envelope, { timeoutMs: 2_000 });
+  await new Promise((r) => setImmediate(r));
+  assert.equal(wsA.relays.length, 1, 'first attempt should route to site-a');
+  const firstMsg = wsA.relays[0]!;
+  wsA.readyState = 3;
+  engine.handleDisconnect(wsA, 'socket_closed');
+  const res1 = await p1;
+  const elapsed1 = Date.now() - t0;
+  assert.equal(res1?.siteId, 'site-b', 'disconnect should immediately fail over to site-b');
+  assert.equal(res1?.reply.status, 200);
+  assert.ok(elapsed1 < 500, `failover took ${elapsed1}ms, expected < 500ms`);
+  assert.equal(engine.hasPendingRelay(firstMsg.jobId, firstMsg.jobNonce, 'site-a'), false);
+
+  // Case 2: registerAgent supersede (container restart) aborts old socket's relay and fails over immediately.
+  sockets.length = 0;
+  engine = createTestHubEngine({
+    getSockets: (tag) => (tag ? sockets.filter((s) => s.tags.includes(tag)) : sockets),
+    now: () => now,
+    uuid: () => `00000000-0000-0000-0000-${String(++seq).padStart(12, '0')}`,
+  });
+  const wsA1 = makeSocket('site-a', now - 2000, { hold: true, keepOpenOnClose: true });
+  const wsB2 = makeSocket('site-b', now - 1000, { hold: false });
+  sockets.push(wsA1, wsB2);
+
+  const t1 = Date.now();
+  const p2 = engine.relayToNode(envelope, { timeoutMs: 2_000 });
+  await new Promise((r) => setImmediate(r));
+  assert.equal(wsA1.relays.length, 1, 'attempt should route to site-a before restart');
+  const wsA2 = makeSocket('site-a', now, { hold: false });
+  sockets.push(wsA2);
+  engine.registerAgent(wsA2, 'site-a', { arch: 'amd64', version: '2.9.18' });
+  assert.equal((wsA1.deserializeAttachment() as { replaced?: boolean }).replaced, true, 'retireSocket marks old socket replaced');
+  const res2 = await p2;
+  const elapsed2 = Date.now() - t1;
+  assert.equal(res2?.siteId, 'site-b', 'superseding site-a should immediately fail over to site-b');
+  assert.equal(res2?.reply.status, 200);
+  assert.ok(elapsed2 < 500, `supersede failover took ${elapsed2}ms, expected < 500ms`);
+  assert.equal((wsA1.deserializeAttachment() as { replaced?: boolean }).replaced, true, 'recordSocketJob must not clobber replaced: true on superseded socket');
+
+  // Case 3: sole node disconnect returns 502 relay_node_unreachable immediately instead of waiting for timeoutMs.
+  sockets.length = 0;
+  engine = createTestHubEngine({
+    getSockets: (tag) => (tag ? sockets.filter((s) => s.tags.includes(tag)) : sockets),
+    now: () => now,
+    uuid: () => `00000000-0000-0000-0000-${String(++seq).padStart(12, '0')}`,
+  });
+  const wsOnly = makeSocket('site-only', now - 1000, { hold: true });
+  sockets.push(wsOnly);
+
+  const t2 = Date.now();
+  const p3 = engine.relayToNode(envelope, { timeoutMs: 2_000 });
+  await new Promise((r) => setImmediate(r));
+  wsOnly.readyState = 3;
+  engine.handleDisconnect(wsOnly, 'socket_closed');
+  const res3 = await p3;
+  const elapsed3 = Date.now() - t2;
+  assert.equal(res3?.reply.status, 502);
+  assert.match(atob(res3!.reply.bodyB64!), /relay_node_unreachable/);
+  assert.ok(elapsed3 < 500, `sole-node disconnect took ${elapsed3}ms, expected < 500ms`);
+});
+
 test('executeSearchCall caches OAuth member RRF queries (including 0-hit Brave) via WASM search_step and D1', async () => {
   resetSearchProviderPacingForTests();
   const db = new NodeSqliteD1Database(':memory:');

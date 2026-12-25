@@ -284,6 +284,16 @@ func (req ScrapeRequest) mayCache(o scrapeOptions) bool {
 // cacheURL is the cache key for u: the URL, the pipeline version, and a hash of every option that changes the content.
 // maxChars is not part of it, because the cache holds the whole page.
 func (req ScrapeRequest) cacheURL(u string, o scrapeOptions) string {
+	return req.cacheURLWith(u, o, false)
+}
+
+// noLlmsCacheURL is the isolated cache key used when discoverLlmsTxt is explicitly false so HTML-only scrapes without
+// llms/companion probing never overwrite or poison the primary cache key's companion_markdown entries.
+func (req ScrapeRequest) noLlmsCacheURL(u string, o scrapeOptions) string {
+	return req.cacheURLWith(u, o, true)
+}
+
+func (req ScrapeRequest) cacheURLWith(u string, o scrapeOptions, noLlms bool) string {
 	opts := map[string]any{}
 	add := func(name string, set bool, v any) {
 		if set {
@@ -317,6 +327,7 @@ func (req ScrapeRequest) cacheURL(u string, o scrapeOptions) string {
 	add("waitSelector", o.waitSelector != "", o.waitSelector)
 	add("maxPages", o.maxPages > 0, o.maxPages)
 	add("htmlOnly", req.PreferOriginMarkdown != nil && !*req.PreferOriginMarkdown, true)
+	add("noLlms", noLlms, true)
 	key := u + "#v" + strconv.Itoa(scrapePipelineVersion)
 	if len(opts) == 0 {
 		return key

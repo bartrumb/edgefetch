@@ -45,6 +45,7 @@ function withParsedAddresses(args: ToolArgs): ToolArgs {
 }
 
 export async function fetchPages(call: ToolCall): Promise<ToolOutcome> {
+  const startedAtMs = Date.now();
   const { args, principal, userId, deps } = call;
   const plan = callCoreWasm<Plan>('fetch_plan', {
     batch: call.name === 'fetch_batch',
@@ -55,7 +56,10 @@ export async function fetchPages(call: ToolCall): Promise<ToolOutcome> {
     nowMs: Date.now(),
   });
   if (plan.problem) return { failed: true, text: plan.problem };
-  if (plan.answer) return { failed: plan.isError === true, body: plan.answer };
+  if (plan.answer) {
+    const durationMs = typeof plan.answer.durationMs === 'number' ? plan.answer.durationMs : Math.max(0, Date.now() - startedAtMs);
+    return { failed: plan.isError === true, body: { ...plan.answer, durationMs } };
+  }
 
   const { target, site, maxSeconds, options, requests } = plan;
   const res = await deps.executeFetch({
@@ -66,18 +70,20 @@ export async function fetchPages(call: ToolCall): Promise<ToolOutcome> {
     userId,
     ...(plan.includeBody ? {} : { hydrateInline: false }),
   });
-  return fetchReply(plan, res);
+  return fetchReply(plan, res, startedAtMs);
 }
 
-function fetchReply(plan: Plan, res: McpExecuteFetchResult): ToolOutcome {
+function fetchReply(plan: Plan, res: McpExecuteFetchResult, startedAtMs: number): ToolOutcome {
   const timings = res.stageTimingsMs ? { stageTimingsMs: res.stageTimingsMs } : {};
+  const hubDurationMs =
+    typeof res.stageTimingsMs?.totalHubMs === 'number' ? res.stageTimingsMs.totalHubMs : Math.max(0, Date.now() - startedAtMs);
   let reply: Item;
   try {
     reply = JSON.parse(res.bodyText) as Item;
   } catch {
     const raw = res.bodyText.slice(0, plan.inlineChars);
     const fallback = callCoreWasm<Finished>('fetch_finish', { plan, status: res.status, via: res.via, rawFallback: true });
-    return { failed: fallback.isError, body: { ...fallback.fields, ...timings, raw } };
+    return { failed: fallback.isError, body: { ...fallback.fields, ...timings, durationMs: hubDurationMs, raw } };
   }
   const results = Array.isArray(reply.results) ? (reply.results as Item[]) : [];
   const shown = plan.errorPageChars;
@@ -97,7 +103,11 @@ function fetchReply(plan: Plan, res: McpExecuteFetchResult): ToolOutcome {
     }
   }
   if (!reply.trace) recordRobotsBypass(results.flatMap((item) => item.trace ?? []));
-  return { failed: isError, body: { ...fields, via: res.via, ...timings, ...reply, ...(summary ? { summary } : {}) } };
+  const topDurationMs = Math.max(typeof reply.durationMs === 'number' ? reply.durationMs : 0, hubDurationMs);
+  return {
+    failed: isError,
+    body: { ...fields, via: res.via, ...timings, ...reply, durationMs: topDurationMs, ...(summary ? { summary } : {}) },
+  };
 }
 
 /** A result with no more of its body than Go needs; a call into the engine takes 4 MiB at most. */

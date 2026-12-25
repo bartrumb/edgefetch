@@ -940,4 +940,27 @@ func TestHubLocalMCPToolsIncludeViaAndDurationMs(t *testing.T) {
 	if agents, _ := memberFleet["agents"].([]any); len(agents) != 0 || memberFleet["connected"] != float64(0) {
 		t.Fatalf("member list_agents must redact agents list: %+v", memberFleet)
 	}
+
+	// fetch_url top-level durationMs uses at least wall-clock hub dispatch elapsed time when node reply reports 0.
+	origDispatch := rte.handler.deps.DispatchFetch
+	rte.handler.deps.DispatchFetch = func(_ context.Context, call crawl.FetchCall, _, _ string, _ http.Header) (crawl.FetchReply, string, int, error) {
+		time.Sleep(15 * time.Millisecond)
+		res := []crawl.Result{{
+			ID: call.Requests[0].ID, URL: call.Requests[0].URL, Outcome: classify.OutcomeDNSNotFound,
+			Problem: "domain does not exist (DNS NXDOMAIN)", DurationMs: 0,
+		}}
+		return crawl.FetchReply{
+			DurationMs: 0,
+			Results:    res,
+			Summary:    crawl.Summarize(res),
+		}, "agent:mock-1", http.StatusOK, nil
+	}
+	defer func() { rte.handler.deps.DispatchFetch = origDispatch }()
+	nx := callTool("fetch_url", map[string]any{"url": "https://does-not-exist.invalid/"}, owner)
+	if nx["outcome"] != "dns_not_found" {
+		t.Fatalf("expected dns_not_found outcome, got %+v", nx)
+	}
+	if dur, ok := nx["durationMs"].(float64); !ok || dur < 10 {
+		t.Fatalf("expected top-level durationMs >= 10ms when hub dispatch slept 15ms, got %+v", nx)
+	}
 }

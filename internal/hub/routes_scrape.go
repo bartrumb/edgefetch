@@ -347,8 +347,17 @@ func (h *RouteHandler) scrapeRequestRefusal(ctx context.Context, r scrapeRun) *s
 	return refuse("robots_required", "robots_required", msg)
 }
 
+func isUnprobedHTML(payload map[string]any) bool {
+	return payload != nil && strField(payload["sourceUsed"]) == "origin_html" && !boolField(payload["_llmsProbed"])
+}
+
+func (r scrapeRun) wantsCompanionLookup() bool {
+	return (r.req.DiscoverLlmsTxt == nil || *r.req.DiscoverLlmsTxt) && (r.req.PreferOriginMarkdown == nil || *r.req.PreferOriginMarkdown)
+}
+
 // scrapeAllowed answers from the cache, the OCR service, a site's API or the page, in that order.
 func (h *RouteHandler) scrapeAllowed(ctx context.Context, r scrapeRun, span *otel.ActiveSpan) *scrapeAnswer {
+	started := time.Now()
 	cacheable := r.req.mayCache(r.opts) && r.respectRobots && (r.req.Query == "" || !wantsWholePage(ctx))
 	maxAgeMs := r.req.MaxAge
 	if r.req.MaxAgeMs != nil {
@@ -357,6 +366,8 @@ func (h *RouteHandler) scrapeAllowed(ctx context.Context, r scrapeRun, span *ote
 	if limit := int64(extract.ResolveAdapterPolicyForURL(r.u).MaxCacheTtlMs); limit > 0 {
 		maxAgeMs = min(maxAgeMs, limit) // the site's terms say how long its data may be kept
 	}
+	noLlms := r.req.DiscoverLlmsTxt != nil && !*r.req.DiscoverLlmsTxt && !r.opts.wants("llmsTxt")
+	primaryKey := r.req.cacheURL(r.u, r.opts)
 	var known map[string]any // an older answer, which the site may say is still right
 	var knownETag string
 	switch {
@@ -366,43 +377,64 @@ func (h *RouteHandler) scrapeAllowed(ctx context.Context, r scrapeRun, span *ote
 		if r.hdr != nil {
 			callerIfNoneMatch = strings.TrimSpace(r.hdr.Get("If-None-Match"))
 		}
-		lookupIfNoneMatch := callerIfNoneMatch
-		if r.req.DiscoverLlmsTxt != nil && !*r.req.DiscoverLlmsTxt {
-			lookupIfNoneMatch = ""
+		serveCacheHit := func(hit map[string]any, status int, via string, checkedETagInLookup bool) *scrapeAnswer {
+			if !checkedETagInLookup && callerIfNoneMatch != "" && hit != nil && strField(hit["_etag"]) != "" && callerIfNoneMatch == strField(hit["_etag"]) {
+				return &scrapeAnswer{body: map[string]any{"_etag": strField(hit["_etag"])}, via: via, status: http.StatusNotModified}
+			}
+			if hit != nil && status == http.StatusOK {
+				delete(hit, "_llmsProbed")
+				if noLlms {
+					delete(hit, "llms")
+					delete(hit, "llmsTxt")
+				}
+				hit["durationMs"] = time.Since(started).Milliseconds()
+				keepPage(ctx, hit, false)
+				h.cutToMaxChars(ctx, hit, r.req, r.ownerID)
+				if !r.req.skipFormatProjection {
+					projectScrapeFormats(hit, r.opts.formats)
+				}
+			}
+			return &scrapeAnswer{body: hit, via: via, status: status}
 		}
-		if hit, status, via := h.checkScrapeCache(ctx, r.req.cacheURL(r.u, r.opts), r.ownerID, maxAgeMs, lookupIfNoneMatch); status != 0 {
-			skipCompanionHit := r.req.DiscoverLlmsTxt != nil && !*r.req.DiscoverLlmsTxt && hit != nil && strField(hit["sourceUsed"]) == "companion_markdown"
-			if !skipCompanionHit {
-				if lookupIfNoneMatch == "" && callerIfNoneMatch != "" && hit != nil && strField(hit["_etag"]) != "" && callerIfNoneMatch == strField(hit["_etag"]) {
-					return &scrapeAnswer{body: map[string]any{"_etag": strField(hit["_etag"])}, via: via, status: http.StatusNotModified}
+		if !noLlms {
+			if r.wantsCompanionLookup() {
+				if hit, status, via := h.checkScrapeCache(ctx, primaryKey, r.ownerID, maxAgeMs, ""); status != 0 && !isUnprobedHTML(hit) {
+					return serveCacheHit(hit, status, via, false)
 				}
-				if hit != nil && status == http.StatusOK {
-					if r.req.DiscoverLlmsTxt != nil && !*r.req.DiscoverLlmsTxt && !r.opts.wants("llmsTxt") {
-						delete(hit, "llms")
-						delete(hit, "llmsTxt")
-					}
-					keepPage(ctx, hit, false)
-					h.cutToMaxChars(ctx, hit, r.req, r.ownerID)
-					if !r.req.skipFormatProjection {
-						projectScrapeFormats(hit, r.opts.formats)
-					}
-				}
-				return &scrapeAnswer{body: hit, via: via, status: status}
+			} else if hit, status, via := h.checkScrapeCache(ctx, primaryKey, r.ownerID, maxAgeMs, callerIfNoneMatch); status != 0 {
+				return serveCacheHit(hit, status, via, true)
+			}
+		} else {
+			if hit, status, via := h.checkScrapeCache(ctx, primaryKey, r.ownerID, maxAgeMs, ""); status != 0 && hit != nil && strField(hit["sourceUsed"]) != "companion_markdown" {
+				return serveCacheHit(hit, status, via, false)
+			}
+			if hit, status, via := h.checkScrapeCache(ctx, r.req.noLlmsCacheURL(r.u, r.opts), r.ownerID, maxAgeMs, callerIfNoneMatch); status != 0 {
+				return serveCacheHit(hit, status, via, true)
 			}
 		}
 	case maxAgeMs == 0:
-		known, knownETag = h.peekScrapeCacheForRevalidation(ctx, r.req.cacheURL(r.u, r.opts), r.ownerID)
-		if fromAdapterAPI(known) { // its ETag belongs to the API, not to the page
-			known, knownETag = nil, ""
-		} else if known != nil && strField(known["sourceUsed"]) == "companion_markdown" {
-			// Companion Markdown requires both the origin HTML ETag and the companion .md ETag/URL (and llms discovery enabled).
-			origETag := strField(known["_originEtag"])
-			compURL := strField(known["sourceUrl"])
-			compETag := strField(known["etag"])
-			if (r.req.DiscoverLlmsTxt != nil && !*r.req.DiscoverLlmsTxt) || origETag == "" || compURL == "" || compETag == "" {
+		if !noLlms {
+			known, knownETag = h.peekScrapeCacheForRevalidation(ctx, primaryKey, r.ownerID)
+			if fromAdapterAPI(known) || (r.wantsCompanionLookup() && isUnprobedHTML(known)) {
 				known, knownETag = nil, ""
-			} else {
-				knownETag = origETag
+			} else if known != nil && strField(known["sourceUsed"]) == "companion_markdown" {
+				// Companion Markdown requires both the origin HTML ETag and the companion .md ETag/URL.
+				origETag := strField(known["_originEtag"])
+				compURL := strField(known["sourceUrl"])
+				compETag := strField(known["etag"])
+				if origETag == "" || compURL == "" || compETag == "" {
+					known, knownETag = nil, ""
+				} else {
+					knownETag = origETag
+				}
+			}
+		} else {
+			known, knownETag = h.peekScrapeCacheForRevalidation(ctx, primaryKey, r.ownerID)
+			if known == nil || fromAdapterAPI(known) || strField(known["sourceUsed"]) == "companion_markdown" {
+				known, knownETag = h.peekScrapeCacheForRevalidation(ctx, r.req.noLlmsCacheURL(r.u, r.opts), r.ownerID)
+				if fromAdapterAPI(known) {
+					known, knownETag = nil, ""
+				}
 			}
 		}
 	}
@@ -546,6 +578,7 @@ func (h *RouteHandler) scrapePage(ctx context.Context, r scrapeRun, known map[st
 	if res.Status == http.StatusNotModified && res.Outcome == classify.OutcomeOK && known != nil {
 		body := cloneMap(known)
 		delete(body, "_originEtag")
+		delete(body, "_llmsProbed")
 		if r.req.DiscoverLlmsTxt != nil && !*r.req.DiscoverLlmsTxt && !r.opts.wants("llmsTxt") {
 			delete(body, "llms")
 			delete(body, "llmsTxt")

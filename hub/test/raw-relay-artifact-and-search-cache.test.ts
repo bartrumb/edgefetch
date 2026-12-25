@@ -408,3 +408,55 @@ test('MCP list_agents and find_extractors include top-level via and durationMs',
     assert.ok(typeof body.durationMs === 'number' && body.durationMs >= 0, `${name} must include numeric durationMs`);
   }
 });
+
+test('MCP fetch_url floors top-level durationMs to stageTimingsMs.totalHubMs while preserving per-result durationMs', async () => {
+  const deps: McpServerDeps = {
+    serverName: 'edgefetch-test',
+    serverVersion: '2.9.16',
+    ownerSecret: 'test-owner-secret-token-1234567890',
+    oauthStore: createMemoryOAuthStore(),
+    executeFetch: async () => ({
+      status: 200,
+      via: 'agent:node-1',
+      stageTimingsMs: { dispatchMs: 176, hydrateR2Ms: 0, totalHubMs: 176 },
+      bodyText: JSON.stringify({
+        durationMs: 0,
+        results: [
+          {
+            id: 'mcp-1',
+            url: 'https://definitely-does-not-exist.invalid/',
+            outcome: 'dns_not_found',
+            problem: 'domain does not exist (DNS NXDOMAIN)',
+            durationMs: 0,
+          },
+        ],
+        summary: { total: 1, byOutcome: { dns_not_found: 1 } },
+      }),
+    }),
+  };
+  const res = await handleMcpRequest(
+    new Request('https://hub.example.com/mcp', {
+      method: 'POST',
+      headers: { authorization: 'Bearer test-owner-secret-token-1234567890', 'content-type': 'application/json' },
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 'nx-dur',
+        method: 'tools/call',
+        params: { name: 'fetch_url', arguments: { url: 'https://definitely-does-not-exist.invalid/' } },
+      }),
+    }),
+    new URL('https://hub.example.com/mcp'),
+    deps,
+  );
+  assert.equal(res.status, 200);
+  const rpc = (await res.json()) as { result: { isError?: boolean; content: Array<{ text: string }> } };
+  assert.equal(rpc.result.isError, true);
+  const body = JSON.parse(rpc.result.content[0]!.text) as {
+    outcome?: string;
+    durationMs?: number;
+    results?: Array<{ durationMs?: number }>;
+  };
+  assert.equal(body.outcome, 'dns_not_found');
+  assert.equal(body.durationMs, 176, 'top-level durationMs must floor to stageTimingsMs.totalHubMs');
+  assert.equal(body.results?.[0]?.durationMs, 0, 'per-result node durationMs stays untouched');
+});

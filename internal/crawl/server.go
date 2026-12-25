@@ -16,6 +16,7 @@ import (
 
 	"github.com/bartrumb/edgefetch/v2/internal/classify"
 	"github.com/bartrumb/edgefetch/v2/internal/extract"
+	"github.com/bartrumb/edgefetch/v2/internal/hubrules"
 	"github.com/bartrumb/edgefetch/v2/internal/otel"
 	"github.com/bartrumb/edgefetch/v2/internal/otlp"
 	"github.com/bartrumb/edgefetch/v2/internal/politeness"
@@ -317,13 +318,29 @@ func ExecuteCallWithTrace(ctx context.Context, c *Crawler, call FetchCall, trace
 	return reply
 }
 
+// ServerOptions configures request header validation when server mode runs without a bearer token.
+type ServerOptions struct {
+	AllowedLoopbackPort string
+	AllowContainerHost  bool
+}
+
 // NewAuthenticatedHandler constructs the HTTP router (/healthz, /fetch) for server mode.
 // When bearerToken is non-empty, POST /fetch requires a constant-time verified Authorization: Bearer <token> header.
-func NewAuthenticatedHandler(c *Crawler, allow func(*url.URL) error, bearerToken string) http.Handler {
+// When bearerToken is empty, POST /fetch enforces loopback Host, Origin, Sec-Fetch-Site, and JSON Content-Type checks
+// (or container-bridge Host + browser-header checks when ServerOptions.AllowContainerHost is true).
+func NewAuthenticatedHandler(c *Crawler, allow func(*url.URL) error, bearerToken string, opts ...ServerOptions) http.Handler {
+	var opt ServerOptions
+	if len(opts) > 0 {
+		opt = opts[0]
+	}
 	mux := http.NewServeMux()
 	wantAuth := strings.TrimSpace(bearerToken) != ""
 	wantDigest := sha256.Sum256([]byte(strings.TrimSpace(bearerToken)))
 	callSem := make(chan struct{}, MaxConcurrentServerCalls)
+	guardOpts := hubrules.TokenlessGuardOptions{
+		AllowedLoopbackPort: opt.AllowedLoopbackPort,
+		AllowContainerHost:  opt.AllowContainerHost,
+	}
 
 	mux.HandleFunc("/healthz", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet {
@@ -346,6 +363,20 @@ func NewAuthenticatedHandler(c *Crawler, allow func(*url.URL) error, bearerToken
 				writeHTTPError(w, http.StatusUnauthorized, "unauthorized", "valid Bearer token required")
 				return
 			}
+		} else if code, msg := hubrules.ValidateTokenlessRequest(
+			r.Method,
+			r.Host,
+			r.Header.Get("Origin"),
+			r.Header.Get("Sec-Fetch-Site"),
+			r.Header.Get("Content-Type"),
+			guardOpts,
+		); code != 0 {
+			errCode := "forbidden"
+			if code == http.StatusUnsupportedMediaType {
+				errCode = "unsupported_media_type"
+			}
+			writeHTTPError(w, code, errCode, msg)
+			return
 		}
 		select {
 		case callSem <- struct{}{}:

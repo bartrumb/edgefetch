@@ -133,7 +133,8 @@ func TestHTTPHandlerValidation(t *testing.T) {
 	h := NewHandler(c, PublicHTTPS)
 
 	rec := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodPost, "/fetch", bytes.NewBufferString(`{"requests":[{"id":"a","url":"http://127.0.0.1/x","kind":"feed"}]}`))
+	req := httptest.NewRequest(http.MethodPost, "http://127.0.0.1/fetch", bytes.NewBufferString(`{"requests":[{"id":"a","url":"http://127.0.0.1/x","kind":"feed"}]}`))
+	req.Header.Set("Content-Type", "application/json")
 	h.ServeHTTP(rec, req)
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("expected 400 on loopback URL, got %d", rec.Code)
@@ -142,6 +143,103 @@ func TestHTTPHandlerValidation(t *testing.T) {
 	_ = json.Unmarshal(rec.Body.Bytes(), &errBody)
 	if errBody["error"] != "bad_url" {
 		t.Fatalf("unexpected error body: %v", errBody)
+	}
+}
+
+func TestTokenlessHandlerRejectsNonLoopbackHostAndBrowserHeaders(t *testing.T) {
+	c, _ := newTestCrawler(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("content-type", "application/json")
+		_, _ = w.Write([]byte(`{"ok":true}`))
+	}))
+	h := NewAuthenticatedHandler(c, PublicHTTPS, "", ServerOptions{AllowedLoopbackPort: "8080"})
+
+	// /healthz remains reachable for local probes.
+	healthRec := httptest.NewRecorder()
+	h.ServeHTTP(healthRec, httptest.NewRequest(http.MethodGet, "http://127.0.0.1:8080/healthz", nil))
+	if healthRec.Code != http.StatusOK {
+		t.Fatalf("/healthz status = %d, want 200", healthRec.Code)
+	}
+
+	cases := []struct {
+		name        string
+		host        string
+		origin      string
+		secFetch    string
+		contentType string
+		wantStatus  int
+	}{
+		{"non_loopback_host", "rebind.site.example:8080", "", "", "application/json", http.StatusForbidden},
+		{"wrong_port", "127.0.0.1:9999", "", "", "application/json", http.StatusForbidden},
+		{"cross_origin", "127.0.0.1:8080", "https://site.example", "", "application/json", http.StatusForbidden},
+		{"cross_site", "127.0.0.1:8080", "", "cross-site", "application/json", http.StatusForbidden},
+		{"non_json_content_type", "127.0.0.1:8080", "", "", "text/plain", http.StatusUnsupportedMediaType},
+		{"valid_loopback_json", "127.0.0.1:8080", "", "", "application/json", http.StatusBadRequest},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			req := httptest.NewRequest(http.MethodPost, "http://"+tc.host+"/fetch", bytes.NewBufferString(`{"requests":[{"id":"1","url":"http://127.0.0.1/x","kind":"feed"}]}`))
+			req.Host = tc.host
+			if tc.origin != "" {
+				req.Header.Set("Origin", tc.origin)
+			}
+			if tc.secFetch != "" {
+				req.Header.Set("Sec-Fetch-Site", tc.secFetch)
+			}
+			if tc.contentType != "" {
+				req.Header.Set("Content-Type", tc.contentType)
+			}
+			rec := httptest.NewRecorder()
+			h.ServeHTTP(rec, req)
+			if rec.Code != tc.wantStatus {
+				t.Fatalf("%s: status = %d, want %d (body=%s)", tc.name, rec.Code, tc.wantStatus, rec.Body.String())
+			}
+		})
+	}
+}
+
+func TestContainerUnauthenticatedHandlerAllowsServiceHostAndBlocksBrowserHeaders(t *testing.T) {
+	c, _ := newTestCrawler(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("content-type", "application/json")
+		_, _ = w.Write([]byte(`{"ok":true}`))
+	}))
+	h := NewAuthenticatedHandler(c, PublicHTTPS, "", ServerOptions{AllowContainerHost: true})
+
+	// Container service Host with JSON reaches call validation (400 bad_url on loopback target).
+	okReq := httptest.NewRequest(http.MethodPost, "http://edgefetch:8080/fetch", bytes.NewBufferString(`{"requests":[{"id":"1","url":"http://127.0.0.1/x","kind":"feed"}]}`))
+	okReq.Host = "edgefetch:8080"
+	okReq.Header.Set("Content-Type", "application/json")
+	okRec := httptest.NewRecorder()
+	h.ServeHTTP(okRec, okReq)
+	if okRec.Code != http.StatusBadRequest {
+		t.Fatalf("container service Host status = %d, want 400 bad_url (body=%s)", okRec.Code, okRec.Body.String())
+	}
+
+	// Browser Origin and Sec-Fetch-Site are refused on unauthenticated container mode.
+	for _, hdr := range [][2]string{
+		{"Origin", "https://site.example"},
+		{"Origin", "http://localhost:3000"},
+		{"Sec-Fetch-Site", "cross-site"},
+		{"Sec-Fetch-Site", "same-origin"},
+	} {
+		req := httptest.NewRequest(http.MethodPost, "http://edgefetch:8080/fetch", bytes.NewBufferString(`{"requests":[]}`))
+		req.Host = "edgefetch:8080"
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set(hdr[0], hdr[1])
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		if rec.Code != http.StatusForbidden {
+			t.Fatalf("header %s=%s status = %d, want 403", hdr[0], hdr[1], rec.Code)
+		}
+	}
+
+	// Non-JSON POST is refused with 415.
+	txtReq := httptest.NewRequest(http.MethodPost, "http://edgefetch:8080/fetch", bytes.NewBufferString(`{"requests":[]}`))
+	txtReq.Host = "edgefetch:8080"
+	txtReq.Header.Set("Content-Type", "text/plain")
+	txtRec := httptest.NewRecorder()
+	h.ServeHTTP(txtRec, txtReq)
+	if txtRec.Code != http.StatusUnsupportedMediaType {
+		t.Fatalf("non-JSON container POST status = %d, want 415", txtRec.Code)
 	}
 }
 

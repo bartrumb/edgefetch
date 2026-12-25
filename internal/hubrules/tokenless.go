@@ -1,0 +1,112 @@
+package hubrules
+
+import (
+	"net/url"
+	"strings"
+)
+
+// TokenlessGuardOptions controls request validation when an HTTP listener runs without a bearer token.
+type TokenlessGuardOptions struct {
+	// AllowedLoopbackPort pins loopback Host and Origin headers to one listening port when non-empty.
+	AllowedLoopbackPort string
+	// AllowContainerHost permits non-loopback service Host headers (for example inside an isolated container bridge
+	// started with --allow-unauthenticated) while still refusing browser Origin/Sec-Fetch-Site requests and non-JSON writes.
+	AllowContainerHost bool
+}
+
+// IsStrictLoopbackHostname reports whether h is literally 127.0.0.1, localhost, or ::1 (optionally bracketed as [::1]).
+func IsStrictLoopbackHostname(h string) bool {
+	trimmed := strings.TrimSpace(h)
+	if strings.HasPrefix(trimmed, "[") && !strings.Contains(trimmed, ":") {
+		return false
+	}
+	clean := strings.ToLower(strings.Trim(trimmed, "[]"))
+	return clean == "127.0.0.1" || clean == "localhost" || clean == "::1"
+}
+
+func splitHostPortTokenless(rawHost string) (hostPart, portPart string) {
+	if strings.HasPrefix(rawHost, "[") {
+		if idx := strings.LastIndex(rawHost, "]:"); idx >= 0 {
+			rest := rawHost[idx+2:]
+			if !strings.ContainsAny(rest, ":]") {
+				return rawHost[1:idx], rest
+			}
+		}
+		return rawHost, ""
+	}
+	if strings.Count(rawHost, ":") == 1 {
+		idx := strings.IndexByte(rawHost, ':')
+		return rawHost[:idx], rawHost[idx+1:]
+	}
+	return rawHost, ""
+}
+
+func hasControlOrSpace(s string) bool {
+	for _, r := range s {
+		if r <= ' ' || r == 0x7f {
+			return true
+		}
+	}
+	return false
+}
+
+// ValidateTokenlessRequest validates Host, browser fetch metadata, Origin, and write Content-Type on an unauthenticated
+// HTTP endpoint. It returns (0, "") when allowed, or an HTTP status code (403 or 415) and message when refused.
+func ValidateTokenlessRequest(method, rawHost, origin, secFetchSite, contentType string, opts TokenlessGuardOptions) (int, string) {
+	trimmedHost := strings.TrimSpace(rawHost)
+	m := strings.ToUpper(strings.TrimSpace(method))
+	isWrite := m == "POST" || m == "PUT" || m == "DELETE"
+
+	if opts.AllowContainerHost {
+		if trimmedHost == "" || hasControlOrSpace(trimmedHost) {
+			return 403, "missing or invalid Host header"
+		}
+		if sfs := strings.ToLower(strings.TrimSpace(secFetchSite)); sfs != "" && sfs != "none" {
+			return 403, "browser requests are forbidden on unauthenticated server"
+		}
+		if strings.TrimSpace(origin) != "" {
+			return 403, "cross-origin browser requests are forbidden"
+		}
+		if isWrite {
+			ct := strings.ToLower(strings.TrimSpace(contentType))
+			if !strings.HasPrefix(ct, "application/json") {
+				return 415, "unauthenticated endpoints require Content-Type: application/json"
+			}
+		}
+		return 0, ""
+	}
+
+	if trimmedHost == "" {
+		return 403, "missing Host header on tokenless loopback server"
+	}
+	hostPart, portPart := splitHostPortTokenless(trimmedHost)
+	if !IsStrictLoopbackHostname(hostPart) {
+		return 403, "Host header must be 127.0.0.1, localhost, or [::1]"
+	}
+	wantPort := strings.TrimSpace(opts.AllowedLoopbackPort)
+	if wantPort != "" && portPart != wantPort {
+		return 403, "Host header port mismatch"
+	}
+
+	if sfs := strings.ToLower(strings.TrimSpace(secFetchSite)); sfs == "cross-site" {
+		return 403, "cross-site browser requests are forbidden"
+	}
+
+	if trimmedOrigin := strings.TrimSpace(origin); trimmedOrigin != "" {
+		ou, oErr := url.Parse(trimmedOrigin)
+		if oErr != nil || (ou.Scheme != "http" && ou.Scheme != "https") || !IsStrictLoopbackHostname(ou.Hostname()) {
+			return 403, "cross-origin browser requests are forbidden"
+		}
+		if wantPort != "" && ou.Port() != wantPort {
+			return 403, "Origin port mismatch"
+		}
+	}
+
+	if isWrite {
+		ct := strings.ToLower(strings.TrimSpace(contentType))
+		if !strings.HasPrefix(ct, "application/json") {
+			return 415, "tokenless loopback endpoints require Content-Type: application/json"
+		}
+	}
+	return 0, ""
+}

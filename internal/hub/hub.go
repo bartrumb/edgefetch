@@ -15,7 +15,6 @@ import (
 	"io"
 	"log/slog"
 	"maps"
-	"net"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -737,49 +736,18 @@ func (s *Server) withCallerConcurrencyGate(w http.ResponseWriter, r *http.Reques
 }
 
 func isLoopbackHostnameOnly(h string) bool {
-	clean := strings.ToLower(strings.Trim(strings.TrimSpace(h), "[]"))
-	return clean == "127.0.0.1" || clean == "localhost" || clean == "::1"
+	return hubrules.IsStrictLoopbackHostname(h)
 }
 
 func (s *Server) validateTokenlessLoopbackRequest(r *http.Request) (int, string) {
-	rawHost := strings.TrimSpace(r.Host)
-	if rawHost == "" {
-		return http.StatusForbidden, "missing Host header on tokenless loopback server"
-	}
-	hostPart, portPart, splitErr := net.SplitHostPort(rawHost)
-	if splitErr != nil {
-		hostPart = rawHost
-		portPart = ""
-	}
-	if !isLoopbackHostnameOnly(hostPart) {
-		return http.StatusForbidden, "Host header must be 127.0.0.1, localhost, or [::1]"
-	}
-	wantPort := strings.TrimSpace(s.cfg.AllowedLoopbackPort)
-	if wantPort != "" && portPart != wantPort {
-		return http.StatusForbidden, "Host header port mismatch"
-	}
-
-	if sfs := strings.ToLower(strings.TrimSpace(r.Header.Get("Sec-Fetch-Site"))); sfs == "cross-site" {
-		return http.StatusForbidden, "cross-site browser requests are forbidden"
-	}
-
-	if origin := strings.TrimSpace(r.Header.Get("Origin")); origin != "" {
-		ou, oErr := url.Parse(origin)
-		if oErr != nil || (ou.Scheme != "http" && ou.Scheme != "https") || !isLoopbackHostnameOnly(ou.Hostname()) {
-			return http.StatusForbidden, "cross-origin browser requests are forbidden"
-		}
-		if wantPort != "" && ou.Port() != wantPort {
-			return http.StatusForbidden, "Origin port mismatch"
-		}
-	}
-
-	if r.Method == http.MethodPost || r.Method == http.MethodPut || r.Method == http.MethodDelete {
-		ct := strings.ToLower(strings.TrimSpace(r.Header.Get("Content-Type")))
-		if !strings.HasPrefix(ct, "application/json") {
-			return http.StatusUnsupportedMediaType, "tokenless loopback endpoints require Content-Type: application/json"
-		}
-	}
-	return 0, ""
+	return hubrules.ValidateTokenlessRequest(
+		r.Method,
+		r.Host,
+		r.Header.Get("Origin"),
+		r.Header.Get("Sec-Fetch-Site"),
+		r.Header.Get("Content-Type"),
+		hubrules.TokenlessGuardOptions{AllowedLoopbackPort: s.cfg.AllowedLoopbackPort},
+	)
 }
 
 func (s *Server) isCallerAuthorized(r *http.Request) bool {

@@ -39,6 +39,7 @@ type serverRun struct {
 	log             *slog.Logger
 
 	addr, callerToken string
+	allowUnauth       bool
 	userAgent         string
 	agentCfg          agent.Config // only set when an agent runs as well
 
@@ -73,7 +74,7 @@ func (r *serverRun) run(ctx context.Context) int {
 		_ = ln.Close()
 		return 2
 	}
-	handler := r.newHandler()
+	handler := r.newHandler(ln.Addr())
 	if handler == nil {
 		_ = ln.Close()
 		return 2
@@ -101,8 +102,8 @@ func (r *serverRun) readAddress() bool {
 		return r.readAddonAddress(port)
 	}
 	r.addr = firstNonEmpty(flagValue(r.args, "--addr="), r.deps.getenv("EDGEFETCH_BIND_ADDR"), ":"+port)
-	allowUnauth := hasFlag(r.args, "--allow-unauthenticated") || isTruthyEnv(r.deps.getenv("EDGEFETCH_ALLOW_UNAUTHENTICATED"))
-	if err := validateServerSecurity(r.addr, r.callerToken, allowUnauth); err != nil {
+	r.allowUnauth = hasFlag(r.args, "--allow-unauthenticated") || isTruthyEnv(r.deps.getenv("EDGEFETCH_ALLOW_UNAUTHENTICATED"))
+	if err := validateServerSecurity(r.addr, r.callerToken, r.allowUnauth); err != nil {
 		r.log.Error("server_security_config", slog.String("error", err.Error()))
 		return false
 	}
@@ -283,9 +284,17 @@ func (r *serverRun) dropPrivileges() bool {
 }
 
 // newHandler returns nil if the hub cannot authenticate anybody.
-func (r *serverRun) newHandler() http.Handler {
+func (r *serverRun) newHandler(boundAddr net.Addr) http.Handler {
 	if !r.modes.hub {
-		return crawl.NewAuthenticatedHandler(r.crawler, r.allow, r.callerToken)
+		var srvOpts crawl.ServerOptions
+		if strings.TrimSpace(r.callerToken) == "" {
+			if r.allowUnauth {
+				srvOpts.AllowContainerHost = true
+			} else if tcpAddr, ok := boundAddr.(*net.TCPAddr); ok && tcpAddr.Port > 0 {
+				srvOpts.AllowedLoopbackPort = strconv.Itoa(tcpAddr.Port)
+			}
+		}
+		return crawl.NewAuthenticatedHandler(r.crawler, r.allow, r.callerToken, srvOpts)
 	}
 	r.goHub = hub.NewServer(r.hubConfig())
 	if err := r.goHub.AuthSetupError(); err != nil {

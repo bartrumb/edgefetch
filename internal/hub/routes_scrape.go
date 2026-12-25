@@ -405,11 +405,11 @@ func (h *RouteHandler) scrapeAllowed(ctx context.Context, r scrapeRun, span *ote
 				return serveCacheHit(hit, status, via, true)
 			}
 		} else {
-			if hit, status, via := h.checkScrapeCache(ctx, primaryKey, r.ownerID, maxAgeMs, ""); status != 0 && hit != nil && strField(hit["sourceUsed"]) != "companion_markdown" {
-				return serveCacheHit(hit, status, via, false)
-			}
 			if hit, status, via := h.checkScrapeCache(ctx, r.req.noLlmsCacheURL(r.u, r.opts), r.ownerID, maxAgeMs, callerIfNoneMatch); status != 0 {
 				return serveCacheHit(hit, status, via, true)
+			}
+			if hit, status, via := h.checkScrapeCache(ctx, primaryKey, r.ownerID, maxAgeMs, ""); status != 0 && hit != nil && strField(hit["sourceUsed"]) != "companion_markdown" {
+				return serveCacheHit(hit, status, via, false)
 			}
 		}
 	case maxAgeMs == 0:
@@ -429,10 +429,10 @@ func (h *RouteHandler) scrapeAllowed(ctx context.Context, r scrapeRun, span *ote
 				}
 			}
 		} else {
-			known, knownETag = h.peekScrapeCacheForRevalidation(ctx, primaryKey, r.ownerID)
-			if known == nil || fromAdapterAPI(known) || strField(known["sourceUsed"]) == "companion_markdown" {
-				known, knownETag = h.peekScrapeCacheForRevalidation(ctx, r.req.noLlmsCacheURL(r.u, r.opts), r.ownerID)
-				if fromAdapterAPI(known) {
+			known, knownETag = h.peekScrapeCacheForRevalidation(ctx, r.req.noLlmsCacheURL(r.u, r.opts), r.ownerID)
+			if known == nil || fromAdapterAPI(known) {
+				known, knownETag = h.peekScrapeCacheForRevalidation(ctx, primaryKey, r.ownerID)
+				if fromAdapterAPI(known) || (known != nil && strField(known["sourceUsed"]) == "companion_markdown") {
 					known, knownETag = nil, ""
 				}
 			}

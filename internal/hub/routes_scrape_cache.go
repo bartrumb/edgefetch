@@ -198,7 +198,12 @@ func (h *RouteHandler) finishScrape(ctx context.Context, out map[string]any, src
 	if okVal, _ := out["ok"].(bool); okVal {
 		etag := `"` + sha256HexStr(strField(out["markdown"]))[:24] + `"`
 		if !src.noCache && req.respectsRobots() && req.mayCache(opts) && strings.TrimSpace(u) != "" {
-			h.storeScrape(ctx, out, req, req.cacheURL(u, opts), ownerID, etag, originETag)
+			noLlms := req.DiscoverLlmsTxt != nil && !*req.DiscoverLlmsTxt && !opts.wants("llmsTxt")
+			cacheKey := req.cacheURL(u, opts)
+			if noLlms {
+				cacheKey = req.noLlmsCacheURL(u, opts)
+			}
+			h.storeScrape(ctx, out, req, cacheKey, ownerID, etag, originETag, !noLlms)
 		}
 		out["_etag"] = etag
 	}
@@ -206,13 +211,16 @@ func (h *RouteHandler) finishScrape(ctx context.Context, out map[string]any, src
 	return out
 }
 
-func (h *RouteHandler) storeScrape(ctx context.Context, out map[string]any, req ScrapeRequest, key, ownerID, etag, originETag string) {
+func (h *RouteHandler) storeScrape(ctx context.Context, out map[string]any, req ScrapeRequest, key, ownerID, etag, originETag string, llmsProbed bool) {
 	cachedCopy := cloneMap(out)
-	for _, k := range []string{"trace", "_backendSessionId", "actionScreenshots", "actionResults"} {
+	for _, k := range []string{"trace", "_backendSessionId", "actionScreenshots", "actionResults", "_llmsProbed"} {
 		delete(cachedCopy, k)
 	}
 	if originETag != "" {
 		cachedCopy["_originEtag"] = originETag
+	}
+	if llmsProbed {
+		cachedCopy["_llmsProbed"] = true
 	}
 	entry := ScrapeCacheEntry{URL: key, OwnerID: ownerID, Visibility: firstNonEmpty(req.Visibility, "public"), ETag: etag, Payload: cachedCopy, StoredAtMs: time.Now().UnixMilli()}
 	if h.deps.StoreScrapeCache != nil {

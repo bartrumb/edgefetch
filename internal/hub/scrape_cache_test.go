@@ -10,6 +10,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/bartrumb/edgefetch/v2/internal/classify"
 	"github.com/bartrumb/edgefetch/v2/internal/crawl"
@@ -217,7 +218,8 @@ func TestCompanionMarkdownConditionalRevalidationAndStaleInvalidate(t *testing.T
 		t.Fatalf("expected 304 revalidation against v2 companion etag, got status=%d via=%q out=%+v", st4, via4, out4)
 	}
 
-	// 5. Explicit discoverLlmsTxt:false must not serve a cached companion_markdown entry (even with matching If-None-Match).
+	// 5. Explicit discoverLlmsTxt:false must not serve a cached companion_markdown entry (even with matching If-None-Match),
+	//    must cache under its own isolated key (with numeric durationMs on repeat), and MUST NOT overwrite the primary companion_markdown cache!
 	discoverFalse := false
 	maxAgeWarm := int64(60_000)
 	hdrWithETag := http.Header{"If-None-Match": []string{`W/"md-2"`}}
@@ -228,6 +230,160 @@ func TestCompanionMarkdownConditionalRevalidationAndStaleInvalidate(t *testing.T
 	}, hdrWithETag, "owner")
 	if st5 != http.StatusOK || out5["sourceUsed"] == "companion_markdown" || !strings.Contains(strField(out5["markdown"]), "Observability HTML") {
 		t.Fatalf("discoverLlmsTxt:false with If-None-Match must bypass cached companion_markdown and serve HTML, got status=%d out=%+v", st5, out5)
+	}
+	if _, ok := out5["durationMs"].(int64); !ok {
+		t.Fatalf("expected numeric durationMs on live discoverLlmsTxt:false scrape, got %+v", out5)
+	}
+
+	// 5b. Repeat discoverLlmsTxt:false inside maxAgeMs hits the isolated noLlms cache with numeric durationMs and no internal field leaks.
+	out5b, via5b, st5b := h.ExecuteScrape(context.Background(), ScrapeRequest{
+		URL:             pageURL,
+		DiscoverLlmsTxt: &discoverFalse,
+		MaxAgeMs:        &maxAgeWarm,
+	}, http.Header{}, "owner")
+	if st5b != http.StatusOK || via5b != "cache:r2-d1" || out5b["cached"] != true || out5b["sourceUsed"] != "origin_html" {
+		t.Fatalf("repeat discoverLlmsTxt:false expected isolated cache hit, got status=%d via=%q out=%+v", st5b, via5b, out5b)
+	}
+	if dur, ok := out5b["durationMs"].(int64); !ok || dur < 0 {
+		t.Fatalf("maxAgeMs>0 cache hit must include numeric durationMs >= 0, got %+v", out5b)
+	}
+	if _, leaked := out5b["_llmsProbed"]; leaked {
+		t.Fatalf("_llmsProbed must not leak on cache hit: %+v", out5b)
+	}
+
+	// 5c. Subsequent normal companion scrape MUST still hit the intact companion_markdown primary cache via 304 (not poisoned by 5/5b!).
+	out5c, via5c, st5c := h.ExecuteScrape(context.Background(), ScrapeRequest{
+		URL:                  pageURL,
+		PreferOriginMarkdown: &preferTrue,
+		MaxAgeMs:             &maxAge0,
+	}, http.Header{}, "owner")
+	if st5c != http.StatusOK || via5c != "cache:r2-d1" || out5c["cached"] != true || out5c["revalidated"] != true || out5c["originStatus"] != http.StatusNotModified || out5c["sourceUsed"] != "companion_markdown" || out5c["etag"] != `W/"md-2"` {
+		t.Fatalf("discoverLlmsTxt:false must not overwrite primary companion_markdown cache: status=%d via=%q out=%+v", st5c, via5c, out5c)
+	}
+	if _, leaked := out5c["_llmsProbed"]; leaked {
+		t.Fatalf("_llmsProbed must not leak on companion 304: %+v", out5c)
+	}
+
+	// 5d. Reverse cold order: running discoverLlmsTxt:false FIRST on a fresh handler must not poison a subsequent normal companion scrape.
+	hCold := NewRouteHandler(RouteDeps{
+		AllowURL: func(*url.URL) error { return nil },
+		DispatchFetch: func(ctx context.Context, call crawl.FetchCall, _, _ string, _ http.Header) (crawl.FetchReply, string, int, error) {
+			opts := call.Options
+			opts.PauseMs = 1
+			opts.PauseJitterMs = 0
+			return crawl.FetchReply{Results: c.Run(ctx, call.Requests, opts)}, "agent:node-cold", http.StatusOK, nil
+		},
+	})
+	outColdHTML, _, stColdHTML := hCold.ExecuteScrape(context.Background(), ScrapeRequest{
+		URL: pageURL, DiscoverLlmsTxt: &discoverFalse, MaxAgeMs: &maxAgeWarm,
+	}, http.Header{}, "owner")
+	if stColdHTML != http.StatusOK || outColdHTML["sourceUsed"] != "origin_html" {
+		t.Fatalf("cold discoverLlmsTxt:false expected origin_html, got status=%d out=%+v", stColdHTML, outColdHTML)
+	}
+	outColdComp, viaColdComp, stColdComp := hCold.ExecuteScrape(context.Background(), ScrapeRequest{
+		URL: pageURL, PreferOriginMarkdown: &preferTrue, MaxAgeMs: &maxAge0,
+	}, http.Header{}, "owner")
+	if stColdComp != http.StatusOK || viaColdComp != "agent:node-cold" || outColdComp["cached"] != false || outColdComp["sourceUsed"] != "companion_markdown" {
+		t.Fatalf("normal scrape after cold discoverLlmsTxt:false must discover companion_markdown, got status=%d via=%q out=%+v", stColdComp, viaColdComp, outColdComp)
+	}
+
+	// 5e. Pre-existing unprobed origin_html cache entry (no _llmsProbed) self-heals on companion-enabled scrape (both maxAgeMs>0 and maxAgeMs==0).
+	hHeal := NewRouteHandler(RouteDeps{
+		AllowURL: func(*url.URL) error { return nil },
+		DispatchFetch: func(ctx context.Context, call crawl.FetchCall, _, _ string, _ http.Header) (crawl.FetchReply, string, int, error) {
+			opts := call.Options
+			opts.PauseMs = 1
+			opts.PauseJitterMs = 0
+			return crawl.FetchReply{Results: c.Run(ctx, call.Requests, opts)}, "agent:node-heal", http.StatusOK, nil
+		},
+	})
+	primaryKey := (ScrapeRequest{URL: pageURL, PreferOriginMarkdown: &preferTrue}).cacheURL(pageURL, (ScrapeRequest{URL: pageURL, PreferOriginMarkdown: &preferTrue}).options())
+	seedUnprobed := func(target *RouteHandler) {
+		target.mem.mu.Lock()
+		target.mem.scrapeCache["owner|"+primaryKey] = ScrapeCacheEntry{
+			URL: primaryKey, OwnerID: "owner", Visibility: "public", ETag: `"legacy-html"`, StoredAtMs: time.Now().UnixMilli(),
+			Payload: map[string]any{
+				"ok": true, "url": pageURL, "sourceUsed": "origin_html", "_originEtag": `W/"html-1"`, "markdown": "stale poisoned html",
+			},
+		}
+		target.mem.mu.Unlock()
+	}
+	seedUnprobed(hHeal)
+	outHealWarm, viaHealWarm, stHealWarm := hHeal.ExecuteScrape(context.Background(), ScrapeRequest{
+		URL: pageURL, PreferOriginMarkdown: &preferTrue, MaxAgeMs: &maxAgeWarm,
+	}, http.Header{}, "owner")
+	if stHealWarm != http.StatusOK || viaHealWarm != "agent:node-heal" || outHealWarm["cached"] != false || outHealWarm["sourceUsed"] != "companion_markdown" {
+		t.Fatalf("unprobed legacy origin_html cache entry must self-heal on maxAgeMs>0 too, got status=%d via=%q out=%+v", stHealWarm, viaHealWarm, outHealWarm)
+	}
+	seedUnprobed(hHeal)
+	outHeal, viaHeal, stHeal := hHeal.ExecuteScrape(context.Background(), ScrapeRequest{
+		URL: pageURL, PreferOriginMarkdown: &preferTrue, MaxAgeMs: &maxAge0,
+	}, http.Header{}, "owner")
+	if stHeal != http.StatusOK || viaHeal != "agent:node-heal" || outHeal["cached"] != false || outHeal["sourceUsed"] != "companion_markdown" {
+		t.Fatalf("unprobed legacy origin_html cache entry must self-heal to companion_markdown, got status=%d via=%q out=%+v", stHeal, viaHeal, outHeal)
+	}
+	outHeal304, viaHeal304, stHeal304 := hHeal.ExecuteScrape(context.Background(), ScrapeRequest{
+		URL: pageURL, PreferOriginMarkdown: &preferTrue, MaxAgeMs: &maxAge0,
+	}, http.Header{}, "owner")
+	if stHeal304 != http.StatusOK || viaHeal304 != "cache:r2-d1" || outHeal304["cached"] != true || outHeal304["revalidated"] != true || outHeal304["originStatus"] != http.StatusNotModified || outHeal304["sourceUsed"] != "companion_markdown" {
+		t.Fatalf("healed companion_markdown entry must 304-revalidate cleanly, got status=%d via=%q out=%+v", stHeal304, viaHeal304, outHeal304)
+	}
+
+	// 5f. Non-companion HTML page: noLlmsCacheURL takes precedence over stale primaryKey after origin updates v1 -> v2.
+	var htmlVer atomic.Int32
+	htmlVer.Store(1)
+	htmlSrv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/robots.txt":
+			w.Header().Set("Content-Type", "text/plain")
+			_, _ = w.Write([]byte("User-agent: *\nAllow: /\n"))
+		case "/plain":
+			etag, body := `W/"plain-v1"`, `<html><head><title>Plain v1</title></head><body><main><p>Plain HTML body version one.</p></main></body></html>`
+			if htmlVer.Load() == 2 {
+				etag, body = `W/"plain-v2"`, `<html><head><title>Plain v2</title></head><body><main><p>Plain HTML body version two updated.</p></main></body></html>`
+			}
+			if r.Header.Get("If-None-Match") == etag {
+				w.Header().Set("ETag", etag)
+				w.WriteHeader(http.StatusNotModified)
+				return
+			}
+			w.Header().Set("Content-Type", "text/html; charset=utf-8")
+			w.Header().Set("ETag", etag)
+			_, _ = w.Write([]byte(body))
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	defer htmlSrv.Close()
+	cPlain := crawl.NewCrawler(htmlSrv.Client().Transport, func(*url.URL) error { return nil }, "EdgeFetchTest/1.0", slog.New(slog.NewTextHandler(io.Discard, nil)))
+	hPlain := NewRouteHandler(RouteDeps{
+		AllowURL: func(*url.URL) error { return nil },
+		DispatchFetch: func(ctx context.Context, call crawl.FetchCall, _, _ string, _ http.Header) (crawl.FetchReply, string, int, error) {
+			opts := call.Options
+			opts.PauseMs = 1
+			opts.PauseJitterMs = 0
+			return crawl.FetchReply{Results: cPlain.Run(ctx, call.Requests, opts)}, "agent:plain", http.StatusOK, nil
+		},
+	})
+	plainURL := htmlSrv.URL + "/plain"
+	if _, _, st := hPlain.ExecuteScrape(context.Background(), ScrapeRequest{URL: plainURL, MaxAgeMs: &maxAge0}, http.Header{}, "owner"); st != http.StatusOK {
+		t.Fatalf("plain v1 scrape failed: %d", st)
+	}
+	htmlVer.Store(2)
+	// discoverLlmsTxt:false sees v2 and stores it under noLlmsCacheURL (primaryKey still holds v1).
+	outNoLlmsV2, _, stNoLlmsV2 := hPlain.ExecuteScrape(context.Background(), ScrapeRequest{URL: plainURL, DiscoverLlmsTxt: &discoverFalse, MaxAgeMs: &maxAge0}, http.Header{}, "owner")
+	if stNoLlmsV2 != http.StatusOK || !strings.Contains(strField(outNoLlmsV2["markdown"]), "version two updated") {
+		t.Fatalf("expected v2 body on discoverLlmsTxt:false refresh, got status=%d out=%+v", stNoLlmsV2, outNoLlmsV2)
+	}
+	// Subsequent discoverLlmsTxt:false inside maxAgeMs MUST serve fresh v2 (not stale v1 from primaryKey).
+	outNoLlmsWarm, viaNoLlmsWarm, stNoLlmsWarm := hPlain.ExecuteScrape(context.Background(), ScrapeRequest{URL: plainURL, DiscoverLlmsTxt: &discoverFalse, MaxAgeMs: &maxAgeWarm}, http.Header{}, "owner")
+	if stNoLlmsWarm != http.StatusOK || viaNoLlmsWarm != "cache:r2-d1" || !strings.Contains(strField(outNoLlmsWarm["markdown"]), "version two updated") {
+		t.Fatalf("discoverLlmsTxt:false maxAgeMs>0 must read v2 from noLlmsCacheURL, not stale v1 from primaryKey: status=%d via=%q out=%+v", stNoLlmsWarm, viaNoLlmsWarm, outNoLlmsWarm)
+	}
+	// Subsequent discoverLlmsTxt:false with maxAgeMs:0 MUST 304-revalidate against v2 in noLlmsCacheURL (not loop on v1).
+	outNoLlms304, viaNoLlms304, stNoLlms304 := hPlain.ExecuteScrape(context.Background(), ScrapeRequest{URL: plainURL, DiscoverLlmsTxt: &discoverFalse, MaxAgeMs: &maxAge0}, http.Header{}, "owner")
+	if stNoLlms304 != http.StatusOK || viaNoLlms304 != "cache:r2-d1" || outNoLlms304["cached"] != true || outNoLlms304["revalidated"] != true || outNoLlms304["originStatus"] != http.StatusNotModified || !strings.Contains(strField(outNoLlms304["markdown"]), "version two updated") {
+		t.Fatalf("discoverLlmsTxt:false maxAgeMs:0 must 304-revalidate v2 from noLlmsCacheURL: status=%d via=%q out=%+v", stNoLlms304, viaNoLlms304, outNoLlms304)
 	}
 
 	// 6. Rolling-deploy older node simulation: if a node returns 304 without CompanionVerified=true, the hub fails closed and re-fetches unconditionally.

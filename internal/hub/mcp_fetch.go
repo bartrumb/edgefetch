@@ -17,6 +17,7 @@ import (
 func (h *RouteHandler) fetchPagesForMCP(
 	ctx context.Context, span *otel.ActiveSpan, batch bool, args map[string]any, hdr http.Header, p AuthPrincipal,
 ) mcpToolReply {
+	started := time.Now()
 	owner := p.EffectiveOwnerID()
 	plan := fetchtool.NewPlan(fetchtool.Call{
 		Batch: batch, Args: args, Caller: owner, Private: owner != "owner", Allow: h.allowURL,
@@ -26,7 +27,11 @@ func (h *RouteHandler) fetchPagesForMCP(
 		return mcpToolReply{outcome: mcpserver.Outcome{Failed: true, Text: &plan.Problem}}
 	}
 	if plan.Answer != nil {
-		return mcpToolReply{outcome: mcpserver.Outcome{Failed: plan.IsError}, body: plan.Answer}
+		ans := cloneMap(plan.Answer)
+		if ans["durationMs"] == nil {
+			ans["durationMs"] = time.Since(started).Milliseconds()
+		}
+		return mcpToolReply{outcome: mcpserver.Outcome{Failed: plan.IsError}, body: ans}
 	}
 	if h.deps.DispatchFetch == nil {
 		return mcpReply(http.StatusServiceUnavailable, map[string]any{"ok": false, "error": "hub_unavailable"})
@@ -36,11 +41,12 @@ func (h *RouteHandler) fetchPagesForMCP(
 	if err != nil {
 		return mcpToolReply{
 			outcome: mcpserver.Outcome{Failed: true},
-			body:    map[string]any{"ok": false, "status": status, "error": err.Error()},
+			body:    map[string]any{"ok": false, "status": status, "error": err.Error(), "durationMs": time.Since(started).Milliseconds()},
 		}
 	}
 	reply, failed := fetchAnswer(plan, rep, status, h.storeHiddenText(ctx, owner, plan, rep.Results))
 	reply["via"] = via
+	reply["durationMs"] = max(rep.DurationMs, time.Since(started).Milliseconds())
 	noteRobotsBypass(span, rep.Trace)
 	return mcpToolReply{outcome: mcpserver.Outcome{Failed: failed}, body: reply}
 }

@@ -541,21 +541,22 @@ jobs:
           # and a rendered scrape succeeds with Chromium OS sandbox on.
           docker volume rm ef-aio-data 2>/dev/null || true
           docker volume create ef-aio-data >/dev/null
+          aio_token="ci-aio-caller-token-0123456789abcdef"
           docker run -d --rm --name ef-aio-smoke \
             --security-opt seccomp=./deploy/seccomp/chromium-sandbox.json \
             -v ef-aio-data:/data \
-            -e CALLER_TOKEN=ci-aio-caller-token-0123456789abcdef \
+            -e "CALLER_TOKEN=${aio_token}" \
             -e OPENAI_API_KEY=sk-ci-hub-only-secret-do-not-leak \
             -p 127.0.0.1:18787:8787 \
             edgefetch-aio:smoke
           for i in $(seq 1 30); do
-            if curl -fsS -H "Authorization: Bearer ci-aio-caller-token-0123456789abcdef" http://127.0.0.1:18787/agents 2>/dev/null | grep -q '"local-fat-1"'; then
+            if curl -fsS -H "Authorization: Bearer ${aio_token}" http://127.0.0.1:18787/agents 2>/dev/null | grep -q '"local-fat-1"'; then
               break
             fi
             sleep 0.5
           done
-          curl -fsS -H "Authorization: Bearer ci-aio-caller-token-0123456789abcdef" http://127.0.0.1:18787/agents | grep -q '"local-fat-1"'
-          aio_resp=$(curl -fsS -H "Authorization: Bearer ci-aio-caller-token-0123456789abcdef" \
+          curl -fsS -H "Authorization: Bearer ${aio_token}" http://127.0.0.1:18787/agents | grep -q '"local-fat-1"'
+          aio_resp=$(curl -fsS -H "Authorization: Bearer ${aio_token}" \
             -H "Content-Type: application/json" \
             -d '{"url":"https://example.com/","render":true}' \
             http://127.0.0.1:18787/v1/scrape)

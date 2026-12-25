@@ -21,6 +21,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/bartrumb/edgefetch/v2/internal/agent"
 	"github.com/bartrumb/edgefetch/v2/internal/classify"
 	"github.com/bartrumb/edgefetch/v2/internal/crawl"
 	"github.com/bartrumb/edgefetch/v2/internal/politeness"
@@ -722,5 +723,44 @@ func TestAddonHubBlocksAllTenHomeLANSSRFVectors(t *testing.T) {
 	cancel()
 	if rc := <-doneCh; rc != 0 {
 		t.Fatalf("expected HA hub clean shutdown rc=0, got %d", rc)
+	}
+}
+
+func TestDefaultHAOptionsPathScopedToAddonEnvironment(t *testing.T) {
+	t.Parallel()
+
+	// Outside the Home Assistant add-on environment, default haPath stays empty.
+	plain := (mainDeps{getenv: func(string) string { return "" }}).withDefaults()
+	if plain.haPath != "" {
+		t.Fatalf("expected empty haPath outside HA add-on environment, got %q", plain.haPath)
+	}
+
+	// Each Home Assistant add-on marker selects DefaultHAOptionsPath.
+	for _, envKey := range []string{"SUPERVISOR_TOKEN", "HASSIO_TOKEN", "EDGEFETCH_HA_ADDON"} {
+		k := envKey
+		val := "1"
+		if k != "EDGEFETCH_HA_ADDON" {
+			val = "sup-token-value"
+		}
+		deps := (mainDeps{getenv: func(name string) string {
+			if name == k {
+				return val
+			}
+			return ""
+		}}).withDefaults()
+		if deps.haPath != agent.DefaultHAOptionsPath {
+			t.Fatalf("env %s=%q: haPath = %q, want %q", k, val, deps.haPath, agent.DefaultHAOptionsPath)
+		}
+	}
+
+	// Non-truthy EDGEFETCH_HA_ADDON does not enable the default path.
+	off := (mainDeps{getenv: func(name string) string {
+		if name == "EDGEFETCH_HA_ADDON" {
+			return "false"
+		}
+		return ""
+	}}).withDefaults()
+	if off.haPath != "" {
+		t.Fatalf("EDGEFETCH_HA_ADDON=false: haPath = %q, want empty", off.haPath)
 	}
 }

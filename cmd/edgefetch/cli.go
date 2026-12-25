@@ -134,9 +134,9 @@ func editDistance(a, b string) int {
 }
 
 func runOneShotCLI(ctx context.Context, args []string, stdout, stderr io.Writer, deps cliDeps) int {
-	lockPaths := []string{agent.DefaultHAOptionsPath}
-	if deps.haPath != "" && deps.haPath != agent.DefaultHAOptionsPath {
-		lockPaths = append(lockPaths, deps.haPath)
+	var lockPaths []string
+	if deps.haPath != "" {
+		lockPaths = []string{deps.haPath}
 	}
 	if err := priv.LockDownSecretPathsStrict(lockPaths...); err != nil {
 		_, _ = fmt.Fprintf(stderr, "secret lockdown failed: %v\n", err)

@@ -320,15 +320,35 @@ func lockDownSecretPathsWith(
 	}
 	if dataDir != "" {
 		cleanData := filepath.Clean(dataDir)
-		fd, st, exists, err := openNoFollowSecretFD(cleanData, true)
-		if err != nil {
-			return err
+		dataPrefix := cleanData
+		if !strings.HasSuffix(dataPrefix, string(filepath.Separator)) {
+			dataPrefix += string(filepath.Separator)
 		}
-		if exists {
-			err := lockDownFD(cleanData, fd, st, 0o700, chownFn, chmodFn)
-			_ = syscall.Close(fd)
+		needDataDirLock := false
+		for _, raw := range paths {
+			if raw == "" {
+				continue
+			}
+			clean := filepath.Clean(raw)
+			if clean != cleanData && !strings.HasPrefix(clean, dataPrefix) {
+				continue
+			}
+			if _, lErr := os.Lstat(clean); lErr == nil || !errors.Is(lErr, os.ErrNotExist) {
+				needDataDirLock = true
+				break
+			}
+		}
+		if needDataDirLock {
+			fd, st, exists, err := openNoFollowSecretFD(cleanData, true)
 			if err != nil {
 				return err
+			}
+			if exists {
+				err := lockDownFD(cleanData, fd, st, 0o700, chownFn, chmodFn)
+				_ = syscall.Close(fd)
+				if err != nil {
+					return err
+				}
 			}
 		}
 	}

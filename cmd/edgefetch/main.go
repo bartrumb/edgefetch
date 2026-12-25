@@ -731,6 +731,16 @@ func runMain(ctx context.Context, args []string, stdout, stderr io.Writer, deps 
 	return run.run(ctx)
 }
 
+// isHomeAssistantAddonEnv reports whether the process is running inside the Home Assistant add-on runtime.
+func isHomeAssistantAddonEnv(getenv func(string) string) bool {
+	if getenv == nil {
+		return false
+	}
+	return strings.TrimSpace(getenv("SUPERVISOR_TOKEN")) != "" ||
+		strings.TrimSpace(getenv("HASSIO_TOKEN")) != "" ||
+		isTruthyEnv(getenv("EDGEFETCH_HA_ADDON"))
+}
+
 // withDefaults fills in what a test did not replace.
 func (d mainDeps) withDefaults() mainDeps {
 	if d.getenv == nil {
@@ -742,7 +752,7 @@ func (d mainDeps) withDefaults() mainDeps {
 	if d.goos == "" {
 		d.goos = runtime.GOOS
 	}
-	if d.haPath == "" {
+	if d.haPath == "" && isHomeAssistantAddonEnv(d.getenv) {
 		d.haPath = agent.DefaultHAOptionsPath
 	}
 	if d.lockDownSecrets == nil {

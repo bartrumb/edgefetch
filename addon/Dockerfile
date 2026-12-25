@@ -38,6 +38,7 @@ COPY --from=build /out/edgefetch /edgefetch
 # The real binary, not /usr/bin/chromium-browser: on Alpine that is a /bin/sh launcher script, and the AppArmor
 # profile lets no shell run, so every launch failed with "permission denied" (2.0.0).
 ENV EDGEFETCH_CHROME_BIN=/usr/lib/chromium/chromium \
+    EDGEFETCH_HA_ADDON=1 \
     GOMEMLIMIT=384MiB \
     HOME=/tmp
 ENTRYPOINT ["/edgefetch"]

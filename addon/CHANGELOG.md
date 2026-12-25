@@ -6,7 +6,7 @@ All notable changes to EdgeFetch are documented in this file. This project adher
 
 ### Fixed
 - **Per-host `429` and bot-challenge throttle isolation (`internal/crawl`).** Removed cross-domain `Crawler.bumpGlobalThrottle()` calls so a single rate-limited or challenged origin cannot stall unrelated multi-URL requests on shared worker nodes, while preserving strict per-host `Retry-After` and challenge cooldowns in `politeness.HostState` (#697).
-- **Immediate relay failover on node socket disconnect or reconnect (`hub/src/agent-hub.ts`).** Aborts in-flight `pendingRelays` for disconnecting or superseded worker sockets with `502 relay_node_unreachable` so `relayToNode` fails over immediately via `fleet_relay_judge` instead of waiting 60 s, and guards `recordSocketJob` so closed or `replaced: true` sockets never throw or lose their `replaced` marker (#697).
+- **Immediate relay failover on node socket disconnect or reconnect (`hub/src/agent-hub.ts`).** Aborts in-flight `pendingRelays` for disconnecting or superseded worker sockets with `502 relay_node_unreachable` so `relayToNode` fails over immediately via `fleet_relay_judge` instead of waiting for the 130 s relay timeout, and guards `recordSocketJob` so closed or `replaced: true` sockets never throw or lose their `replaced` marker (#697).
 - **Clean changelog header and provider-safe Phase 2 eval prompts.** Removed the empty `## [Unreleased]` heading above the latest release in `CHANGELOG.md` and `addon/CHANGELOG.md` (#697), and hardened `bench/mcp-eval.mjs` Phase 2 prompts and per-runtime version scoping (#695).
 
 ## [2.9.18] - 2026-12-25

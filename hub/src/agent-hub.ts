@@ -396,6 +396,7 @@ export class AgentHubEngine {
 
   recordSocketJob(ws: HubSocketLike, fallback: AgentAttachment, kind: 'start' | 'ok' | 'err', floor = 0): AgentAttachment {
     const raw = ws.deserializeAttachment();
+    const replaced = Boolean(raw && typeof raw === 'object' && (raw as Partial<AgentAttachment>).replaced === true);
     const base: AgentAttachment = isAttachment(raw) ? { ...raw } : { ...fallback };
     const stored = this.siteStats.getStats(base.siteId);
     const plan = runFleetPlan({
@@ -412,7 +413,13 @@ export class AgentHubEngine {
       jobsErr: folded.jobsErr + (kind === 'err' ? 1 : 0),
     };
     this.siteStats.setStats({ siteId: fresh.siteId, lastJobAt: fresh.lastJobAt, jobsOk: fresh.jobsOk, jobsErr: fresh.jobsErr });
-    ws.serializeAttachment(fresh);
+    if (!replaced && isOpenSocket(ws)) {
+      try {
+        ws.serializeAttachment(fresh);
+      } catch {
+        // socket closed concurrently before stats update
+      }
+    }
     return fresh;
   }
 
@@ -565,9 +572,11 @@ export class AgentHubEngine {
         job.reject(new Error(reason));
       }
     }
+    let unreachReply: RelayReplyBody | null = null;
     for (const relay of [...this.pendingRelays.values()]) {
       if (relay.ws === ws) {
-        relay.resolve(relayErrorReply(502, 'relay_node_unreachable'));
+        unreachReply ??= relayErrorReply(502, 'relay_node_unreachable');
+        relay.resolve(unreachReply);
       }
     }
   }

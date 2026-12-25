@@ -201,7 +201,7 @@ test('AgentHubEngine.relayToNode immediately fails over when an in-flight node s
     relays: Array<{ jobId: string; jobNonce: string }>;
   };
 
-  const makeSocket = (siteId: string, connectedAt: number, opts: { hold?: boolean } = {}): MockSock => {
+  const makeSocket = (siteId: string, connectedAt: number, opts: { hold?: boolean; keepOpenOnClose?: boolean } = {}): MockSock => {
     let att: unknown = {
       siteId,
       arch: 'amd64',
@@ -233,10 +233,11 @@ test('AgentHubEngine.relayToNode immediately fails over when an in-flight node s
         }
       },
       close() {
-        sock.readyState = 3;
+        if (!opts.keepOpenOnClose) sock.readyState = 3;
       },
       deserializeAttachment: () => att,
       serializeAttachment: (v) => {
+        if (sock.readyState !== 1) throw new Error('WebSocket is closed');
         att = v;
       },
     };
@@ -276,7 +277,7 @@ test('AgentHubEngine.relayToNode immediately fails over when an in-flight node s
     now: () => now,
     uuid: () => `00000000-0000-0000-0000-${String(++seq).padStart(12, '0')}`,
   });
-  const wsA1 = makeSocket('site-a', now - 2000, { hold: true });
+  const wsA1 = makeSocket('site-a', now - 2000, { hold: true, keepOpenOnClose: true });
   const wsB2 = makeSocket('site-b', now - 1000, { hold: false });
   sockets.push(wsA1, wsB2);
 
@@ -287,11 +288,13 @@ test('AgentHubEngine.relayToNode immediately fails over when an in-flight node s
   const wsA2 = makeSocket('site-a', now, { hold: false });
   sockets.push(wsA2);
   engine.registerAgent(wsA2, 'site-a', { arch: 'amd64', version: '2.9.18' });
+  assert.equal((wsA1.deserializeAttachment() as { replaced?: boolean }).replaced, true, 'retireSocket marks old socket replaced');
   const res2 = await p2;
   const elapsed2 = Date.now() - t1;
   assert.equal(res2?.siteId, 'site-b', 'superseding site-a should immediately fail over to site-b');
   assert.equal(res2?.reply.status, 200);
   assert.ok(elapsed2 < 500, `supersede failover took ${elapsed2}ms, expected < 500ms`);
+  assert.equal((wsA1.deserializeAttachment() as { replaced?: boolean }).replaced, true, 'recordSocketJob must not clobber replaced: true on superseded socket');
 
   // Case 3: sole node disconnect returns 502 relay_node_unreachable immediately instead of waiting for timeoutMs.
   sockets.length = 0;

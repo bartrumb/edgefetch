@@ -4,6 +4,15 @@ All notable changes to EdgeFetch are documented in this file. This project adher
 
 ## [Unreleased]
 
+## [2.9.16] - 2026-12-24
+
+### Added
+- **Hub-local MCP telemetry parity.** `list_agents`, `find_extractors`, `search_artifact`, and `search_collection` now return top-level `via: "hub"` and numeric `durationMs` across both the Cloudflare Worker and Go hubs while preserving member fleet redaction (#688).
+
+### Fixed
+- **Dual-ETag `304 Not Modified` revalidation for `companion_markdown` scrapes.** Cached companion-Markdown scrapes now preserve `_originEtag` alongside the companion `.md` ETag, verify both ETags on `maxAgeMs: 0` revalidation via a positive fail-closed `CompanionVerified` confirmation (re-fetching unconditionally if the companion `.md` changed/disappeared, a `304` was non-OK, or an older node omitted verification), and honor `discoverLlmsTxt: false` without serving cached companion Markdown (#688).
+- **Honest `via` attribution on warm fused `search` cache hits.** Warm post-rerank fused search hits now bracket `"edge-map"` inside `cache:<store>(edge-map+...)` while preserving per-hit `provider` provenance, making clear that zero live `edge-map` node calls occurred (#688).
+
 ## [2.9.15] - 2026-12-24
 
 ### Added

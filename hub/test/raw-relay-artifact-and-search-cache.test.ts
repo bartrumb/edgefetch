@@ -7,10 +7,12 @@ import test from 'node:test';
 import { type HubSocketLike } from '../src/agent-hub';
 import { readArtifactPage } from '../src/artifact-read';
 import { bytesToBase64, gzip, sha256Hex } from '../src/bytes';
+import { handleMcpRequest } from '../src/mcp';
+import { type McpServerDeps } from '../src/mcp-call';
 import { storeMarkdown, storeRawRelayArtifact } from '../src/storage';
 import { executeSearchCall, resetSearchProviderPacingForTests } from '../src/web-search';
 import { NodeFsR2Bucket, NodeSqliteD1Database } from './stubs/cf-storage-mocks.ts';
-import { createTestHubEngine } from './support/stores.ts';
+import { createMemoryOAuthStore, createTestHubEngine } from './support/stores.ts';
 
 async function withBucket(fn: (bucket: R2Bucket) => Promise<void>): Promise<void> {
   const dir = mkdtempSync(join(tmpdir(), 'ef-raw-relay-'));
@@ -339,6 +341,7 @@ test('fused search cache skips live edge-map node and OpenRouter rerank calls on
       directSurface: true,
     });
     assert.equal(r2.status, 200);
+    assert.equal(r2.via, 'cache:d1(edge-map+serper+brave)');
     assert.equal(r2.body.cached, true);
     assert.equal(r2.body.costUsd, 0);
     assert.equal(nodeCalls, 1, 'warm fused search must make 0 live edge-map node calls');
@@ -372,4 +375,36 @@ test('readArtifactPage honors format=raw on md: artifacts and sets syntheticFenc
     assert.equal(pageRaw.page.syntheticFences, undefined);
     assert.equal(pageRaw.page.content, md.slice(0, 80), 'format=raw returns exact verbatim slice without synthetic fences');
   });
+});
+
+test('MCP list_agents and find_extractors include top-level via and durationMs', async () => {
+  const deps: McpServerDeps = {
+    serverName: 'edgefetch-test',
+    serverVersion: '2.9.15',
+    ownerSecret: 'test-owner-secret-token-1234567890',
+    oauthStore: createMemoryOAuthStore(),
+    listFleet: async () => ({ connected: 1, agents: [], affinities: [] }),
+    findExtractors: () => [{ id: 'pypi-project', name: 'PyPI' }],
+    executeFetch: async () => ({ status: 503, via: 'hub', bodyText: '{}' }),
+  };
+  for (const [name, args] of [
+    ['list_agents', {}],
+    ['find_extractors', { query: 'pypi' }],
+  ] as const) {
+    const res = await handleMcpRequest(
+      new Request('https://hub.example.com/mcp', {
+        method: 'POST',
+        headers: { authorization: 'Bearer test-owner-secret-token-1234567890', 'content-type': 'application/json' },
+        body: JSON.stringify({ jsonrpc: '2.0', id: name, method: 'tools/call', params: { name, arguments: args } }),
+      }),
+      new URL('https://hub.example.com/mcp'),
+      deps,
+    );
+    assert.equal(res.status, 200);
+    const rpc = (await res.json()) as { result: { isError?: boolean; content: Array<{ text: string }> } };
+    assert.notEqual(rpc.result.isError, true);
+    const body = JSON.parse(rpc.result.content[0]!.text) as { via?: string; durationMs?: number };
+    assert.equal(body.via, 'hub', `${name} must include via: "hub"`);
+    assert.ok(typeof body.durationMs === 'number' && body.durationMs >= 0, `${name} must include numeric durationMs`);
+  }
 });

@@ -344,6 +344,12 @@ func publicFleet(fleet object) object {
 	if lists, _ := fleet["trackerListVersion"].(string); lists != "" {
 		out["trackerListVersion"] = lists
 	}
+	if via, _ := fleet["via"].(string); via != "" {
+		out["via"] = via
+	}
+	if _, hasDur := fleet["durationMs"]; hasDur {
+		out["durationMs"] = fleet["durationMs"]
+	}
 	return out
 }
 

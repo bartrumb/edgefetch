@@ -410,6 +410,8 @@ func (r *requestRun) fetchHop(ctx context.Context, hs *politeness.HostState, pag
 		req.ContentType = ""
 		req.IfNoneMatch = ""
 		req.IfModifiedSince = ""
+		req.CompanionURL = ""
+		req.CompanionIfNoneMatch = ""
 		r.leftOrigin = r.leftOrigin || !sameOriginURL(r.req.URL, pageURL)
 		if r.leftOrigin {
 			req.Headers = nil

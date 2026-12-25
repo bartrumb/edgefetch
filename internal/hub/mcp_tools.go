@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/bartrumb/edgefetch/v2/internal/agentloop"
 	"github.com/bartrumb/edgefetch/v2/internal/crawl"
@@ -43,24 +44,35 @@ func (h *RouteHandler) runMCPTool(
 	status := http.StatusOK
 	switch call.Name {
 	case "list_agents":
+		t0 := time.Now()
 		if !p.MaySeeFleet() {
-			return mcpReply(status, map[string]any{"connected": 0})
+			return mcpReply(status, map[string]any{"via": "hub", "durationMs": time.Since(t0).Milliseconds(), "connected": 0})
 		}
 		var fleet map[string]any
 		convertJSON(h.listAgents(), &fleet)
+		if fleet == nil {
+			fleet = map[string]any{}
+		}
+		fleet["via"] = "hub"
+		fleet["durationMs"] = time.Since(t0).Milliseconds()
 		return mcpReply(status, fleet)
 	case "find_extractors":
+		t0 := time.Now()
+		matches := extract.FindDeclarativeAdapters(strField(args["query"]), strField(args["category"]), intField(args["limit"], 10, 1, 50))
 		return mcpReply(status, map[string]any{
-			"matches": extract.FindDeclarativeAdapters(strField(args["query"]), strField(args["category"]), intField(args["limit"], 10, 1, 50)),
+			"via":        "hub",
+			"durationMs": time.Since(t0).Milliseconds(),
+			"matches":    matches,
 		})
 	case "read_artifact", "search_artifact":
 		return h.artifactForMCP(ctx, call.Name, args, p)
 	case "search_collection":
+		t0 := time.Now()
 		if refusal := checkCollectionName(strField(args["collectionId"]), owner); refusal != nil {
 			return mcpReply(refusal.Status, refusal.Body())
 		}
 		hits := h.searchCollectionDocs(ctx, strField(args["collectionId"]), strField(args["query"]), owner, intField(args["limit"], 10, 1, 100))
-		return mcpReply(status, map[string]any{"hits": hits})
+		return mcpReply(status, map[string]any{"via": "hub", "durationMs": time.Since(t0).Milliseconds(), "hits": hits})
 	case "fetch_url", "fetch_batch":
 		return h.fetchPagesForMCP(ctx, span, call.Name == "fetch_batch", args, hdr, p)
 	case "scrape":
@@ -123,12 +135,20 @@ func (h *RouteHandler) artifactForMCP(ctx context.Context, name string, args map
 		Offset: intField(args["offset"], 0, 0, 1<<30), Limit: intField(args["limit"], 0, 0, 1<<30),
 	}
 	if name == "search_artifact" {
+		t0 := time.Now()
 		search, _ := args["args"].(map[string]any)
 		found, problem := h.searchArtifact(ctx, req, search, extract.MCPSafeInlineChars)
 		if problem != nil {
 			return mcpReply(problem.Status, artifactSearchErrorBody(problem))
 		}
-		return mcpReply(http.StatusOK, found)
+		var out map[string]any
+		convertJSON(found, &out)
+		if out == nil {
+			out = map[string]any{}
+		}
+		out["via"] = "hub"
+		out["durationMs"] = time.Since(t0).Milliseconds()
+		return mcpReply(http.StatusOK, out)
 	}
 	if req.Format == "image" {
 		if strings.HasPrefix(strings.ToLower(strings.TrimSpace(req.ArtifactID)), "set:") {

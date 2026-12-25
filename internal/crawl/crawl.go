@@ -60,18 +60,20 @@ type Request struct {
 	// for an optional file stalled whole page scrapes (internal; never from callers).
 	auxiliary bool
 
-	ID              string        `json:"id"`
-	URL             string        `json:"url"`
-	Method          string        `json:"method,omitempty"`      // "GET" (default) or "POST" (e.g. Workday CXS JSON search)
-	RequestBody     string        `json:"requestBody,omitempty"` // Optional UTF-8 POST body when Method == "POST"
-	ContentType     string        `json:"contentType,omitempty"` // Optional Content-Type header when Method == "POST"
-	Kind            classify.Kind `json:"kind"`
-	KindAuto        bool          `json:"kindAuto,omitempty"`
-	Accept          string        `json:"accept,omitempty"`
-	IfNoneMatch     string        `json:"ifNoneMatch,omitempty"`
-	IfModifiedSince string        `json:"ifModifiedSince,omitempty"`
-	Formats         []string      `json:"formats,omitempty"`
-	OnlyMainContent *bool         `json:"onlyMainContent,omitempty"`
+	ID                   string        `json:"id"`
+	URL                  string        `json:"url"`
+	Method               string        `json:"method,omitempty"`      // "GET" (default) or "POST" (e.g. Workday CXS JSON search)
+	RequestBody          string        `json:"requestBody,omitempty"` // Optional UTF-8 POST body when Method == "POST"
+	ContentType          string        `json:"contentType,omitempty"` // Optional Content-Type header when Method == "POST"
+	Kind                 classify.Kind `json:"kind"`
+	KindAuto             bool          `json:"kindAuto,omitempty"`
+	Accept               string        `json:"accept,omitempty"`
+	IfNoneMatch          string        `json:"ifNoneMatch,omitempty"`
+	IfModifiedSince      string        `json:"ifModifiedSince,omitempty"`
+	CompanionURL         string        `json:"companionUrl,omitempty"`
+	CompanionIfNoneMatch string        `json:"companionIfNoneMatch,omitempty"`
+	Formats              []string      `json:"formats,omitempty"`
+	OnlyMainContent      *bool         `json:"onlyMainContent,omitempty"`
 	// IncludeImages keeps inline images in the Markdown (default true, like the hub). The `images` format is
 	// separate: it lists the page's images.
 	IncludeImages      *bool  `json:"includeImages,omitempty"`
@@ -324,6 +326,7 @@ type Result struct {
 	Images            []extract.ImageInfo            `json:"images,omitempty"`
 	Branding          *extract.BrandingProfile       `json:"branding,omitempty"`
 	Llms              *extract.LlmsDiscovery         `json:"llms,omitempty"`
+	CompanionVerified bool                           `json:"companionVerified,omitempty"`
 	Rendered          bool                           `json:"rendered,omitempty"`
 	BlockedTrackers   *int                           `json:"blockedTrackers,omitempty"`
 	SessionID         string                         `json:"sessionId,omitempty"`

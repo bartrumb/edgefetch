@@ -148,3 +148,101 @@ func TestColdCompanionMarkdownUsesLinkAlternateWithoutGuessed404OrSelfPause(t *t
 		t.Fatalf("expected robots.txt Crawl-delay: 1 to be honoured (>=1000ms), got %dms", delaySleepMs.Load())
 	}
 }
+
+func TestCompanionNotModifiedProbeVerifiesBothETags(t *testing.T) {
+	var compETag atomic.Value
+	compETag.Store(`W/"md-v1"`)
+	var llmsHits, compHits atomic.Int32
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/robots.txt":
+			w.Header().Set("Content-Type", "text/plain")
+			_, _ = w.Write([]byte("User-agent: *\nAllow: /\n"))
+		case "/llms.txt":
+			llmsHits.Add(1)
+			w.Header().Set("Content-Type", "text/plain")
+			_, _ = w.Write([]byte("# Site\n"))
+		case "/obs/":
+			if r.Header.Get("If-None-Match") == `W/"html-v1"` {
+				w.Header().Set("ETag", `W/"html-v1"`)
+				w.WriteHeader(http.StatusNotModified)
+				return
+			}
+			w.Header().Set("Content-Type", "text/html")
+			w.Header().Set("ETag", `W/"html-v1"`)
+			_, _ = w.Write([]byte(`<html><head><link rel="alternate" type="text/markdown" href="/obs/index.md"></head><body><p>HTML</p></body></html>`))
+		case "/obs/index.md":
+			compHits.Add(1)
+			cur := compETag.Load().(string)
+			if cur == "" {
+				w.WriteHeader(http.StatusNotFound)
+				return
+			}
+			if r.Header.Get("If-None-Match") == cur {
+				w.Header().Set("ETag", cur)
+				w.WriteHeader(http.StatusNotModified)
+				return
+			}
+			w.Header().Set("Content-Type", "text/markdown")
+			w.Header().Set("ETag", cur)
+			_, _ = w.Write([]byte("# Observability Updated\n\nUpdated companion body."))
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	defer srv.Close()
+
+	var totalSleepMs atomic.Int64
+	c := NewCrawler(srv.Client().Transport, func(*url.URL) error { return nil }, "EdgeFetchTest/1.0", slog.New(slog.NewTextHandler(io.Discard, nil)))
+	c.Sleep = func(_ context.Context, d time.Duration) error {
+		totalSleepMs.Add(d.Milliseconds())
+		return nil
+	}
+
+	// 1. Both HTML and companion .md return 304 -> CompanionVerified=true, 0 /llms.txt hits, 0 self-pause sleep.
+	res1 := c.Run(context.Background(), []Request{{
+		ID:                   "comp-reval-ok",
+		URL:                  srv.URL + "/obs/",
+		Kind:                 classify.KindScrape,
+		IfNoneMatch:          `W/"html-v1"`,
+		CompanionURL:         srv.URL + "/obs/index.md",
+		CompanionIfNoneMatch: `W/"md-v1"`,
+		DiscoverLlms:         Bool(true),
+	}}, Options{PauseMs: 1500, PauseJitterMs: 500, DiscoverLlms: Bool(true)})
+	if len(res1) != 1 || res1[0].Status != http.StatusNotModified || res1[0].Outcome != classify.OutcomeOK || !res1[0].CompanionVerified {
+		t.Fatalf("expected clean 304 with CompanionVerified=true, got %+v", res1)
+	}
+	if llmsHits.Load() != 0 || compHits.Load() != 1 || totalSleepMs.Load() != 0 {
+		t.Fatalf("expected llmsHits=0 compHits=1 sleep=0, got llms=%d comp=%d sleep=%dms", llmsHits.Load(), compHits.Load(), totalSleepMs.Load())
+	}
+
+	// 2. HTML returns 304, but companion .md changed (ETag mismatch -> 200) -> CompanionVerified=false.
+	compETag.Store(`W/"md-v2"`)
+	res2 := c.Run(context.Background(), []Request{{
+		ID:                   "comp-reval-changed",
+		URL:                  srv.URL + "/obs/",
+		Kind:                 classify.KindScrape,
+		IfNoneMatch:          `W/"html-v1"`,
+		CompanionURL:         srv.URL + "/obs/index.md",
+		CompanionIfNoneMatch: `W/"md-v1"`,
+		DiscoverLlms:         Bool(true),
+	}}, Options{PauseMs: 10, PauseJitterMs: 0, DiscoverLlms: Bool(true)})
+	if len(res2) != 1 || res2[0].Status != http.StatusNotModified || res2[0].CompanionVerified {
+		t.Fatalf("expected CompanionVerified=false when companion ETag changed, got %+v", res2)
+	}
+
+	// 3. HTML returns 304, but companion .md was deleted (404) -> CompanionVerified=false.
+	compETag.Store("")
+	res3 := c.Run(context.Background(), []Request{{
+		ID:                   "comp-reval-deleted",
+		URL:                  srv.URL + "/obs/",
+		Kind:                 classify.KindScrape,
+		IfNoneMatch:          `W/"html-v1"`,
+		CompanionURL:         srv.URL + "/obs/index.md",
+		CompanionIfNoneMatch: `W/"md-v1"`,
+		DiscoverLlms:         Bool(true),
+	}}, Options{PauseMs: 10, PauseJitterMs: 0, DiscoverLlms: Bool(true)})
+	if len(res3) != 1 || res3[0].Status != http.StatusNotModified || res3[0].CompanionVerified {
+		t.Fatalf("expected CompanionVerified=false when companion deleted (404), got %+v", res3)
+	}
+}

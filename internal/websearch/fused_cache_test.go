@@ -106,6 +106,9 @@ func TestFusedSearchCacheSkipsEdgeMapAndRerankWithTenantIsolation(t *testing.T) 
 	if r2.Status != 200 || r2.Body["cached"] != true || r2.Body["costUsd"] != 0.0 {
 		t.Fatalf("warm fused search unexpected: status=%d body=%+v", r2.Status, r2.Body)
 	}
+	if r2.Via != "cache:d1(edge-map+serper+brave)" {
+		t.Fatalf("warm fused search via must bracket edge-map inside cache:d1(...), got %q", r2.Via)
+	}
 	if nodeCalls != 1 || rerankCalls != 1 || providerCalls != 2 {
 		t.Fatalf("warm fused cache hit must make 0 live calls; got node=%d rerank=%d prov=%d", nodeCalls, rerankCalls, providerCalls)
 	}

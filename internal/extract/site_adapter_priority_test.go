@@ -22,7 +22,7 @@ func TestHasSiteHTMLAdapterRouteAndExtractorClassification(t *testing.T) {
 	wantNoSite := []string{
 		"https://example.com/",
 		"https://example.com/blog/post-with-schema-article",
-		"https://brett.bartrum.family/shepherd/",
+		"https://docs.example.org/guide/",
 		"",
 		"ftp://www.bbb.org/foo",
 	}

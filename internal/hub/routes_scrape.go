@@ -614,6 +614,7 @@ func (h *RouteHandler) scrapePage(ctx context.Context, r scrapeRun, known map[st
 		finalURL := firstNonEmpty(res.FinalURL, res.URL, u)
 		if !res.HTMLAdapterAttempted && res.ContentSource == "origin-markdown" && r.kind() == classify.KindScrape && interactSpec == nil &&
 			r.opts.onlyMain && !r.opts.scoped() &&
+			(r.req.PreferOriginMarkdown == nil || *r.req.PreferOriginMarkdown) &&
 			!r.opts.wants("html", "rawHtml") && extract.HasSiteHTMLAdapterRoute(finalURL) {
 			// Older nodes (<= v2.9.19) send Accept: text/markdown first even on URLs claimed by a site-specific HTML
 			// adapter. Fetch HTML once through the node and prefer the adapter output when it succeeds; otherwise keep

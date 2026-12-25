@@ -54,10 +54,11 @@ func TestCompiledManifestMatchOrderUnchanged(t *testing.T) {
 	if twinRoutes != 698 {
 		t.Fatalf("expected 698 twin routes in compiled.json, got %d", twinRoutes)
 	}
-	// 427 = 425 + fediverse-pack's misskey.io /notes/{noteId} meta route (robots.txt disallows the /api twin)
-	// + college-scorecard's /school/ profile route (the page is a script shell).
-	if htmlRoutes != 427 {
-		t.Fatalf("expected 427 htmlRoutes in compiled.json, got %d", htmlRoutes)
+	// 428 = 425 + fediverse-pack's misskey.io /notes/{noteId} meta route (robots.txt disallows the /api twin)
+	// + college-scorecard's /school/ profile route (the page is a script shell)
+	// + pm-listing-widgets' hosted-domain route without requireAnyProbe (Buildium <head> scripts push markers past 64 KiB).
+	if htmlRoutes != 428 {
+		t.Fatalf("expected 428 htmlRoutes in compiled.json, got %d", htmlRoutes)
 	}
 
 	// Compare every exampleUrls entry across all 491 adapters against the v2.8.42 compiled.json match order.

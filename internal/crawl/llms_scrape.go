@@ -471,10 +471,19 @@ func (c *Crawler) tryFetchCompanionMarkdown(ctx context.Context, mdURL string, o
 	}, true
 }
 
+func hasContentSignalDisallowedHeader(headers map[string]string) bool {
+	for k, v := range headers {
+		if strings.EqualFold(k, "content-signal") && strings.Contains(strings.ToLower(v), "ai-input=no") {
+			return true
+		}
+	}
+	return false
+}
+
 // tryFetchNegotiatedMarkdown politely requests site-offered Markdown (`Accept: text/markdown,...`) for targetURL
 // after a site-specific HTML adapter returned nothing on a 200 OK HTML page. It goes through the full Crawler
 // pipeline (host lock, per-host pause/Crawl-delay/PenaltyDelay, robots.txt, SSRF dialer, and request deadline).
-func (c *Crawler) tryFetchNegotiatedMarkdown(ctx context.Context, targetURL string, opts Options) (Result, []byte, bool) {
+func (c *Crawler) tryFetchNegotiatedMarkdown(ctx context.Context, targetURL string, parent Request, opts Options) (Result, []byte, bool) {
 	parsed, err := url.Parse(targetURL)
 	if err != nil {
 		return Result{}, nil, false
@@ -506,8 +515,10 @@ func (c *Crawler) tryFetchNegotiatedMarkdown(ctx context.Context, targetURL stri
 		Request{
 			ID:                 "aux-negotiated-md",
 			URL:                targetURL,
-			Kind:               classify.KindScrape,
+			Kind:               classify.KindPage,
 			Accept:             classify.NegotiatedMarkdownFallbackAccept,
+			MinIntervalMs:      parent.MinIntervalMs,
+			UserAgentProfile:   parent.UserAgentProfile,
 			DiscoverLlms:       Bool(false),
 			PreferLlmsMarkdown: Bool(false),
 			metadataProbe:      false,
@@ -575,10 +586,14 @@ func (c *Crawler) enrichResult(ctx context.Context, r Request, opts Options, raw
 	}
 	// When a site-specific HTML adapter claims targetURL's host and matches the path, run the HTML adapter first
 	// and only fall back to companion or negotiated Markdown if the adapter returns nothing on 200 OK.
-	siteHTMLFirst := !r.auxiliary && !isOriginMarkdown &&
+	siteHTMLMatched := !r.auxiliary &&
 		(r.Kind == classify.KindPage || r.Kind == classify.KindScrape) &&
 		onlyMain && len(r.IncludeTags) == 0 && len(r.ExcludeTags) == 0 &&
 		extract.HasSiteHTMLAdapterRoute(targetURL)
+	if siteHTMLMatched {
+		res.HTMLAdapterAttempted = true
+	}
+	siteHTMLFirst := siteHTMLMatched && !isOriginMarkdown
 	var deferredCompanionCandidate string
 	var deferredDisc *extract.LlmsDiscovery
 
@@ -774,13 +789,12 @@ func (c *Crawler) enrichResult(ctx context.Context, r Request, opts Options, raw
 			res.ExtractorID = ext.ExtractorID
 		}
 		siteAdapterSucceeded := extract.IsSiteSpecificExtractorID(ext.ExtractorID) && strings.TrimSpace(ext.Markdown) != ""
-		if siteHTMLFirst {
-			res.HTMLAdapterAttempted = true
-		}
-		// If a site-specific HTML adapter matched the URL before fetch but returned nothing on 200 OK HTML,
-		// politely fall back to site-offered Markdown (companion .md first, then negotiated Accept: text/markdown),
-		// before falling back to generic HTML extraction.
-		if siteHTMLFirst && !siteAdapterSucceeded && (r.PreferLlmsMarkdown == nil || *r.PreferLlmsMarkdown) && !wantRawHTML && r.Accept == "" {
+		// If a site-specific HTML adapter matched the URL before fetch but returned nothing on 200 OK HTML
+		// (and the site did not disallow AI input via Content-Signal: ai-input=no), politely fall back to
+		// site-offered Markdown (companion .md first, then negotiated Accept: text/markdown), before generic HTML.
+		if siteHTMLFirst && !siteAdapterSucceeded && res.Status >= 200 && res.Status < 300 &&
+			!hasContentSignalDisallowedHeader(res.ResponseHeaders) &&
+			(r.PreferLlmsMarkdown == nil || *r.PreferLlmsMarkdown) && !wantRawHTML && r.Accept == "" {
 			usedFallbackMd := false
 			if deferredCompanionCandidate != "" {
 				if comp, ok := c.tryFetchCompanionMarkdown(ctx, deferredCompanionCandidate, opts); ok {
@@ -820,7 +834,7 @@ func (c *Crawler) enrichResult(ctx context.Context, r Request, opts Options, raw
 				}
 			}
 			if !usedFallbackMd {
-				if negRes, negRaw, ok := c.tryFetchNegotiatedMarkdown(ctx, baseURL, opts); ok {
+				if negRes, negRaw, ok := c.tryFetchNegotiatedMarkdown(ctx, baseURL, r, opts); ok {
 					txt := string(negRaw)
 					if r.Query != "" {
 						txt = extract.RerankPassages(txt, r.Query, 24_000)
@@ -834,7 +848,11 @@ func (c *Crawler) enrichResult(ctx context.Context, r Request, opts Options, raw
 					res.LastModified = negRes.LastModified
 					res.ResponseHeaders = negRes.ResponseHeaders
 					res.Bytes = len(negRaw)
+					res.SourceTruncated = false
 					res.ExtractorID = ""
+					if negRes.FinalURL != "" {
+						res.FinalURL = negRes.FinalURL
+					}
 					if opts.IncludeBody {
 						res.Body = string(negRaw)
 						res.BodyEncoding = "utf-8"

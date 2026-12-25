@@ -665,7 +665,7 @@ test('storage with and without its bindings, migrations and conditional uploads'
         liedRowCount: 0,
         bombRowCount: 0,
         expiredBlobSha: 'ee'.repeat(32),
-        derivedPipelineVersion: 52,
+        derivedPipelineVersion: 53,
         derivedR2Text: 'Verified stored article payload!',
         unverifiedDeriveStatus: 'unverified',
         capacityStopStatus: 'capacity_reached',

@@ -1232,7 +1232,6 @@ func (c *Crawler) fetchSingleHop(ctx context.Context, r Request, opts Options) (
 		return res, "", nil
 	}
 	if r.Accept == "" && !r.auxiliary && (r.Kind == classify.KindPage || r.Kind == classify.KindScrape) &&
-		(r.PreferLlmsMarkdown == nil || *r.PreferLlmsMarkdown) &&
 		(r.OnlyMainContent == nil || *r.OnlyMainContent) && len(r.IncludeTags) == 0 && len(r.ExcludeTags) == 0 &&
 		!hasFormat(r.Formats, "html") && !hasFormat(r.Formats, "rawHtml") &&
 		extract.HasSiteHTMLAdapterRoute(r.URL) {

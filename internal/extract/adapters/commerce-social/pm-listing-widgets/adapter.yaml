@@ -115,8 +115,12 @@ htmlRoutes:
               sqft: "{sqft}"
               title: "{title}"
               url: "{url}"
-  - id: pm-listing-widgets-custom
+  - id: pm-listing-widgets
     match:
+      excludeHosts:
+        - "*.managebuilding.com"
+        - "*.propertyware.com"
+        - "*.rentmanager.com"
       exactSegments: false
     mode: dsl_v2
     dslV2:

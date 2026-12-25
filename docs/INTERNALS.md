@@ -27,6 +27,11 @@ same Go packages (`cmd/edgefetch-wasm`).
   routes that only manage the hub must not call it. `hub/test/hub-policy-integration.test.ts` counts the calls.
 - The only external Go module is `github.com/coder/websocket`, and cgo is off. That is what makes the static binaries
   and the WASM build possible.
+- `internal/fallbackroots` embeds Mozilla's NSS TLS server-auth root bundle (honoring `CKA_NSS_SERVER_DISTRUST_AFTER`
+  via `x509.CertPool.AddCertWithConstraint`) and registers it once at startup via `x509.SetFallbackRoots` so static
+  Linux binaries work on minimal containers without `ca-certificates`, while still preferring host/enterprise roots
+  when present. `cmd/edgefetch-wasm` must never import `internal/fallbackroots` or `crypto/x509`. Refresh with
+  `node scripts/update-fallback-roots.mjs`.
 - In stdio MCP mode, stdout carries JSON-RPC frames and nothing else. One stray log line breaks the client. Log to
   stderr. See `cmd/edgefetch/mcp_stdio.go`.
 

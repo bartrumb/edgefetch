@@ -376,10 +376,17 @@
       "action": "SCMP_ACT_ALLOW"
     },
     {
-      "comment": "Privilege-drop & Chromium user-namespace UID/GID/capability drop syscalls (priv.DropRoot + credentials.cc)",
+      "comment": "Privilege-drop, container /data ownership setup, & Chromium user-namespace UID/GID/capability drop syscalls (all-in-one-entrypoint.sh + priv.DropRoot + credentials.cc)",
       "names": [
         "capget",
         "capset",
+        "chown",
+        "chown32",
+        "fchown",
+        "fchown32",
+        "fchownat",
+        "lchown",
+        "lchown32",
         "setfsgid",
         "setfsgid32",
         "setfsuid",

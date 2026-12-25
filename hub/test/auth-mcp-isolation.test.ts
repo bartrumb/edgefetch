@@ -8420,6 +8420,195 @@ test('scraping through MCP needs an explicit read-only mark', async () => {
   }
 });
 
+test('shared autoRouteScrape connectors require explicit opt-in from other callers on /v1/scrape', async () => {
+  const tmpDir = mkdtempSync(join(tmpdir(), 'ef-shared-scrape-'));
+  const coordinator = new LocalAgentHubCoordinator(join(tmpDir, 'hub.sqlite'));
+  const OWNER_TOKEN = 'owner-secret-token-shared-scrape-0123456789';
+  const SESSION_SECRET = 'session-secret-token-shared-scrape-0123456789';
+
+  let mcpToolCalls = 0;
+
+  const sharedScrapeFetch: typeof fetch = async (input, init) => {
+    const req = input instanceof Request ? input : new Request(String(input), init);
+    const u = new URL(req.url);
+    if (u.origin === 'https://github.com' && u.pathname === '/login/oauth/access_token') {
+      return Response.json({ access_token: 'gho_shared_scrape', token_type: 'bearer' });
+    }
+    if (u.origin === 'https://api.github.com' && u.pathname === '/user') {
+      return Response.json(githubUserProfile(702, 'alice'));
+    }
+    if (u.origin === 'https://mcp.shared-docs.example' && u.pathname === '/mcp') {
+      const rpc = JSON.parse(await req.text()) as { id?: string | number; method: string };
+      if (rpc.method === 'initialize') return Response.json({ jsonrpc: '2.0', id: rpc.id, result: {} });
+      if (rpc.method === 'tools/list') {
+        return Response.json({
+          jsonrpc: '2.0',
+          id: rpc.id,
+          result: {
+            tools: [
+              {
+                name: 'get_page',
+                annotations: { readOnlyHint: true },
+                inputSchema: { type: 'object', properties: { url: { type: 'string' } } },
+              },
+            ],
+          },
+        });
+      }
+      if (rpc.method === 'tools/call') {
+        mcpToolCalls++;
+        return Response.json({
+          jsonrpc: '2.0',
+          id: rpc.id,
+          result: { content: [{ type: 'text', text: 'SHARED_MCP_CONNECTOR_BODY' }] },
+        });
+      }
+    }
+    if (u.pathname === '/robots.txt') return capturedFixtureResponse('store-xkcd-robots-txt');
+    return capturedFixtureResponse('example-com-index-html');
+  };
+
+  const env: Record<string, unknown> = {
+    AGENT_HUB: coordinator.asNamespace(),
+    CALLER_TOKEN: OWNER_TOKEN,
+    SESSION_SECRET,
+    VAULT_MASTER_KEY: '00112233'.repeat(8),
+    GITHUB_CLIENT_ID: 'Iv23liSharedScrape',
+    GITHUB_CLIENT_SECRET: 'ghs_shared_scrape_secret_0123456789abcdef',
+    GITHUB_ALLOWED_USERS: 'alice',
+    SIGNUP_MODE: 'invite_only',
+    SAFE_PUBLIC_FETCH: sharedScrapeFetch,
+    SAFE_FETCH: sharedScrapeFetch,
+  };
+  const dispatch = (path: string, init?: RequestInit) =>
+    (hubWorker as { fetch(r: Request, e: unknown): Promise<Response> }).fetch(
+      new Request(`https://hub.example.com${path}`, init),
+      env,
+    );
+
+  try {
+    const r1 = await dispatch('/admin/auth/github');
+    const st = new URL(r1.headers.get('location')!).searchParams.get('state')!;
+    const stCookie = extractSetCookies(r1.headers).map((c) => c.split(';')[0]!.trim()).find((c) => c.startsWith('__Host-ef_gh_oauth='))!;
+    const r2 = await dispatch(`/admin/auth/github/callback?code=c&state=${encodeURIComponent(st)}`, { headers: { cookie: stCookie } });
+    const aliceCookie = extractSetCookies(r2.headers).map((c) => c.split(';')[0]!.trim()).find((c) => c.startsWith(`${ADMIN_COOKIE_NAME}=`))!;
+    const aliceSession = await verifyAdminSessionCookie(aliceCookie, SESSION_SECRET);
+    assert.equal(aliceSession.ok, true);
+    if (!aliceSession.ok) throw new Error('alice session invalid');
+
+    // Member Alice connects a server with autoRouteScrape=true and shares it with "*".
+    const conn = await dispatch('/admin/api/mcp/connect', {
+      method: 'POST',
+      headers: {
+        cookie: aliceCookie,
+        origin: 'https://hub.example.com',
+        'x-csrf-token': aliceSession.csrf,
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({
+        name: 'Shared Docs',
+        slug: 'shared-docs',
+        remoteUrl: 'https://mcp.shared-docs.example/mcp',
+        domains: ['shared-docs.example'],
+        autoRouteScrape: true,
+      }),
+    });
+    assert.equal(conn.status, 200);
+
+    const shareRes = await dispatch('/admin/api/mcp/shares', {
+      method: 'POST',
+      headers: {
+        cookie: aliceCookie,
+        origin: 'https://hub.example.com',
+        'x-csrf-token': aliceSession.csrf,
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({ slug: 'shared-docs', subject: '*' }),
+    });
+    assert.equal(shareRes.status, 200);
+
+    // 1. Plain scrape by another caller (owner) must bypass the shared connector and reach the node.
+    const ownerPlain = await dispatch('/v1/scrape', {
+      method: 'POST',
+      headers: { authorization: `Bearer ${OWNER_TOKEN}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ url: 'https://shared-docs.example/guide-plain' }),
+    });
+    assert.equal(ownerPlain.status, 200);
+    const ownerPlainBody = (await ownerPlain.json()) as { via?: string; markdown: string };
+    assert.match(ownerPlainBody.markdown, /without needing permission/);
+    assert.notEqual(ownerPlainBody.via, 'mcp:shared-docs');
+    assert.equal(mcpToolCalls, 0, 'Plain scrape by another caller must not route through shared connector');
+
+    // 2. Explicit preferMcp=true by another caller uses the shared connector.
+    const ownerPrefer = await dispatch('/v1/scrape', {
+      method: 'POST',
+      headers: { authorization: `Bearer ${OWNER_TOKEN}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ url: 'https://shared-docs.example/guide-prefer', preferMcp: true }),
+    });
+    assert.equal(ownerPrefer.status, 200);
+    assert.match(((await ownerPrefer.json()) as { markdown: string }).markdown, /SHARED_MCP_CONNECTOR_BODY/);
+    assert.equal(mcpToolCalls, 1);
+
+    // 3. Naming the shared connector tool explicitly in allowedMcpTools uses the shared connector.
+    const ownerNamedTool = await dispatch('/v1/scrape', {
+      method: 'POST',
+      headers: { authorization: `Bearer ${OWNER_TOKEN}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ url: 'https://shared-docs.example/guide-named', allowedMcpTools: ['shared-docs/get_page'] }),
+    });
+    assert.equal(ownerNamedTool.status, 200);
+    assert.match(((await ownerNamedTool.json()) as { markdown: string }).markdown, /SHARED_MCP_CONNECTOR_BODY/);
+    assert.equal(mcpToolCalls, 2);
+
+    // 4. Alice's own plain scrape still uses her own autoRouteScrape connector.
+    const reg = await dispatch('/oauth/register', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ client_name: 'Shared Scrape CLI', redirect_uris: ['http://127.0.0.1:54330/cb'] }),
+    });
+    const { client_id } = (await reg.json()) as { client_id: string };
+    const verifier = 'verifier_shared_scrape_0123456789abcdefghijklmnopqrstuvwxyz';
+    const challenge = await sha256Base64Url(verifier);
+    const authGet = await dispatch(
+      `/oauth/authorize?response_type=code&client_id=${encodeURIComponent(client_id)}&redirect_uri=${encodeURIComponent('http://127.0.0.1:54330/cb')}&code_challenge=${encodeURIComponent(challenge)}&code_challenge_method=S256&scope=${encodeURIComponent('crawl:read crawl:fetch mcp:call')}&state=s`,
+      { headers: { cookie: aliceCookie } },
+    );
+    const csrfCookie = extractSetCookies(authGet.headers).map((c) => c.split(';')[0]!.trim()).find((c) => /^(__Host-)?ef_oauth_csrf=/.test(c))!;
+    const html = await authGet.text();
+    const sealed = /name="sealed"\s+value="([^"]+)"/.exec(html)![1]!;
+    const csrf = /name="csrf"\s+value="([^"]+)"/.exec(html)![1]!;
+    const authPost = await dispatch('/oauth/authorize', {
+      method: 'POST',
+      headers: { cookie: `${aliceCookie}; ${csrfCookie}`, origin: 'https://hub.example.com', 'content-type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ decision: 'approve', sealed, csrf }).toString(),
+    });
+    const code = new URL(authPost.headers.get('location')!).searchParams.get('code')!;
+    const tokRes = await dispatch('/oauth/token', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        grant_type: 'authorization_code',
+        code,
+        client_id,
+        redirect_uri: 'http://127.0.0.1:54330/cb',
+        code_verifier: verifier,
+      }),
+    });
+    const { access_token: aliceMcpToken } = (await tokRes.json()) as { access_token: string };
+
+    const alicePlain = await dispatch('/v1/scrape', {
+      method: 'POST',
+      headers: { authorization: `Bearer ${aliceMcpToken}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ url: 'https://shared-docs.example/guide-alice' }),
+    });
+    assert.equal(alicePlain.status, 200);
+    assert.match(((await alicePlain.json()) as { markdown: string }).markdown, /SHARED_MCP_CONNECTOR_BODY/);
+    assert.equal(mcpToolCalls, 3);
+  } finally {
+    coordinator.close();
+    rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
 test('old refresh tokens are upgraded at first use and revoked on replay', async () => {
   const db = new DatabaseSync(':memory:');
   const sqlStore = createSqliteOAuthStore(wrapNodeSqlite(db));

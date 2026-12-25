@@ -86,16 +86,39 @@ export async function fetchVerifiedReleaseAssets({
   const pem = readFileSync(publicKeyPath, 'utf8');
   let checksums;
   let sig;
+  let manifestBytes;
+  let manifestSig;
   try {
-    [checksums, sig] = await Promise.all([download(`${base}/checksums.txt`), download(`${base}/checksums.txt.sig`)]);
+    [checksums, sig, manifestBytes, manifestSig] = await Promise.all([
+      download(`${base}/checksums.txt`),
+      download(`${base}/checksums.txt.sig`),
+      download(`${base}/release-manifest.json`),
+      download(`${base}/release-manifest.json.sig`),
+    ]);
   } catch (e) {
     throw new Error(
       `Could not download the signed checksums for EdgeFetch v${version} (${e.message}). ` +
         'One-click and no-git deploys need a release that publishes the hub assets (v2.8.37 or later).',
     );
   }
+  if (!verifyEd25519(pem, manifestBytes, manifestSig)) {
+    throw new Error(`release-manifest.json for v${version} failed Ed25519 verification against ${publicKeyPath}; refusing to deploy.`);
+  }
   if (!verifyEd25519(pem, checksums, sig)) {
     throw new Error(`checksums.txt for v${version} failed Ed25519 verification against ${publicKeyPath}; refusing to deploy.`);
+  }
+  let manifest;
+  try {
+    manifest = JSON.parse(manifestBytes.toString('utf8'));
+  } catch {
+    throw new Error(`release-manifest.json for v${version} is not valid JSON; refusing to deploy.`);
+  }
+  const wantTag = `v${version}`;
+  if (manifest?.tag !== wantTag) {
+    throw new Error(`release-manifest.json is for ${String(manifest?.tag ?? 'unknown')}, expected ${wantTag}; refusing to deploy.`);
+  }
+  if (typeof manifest?.checksumsSha256 !== 'string' || manifest.checksumsSha256.toLowerCase() !== sha256Hex(checksums)) {
+    throw new Error(`checksums.txt SHA-256 does not match signed release-manifest.json for v${version}; refusing to deploy.`);
   }
   const sums = parseChecksums(checksums.toString('utf8'));
   for (const asset of HUB_RELEASE_ASSETS) {

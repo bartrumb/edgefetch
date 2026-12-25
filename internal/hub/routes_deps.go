@@ -2,6 +2,7 @@ package hub
 
 import (
 	"context"
+	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
 	"net"
@@ -437,8 +438,19 @@ func (h *RouteHandler) principalOf(r *http.Request) AuthPrincipal {
 	return AuthPrincipal{Authenticated: true, Kind: "owner", UserID: "owner", Role: "owner", Scopes: []string{"crawl:read", "crawl:fetch", "mcp:call"}, IsOwner: true}
 }
 
+var ephemeralSessionSecret = sync.OnceValue(func() string {
+	var b [32]byte
+	if _, err := rand.Read(b[:]); err != nil {
+		panic("edgefetch: crypto/rand failed: " + err.Error())
+	}
+	return hex.EncodeToString(b[:])
+})
+
 func (h *RouteHandler) sessionSecret() string {
-	return firstNonEmpty(h.deps.SessionSecret, h.getenv("EDGEFETCH_SESSION_SECRET"), h.getenv("EDGEFETCH_CALLER_TOKEN"), "edgefetch-ephemeral-session-key")
+	if s := firstNonEmpty(h.deps.SessionSecret, h.getenv("EDGEFETCH_SESSION_SECRET"), h.getenv("EDGEFETCH_CALLER_TOKEN")); s != "" {
+		return s
+	}
+	return ephemeralSessionSecret()
 }
 
 func (h *RouteHandler) publicOriginOf(r *http.Request) string {

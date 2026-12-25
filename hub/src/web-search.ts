@@ -252,7 +252,7 @@ async function perform(call: Call, host: SearchHost): Promise<Json> {
   const { endpoint, body, timeoutMs } = call.rerank!;
   try {
     const headers = { Authorization: `Bearer ${env.OPENROUTER_API_KEY?.trim()}`, 'Content-Type': 'application/json' };
-    const resp = await fetchFn(endpoint, { method: 'POST', headers, body, signal: AbortSignal.timeout(timeoutMs) });
+    const resp = await fetchFn(endpoint, { method: 'POST', headers, body, redirect: 'manual', signal: AbortSignal.timeout(timeoutMs) });
     return { status: resp.status, body: await resp.text() };
   } catch (err) {
     return { failure: err instanceof Error && err.name === 'TimeoutError' ? 'timeout' : 'request_failed' };
@@ -291,9 +291,16 @@ async function askProvider(call: ProviderCall, { env, span, providerFetchFn: fet
     headers[secretHeader] = `${call.secretPrefix ?? ''}${env[name]?.trim() ?? ''}`;
   }
   const send = async (): Promise<Json & { status: number }> => {
+    const hasSecret = Boolean(call.secretEnv && secretHeader);
     const resp = binding
       ? await env.AI!.websearch!(call.bindingBody ?? {})
-      : await fetchFn(url, { method, headers, ...(body ? { body } : {}), signal: AbortSignal.timeout(call.timeoutMs) });
+      : await fetchFn(url, {
+          method,
+          headers,
+          ...(body ? { body } : {}),
+          ...(hasSecret ? { redirect: 'manual' as const } : {}),
+          signal: AbortSignal.timeout(call.timeoutMs),
+        });
     return { status: resp.status, retryAfter: resp.headers.get('retry-after') ?? '', body: await resp.text() };
   };
   if (!span) return send();

@@ -8170,6 +8170,13 @@ test('OAuth, tracing, admin, auth, compatibility, activity log and external rend
         const urlStr = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
         if (!urlStr.startsWith('https://cimd.example.com/')) return origCimdFetch(input, init);
         if (cimdMode === 'throw') throw new Error('network_fail');
+        if (cimdMode === 'oversized') {
+          const pad = 'a'.repeat(32 * 1024 + 128);
+          return new Response(
+            JSON.stringify({ client_id: 'https://cimd.example.com/big.json', client_name: pad, redirect_uris: ['https://cimd.example.com/cb'] }),
+            { status: 200, headers: { 'content-type': 'application/json' } },
+          );
+        }
         return new Response(
           JSON.stringify({ client_id: 'https://cimd.example.com/app.json', redirect_uris: [] }),
           { status: 200, headers: { 'content-type': 'application/json' } },
@@ -8186,6 +8193,18 @@ test('OAuth, tracing, admin, auth, compatibility, activity log and external rend
         { store: memOauth, ownerSecret, serviceName: 'TestHub', redirectAllowlist: ['cimd.example.com'], now: () => now },
       );
       assert.equal(cimdRes1?.status, 400);
+      cimdMode = 'oversized';
+      const cimdResBig = await handleOAuthRoute(
+        new Request(
+          `https://hub.example.com/oauth/authorize?client_id=${encodeURIComponent('https://cimd.example.com/big.json')}&redirect_uri=${encodeURIComponent('https://cimd.example.com/cb')}&response_type=code&code_challenge=${chal}&code_challenge_method=S256`,
+        ),
+        new URL(
+          `https://hub.example.com/oauth/authorize?client_id=${encodeURIComponent('https://cimd.example.com/big.json')}&redirect_uri=${encodeURIComponent('https://cimd.example.com/cb')}&response_type=code&code_challenge=${chal}&code_challenge_method=S256`,
+        ),
+        { store: memOauth, ownerSecret, serviceName: 'TestHub', redirectAllowlist: ['cimd.example.com'], now: () => now },
+      );
+      assert.equal(cimdResBig?.status, 400);
+      assert.equal(await memOauth.getClient('https://cimd.example.com/big.json'), null);
       cimdMode = 'throw';
       const cimdRes2 = await handleOAuthRoute(
         new Request(

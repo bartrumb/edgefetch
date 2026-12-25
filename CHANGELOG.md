@@ -2,6 +2,13 @@
 
 All notable changes to EdgeFetch are documented in this file. This project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.9.21] - 2026-12-25
+
+### Fixed
+- **Home Assistant add-on options scoping and `/data` root lockdown (`cmd/edgefetch`, `internal/priv`, `addon/Dockerfile`).** Scopes default `/data/options.json` discovery to the Home Assistant add-on runtime (`SUPERVISOR_TOKEN`, `HASSIO_TOKEN`, or `EDGEFETCH_HA_ADDON=1`) and skips `/data` directory ownership changes when no target options file exists under `/data` while keeping add-on secret lockdown intact (#709).
+- **Bounded node relay queue, `robots.txt` cache memory budget, and JSON record chunking (`internal/agent`, `internal/politeness`, `internal/jobs`, `internal/docformat`).** Caps waiting `relay` dispatches per node with immediate `503 relay_node_busy` overflow responses, enforces a `24 MiB` total `Registry` cache budget for parsed `RobotsEntry` rules via idle-host LRU eviction (re-fetching `/robots.txt` on the next visit while preserving politeness delays), and bounds `jobs.ChunkJSONRecords` to `2 MiB` / `2,000` records via streaming JSON decoding with clean fallback formatting (#710).
+- **Signed release-manifest verification on Hub deploy prep and outbound search hardening (`hub/`, `internal/hub`, `internal/fleet`, `internal/rerank`).** Verifies Ed25519-signed `release-manifest.json` tag and `checksumsSha256` bindings in `hub/scripts/prepare-deploy.mjs`, uses a per-process 32-byte random fallback session key when unconfigured, caps OAuth Client ID Metadata Document reads at `32 KiB`, restricts detailed MCP `list_agents` fleet views to `role == "owner"`, and disables automatic HTTP redirect following on keyed search provider and rerank calls (#711).
+
 ## [2.9.20] - 2026-12-25
 
 ### Added

@@ -19,20 +19,20 @@ import (
 
 // Tuning bounds for per-host politeness, circuit breaking, and `/robots.txt` caching.
 const (
-	MaxTrackedHosts         = 512
-	HostIdleTTL             = 24 * time.Hour
-	MaxRetryAfter           = 5 * time.Minute
-	DefaultThrottlePause    = 15 * time.Second
-	CircuitFailureThreshold = 5
-	CircuitFailureWindow    = 60 * time.Second
-	CircuitOpenCooldown     = 30 * time.Second
-	RobotsCacheTTL          = 24 * time.Hour
-	RobotsDistressTTL       = 60 * time.Second
+	MaxTrackedHosts          = 512
+	HostIdleTTL              = 24 * time.Hour
+	MaxRetryAfter            = 5 * time.Minute
+	DefaultThrottlePause     = 15 * time.Second
+	CircuitFailureThreshold  = 5
+	CircuitFailureWindow     = 60 * time.Second
+	CircuitOpenCooldown      = 30 * time.Second
+	RobotsCacheTTL           = 24 * time.Hour
+	RobotsDistressTTL        = 60 * time.Second
 	RobotsMaxBytes           = 1 << 20  // 1 MiB (>= 500 KiB minimum required by RFC 9309 §2.5; closes 520 KiB padding bypass).
 	MaxTotalRobotsCacheBytes = 24 << 20 // Total cached parsed robots.txt memory budget across all hosts in a Registry.
-	RobotsTimeout           = 5 * time.Second
-	MaxRobotsFetchTimeout   = 10 * time.Second
-	MaxCrawlDelay           = 30 * time.Second
+	RobotsTimeout            = 5 * time.Second
+	MaxRobotsFetchTimeout    = 10 * time.Second
+	MaxCrawlDelay            = 30 * time.Second
 )
 
 // HostState coordinates concurrent callers targeting the same hostname across independent crawl invocations.

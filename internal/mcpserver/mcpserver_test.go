@@ -444,3 +444,199 @@ func TestInitializeInstructionsCoverAllToolsAndRevalidation(t *testing.T) {
 		}
 	}
 }
+
+func TestRobotsRefusalJSONEnvelopeAndStringCoercion(t *testing.T) {
+	checkRefusal := func(name string, ans *Answer) {
+		t.Helper()
+		if ans == nil || !ans.Failed {
+			t.Fatalf("%s: expected failed answer, got %+v", name, ans)
+		}
+		res, _ := ans.Reply["result"].(object)
+		if res["isError"] != true {
+			t.Fatalf("%s: expected isError=true, got %+v", name, res)
+		}
+		content, _ := res["content"].([]object)
+		if len(content) != 1 {
+			t.Fatalf("%s: expected exactly 1 content block (no unknown-arg warning), got %d: %+v", name, len(content), content)
+		}
+		raw, _ := content[0]["text"].(string)
+		var payload map[string]any
+		if err := json.Unmarshal([]byte(raw), &payload); err != nil {
+			t.Fatalf("%s: refusal must be structured JSON, got %q (%v)", name, raw, err)
+		}
+		if payload["ok"] != false || payload["error"] != "robots_required" || payload["retryable"] != false || payload["via"] != "hub" {
+			t.Fatalf("%s: unexpected refusal envelope: %+v", name, payload)
+		}
+		if dur, ok := payload["durationMs"].(float64); !ok || dur < 0 {
+			t.Fatalf("%s: expected numeric durationMs >= 0, got %+v", name, payload)
+		}
+	}
+
+	// Boolean false, string "false" (unschema'd client bridge coercion), and fetch_url all produce structured robots_required JSON.
+	for _, tc := range []struct{ tool, args string }{
+		{"scrape", `{"url":"https://example.com/","respectRobots":false}`},
+		{"scrape", `{"url":"https://example.com/","respectRobots":"false"}`},
+		{"scrape", `{"url":"https://example.com/","robots":"0"}`},
+		{"fetch_url", `{"url":"https://example.com/","respectRobots":false}`},
+	} {
+		step := Open(requestFrom(fullScopes, nil), []byte(callOf(tc.tool, tc.args))).Steps[0]
+		if step.Call == nil || len(step.Call.OpenedSites) != 1 {
+			t.Fatalf("%s %s: expected OpenedSites, got %+v", tc.tool, tc.args, step)
+		}
+		if step.Call.State.Warning != "" {
+			t.Fatalf("%s %s: must not emit contradictory unknown-arg warning, got %q", tc.tool, tc.args, step.Call.State.Warning)
+		}
+		checkRefusal(tc.tool+" "+tc.args, step.Call.RefuseSites(nil))
+	}
+
+	// Empty OpenedSites refusal (extract without urls) also returns structured JSON envelope.
+	emptyStep := Open(requestFrom(fullScopes, nil), []byte(callOf("extract", `{"robots":false}`))).Steps[0]
+	checkRefusal("extract empty sites", emptyStep.Answer)
+
+	// Allowlisted host with string "false" normalizes respectRobots to JSON boolean false so /v1/scrape *bool never gets bad_json.
+	allowedStep := Open(requestFrom(fullScopes, nil), []byte(callOf("scrape", `{"url":"https://open.example.com/a","respectRobots":"false"}`))).Steps[0]
+	if allowedStep.Call == nil || allowedStep.Call.RefuseSites([]string{"open.example.com"}) != nil {
+		t.Fatalf("allowlisted host should pass RefuseSites: %+v", allowedStep)
+	}
+	if string(allowedStep.Call.Args["respectRobots"]) != "false" {
+		t.Fatalf("expected normalized JSON boolean false, got %s", string(allowedStep.Call.Args["respectRobots"]))
+	}
+
+	// Malformed non-boolean respectRobots value returns structured invalid_input JSON instead of reaching /v1/scrape as bad_json.
+	badStep := Open(requestFrom(fullScopes, nil), []byte(callOf("scrape", `{"url":"https://example.com/","respectRobots":"banana"}`))).Steps[0]
+	if badStep.Answer == nil || !badStep.Answer.Failed {
+		t.Fatalf("expected structured refusal for invalid respectRobots, got %+v", badStep)
+	}
+	var badPayload map[string]any
+	if err := json.Unmarshal([]byte(textIn(badStep.Answer.Reply)), &badPayload); err != nil {
+		t.Fatalf("invalid respectRobots refusal must be JSON: %v (%q)", err, textIn(badStep.Answer.Reply))
+	}
+	if badPayload["ok"] != false || badPayload["error"] != "invalid_input" || badPayload["via"] != "hub" {
+		t.Fatalf("unexpected invalid_input payload: %+v", badPayload)
+	}
+}
+
+func TestCatalogUnsupportedStorefrontAndPermanentErrors(t *testing.T) {
+	openCatalog := func() Call {
+		step := Open(requestFrom(fullScopes, nil), []byte(callOf("catalog", `{"url":"https://example.com/"}`))).Steps[0]
+		return *step.Call
+	}
+	// unsupported_storefront from HTTP 502 must be non-error, ok:true, retryable:false, with no error:"http_502".
+	c1 := openCatalog()
+	body1 := map[string]any{
+		"ok": false, "status": "partial", "platform": "unknown", "reason": "unsupported_storefront",
+		"emptyReason": "unsupported_storefront", "products": 0, "via": "hub", "durationMs": 12,
+	}
+	ans1 := Finish(c1.State, Outcome{Status: 502, DurationMs: 12}, c1.Body(body1))
+	ans1.FillIn(body1)
+	if ans1.Failed {
+		t.Fatalf("unsupported_storefront must not set Failed=true: %+v", ans1)
+	}
+	var out1 map[string]any
+	if err := json.Unmarshal([]byte(textIn(ans1.Reply)), &out1); err != nil {
+		t.Fatalf("unmarshal catalog reply: %v", err)
+	}
+	if out1["ok"] != true || out1["retryable"] != false || out1["error"] != nil || out1["emptyReason"] != "unsupported_storefront" {
+		t.Fatalf("unexpected unsupported_storefront reply: %+v", out1)
+	}
+
+	// Permanent catalog failure (challenged) keeps Failed=true, error="challenged", retryable=false.
+	c2 := openCatalog()
+	body2 := map[string]any{"ok": false, "status": "challenged", "platform": "shopify", "reason": "challenged", "via": "hub", "durationMs": 15}
+	ans2 := Finish(c2.State, Outcome{Status: 502, DurationMs: 15}, c2.Body(body2))
+	ans2.FillIn(body2)
+	if !ans2.Failed {
+		t.Fatalf("challenged catalog must stay Failed=true")
+	}
+	var out2 map[string]any
+	_ = json.Unmarshal([]byte(textIn(ans2.Reply)), &out2)
+	if out2["error"] != "challenged" || out2["retryable"] != false {
+		t.Fatalf("expected error=challenged retryable=false, got %+v", out2)
+	}
+
+	// Transient catalog failure (rate_limited) keeps Failed=true, error="rate_limited", retryable=true.
+	c3 := openCatalog()
+	body3 := map[string]any{"ok": false, "status": "partial", "reason": "rate_limited", "via": "hub", "durationMs": 10}
+	ans3 := Finish(c3.State, Outcome{Status: 503, DurationMs: 10}, c3.Body(body3))
+	ans3.FillIn(body3)
+	var out3 map[string]any
+	_ = json.Unmarshal([]byte(textIn(ans3.Reply)), &out3)
+	if !ans3.Failed || out3["error"] != "rate_limited" || out3["retryable"] != true {
+		t.Fatalf("expected error=rate_limited retryable=true, got %+v", out3)
+	}
+
+	// Transient catalog refusals emitted with "error" (and no "reason") must stay retryable:true.
+	for _, tc := range []struct {
+		code   string
+		status int
+	}{
+		{"catalog_busy", 429},
+		{"storage_unavailable", 503},
+		{"catalog_records_unavailable", 503},
+		{"hub_unavailable", 503},
+	} {
+		c := openCatalog()
+		b := map[string]any{"ok": false, "error": tc.code, "via": "hub", "durationMs": 5}
+		ans := Finish(c.State, Outcome{Status: tc.status, DurationMs: 5}, c.Body(b))
+		ans.FillIn(b)
+		var out map[string]any
+		_ = json.Unmarshal([]byte(textIn(ans.Reply)), &out)
+		if !ans.Failed || out["error"] != tc.code || out["retryable"] != true {
+			t.Fatalf("%s (HTTP %d): expected Failed=true retryable=true, got failed=%v out=%+v", tc.code, tc.status, ans.Failed, out)
+		}
+	}
+
+	// Permanent catalog validation error without "reason" must be retryable:false.
+	cPerm := openCatalog()
+	bPerm := map[string]any{"ok": false, "error": "invalid_url", "via": "hub", "durationMs": 2}
+	ansPerm := Finish(cPerm.State, Outcome{Status: 400, DurationMs: 2}, cPerm.Body(bPerm))
+	ansPerm.FillIn(bPerm)
+	var outPerm map[string]any
+	_ = json.Unmarshal([]byte(textIn(ansPerm.Reply)), &outPerm)
+	if !ansPerm.Failed || outPerm["error"] != "invalid_url" || outPerm["retryable"] != false {
+		t.Fatalf("invalid_url: expected Failed=true retryable=false, got failed=%v out=%+v", ansPerm.Failed, outPerm)
+	}
+}
+
+func TestSearchArtifactAliasesAndNextCall(t *testing.T) {
+	step := Open(requestFrom(fullScopes, nil), []byte(callOf("search_artifact", `{"artifactId":"abc","query":"ETag","limit":3,"offset":3}`))).Steps[0]
+	if step.Call == nil {
+		t.Fatalf("expected call, got %+v", step)
+	}
+	if step.Call.State.Warning != "" {
+		t.Fatalf("search_artifact query/offset aliases must not emit unknown-arg warning, got %q", step.Call.State.Warning)
+	}
+	body := map[string]any{
+		"ok": true, "artifactId": "abc", "totalMatches": 10, "nextCursor": "s1.key.120.6",
+		"matches": []any{}, "via": "hub", "durationMs": 5,
+	}
+	ans := Finish(step.Call.State, Outcome{Status: 200, DurationMs: 5}, step.Call.Body(body))
+	ans.FillIn(body)
+	var out map[string]any
+	if err := json.Unmarshal([]byte(textIn(ans.Reply)), &out); err != nil {
+		t.Fatalf("unmarshal search_artifact reply: %v", err)
+	}
+	nc, _ := out["nextCall"].(map[string]any)
+	ncArgs, _ := nc["arguments"].(map[string]any)
+	if nc["tool"] != "search_artifact" || ncArgs["artifactId"] != "abc" || ncArgs["text"] != "ETag" || ncArgs["cursor"] != "s1.key.120.6" || ncArgs["limit"] != float64(3) {
+		t.Fatalf("expected nextCall with cursor and text alias, got %+v", out["nextCall"])
+	}
+	if _, hasOffset := ncArgs["offset"]; hasOffset {
+		t.Fatalf("nextCall should paginate via cursor without offset, got %+v", ncArgs)
+	}
+
+	// String-coerced caseSensitive/context/limit must also be echoed into nextCall so cursor key validation matches.
+	stepStr := Open(requestFrom(fullScopes, nil), []byte(callOf("search_artifact", `{"artifactId":"abc","text":"ETag","caseSensitive":"true","limit":"4","context":"10"}`))).Steps[0]
+	if stepStr.Call == nil {
+		t.Fatalf("expected call for stringified args, got %+v", stepStr)
+	}
+	ansStr := Finish(stepStr.Call.State, Outcome{Status: 200, DurationMs: 5}, stepStr.Call.Body(body))
+	ansStr.FillIn(body)
+	var outStr map[string]any
+	_ = json.Unmarshal([]byte(textIn(ansStr.Reply)), &outStr)
+	ncStr, _ := outStr["nextCall"].(map[string]any)
+	ncStrArgs, _ := ncStr["arguments"].(map[string]any)
+	if ncStrArgs["caseSensitive"] != true || ncStrArgs["limit"] != float64(4) || ncStrArgs["context"] != float64(10) {
+		t.Fatalf("expected string-coerced echo in nextCall, got %+v", ncStrArgs)
+	}
+}

@@ -707,9 +707,35 @@ func boilerplateWeight(text, heading string) float64 {
 	return 1.0
 }
 
+// stemToken performs conservative ASCII plural singularization so headings like "CAPTCHAs" or "Adapters" match
+// singular query terms like "captcha" or "adapter" without mangling words ending in "ss", "us", "is", or "os".
+func stemToken(t string) string {
+	n := len(t)
+	if n < 5 {
+		return t
+	}
+	for i := 0; i < n; i++ {
+		if t[i] < 'a' || t[i] > 'z' {
+			return t
+		}
+	}
+	if n >= 6 && strings.HasSuffix(t, "ies") {
+		return t[:n-3] + "y"
+	}
+	if strings.HasSuffix(t, "shes") || strings.HasSuffix(t, "xes") || strings.HasSuffix(t, "zes") ||
+		strings.HasSuffix(t, "tches") || strings.HasSuffix(t, "rches") || strings.HasSuffix(t, "nches") || strings.HasSuffix(t, "lches") {
+		return t[:n-2]
+	}
+	if strings.HasSuffix(t, "s") && !strings.HasSuffix(t, "ss") && !strings.HasSuffix(t, "us") && !strings.HasSuffix(t, "is") && !strings.HasSuffix(t, "os") {
+		return t[:n-1]
+	}
+	return t
+}
+
 // Rank scores chunks against a query with BM25 (k1 1.5, b 0.75, a 1.35 boost for terms in the heading, times the
-// boilerplate weight) and returns the best topK, best first. With no usable query terms it returns the first topK,
-// each scored 1.
+// boilerplate weight) and returns the best topK, best first. For multi-term queries with topK > 1, slots after the
+// top passage apply greedy uncovered-term novelty so all query concepts are represented instead of repeating one
+// frequent compound term. With no usable query terms it returns the first topK, each scored 1.
 func Rank(chunks []Chunk, query string, topK int) []Chunk {
 	topK = max(1, min(20, topK))
 	if len(chunks) == 0 {
@@ -724,57 +750,144 @@ func Rank(chunks []Chunk, query string, topK int) []Chunk {
 		}
 		return out
 	}
+	termStems := make([]string, len(terms))
+	for i, q := range terms {
+		termStems[i] = stemToken(q)
+	}
 	toks := make([][]string, len(chunks))
+	tfs := make([]map[string]int, len(chunks))
 	total := 0
 	for i, c := range chunks {
-		toks[i] = Tokens(c)
-		total += len(toks[i])
-	}
-	avgLen := math.Max(1, float64(total)/float64(len(chunks)))
-	df := map[string]int{}
-	for _, q := range terms {
-		for _, ts := range toks {
-			for _, t := range ts {
-				if t == q {
-					df[q]++
-					break
-				}
+		ts := Tokens(c)
+		toks[i] = ts
+		total += len(ts)
+		tf := make(map[string]int, len(ts))
+		for _, t := range ts {
+			tf[t]++
+			if st := stemToken(t); st != t {
+				tf[st]++
 			}
 		}
+		tfs[i] = tf
+	}
+	avgLen := math.Max(1, float64(total)/float64(len(chunks)))
+	df := make([]int, len(terms))
+	idf := make([]float64, len(terms))
+	for qi, q := range terms {
+		st := termStems[qi]
+		for i := range chunks {
+			if tfs[i][q] > 0 || (st != q && tfs[i][st] > 0) {
+				df[qi]++
+			}
+		}
+		n := float64(df[qi])
+		idf[qi] = math.Log(1 + (float64(len(chunks))-n+0.5)/(n+0.5))
 	}
 	const k1, b = 1.5, 0.75
-	scored := make([]Chunk, len(chunks))
+	type scoredEntry struct {
+		chunk        Chunk
+		bw           float64
+		matchedTerms []bool
+	}
+	entries := make([]scoredEntry, len(chunks))
 	for i, c := range chunks {
-		tf := map[string]int{}
-		for _, t := range toks[i] {
-			tf[t]++
-		}
+		tf := tfs[i]
+		headLower := strings.ToLower(c.Heading)
 		raw := 0.0
-		for _, q := range terms {
-			f := float64(tf[q])
+		matchedTerms := make([]bool, len(terms))
+		for qi, q := range terms {
+			st := termStems[qi]
+			cnt := tf[q]
+			if st != q && tf[st] > cnt {
+				cnt = tf[st]
+			}
+			f := float64(cnt)
 			if f == 0 {
 				continue
 			}
-			n := float64(df[q])
-			idf := math.Log(1 + (float64(len(chunks))-n+0.5)/(n+0.5))
+			matchedTerms[qi] = true
 			norm := (f * (k1 + 1)) / (f + k1*(1-b+b*float64(len(toks[i]))/avgLen))
 			boost := 1.0
-			if strings.Contains(strings.ToLower(c.Heading), q) {
+			if strings.Contains(headLower, q) || (st != q && strings.Contains(headLower, st)) {
 				boost = 1.35
 			}
-			raw += idf * norm * boost
+			raw += idf[qi] * norm * boost
 		}
-		raw *= boilerplateWeight(c.Text, c.Heading)
+		bw := boilerplateWeight(c.Text, c.Heading)
+		raw *= bw
 		c.Score = round4(raw)
-		scored[i] = c
+		entries[i] = scoredEntry{chunk: c, bw: bw, matchedTerms: matchedTerms}
 	}
-	sort.SliceStable(scored, func(i, j int) bool {
-		if scored[i].Score != scored[j].Score {
-			return scored[i].Score > scored[j].Score
+
+	sort.SliceStable(entries, func(i, j int) bool {
+		if entries[i].chunk.Score != entries[j].chunk.Score {
+			return entries[i].chunk.Score > entries[j].chunk.Score
 		}
-		return scored[i].Ordinal < scored[j].Ordinal
+		return entries[i].chunk.Ordinal < entries[j].chunk.Ordinal
 	})
-	return scored[:min(topK, len(scored))]
+
+	limit := min(topK, len(entries))
+	if limit <= 1 || len(terms) <= 1 {
+		out := make([]Chunk, limit)
+		for i := range limit {
+			out[i] = entries[i].chunk
+		}
+		return out
+	}
+
+	used := make([]bool, len(entries))
+	selected := make([]Chunk, 0, limit)
+	covered := make([]bool, len(terms))
+	for len(selected) < limit {
+		bestIdx := -1
+		bestEff := -1.0
+		for i, e := range entries {
+			if used[i] || e.chunk.Score <= 0 {
+				continue
+			}
+			eff := e.chunk.Score
+			if len(selected) > 0 {
+				novelty := 0.0
+				for qi := range terms {
+					if e.matchedTerms[qi] && !covered[qi] {
+						novelty += idf[qi]
+					}
+				}
+				if novelty > 0 {
+					eff += 0.85 * novelty * e.bw
+				}
+			}
+			if bestIdx == -1 || eff > bestEff || (eff == bestEff && (e.chunk.Score > entries[bestIdx].chunk.Score || (e.chunk.Score == entries[bestIdx].chunk.Score && e.chunk.Ordinal < entries[bestIdx].chunk.Ordinal))) {
+				bestIdx = i
+				bestEff = eff
+			}
+		}
+		if bestIdx == -1 {
+			break
+		}
+		used[bestIdx] = true
+		for qi := range terms {
+			if entries[bestIdx].matchedTerms[qi] {
+				covered[qi] = true
+			}
+		}
+		selected = append(selected, entries[bestIdx].chunk)
+	}
+	for i, e := range entries {
+		if len(selected) >= limit {
+			break
+		}
+		if !used[i] {
+			selected = append(selected, e.chunk)
+		}
+	}
+	sort.SliceStable(selected, func(i, j int) bool {
+		if selected[i].Score != selected[j].Score {
+			return selected[i].Score > selected[j].Score
+		}
+		return selected[i].Ordinal < selected[j].Ordinal
+	})
+	return selected
 }
 
 // round4 rounds like JavaScript's Number(x.toFixed(4)).

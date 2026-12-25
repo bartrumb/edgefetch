@@ -104,9 +104,85 @@ func crawledURL(args object) []any {
 	return theURL(args)
 }
 
+// parseRobotsFlag reads a boolean robots/respectRobots argument, tolerating string/numeric coercion from MCP client
+// bridges on unschema'd fields ("false", "0", "no", "off", 0 -> false; "true", "1", "yes", "on", 1 -> true).
+func parseRobotsFlag(v any) (respect, present, valid bool) {
+	switch x := v.(type) {
+	case nil:
+		return true, false, true
+	case bool:
+		return x, true, true
+	case float64:
+		switch x {
+		case 0:
+			return false, true, true
+		case 1:
+			return true, true, true
+		default:
+			return false, true, false
+		}
+	case string:
+		switch strings.ToLower(strings.TrimSpace(x)) {
+		case "":
+			return true, false, true
+		case "false", "0", "no", "off":
+			return false, true, true
+		case "true", "1", "yes", "on":
+			return true, true, true
+		default:
+			return false, true, false
+		}
+	default:
+		return false, true, false
+	}
+}
+
+// normalizeRobotsArgs canonicalizes string/numeric respectRobots and robots flags to JSON booleans so downstream
+// handlers unmarshaling *bool never fail with bad_json, and rejects malformed non-boolean values cleanly.
+func normalizeRobotsArgs(args map[string]json.RawMessage) (map[string]json.RawMessage, object) {
+	var out map[string]json.RawMessage
+	for _, key := range []string{"respectRobots", "robots"} {
+		raw, exists := args[key]
+		if !exists {
+			continue
+		}
+		var v any
+		_ = json.Unmarshal(raw, &v)
+		respect, present, valid := parseRobotsFlag(v)
+		if !valid {
+			return nil, object{
+				"ok":         false,
+				"error":      "invalid_input",
+				"message":    key + " must be a boolean",
+				"retryable":  false,
+				"via":        "hub",
+				"durationMs": 0,
+			}
+		}
+		if out == nil {
+			out = maps.Clone(args)
+		}
+		if !present {
+			delete(out, key)
+			continue
+		}
+		out[key] = rawOf(respect)
+	}
+	if out == nil {
+		return args, nil
+	}
+	return out, nil
+}
+
 // openedSites are the addresses a call wants to read although robots.txt closes them. Nil: it does not ask for that.
 func (t tool) openedSites(args object) []any {
-	if t.sites == nil || args["respectRobots"] != false && args["robots"] != false {
+	if t.sites == nil {
+		return nil
+	}
+	rr, rrPresent, rrValid := parseRobotsFlag(args["respectRobots"])
+	rb, rbPresent, rbValid := parseRobotsFlag(args["robots"])
+	disables := (rrPresent && (!rrValid || !rr)) || (rbPresent && (!rbValid || !rb))
+	if !disables {
 		return nil
 	}
 	return t.sites(args)
@@ -213,8 +289,61 @@ func readArtifactArgs(args map[string]json.RawMessage, call *State) map[string]j
 	return raws(out)
 }
 
-func searchArtifactArgs(args map[string]json.RawMessage, _ *State) map[string]json.RawMessage {
+func searchArtifactArgs(args map[string]json.RawMessage, call *State) map[string]json.RawMessage {
 	out := lookup(args)
+	if call != nil {
+		echo := object{}
+		if id := strings.TrimSpace(textOf(args["artifactId"])); id != "" {
+			echo["artifactId"] = id
+		} else if id, _ := out["blobSha256"].(string); id != "" {
+			echo["artifactId"] = id
+		}
+		if v := textOf(args["text"]); v != "" {
+			echo["text"] = v
+		} else if v := textOf(args["pattern"]); v != "" {
+			echo["pattern"] = v
+		} else if v := textOf(args["filter"]); v != "" {
+			echo["filter"] = v
+		} else if v := textOf(args["query"]); v != "" {
+			echo["text"] = v
+		}
+		if raw := args["caseSensitive"]; len(raw) > 0 {
+			var b bool
+			if json.Unmarshal(raw, &b) == nil {
+				echo["caseSensitive"] = b
+			} else {
+				var s string
+				if json.Unmarshal(raw, &s) == nil {
+					if parsed, err := strconv.ParseBool(strings.TrimSpace(s)); err == nil {
+						echo["caseSensitive"] = parsed
+					}
+				}
+			}
+		}
+		for _, k := range []string{"context", "limit"} {
+			if raw := args[k]; len(raw) > 0 {
+				var n float64
+				if json.Unmarshal(raw, &n) == nil && !math.IsNaN(n) && !math.IsInf(n, 0) {
+					echo[k] = wholeOf(raw)
+				} else {
+					var s string
+					if json.Unmarshal(raw, &s) == nil {
+						if f, err := strconv.ParseFloat(strings.TrimSpace(s), 64); err == nil && !math.IsNaN(f) && !math.IsInf(f, 0) {
+							echo[k] = int(math.Floor(f))
+						}
+					}
+				}
+			}
+		}
+		for _, k := range []string{"format", "retention"} {
+			if v, ok := out[k].(string); ok && v != "" {
+				echo[k] = v
+			}
+		}
+		if len(echo) > 0 {
+			call.Echo = echo
+		}
+	}
 	out["args"] = args
 	return raws(out)
 }
@@ -307,9 +436,16 @@ func (t listed) unknownArguments(args map[string]json.RawMessage) (warning, name
 	}
 	var unknown, parts []string
 	for name := range args {
-		if !slices.Contains(t.arguments, name) {
-			unknown = append(unknown, name)
+		if slices.Contains(t.arguments, name) {
+			continue
 		}
+		if (name == "respectRobots" || name == "robots") && tools[t.name].sites != nil {
+			continue
+		}
+		if t.name == "search_artifact" && (name == "query" || name == "offset") {
+			continue
+		}
+		unknown = append(unknown, name)
 	}
 	if len(unknown) == 0 {
 		return "", ""

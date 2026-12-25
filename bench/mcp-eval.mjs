@@ -814,12 +814,19 @@ export async function runContractSuite({
       const m1 = Array.isArray(sPage1.json?.matches) ? sPage1.json.matches : [];
       let p2Checked = 'single-page';
       if (sPage1.json?.nextCursor) {
-        const sPage2 = await mcp.callTool('search_artifact', { artifactId: openapiArtifactId, text: 'description', limit: 2, cursor: sPage1.json.nextCursor });
-        artIssues.push(...checkEnvelope('search_artifact p2', sPage2));
+        const [sPage2, sPage2Off] = await Promise.all([
+          mcp.callTool('search_artifact', { artifactId: openapiArtifactId, text: 'description', limit: 2, cursor: sPage1.json.nextCursor }),
+          mcp.callTool('search_artifact', { artifactId: openapiArtifactId, query: 'description', limit: 2, offset: 2 }),
+        ]);
+        artIssues.push(...checkEnvelope('search_artifact p2', sPage2), ...checkEnvelope('search_artifact p2 offset', sPage2Off));
         const m2 = Array.isArray(sPage2.json?.matches) ? sPage2.json.matches : [];
+        const m2Off = Array.isArray(sPage2Off.json?.matches) ? sPage2Off.json.matches : [];
         const off1 = new Set(m1.map((m) => m?.offset));
         if (m2.length === 0 || m2.some((m) => off1.has(m?.offset))) artIssues.push('search_artifact page 2 overlapped or empty');
-        p2Checked = `p1=${m1.length}, p2=${m2.length} non-overlapping`;
+        if (m2Off.length !== m2.length || m2Off.some((m, i) => m?.offset !== m2[i]?.offset)) {
+          artIssues.push(`search_artifact query+offset page 2 (${m2Off.map((m) => m?.offset).join(',')}) != cursor page 2 (${m2.map((m) => m?.offset).join(',')})`);
+        }
+        p2Checked = `p1=${m1.length}, p2=${m2.length} non-overlapping (cursor+offset)`;
       } else if (m1.length < 1) {
         artIssues.push(`search_artifact found 0 matches`);
       }
@@ -1176,7 +1183,12 @@ export async function runContractSuite({
     if (!catRes.json?.emptyReason && !catRes.json?.artifactId && !Array.isArray(catRes.json?.records)) {
       issues5d.push(`missing emptyReason/artifactId/records`);
     }
-    record('5d catalog storefront contract', issues5d.length === 0 ? 'PASS' : 'FAIL', catRes.json?.via, catRes.json?.durationMs, issues5d.length === 0 ? `emptyReason=${catRes.json?.emptyReason ?? 'none'}, status=${catRes.json?.status ?? 'ok'}` : issues5d.join('; '));
+    if (catRes.json?.emptyReason === 'unsupported_storefront') {
+      if (catRes.isError || catRes.json?.ok !== true || catRes.json?.retryable !== false || catRes.json?.error !== undefined) {
+        issues5d.push(`unsupported_storefront must be non-error retryable=false (isError=${catRes.isError} ok=${catRes.json?.ok} retryable=${catRes.json?.retryable} error=${catRes.json?.error})`);
+      }
+    }
+    record('5d catalog storefront contract', issues5d.length === 0 ? 'PASS' : 'FAIL', catRes.json?.via, catRes.json?.durationMs, issues5d.length === 0 ? `emptyReason=${catRes.json?.emptyReason ?? 'none'}, status=${catRes.json?.status ?? 'ok'}, retryable=${catRes.json?.retryable}` : issues5d.join('; '));
   } catch (err) {
     record('5a-5d verticals', 'FAIL', 'n/a', null, err instanceof Error ? err.message : String(err));
   }
@@ -1222,12 +1234,20 @@ export async function runContractSuite({
     }
     record('6b MCP federation untrusted wrap', issues6b.length === 0 ? 'PASS' : 'FAIL', `${discRes.json?.via}/${qmRes.json?.via}`, qmRes.json?.durationMs, issues6b.length === 0 ? `both wrapped in <untrusted...> tags, valid inner JSON` : issues6b.join('; '));
 
-    const [nx, ssrf, robotsRef] = await Promise.all([
+    const [nx, ssrf, robotsRef, robotsStrRef, robotsFetchRef] = await Promise.all([
       mcp.callTool('fetch_url', { url: 'https://definitely-does-not-exist-ef-eval.invalid/' }),
       mcp.callTool('fetch_url', { url: 'https://169.254.169.254/latest/meta-data/' }),
       mcp.callTool('scrape', { url: 'https://example.com/', respectRobots: false }),
+      mcp.callTool('scrape', { url: 'https://example.com/', respectRobots: 'false' }),
+      mcp.callTool('fetch_url', { url: 'https://example.com/', respectRobots: false }),
     ]);
-    const issues6c = [...checkEnvelope('nxdomain', nx), ...checkEnvelope('ssrf', ssrf)];
+    const issues6c = [
+      ...checkEnvelope('nxdomain', nx),
+      ...checkEnvelope('ssrf', ssrf),
+      ...checkEnvelope('robots scrape', robotsRef),
+      ...checkEnvelope('robots scrape string', robotsStrRef),
+      ...checkEnvelope('robots fetch_url', robotsFetchRef),
+    ];
     if (!nx.isError || nx.json?.ok !== false || nx.json?.outcome !== 'dns_not_found' || nx.json?.retryable !== false) {
       issues6c.push(`nx isError=${nx.isError} outcome=${nx.json?.outcome} retryable=${nx.json?.retryable}`);
     }
@@ -1237,15 +1257,21 @@ export async function runContractSuite({
     if (!ssrf.isError || ssrf.json?.retryable !== false) {
       issues6c.push(`ssrf isError=${ssrf.isError} retryable=${ssrf.json?.retryable}`);
     }
-    if (!robotsRef.isError) {
-      issues6c.push('unauthorized respectRobots:false was NOT refused');
+    for (const [label, r] of [
+      ['scrape(false)', robotsRef],
+      ['scrape("false")', robotsStrRef],
+      ['fetch_url(false)', robotsFetchRef],
+    ]) {
+      if (!r.isError || r.json?.ok !== false || r.json?.error !== 'robots_required' || r.json?.retryable !== false) {
+        issues6c.push(`${label} bad robots refusal: isError=${r.isError} ok=${r.json?.ok} error=${r.json?.error} retryable=${r.json?.retryable}`);
+      }
     }
     record(
       '6c NXDOMAIN, SSRF & robots guard',
       issues6c.length === 0 ? 'PASS' : 'FAIL',
       nx.json?.via,
       nx.json?.durationMs,
-      issues6c.length === 0 ? `NXDOMAIN ${nx.json?.durationMs}ms; SSRF blocked (${ssrf.json?.blocked?.addressClass ?? ssrf.json?.error}); respectRobots:false refused` : issues6c.join('; '),
+      issues6c.length === 0 ? `NXDOMAIN ${nx.json?.durationMs}ms; SSRF blocked (${ssrf.json?.blocked?.addressClass ?? ssrf.json?.error}); 3/3 robots_required JSON envelopes` : issues6c.join('; '),
     );
   } catch (err) {
     record('6a-6c agent, federation & security', 'FAIL', 'n/a', null, err instanceof Error ? err.message : String(err));

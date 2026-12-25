@@ -73,6 +73,8 @@ type Query struct {
 	// Resume is the artifact offset the cursor continues from; Before counts the matches earlier pages reported.
 	Resume int `json:"resume,omitempty"`
 	Before int `json:"before,omitempty"`
+	// Skip is a match-index offset used when a caller passes offset without cursor.
+	Skip int `json:"skip,omitempty"`
 	// Tok is the JSON tokenizer position at Resume (filter cursors only, see jsonState.token). It lets a search that
 	// does not start at the beginning of the document go on from there; a whole-document search ignores it.
 	Tok string `json:"tok,omitempty"`
@@ -106,6 +108,23 @@ func ParseQuery(args map[string]any, scope string) (*Query, *Error) {
 		*f.dst = s
 		set++
 	}
+	if v, present := args["query"]; present && v != nil {
+		s, ok := v.(string)
+		if !ok {
+			return nil, badRequest("invalid_query", "query must be a string.")
+		}
+		if s != "" {
+			if utf8.RuneCountInString(s) > MaxQueryChars {
+				return nil, badRequest("query_too_long", "query is limited to %d characters.", MaxQueryChars)
+			}
+			if q.Text == "" {
+				q.Text = s
+				set++
+			} else if q.Text != s {
+				return nil, badRequest("invalid_query", "Pass only one of text or query.")
+			}
+		}
+	}
 	if set != 1 {
 		return nil, badRequest("invalid_query", "Pass exactly one of text, pattern or filter.")
 	}
@@ -136,6 +155,8 @@ func ParseQuery(args map[string]any, scope string) (*Query, *Error) {
 		if !q.applyCursor(strings.TrimSpace(c)) {
 			return nil, badRequest("invalid_cursor", "cursor must be a nextCursor from the same artifact and query.")
 		}
+	} else if args["offset"] != nil {
+		q.Skip = intArg(args["offset"], 0, 0, 100_000)
 	}
 	return q, nil
 }
@@ -168,9 +189,13 @@ func intArg(v any, def, lo, hi int) int {
 	return int(math.Max(float64(lo), math.Min(float64(hi), math.Floor(f))))
 }
 
-// cursorAt formats the cursor that continues at offset after `before` matches. tok is empty for text and pattern.
-func (q *Query) cursorAt(offset, before int, tok string) string {
+// cursorAt formats the cursor that continues at offset after `before` matches, with optional remaining match skip.
+// tok is empty for text and pattern.
+func (q *Query) cursorAt(offset, before, skip int, tok string) string {
 	c := fmt.Sprintf("s1.%s.%d.%d", q.Key, offset, before)
+	if skip > 0 {
+		c = fmt.Sprintf("s1.%s.%d.%d+%d", q.Key, offset, before, skip)
+	}
 	if tok != "" {
 		c += "." + tok
 	}
@@ -189,11 +214,20 @@ func (q *Query) applyCursor(c string) bool {
 		q.Tok = parts[4]
 	}
 	off, err1 := strconv.ParseInt(parts[2], 10, 53)
-	before, err2 := strconv.ParseInt(parts[3], 10, 53)
+	beforeStr, skipStr, hasSkip := strings.Cut(parts[3], "+")
+	before, err2 := strconv.ParseInt(beforeStr, 10, 53)
 	if err1 != nil || err2 != nil || off < 0 || before < 0 {
 		return false
 	}
-	q.Resume, q.Before = int(off), int(before)
+	skip := int64(0)
+	if hasSkip {
+		var err3 error
+		skip, err3 = strconv.ParseInt(skipStr, 10, 53)
+		if err3 != nil || skip <= 0 || skip > 100_000 {
+			return false
+		}
+	}
+	q.Resume, q.Before, q.Skip = int(off), int(before), int(skip)
 	return true
 }
 

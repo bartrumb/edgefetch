@@ -353,3 +353,18 @@ func TestValidateDataAgainstJSONSchema(t *testing.T) {
 		}
 	}
 }
+
+func TestBuildExtractJSONMessagesForbidsInventedPlaceholders(t *testing.T) {
+	msgs := BuildExtractJSONMessages("https://edgefetch.dev/", "EdgeFetch", "Extract adapterCount and mcpToolCount", map[string]any{
+		"type":       "object",
+		"required":   []any{"adapterCount", "mcpToolCount"},
+		"properties": map[string]any{"adapterCount": map[string]any{"type": "integer"}, "mcpToolCount": map[string]any{"type": "integer"}},
+	}, "# EdgeFetch\n491 site adapters")
+	if len(msgs) < 2 {
+		t.Fatalf("expected system+user messages, got %d", len(msgs))
+	}
+	sys := strings.ToLower(msgs[0].Content)
+	if !strings.Contains(sys, "never invent") || !strings.Contains(sys, "omit") {
+		t.Fatalf("system prompt must instruct model to omit unstated fields and never invent placeholder values: %q", msgs[0].Content)
+	}
+}

@@ -964,3 +964,83 @@ func TestHubLocalMCPToolsIncludeViaAndDurationMs(t *testing.T) {
 		t.Fatalf("expected top-level durationMs >= 10ms when hub dispatch slept 15ms, got %+v", nx)
 	}
 }
+
+func TestMCPAuditContracts(t *testing.T) {
+	rte := newRouteTestEnv(t, http.DefaultClient)
+	owner := &AuthPrincipal{Authenticated: true, IsOwner: true, Kind: "api_key", UserID: "owner", Scopes: []string{"*"}}
+
+	callRaw := func(name string, args map[string]any) (map[string]any, bool, int) {
+		t.Helper()
+		rec, rpc := doJSONReq(t, rte.handler, "POST", "/mcp", map[string]any{
+			"jsonrpc": "2.0",
+			"id":      1,
+			"method":  "tools/call",
+			"params":  map[string]any{"name": name, "arguments": args},
+		}, nil, owner)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("MCP %s status=%d body=%s", name, rec.Code, rec.Body.String())
+		}
+		resObj, _ := rpc["result"].(map[string]any)
+		isErr, _ := resObj["isError"].(bool)
+		content, _ := resObj["content"].([]any)
+		if len(content) == 0 {
+			t.Fatalf("MCP %s empty content: %+v", name, rpc)
+		}
+		first, _ := content[0].(map[string]any)
+		var payload map[string]any
+		if err := json.Unmarshal([]byte(strField(first["text"])), &payload); err != nil {
+			t.Fatalf("MCP %s expected JSON payload, got %q (%v)", name, strField(first["text"]), err)
+		}
+		return payload, isErr, len(content)
+	}
+
+	// 1. respectRobots: false (boolean and string "false") on scrape & fetch_url return structured robots_required JSON.
+	for _, tc := range []struct {
+		tool string
+		args map[string]any
+	}{
+		{"scrape", map[string]any{"url": "https://example.com/", "respectRobots": false}},
+		{"scrape", map[string]any{"url": "https://example.com/", "respectRobots": "false"}},
+		{"fetch_url", map[string]any{"url": "https://example.com/", "respectRobots": false}},
+	} {
+		payload, isErr, blocks := callRaw(tc.tool, tc.args)
+		if !isErr || blocks != 1 || payload["ok"] != false || payload["error"] != "robots_required" || payload["retryable"] != false || payload["via"] != "hub" {
+			t.Fatalf("%s %v: expected clean robots_required JSON envelope, got isErr=%v blocks=%d payload=%+v", tc.tool, tc.args, isErr, blocks, payload)
+		}
+		if dur, ok := payload["durationMs"].(float64); !ok || dur < 0 {
+			t.Fatalf("%s %v: missing numeric durationMs: %+v", tc.tool, tc.args, payload)
+		}
+	}
+
+	// 2. catalog on unsupported non-storefront origin returns non-error ok:true, emptyReason:unsupported_storefront, retryable:false (no http_502).
+	rte.mu.Lock()
+	rte.mockHandler = func(req crawl.Request, _ crawl.Options) crawl.Result {
+		if strings.Contains(req.URL, "/products.json") || strings.Contains(req.URL, "/wp-json/") {
+			return crawl.Result{URL: req.URL, FinalURL: req.URL, Status: 404, Outcome: classify.OutcomeOK, ContentType: "text/html", Body: "Not Found"}
+		}
+		return crawl.Result{URL: req.URL, FinalURL: req.URL, Status: 200, Outcome: classify.OutcomeOK, ContentType: "text/html", Body: "<html><body><h1>Example Domain</h1></body></html>"}
+	}
+	rte.mu.Unlock()
+	catPayload, catErr, _ := callRaw("catalog", map[string]any{"url": "https://example.com/", "maxPages": 1})
+	if catErr || catPayload["ok"] != true || catPayload["emptyReason"] != "unsupported_storefront" || catPayload["retryable"] != false || catPayload["error"] != nil {
+		t.Fatalf("catalog unsupported_storefront expected non-error retryable=false, got isErr=%v payload=%+v", catErr, catPayload)
+	}
+
+	// 3. search_artifact supports query + offset aliases matching cursor pagination and emits nextCall.
+	doc := "a ETag 1\nb ETag 2\nc ETag 3\nd ETag 4\ne ETag 5\n"
+	artID := rte.handler.persistArtifact(context.Background(), doc, "owner", "public")
+	p1, p1Err, p1Blocks := callRaw("search_artifact", map[string]any{"artifactId": artID, "query": "ETag", "limit": 2})
+	if p1Err || p1Blocks != 1 || p1["nextCursor"] == nil || p1["nextCall"] == nil {
+		t.Fatalf("search_artifact p1 failed: isErr=%v blocks=%d payload=%+v", p1Err, p1Blocks, p1)
+	}
+	p2Off, p2OffErr, p2OffBlocks := callRaw("search_artifact", map[string]any{"artifactId": artID, "query": "ETag", "limit": 2, "offset": 2})
+	p2Cur, p2CurErr, _ := callRaw("search_artifact", map[string]any{"artifactId": artID, "query": "ETag", "limit": 2, "cursor": p1["nextCursor"]})
+	if p2OffErr || p2CurErr || p2OffBlocks != 1 {
+		t.Fatalf("search_artifact p2 failed: offErr=%v curErr=%v offBlocks=%d", p2OffErr, p2CurErr, p2OffBlocks)
+	}
+	offJSON, _ := json.Marshal(p2Off["matches"])
+	curJSON, _ := json.Marshal(p2Cur["matches"])
+	if string(offJSON) != string(curJSON) {
+		t.Fatalf("search_artifact offset matches != cursor matches:\noff=%s\ncur=%s", offJSON, curJSON)
+	}
+}

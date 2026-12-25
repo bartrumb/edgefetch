@@ -257,6 +257,9 @@ func (s *Scanner) stop(at int) {
 // emit records the match Buf[start:end]. Starts never go backwards.
 func (s *Scanner) emit(start, end int) {
 	s.Total++
+	if s.Total <= s.Q.Skip {
+		return
+	}
 	if s.Full || len(s.Matches) >= s.Q.Limit {
 		return
 	}

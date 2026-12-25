@@ -75,6 +75,8 @@ type RelayRequest struct {
 	SetStore crawl.SetStore `json:"-"`
 	// SearchHub runs one of those searches. It is set on this node, and only when Search is.
 	SearchHub func(ctx context.Context, q RelaySearch) (RelaySearchReply, error) `json:"-"`
+	// ControllerURL identifies which configured hub connection sent this request. It is always set locally on the node.
+	ControllerURL string `json:"-"`
 }
 
 // RelayCompany is what a company profile needs from the hub, which has the Google Maps access and the operator's details.

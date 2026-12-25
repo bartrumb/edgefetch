@@ -516,6 +516,9 @@ func runSession(
 			go func() {
 				defer dispatchWG.Done()
 				var resp RelayResponse
+				if r := relayMsg.Relay; r != nil {
+					r.ControllerURL = cfg.HubURL
+				}
 				if r := relayMsg.Relay; r != nil && r.Search != "" {
 					r.SearchHub = func(ctx context.Context, q RelaySearch) (RelaySearchReply, error) {
 						return searchOnHub(ctx, replyClient, cfg, relayMsg.JobID, relayMsg.JobNonce, q)

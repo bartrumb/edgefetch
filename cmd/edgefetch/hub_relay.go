@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
+	"strings"
 	"sync"
 
 	"github.com/bartrumb/edgefetch/v2/internal/agent"
@@ -24,30 +25,46 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/mcpfed"
 )
 
-// newLocalHubRelay answers requests relayed by the hub with a full Go hub running in-process on this node, using the node's
-// own crawler and URL policy. The in-process hub is created on the first relayed request and authenticates with a
-// random per-process token that never leaves this process, so the hub's normal auth checks still run. It acts for the
-// caller the request names, and returns the pages it would have stored, because the forwarding hub serves them later.
+// newLocalHubRelay answers requests relayed by a hub with a full Go hub running in-process on this node, using the node's
+// own crawler and URL policy. Each configured controller hub gets its own in-process hub instance and random per-controller
+// token that never leaves this process, so cached state is isolated per controller while sharing the node's crawler and
+// politeness limits. It acts for the caller the request names, and returns the pages it would have stored, because the
+// forwarding hub serves them later.
 func newLocalHubRelay(crawler *crawl.Crawler, allow func(*url.URL) error, log *slog.Logger) agent.HubRelayFunc {
-	var (
-		once  sync.Once
+	type controllerHub struct {
 		srv   *hub.Server
 		token string
+	}
+	var (
+		mu   sync.Mutex
+		hubs = make(map[string]*controllerHub)
 	)
-	return func(ctx context.Context, req agent.RelayRequest) agent.RelayResponse {
-		once.Do(func() {
-			b := make([]byte, 32)
-			_, _ = rand.Read(b)
-			token = hex.EncodeToString(b)
-			srv = hub.NewServer(hub.Config{
-				CallerToken:     token,
+	getHub := func(controllerURL string) *controllerHub {
+		key := strings.TrimRight(strings.TrimSpace(controllerURL), "/")
+		mu.Lock()
+		defer mu.Unlock()
+		if inst, ok := hubs[key]; ok {
+			return inst
+		}
+		b := make([]byte, 32)
+		_, _ = rand.Read(b)
+		tok := hex.EncodeToString(b)
+		inst := &controllerHub{
+			token: tok,
+			srv: hub.NewServer(hub.Config{
+				CallerToken:     tok,
 				FallbackCrawler: crawler,
 				Allow:           allow,
 				Logger:          log,
 				// Collections live on the Cloudflare hub that forwards the request, never on the node.
 				NoLocalCollections: true,
-			})
-		})
+			}),
+		}
+		hubs[key] = inst
+		return inst
+	}
+	return func(ctx context.Context, req agent.RelayRequest) agent.RelayResponse {
+		inst := getHub(req.ControllerURL)
 		body, err := base64.StdEncoding.DecodeString(req.BodyB64)
 		if err != nil {
 			return relayJSONError(http.StatusBadRequest, "relay_body_not_base64")
@@ -93,11 +110,11 @@ func newLocalHubRelay(crawler *crawl.Crawler, allow func(*url.URL) error, log *s
 		for k, v := range req.Headers {
 			hr.Header.Set(k, v)
 		}
-		hr.Header.Set("Authorization", "Bearer "+token)
+		hr.Header.Set("Authorization", "Bearer "+inst.token)
 		hr.RemoteAddr = "127.0.0.1:0"
 
 		rec := newCappedRecorder(agent.MaxRelayResponseBytes)
-		srv.ServeHTTP(rec, hr)
+		inst.srv.ServeHTTP(rec, hr)
 		if rec.overflow {
 			return relayJSONError(http.StatusBadGateway, "relay_response_too_large")
 		}

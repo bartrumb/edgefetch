@@ -2,8 +2,10 @@ package hub
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"net/http"
 	"net/url"
 	"slices"
@@ -21,6 +23,7 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/fetchtool"
 	"github.com/bartrumb/edgefetch/v2/internal/jobs"
 	"github.com/bartrumb/edgefetch/v2/internal/nodecall"
+	"github.com/bartrumb/edgefetch/v2/internal/noderequest"
 	"github.com/bartrumb/edgefetch/v2/internal/otel"
 	"github.com/bartrumb/edgefetch/v2/internal/pagechange"
 )
@@ -80,8 +83,9 @@ type ScrapeRequest struct {
 	PreferOriginMarkdown *bool   `json:"preferOriginMarkdown,omitempty"`
 
 	// Storage.
-	NoCache   bool `json:"noCache,omitempty"`
-	Ephemeral bool `json:"ephemeral,omitempty"`
+	CollectionID string `json:"collectionId,omitempty"`
+	NoCache      bool   `json:"noCache,omitempty"`
+	Ephemeral    bool   `json:"ephemeral,omitempty"`
 
 	skipRouteSpan        bool
 	skipFormatProjection bool // multi-URL scrape cuts to its shared budget before projecting formats once
@@ -302,6 +306,11 @@ func (h *RouteHandler) scrapeRequestRefusal(ctx context.Context, r scrapeRun) *s
 	refuse := func(reason, code, msg string) *scrapeAnswer {
 		return &scrapeAnswer{body: map[string]any{"ok": false, "error": code, "message": msg, "via": "hub"}, via: "hub", status: http.StatusBadRequest, problem: reason}
 	}
+	if col := strings.TrimSpace(r.req.CollectionID); col != "" {
+		if refusal := checkCollectionName(col, r.ownerID); refusal != nil {
+			return &scrapeAnswer{body: refusal.Body(), via: "hub", status: refusal.Status, problem: refusal.Code}
+		}
+	}
 	spec := r.req.interactSpec
 	if len(r.req.Actions) > browser.MaxInteractActions || (spec != nil && len(spec.Actions) > browser.MaxInteractActions) {
 		return refuse("too_many_actions", "too_many_actions", fmt.Sprintf("actions exceeds maximum of %d", browser.MaxInteractActions))
@@ -389,6 +398,7 @@ func (h *RouteHandler) scrapeAllowed(ctx context.Context, r scrapeRun, span *ote
 				}
 				hit["durationMs"] = time.Since(started).Milliseconds()
 				keepPage(ctx, hit, false)
+				h.indexScrapeCollection(ctx, hit, r.req, r.u, r.ownerID)
 				h.cutToMaxChars(ctx, hit, r.req, r.ownerID)
 				if !r.req.skipFormatProjection {
 					projectScrapeFormats(hit, r.opts.formats)
@@ -591,6 +601,7 @@ func (h *RouteHandler) scrapePage(ctx context.Context, r scrapeRun, known map[st
 			body["etag"] = knownETag
 		}
 		keepPage(ctx, body, false)
+		h.indexScrapeCollection(ctx, body, r.req, r.u, r.ownerID)
 		h.cutToMaxChars(ctx, body, r.req, r.ownerID)
 		return &scrapeAnswer{body: body, via: "cache:r2-d1", status: http.StatusOK}
 	}
@@ -644,7 +655,76 @@ func (h *RouteHandler) scrapePage(ctx context.Context, r scrapeRun, known map[st
 	if refused := explainFailedSource(r, out, res, finalVia); refused != nil {
 		return refused
 	}
+	if _, relayed := relayCallerOf(ctx); !relayed && !r.req.Ephemeral {
+		shotVis := r.req.Visibility
+		if r.req.interactSpec != nil || len(r.req.Actions) > 0 {
+			shotVis = "private"
+		}
+		h.persistResponseScreenshots(ctx, out, r.ownerID, shotVis)
+	}
 	return finishedAnswer(out, finalVia, strField(out["extractorId"]))
+}
+
+// persistResponseScreenshots mirrors Cloudflare Hub's node-screenshots persistence: valid PNG/JPEG screenshots are
+// stored as raw artifacts and referenced via screenshotArtifactId / actionScreenshotArtifacts so MCP Finish drops the
+// large inline base64 payloads while read_artifact({ format: "image" }) serves native MCP image blocks.
+func (h *RouteHandler) persistResponseScreenshots(ctx context.Context, out map[string]any, ownerID, visibility string) {
+	if h.deps.PersistRawArtifact == nil || out == nil {
+		return
+	}
+	storeOne := func(rawB64, vis string) *noderequest.StoredShot {
+		clean := stripBase64Whitespace(rawB64)
+		if clean == "" {
+			return nil
+		}
+		if _, ok := sniffImageBase64(clean); !ok {
+			return nil
+		}
+		if !noderequest.CheckScreenshot(len(clean), -1, nil).OK {
+			return nil
+		}
+		decoded, err := base64.StdEncoding.DecodeString(clean)
+		if err != nil || len(decoded) < 12 {
+			return nil
+		}
+		checked := noderequest.CheckScreenshot(len(clean), len(decoded), []int{int(decoded[0]), int(decoded[1]), int(decoded[2])})
+		if !checked.OK || checked.MimeType == "" {
+			return nil
+		}
+		id, pErr := h.deps.PersistRawArtifact(ctx, clean, ownerID, vis)
+		if pErr != nil || strings.TrimSpace(id) == "" {
+			return nil
+		}
+		return &noderequest.StoredShot{ArtifactID: id, MimeType: checked.MimeType, Bytes: len(decoded)}
+	}
+	var mainShot *noderequest.StoredShot
+	if s, ok := out["screenshotBase64"].(string); ok && s != "" {
+		mainShot = storeOne(s, visibility)
+	}
+	var actionStrings []string
+	switch v := out["actionScreenshots"].(type) {
+	case []string:
+		actionStrings = v
+	case []any:
+		for _, item := range v {
+			if s, ok := item.(string); ok {
+				actionStrings = append(actionStrings, s)
+			}
+		}
+	}
+	actionRefs := make([]noderequest.StoredShot, 0, len(actionStrings))
+	for _, s := range actionStrings {
+		// Per-action browser screenshots are always private (matching hub/src/node-screenshots.ts).
+		ref := storeOne(s, "private")
+		if ref == nil {
+			break
+		}
+		actionRefs = append(actionRefs, *ref)
+	}
+	if mainShot == nil && len(actionRefs) == 0 {
+		return
+	}
+	maps.Copy(out, noderequest.AttachScreenshots(mainShot, len(actionStrings), actionRefs))
 }
 
 // failedPageAnswer answers for a page that could not be fetched: with the OCR service's reading of a broken PDF, with

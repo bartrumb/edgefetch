@@ -207,8 +207,39 @@ func (h *RouteHandler) finishScrape(ctx context.Context, out map[string]any, src
 		}
 		out["_etag"] = etag
 	}
+	h.indexScrapeCollection(ctx, out, req, u, ownerID)
 	h.cutToMaxChars(ctx, out, req, ownerID)
 	return out
+}
+
+func (h *RouteHandler) indexScrapeCollection(ctx context.Context, out map[string]any, req ScrapeRequest, u, ownerID string) {
+	col := strings.TrimSpace(req.CollectionID)
+	if col == "" || req.Ephemeral || out == nil {
+		return
+	}
+	if okVal, _ := out["ok"].(bool); !okVal {
+		return
+	}
+	out["collectionId"] = col
+	md := strings.TrimSpace(strField(out["markdown"]))
+	if md == "" {
+		return
+	}
+	pageURL := firstNonEmpty(strField(out["finalUrl"]), u)
+	meta, _ := out["metadata"].(map[string]any)
+	h.ingestCollectionDoc(ctx, CollectionDocInput{
+		CollectionID: col,
+		OwnerID:      ownerID,
+		Visibility:   firstNonEmpty(req.Visibility, "public"),
+		DocumentID:   "scrape:" + sha256HexStr(ownerID + ":" + pageURL)[:24],
+		PageID:       sha256HexStr(ownerID + ":" + pageURL)[:24],
+		URL:          pageURL,
+		Title:        firstNonEmpty(scrapeTitle(out), pageURL),
+		Description:  strField(meta["description"]),
+		Markdown:     md,
+		ContentState: strField(out["contentState"]),
+		FetchedAtMs:  time.Now().UnixMilli(),
+	})
 }
 
 func (h *RouteHandler) storeScrape(ctx context.Context, out map[string]any, req ScrapeRequest, key, ownerID, etag, originETag string, llmsProbed bool) {

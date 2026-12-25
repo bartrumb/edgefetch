@@ -10,8 +10,10 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
+	"github.com/bartrumb/edgefetch/v2/internal/classify"
 	"github.com/bartrumb/edgefetch/v2/internal/crawl"
 	"github.com/bartrumb/edgefetch/v2/internal/otel"
 )
@@ -115,5 +117,61 @@ func TestStdioFetchURLAndBatchReturnIsErrorWhenAllFetchesFail(t *testing.T) {
 	)
 	if isErr, text := extractStdioResult(t, respBatch); !isErr {
 		t.Fatalf("fetch_batch: expected isError=true when all fetches fail, got isError=false body=%s", text)
+	}
+}
+
+func TestStdioFetchBatchPlainTextAndStandaloneFeedFormatting(t *testing.T) {
+	rt := roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		switch r.URL.Path {
+		case "/robots.txt":
+			return &http.Response{
+				StatusCode: http.StatusOK,
+				Header:     http.Header{"Content-Type": []string{"text/plain; charset=utf-8"}},
+				Body:       io.NopCloser(strings.NewReader("User-agent: *\nAllow: /\n")),
+				Request:    r,
+			}, nil
+		case "/llms.txt":
+			return &http.Response{
+				StatusCode: http.StatusOK,
+				Header:     http.Header{"Content-Type": []string{"text/plain; charset=utf-8"}},
+				Body:       io.NopCloser(strings.NewReader("# EdgeFetch\n")),
+				Request:    r,
+			}, nil
+		case "/feed.xml":
+			return &http.Response{
+				StatusCode: http.StatusOK,
+				Header:     http.Header{"Content-Type": []string{"application/rss+xml; charset=utf-8"}},
+				Body:       io.NopCloser(strings.NewReader(`<?xml version="1.0"?><rss version="2.0"><channel><title>RFC Feed</title><item><title>RFC 9110</title><link>https://example.com/rfc9110</link></item></channel></rss>`)),
+				Request:    r,
+			}, nil
+		default:
+			return &http.Response{StatusCode: http.StatusNotFound, Header: http.Header{}, Body: io.NopCloser(strings.NewReader("")), Request: r}, nil
+		}
+	})
+	c, silent := stdioTestCrawler(rt)
+	defer func() { _ = c.Close() }()
+	deps := cliDeps{allow: allowAllTestURLs, getenv: func(string) string { return "" }}
+	exp := otel.NewExporterFromEnv(func(string) string { return "" }, "test", "test", nil)
+
+	respBatch := executeMCPStdioToolCall(
+		context.Background(), 5, "fetch_batch",
+		json.RawMessage(`{"urls":["https://docs.example.com/robots.txt","https://docs.example.com/llms.txt"],"includeBody":true}`),
+		http.Header{}, c, exp, deps, silent,
+	)
+	if isErr, text := extractStdioResult(t, respBatch); isErr {
+		t.Fatalf("fetch_batch plain text failed unexpectedly: %s", text)
+	}
+
+	res := crawl.Result{
+		URL:         "https://docs.example.com/feed.xml",
+		FinalURL:    "https://docs.example.com/feed.xml",
+		Status:      http.StatusOK,
+		Outcome:     classify.OutcomeOK,
+		ContentType: "application/rss+xml; charset=utf-8",
+		Body:        `<?xml version="1.0"?><rss version="2.0"><channel><title>RFC Feed</title><item><title>RFC 9110</title><link>https://example.com/rfc9110</link></item></channel></rss>`,
+	}
+	formatStandaloneDataDoc(&res)
+	if !strings.Contains(res.Markdown, "RFC 9110") {
+		t.Fatalf("expected formatStandaloneDataDoc to render RSS markdown containing RFC 9110, got %q", res.Markdown)
 	}
 }

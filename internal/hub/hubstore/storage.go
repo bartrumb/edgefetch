@@ -152,6 +152,13 @@ func (s *Store) saveStateLocked() error {
 	return atomicWriteFile(s.statePath, raw)
 }
 
+// blobNamespaceDir percent-encodes colons so private namespaces (e.g. "raw_priv:owner") are valid
+// directory names on Windows NTFS as well as POSIX filesystems. Because sanitizeIdentifier only emits
+// [a-zA-Z0-9._:-] (never '%'), mapping ':' -> "%3A" is injective and collision-free.
+func blobNamespaceDir(ns string) string {
+	return strings.ReplaceAll(ns, ":", "%3A")
+}
+
 // PutGzipBlob verifies compressed + uncompressed SHA-256 digests and stores gzBytes under namespace.
 func (s *Store) PutGzipBlob(namespace, blobSHA, contentSHA string, gzBytes []byte) error {
 	ns, cleanBlob, cleanContent := sanitizeIdentifier(namespace, "default", 64), strings.ToLower(strings.TrimSpace(blobSHA)), strings.ToLower(strings.TrimSpace(contentSHA))
@@ -176,7 +183,7 @@ func (s *Store) PutGzipBlob(namespace, blobSHA, contentSHA string, gzBytes []byt
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.dataDir != "" {
-		if err := atomicWriteFile(filepath.Join(s.dataDir, "artifacts", ns, cleanBlob[:2], cleanBlob+".gz"), gzBytes); err != nil {
+		if err := atomicWriteFile(filepath.Join(s.dataDir, "artifacts", blobNamespaceDir(ns), cleanBlob[:2], cleanBlob+".gz"), gzBytes); err != nil {
 			return err
 		}
 	} else {
@@ -230,7 +237,14 @@ func (s *Store) GetGzipBlob(namespace, blobSHA string) ([]byte, bool, error) {
 		s.mu.RUnlock()
 		return cp, ok, nil
 	}
-	b, err := os.ReadFile(filepath.Join(s.dataDir, "artifacts", ns, cleanBlob[:2], cleanBlob+".gz"))
+	b, err := os.ReadFile(filepath.Join(s.dataDir, "artifacts", blobNamespaceDir(ns), cleanBlob[:2], cleanBlob+".gz"))
+	if errors.Is(err, os.ErrNotExist) && strings.Contains(ns, ":") {
+		// Backward-compatibility read fallback for legacy POSIX stores created before colon escaping.
+		// Ignore fallback errors (e.g. ERROR_INVALID_NAME on Windows NTFS) so missing blobs still return (nil, false, nil).
+		if legacy, lErr := os.ReadFile(filepath.Join(s.dataDir, "artifacts", ns, cleanBlob[:2], cleanBlob+".gz")); lErr == nil {
+			b, err = legacy, nil
+		}
+	}
 	if errors.Is(err, os.ErrNotExist) {
 		return nil, false, nil
 	}
@@ -392,6 +406,10 @@ func (s *Store) ReadArtifactPageWithFormat(callerOwnerID string, callerIsOwner b
 	}
 	out := map[string]any{"ok": true, "id": art.ID, "artifactId": art.ID, "url": art.URL, "title": art.Title, "format": format}
 	out["offset"], out["maxChars"], out["totalChars"] = cut.Start, maxChars, total
+	if offset > total || offset < 0 {
+		out["offsetClamped"] = true
+		out["requestedOffset"] = offset
+	}
 	out["content"], out["nextOffset"], out["hasMore"] = sliceText, nextOffset, cut.Next != nil
 	if format != "raw" {
 		out["markdown"] = sliceText

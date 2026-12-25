@@ -160,9 +160,16 @@ func TestPagingForClients(t *testing.T) {
 	c = Plan{Batch: true, InlineChars: 100}.Finish(200, views, nil, now).Changes
 	for i, id := range []string{"aa", "set:bb", "aa", "aa"} {
 		want(c[i], id, 0, nil)
+		if c[i]["bodyOmitted"] != true {
+			t.Errorf("batch item %d expected bodyOmitted=true, got %v", i, c[i])
+		}
 		if body, set := c[i]["body"]; !set || body != nil || c[i]["truncated"] != nil {
 			t.Errorf("%v", c[i])
 		}
+	}
+	emptyBatch := Plan{Batch: true, InlineChars: 100}.Finish(200, []Result{{Status: 200, Outcome: "ok"}}, nil, now).Changes
+	if emptyBatch[0]["bodyOmitted"] != true || emptyBatch[0]["hasMore"] != false || emptyBatch[0]["nextCall"] != nil {
+		t.Errorf("0-byte batch item expected bodyOmitted=true hasMore=false nextCall=nil, got %v", emptyBatch[0])
 	}
 }
 

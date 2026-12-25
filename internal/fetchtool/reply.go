@@ -421,8 +421,11 @@ func (r Result) page(c map[string]any, p Plan) {
 		// The body is only the start of a long file that the hub keeps whole. Offsets count in all of it.
 		whole = r.ArtifactSet.Chars
 		c["artifactId"], c["hint"] = r.ArtifactSet.ID, LargeTextHint
+		if !p.IncludeBody {
+			c["bodyOmitted"] = true
+		}
 	case shown == 0: // left out by the node or on request
-		if !p.IncludeBody && !p.Batch {
+		if !p.IncludeBody {
 			c["bodyOmitted"] = true
 			hasBody := artifactID != "" && (whole > 0 || r.Bytes > 0 || r.BodyOmitted)
 			c["hasMore"] = hasBody

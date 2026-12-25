@@ -2,6 +2,21 @@
 
 All notable changes to EdgeFetch are documented in this file. This project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.9.20] - 2026-12-25
+
+### Added
+- **Embedded Mozilla NSS fallback root certificates (`internal/fallbackroots`).** Registers Mozilla's server-auth CA roots via `x509.SetFallbackRoots` so standalone Linux binaries verify public HTTPS origins on minimal containers without system CA bundles, while leaving system trust stores and WASM builds unchanged (#700).
+
+### Fixed
+- **All-in-one Docker Hub seccomp startup (`deploy/seccomp/chromium-sandbox.json`).** Permits 64-bit `chown`, `fchown`, `fchownat`, and `lchown` required during `/data` startup privilege isolation while keeping Chromium's user-namespace sandbox enabled (#700).
+- **Site HTML adapter priority and adapter guard fixes (`internal/extract`, `internal/crawl`, `internal/hub`).** Site-specific HTML adapters now run ahead of negotiated or companion site Markdown (falling back to polite site Markdown only when the site adapter returns nothing and honoring `Content-Signal: ai-input=no`), fixes `orcid` and hosted `pm-listing-widgets` adapter guards, regenerates compiled manifests, and bumps pipeline version to `53` (#701, #707).
+- **MCP refusal envelopes, catalog status, artifact search aliases, and passage ranking.** Consistent `respectRobots`/`robots` refusal envelopes, `catalog` status fields, `search_artifact` parameter aliases, and improved passage ranking (#699).
+- **Bounded PDF parsing and text extraction work (`internal/pdftext`).** Adds explicit work and output bounds across PDF object streams, trailer scans, font widths, CMap ranges, and decoded text extraction (#702).
+- **Linear code-fence header and HTML tag chunk scans (`internal/extract`).** Bounds the newline lookahead in `replaceMdnLangHeadersLinear` to the 65-byte window inspected and avoids appending empty chunks when stripping adjacent removed HTML tags (#703).
+- **Per-controller local-hub relay isolation (`cmd/edgefetch`, `internal/agent`).** Isolates relayed in-process hub cache state and internal bearer tokens per configured controller URL while continuing to share the node's crawler and politeness limits (#704).
+- **Explicit opt-in for shared MCP connectors on scrape (`internal/mcpfed`, `hub/`).** Requires `preferMcp`, `allowedServerIds`, or `allowedMcpTools` before routing scrapes through a shared MCP server owned by another user while keeping automatic routing unchanged for a caller's own servers (#705).
+- **Tokenless `--mode=server` request header validation (`internal/hubrules`, `internal/crawl`, `cmd/edgefetch`).** Shares `Host` (pinned to the bound loopback port), `Origin`, `Sec-Fetch-Site`, and JSON `Content-Type` validation with `internal/hub`, while permitting container service `Host` headers under `--allow-unauthenticated` and still refusing browser headers and non-JSON writes (#706).
+
 ## [2.9.19] - 2026-12-25
 
 ### Fixed

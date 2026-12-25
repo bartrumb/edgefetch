@@ -212,7 +212,7 @@ func TestCrawlHelpersNormalizationCapabilitiesAndCheckRobots(t *testing.T) {
 		t.Fatalf("expected allow nil from CheckRobots, got %v", err)
 	}
 
-	// SleepCtx, waitGlobalGap, bumpGlobalThrottle, notTried, rateLimitedCooldownResult, hostOf, isPermanentFetchError, extractSafeResponseHeaders, backoff.
+	// SleepCtx, waitGlobalGap, notTried, rateLimitedCooldownResult, hostOf, isPermanentFetchError, extractSafeResponseHeaders, backoff.
 	if err := SleepCtx(context.Background(), 0); err != nil {
 		t.Fatal(err)
 	}
@@ -228,12 +228,6 @@ func TestCrawlHelpersNormalizationCapabilitiesAndCheckRobots(t *testing.T) {
 		Jitter: func(d time.Duration) time.Duration {
 			return d / 2
 		},
-	}
-	cGap.bumpGlobalThrottle(0)
-	cGap.bumpGlobalThrottle(10 * time.Second)
-	cGap.bumpGlobalThrottle(2 * time.Second) // smaller does not shrink globalNext
-	if !cGap.globalNext.Equal(fixedNow.Add(10 * time.Second)) {
-		t.Fatalf("unexpected globalNext: %v", cGap.globalNext)
 	}
 	cGap.globalNext = time.Time{}
 	_ = cGap.waitGlobalGap(context.Background(), 0)
@@ -634,10 +628,16 @@ func TestCrawlRunWithSinkRedirectsRenderAndErrorPaths(t *testing.T) {
 		t.Fatal("expected cross-origin renderMode=auto redirect to strip X-Test before CDP (Fetch.enable must not intercept requests)")
 	}
 
-	// gap>0 + 429 Retry-After: 30 -> bumpGlobalThrottle.
+	// gap>0 + 429 Retry-After: 30 cools down ra.test without advancing globalNext.
 	r429 := cAuto.Run(context.Background(), []Request{{ID: "ra", URL: "http://ra.test/429-ra", Kind: classify.KindPage}}, Options{PauseMs: 1, GapMs: 25})
 	if r429[0].Status != 429 {
 		t.Fatalf("expected 429 status, got %+v", r429[0])
+	}
+	if wait := cAuto.hostStateFor("ra.test").WaitDelay(cAuto.Now()); wait < 29*time.Second {
+		t.Fatalf("expected ra.test per-host cooldown >= 29s, got %v", wait)
+	}
+	if cAuto.globalNext.After(cAuto.Now().Add(time.Second)) {
+		t.Fatalf("429 on ra.test must not freeze globalNext: %v", cAuto.globalNext)
 	}
 
 	// HTTP loop Acquire fail remMs==0, CheckCircuit open (5 502s), WaitDelay > waitDur, Sleep fail & waitGlobalGap fail.

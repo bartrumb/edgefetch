@@ -840,17 +840,6 @@ func (c *Crawler) waitGlobalGap(ctx context.Context, gap time.Duration) error {
 	return c.Sleep(ctx, wait)
 }
 
-func (c *Crawler) bumpGlobalThrottle(d time.Duration) {
-	if d <= 0 {
-		return
-	}
-	c.globalMu.Lock()
-	if until := c.Now().Add(d); until.After(c.globalNext) {
-		c.globalNext = until
-	}
-	c.globalMu.Unlock()
-}
-
 // SleepCtx pauses for `d` or returns early when `ctx` cancels, freeing the underlying timer immediately via `defer t.Stop()`.
 func SleepCtx(ctx context.Context, d time.Duration) error {
 	if d <= 0 {

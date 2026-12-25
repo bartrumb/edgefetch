@@ -373,7 +373,7 @@ export class AgentHubEngine {
   private activeTrackerListFrames: string[] = [];
   private readonly pendingRelays = new Map<
     string,
-    { nonce: string; siteId: string; userId: string; searchesLeft: number; privateSearches: boolean; uploads: JobUploads; resolve: (r: RelayReplyBody) => void }
+    { ws: HubSocketLike; nonce: string; siteId: string; userId: string; searchesLeft: number; privateSearches: boolean; uploads: JobUploads; resolve: (r: RelayReplyBody) => void }
   >();
   private lastIssuedJobStamp = 0;
 
@@ -565,6 +565,11 @@ export class AgentHubEngine {
         job.reject(new Error(reason));
       }
     }
+    for (const relay of [...this.pendingRelays.values()]) {
+      if (relay.ws === ws) {
+        relay.resolve(relayErrorReply(502, 'relay_node_unreachable'));
+      }
+    }
   }
 
   activeSocketsBySite(): Array<{ ws: HubSocketLike; att: AgentAttachment }> {
@@ -674,6 +679,7 @@ export class AgentHubEngine {
         resolve(relayErrorReply(504, 'relay_timeout'));
       }, opts.timeoutMs ?? RELAY_TIMEOUT_MS);
       this.pendingRelays.set(jobId, {
+        ws,
         nonce,
         siteId,
         userId: envelope.userId ?? 'owner',

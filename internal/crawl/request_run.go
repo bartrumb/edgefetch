@@ -432,7 +432,7 @@ func (r *requestRun) fetchHop(ctx context.Context, hs *politeness.HostState, pag
 	return res, location, body
 }
 
-// recordOutcome sets when the host may be asked again, releases it, and slows every request down after a refusal.
+// recordOutcome sets when the host may be asked again and releases it.
 func (r *requestRun) recordOutcome(hs *politeness.HostState, pause time.Duration, res Result) {
 	retryAfter := time.Duration(res.RetryAfterMs) * time.Millisecond
 	nextFloor := r.withJitter(pause)
@@ -441,9 +441,6 @@ func (r *requestRun) recordOutcome(hs *politeness.HostState, pause time.Duration
 	transientDead := (res.Status == 0 && res.Outcome == classify.OutcomeError) || retriableStatus(res.Status)
 	hs.RecordOutcome(r.c.Now(), nextFloor, retryAfter, res.Status, throttled, transientDead)
 	hs.Release()
-	if r.gap > 0 && refused {
-		r.c.bumpGlobalThrottle(max(politeness.DefaultThrottlePause, retryAfter))
-	}
 }
 
 // nextHop returns the URL that a redirect leads to. If it may not be followed, ok is false and res says why.

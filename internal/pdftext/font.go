@@ -7,6 +7,11 @@ import (
 	"unicode/utf16"
 )
 
+const (
+	maxFontSteps      = 1 << 17 // total width or CMap entries processed per font
+	maxCMapValueBytes = 64      // maximum UTF-16BE bytes mapped per character code (32 UTF-16 code units)
+)
+
 // font turns the codes of a string into text and widths.
 type font struct {
 	wide     bool            // two bytes per code
@@ -28,7 +33,7 @@ func (f *file) font(v any) *font {
 	d := f.dict(v)
 	ft := &font{widths: map[int]float64{}, scale: 0.001, missing: 500}
 	if s, ok := f.get(d["ToUnicode"]).(stream); ok {
-		ft.unicode = parseCMap(f.data(s))
+		ft.unicode = parseCMap(f.data(s), f.budget)
 	}
 	if d["Subtype"] == name("Type0") {
 		ft.wide = true
@@ -64,10 +69,14 @@ func (f *file) font(v any) *font {
 
 // wideWidths reads the two forms of a width list: "first [w w w]" and "first last w".
 func (f *file) wideWidths(ft *font, w []any) {
-	for i := 0; i+1 < len(w) && len(ft.widths) < 1<<16; {
+	steps := 0
+	for i := 0; i+1 < len(w) && steps < maxFontSteps && f.budget.ok(); {
 		first := int(f.num(w[i]))
 		if list, ok := f.get(w[i+1]).([]any); ok {
 			for j, v := range list {
+				if steps++; steps > maxFontSteps || !f.budget.ok() {
+					return
+				}
 				ft.widths[first+j] = f.num(v)
 			}
 			i += 2
@@ -77,8 +86,16 @@ func (f *file) wideWidths(ft *font, w []any) {
 			return
 		}
 		last := min(int(f.num(w[i+1])), first+1<<16)
+		if last < first {
+			i += 3
+			continue
+		}
+		val := f.num(w[i+2])
 		for c := first; c <= last; c++ {
-			ft.widths[c] = f.num(w[i+2])
+			if steps++; steps > maxFontSteps || !f.budget.ok() {
+				return
+			}
+			ft.widths[c] = val
 		}
 		i += 3
 	}
@@ -137,23 +154,26 @@ func fontProgramEncoding(b []byte, enc *[256]string) {
 	}
 }
 
-func (ft *font) glyphs(s []byte) []glyph {
-	var out []glyph
+// forEachGlyph yields each code in s as a glyph until fn returns false.
+func (ft *font) forEachGlyph(s []byte, fn func(glyph) bool) {
 	if ft.wide {
 		for ; len(s) >= 2; s = s[2:] {
 			c := int(s[0])<<8 | int(s[1])
-			out = append(out, glyph{text: ft.unicode[c], width: ft.width(c)})
+			if !fn(glyph{text: ft.unicode[c], width: ft.width(c)}) {
+				return
+			}
 		}
-		return out
+		return
 	}
 	for _, c := range s {
 		text, ok := ft.unicode[int(c)]
 		if !ok {
 			text = ft.encoding[c]
 		}
-		out = append(out, glyph{text: text, width: ft.width(int(c)), space: c == ' '})
+		if !fn(glyph{text: text, width: ft.width(int(c)), space: c == ' '}) {
+			return
+		}
 	}
-	return out
 }
 
 func (ft *font) width(c int) float64 {
@@ -164,7 +184,7 @@ func (ft *font) width(c int) float64 {
 }
 
 // parseCMap reads the code-to-text pairs of a ToUnicode map.
-func parseCMap(b []byte) map[int]string {
+func parseCMap(b []byte, budget *parseBudget) map[int]string {
 	m := map[int]string{}
 	code := func(b []byte) int {
 		n := 0
@@ -173,9 +193,10 @@ func parseCMap(b []byte) map[int]string {
 		}
 		return n
 	}
-	l := &lexer{b: b}
+	l := &lexer{b: b, budget: budget}
 	var args []any
-	for {
+	steps := 0
+	for steps < maxFontSteps && budget.ok() {
 		v, err := l.next(0)
 		if err != nil {
 			return m
@@ -190,6 +211,9 @@ func parseCMap(b []byte) map[int]string {
 		switch o {
 		case "endbfchar":
 			for i := 0; i+1 < len(args); i += 2 {
+				if steps++; steps > maxFontSteps || !budget.ok() {
+					return m
+				}
 				from, ok1 := args[i].([]byte)
 				to, ok2 := args[i+1].([]byte)
 				if ok1 && ok2 {
@@ -203,14 +227,24 @@ func parseCMap(b []byte) map[int]string {
 				if !ok1 || !ok2 {
 					continue
 				}
-				first, last := code(lo), min(code(hi), code(lo)+1<<16)
+				first := code(lo)
+				last := min(code(hi), first+1<<16)
+				if last < first {
+					continue
+				}
 				switch to := args[i+2].(type) {
 				case []byte:
-					for c := first; c <= last && len(m) < 1<<17; c++ {
+					for c := first; c <= last; c++ {
+						if steps++; steps > maxFontSteps || !budget.ok() {
+							return m
+						}
 						m[c] = utf16Text(to, c-first)
 					}
 				case []any:
 					for j, v := range to {
+						if steps++; steps > maxFontSteps || !budget.ok() {
+							return m
+						}
 						if t, ok := v.([]byte); ok && first+j <= last {
 							m[first+j] = utf16Text(t, 0)
 						}
@@ -220,10 +254,14 @@ func parseCMap(b []byte) map[int]string {
 		}
 		args = args[:0]
 	}
+	return m
 }
 
 // utf16Text decodes big-endian UTF-16 and adds n to the last unit.
 func utf16Text(b []byte, n int) string {
+	if len(b) > maxCMapValueBytes {
+		b = b[:maxCMapValueBytes]
+	}
 	if len(b) == 1 {
 		return string(rune(int(b[0]) + n))
 	}

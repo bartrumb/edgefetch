@@ -5,6 +5,7 @@ package pdftext
 import (
 	"bytes"
 	"compress/zlib"
+	"context"
 	"encoding/ascii85"
 	"errors"
 	"io"
@@ -12,11 +13,69 @@ import (
 )
 
 const (
-	maxObjects    = 400_000
-	maxStreamSize = 16 << 20
-	maxInflated   = 256 << 20 // for all streams of one file
-	maxDepth      = 32
+	maxObjects     = 400_000
+	maxStreamSize  = 16 << 20
+	maxInflated    = 256 << 20 // for all streams of one file
+	maxDepth       = 32
+	maxParseSteps  = 2_000_000
+	maxStringBytes = maxStreamSize
 )
+
+// parseBudget bounds token steps, scanned literal bytes, and cancellation checks across one file.
+type parseBudget struct {
+	ctx          context.Context
+	steps        int
+	scannedBytes int
+	maxBytes     int
+	stopped      bool
+}
+
+func newParseBudget(ctx context.Context, fileLen int) *parseBudget {
+	maxB := max(32<<20, 16*fileLen)
+	if maxB > maxInflated {
+		maxB = maxInflated
+	}
+	return &parseBudget{ctx: ctx, maxBytes: maxB}
+}
+
+func (p *parseBudget) ok() bool {
+	if p == nil {
+		return true
+	}
+	if p.stopped {
+		return false
+	}
+	p.steps++
+	if p.steps > maxParseSteps || p.scannedBytes > p.maxBytes {
+		p.stopped = true
+		return false
+	}
+	if p.steps&4095 == 0 && p.ctx != nil && p.ctx.Err() != nil {
+		p.stopped = true
+		return false
+	}
+	return true
+}
+
+func (p *parseBudget) chargeBytes(n int) bool {
+	if p == nil || n <= 0 {
+		return true
+	}
+	if p.stopped {
+		return false
+	}
+	prev := p.scannedBytes
+	p.scannedBytes += n
+	if p.scannedBytes > p.maxBytes {
+		p.stopped = true
+		return false
+	}
+	if (prev>>12) != (p.scannedBytes>>12) && p.ctx != nil && p.ctx.Err() != nil {
+		p.stopped = true
+		return false
+	}
+	return true
+}
 
 type (
 	name   string
@@ -31,8 +90,9 @@ type (
 
 // lexer reads PDF objects. Strings become []byte, numbers float64, names name and operators op.
 type lexer struct {
-	b []byte
-	i int
+	b      []byte
+	i      int
+	budget *parseBudget
 }
 
 func isSpace(c byte) bool {
@@ -74,6 +134,9 @@ var errEnd = errors.New("end of data")
 
 // next reads one object. A closing bracket comes back as an op.
 func (l *lexer) next(depth int) (any, error) {
+	if !l.budget.ok() {
+		return nil, errEnd
+	}
 	l.skip()
 	if l.i >= len(l.b) || depth > maxDepth {
 		return nil, errEnd
@@ -164,7 +227,16 @@ func (l *lexer) dict(depth int) (any, error) {
 func (l *lexer) literal() []byte {
 	var out []byte
 	depth := 0
+	start := l.i
+	scanned := 0
 	for ; l.i < len(l.b); l.i++ {
+		scanned++
+		if scanned&255 == 0 {
+			if !l.budget.chargeBytes(256) {
+				l.i = len(l.b)
+				return out
+			}
+		}
 		c := l.b[l.i]
 		switch c {
 		case '(':
@@ -174,12 +246,15 @@ func (l *lexer) literal() []byte {
 		case ')':
 			if depth--; depth == 0 {
 				l.i++
+				l.budget.chargeBytes(scanned & 255)
 				return out
 			}
 		case '\\':
 			if l.i++; l.i >= len(l.b) {
+				l.budget.chargeBytes(scanned & 255)
 				return out
 			}
+			scanned++
 			switch c = l.b[l.i]; c {
 			case 'n':
 				c = '\n'
@@ -210,8 +285,15 @@ func (l *lexer) literal() []byte {
 				}
 			}
 		}
-		out = append(out, c)
+		if len(out) < maxStringBytes {
+			out = append(out, c)
+		} else {
+			l.budget.chargeBytes(l.i - start)
+			l.i = len(l.b)
+			return out
+		}
 	}
+	l.budget.chargeBytes(scanned & 255)
 	return out
 }
 
@@ -228,11 +310,17 @@ func unhex(c byte) int {
 }
 
 func (l *lexer) hex() []byte {
-	end := bytes.IndexByte(l.b[l.i:], '>')
+	rem := l.b[l.i:]
+	end := bytes.IndexByte(rem, '>')
 	if end < 0 {
-		end = len(l.b) - l.i - 1
+		end = len(rem) - 1
 	}
-	out := decodeHex(l.b[l.i+1 : max(l.i+end, l.i+1)])
+	if !l.budget.chargeBytes(end + 1) {
+		l.i = len(l.b)
+		return nil
+	}
+	lim := min(end, maxStringBytes*2)
+	out := decodeHex(l.b[l.i+1 : max(l.i+lim, l.i+1)])
 	l.i += end + 1
 	return out
 }
@@ -277,14 +365,15 @@ type file struct {
 	root     any
 	locked   bool
 	inflated int
+	budget   *parseBudget
 }
 
 // parse finds the objects by their "12 0 obj" marks. It does not use the cross-reference table, which is often wrong in
 // files that were cut or edited. When an object occurs twice, the later one counts, as in an updated file.
-func parse(b []byte) *file {
-	f := &file{objs: map[int]any{}}
+func parse(ctx context.Context, b []byte) *file {
+	f := &file{objs: map[int]any{}, budget: newParseBudget(ctx, len(b))}
 	var packed []stream
-	for i := 0; i < len(b) && len(f.objs) < maxObjects; {
+	for i := 0; i < len(b) && len(f.objs) < maxObjects && f.budget.ok(); {
 		j := bytes.Index(b[i:], []byte("obj"))
 		if j < 0 {
 			break
@@ -295,7 +384,7 @@ func parse(b []byte) *file {
 		if !ok {
 			continue
 		}
-		l := &lexer{b: b, i: i}
+		l := &lexer{b: b, i: i, budget: f.budget}
 		v, _ := l.next(0)
 		i = max(i, l.i)
 		d, ok := v.(dict)
@@ -322,19 +411,33 @@ func parse(b []byte) *file {
 		}
 		f.objs[num] = v
 	}
-	for i := 0; ; {
+	for i := 0; i < len(b) && f.budget.ok(); {
 		j := bytes.Index(b[i:], []byte("trailer"))
 		if j < 0 {
 			break
 		}
-		i += j + 7
-		if d, _ := (&lexer{b: b, i: i}).next(0); d != nil {
+		at := i + j
+		i = at + 7
+		if at > 0 && !isSpace(b[at-1]) && !isDelim(b[at-1]) {
+			continue
+		}
+		l := &lexer{b: b, i: i, budget: f.budget}
+		l.skip()
+		if !bytes.HasPrefix(b[l.i:], []byte("<<")) {
+			i = max(i, l.i)
+			continue
+		}
+		if d, _ := l.next(0); d != nil {
 			if d, ok := d.(dict); ok {
 				f.trailer(d)
 			}
 		}
+		i = max(i, l.i)
 	}
 	for _, s := range packed {
+		if !f.budget.ok() {
+			break
+		}
 		f.unpack(s)
 	}
 	return f
@@ -386,13 +489,20 @@ func streamEnd(b []byte, start int, d dict) int {
 
 // unpack adds the objects that are stored together in one compressed stream.
 func (f *file) unpack(s stream) {
+	if !f.budget.ok() {
+		return
+	}
 	data := f.data(s)
 	first, n := int(f.num(s.dict["First"])), int(f.num(s.dict["N"]))
 	if first <= 0 || first > len(data) {
 		return
 	}
-	head := &lexer{b: data[:first]}
-	for ; n > 0 && len(f.objs) < maxObjects; n-- {
+	if n > maxObjects {
+		n = maxObjects
+	}
+	head := &lexer{b: data[:first], budget: f.budget}
+	byOff := map[int]any{}
+	for ; n > 0 && len(f.objs) < maxObjects && f.budget.ok(); n-- {
 		num, err1 := head.next(0)
 		at, err2 := head.next(0)
 		id, ok1 := num.(float64)
@@ -400,7 +510,16 @@ func (f *file) unpack(s stream) {
 		if err1 != nil || err2 != nil || !ok1 || !ok2 || off < 0 || first+int(off) >= len(data) {
 			return
 		}
-		if v, _ := (&lexer{b: data, i: first + int(off)}).next(0); v != nil {
+		pos := first + int(off)
+		if v, seen := byOff[pos]; seen {
+			if v != nil {
+				f.objs[int(id)] = v
+			}
+			continue
+		}
+		v, _ := (&lexer{b: data, i: pos, budget: f.budget}).next(0)
+		byOff[pos] = v
+		if v != nil {
 			f.objs[int(id)] = v
 		}
 	}

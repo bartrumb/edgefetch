@@ -19,25 +19,27 @@ import (
 
 // Tuning bounds for per-host politeness, circuit breaking, and `/robots.txt` caching.
 const (
-	MaxTrackedHosts         = 512
-	HostIdleTTL             = 24 * time.Hour
-	MaxRetryAfter           = 5 * time.Minute
-	DefaultThrottlePause    = 15 * time.Second
-	CircuitFailureThreshold = 5
-	CircuitFailureWindow    = 60 * time.Second
-	CircuitOpenCooldown     = 30 * time.Second
-	RobotsCacheTTL          = 24 * time.Hour
-	RobotsDistressTTL       = 60 * time.Second
-	RobotsMaxBytes          = 1 << 20 // 1 MiB (>= 500 KiB minimum required by RFC 9309 §2.5; closes 520 KiB padding bypass).
-	RobotsTimeout           = 5 * time.Second
-	MaxRobotsFetchTimeout   = 10 * time.Second
-	MaxCrawlDelay           = 30 * time.Second
+	MaxTrackedHosts          = 512
+	HostIdleTTL              = 24 * time.Hour
+	MaxRetryAfter            = 5 * time.Minute
+	DefaultThrottlePause     = 15 * time.Second
+	CircuitFailureThreshold  = 5
+	CircuitFailureWindow     = 60 * time.Second
+	CircuitOpenCooldown      = 30 * time.Second
+	RobotsCacheTTL           = 24 * time.Hour
+	RobotsDistressTTL        = 60 * time.Second
+	RobotsMaxBytes           = 1 << 20  // 1 MiB (>= 500 KiB minimum required by RFC 9309 §2.5; closes 520 KiB padding bypass).
+	MaxTotalRobotsCacheBytes = 24 << 20 // Total cached parsed robots.txt memory budget across all hosts in a Registry.
+	RobotsTimeout            = 5 * time.Second
+	MaxRobotsFetchTimeout    = 10 * time.Second
+	MaxCrawlDelay            = 30 * time.Second
 )
 
 // HostState coordinates concurrent callers targeting the same hostname across independent crawl invocations.
 // `inFlight` (capacity 1) provides context-cancellable per-host serialization, while `mu` guards non-blocking metadata updates.
 type HostState struct {
 	inFlight chan struct{}
+	reg      *Registry
 
 	mu          sync.Mutex
 	nextAllowed time.Time
@@ -137,8 +139,10 @@ func (h *HostState) CachedRobots(now time.Time) *RobotsEntry {
 // SetRobots stores a parsed (or distressed) `RobotsEntry` and applies an optional polite pause on `5xx` distress.
 func (h *HostState) SetRobots(now time.Time, entry *RobotsEntry, distressPause time.Duration) {
 	h.mu.Lock()
-	defer h.mu.Unlock()
 	h.robots = entry
+	if !now.IsZero() {
+		h.lastSeen = now
+	}
 	if distressPause > 0 {
 		until := now.Add(distressPause)
 		if until.After(h.nextAllowed) {
@@ -147,6 +151,11 @@ func (h *HostState) SetRobots(now time.Time, entry *RobotsEntry, distressPause t
 		if until.After(h.penaltyUntil) {
 			h.penaltyUntil = until
 		}
+	}
+	reg := h.reg
+	h.mu.Unlock()
+	if reg != nil && entry != nil {
+		reg.enforceRobotsBudget(h, now)
 	}
 }
 
@@ -306,8 +315,58 @@ func (r *Registry) Get(host string, now time.Time) *HostState {
 		}
 	}
 	st := newHostState(now)
+	st.reg = r
 	r.hosts[key] = st
 	return st
+}
+
+// enforceRobotsBudget trims cached RobotsEntry values across idle LRU hosts when total estimated memory exceeds
+// MaxTotalRobotsCacheBytes. Evicted hosts lose only their cached RobotsEntry (so the next visit fetches /robots.txt
+// fresh); host pacing, penalties, and circuit-breaker state remain intact, and the active host is never evicted.
+func (r *Registry) enforceRobotsBudget(keep *HostState, now time.Time) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	var total int64
+	for _, v := range r.hosts {
+		v.mu.Lock()
+		if v != keep && len(v.inFlight) == 0 && v.robots != nil && !now.Before(v.robots.ExpiresAt) {
+			v.robots = nil
+		}
+		if v.robots != nil {
+			total += v.robots.approxBytes()
+		}
+		v.mu.Unlock()
+	}
+	for total > MaxTotalRobotsCacheBytes {
+		var victim *HostState
+		var oldest time.Time
+		var victimBytes int64
+		for _, v := range r.hosts {
+			if v == keep {
+				continue
+			}
+			v.mu.Lock()
+			if len(v.inFlight) == 0 && v.robots != nil {
+				if victim == nil || v.lastSeen.Before(oldest) {
+					victim = v
+					oldest = v.lastSeen
+					victimBytes = v.robots.approxBytes()
+				}
+			}
+			v.mu.Unlock()
+		}
+		if victim == nil {
+			break
+		}
+		victim.mu.Lock()
+		if len(victim.inFlight) == 0 && victim.robots != nil {
+			total -= victim.robots.approxBytes()
+			victim.robots = nil
+		} else {
+			total -= victimBytes
+		}
+		victim.mu.Unlock()
+	}
 }
 
 // ParseRetryAfter parses an RFC 9110 `Retry-After` header (delta-seconds or HTTP-date), clamped to `[0, MaxRetryAfter]`.
@@ -499,6 +558,23 @@ type RobotsEntry struct {
 
 // RobotsRawCacheMaxBytes caps the robots.txt body kept per host for cache hits (MaxTrackedHosts * this bounds memory).
 const RobotsRawCacheMaxBytes = 64 << 10
+
+func (e *RobotsEntry) approxBytes() int64 {
+	if e == nil {
+		return 0
+	}
+	n := int64(128 + len(e.Reason) + len(e.RawFromURL) + len(e.RawFinalURL) + len(e.RawBody))
+	for i := range e.Rules {
+		n += int64(24 + len(e.Rules[i].Pattern))
+	}
+	for i := range e.compiled {
+		n += 104
+		if i >= len(e.Rules) || e.compiled[i].cleanPat != e.Rules[i].Pattern {
+			n += int64(len(e.compiled[i].cleanPat))
+		}
+	}
+	return n
+}
 
 // ContentSignalBlocked reports whether `/robots.txt` disallowed agent retrieval via `Content-Signal: ai-input=no`.
 func (e *RobotsEntry) ContentSignalBlocked() bool {

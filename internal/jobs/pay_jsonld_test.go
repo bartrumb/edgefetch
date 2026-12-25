@@ -2,6 +2,7 @@ package jobs
 
 import (
 	"encoding/json"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -259,5 +260,24 @@ func TestStubThinScriptAndChunkJSONRecords(t *testing.T) {
 	})
 	if cappedRes == nil || cappedRes.MatchedRecords != 1 || cappedRes.Chunks[0].RecordID != "2" {
 		t.Fatalf("expected 2048-char cap on jsonFilter subject, got %+v", cappedRes)
+	}
+
+	// Payloads exceeding MaxChunkJSONRecords or MaxChunkJSONBytes return nil so callers use the fallback JSON formatter.
+	var many strings.Builder
+	many.WriteByte('[')
+	for i := 0; i <= MaxChunkJSONRecords; i++ {
+		if i > 0 {
+			many.WriteByte(',')
+		}
+		fmt.Fprintf(&many, `{"id":"%d","title":"Role %d"}`, i, i)
+	}
+	many.WriteByte(']')
+	if got := ChunkJSONRecords(ChunkJSONRecordsParams{RawBody: many.String(), ContentType: "application/json"}); got != nil {
+		t.Fatalf("expected nil when record count exceeds MaxChunkJSONRecords (%d), got %d records", MaxChunkJSONRecords, got.TotalRecords)
+	}
+
+	oversized := `[{"id":"1","title":"` + strings.Repeat("a", MaxChunkJSONBytes) + `"}]`
+	if got := ChunkJSONRecords(ChunkJSONRecordsParams{RawBody: oversized, ContentType: "application/json"}); got != nil {
+		t.Fatalf("expected nil when body exceeds MaxChunkJSONBytes (%d), got %+v", MaxChunkJSONBytes, got)
 	}
 }

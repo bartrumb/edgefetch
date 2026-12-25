@@ -1,8 +1,11 @@
 package docformat
 
 import (
+	"fmt"
 	"strings"
 	"testing"
+
+	"github.com/bartrumb/edgefetch/v2/internal/jobs"
 )
 
 func TestRenderPicksTheFormatterLikeTheHub(t *testing.T) {
@@ -99,5 +102,26 @@ func TestLooksLikeHTML(t *testing.T) {
 	}
 	if !LooksLikeHTML("{}", "text/html; charset=utf-8") {
 		t.Error("an html content type is HTML whatever the body")
+	}
+}
+
+func TestRenderFallsBackToJSONForLargeRecordArrays(t *testing.T) {
+	var many strings.Builder
+	many.WriteByte('[')
+	for i := 0; i <= jobs.MaxChunkJSONRecords; i++ {
+		if i > 0 {
+			many.WriteByte(',')
+		}
+		fmt.Fprintf(&many, `{"id":%d,"title":"t"}`, i)
+	}
+	many.WriteByte(']')
+	doc := Render(Input{
+		Body:         many.String(),
+		ContentType:  "application/json",
+		URL:          "https://ex.com/many.json",
+		ChunkRecords: true,
+	})
+	if doc == nil || doc.Kind != KindJSON {
+		t.Fatalf("expected fallback KindJSON for >MaxChunkJSONRecords array, got %+v", doc)
 	}
 }

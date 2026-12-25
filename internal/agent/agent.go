@@ -340,6 +340,8 @@ func runSession(
 	dispatchWG *sync.WaitGroup,
 ) error {
 	relaySem := make(chan struct{}, maxConcurrentRelays)
+	relayQueueSem := make(chan struct{}, maxConcurrentRelays+maxQueuedRelays)
+	relayBusySem := make(chan struct{}, maxQueuedDispatches)
 	caps := crawler.Capabilities()
 	maxJobs := cfg.maxJobs()
 	bVer, bSandbox := crawler.BrowserInfo()
@@ -512,39 +514,65 @@ func runSession(
 				continue
 			}
 			relayMsg := msg
-			dispatchWG.Add(1)
-			go func() {
-				defer dispatchWG.Done()
-				var resp RelayResponse
-				if r := relayMsg.Relay; r != nil {
-					r.ControllerURL = cfg.HubURL
-				}
-				if r := relayMsg.Relay; r != nil && r.Search != "" {
-					r.SearchHub = func(ctx context.Context, q RelaySearch) (RelaySearchReply, error) {
-						return searchOnHub(ctx, replyClient, cfg, relayMsg.JobID, relayMsg.JobNonce, q)
+			select {
+			case relayQueueSem <- struct{}{}:
+				dispatchWG.Add(1)
+				go func() {
+					defer dispatchWG.Done()
+					defer func() { <-relayQueueSem }()
+					var resp RelayResponse
+					if r := relayMsg.Relay; r != nil {
+						r.ControllerURL = cfg.HubURL
 					}
-				}
-				if r := relayMsg.Relay; r != nil && r.LargeFiles != nil {
-					r.SetStore = &setUploader{
-						client: replyClient, cfg: cfg, jobID: relayMsg.JobID, jobNonce: relayMsg.JobNonce,
-						retention: "transient", maxBytes: r.LargeFiles.MaxBytes, log: log,
+					if r := relayMsg.Relay; r != nil && r.Search != "" {
+						r.SearchHub = func(ctx context.Context, q RelaySearch) (RelaySearchReply, error) {
+							return searchOnHub(ctx, replyClient, cfg, relayMsg.JobID, relayMsg.JobNonce, q)
+						}
 					}
-				}
-				rctx, cancel := context.WithTimeout(ctx, relayTimeout)
-				defer cancel()
+					if r := relayMsg.Relay; r != nil && r.LargeFiles != nil {
+						r.SetStore = &setUploader{
+							client: replyClient, cfg: cfg, jobID: relayMsg.JobID, jobNonce: relayMsg.JobNonce,
+							retention: "transient", maxBytes: r.LargeFiles.MaxBytes, log: log,
+						}
+					}
+					rctx, cancel := context.WithTimeout(ctx, relayTimeout)
+					defer cancel()
+					select {
+					case relaySem <- struct{}{}:
+						resp = executeRelay(rctx, rtOpts.HubRelay, relayMsg.Relay)
+						<-relaySem
+					case <-time.After(relayQueueWait):
+						resp = relayError(http.StatusServiceUnavailable, "relay_node_busy")
+					case <-rctx.Done():
+						resp = relayError(http.StatusServiceUnavailable, "relay_node_busy")
+					}
+					uctx, ucancel := context.WithTimeout(context.Background(), rtOpts.UploadTimeout)
+					defer ucancel()
+					if err := uploadRelayReply(uctx, replyClient, cfg, relayMsg.JobID, relayMsg.JobNonce, resp); err != nil {
+						log.Warn("agent_relay_reply_failed", slog.String("job_id", relayMsg.JobID), slog.String("error", err.Error()))
+					}
+				}()
+			default:
+				log.Warn("agent_relay_queue_full", slog.String("job_id", relayMsg.JobID))
 				select {
-				case relaySem <- struct{}{}:
-					resp = executeRelay(rctx, rtOpts.HubRelay, relayMsg.Relay)
-					<-relaySem
-				case <-time.After(relayQueueWait):
-					resp = relayError(http.StatusServiceUnavailable, "relay_node_busy")
+				case relayBusySem <- struct{}{}:
+					dispatchWG.Add(1)
+					go func(m controlMessage) {
+						defer dispatchWG.Done()
+						defer func() { <-relayBusySem }()
+						bctx, bcancel := context.WithTimeout(context.Background(), rtOpts.ShutdownUploadTimeout)
+						stopOnShutdown := context.AfterFunc(ctx, func() {
+							time.AfterFunc(rtOpts.ShutdownDrain, bcancel)
+						})
+						defer func() {
+							stopOnShutdown()
+							bcancel()
+						}()
+						_ = uploadRelayReply(bctx, replyClient, cfg, m.JobID, m.JobNonce, relayError(http.StatusServiceUnavailable, "relay_node_busy"))
+					}(relayMsg)
+				default:
 				}
-				uctx, ucancel := context.WithTimeout(context.Background(), rtOpts.UploadTimeout)
-				defer ucancel()
-				if err := uploadRelayReply(uctx, replyClient, cfg, relayMsg.JobID, relayMsg.JobNonce, resp); err != nil {
-					log.Warn("agent_relay_reply_failed", slog.String("job_id", relayMsg.JobID), slog.String("error", err.Error()))
-				}
-			}()
+			}
 		case "dispatch":
 			if msg.JobID == "" || msg.JobNonce == "" {
 				log.Warn("agent_missing_job_id")

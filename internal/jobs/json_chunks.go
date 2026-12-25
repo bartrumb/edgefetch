@@ -1,11 +1,20 @@
 package jobs
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
+	"io"
 	"regexp"
 	"strconv"
 	"strings"
+)
+
+const (
+	// MaxChunkJSONBytes matches docformat's JSON parse ceiling; larger payloads use the bounded fallback formatter.
+	MaxChunkJSONBytes = 2 << 20
+	// MaxChunkJSONRecords caps how many records ChunkJSONRecords materializes into Markdown chunks.
+	MaxChunkJSONRecords = 2000
 )
 
 type JSONRecordChunk struct {
@@ -244,7 +253,10 @@ func extractOrderedKeysFromRaw(raw string) []string {
 // and emits one self-contained chunk per record.
 func ChunkJSONRecords(params ChunkJSONRecordsParams) *ChunkedJSONRecordsResult {
 	ct := strings.ToLower(params.ContentType)
-	trimmed := strings.TrimSpace(params.RawBody)
+	trimmed := strings.TrimSpace(strings.TrimPrefix(params.RawBody, "\ufeff"))
+	if len(trimmed) == 0 || len(trimmed) > MaxChunkJSONBytes {
+		return nil
+	}
 	if !strings.HasPrefix(trimmed, "{") && !strings.HasPrefix(trimmed, "[") {
 		return nil
 	}
@@ -254,54 +266,22 @@ func ChunkJSONRecords(params ChunkJSONRecordsParams) *ChunkedJSONRecordsResult {
 		}
 	}
 
-	parsed := SafeJSONParse(trimmed)
-	if parsed == nil {
+	rawRecords, containerTitle, ok := extractBoundedChunkRecords(trimmed, MaxChunkJSONRecords)
+	if !ok || len(rawRecords) == 0 {
 		return nil
 	}
 
-	var records []map[string]any
-	containerTitle := "JSON Records"
-	switch root := parsed.(type) {
-	case []any:
-		if len(root) == 0 {
+	type parsedRecord struct {
+		rec map[string]any
+		raw json.RawMessage
+	}
+	records := make([]parsedRecord, 0, len(rawRecords))
+	for _, raw := range rawRecords {
+		m, isMap := SafeJSONParse(string(raw)).(map[string]any)
+		if !isMap || m == nil {
 			return nil
 		}
-		recs := make([]map[string]any, 0, len(root))
-		for _, item := range root {
-			m, ok := item.(map[string]any)
-			if !ok || m == nil {
-				return nil
-			}
-			recs = append(recs, m)
-		}
-		records = recs
-	case map[string]any:
-		if orgName, ok := root["organizationName"].(string); ok && orgName != "" {
-			containerTitle = orgName
-		}
-		for _, arrKey := range []string{"jobs", "postings", "jobPostings", "results", "data", "items"} {
-			cand, ok := root[arrKey].([]any)
-			if !ok || len(cand) == 0 {
-				continue
-			}
-			recs := make([]map[string]any, 0, len(cand))
-			allObjs := true
-			for _, item := range cand {
-				m, isMap := item.(map[string]any)
-				if !isMap || m == nil {
-					allObjs = false
-					break
-				}
-				recs = append(recs, m)
-			}
-			if allObjs {
-				records = recs
-				break
-			}
-		}
-	}
-	if len(records) == 0 {
-		return nil
+		records = append(records, parsedRecord{rec: m, raw: raw})
 	}
 
 	htmlToMD := params.HTMLToMD
@@ -316,10 +296,10 @@ func ChunkJSONRecords(params ChunkJSONRecordsParams) *ChunkedJSONRecordsResult {
 
 	filtered := records
 	if len(clauses) > 0 {
-		filtered = make([]map[string]any, 0, len(records))
-		for _, rec := range records {
-			if recordMatchesJSONFilter(rec, clauses) {
-				filtered = append(filtered, rec)
+		filtered = make([]parsedRecord, 0, len(records))
+		for _, entry := range records {
+			if recordMatchesJSONFilter(entry.rec, clauses) {
+				filtered = append(filtered, entry)
 			}
 		}
 	}
@@ -334,7 +314,8 @@ func ChunkJSONRecords(params ChunkJSONRecordsParams) *ChunkedJSONRecordsResult {
 
 	chunks := make([]JSONRecordChunk, 0, len(filtered))
 	mdParts := make([]string, 0, len(filtered))
-	for i, rec := range filtered {
+	for i, entry := range filtered {
+		rec := entry.rec
 		recID := firstNonEmpty(anyString(rec["id"]), anyString(rec["reqId"]), anyString(rec["jobId"]), anyString(rec["shortcode"]), anyString(rec["slug"]))
 		if recID == "" {
 			recID = strconv.Itoa(i + 1)
@@ -436,7 +417,7 @@ func ChunkJSONRecords(params ChunkJSONRecordsParams) *ChunkedJSONRecordsResult {
 			}
 		}
 		if !addedRichBody && len(lines) <= 2 {
-			for _, k := range orderedMapKeys(rec) {
+			for _, k := range extractOrderedKeysFromRaw(string(entry.raw)) {
 				if k == "title" || k == "name" || k == "id" {
 					continue
 				}
@@ -484,6 +465,181 @@ func ChunkJSONRecords(params ChunkJSONRecordsParams) *ChunkedJSONRecordsResult {
 func isJSONArray(v any) bool {
 	_, ok := v.([]any)
 	return ok
+}
+
+func isRecordContainerKey(key string) bool {
+	for _, k := range recordArrayContainerKeys {
+		if key == k {
+			return true
+		}
+	}
+	return false
+}
+
+func skipJSONDepth(dec *json.Decoder, depth int) error {
+	for depth > 0 {
+		tok, err := dec.Token()
+		if err != nil {
+			return err
+		}
+		if d, ok := tok.(json.Delim); ok {
+			switch d {
+			case '{', '[':
+				depth++
+			case '}', ']':
+				depth--
+			}
+		}
+	}
+	return nil
+}
+
+func skipJSONValue(dec *json.Decoder) error {
+	tok, err := dec.Token()
+	if err != nil {
+		return err
+	}
+	if d, ok := tok.(json.Delim); ok && (d == '{' || d == '[') {
+		return skipJSONDepth(dec, 1)
+	}
+	return nil
+}
+
+// readBoundedObjectArray streams an already-opened JSON array (`[` consumed) and returns its raw object elements when
+// every element is a JSON object and the count is within [1, maxRecords]. When drainRest is true, any disqualified
+// array is consumed through its closing `]` so an outer object scan can continue.
+func readBoundedObjectArray(dec *json.Decoder, maxRecords int, drainRest bool) ([]json.RawMessage, bool, error) {
+	var items []json.RawMessage
+	valid := true
+	for dec.More() {
+		if !valid || len(items) >= maxRecords {
+			valid = false
+			if !drainRest {
+				return nil, false, nil
+			}
+			if err := skipJSONValue(dec); err != nil {
+				return nil, false, err
+			}
+			continue
+		}
+		var raw json.RawMessage
+		if err := dec.Decode(&raw); err != nil {
+			return nil, false, err
+		}
+		t := bytes.TrimSpace(raw)
+		if len(t) == 0 || t[0] != '{' {
+			valid = false
+			if !drainRest {
+				return nil, false, nil
+			}
+			continue
+		}
+		items = append(items, raw)
+	}
+	endTok, err := dec.Token()
+	if err != nil {
+		return nil, false, err
+	}
+	if d, ok := endTok.(json.Delim); !ok || d != ']' {
+		return nil, false, fmt.Errorf("expected closing bracket")
+	}
+	if !valid || len(items) == 0 {
+		return nil, false, nil
+	}
+	return items, true, nil
+}
+
+// extractBoundedChunkRecords streams top-level JSON arrays or known record-array container keys without materializing
+// giant objects or oversized record arrays into map[string]any / []any.
+func extractBoundedChunkRecords(trimmed string, maxRecords int) ([]json.RawMessage, string, bool) {
+	dec := json.NewDecoder(strings.NewReader(trimmed))
+	first, err := dec.Token()
+	if err != nil {
+		return nil, "", false
+	}
+	delim, ok := first.(json.Delim)
+	if !ok {
+		return nil, "", false
+	}
+	switch delim {
+	case '[':
+		items, valid, err := readBoundedObjectArray(dec, maxRecords, false)
+		if err != nil || !valid {
+			return nil, "", false
+		}
+		if _, err := dec.Token(); err != io.EOF {
+			return nil, "", false
+		}
+		return items, "JSON Records", true
+	case '{':
+		containerTitle := "JSON Records"
+		candidates := make(map[string][]json.RawMessage, len(recordArrayContainerKeys))
+		for dec.More() {
+			kTok, err := dec.Token()
+			if err != nil {
+				return nil, "", false
+			}
+			key, ok := kTok.(string)
+			if !ok {
+				return nil, "", false
+			}
+			if key == "organizationName" {
+				var raw json.RawMessage
+				if err := dec.Decode(&raw); err != nil {
+					return nil, "", false
+				}
+				var name string
+				if json.Unmarshal(raw, &name) == nil && name != "" {
+					containerTitle = name
+				}
+				continue
+			}
+			if isRecordContainerKey(key) {
+				vTok, err := dec.Token()
+				if err != nil {
+					return nil, "", false
+				}
+				if d, ok := vTok.(json.Delim); ok {
+					switch d {
+					case '[':
+						items, valid, err := readBoundedObjectArray(dec, maxRecords, true)
+						if err != nil {
+							return nil, "", false
+						}
+						if valid {
+							candidates[key] = items
+						}
+					case '{':
+						if err := skipJSONDepth(dec, 1); err != nil {
+							return nil, "", false
+						}
+					default:
+						return nil, "", false
+					}
+				}
+				continue
+			}
+			if err := skipJSONValue(dec); err != nil {
+				return nil, "", false
+			}
+		}
+		endTok, err := dec.Token()
+		if err != nil {
+			return nil, "", false
+		}
+		if d, ok := endTok.(json.Delim); !ok || d != '}' {
+			return nil, "", false
+		}
+		if _, err := dec.Token(); err != io.EOF {
+			return nil, "", false
+		}
+		for _, key := range recordArrayContainerKeys {
+			if items, found := candidates[key]; found && len(items) > 0 {
+				return items, containerTitle, true
+			}
+		}
+	}
+	return nil, "", false
 }
 
 func orderedMapKeys(m map[string]any) []string {

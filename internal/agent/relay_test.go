@@ -107,7 +107,7 @@ func TestRunSessionAnswersRelayMessages(t *testing.T) {
 		}
 		defer sc.CloseNow()
 		_, _, _ = sc.Read(r.Context()) // hello
-		_ = sc.Write(r.Context(), websocket.MessageText, []byte(`{"type":"relay","jobId":"j-relay","jobNonce":"n-relay","relay":{"method":"GET","path":"/v1/hosts","headers":{"Authorization":"Bearer x"},"largeFiles":{"maxBytes":1048576}}}`))
+		_ = sc.Write(r.Context(), websocket.MessageText, []byte(`{"type":"relay","jobId":"j-relay","jobNonce":"n-relay","relay":{"method":"GET","path":"/v1/hosts","controllerUrl":"https://other-hub.example","headers":{"Authorization":"Bearer x"},"largeFiles":{"maxBytes":1048576}}}`))
 		_, _, _ = sc.Read(r.Context())
 	}))
 	defer srv.Close()
@@ -128,6 +128,9 @@ func TestRunSessionAnswersRelayMessages(t *testing.T) {
 	}
 	if seen.Path != "/v1/hosts" || seen.Headers["authorization"] != "" {
 		t.Fatalf("relay handler got %+v; Authorization must be stripped", seen)
+	}
+	if seen.ControllerURL != srv.URL {
+		t.Fatalf("relay ControllerURL = %q, want configured HubURL %q", seen.ControllerURL, srv.URL)
 	}
 	if up, ok := seen.SetStore.(*setUploader); !ok || up.jobID != "j-relay" || up.jobNonce != "n-relay" || up.maxBytes != 1<<20 {
 		t.Fatalf("large files go to %+v, want an upload under the relay's own ID", seen.SetStore)

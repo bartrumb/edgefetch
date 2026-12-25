@@ -356,3 +356,56 @@ func TestLocalHubRelayFormatsTheOfficialAPIAnswerOfTheHub(t *testing.T) {
 		}
 	}
 }
+
+func TestLocalHubRelayIsolatesStatePerController(t *testing.T) {
+	const (
+		apod     = "https://api.nasa.gov/planetary/apod?date=2024-07-04"
+		hubOne   = "https://hub-one.example"
+		hubTwo   = "https://hub-two.example"
+		hubOneSl = "https://hub-one.example/"
+	)
+	allow := func(*url.URL) error { return nil }
+	log := slog.New(slog.NewTextHandler(io.Discard, nil))
+	crawler := crawl.NewCrawler(relayPageTransport{}, allow, crawl.DefaultUserAgent, log)
+	defer func() { _ = crawler.Close() }()
+	relay := newLocalHubRelay(crawler, allow, log)
+
+	for _, user := range []string{"", "user_demo"} {
+		// Controller one supplies an OfficialAPIs answer that populates its in-process cache.
+		resOne := relay(context.Background(), agent.RelayRequest{
+			Method: "POST", Path: "/v1/scrape", UserID: user, ControllerURL: hubOne,
+			Headers: map[string]string{"content-type": "application/json"},
+			BodyB64: base64.StdEncoding.EncodeToString([]byte(`{"url":"` + apod + `"}`)),
+			OfficialAPIs: []agent.RelayOfficialAPI{{
+				URL: apod, Status: http.StatusOK, ContentType: "application/json",
+				Body: `{"date":"2024-07-04","title":"Controller One","explanation":"Controller one answer.","media_type":"image","url":"https://apod.nasa.gov/a.jpg"}`,
+			}},
+		})
+		bodyOne, _ := base64.StdEncoding.DecodeString(resOne.BodyB64)
+		if resOne.Status != http.StatusOK || !strings.Contains(string(bodyOne), "Controller one answer.") {
+			t.Fatalf("user=%q controller one initial scrape failed: status=%d body=%.300s", user, resOne.Status, bodyOne)
+		}
+
+		// Controller two asks for the same URL with maxAge; it must never receive controller one's cached answer.
+		resTwo := relay(context.Background(), agent.RelayRequest{
+			Method: "POST", Path: "/v1/scrape", UserID: user, ControllerURL: hubTwo,
+			Headers: map[string]string{"content-type": "application/json"},
+			BodyB64: base64.StdEncoding.EncodeToString([]byte(`{"url":"` + apod + `","maxAge":3600000}`)),
+		})
+		bodyTwo, _ := base64.StdEncoding.DecodeString(resTwo.BodyB64)
+		if strings.Contains(string(bodyTwo), "Controller one answer.") || strings.Contains(string(bodyTwo), `"cached":true`) {
+			t.Fatalf("user=%q controller two received controller one cached state: status=%d body=%.300s", user, resTwo.Status, bodyTwo)
+		}
+
+		// Controller one (even with a trailing slash) still hits its own cache.
+		resOneRepeat := relay(context.Background(), agent.RelayRequest{
+			Method: "POST", Path: "/v1/scrape", UserID: user, ControllerURL: hubOneSl,
+			Headers: map[string]string{"content-type": "application/json"},
+			BodyB64: base64.StdEncoding.EncodeToString([]byte(`{"url":"` + apod + `","maxAge":3600000}`)),
+		})
+		bodyOneRepeat, _ := base64.StdEncoding.DecodeString(resOneRepeat.BodyB64)
+		if resOneRepeat.Status != http.StatusOK || !strings.Contains(string(bodyOneRepeat), "Controller one answer.") || !strings.Contains(string(bodyOneRepeat), `"cached":true`) {
+			t.Fatalf("user=%q controller one repeat expected cache hit: status=%d body=%.300s", user, resOneRepeat.Status, bodyOneRepeat)
+		}
+	}
+}

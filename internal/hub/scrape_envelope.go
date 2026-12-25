@@ -12,7 +12,7 @@ import (
 
 // scrapePipelineVersion must equal SCRAPE_PIPELINE_VERSION in hub/src/storage.ts
 // (TestPipelineVersionIsTheHubs).
-const scrapePipelineVersion = 52
+const scrapePipelineVersion = 53
 
 var reWord = regexp.MustCompile(`[\p{L}\p{N}_'-]+`)
 

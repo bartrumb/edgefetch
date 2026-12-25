@@ -39,7 +39,11 @@ same Go packages (`cmd/edgefetch-wasm`).
 
 `internal/crawl` runs a batch. It groups URLs by host, works through each host in order, and runs up to four hosts at
 once. For each URL it checks the target policy, takes the host's lock, waits for its turn, checks `robots.txt`, sends
-the request, classifies the answer, and extracts the content.
+the request, classifies the answer, and extracts the content. When a site-specific HTML adapter claims the host and
+matches the path (`extract.HasSiteHTMLAdapterRoute`, excluding generic `schema-*` extractors), EdgeFetch requests HTML
+first and keeps the adapter's structured output; if the adapter returns nothing on `200 OK`, it falls back politely
+(honoring the same host lock, pacing, `robots.txt`, and deadline) to companion or negotiated `text/markdown`, then to
+generic HTML extraction. A blocked or non-OK first request stops immediately with no second request.
 
 Redirects are followed by our code, not by `http.Client`. Each hop runs the whole sequence again: URL policy, host
 lock, pacing and robots. If the standard client followed them, a public page could redirect into a private network or

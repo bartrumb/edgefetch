@@ -471,6 +471,77 @@ func (c *Crawler) tryFetchCompanionMarkdown(ctx context.Context, mdURL string, o
 	}, true
 }
 
+// tryFetchNegotiatedMarkdown politely requests site-offered Markdown (`Accept: text/markdown,...`) for targetURL
+// after a site-specific HTML adapter returned nothing on a 200 OK HTML page. It goes through the full Crawler
+// pipeline (host lock, per-host pause/Crawl-delay/PenaltyDelay, robots.txt, SSRF dialer, and request deadline).
+func (c *Crawler) tryFetchNegotiatedMarkdown(ctx context.Context, targetURL string, opts Options) (Result, []byte, bool) {
+	parsed, err := url.Parse(targetURL)
+	if err != nil {
+		return Result{}, nil, false
+	}
+	if c.allow != nil {
+		if err := c.allow(parsed); err != nil {
+			return Result{}, nil, false
+		}
+	}
+	if c.hostStateFor(hostOf(targetURL)).PenaltyDelay(c.Now()) > 0 {
+		return Result{}, nil, false
+	}
+	auxOpts := opts
+	auxOpts.IncludeBody = true
+	if maxB := companionMaxBytes(auxOpts.MaxBytes); maxB > 0 && maxB < auxOpts.MaxBytes {
+		auxOpts.MaxBytes = maxB
+	}
+	if auxOpts.TimeoutMs > 8_000 {
+		auxOpts.TimeoutMs = 8_000
+	}
+	auxOpts.Retries = 0
+	minPause := time.Duration(opts.PauseMs) * time.Millisecond
+	maxJitter := time.Duration(opts.PauseJitterMs) * time.Millisecond
+	gap := time.Duration(opts.GapMs) * time.Millisecond
+	silentLog := slog.New(slog.NewTextHandler(io.Discard, nil))
+
+	negRes, cancelled := c.runRequestWithRedirects(
+		ctx,
+		Request{
+			ID:                 "aux-negotiated-md",
+			URL:                targetURL,
+			Kind:               classify.KindScrape,
+			Accept:             classify.NegotiatedMarkdownFallbackAccept,
+			DiscoverLlms:       Bool(false),
+			PreferLlmsMarkdown: Bool(false),
+			metadataProbe:      false,
+			auxiliary:          true,
+			RedirectsTo:        SameHost,
+		},
+		auxOpts,
+		true,
+		minPause,
+		maxJitter,
+		gap,
+		silentLog,
+	)
+	if cancelled || negRes.Outcome != classify.OutcomeOK || negRes.Status < 200 || negRes.Status >= 300 || negRes.CfMitigated != "" {
+		return negRes, nil, false
+	}
+	ct := strings.ToLower(negRes.ContentType)
+	if !strings.Contains(ct, "text/markdown") && !strings.Contains(ct, "text/x-markdown") {
+		return negRes, nil, false
+	}
+	raw, err := negRes.DecodeBody()
+	if err != nil || len(raw) == 0 {
+		return negRes, nil, false
+	}
+	if !utf8.Valid(raw) {
+		raw = []byte(charset.Text(raw, negRes.ContentType))
+	}
+	trimmed := strings.TrimSpace(string(raw))
+	if trimmed == "" || looksLikeHTMLPrefix(trimmed) {
+		return negRes, nil, false
+	}
+	return negRes, raw, true
+}
+
 func (c *Crawler) enrichResult(ctx context.Context, r Request, opts Options, rawBody []byte, res *Result) {
 	wantMarkdown := hasFormat(r.Formats, "markdown") || r.Kind == classify.KindScrape || r.Kind == classify.KindRender || r.Kind == classify.KindPDF
 	wantText := hasFormat(r.Formats, "text")
@@ -498,6 +569,18 @@ func (c *Crawler) enrichResult(ctx context.Context, r Request, opts Options, raw
 
 	ct := strings.ToLower(res.ContentType)
 	isOriginMarkdown := strings.Contains(ct, "text/markdown") || strings.Contains(ct, "text/x-markdown")
+	targetURL := res.FinalURL
+	if targetURL == "" {
+		targetURL = r.URL
+	}
+	// When a site-specific HTML adapter claims targetURL's host and matches the path, run the HTML adapter first
+	// and only fall back to companion or negotiated Markdown if the adapter returns nothing on 200 OK.
+	siteHTMLFirst := !r.auxiliary && !isOriginMarkdown &&
+		(r.Kind == classify.KindPage || r.Kind == classify.KindScrape) &&
+		onlyMain && len(r.IncludeTags) == 0 && len(r.ExcludeTags) == 0 &&
+		extract.HasSiteHTMLAdapterRoute(targetURL)
+	var deferredCompanionCandidate string
+	var deferredDisc *extract.LlmsDiscovery
 
 	if res.PDFEngine == "" && shouldDiscoverLlms(r, opts) && res.Outcome == classify.OutcomeOK && r.URL != "" {
 		if res.Status == http.StatusNotModified {
@@ -511,10 +594,7 @@ func (c *Crawler) enrichResult(ctx context.Context, r Request, opts Options, raw
 				}
 			}
 		} else {
-			targetForLlms := res.FinalURL
-			if targetForLlms == "" {
-				targetForLlms = r.URL
-			}
+			targetForLlms := targetURL
 			disc := c.discoverHostLlms(ctx, targetForLlms, opts)
 			preferMd := !isOriginMarkdown && (r.PreferLlmsMarkdown == nil || *r.PreferLlmsMarkdown)
 			htmlAlt := ""
@@ -534,7 +614,12 @@ func (c *Crawler) enrichResult(ctx context.Context, r Request, opts Options, raw
 			if candidate == "" && preferMd && disc != nil && disc.Found {
 				candidate = extract.CandidateCompanionMarkdownURL(targetForLlms)
 			}
-			if preferMd && candidate != "" {
+			if siteHTMLFirst {
+				if preferMd && candidate != "" {
+					deferredCompanionCandidate = candidate
+					deferredDisc = disc
+				}
+			} else if preferMd && candidate != "" {
 				if comp, ok := c.tryFetchCompanionMarkdown(ctx, candidate, opts); ok {
 					if disc == nil {
 						disc = &extract.LlmsDiscovery{Found: false}
@@ -685,6 +770,88 @@ func (c *Crawler) enrichResult(ctx context.Context, r Request, opts Options, raw
 			ExcludeTags:     r.ExcludeTags,
 		})
 		res.ContentScopingApplied = len(r.IncludeTags) > 0 || len(r.ExcludeTags) > 0
+		if ext.ExtractorID != "" && res.ExtractorID == "" {
+			res.ExtractorID = ext.ExtractorID
+		}
+		siteAdapterSucceeded := extract.IsSiteSpecificExtractorID(ext.ExtractorID) && strings.TrimSpace(ext.Markdown) != ""
+		if siteHTMLFirst {
+			res.HTMLAdapterAttempted = true
+		}
+		// If a site-specific HTML adapter matched the URL before fetch but returned nothing on 200 OK HTML,
+		// politely fall back to site-offered Markdown (companion .md first, then negotiated Accept: text/markdown),
+		// before falling back to generic HTML extraction.
+		if siteHTMLFirst && !siteAdapterSucceeded && (r.PreferLlmsMarkdown == nil || *r.PreferLlmsMarkdown) && !wantRawHTML && r.Accept == "" {
+			usedFallbackMd := false
+			if deferredCompanionCandidate != "" {
+				if comp, ok := c.tryFetchCompanionMarkdown(ctx, deferredCompanionCandidate, opts); ok {
+					disc := deferredDisc
+					if disc == nil {
+						disc = &extract.LlmsDiscovery{Found: false}
+					}
+					disc.CompanionMdURL = deferredCompanionCandidate
+					disc.CompanionContentType = comp.contentType
+					disc.CompanionETag = comp.etag
+					disc.CompanionLastModified = comp.lastModified
+					disc.CompanionCacheControl = comp.cacheControl
+					disc.CompanionCacheStatus = comp.cacheStatus
+					disc.CompanionAge = comp.age
+					disc.CompanionSHA256 = comp.sha256
+					originLastMod := res.LastModified
+					if originLastMod == "" {
+						originLastMod = headerFoldValue(res.ResponseHeaders, "last-modified")
+					}
+					originT, okOrigin := ParseHTTPOrRFC3339Time(originLastMod)
+					compT, okComp := ParseHTTPOrRFC3339Time(comp.lastModified)
+					if okOrigin && okComp && originT.After(compT) {
+						disc.CompanionStale = true
+					} else {
+						disc.UsedCompanionMd = true
+						mdBody := comp.body
+						if r.Query != "" {
+							mdBody = extract.RerankPassages(mdBody, r.Query, 24_000)
+						}
+						if r.RedactPII {
+							mdBody = extract.RedactPII(mdBody)
+						}
+						res.Markdown = mdBody
+						usedFallbackMd = true
+					}
+					res.Llms = disc
+				}
+			}
+			if !usedFallbackMd {
+				if negRes, negRaw, ok := c.tryFetchNegotiatedMarkdown(ctx, baseURL, opts); ok {
+					txt := string(negRaw)
+					if r.Query != "" {
+						txt = extract.RerankPassages(txt, r.Query, 24_000)
+					}
+					if r.RedactPII {
+						txt = extract.RedactPII(txt)
+					}
+					res.ContentSource = "origin-markdown"
+					res.ContentType = negRes.ContentType
+					res.ETag = negRes.ETag
+					res.LastModified = negRes.LastModified
+					res.ResponseHeaders = negRes.ResponseHeaders
+					res.Bytes = len(negRaw)
+					res.ExtractorID = ""
+					if opts.IncludeBody {
+						res.Body = string(negRaw)
+						res.BodyEncoding = "utf-8"
+					} else {
+						res.Body = ""
+						res.BodyEncoding = ""
+					}
+					if wantMarkdown {
+						res.Markdown = txt
+					}
+					if wantText {
+						res.Text = txt
+					}
+					return
+				}
+			}
+		}
 		md, text := ext.Markdown, ext.Text
 		if strings.TrimSpace(r.Query) != "" {
 			md = extract.RerankPassages(md, r.Query, 16_000)

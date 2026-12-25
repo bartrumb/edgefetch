@@ -659,7 +659,6 @@ htmlRoutes:
           - captcha-delivery.com
           - please enable js and disable any ad blocker
           - this website is under heavy load (queue full)
-          - "[robots_parameters]"
         extraNotFoundSubstrings:
           - "406"
           - "401"

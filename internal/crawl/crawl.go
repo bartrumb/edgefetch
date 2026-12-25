@@ -266,31 +266,32 @@ func BatchRobotsBypassHostFromResults(results []Result) string {
 
 // Result reports the outcome, headers of interest, phase timings, and optional body or R2 artifact of one `Request`.
 type Result struct {
-	ID                  string             `json:"id"`
-	URL                 string             `json:"url"`
-	Kind                classify.Kind      `json:"kind"`
-	Outcome             classify.Outcome   `json:"outcome"`
-	BlockedReason       string             `json:"blockedReason,omitempty"`
-	BlockedPhase        string             `json:"blockedPhase,omitempty"`
-	BlockedAddressClass string             `json:"blockedAddressClass,omitempty"`
-	Problem             string             `json:"problem,omitempty"`
-	Status              int                `json:"status"`
-	ContentType         string             `json:"contentType,omitempty"`
-	ContentSource       string             `json:"contentSource,omitempty"`
-	ResponseHeaders     map[string]string  `json:"headers,omitempty"`
-	PaymentHeaders      map[string]string  `json:"paymentHeaders,omitempty"`
-	CfMitigated         string             `json:"cfMitigated,omitempty"`
-	WAF                 *classify.WAFMatch `json:"waf,omitempty"`
-	ETag                string             `json:"etag,omitempty"`
-	LastModified        string             `json:"lastModified,omitempty"`
-	RetryAfter          string             `json:"retryAfter,omitempty"`
-	RetryAfterMs        int64              `json:"retryAfterMs,omitempty"`
-	Bytes               int                `json:"bytes"`
-	Truncated           bool               `json:"truncated,omitempty"`
-	SourceTruncated     bool               `json:"sourceTruncated,omitempty"` // only the first extract.MaxHTMLBytes of the page were read
-	BodyOmitted         bool               `json:"bodyOmitted,omitempty"`
-	ExtractedOnNode     bool               `json:"extractedOnNode,omitempty"`
-	MarkdownOverBudget  bool               `json:"markdownOverBudget,omitempty"`
+	ID                   string             `json:"id"`
+	URL                  string             `json:"url"`
+	Kind                 classify.Kind      `json:"kind"`
+	Outcome              classify.Outcome   `json:"outcome"`
+	BlockedReason        string             `json:"blockedReason,omitempty"`
+	BlockedPhase         string             `json:"blockedPhase,omitempty"`
+	BlockedAddressClass  string             `json:"blockedAddressClass,omitempty"`
+	Problem              string             `json:"problem,omitempty"`
+	Status               int                `json:"status"`
+	ContentType          string             `json:"contentType,omitempty"`
+	ContentSource        string             `json:"contentSource,omitempty"`
+	HTMLAdapterAttempted bool               `json:"htmlAdapterAttempted,omitempty"`
+	ResponseHeaders      map[string]string  `json:"headers,omitempty"`
+	PaymentHeaders       map[string]string  `json:"paymentHeaders,omitempty"`
+	CfMitigated          string             `json:"cfMitigated,omitempty"`
+	WAF                  *classify.WAFMatch `json:"waf,omitempty"`
+	ETag                 string             `json:"etag,omitempty"`
+	LastModified         string             `json:"lastModified,omitempty"`
+	RetryAfter           string             `json:"retryAfter,omitempty"`
+	RetryAfterMs         int64              `json:"retryAfterMs,omitempty"`
+	Bytes                int                `json:"bytes"`
+	Truncated            bool               `json:"truncated,omitempty"`
+	SourceTruncated      bool               `json:"sourceTruncated,omitempty"` // only the first extract.MaxHTMLBytes of the page were read
+	BodyOmitted          bool               `json:"bodyOmitted,omitempty"`
+	ExtractedOnNode      bool               `json:"extractedOnNode,omitempty"`
+	MarkdownOverBudget   bool               `json:"markdownOverBudget,omitempty"`
 	// ContentScopingApplied confirms the node applied the request's IncludeTags/ExcludeTags to node-extracted
 	// markdown. The Hub only accepts node markdown for a tag-scoped request when this is true, so an older node that
 	// ignores the fields can never leak excluded content.
@@ -1229,6 +1230,13 @@ func (c *Crawler) fetchSingleHop(ctx context.Context, r Request, opts Options) (
 	if err != nil {
 		res.Outcome, res.Problem = classify.OutcomeError, err.Error()
 		return res, "", nil
+	}
+	if r.Accept == "" && !r.auxiliary && (r.Kind == classify.KindPage || r.Kind == classify.KindScrape) &&
+		(r.PreferLlmsMarkdown == nil || *r.PreferLlmsMarkdown) &&
+		(r.OnlyMainContent == nil || *r.OnlyMainContent) && len(r.IncludeTags) == 0 && len(r.ExcludeTags) == 0 &&
+		!hasFormat(r.Formats, "html") && !hasFormat(r.Formats, "rawHtml") &&
+		extract.HasSiteHTMLAdapterRoute(r.URL) {
+		accept = classify.DefaultHTMLFirstAccept
 	}
 
 	var redirectLoc string

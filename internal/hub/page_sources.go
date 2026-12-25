@@ -424,6 +424,9 @@ func (p *pageReading) readAlternate() {
 	if p.run.req.wantsHTMLBody(p.run.opts) || p.run.opts.json != nil || p.run.kind() != classify.KindScrape {
 		return
 	}
+	if extract.IsSiteSpecificExtractorID(p.doc.ExtractorID) && extract.HasSiteHTMLAdapterRoute(p.finalURL) && strings.TrimSpace(p.doc.Markdown) != "" {
+		return
+	}
 	if llms := p.res.Llms; !off && llms != nil && llms.UsedCompanionMd && len(strings.TrimSpace(p.res.Markdown)) >= 32 && !reHTMLStart.MatchString(p.res.Markdown) {
 		p.altMarkdown, p.altURL, p.altKind = strings.TrimSpace(p.res.Markdown), firstNonEmpty(llms.CompanionMdURL, p.doc.MarkdownAlternateURL), "companion_markdown"
 		p.altContentType = firstNonEmpty(llms.CompanionContentType, "text/markdown; charset=utf-8")

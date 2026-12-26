@@ -1,6 +1,6 @@
 # EdgeFetch Hub ↔ Go Agent Wire Protocol (`v2.1`)
 
-This document specifies the control-plane and out-of-band artifact streaming protocol between the **Cloudflare Hub** (`AgentHubDO` Hibernating WebSocket Durable Object + Worker R2 gateway) and **EdgeFetch Go Standby Nodes** (`internal/agent` + `internal/ws`).
+This document specifies the control-plane and out-of-band artifact streaming protocol between the **Cloudflare Hub** (`AgentHubDO` Hibernating WebSocket Durable Object + Worker R2 gateway) and **EdgeFetch Go Standby Nodes** (`internal/agent` + `internal/ws`). For end-to-end codebase diagrams (including `relay`, WASI boundaries, and package ownership), see [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ---
 

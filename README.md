@@ -78,6 +78,8 @@ Run EdgeFetch at whichever scale fits:
 - **Self-hosted Go Hub (`edgefetch --mode=hub`)** — full HTTP API, remote OAuth 2.1 MCP server, `/admin` dashboard, BM25 collections, and multi-node fleet over outbound WebSockets.
 - **Cloudflare Worker Hub (`hub/`)** — runs the exact same Go engine compiled to WASI WebAssembly on Cloudflare Workers + D1/R2/Durable Objects, dispatching fetches out to your home, office, or Home Assistant worker nodes with **zero inbound ports**.
 
+For code-level Mermaid diagrams and a complete package-by-package map of `cmd/`, `internal/`, and `hub/src/`, see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
 ---
 
 ## Install
@@ -199,6 +201,7 @@ Bug reports and adapter requests are welcome. Code contributions are by invitati
 - [Usage and settings](docs/USAGE.md)
 - [FAQ](docs/FAQ.md) — including when to use something else
 - [Writing a site adapter](docs/ADAPTERS.md) & [DSL v2 reference](docs/adapters/DSL.md)
+- [Code architecture & diagrams](docs/ARCHITECTURE.md) — Mermaid system diagrams and package map (`cmd/`, `internal/`, `hub/src/`)
 - [Internals](docs/INTERNALS.md) & [hub/node protocol](docs/PROTOCOL.md)
 - [Security policy](SECURITY.md) & [security audit log](docs/SECURITY-LOG.md)
 - [Benchmarks](bench/README.md) & [22-page live results](bench/REAL-PAGES.md)

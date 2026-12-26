@@ -12,7 +12,7 @@ Extracts Wix Stores product details, pricing, stock, options, and media from wix
 
 ## Example URLs
 
-- `https://www.vivietmargot.com/product-page/bon-appetit-linen-napkin-lin-bleu`
+- `https://www.vivietmargot.com/product-page/artisan-wicker-cutlery-tray`
 
 ## Routes
 
@@ -31,5 +31,5 @@ Extracts Wix Stores product details, pricing, stock, options, and media from wix
 
 ```bash
 npm --prefix hub run adapter:test -- wix-stores
-./edgefetch adapter-where https://www.vivietmargot.com/product-page/bon-appetit-linen-napkin-lin-bleu
+./edgefetch adapter-where https://www.vivietmargot.com/product-page/artisan-wicker-cutlery-tray
 ```

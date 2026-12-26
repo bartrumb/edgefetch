@@ -11,7 +11,7 @@ Extracts rendered Turbo e-bike support and diagnostic KB articles on support.spe
 
 ## Example URLs
 
-- `https://support.specialized.com/kb/sp_en-us/home`
+- `https://support.specialized.com/kb/sp_en-us/content/ECV3-4551/Specialized-App-Connection-Issues`
 
 ## Routes
 
@@ -25,5 +25,5 @@ Extracts rendered Turbo e-bike support and diagnostic KB articles on support.spe
 
 ```bash
 npm --prefix hub run adapter:test -- specialized-turbo-support
-./edgefetch adapter-where https://support.specialized.com/kb/sp_en-us/home
+./edgefetch adapter-where https://support.specialized.com/kb/sp_en-us/content/ECV3-4551/Specialized-App-Connection-Issues
 ```

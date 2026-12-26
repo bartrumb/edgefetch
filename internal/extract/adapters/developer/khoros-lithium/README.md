@@ -12,8 +12,7 @@ Upgrades Khoros/Lithium /t5/.../td-p/<msgId> community threads to /api/2.0/messa
 
 ## Example URLs
 
-- `https://community.qlik.com/t5/Product-Innovation/AI-Without-Context-Is-Guessing-With-Confidence-Our-October-Qlik/ba-p/2560737`
-- `https://community.qlik.com/api/2.0/messages/2560737`
+- `https://community.cisco.com/t5/network-platform-api/cisco-dnac-api-get-device-limited-to-first-500/td-p/4657943`
 
 ## Routes
 
@@ -32,5 +31,5 @@ Upgrades Khoros/Lithium /t5/.../td-p/<msgId> community threads to /api/2.0/messa
 
 ```bash
 npm --prefix hub run adapter:test -- khoros-lithium
-./edgefetch adapter-where https://community.qlik.com/t5/Product-Innovation/AI-Without-Context-Is-Guessing-With-Confidence-Our-October-Qlik/ba-p/2560737
+./edgefetch adapter-where https://community.cisco.com/t5/network-platform-api/cisco-dnac-api-get-device-limited-to-first-500/td-p/4657943
 ```

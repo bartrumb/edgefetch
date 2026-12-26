@@ -12,7 +12,8 @@ Extracts JobPosting JSON-LD and __NEXT_DATA__ hydration job listings from Parado
 
 ## Example URLs
 
-- `https://careers.fedex.com/account-manager-ii/job/P25-397759-1`
+- `https://careers.fedex.com/jobs`
+- `https://jobs.mchire.com/jobs`
 
 ## Routes
 
@@ -27,5 +28,5 @@ Extracts JobPosting JSON-LD and __NEXT_DATA__ hydration job listings from Parado
 
 ```bash
 npm --prefix hub run adapter:test -- paradox-olivia
-./edgefetch adapter-where https://careers.fedex.com/account-manager-ii/job/P25-397759-1
+./edgefetch adapter-where https://careers.fedex.com/jobs
 ```

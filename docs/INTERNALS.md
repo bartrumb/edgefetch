@@ -268,6 +268,12 @@ The node's WebSocket dialer pins ALPN to HTTP/1.1, because the upgrade does not 
 classic key-exchange curves: a post-quantum ClientHello does not fit one packet, and some home routers and tunnels
 lose the second one. See `internal/ws/client.go`.
 
+Origin page-fetch transports (`newCrawlTransport`, `newAgentPrivateTransportWithPool`, and `cmd/adapterrecord`) also pin
+`http.Transport` and TLS ALPN to HTTP/1.1 by default, because some storefronts and CDNs answer automated Go HTTP/2
+clients with HTTP 429 while serving HTTP/1.1 requests with the same User-Agent normally. Node-to-hub HTTP traffic
+(`newHubTransport`) stays on HTTP/2. Setting `EDGEFETCH_ORIGIN_HTTP2=1` re-enables HTTP/2 on origin fetches without a
+rebuild.
+
 ## Storage
 
 Fetched bodies and derived Markdown are stored by content hash: in R2 with D1 tables on Cloudflare, on disk in

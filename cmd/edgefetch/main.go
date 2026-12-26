@@ -1,4 +1,4 @@
-// Command edgefetch is a minimal-supply-chain HTTP/2 crawler (one Go dependency, with no transitive dependencies)
+// Command edgefetch is a minimal-supply-chain web crawler (one Go dependency, with no transitive dependencies)
 // that runs in three modes from one static binary:
 //   - server mode (default): listens on $EDGEFETCH_BIND_ADDR or :$PORT (GET /healthz, POST /fetch) authenticated via
 //     EDGEFETCH_SERVER_TOKEN (unless bound strictly to loopback or EDGEFETCH_ALLOW_UNAUTHENTICATED=1).
@@ -10,6 +10,7 @@ package main
 
 import (
 	"context"
+	"crypto/tls"
 	"errors"
 	"fmt"
 	"io"
@@ -50,8 +51,38 @@ func newHTTPServer(addr string, handler http.Handler) *http.Server {
 	}
 }
 
+const originHTTP2EnvVar = "EDGEFETCH_ORIGIN_HTTP2"
+
+func originHTTP2Enabled(getenv func(string) string) bool {
+	if getenv == nil {
+		getenv = os.Getenv
+	}
+	return isTruthyEnv(getenv(originHTTP2EnvVar))
+}
+
+// configureOriginHTTPProtocol pins origin page fetches to HTTP/1.1 by default (ForceAttemptHTTP2=false,
+// non-nil empty TLSNextProto map, and ALPN ["http/1.1"]) because some storefronts and CDNs reject automated
+// Go HTTP/2 clients with HTTP 429 while serving HTTP/1.1 normally. Setting EDGEFETCH_ORIGIN_HTTP2=1 restores
+// HTTP/2 negotiation without a release.
+func configureOriginHTTPProtocol(tr *http.Transport, enableHTTP2 bool) {
+	if tr == nil {
+		return
+	}
+	tlsCfg := ws.ClassicTLSConfig()
+	if enableHTTP2 {
+		tr.ForceAttemptHTTP2 = true
+		tr.TLSNextProto = nil
+		tr.TLSClientConfig = tlsCfg
+		return
+	}
+	tlsCfg.NextProtos = []string{"http/1.1"}
+	tr.ForceAttemptHTTP2 = false
+	tr.TLSNextProto = make(map[string]func(string, *tls.Conn) http.RoundTripper)
+	tr.TLSClientConfig = tlsCfg
+}
+
 func newCrawlTransport(idleTimeout time.Duration, maxIdlePerHost int) *http.Transport {
-	return &http.Transport{
+	tr := &http.Transport{
 		Proxy: nil, // Never inherit ambient HTTP_PROXY / HTTPS_PROXY environment variables.
 		DialContext: (&net.Dialer{
 			Timeout:   10 * time.Second,
@@ -65,9 +96,9 @@ func newCrawlTransport(idleTimeout time.Duration, maxIdlePerHost int) *http.Tran
 		MaxIdleConns:           32,
 		MaxIdleConnsPerHost:    maxIdlePerHost,
 		IdleConnTimeout:        idleTimeout,
-		ForceAttemptHTTP2:      true,
-		TLSClientConfig:        ws.ClassicTLSConfig(),
 	}
+	configureOriginHTTPProtocol(tr, originHTTP2Enabled(os.Getenv))
+	return tr
 }
 
 func newHubTransport() *http.Transport {
@@ -354,7 +385,7 @@ func newAgentPrivateTransportWithPool(idleTimeout time.Duration, maxIdlePerHost 
 	if maxIdlePerHost <= 0 {
 		maxIdlePerHost = 2
 	}
-	return &http.Transport{
+	tr := &http.Transport{
 		Proxy: nil,
 		DialContext: (&net.Dialer{
 			Timeout:   10 * time.Second,
@@ -368,9 +399,9 @@ func newAgentPrivateTransportWithPool(idleTimeout time.Duration, maxIdlePerHost 
 		MaxIdleConns:           32,
 		MaxIdleConnsPerHost:    maxIdlePerHost,
 		IdleConnTimeout:        idleTimeout,
-		ForceAttemptHTTP2:      true,
-		TLSClientConfig:        ws.ClassicTLSConfig(),
 	}
+	configureOriginHTTPProtocol(tr, originHTTP2Enabled(os.Getenv))
+	return tr
 }
 
 func withBlockedAuthority(base func(*url.URL) error, hubURL *url.URL) func(*url.URL) error {

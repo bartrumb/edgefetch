@@ -40,6 +40,7 @@ func runAgentOnly(ctx context.Context, args []string, deps mainDeps, hubTr *http
 		return 2
 	}
 	allow, crawlTr := newAgentCrawlPolicy(allowPrivate, cfg.AllowedHosts, cfg.HubURLs, 90*time.Second, 4)
+	configureOriginHTTPProtocol(crawlTr, originHTTP2Enabled(deps.getenv))
 	applyEgressProxy(crawlTr, egressProxy, allowPrivate, cfg.HubURLs)
 	siteLog := log.With(slog.String("site", cfg.SiteID))
 	siteLog.Info("agent_startup",

@@ -64,7 +64,9 @@ func TestNewHTTPServerAndTransports(t *testing.T) {
 	}
 
 	ct := newCrawlTransport(45*time.Second, 3)
-	if !ct.ForceAttemptHTTP2 || ct.MaxIdleConnsPerHost != 3 || ct.Proxy != nil {
+	if ct.ForceAttemptHTTP2 || ct.TLSNextProto == nil || len(ct.TLSNextProto) != 0 ||
+		ct.TLSClientConfig == nil || len(ct.TLSClientConfig.NextProtos) != 1 || ct.TLSClientConfig.NextProtos[0] != "http/1.1" ||
+		ct.MaxIdleConnsPerHost != 3 || ct.Proxy != nil {
 		t.Fatalf("unexpected crawl transport settings: %+v", ct)
 	}
 	ht := newHubTransport()
@@ -534,5 +536,125 @@ func TestCLIAdapterWhere(t *testing.T) {
 	errBuf.Reset()
 	if bad := runOneShotCLI(context.Background(), []string{"adapter-where"}, &out, &errBuf, cliDeps{}); bad == 0 {
 		t.Fatal("expected adapter-where with no target to return non-zero")
+	}
+}
+
+func startDualProtocolTLSServer(t *testing.T) (*httptest.Server, *tls.Config) {
+	t.Helper()
+	srv := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("X-Seen-Proto", r.Proto)
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte(r.Proto))
+	}))
+	srv.EnableHTTP2 = true
+	srv.StartTLS()
+	t.Cleanup(srv.Close)
+	srvTLS := srv.Client().Transport.(*http.Transport).TLSClientConfig
+	return srv, srvTLS
+}
+
+func doProtocolProbe(t *testing.T, tr *http.Transport, rawURL string) (respProto, seenProto, alpn string) {
+	t.Helper()
+	cli := &http.Client{Transport: tr, Timeout: 10 * time.Second}
+	resp, err := cli.Get(rawURL)
+	if err != nil {
+		t.Fatalf("GET %s failed: %v", rawURL, err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("GET %s status = %d, want 200", rawURL, resp.StatusCode)
+	}
+	if resp.TLS != nil {
+		alpn = resp.TLS.NegotiatedProtocol
+	}
+	return resp.Proto, resp.Header.Get("X-Seen-Proto"), alpn
+}
+
+func TestOriginTransportsNegotiateHTTP11WhileHubUsesHTTP2(t *testing.T) {
+	srv, srvTLS := startDualProtocolTLSServer(t)
+
+	// 1. Default crawl transport still rejects loopback addresses via RejectNonPublicPeer.
+	blockedTr := newCrawlTransport(30*time.Second, 2)
+	defer blockedTr.CloseIdleConnections()
+	if _, err := (&http.Client{Transport: blockedTr, Timeout: 5 * time.Second}).Get(srv.URL); err == nil {
+		t.Fatal("expected newCrawlTransport to reject loopback target via RejectNonPublicPeer")
+	}
+
+	// 2. Crawl transport must negotiate HTTP/1.1 (never offering h2) against a server offering h2 and http/1.1.
+	crawlTr := newCrawlTransport(30*time.Second, 2)
+	defer crawlTr.CloseIdleConnections()
+	crawlTr.DialContext = (&net.Dialer{Timeout: 5 * time.Second}).DialContext
+	crawlTr.TLSClientConfig = crawlTr.TLSClientConfig.Clone()
+	crawlTr.TLSClientConfig.RootCAs = srvTLS.RootCAs
+	respProto, seenProto, alpn := doProtocolProbe(t, crawlTr, srv.URL)
+	if respProto != "HTTP/1.1" || seenProto != "HTTP/1.1" || alpn == "h2" {
+		t.Errorf("newCrawlTransport negotiated resp=%q seen=%q alpn=%q, want HTTP/1.1 (non-h2)", respProto, seenProto, alpn)
+	}
+
+	// 3. Agent private origin transport must also negotiate HTTP/1.1 while keeping its hub-authority guard intact.
+	privTr := newAgentPrivateTransportWithPool(30*time.Second, 2, []string{"https://127.0.0.1:1"})
+	defer privTr.CloseIdleConnections()
+	privTr.TLSClientConfig = privTr.TLSClientConfig.Clone()
+	privTr.TLSClientConfig.RootCAs = srvTLS.RootCAs
+	respProto, seenProto, alpn = doProtocolProbe(t, privTr, srv.URL)
+	if respProto != "HTTP/1.1" || seenProto != "HTTP/1.1" || alpn == "h2" {
+		t.Errorf("newAgentPrivateTransportWithPool negotiated resp=%q seen=%q alpn=%q, want HTTP/1.1 (non-h2)", respProto, seenProto, alpn)
+	}
+
+	// Blocked coordination hub authority must still fail closed on the private origin transport.
+	blockedHubTr := newAgentPrivateTransportWithPool(30*time.Second, 2, []string{srv.URL})
+	defer blockedHubTr.CloseIdleConnections()
+	blockedHubTr.TLSClientConfig = blockedHubTr.TLSClientConfig.Clone()
+	blockedHubTr.TLSClientConfig.RootCAs = srvTLS.RootCAs
+	if _, err := (&http.Client{Transport: blockedHubTr, Timeout: 5 * time.Second}).Get(srv.URL); err == nil {
+		t.Fatal("expected newAgentPrivateTransportWithPool to block coordination hub authority")
+	}
+
+	// 4. Hub transport (node-to-hub traffic) must remain on HTTP/2.
+	hubTr := newHubTransport()
+	defer hubTr.CloseIdleConnections()
+	hubTr.TLSClientConfig = hubTr.TLSClientConfig.Clone()
+	hubTr.TLSClientConfig.RootCAs = srvTLS.RootCAs
+	respProto, seenProto, alpn = doProtocolProbe(t, hubTr, srv.URL)
+	if respProto != "HTTP/2.0" || seenProto != "HTTP/2.0" || alpn != "h2" {
+		t.Errorf("newHubTransport negotiated resp=%q seen=%q alpn=%q, want HTTP/2.0 (alpn h2)", respProto, seenProto, alpn)
+	}
+}
+
+func TestOriginTransportsAllowHTTP2EnvOverride(t *testing.T) {
+	t.Setenv(originHTTP2EnvVar, "1")
+	srv, srvTLS := startDualProtocolTLSServer(t)
+
+	crawlTr := newCrawlTransport(30*time.Second, 2)
+	defer crawlTr.CloseIdleConnections()
+	crawlTr.DialContext = (&net.Dialer{Timeout: 5 * time.Second}).DialContext
+	crawlTr.TLSClientConfig = crawlTr.TLSClientConfig.Clone()
+	crawlTr.TLSClientConfig.RootCAs = srvTLS.RootCAs
+	respProto, seenProto, alpn := doProtocolProbe(t, crawlTr, srv.URL)
+	if respProto != "HTTP/2.0" || seenProto != "HTTP/2.0" || alpn != "h2" {
+		t.Errorf("newCrawlTransport with %s=1 negotiated resp=%q seen=%q alpn=%q, want HTTP/2.0 (alpn h2)", originHTTP2EnvVar, respProto, seenProto, alpn)
+	}
+
+	privTr := newAgentPrivateTransportWithPool(30*time.Second, 2, []string{"https://127.0.0.1:1"})
+	defer privTr.CloseIdleConnections()
+	privTr.TLSClientConfig = privTr.TLSClientConfig.Clone()
+	privTr.TLSClientConfig.RootCAs = srvTLS.RootCAs
+	respProto, seenProto, alpn = doProtocolProbe(t, privTr, srv.URL)
+	if respProto != "HTTP/2.0" || seenProto != "HTTP/2.0" || alpn != "h2" {
+		t.Errorf("newAgentPrivateTransportWithPool with %s=1 negotiated resp=%q seen=%q alpn=%q, want HTTP/2.0 (alpn h2)", originHTTP2EnvVar, respProto, seenProto, alpn)
+	}
+}
+
+func TestEgressProxyPreservesOriginHTTP11Settings(t *testing.T) {
+	t.Parallel()
+	p, err := resolveEgressProxy("socks5h://127.0.0.1:1080", nil)
+	if err != nil || p == nil {
+		t.Fatalf("resolveEgressProxy failed: p=%v err=%v", p, err)
+	}
+	tr := newCrawlTransport(30*time.Second, 2)
+	applyEgressProxy(tr, p, false, nil)
+	if tr.ForceAttemptHTTP2 || tr.TLSNextProto == nil || len(tr.TLSNextProto) != 0 ||
+		tr.TLSClientConfig == nil || len(tr.TLSClientConfig.NextProtos) != 1 || tr.TLSClientConfig.NextProtos[0] != "http/1.1" {
+		t.Fatalf("applyEgressProxy altered HTTP/1.1 transport settings: %+v", tr)
 	}
 }

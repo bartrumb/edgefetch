@@ -140,3 +140,44 @@ func TestAdapterLiveStatus(t *testing.T) {
 		}
 	}
 }
+
+func TestAdaptersDeclareAuthMode(t *testing.T) {
+	validModes := map[string]bool{
+		"pub":      true,
+		"html":     true,
+		"key":      true,
+		"page-key": true,
+	}
+	authModeRe := regexp.MustCompile(`(?m)^auth_mode:\s*(\S+)\s*$`)
+	var missing, invalid []string
+	err := filepath.WalkDir("adapters", func(path string, d os.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() || d.Name() != "adapter.yaml" {
+			return nil
+		}
+		raw, rErr := os.ReadFile(path)
+		if rErr != nil {
+			return rErr
+		}
+		m := authModeRe.FindStringSubmatch(string(raw))
+		if m == nil {
+			missing = append(missing, path)
+			return nil
+		}
+		if !validModes[m[1]] {
+			invalid = append(invalid, fmt.Sprintf("%s=%s", path, m[1]))
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("walk adapters: %v", err)
+	}
+	if len(missing) > 0 {
+		t.Fatalf("%d adapter.yaml files missing top-level auth_mode (first 10: %v)", len(missing), missing[:min(10, len(missing))])
+	}
+	if len(invalid) > 0 {
+		t.Fatalf("invalid auth_mode values: %v", invalid)
+	}
+}

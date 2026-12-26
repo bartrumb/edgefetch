@@ -4,6 +4,7 @@ id: rippling
 name: Rippling ATS Career Boards
 category: jobs
 description: "Upgrades ats.rippling.com/[locale/]<org>/jobs to api.rippling.com (merging multi-location rows by uuid) and extracts __NEXT_DATA__ jobPost on detail pages."
+auth_mode: pub
 domains:
   - ats.rippling.com
 exampleUrls:

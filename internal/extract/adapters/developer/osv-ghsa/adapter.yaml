@@ -4,6 +4,7 @@ id: osv-ghsa
 name: OSV & GitHub Security Advisories
 category: developer
 description: "Upgrades osv.dev/vulnerability/<id> and github.com/advisories/GHSA-* pages to the keyless api.osv.dev/v1/vulns JSON API with canonical lowercase GHSA IDs and bounded affected-version slices."
+auth_mode: pub
 domains:
   - osv.dev
   - www.osv.dev

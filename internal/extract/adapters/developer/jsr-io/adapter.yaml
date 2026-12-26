@@ -4,6 +4,7 @@ id: jsr-io
 name: JSR JavaScript Registry
 category: developer
 description: "Strips top-bar navigation and duplicate version/scorecard tabs from jsr.io/@scope/pkg Markdown."
+auth_mode: html
 domains:
   - jsr.io
 exampleUrls:

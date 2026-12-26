@@ -4,6 +4,7 @@ id: nuget-gallery
 name: NuGet Gallery
 category: developer
 description: Upgrades nuget.org/packages/<id>[/<version>] pages to the official api.nuget.org v3 registration JSON API (supporting both inlined catalogEntry pages and un-inlined CatalogPage stubs).
+auth_mode: pub
 domains:
   - www.nuget.org
   - nuget.org

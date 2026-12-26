@@ -5,6 +5,7 @@ name: "WooCommerce Store API & Storefronts"
 category: commerce-social
 dsl: 2
 description: "Formats public WooCommerce Store API (/wp-json/wc/store/v1/products) feeds, extracts WooCommerce product pages, and implements polite full-store catalog pulls."
+auth_mode: pub
 domains:
   - woocommerce.com
 universalEngine: true

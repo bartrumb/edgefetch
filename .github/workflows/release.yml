@@ -109,7 +109,7 @@ jobs:
             echo "::error::Failed to extract version strings (config.yaml='${cfg_ver}', agent.go='${agent_ver}', hub/package.json='${hub_ver}', server.json='${mcp_ver}')"
             exit 1
           fi
-          if [ "$cfg_ver" != "$agent_ver" ] || [ "$cfg_ver" != "$hub_ver" ] || [ "$mcp_ver" != "$cfg_ver" ] || [ "$mcp_pkg" != "ghcr.io/bartrumb/edgefetch-agent:${cfg_ver}" ]; then
+          if [ "$cfg_ver" != "$agent_ver" ] || [ "$cfg_ver" != "$hub_ver" ] || [ "$mcp_ver" != "$cfg_ver" ] || [ "$mcp_pkg" != "ghcr.io/bartrumb/edgefetch-agent:${cfg_ver}-lite" ]; then
             echo "::error::Version lockstep mismatch: addon/config.yaml='v${cfg_ver}', internal/agent/agent.go='v${agent_ver}', hub/package.json='v${hub_ver}', server.json='v${mcp_ver}' (${mcp_pkg})"
             exit 1
           fi
@@ -237,7 +237,7 @@ jobs:
             echo "::error::Failed to extract version strings (config.yaml='${cfg_ver}', agent.go='${agent_ver}', hub/package.json='${hub_ver}', server.json='${mcp_ver}')"
             exit 1
           fi
-          if [ "$cfg_ver" != "$agent_ver" ] || [ "$cfg_ver" != "$hub_ver" ] || [ "$mcp_ver" != "$cfg_ver" ] || [ "$mcp_pkg" != "ghcr.io/bartrumb/edgefetch-agent:${cfg_ver}" ]; then
+          if [ "$cfg_ver" != "$agent_ver" ] || [ "$cfg_ver" != "$hub_ver" ] || [ "$mcp_ver" != "$cfg_ver" ] || [ "$mcp_pkg" != "ghcr.io/bartrumb/edgefetch-agent:${cfg_ver}-lite" ]; then
             echo "::error::Version lockstep mismatch: addon/config.yaml='v${cfg_ver}', internal/agent/agent.go='v${agent_ver}', hub/package.json='v${hub_ver}', server.json='v${mcp_ver}' (${mcp_pkg})"
             exit 1
           fi

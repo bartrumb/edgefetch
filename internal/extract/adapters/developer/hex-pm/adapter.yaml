@@ -4,6 +4,7 @@ id: hex-pm
 name: Hex.pm Elixir & Erlang Registry
 category: developer
 description: Upgrades hex.pm package pages to /api/packages/<pkg> metadata and HexDocs links.
+auth_mode: pub
 domains:
   - hex.pm
   - www.hex.pm

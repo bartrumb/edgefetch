@@ -4,6 +4,7 @@ id: enterprise-ats
 name: "SmartRecruiters, Oracle HCM Cloud & Jobvite"
 category: jobs
 description: "Keyless Oracle HCM Cloud recruitingCEJobRequisitions REST twin + robots.txt-safe SmartRecruiters and Jobvite HTML posting extractors."
+auth_mode: pub
 domains:
   - jobs.smartrecruiters.com
   - "*.oraclecloud.com"

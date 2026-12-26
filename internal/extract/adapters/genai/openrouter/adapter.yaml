@@ -4,6 +4,7 @@ id: openrouter
 name: OpenRouter AI Model Catalog
 category: genai
 description: Upgrades OpenRouter model pages to keyless /api/v1/models specs (context window, token pricing, modalities, and tool support).
+auth_mode: pub
 domains:
   - openrouter.ai
 exampleUrls:

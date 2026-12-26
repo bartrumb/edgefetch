@@ -4,6 +4,7 @@ id: cornell-lii
 name: Cornell Law LII (CFR & US Code)
 category: public-records
 description: "Extracts clean statutory and CFR regulatory text from www.law.cornell.edu/cfr/* and /uscode/* while stripping navigation and donation sidebars."
+auth_mode: html
 domains:
   - www.law.cornell.edu
   - law.cornell.edu

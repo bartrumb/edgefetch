@@ -4,6 +4,7 @@ id: nfpa
 name: NFPA Standards & Codes (www.nfpa.org)
 category: public-records
 description: "Unpacks Sitecore JSS __NEXT_DATA__ storefront-main placeholders (PageTitle, ContentBlock, SplitScreenCalloutComponent, Accordion, TwoColumnVideo) on www.nfpa.org without headless browser rendering, never touching link.nfpa.org or robots-disallowed /en/ and /-/media/."
+auth_mode: html
 domains:
   - www.nfpa.org
 exampleUrls:

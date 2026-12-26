@@ -4,6 +4,7 @@ id: hackernews
 name: "Hacker News Stories & Who is Hiring (Algolia API)"
 category: commerce-social
 description: "Upgrades news.ycombinator.com/item?id=<id> threads (including monthly Who is Hiring threads) to hn.algolia.com/api/v1/items/<id> JSON."
+auth_mode: pub
 domains:
   - news.ycombinator.com
 exampleUrls:

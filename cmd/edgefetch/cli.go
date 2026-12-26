@@ -831,18 +831,30 @@ func runKeygenBotAuth(args []string, stdout, stderr io.Writer) int {
 	return 0
 }
 
+func isSameOrSubdomain(host, base string) bool {
+	h := strings.TrimSuffix(strings.ToLower(strings.TrimSpace(host)), ".")
+	b := strings.TrimSuffix(strings.ToLower(strings.TrimSpace(base)), ".")
+	if h == "" || b == "" {
+		return false
+	}
+	return h == b || strings.HasSuffix(h, "."+b)
+}
+
 func runMapCLI(ctx context.Context, args []string, stdout, stderr io.Writer, deps cliDeps) int {
 	args = joinFlagValues(args, "--search", "--limit")
 	var (
-		jsonOut   bool
-		search    string
-		limit     = 100
-		targetURL string
+		jsonOut         bool
+		includeExternal bool
+		search          string
+		limit           = 100
+		targetURL       string
 	)
 	for _, a := range args {
 		switch {
 		case a == "--json":
 			jsonOut = true
+		case a == "--include-external":
+			includeExternal = true
 		case strings.HasPrefix(a, "--search="):
 			search = strings.TrimSpace(strings.TrimPrefix(a, "--search="))
 		case strings.HasPrefix(a, "--limit="):
@@ -864,7 +876,7 @@ func runMapCLI(ctx context.Context, args []string, stdout, stderr io.Writer, dep
 		}
 	}
 	if targetURL == "" {
-		_, _ = fmt.Fprintln(stderr, "usage: edgefetch map [--json] [--search=...] [--limit=100] <https://url>")
+		_, _ = fmt.Fprintln(stderr, "usage: edgefetch map [--json] [--include-external] [--search=...] [--limit=100] <https://url>")
 		return 2
 	}
 	if limit > 1000 {
@@ -902,10 +914,17 @@ func runMapCLI(ctx context.Context, args []string, stdout, stderr io.Writer, dep
 	seen := map[string]struct{}{}
 	var links []string
 	filterLower := strings.ToLower(search)
+	targetHost := parsedU.Hostname()
 	addCand := func(cand string) {
 		cand = strings.TrimSpace(cand)
 		if !strings.HasPrefix(cand, "https://") || len(links) >= limit {
 			return
+		}
+		if !includeExternal {
+			cu, err := url.Parse(cand)
+			if err != nil || !isSameOrSubdomain(cu.Hostname(), targetHost) {
+				return
+			}
 		}
 		if filterLower != "" && !strings.Contains(strings.ToLower(cand), filterLower) {
 			return

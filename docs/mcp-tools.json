@@ -183,15 +183,15 @@
           "type": "integer",
           "minimum": 0,
           "maximum": 30000,
-          "default": 1000,
-          "description": "Minimum per-host pause in milliseconds."
+          "default": 2000,
+          "description": "Minimum per-host pause in milliseconds (defaults to the 2000 ms runtime politeness floor when omitted or 0)."
         },
         "pauseJitterMs": {
           "type": "integer",
           "minimum": 0,
           "maximum": 15000,
           "default": 500,
-          "description": "Random positive jitter in milliseconds added to pauseMs."
+          "description": "Random positive jitter in milliseconds added to pauseMs (runtime politeness floor applies when omitted or 0)."
         },
         "respectRobots": {
           "type": "boolean",
@@ -467,7 +467,7 @@
         },
         "actions": {
           "type": "array",
-          "maxItems": 50,
+          "maxItems": 25,
           "description": "Optional browser actions to run before scraping (wait, click, write, fill, press, scroll, hover, observe, screenshot, scrape, executeJavascript, pdf).",
           "items": {
             "type": "object"
@@ -1044,7 +1044,7 @@
         "includeScreenshots": {
           "type": "boolean",
           "default": false,
-          "description": "Return per-action screenshots (from screenshot actions and observe actions with screenshot:true). MCP responses return them as stored-artifact refs in actionScreenshotArtifacts; read each with read_artifact({ artifactId, format: \"image\" }) for a native MCP image block or format: \"raw\" for base64."
+          "description": "Return per-action screenshots (from screenshot actions and observe actions with screenshot:true). MCP responses return them as stored-artifact refs in actionScreenshotArtifacts; read each with read_artifact({ artifactId }) for a native MCP image block (format: \"image\" is also supported; pass format: \"raw\" for base64)."
         },
         "actions": {
           "type": "array",
@@ -1828,7 +1828,7 @@
         },
         "artifactId": {
           "type": "string",
-          "description": "Ask prompt about this stored artifact (<sha256>, md:<sha256> or set:<sha256>). The run searches and reads only that artifact, with no web or MCP access, and returns citations: [{quote, offset, line}], each checked against the artifact. Not combinable with urls, threadId or mcpServers."
+          "description": "Ask prompt about this stored artifact (<sha256>, md:<sha256> or set:<sha256>). The run searches and reads only that artifact, with no web or MCP access, and returns citations: [{quote, offset, line}], each checked against the artifact. Not combinable with urls or threadId."
         },
         "strictConstrainToURLs": {
           "type": "boolean",
@@ -1896,7 +1896,7 @@
         },
         "llm": {
           "type": "object",
-          "description": "Optional BYO-LLM configuration. Examples: { \"provider\": \"openai\", \"model\": \"gpt-4o-mini\", \"apiKey\": \"sk-...\" }, { \"provider\": \"anthropic\", \"model\": \"claude-3-5-haiku-latest\", \"apiKey\": \"sk-ant-...\" }, or { \"provider\": \"ollama\", \"model\": \"qwen2.5:7b\", \"baseUrl\": \"http://127.0.0.1:11434/v1\" }.",
+          "description": "Optional BYO-LLM configuration. Examples: { \"provider\": \"openai\", \"model\": \"gpt-4o-mini\", \"apiKey\": \"sk-...\" }, { \"provider\": \"anthropic\", \"model\": \"claude-3-5-haiku-latest\", \"apiKey\": \"sk-ant-...\" }, or { \"provider\": \"ollama\", \"model\": \"qwen2.5:7b\", \"baseUrl\": \"http://127.0.0.1:11434/v1\" } (loopback baseUrl overrides require EDGEFETCH_ALLOW_LOCAL_LLM_OVERRIDE=true on the hub).",
           "properties": {
             "provider": {
               "type": "string"

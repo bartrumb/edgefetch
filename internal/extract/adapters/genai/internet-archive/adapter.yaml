@@ -4,6 +4,7 @@ id: internet-archive
 name: Internet Archive Items (archive.org)
 category: genai
 description: Upgrades archive.org/details/<id> pages to the official /metadata/<id> JSON feed with creator, license, and downloadable files.
+auth_mode: pub
 domains:
   - archive.org
   - www.archive.org

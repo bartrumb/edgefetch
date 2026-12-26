@@ -4,6 +4,7 @@ id: bamboohr-breezy-recruitee
 name: "BambooHR, Breezy HR, Recruitee & Personio Boards"
 category: jobs
 description: "Upgrades BambooHR (/careers/list & /detail), Breezy HR (/json), Recruitee (/api/offers), and Personio (/xml) career boards to structured feeds."
+auth_mode: pub
 domains:
   - "*.bamboohr.com"
   - "*.breezy.hr"

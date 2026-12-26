@@ -4,6 +4,7 @@ id: discourse-topic
 name: Discourse Forum Threads (Universal Engine)
 category: commerce-social
 description: Upgrades any Discourse forum thread (/t/<slug>/<id>) to its .json post_stream with Accepted Solution badges.
+auth_mode: pub
 domains:
   - meta.discourse.org
   - community.home-assistant.io

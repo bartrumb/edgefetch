@@ -4,6 +4,7 @@ id: fcc-id
 name: FCC ID Equipment Authorization
 category: public-records
 description: "Extracts FCC ID grant metadata, technical frequency/power tables, and exhibit PDF links from fccid.io public HTML pages while respecting robots.txt disallows."
+auth_mode: html
 domains:
   - fccid.io
   - www.fccid.io

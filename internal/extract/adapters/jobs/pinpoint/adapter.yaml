@@ -4,6 +4,7 @@ id: pinpoint
 name: Pinpoint ATS Job Boards
 category: jobs
 description: "Upgrades <org>.pinpointhq.com career portals to /postings.json with compensation, responsibilities, and workplace types."
+auth_mode: pub
 domains:
   - "*.pinpointhq.com"
 exampleUrls:

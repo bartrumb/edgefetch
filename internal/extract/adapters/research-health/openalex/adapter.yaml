@@ -4,6 +4,7 @@ id: openalex
 name: OpenAlex Scholarly Works
 category: research-health
 description: Upgrades openalex.org work URLs to api.openalex.org JSON with reconstructed abstracts, citations, open-access PDF links, and topics.
+auth_mode: pub
 domains:
   - openalex.org
   - www.openalex.org

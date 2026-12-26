@@ -4,6 +4,7 @@ id: dev-to
 name: DEV Community Articles (dev.to)
 category: commerce-social
 description: Upgrades dev.to/<author>/<slug> articles to dev.to/api/articles raw body_markdown.
+auth_mode: pub
 domains:
   - dev.to
   - www.dev.to

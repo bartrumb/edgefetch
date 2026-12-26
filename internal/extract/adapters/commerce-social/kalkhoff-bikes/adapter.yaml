@@ -24,6 +24,7 @@ id: kalkhoff-bikes
 name: Kalkhoff E-Bikes
 category: commerce-social
 description: "Lists the bikes on Kalkhoff e-bike category pages (model, model number, drive system, fork, permitted total weight, rear carrier, highlights) from the page's public ?ajax=true JSON twin."
+auth_mode: pub
 domains:
   - www.kalkhoff-bikes.com
 min_interval_ms: 1000

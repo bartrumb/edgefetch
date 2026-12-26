@@ -4,6 +4,7 @@ id: ukg-paylocity-dover
 name: UKG Pro, Paylocity & Dover Job Boards
 category: jobs
 description: "Extracts structured open roles from Paylocity (window.pageData & direct /recruiting/api/feed/jobs URLs), UKG Pro (*/JobBoard/* only, never / or */JobBoardView), and Dover HTML/SSR __NEXT_DATA__ (never /api/)."
+auth_mode: pub
 domains:
   - recruiting.ultipro.com
   - recruiting.paylocity.com

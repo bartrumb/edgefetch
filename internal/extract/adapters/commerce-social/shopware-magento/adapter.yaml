@@ -4,6 +4,7 @@ id: shopware-magento
 name: "Magento 2 & Shopware 6 Storefronts"
 category: commerce-social
 description: "Structurally detects Magento 2 (text/x-magento-init swatches and bounded products-render-info) and Shopware 6 (sw-product-detail and property tables) storefronts."
+auth_mode: html
 domains:
   - www.shopware.com
   - business.adobe.com

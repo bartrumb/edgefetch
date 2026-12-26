@@ -4,6 +4,7 @@ id: usaspending
 name: USAspending.gov Federal Awards
 category: public-records
 description: Upgrades usaspending.gov/award/<id> pages to api.usaspending.gov/api/v2/awards/<id>/ JSON details.
+auth_mode: pub
 domains:
   - www.usaspending.gov
   - usaspending.gov

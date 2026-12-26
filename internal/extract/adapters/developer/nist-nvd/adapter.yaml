@@ -4,6 +4,7 @@ id: nist-nvd
 name: "NIST National Vulnerability Database (NVD)"
 category: developer
 description: "Upgrades nvd.nist.gov CVE pages to the keyless NVD REST v2 JSON API with CVSS scores, CWEs, and vendor advisories."
+auth_mode: pub
 domains:
   - nvd.nist.gov
   - www.nvd.nist.gov

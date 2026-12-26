@@ -5,6 +5,7 @@ name: "SRAM Technical Documentation (Fluid Topics)"
 category: developer
 dsl: 2
 description: "Extracts bounded Fluid Topics SSR HTML documentation from docs.sram.com, stripping inline data:image base64 blobs and error chrome while preserving breadcrumbs, model codes, and PDF manual links."
+auth_mode: html
 domains:
   - docs.sram.com
 exampleUrls:

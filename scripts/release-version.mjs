@@ -92,8 +92,8 @@ function lockstepProblems(version) {
   const server = JSON.parse(read('server.json'));
   if (server.version !== version) problems.push(`server.json: version is ${server.version}, expected ${version}`);
   const image = server.packages?.[0]?.identifier;
-  if (image !== `ghcr.io/bartrumb/edgefetch-agent:${version}`) {
-    problems.push(`server.json: packages[0].identifier is ${image}, expected ghcr.io/bartrumb/edgefetch-agent:${version}`);
+  if (image !== `ghcr.io/bartrumb/edgefetch-agent:${version}-lite`) {
+    problems.push(`server.json: packages[0].identifier is ${image}, expected ghcr.io/bartrumb/edgefetch-agent:${version}-lite`);
   }
   if (read('docs/openapi.json') !== read('hub/openapi.json')) problems.push('hub/openapi.json is out of sync with docs/openapi.json');
   const changelog = read('CHANGELOG.md');

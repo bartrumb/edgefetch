@@ -4,6 +4,7 @@ id: huggingface
 name: Hugging Face Models, Datasets & Spaces
 category: genai
 description: Upgrades Hugging Face model/dataset/space pages and file blobs to raw README.md with parsed YAML frontmatter tables.
+auth_mode: pub
 domains:
   - huggingface.co
   - www.huggingface.co

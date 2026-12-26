@@ -4,6 +4,7 @@ id: openfoodfacts
 name: Open Food Facts Products
 category: commerce-social
 description: "Extracts barcode, brand, Nutri-Score, NOVA group, ingredients, and nutrition facts from world.openfoodfacts.org/product/<barcode> (respecting robots.txt on /api)."
+auth_mode: html
 domains:
   - world.openfoodfacts.org
   - openfoodfacts.org

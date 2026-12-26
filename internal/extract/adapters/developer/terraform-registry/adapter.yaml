@@ -4,6 +4,7 @@ id: terraform-registry
 name: Terraform Registry
 category: developer
 description: "Upgrades registry.terraform.io provider and module pages to the official keyless /v1/ JSON API with versions, documentation entries, inputs, outputs, and README."
+auth_mode: pub
 domains:
   - registry.terraform.io
 exampleUrls:

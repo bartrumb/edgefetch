@@ -9,6 +9,7 @@ id: gitlab-forgejo
 name: "GitLab, Codeberg & Forgejo Twins"
 category: developer
 description: "Upgrades GitLab repo roots and file blobs via robots.txt-allowed ?format=json&viewer=simple endpoints, and extracts clean README content from Codeberg/Gitea SSR repo pages."
+auth_mode: pub
 domains:
   - gitlab.com
   - "gitlab.*"

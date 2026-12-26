@@ -4,6 +4,7 @@ id: apple-app-store
 name: Apple App Store
 category: developer
 description: "Extracts structured iOS/macOS App Store metadata (developer, rating, review count, price, category, version notes, and description)."
+auth_mode: html
 domains:
   - apps.apple.com
 exampleUrls:

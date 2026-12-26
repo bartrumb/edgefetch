@@ -4,6 +4,7 @@ id: ycombinator
 name: Y Combinator Directory & Work at a Startup
 category: finance
 description: Extracts YC company profiles, founders, batches, and open roles from ycombinator.com/companies/<slug> (and upgrades login-gated workatastartup.com company pages to their public YC mirror).
+auth_mode: pub
 domains:
   - www.ycombinator.com
   - ycombinator.com

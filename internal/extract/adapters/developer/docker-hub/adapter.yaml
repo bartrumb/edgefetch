@@ -4,6 +4,7 @@ id: docker-hub
 name: Docker Hub
 category: developer
 description: "Upgrades hub.docker.com repository and /tags pages (both /_/<repo> official library and /r/<ns>/<repo>) to the keyless Docker Hub v2 JSON API."
+auth_mode: pub
 domains:
   - hub.docker.com
 exampleUrls:

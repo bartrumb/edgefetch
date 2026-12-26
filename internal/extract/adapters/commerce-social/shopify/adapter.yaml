@@ -5,6 +5,7 @@ name: Shopify Universal Storefront & Catalogs
 category: commerce-social
 dsl: 2
 description: Formats /products.json and /collections/<h>/products.json store inventories, upgrades *.myshopify.com and custom-domain /products/<handle> pages, and implements polite full-store catalog pulls.
+auth_mode: pub
 domains:
   - "*.myshopify.com"
 universalEngine: true

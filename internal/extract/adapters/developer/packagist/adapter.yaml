@@ -4,6 +4,7 @@ id: packagist
 name: Packagist PHP Composer Registry
 category: developer
 description: Upgrades packagist.org PHP Composer package pages to their official .json metadata feed.
+auth_mode: pub
 domains:
   - packagist.org
   - www.packagist.org

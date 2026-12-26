@@ -299,11 +299,19 @@ describe('page keys', () => {
         const resOff = await hub.scrape({ url: spec.entryUrl, discoverLlmsTxt: false });
         assert.equal(resOff.status, 200, `${spec.slug} should fall back cleanly with 200`);
         assert.equal(resOff.body.ok, true, `${spec.slug} ok=true`);
-        assert.equal(
-          router.countRequests(twinUrl.hostname, twinUrl.pathname),
-          0,
-          `${spec.slug} MUST NOT call twinUrl by default when page-key gate is OFF`,
-        );
+        if (spec.entryUrl !== spec.twinUrl) {
+          assert.equal(
+            router.countRequests(twinUrl.hostname, twinUrl.pathname),
+            0,
+            `${spec.slug} MUST NOT call twinUrl by default when page-key gate is OFF`,
+          );
+        } else {
+          assert.notEqual(
+            resOff.body.extractorId,
+            spec.slug,
+            `${spec.slug} MUST NOT run page-key adapter by default when page-key gate is OFF`,
+          );
+        }
 
         const resOn = await hub.scrape({ url: spec.entryUrl, allowPageKeyTwins: true, discoverLlmsTxt: false, noCache: true });
         assert.equal(resOn.status, 200, `${spec.slug} should resolve twin with 200 when opted in`);

@@ -23,6 +23,10 @@ Install with `brew install bartrumb/tap/edgefetch`, with
 `go install github.com/bartrumb/edgefetch/v2/cmd/edgefetch@latest`, or download a binary for Linux, macOS, Windows or
 FreeBSD from the [latest release](https://github.com/bartrumb/edgefetch/releases/latest).
 
+### Release retention
+
+Every release published from launch onward, plus the latest patch of each minor version, is kept permanently on GitHub Releases and GHCR so pinned installs and container tags stay reproducible. Older pre-launch patch tags remain in git history even if their draft or intermediate release artifacts were pruned.
+
 ```bash
 edgefetch example.com                               # the page as Markdown on stdout
 edgefetch scrape --json --query="rate limits" https://example.com/docs

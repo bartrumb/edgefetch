@@ -1,6 +1,6 @@
 # Contributing
 
-Bug reports, broken-page reports and adapter requests are welcome from everyone. Code changes are by invitation.
+Bug reports, broken-page reports, adapter requests, and private security reports are welcome from everyone. Code pull requests go through a vouch gate (`VOUCHED.td`) because CI handles signing credentials.
 
 ## What helps most
 
@@ -69,6 +69,5 @@ npm run adapter:test
 ## License
 
 Sign off each commit (`git commit -s`) to certify the [Developer Certificate of Origin](https://developercertificate.org/).
-You license your change under the [MIT License](../LICENSE), whichever part it touches. That lets it ship both in the MIT
-parts and in the hub, which is under [FSL-1.1](../hub/LICENSE) and becomes MIT after two years. There is no separate
-agreement to sign.
+You license your change under the [MIT License](../LICENSE), which covers the entire repository (CLI, worker nodes, hubs,
+SDKs, and site adapters). There is no separate agreement to sign.

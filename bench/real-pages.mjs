@@ -3,8 +3,8 @@
 //
 //   node bench/real-pages.mjs [--bin path/to/edgefetch] [--write]
 //
-// A page is complete when the output holds every phrase listed for it. The phrases come from the page source, not from
-// any tool's output. Nothing is retried, and failed pages stay in the table.
+// A page passes key-phrase recall when the output holds every phrase listed for it. The phrases come from the page
+// source, not from any tool's output. Nothing is retried, and failed pages stay in the table.
 
 import { execFile } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -55,45 +55,89 @@ for (const page of pages) {
   }
   const seconds = (performance.now() - started) / 1000;
   const markdown = result.markdown ?? '';
+  const contentSource = String(result.contentSource ?? '');
+  const isTwin = contentSource.startsWith('twin:');
+  const extractorId = String(result.extractorId ?? '');
   const html = await plainFetch(page.url);
+  const recall = goldRecall(markdown, page.gold);
   const row = {
     page,
     outcome: result.outcome,
-    recall: goldRecall(markdown, page.gold),
+    contentSource,
+    extractorId,
+    isTwin,
+    recall,
+    matched: Math.round(recall * page.gold.length),
     tokens: estimateTokens(markdown),
     htmlTokens: html === null ? null : estimateTokens(html),
     textTokens: html === null ? null : estimateTokens(visibleText(html)),
     seconds,
   };
   rows.push(row);
-  console.error(`${page.id.padEnd(22)} ${String(row.outcome).padEnd(16)} recall=${row.recall.toFixed(2)} ${row.tokens}t ${seconds.toFixed(1)}s`);
+  console.error(
+    `${page.id.padEnd(22)} ${String(row.outcome).padEnd(10)} ${isTwin ? 'twin' : 'page'} recall=${recall.toFixed(2)} ${row.tokens}t ${seconds.toFixed(1)}s`,
+  );
 }
 
 const num = (n) => (n === null ? 'n/a' : n.toLocaleString('en-US'));
-const status = (r) => {
+const matchedLabel = (r) => {
   if (r.outcome !== 'ok') return `no: ${r.outcome}`;
-  return r.recall === 1 ? 'yes' : `no: ${Math.round(r.recall * r.page.gold.length)} of ${r.page.gold.length} phrases`;
+  return `${r.matched} / ${r.page.gold.length}`;
 };
 const median = (xs) => xs.toSorted((a, b) => a - b)[Math.floor(xs.length / 2)];
-const complete = rows.filter((r) => r.outcome === 'ok' && r.recall === 1);
-const sized = complete.filter((r) => r.htmlTokens);
+const passed = rows.filter((r) => r.outcome === 'ok' && r.recall === 1);
+const tableA = rows.filter((r) => !r.isTwin);
+const tableB = rows.filter((r) => r.isTwin);
+const sizedA = tableA.filter((r) => r.outcome === 'ok' && r.recall === 1 && r.htmlTokens);
+const sizedB = tableB.filter((r) => r.outcome === 'ok' && r.recall === 1 && r.htmlTokens);
+
+const ratioSummary = (subset, label) => {
+  if (subset.length === 0) return '';
+  const pctHtml = Math.round(100 * median(subset.map((r) => r.tokens / r.htmlTokens)));
+  const pctText = Math.round(100 * median(subset.map((r) => r.tokens / r.textTokens)));
+  return `Across the ${subset.length} ${label} pages a plain HTTP client could also download, Markdown was a median **${pctHtml}%** of raw HTML and **${pctText}%** of visible text.`;
+};
+
+const renderTable = (subset, includeAdapter) => {
+  const head = includeAdapter
+    ? '| Page | Source / Adapter | Key Phrases Matched | HTML | Visible text | Markdown | Seconds |\n|---|---|---|---:|---:|---:|---:|'
+    : '| Page | Extractor | Key Phrases Matched | HTML | Visible text | Markdown | Seconds |\n|---|---|---|---:|---:|---:|---:|';
+  const body = subset
+    .map((r) => {
+      const via = includeAdapter ? `\`${r.contentSource}\`` : r.extractorId ? `\`${r.extractorId}\`` : 'generic';
+      return `| [${r.page.id}](${r.page.url}) | ${via} | ${matchedLabel(r)} | ${num(r.htmlTokens)} | ${num(r.textTokens)} | ${num(r.tokens)} | ${r.seconds.toFixed(1)} |`;
+    })
+    .join('\n');
+  return `${head}\n${body}`;
+};
 
 const report = `# Real pages
 
 ${version}, run on ${new Date().toISOString().slice(0, 10)} from one home connection with \`node bench/real-pages.mjs\`.
 
-**${complete.length} of ${rows.length} pages were complete.** Median time ${median(rows.map((r) => r.seconds)).toFixed(1)} seconds, including the \`robots.txt\` check.
-On the ${sized.length} complete pages that a plain HTTP client could also download, the Markdown was a median
-${Math.round(100 * median(sized.map((r) => r.tokens / r.htmlTokens)))}% of the size of the HTML and ${Math.round(100 * median(sized.map((r) => r.tokens / r.textTokens)))}% of the size of its visible text.
+**${passed.length} of ${rows.length} pages matched all chosen key phrases.** Median time ${median(rows.map((r) => r.seconds)).toFixed(1)} seconds, including the \`robots.txt\` check.
 
-| Page | Complete | HTML | Visible text | Markdown | Seconds |
-|---|---|---:|---:|---:|---:|
-${rows.map((r) => `| [${r.page.id}](${r.page.url}) | ${status(r)} | ${num(r.htmlTokens)} | ${num(r.textTokens)} | ${num(r.tokens)} | ${r.seconds.toFixed(1)} |`).join('\n')}
+Results are split so full-page HTML/PDF extraction is not mixed with structured official API-twin responses (which can be much smaller than the HTML page they replace, or larger when expanding comments/data).
 
-Sizes are tokens, estimated at four characters each. "Complete" means that every phrase chosen for the page is in the
-output. It does not mean that the output is free of leftovers, and two or three phrases cannot prove that nothing is
-missing. Markdown can be larger than the visible text because it keeps link addresses, and larger or smaller than the page
-when an adapter reads the site's API instead. "n/a" means the site refused a plain client or sent a PDF.
+## Table A: Full-Page HTML & PDF Extraction (${tableA.length} pages)
+
+Origin HTML pages (including HTML layout adapters) and PDF documents fetched directly. ${ratioSummary(sizedA, 'Table A')}
+
+${renderTable(tableA, false)}
+
+## Table B: Official API-Twin Resolution (${tableB.length} pages)
+
+Pages resolved to an official JSON, XML, RSS, or raw Markdown API endpoint (\`contentSource: "twin:<id>"\`). ${ratioSummary(sizedB, 'Table B')}
+
+${renderTable(tableB, true)}
+
+---
+
+**Methodology & limitations:**
+- Single home connection, internal 22-page set, no retries. Individual timings vary with cold DNS/TLS/edge latency (for example, \`go.dev/doc/effective_go\` took ~5.5 s on a cold run and ~0.4 s on an immediate repeat).
+- Sizes are approximate tokens (4 characters per token). \`n/a\` means the site refused a plain HTTP client or returned a PDF.
+- **Key Phrases Matched** only checks whether 1–3 phrases chosen from the page source appear in the output. It does not prove that nothing was missed or that no extra boilerplate remained.
+- Markdown can exceed visible text because it preserves link URLs, code formatting, or API fields.
 `;
 
 if (argv.includes('--write')) writeFileSync(join(here, 'REAL-PAGES.md'), report);

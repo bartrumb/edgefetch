@@ -5,8 +5,8 @@
 <h1 align="center">EdgeFetch</h1>
 
 <p align="center">
-  <strong>Polite web extraction, search, and remote MCP hub for AI agents.</strong><br>
-  Single Go binary · 1 external Go dependency · 491 declarative API adapters · Zero open inbound ports on worker nodes.
+  <strong>Turn any public URL into clean Markdown or JSON for AI agents.</strong><br>
+  Single static Go binary · 1 external Go dependency · 398/492 site adapters verified keyless · Local CLI &amp; stdio MCP (MIT).
 </p>
 
 <p align="center">
@@ -15,24 +15,24 @@
   <a href="https://edgefetch.dev"><img src="https://img.shields.io/badge/docs-edgefetch.dev-0ea5e9" alt="Docs"></a>
   <a href="https://pkg.go.dev/github.com/bartrumb/edgefetch/v2"><img src="https://pkg.go.dev/badge/github.com/bartrumb/edgefetch/v2.svg" alt="Go Reference"></a>
   <a href="https://registry.modelcontextprotocol.io"><img src="https://img.shields.io/badge/MCP_Registry-io.github.bartrumb%2Fedgefetch-10b981" alt="Official MCP Registry"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/engine-MIT-blue" alt="MIT License"></a>
-  <a href="hub/LICENSE"><img src="https://img.shields.io/badge/hub-FSL--1.1--MIT-indigo" alt="FSL-1.1-MIT License"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT License"></a>
   <a href="https://github.com/bartrumb/edgefetch/stargazers"><img src="https://img.shields.io/github/stars/bartrumb/edgefetch?style=flat" alt="GitHub Stars"></a>
 </p>
 
 <p align="center">
+  <a href="#install">Install</a> ·
   <a href="#why-edgefetch">Why EdgeFetch</a> ·
-  <a href="#architecture">Architecture</a> ·
-  <a href="#install">Install &amp; MCP</a> ·
-  <a href="#run-a-hub">Self-Hosted Hub</a> ·
+  <a href="#connect-an-mcp-client">MCP</a> ·
+  <a href="#optional-scale-to-multiple-machines">Scale It</a> ·
   <a href="https://edgefetch.dev/adapters/playground/">Adapter Playground</a> ·
   <a href="bench/REAL-PAGES.md">Benchmarks</a> ·
   <a href="https://edgefetch.dev">Docs</a>
 </p>
 
 ```bash
-brew install bartrumb/tap/edgefetch
-edgefetch scrape https://crates.io/crates/serde
+brew install bartrumb/tap/edgefetch                                  # macOS & Linux
+go install github.com/bartrumb/edgefetch/v2/cmd/edgefetch@latest     # any platform (Go 1.26+)
+edgefetch scrape https://crates.io/crates/serde                      # clean Markdown in ~0.2s
 ```
 
 <p align="center">
@@ -41,55 +41,14 @@ edgefetch scrape https://crates.io/crates/serde
 
 ---
 
-## Why EdgeFetch
-
-Most web-scraping tools jump straight to headless Chromium, burn tokens on HTML boilerplate, or require opening ports on your network. EdgeFetch takes a different approach:
-
-**1. API-first via 491 pure-data YAML adapters.** Many sites that block generic HTML scrapers publish the same data through official JSON, XML, RSS, or CSV endpoints. EdgeFetch ships [491 declarative adapters](internal/extract/adapters) (zero executable code — try them live in the [browser WASM playground](https://edgefetch.dev/adapters/playground/)) that resolve a page URL straight to the site's official API:
-
-| You ask for | EdgeFetch reads |
-|---|---|
-| `stackoverflow.com/questions/<id>/...` | Stack Exchange API |
-| `crates.io/crates/<name>` | `crates.io/api/v1/crates/<name>` |
-| `npmjs.com/package/<name>` | npm registry |
-| `news.ycombinator.com/item?id=<id>` | Hacker News Algolia API |
-| `boards.greenhouse.io/<org>/...` | Greenhouse public job-board API |
-
-Pages without a matching adapter are fetched over HTTP/2, stripped of navigation/chrome, and converted to clean Markdown — falling back to your local Chrome/Chromium only when a thin JS shell needs rendering.
-
-In the 2026-12-25 live sweep ([`docs/adapters/live-status.json`](docs/adapters/live-status.json)), **398 of 492** adapters worked out of the box, **46** required a user-supplied API key, **25** were refused by site anti-bot checks, **11** were disallowed by `robots.txt` (including Reddit, Trustpilot, and Lobsters, which are not bypassed), and **12** had no public demo output or awaited route updates.
-
-**2. Polite by default.** Every request and redirect checks `robots.txt` and `Content-Signal`, honors `Crawl-delay` and `Retry-After`, uses a site-specific adapter first when one matches and falls back to `llms.txt` / companion or negotiated Markdown when offered, and stops cleanly at a login wall, CAPTCHA, or WAF challenge instead of rotating identities or solving challenges. Callers cannot turn off `robots.txt`; hub and node operators can exempt specific domains (or `*` for all external public domains, including adapters marked `strict_robots`) via `ROBOTS_BYPASS_HOSTS` / `EDGEFETCH_ROBOTS_BYPASS_HOSTS`, and every bypass is logged per request.
-
-**3. Treats both URLs and page bodies as hostile.** Destinations are validated after DNS resolution at `connect()` time (blocking loopback, RFC 1918, CGNAT/Tailscale, and cloud metadata IPs across redirects and Chromium sub-requests; when using an operator-configured `socks5h://` proxy, DNS resolution happens on the proxy and the proxy must enforce its own egress rules). Hidden text, zero-width smuggling characters, and unsafe link schemes are sanitized before Markdown reaches your model, and suspected prompt injections are flagged.
-
-**4. Zero telemetry, minimal dependencies.** The CLI and MCP server do not phone home or check for updates unless you opt in (`DO_NOT_TRACK=1` disables both). The Go engine depends on a single external module (`github.com/coder/websocket`) and compiles to one static binary — plus a WASI WebAssembly module shared verbatim by the optional Cloudflare Worker hub.
-
----
-
-## Architecture
-
-<p align="center">
-  <img src="docs/assets/architecture.svg" alt="EdgeFetch architecture diagram showing AI MCP clients, optional hub, outbound-only worker nodes, and 491 API adapters plus sandboxed Chromium fallback" width="880">
-</p>
-
-Run EdgeFetch at whichever scale fits:
-- **Local CLI / stdio MCP (`edgefetch scrape`, `edgefetch mcp`)** — zero servers, zero open ports.
-- **Self-hosted Go Hub (`edgefetch --mode=hub`)** — full HTTP API, remote OAuth 2.1 MCP server, `/admin` dashboard, BM25 collections, and multi-node fleet over outbound WebSockets.
-- **Cloudflare Worker Hub (`hub/`)** — runs the exact same Go engine compiled to WASI WebAssembly on Cloudflare Workers + D1/R2/Durable Objects, dispatching fetches out to your home, office, or Home Assistant worker nodes with **zero inbound ports**.
-
-For code-level SVG architecture diagrams and a complete package-by-package map of `cmd/`, `internal/`, and `hub/src/`, see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
-
----
-
 ## Install
 
 ```bash
 brew install bartrumb/tap/edgefetch                                  # macOS & Linux
-go install github.com/bartrumb/edgefetch/v2/cmd/edgefetch@latest     # any platform (Go 1.26+)
+go install github.com/bartrumb/edgefetch/v2/cmd/edgefetch@latest     # Go 1.26+
 ```
 
-Signed binaries for Linux, macOS, Windows, and FreeBSD (amd64, arm64, armv7, mipsle) are published on [GitHub Releases](https://github.com/bartrumb/edgefetch/releases/latest) with Ed25519 checksum signatures and SLSA build attestations.
+Signed binaries for Linux, macOS, Windows, and FreeBSD (amd64, arm64, armv7, mipsle) are on [GitHub Releases](https://github.com/bartrumb/edgefetch/releases/latest) with Ed25519 checksum signatures and SLSA build attestations.
 
 ```bash
 edgefetch scrape https://go.dev/doc/effective_go               # Clean Markdown
@@ -97,31 +56,79 @@ edgefetch scrape --json --query="channels" <url>               # JSON with relev
 edgefetch doctor                                               # Check Chrome, adapters & environment
 ```
 
-### Connect to Claude Code, Cursor, Codex, ChatGPT, Gemini & Grok
+---
 
-For local stdio MCP clients (Claude Code, Cursor, Codex, Windsurf, VS Code):
+## Why EdgeFetch
 
-```bash
-edgefetch init --dry-run    # Preview config changes
-edgefetch init              # Register `edgefetch mcp` automatically
-```
+EdgeFetch is a single static Go binary (`edgefetch scrape` and local `edgefetch mcp`) that checks official site APIs first via declarative YAML adapters, falls back to polite HTTP/1.1 extraction or local Chrome when needed, and enforces `robots.txt` plus post-DNS IP checks on every hop.
 
-For remote web clients (Claude, ChatGPT, Gemini, Grok), point them at your Hub's `/mcp` endpoint (OAuth 2.1 + PKCE dynamic client registration built in). The Hub exposes **20 canonical MCP tools**:
+**1. API-first with live-verified adapters.** In the 2026-12-25 live sweep ([`docs/adapters/live-status.json`](docs/adapters/live-status.json)), **398 of 492** declarative YAML adapters worked keyless out of the box (**46** required a user-supplied API key, **25** were refused by site anti-bot checks, **11** were disallowed by `robots.txt` and are not bypassed, and **12** had no public demo output or awaited route updates). Adapters are data manifests (no user-supplied scripts; a few built-in Go parsers handle complex binary/feed formats). Try them live in the [browser WASM playground](https://edgefetch.dev/adapters/playground/).
 
-| Category | Tools |
+| You ask for | EdgeFetch reads |
 |---|---|
-| **Read & Extract** | `scrape`, `extract`, `fetch_url`, `fetch_batch` |
-| **Discover & Search** | `map`, `crawl`, `search`, `search_collection` |
-| **Browser & Agent** | `interact` (click/type/observe refs), `agent` (multi-step research + JSON Schema) |
-| **Structured Domains** | `company`, `jobs`, `salaries`, `catalog` |
-| **Large Artifacts** | `read_artifact`, `search_artifact` (40 KB inline cap with offset paging) |
-| **Fleet & Federation** | `find_extractors`, `list_agents`, `discover_mcps`, `query_mcp` |
+| `github.com/<owner>/<repo>` | GitHub REST API README (`api.github.com/repos/.../readme`) |
+| `stackoverflow.com/questions/<id>/...` | Stack Exchange API |
+| `crates.io/crates/<name>` | `crates.io/api/v1/crates/<name>` |
+| `npmjs.com/package/<name>` | npm registry |
+| `news.ycombinator.com/item?id=<id>` | Hacker News Algolia API |
+| `boards.greenhouse.io/<org>/...` | Greenhouse public job-board API |
+
+When no adapter matches, EdgeFetch fetches over HTTP/1.1 by default (opt in to HTTP/2 with `EDGEFETCH_ORIGIN_HTTP2=1`), strips boilerplate into clean Markdown, and invokes your local Chrome/Chromium only when a thin JS shell needs rendering.
+
+**2. Polite by default.** Every request and redirect checks `robots.txt` and `Content-Signal`, honors `Crawl-delay` and `Retry-After`, tries site-specific adapters first then `llms.txt` / companion or negotiated Markdown when offered, and stops cleanly at logins, CAPTCHAs, or WAF challenges instead of rotating IPs or solving challenges. Callers cannot turn off `robots.txt`; operators running a hub or node can exempt specific domains (or `*` for external public domains, including adapters marked `strict_robots`) via `ROBOTS_BYPASS_HOSTS` / `EDGEFETCH_ROBOTS_BYPASS_HOSTS`, and every bypass is logged per request.
+
+**3. Treats URLs and page bodies as hostile.** Destinations are checked after DNS resolution at `connect()` time (blocking loopback, RFC 1918, CGNAT/Tailscale, and cloud metadata IPs across redirects and Chromium sub-requests; when using an operator-configured `socks5h://` proxy, DNS resolves on the proxy, so the proxy must enforce its own egress rules). Hidden text, zero-width characters, and unsafe link schemes are stripped before Markdown reaches your model, and suspected prompt injections are flagged.
+
+**4. Zero telemetry by default, minimal dependencies.** The CLI and local MCP server send no telemetry and make no update checks unless you opt in (`EDGEFETCH_DEV_TELEMETRY=1`, `EDGEFETCH_CHECK_UPDATES=1`; `DO_NOT_TRACK=1` disables both). The Go engine depends on one external Go module (`github.com/coder/websocket`) and shares its code with the optional WASI WebAssembly build used by the Cloudflare hub.
+
+### How this compares (and when to use something else)
+
+| Tool | Best fit | Trade-off vs. EdgeFetch |
+|---|---|---|
+| **`curl` + Readability / Trafilatura** | You already have HTML or want a library inside your app | No `robots.txt` pacing, post-DNS IP guard, site API adapters, PDF text, or browser fallback |
+| **Jina Reader** | You want a hosted URL-to-Markdown API with zero local install | Sends URLs through a third-party service and bills per token/request |
+| **Crawl4AI** | You write Python and want to script complex browser crawls | Python + Playwright footprint; browser-first rather than API-first |
+| **Playwright** | You need full scripted browser testing or interactive web apps | Heavy runtime to maintain yourself; no built-in site API adapters or Markdown sanitizer |
+| **Firecrawl** | You want a managed SaaS scraper/crawler with anti-bot handling | Hosted service or multi-container stack; EdgeFetch stops at bot walls instead of bypassing them |
 
 ---
 
-## Run a Hub
+## Connect an MCP Client
 
-Launch the zero-cloud local stack (Go Hub + 2 sandboxed worker nodes, bound strictly to `127.0.0.1:8787`):
+EdgeFetch exposes two MCP surfaces — choose the one that fits your setup:
+
+- **Local stdio (`edgefetch mcp` — 8 tools, zero config):** `scrape`, `extract`, `fetch_url`, `map`, `find_extractors`, `read_artifact`, `search_artifact`, `fetch_batch` (bounded 16 MiB in-memory artifact store). Register automatically with:
+
+  ```bash
+  edgefetch init --dry-run    # Preview config changes
+  edgefetch init              # Register `edgefetch mcp` in Claude Code, Cursor, Codex, etc.
+  ```
+
+- **Optional Hub (`/mcp` — 20 tools, OAuth 2.1 + PKCE):** Adds multi-machine dispatch, remote web clients (Claude, ChatGPT, Gemini, Grok), search providers, background crawls, interactive browser sessions, and domain tools:
+
+  | Category | Tools |
+  |---|---|
+  | **Read & Extract** | `scrape`, `extract`, `fetch_url`, `fetch_batch` |
+  | **Discover & Search** | `map`, `crawl`, `search`, `search_collection` |
+  | **Browser & Agent** | `interact` (click/type/observe refs), `agent` (multi-step research + JSON Schema) |
+  | **Structured Domains** | `company`, `jobs`, `salaries`, `catalog` |
+  | **Large Artifacts** | `read_artifact`, `search_artifact` (40 KB inline cap with offset paging) |
+  | **Fleet & Federation** | `find_extractors`, `list_agents`, `discover_mcps`, `query_mcp` |
+
+---
+
+## Optional: Scale to multiple machines
+
+You do not need a hub, Docker, or Cloudflare to use EdgeFetch locally. If you want shared search, persistent artifacts, OAuth 2.1 remote MCP, or fetching from home/office IPs with **zero open inbound ports**, run a hub and connect outbound worker nodes:
+
+<p align="center">
+  <img src="docs/assets/architecture.svg" alt="EdgeFetch architecture diagram showing AI MCP clients, optional hub, outbound-only worker nodes, and API adapters plus sandboxed Chromium fallback" width="880">
+</p>
+
+- **Self-hosted Go Hub (`edgefetch --mode=hub`)** — single-binary HTTP API, OAuth 2.1 `/mcp`, `/admin` console, BM25 collections, and multi-node fleet over outbound WebSockets.
+- **Cloudflare Worker Hub (`hub/`)** — runs the same Go engine compiled to WASI WebAssembly on Cloudflare Workers + D1/R2/Durable Objects, dispatching fetches out to your nodes.
+
+Start the local Docker stack (Go Hub + 2 sandboxed worker nodes, bound strictly to `127.0.0.1:8787`):
 
 ```bash
 git clone https://github.com/bartrumb/edgefetch.git && cd edgefetch
@@ -145,6 +152,8 @@ Open `http://127.0.0.1:8787/admin` and sign in with `$CALLER_TOKEN`.
   <img src="docs/assets/admin-console.png" alt="EdgeFetch Hub /admin console showing connected worker nodes, fleet health, and recent activity" width="880">
 </p>
 
+For code-level SVG architecture diagrams and the package-by-package map of `cmd/`, `internal/`, and `hub/src/`, see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
 ---
 
 ## Repository Layout
@@ -154,8 +163,8 @@ cmd/
   edgefetch/          Single binary CLI, stdio MCP server, Go Hub, and worker node
   edgefetch-wasm/     WASI WebAssembly build of the Go engine used by hub/
 internal/
-  extract/            491 YAML adapters, DSL v2 engine, HTML-to-Markdown, sanitizer
-  crawl/              HTTP/2 crawler, robots.txt, llms.txt, post-DNS SSRF dialer
+  extract/            492 YAML adapters, DSL v2 engine, HTML-to-Markdown, sanitizer
+  crawl/              HTTP/1.1 origin crawler, robots.txt, llms.txt, post-DNS SSRF dialer
   browser/            Headless Chrome/Chromium renderer, seccomp & loopback proxy
   hub/                Self-hosted pure-Go Hub (/mcp, /v1/*, /admin, OAuth 2.1, BM25)
   classify/           WAF, CAPTCHA, login-wall, and content-state detection
@@ -189,9 +198,11 @@ docs/                 Architecture, protocol, adapter DSL, security log, and Ope
 
 ## How it was built
 
-EdgeFetch was written with AI coding agents and is maintained by one person. Agents also attacked it: several review rounds looked for exploits, and each bug they proved is described in the [security log](docs/SECURITY-LOG.md), with its fix. Adapters are data and cannot run code. Most changes were written and merged by agents. Pull requests to main must pass nine automated checks, but no human review is required, and the maintainer can bypass the rules. Releases are signed in CI with a key that only jobs running from a version tag can use, and published version tags cannot be moved or deleted.
+EdgeFetch was written with AI coding agents and is maintained by one person. Automated review rounds also tested it for vulnerabilities; each confirmed bug and fix is documented in [docs/SECURITY-LOG.md](docs/SECURITY-LOG.md). There has been **no independent third-party security audit** yet.
 
-Bug reports and adapter requests are welcome. Code contributions are by invitation; [CONTRIBUTING.md](.github/CONTRIBUTING.md) explains why.
+Because GitHub does not let a solo maintainer self-approve pull requests, branch protection relies on automated checks in [`.github/workflows/ci.yml`](.github/workflows/ci.yml) rather than mandatory human review, and the maintainer can bypass rules. Releases are signed in CI with a key restricted to version tags, and published version tags cannot be moved or deleted.
+
+Bug reports, broken-page reports, adapter requests, and private security reports are welcome; see [CONTRIBUTING.md](.github/CONTRIBUTING.md) and [SECURITY.md](SECURITY.md).
 
 ---
 
@@ -208,16 +219,6 @@ Bug reports and adapter requests are welcome. Code contributions are by invitati
 
 ## License & Trademarks
 
-The command line, worker nodes, SDKs, and adapters are [MIT](LICENSE). The Cloudflare hub (`hub/`) is [FSL-1.1-MIT](hub/LICENSE): you can read, modify, and run it yourself or inside your organization, but not offer it as a competing commercial service. Each release converts to MIT two years after publication.
+The entire repository — CLI, worker nodes, Go hub, Cloudflare hub (`hub/`), SDKs, and site adapters — is open source under the [MIT License](LICENSE).
 
-EdgeFetch and its raven logo are trademarks of Brett Bartrum. The licenses do not cover the name or the logo.
-
-## Star History
-
-<a href="https://www.star-history.com/#bartrumb/edgefetch&Date">
- <picture>
-   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=bartrumb/edgefetch&type=Date&theme=dark" />
-   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=bartrumb/edgefetch&type=Date" />
-   <img alt="Star History Chart" src="https://api.star-history.com/svg?repos=bartrumb/edgefetch&type=Date" width="760" />
- </picture>
-</a>
+EdgeFetch and its raven logo are trademarks of Brett Bartrum. The license does not cover the name or the logo.

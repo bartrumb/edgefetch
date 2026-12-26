@@ -17,9 +17,9 @@ RUN CGO_ENABLED=0 GOOS=linux GOARCH=${TARGETARCH:-$(go env GOARCH)} go build -tr
 
 FROM alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
 LABEL org.opencontainers.image.title="EdgeFetch All-in-One" \
-      org.opencontainers.image.description="Self-hosted Pure-Go EdgeFetch Hub + Go HTTP/2 + Headless Chromium + BM25 Search in one container" \
+      org.opencontainers.image.description="Self-hosted Pure-Go EdgeFetch Hub + Go HTTP/1.1 + Headless Chromium + BM25 Search in one container" \
       org.opencontainers.image.source="https://github.com/bartrumb/edgefetch" \
-      org.opencontainers.image.licenses="MIT AND FSL-1.1-MIT" \
+      org.opencontainers.image.licenses="MIT" \
       io.modelcontextprotocol.server.name="io.github.bartrumb/edgefetch"
 
 RUN apk add --no-cache \

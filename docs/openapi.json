@@ -5,20 +5,20 @@
     "title": "EdgeFetch Hub API",
     "summary": "Self-hosted web scraping, search, browser automation, and MCP coordinator for AI agents.",
     "version": "2.9.23",
-    "description": "EdgeFetch Hub coordinates polite outbound-only Go worker nodes (HTTP/2, Headless Chromium, Poppler PDF/OCR, and built-in keyless site adapters) with strict RFC 9309 robots.txt and Content-Signal compliance, D1 FTS5 hybrid search, R2 content-addressed artifacts, self-hosted OAuth 2.1 PKCE, and Streamable HTTP Model Context Protocol (`POST /mcp`).",
+    "description": "EdgeFetch Hub coordinates polite outbound-only Go worker nodes (HTTP/1.1 origin default, Headless Chromium, Poppler PDF/OCR, and built-in keyless site adapters) with strict RFC 9309 robots.txt and Content-Signal compliance, D1 FTS5 hybrid search, R2 content-addressed artifacts, self-hosted OAuth 2.1 PKCE, and Streamable HTTP Model Context Protocol (`POST /mcp`).",
     "contact": {
       "name": "EdgeFetch",
       "url": "https://edgefetch.dev"
     },
     "license": {
-      "name": "FSL-1.1-MIT (Hub) / MIT (Worker, SDKs & Adapters)",
+      "name": "MIT",
       "url": "https://github.com/bartrumb/edgefetch/blob/main/README.md#license--trademarks"
     }
   },
   "servers": [
     {
       "url": "https://edgefetch.dev",
-      "description": "EdgeFetch Canonical Specification Origin (replace with your self-hosted Hub URL)"
+      "description": "EdgeFetch Specification Origin (replace with your self-hosted Hub URL)"
     }
   ],
   "tags": [

@@ -87,6 +87,9 @@ func TestArchitectureDocCoversAllPackages(t *testing.T) {
 		if strings.Contains(lower, "<script") {
 			t.Errorf("%s must not contain <script> tags", relSVG)
 		}
+		if strings.Contains(lower, "<filter") || strings.Contains(lower, "fedropshadow") {
+			t.Errorf("%s must not use SVG <filter> / <feDropShadow> (rasterizes text into blurry bitmaps in browsers)", relSVG)
+		}
 		for _, req := range []string{"<title", "<desc", "prefers-reduced-motion", "<marker", "<animateMotion"} {
 			if !strings.Contains(svgStr, req) {
 				t.Errorf("%s missing required element/attribute %q", relSVG, req)

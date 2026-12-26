@@ -179,7 +179,7 @@ then prints the address of the Worker. The last command asks for the token; unti
 Open `https://<your-hub>/admin`, sign in with the caller token, and create a token for your first node under
 **Fleet > Node Tokens**. Then [start a node](#running-nodes). The hub does not fetch pages without one.
 
-To update, download the new archive and deploy again. Carry over your changes to `wrangler.toml`. Secrets stay.
+To update, download the new archive and deploy again. Carry over your changes to `wrangler.toml`. Secrets stay. Releases older than `v2.9.14` were retired from GitHub Releases, so an older hub checkout cannot download its matching WebAssembly engine during `npm run deploy` — download the latest `edgefetch-hub.tar.gz` first.
 
 The basic deployment stores its state in a Durable Object. Comments in
 [`hub/wrangler.toml`](../hub/wrangler.toml) show how to add these:

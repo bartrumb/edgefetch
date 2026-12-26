@@ -6,7 +6,7 @@ Extracts structured iOS/macOS App Store metadata (developer, rating, review coun
 - **ID:** `apple-app-store`
 - **Category:** `developer`
 - **Tier:** **Pure Data (YAML DSL)**
-- **Auth Mode:** `pub`
+- **Auth Mode:** `html`
 - **Domains:** `apps.apple.com`
 
 ## Example URLs

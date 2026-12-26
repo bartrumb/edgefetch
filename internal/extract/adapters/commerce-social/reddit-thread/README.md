@@ -6,7 +6,7 @@ Extracts shreddit-post prose, subreddit/author/score metadata, and nested shredd
 - **ID:** `reddit-thread`
 - **Category:** `commerce-social`
 - **Tier:** **Pure Data (YAML DSL)**
-- **Auth Mode:** `pub`
+- **Auth Mode:** `html`
 - **Domains:** `reddit.com`, `*.reddit.com`
 
 ## Example URLs

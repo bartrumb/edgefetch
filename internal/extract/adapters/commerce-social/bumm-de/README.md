@@ -6,7 +6,7 @@ Extracts TYPO3 JSON-LD Product metadata, table.attributes-table technical specs,
 - **ID:** `bumm-de`
 - **Category:** `commerce-social`
 - **Tier:** **Pure Data (YAML DSL)**
-- **Auth Mode:** `pub`
+- **Auth Mode:** `html`
 - **Domains:** `bumm.de`, `www.bumm.de`
 
 ## Example URLs

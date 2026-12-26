@@ -6,7 +6,7 @@ Extracts Drupal .node-article body, .view-content listings, and author/published
 - **ID:** `bicycleretailer`
 - **Category:** `commerce-social`
 - **Tier:** **Pure Data (YAML DSL)**
-- **Auth Mode:** `pub`
+- **Auth Mode:** `html`
 - **Domains:** `www.bicycleretailer.com`, `bicycleretailer.com`
 
 ## Example URLs

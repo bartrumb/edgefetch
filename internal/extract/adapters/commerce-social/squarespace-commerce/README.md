@@ -6,7 +6,7 @@ Detects Squarespace Commerce storefronts structurally and formats ?format=json-p
 - **ID:** `squarespace-commerce`
 - **Category:** `commerce-social`
 - **Tier:** **Pure Data (YAML DSL)**
-- **Auth Mode:** `pub`
+- **Auth Mode:** `html`
 - **Universal Engine:** `true`
 - **Domains:** `commerce.squarespace.com`
 

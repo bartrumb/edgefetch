@@ -6,7 +6,7 @@ Extracts PyPI package install command, summary, and project README from pypi.org
 - **ID:** `pypi-project`
 - **Category:** `developer`
 - **Tier:** **Pure Data (YAML DSL)**
-- **Auth Mode:** `pub`
+- **Auth Mode:** `html`
 - **Domains:** `pypi.org`, `www.pypi.org`
 
 ## Example URLs

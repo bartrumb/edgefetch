@@ -6,7 +6,7 @@ Formats batavus.com collection listings (models, colours, recommended prices, li
 - **ID:** `batavus`
 - **Category:** `commerce-social`
 - **Tier:** **Pure Data (YAML DSL)**
-- **Auth Mode:** `pub`
+- **Auth Mode:** `html`
 - **Domains:** `batavus.com`
 
 ## Example URLs

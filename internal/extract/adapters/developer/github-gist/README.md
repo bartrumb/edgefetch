@@ -6,7 +6,7 @@ Extracts multi-file GitHub Gist code blocks with fenced language tags and render
 - **ID:** `github-gist`
 - **Category:** `developer`
 - **Tier:** **Pure Data (YAML DSL)**
-- **Auth Mode:** `pub`
+- **Auth Mode:** `html`
 - **Domains:** `gist.github.com`
 
 ## Example URLs

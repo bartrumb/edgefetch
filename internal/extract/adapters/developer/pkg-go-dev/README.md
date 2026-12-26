@@ -6,7 +6,7 @@ Extracts Go module README and API documentation sections cleanly from pkg.go.dev
 - **ID:** `pkg-go-dev`
 - **Category:** `developer`
 - **Tier:** **Pure Data (YAML DSL)**
-- **Auth Mode:** `pub`
+- **Auth Mode:** `html`
 - **Domains:** `pkg.go.dev`
 
 ## Example URLs

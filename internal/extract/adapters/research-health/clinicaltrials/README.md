@@ -6,7 +6,7 @@ Extracts clinical trial NCT ID, recruitment status, phase, conditions, intervent
 - **ID:** `clinicaltrials`
 - **Category:** `research-health`
 - **Tier:** **Pure Data (YAML DSL)**
-- **Auth Mode:** `pub`
+- **Auth Mode:** `html`
 - **Domains:** `clinicaltrials.gov`, `www.clinicaltrials.gov`
 
 ## Example URLs

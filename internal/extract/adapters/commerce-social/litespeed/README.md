@@ -6,7 +6,7 @@ Extracts litespeed.com blog articles from Schema.org Article JSON-LD (headline, 
 - **ID:** `litespeed`
 - **Category:** `commerce-social`
 - **Tier:** **Pure Data (YAML DSL)**
-- **Auth Mode:** `pub`
+- **Auth Mode:** `html`
 - **Domains:** `litespeed.com`, `www.litespeed.com`
 
 ## Example URLs

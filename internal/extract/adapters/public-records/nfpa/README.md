@@ -6,7 +6,7 @@ Unpacks Sitecore JSS __NEXT_DATA__ storefront-main placeholders (PageTitle, Cont
 - **ID:** `nfpa`
 - **Category:** `public-records`
 - **Tier:** **Go-Backed**
-- **Auth Mode:** `pub`
+- **Auth Mode:** `html`
 - **Domains:** `www.nfpa.org`
 
 ## Example URLs

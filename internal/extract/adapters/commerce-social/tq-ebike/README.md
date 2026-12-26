@@ -6,7 +6,7 @@ Extracts Product JSON-LD, drive system technical specs, and support documentatio
 - **ID:** `tq-ebike`
 - **Category:** `commerce-social`
 - **Tier:** **Pure Data (YAML DSL)**
-- **Auth Mode:** `pub`
+- **Auth Mode:** `html`
 - **Domains:** `www.tq-ebike.com`, `tq-ebike.com`
 
 ## Example URLs

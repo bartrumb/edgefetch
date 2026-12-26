@@ -1,16 +1,20 @@
-// Package extract converts raw HTML and PDF payloads into clean GitHub-Flavored Markdown, plain text,
-// resolved links, images, CSS branding signals, BM25 query-reranked passages, and `llms.txt` structured
-// discovery metadata using only the Go standard library.
+// Package extract turns untrusted HTML, JSON, feeds, and PDFs into clean GitHub-Flavored
+// Markdown, plain text, links, branding metadata, structured records, and query-ranked passages.
 //
-// # Extraction Pipeline
+// Everything this package reads may come from a hostile page, and its output ends up in a
+// language model's context or a Markdown renderer. All parsers and sanitizers scan input in
+// linear time within fixed byte caps.
 //
-//  1. Head metadata & branding signals (`<title>`, OpenGraph, canonical URL, favicon, CSS hex palette, fonts).
-//  2. Boilerplate & chrome removal (`<nav>`, `<footer>`, `<aside>`, `<script>`, `<style>`) with `<main>` /
-//     `<article>` focus when `OnlyMainContent` is enabled.
-//  3. Sentinel-protected `<pre><code>` and multi-backtick inline `<code>` conversion so generic type signatures
-//     (`Promise<void>`, `#include <stdio.h>`) survive HTML tag stripping intact.
-//  4. GFM table reconstruction, optional BM25 passage reranking ([RerankPassages]), and optional PII redaction
+//   - Metadata and content: pulls title, OpenGraph, canonical URL, favicon, and CSS colors, then
+//     strips navigation, footers, scripts, and styles while preserving `<pre><code>`, generic
+//     type brackets (`Promise<void>`), and GFM tables.
+//   - Site adapters: runs compiled declarative YAML adapters (`internal/extract/adapters` and
+//     `internal/extract/dsl`) and falls back to Schema.org JSON-LD (`schema_org.go`) or non-HTML
+//     formatters (`formatters.go`) before general HTML conversion.
+//   - Output safety: sanitizes whole documents and page slices (`SanitizeMarkdownPageSlice` keeps
+//     fence state across offsets so a slice starting inside a code block never turns inert text
+//     into live HTML), checks for prompt-injection directives, and optionally redacts PII
 //     ([RedactPII]).
-//  5. Streaming Poppler `pdftotext -layout` extraction with a built-in reader when Poppler is missing ([ReadPDF])
-//     for distroless Lite deployments.
+//   - PDFs: reads PDFs via Poppler `pdftotext -layout` when installed and falls back to the
+//     built-in Go reader (`internal/pdftext`) through [ReadPDF].
 package extract

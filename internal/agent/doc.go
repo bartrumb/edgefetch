@@ -1,16 +1,16 @@
-// Package agent implements the outbound-only WebSocket worker loop connecting EdgeFetch standby nodes
-// (Docker containers, Home Assistant OS add-ons, Raspberry Pis, or bare-metal binaries) to Cloudflare's
-// Hibernating WebSocket Durable Object (AgentHubDO).
+// Package agent runs a worker node (`--mode=agent`) that connects out to a hub over a
+// WebSocket and fetches web pages on the hub's behalf.
 //
-// # Architecture & Security Invariants
+// Nodes open no inbound ports. Each node dials `wss://<hub>/agent/ws` with a bearer token of at
+// least 24 characters and announces its capabilities (`browser-v1`, `pdf-v1`, `artifacts-v1`,
+// `site-doc-v1`, `artifact-sets-v1`) in `X-Agent-*` headers and `agent_hello`. While idle it
+// sends short `"ping"` text frames that Cloudflare's edge answers with `"pong"` without waking
+// the Durable Object.
 //
-//   - Zero inbound ports: nodes initiate outbound TLS 1.3 WebSockets (`wss://<hub>/agent/ws`) authenticated via
-//     `Authorization: Bearer <agent_token>` (>= 24 characters) and self-identify capabilities (`http2-v1`,
-//     `scrape-v2`, `llms-v1`, `browser-v1`, `interact-v1`, `pdf-v1`) via `X-Agent-*` headers and `agent_hello`.
-//   - Hibernation keepalive: sends lightweight `"ping"` text frames so Cloudflare's edge answers `"pong"` via
-//     `setWebSocketAutoResponse` at $0 Durable Object wall-clock duration cost while idle.
-//   - Out-of-band R2 streaming: when `artifacts.mode == "r2"`, response bodies are gzipped, SHA-256 hashed, and
-//     uploaded directly via `PUT /agent/artifacts/:blobSha256` before the metadata envelope is sent to
-//     `POST /agent/reply`, preventing multi-megabyte payloads from passing through Durable Object memory.
-//   - Graceful SIGTERM drain: active jobs continue up to `ShutdownDrain` (default 25s) before container exit.
+// Incoming jobs are handed off from the socket read loop to a bounded queue so keepalives stay
+// responsive. A node runs one to four concurrent jobs (`CanJoin`), never two for the same site,
+// and keeps one slot free of browser renders when it has more than one slot. Large response
+// bodies are gzipped, hashed with SHA-256, and uploaded directly to
+// `PUT /agent/artifacts/:blobSha256` before the metadata reply is posted to `POST /agent/reply`.
+// On shutdown, active jobs get up to `ShutdownDrain` (default 25s) to finish and upload results.
 package agent

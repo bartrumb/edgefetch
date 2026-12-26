@@ -1,6 +1,11 @@
-// HTML5 and URI named entity tables and decoders, unsafe link destination neutralization,
-// and Markdown link, image, and autolink resolution.
 package extract
+
+// This file decodes HTML5 and URI character entities, resolves relative Markdown links, images,
+// and autolinks against a page's base URL, and neutralizes unsafe link schemes (`javascript:`,
+// `vbscript:`, `data:`, `file:`, `blob:`). It works alongside `sanitize.go`, `sanitize_fences.go`,
+// `sanitize_inline_html.go`, and `sanitize_slice.go` in the Markdown output sanitizer. Nested
+// percent-encoding, character entities, and zero-width characters are peeled in bounded linear
+// passes so obfuscated script URLs cannot slip into rendered Markdown.
 
 import (
 	"html"

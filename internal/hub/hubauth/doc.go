@@ -1,6 +1,11 @@
-// Package hubauth implements authentication, authorization, OAuth 2.1 + PKCE
-// (S256), multi-user GitHub OAuth, the /admin Control Center & AES-256-GCM MCP
-// credential vault, and connection/origin/header hardening for the Go Hub.
+// Package hubauth handles caller authentication, OAuth 2.1 with PKCE (S256), GitHub sign-in,
+// scoped named keys, admin sessions, CSRF checks, and login rate limits for the self-hosted Go
+// hub.
+//
+// Named keys and refresh tokens are stored as hashes only. Out-of-scope keys get `403` and never
+// fall back to owner access, and reusing an old refresh token revokes the grant. Even an
+// unauthenticated loopback hub checks `Host`, `Origin`, and `Sec-Fetch-Site` so web pages cannot
+// send requests to `localhost`, while per-address login tracking is capped at `maxAttemptBuckets`.
 package hubauth
 
 import (

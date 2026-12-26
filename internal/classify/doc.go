@@ -1,20 +1,21 @@
-// Package classify categorizes HTTP status codes, headers, and payload bytes into deterministic crawl
-// outcomes before upstream HTML/JSON/PDF extractors inspect response bodies.
+// Package classify inspects HTTP status codes, headers, and response bytes to decide what came
+// back from a fetch and whether another node may retry it.
 //
-// # Outcomes & Host Short-Circuiting
+// Every fetched [Kind] (`scrape`, `render`, `pdf`, `json`, `feed`, `page`, `text`, `catalog`,
+// `binary`) maps to one [Outcome]:
 //
-// Every fetched [Kind] (`scrape`, `render`, `pdf`, `json`, `feed`, `page`, `text`, `catalog`, `binary`)
-// resolves to one [Outcome]:
-//
-//   - [OutcomeOK]: valid 2xx payload matching the expected [Kind] invariants (for example `%PDF-` magic header
-//     on [KindPDF] or valid RFC 8259 JSON on [KindJSON]).
-//   - [OutcomeChallenge]: anti-bot edge mitigation (`cf-mitigated` header) — halts remaining queued URLs for
-//     the same host immediately and is never retried.
-//   - [OutcomeRateLimited]: plain origin `429` (no WAF challenge marker) on every [Kind] — halts remaining queued
-//     URLs for the same host (`not_tried`) and records Retry-After cooldowns in `internal/politeness`.
-//   - [OutcomeStop]: origin block or overload (`403`, `503`) — halts remaining queued URLs for the same host
-//     (`not_tried`).
-//   - [OutcomeGone]: permanent/missing document (`404`, `410`).
-//   - [OutcomeSkip] / [OutcomeError] / [OutcomeNotTried]: non-fatal skips, transport/schema errors, or
-//     short-circuited sibling requests.
+//   - [OutcomeOK]: valid 2xx response matching the requested [Kind] (such as a `%PDF-` header
+//     for [KindPDF] or valid JSON for [KindJSON]).
+//   - [OutcomeChallenge]: bot check or CAPTCHA (`cf-mitigated` header or challenge markup).
+//     Stops remaining queued URLs for that host immediately and is never retried on another node
+//     or browser (`RetryOnAnotherExecutor`). Real article prose overrules challenge keywords that
+//     appear in ordinary text.
+//   - [OutcomeRateLimited]: plain HTTP `429` without a challenge marker. Stops remaining queued
+//     URLs for that host (`not_tried`) and records the `Retry-After` cooldown in
+//     `internal/politeness`.
+//   - [OutcomeStop]: origin block or overload (`403`, `503`), halting remaining queued URLs for
+//     that host (`not_tried`).
+//   - [OutcomeGone]: missing or removed resource (`404`, `410`).
+//   - [OutcomeSkip] / [OutcomeError] / [OutcomeNotTried]: skipped content, transport or format
+//     errors, or sibling URLs left unfetched after a host halt.
 package classify

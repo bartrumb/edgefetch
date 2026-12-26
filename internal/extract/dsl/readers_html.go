@@ -1,5 +1,12 @@
 package dsl
 
+// This file parses untrusted HTML into a small DOM tree and runs CSS selectors, table and
+// definition-list readers, metadata lookups, and embedded JSON or hydration extractors for
+// Stage 1 of a `dsl: 2` adapter. It sits beside `readers_json.go`, `readers_xml.go`, and
+// `readers_csv.go`, handing plain Go values to Stage 2 (`ops_*.go`). Input size is capped at
+// `MaxHTMLBytes`, tree depth at `maxDepthDOM` (128), parsed nodes at `maxNodesDOM` (40,000),
+// and total selector visits at `maxDocTotalVisitsDOM` (90,000) so adversarial markup stays linear.
+
 import (
 	"fmt"
 	stdhtml "html"

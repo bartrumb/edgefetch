@@ -1,18 +1,12 @@
-// Package hubstore implements the pure-Go storage, search, and tracker-list
-// subsystem for the self-contained EdgeFetch Hub (`edgefetch --hub`).
+// Package hubstore stores artifacts, scrape cache entries, search indexes, job state, and
+// tracker lists for the self-hosted Go hub (`--mode=hub`).
 //
-// It provides:
-//   - Store: atomic disk-backed or bounded in-memory gzip blob storage,
-//     sanitized Markdown slice-paged artifacts, ETag/304 scrape response cache,
-//     per-host WAF/adapter gap telemetry, tenant-isolated async job state,
-//     hub settings, and bounded operational events.
-//   - CollectionIndex: multi-tenant BM25 inverted search index over chunked
-//     Markdown documents with prefix-match fallback.
-//   - ExecuteWebSearch: Reciprocal Rank Fusion (RRF, k=60) search across local
-//     collections and external JSON APIs (SearXNG, Serper, Brave, Tavily) with
-//     secret-free OTLP child spans.
-//   - TrackerManager: zero-startup-fetch EasyPrivacy third-party tracker list
-//     validator, background refresher, and WebSocket frame builder.
+// It keeps gzipped content-addressed blobs on disk or in a memory-capped cache
+// (`DefaultMaxMemBytes`), separates public keys from `private/<userId>/` keys, serves sanitized
+// Markdown page slices and ETag-revalidated scrapes, indexes per-tenant document collections
+// with BM25 (`CollectionIndex`), merges web search providers via Reciprocal Rank Fusion
+// (`ExecuteWebSearch`), and validates and refreshes the EasyPrivacy tracker list in the
+// background (`TrackerManager`).
 package hubstore
 
 import (

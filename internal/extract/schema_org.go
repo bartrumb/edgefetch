@@ -1,5 +1,12 @@
 package extract
 
+// This file reads `<script type="application/ld+json">` Schema.org blocks (articles, products,
+// jobs, events, recipes, FAQs, software, and local businesses) and builds a
+// `UniversalSchemaOrgResult` with structured records and Markdown summaries. It runs as a
+// fallback inside `internal/extract` when no site-specific adapter claims the URL, keeping main
+// page metadata separate from embedded widgets such as `VideoObject`. HTML scans stop at
+// `maxHTMLScanBytesSchema` (2 MiB), and hidden Unicode tag characters and unsafe URLs are stripped.
+
 import (
 	"encoding/json"
 	"fmt"

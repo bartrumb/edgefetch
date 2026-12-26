@@ -1,5 +1,12 @@
 package extract
 
+// This file matches fetched HTML pages against post-fetch declarative HTML site adapters and runs
+// their `dsl: 2` specs (or registered Go page readers from `go_formatters.go`) to produce a
+// `DeclarativePostFetchResult`. It sits beside `declarative.go` (manifest loading and route
+// indexing) and `declarative_twin_resolve.go` (twin API URL rewrites). Lowercased prefix slices
+// (64 KiB, 180 KiB, and 512 KiB) are cached once per page so negative-shell and content-marker
+// guards scan bounded prefixes instead of rescanning multi-megabyte HTML bodies.
+
 import (
 	"fmt"
 	stdhtml "html"

@@ -1,5 +1,12 @@
 package extract
 
+// This file converts structured non-HTML responses and embedded app payloads (JSON, CSV, feeds,
+// OpenAPI specs, Jupyter notebooks, vCard/iCalendar files, Inertia page data, and YouTube watch
+// metadata) into clean Markdown and structured metadata. It complements the general HTML reader
+// (`html_doc_extract.go`) and YAML site adapters (`declarative*.go`) when a response already
+// carries structured data. Table output is capped (such as `maxMarkdownCSVRowsFmt` at 1,000 rows),
+// and framework noise keys like CSRF tokens and locale blobs are stripped before output.
+
 import (
 	"bytes"
 	"encoding/json"

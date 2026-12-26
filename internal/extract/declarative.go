@@ -1,6 +1,11 @@
-// Declarative adapter manifest schema types, embedded compiled bundle loading, domain/wildcard claim
-// validation, registry indexing, adapter catalog search, and DSL v2 spec materialization.
 package extract
+
+// This file defines the declarative adapter manifest types, embeds the compiled adapter bundle
+// (`manifests/compiled.json.gz`) and public suffix list, validates domain and wildcard claims,
+// indexes routes for host lookup, and backs `find_extractors` search. It coordinates with
+// `declarative_twin_resolve.go` (twin API routing), `declarative_html.go` (HTML route execution),
+// and `internal/extract/dsl` (`lazy.go`). Route specs stay as raw JSON until a host matches
+// (bounded to 64 decoded entries in `dsl`) so loading all adapters fits the WASM memory budget.
 
 import (
 	"bytes"

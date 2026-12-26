@@ -4,6 +4,7 @@ import (
 	"encoding/xml"
 	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -104,6 +105,68 @@ func TestArchitectureDocCoversAllPackages(t *testing.T) {
 				t.Errorf("%s is not valid XML: %v", relSVG, err)
 				break
 			}
+		}
+	}
+}
+
+func TestArchitectureImportBoundaries(t *testing.T) {
+	repoRoot := filepath.Join("..", "..")
+	listDeps := func(env []string, pkg string) []string {
+		t.Helper()
+		cmd := exec.Command("go", "list", "-deps", pkg)
+		cmd.Dir = repoRoot
+		if len(env) > 0 {
+			cmd.Env = append(os.Environ(), env...)
+		}
+		out, err := cmd.Output()
+		if err != nil {
+			t.Fatalf("go list -deps %s: %v", pkg, err)
+		}
+		var deps []string
+		for _, ln := range strings.Split(strings.TrimSpace(string(out)), "\n") {
+			if ln = strings.TrimSpace(ln); ln != "" {
+				deps = append(deps, ln)
+			}
+		}
+		return deps
+	}
+
+	const modPrefix = "github.com/bartrumb/edgefetch/v2/"
+	corePkgs := []string{
+		"./internal/crawl",
+		"./internal/politeness",
+		"./internal/publichost",
+		"./internal/browser",
+		"./internal/classify",
+		"./internal/extract",
+		"./internal/pdftext",
+		"./internal/docformat",
+	}
+	forbiddenCorePrefixes := []string{
+		modPrefix + "cmd/",
+		modPrefix + "internal/hub/",
+		modPrefix + "internal/agent/",
+	}
+	for _, pkg := range corePkgs {
+		for _, dep := range listDeps(nil, pkg) {
+			for _, bad := range forbiddenCorePrefixes {
+				if dep == strings.TrimSuffix(bad, "/") || strings.HasPrefix(dep, bad) {
+					t.Errorf("core package %s must not import %s", pkg, dep)
+				}
+			}
+		}
+	}
+
+	forbiddenWasm := map[string]bool{
+		"net/http":                     true,
+		"crypto/tls":                   true,
+		"crypto/x509":                  true,
+		modPrefix + "internal/browser": true,
+		modPrefix + "internal/priv":    true,
+	}
+	for _, dep := range listDeps([]string{"GOOS=wasip1", "GOARCH=wasm", "CGO_ENABLED=0"}, "./cmd/edgefetch-wasm") {
+		if forbiddenWasm[dep] {
+			t.Errorf("cmd/edgefetch-wasm must not import %s", dep)
 		}
 	}
 }

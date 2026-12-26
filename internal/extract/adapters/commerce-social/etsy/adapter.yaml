@@ -3,7 +3,7 @@
 id: etsy
 name: Etsy Open API v3
 category: commerce-social
-description: Extracts Etsy listing title, converted price, SKU, quantity, state, and shop search results via the official Etsy Open API v3.
+description: Extracts Etsy listing title, converted price, SKU, quantity, state, and shop search results via the official Etsy Open API v3 (requires ETSY_API_KEY; unauthenticated storefront HTML is blocked).
 domains:
   - etsy.com
   - www.etsy.com

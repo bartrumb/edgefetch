@@ -8,7 +8,7 @@ domains:
   - www.demandware.com
 universalEngine: true
 exampleUrls:
-  - https://www.demandware.com/product/sample
+  - https://www.underarmour.com/en-us/p/ua_unstoppable_mens_cargo_pants/1390256.html
 
 htmlRoutes:
   - id: sfcc-demandware

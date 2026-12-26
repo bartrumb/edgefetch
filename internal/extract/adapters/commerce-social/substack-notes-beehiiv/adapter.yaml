@@ -860,10 +860,6 @@ htmlRoutes:
           rejectNegativeShell: true
           genericTitles:
             - substack
-        source:
-          hydration:
-            scriptId: preloads-json
-          kind: hydration
         emit:
           titleTemplate: "{title}"
           descriptionVar: metaDesc
@@ -878,6 +874,10 @@ htmlRoutes:
               requireVars:
                 - title
                 - singleBody
+            source:
+              hydration:
+                scriptId: preloads-json
+              kind: hydration
             vars:
               cId:
                 paths:
@@ -948,6 +948,10 @@ htmlRoutes:
             guard:
               requireVars:
                 - title
+            source:
+              hydration:
+                scriptId: preloads-json
+              kind: hydration
             vars:
               profName:
                 paths:
@@ -1058,3 +1062,68 @@ htmlRoutes:
                     handle: "{nHandle}"
                     id: "{nId}"
                     url: "{nUrl}"
+      fallback:
+        guard:
+          requireVars:
+            - profName
+            - atHandle
+            - profBio
+        source:
+          kind: html
+        vars:
+          profHandle:
+            template: "{requestUrl}"
+            steps:
+              - op: regex
+                mode: capture
+                pattern: ^https?://(?:www\.)?substack\.com/@([^/?#]+)/?(?:[?#]|$)
+                group: 1
+              - op: trim
+            sliceMax: 80
+          atHandle:
+            whenVars:
+              - profHandle
+            template: "@{profHandle}"
+          profName:
+            metaKeys:
+              - og:title
+            stripRegexSuffix: \s*\|\s*Substack\s*$
+            steps:
+              - op: plainField
+                maxChars: 140
+              - op: rejectNegativeTitle
+                values:
+                  - substack
+                  - page not found
+                  - 404 not found
+                  - error
+          profBio:
+            metaKeys:
+              - description
+              - og:description
+            steps:
+              - op: plainField
+                maxChars: 1000
+          metaDesc:
+            whenVars:
+              - profBio
+            template: "{profBio}"
+            sliceMax: 260
+          title:
+            coalesceVars:
+              - profName
+        emit:
+          authorVar: profName
+          bullets:
+            - label: Handle
+              template: "{atHandle}"
+              whenVar: atHandle
+          sections:
+            - heading: Bio
+              textVar: profBio
+              whenVar: profBio
+          recordFields:
+            author: "{profName}"
+            bio: "{profBio}"
+            handle: "{profHandle}"
+            url: "{requestUrl}"

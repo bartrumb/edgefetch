@@ -2,7 +2,7 @@
 id: orcid
 name: ORCID Researcher Registry
 category: research-health
-description: Extracts ORCID researcher profiles, affiliations, and works via pub.orcid.org v3.0 JSON API with orcid.org Angular CSR shell guard.
+description: Extracts ORCID researcher profiles on orcid.org (with Angular CSR shell guard) and formats pub.orcid.org v3.0 JSON records when permitted.
 domains:
   - pub.orcid.org
   - orcid.org
@@ -10,8 +10,8 @@ domains:
 auth_mode: pub
 min_interval_ms: 1000
 exampleUrls:
-  - https://pub.orcid.org/v3.0/0000-0002-1825-0097/record
   - https://orcid.org/0000-0002-1825-0097
+  - https://pub.orcid.org/v3.0/0000-0002-1825-0097/record
 dsl: 2
 dslV2:
   dsl: 2

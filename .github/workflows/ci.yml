@@ -315,7 +315,7 @@ jobs:
           hub_ver=$(node -p "require('./hub/package.json').version")
           mcp_ver=$(node -p "require('./server.json').version")
           mcp_pkg=$(node -p "require('./server.json').packages[0].identifier")
-          test -n "$cfg_ver" && test "$cfg_ver" = "$agent_ver" && test "$cfg_ver" = "$hub_ver" && test "$mcp_ver" = "$cfg_ver" && test "$mcp_pkg" = "ghcr.io/bartrumb/edgefetch-agent:${cfg_ver}"
+          test -n "$cfg_ver" && test "$cfg_ver" = "$agent_ver" && test "$cfg_ver" = "$hub_ver" && test "$mcp_ver" = "$cfg_ver" && test "$mcp_pkg" = "ghcr.io/bartrumb/edgefetch-agent:${cfg_ver}-lite"
       - name: Regenerate generated files (pull requests do not commit them)
         working-directory: .
         run: bash scripts/generate.sh

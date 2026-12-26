@@ -48,10 +48,10 @@ func TestStdioMapReturnsErrorWhenAllSourcesFail(t *testing.T) {
 	defer func() { _ = c.Close() }()
 
 	deps := cliDeps{allow: allowAllTestURLs}
-	resp := executeMCPStdioToolCall(
+	resp := executeMCPStdioToolCallWithArtifacts(
 		context.Background(), 1, "map",
 		json.RawMessage(`{"url":"https://unreachable.example.com"}`),
-		http.Header{}, c, otel.NewExporterFromEnv(func(string) string { return "" }, "test", "test", nil), deps, silent,
+		http.Header{}, c, otel.NewExporterFromEnv(func(string) string { return "" }, "test", "test", nil), deps, silent, nil,
 	)
 	isErr, text := extractStdioResult(t, resp)
 	if !isErr {
@@ -81,10 +81,10 @@ func TestStdioDoctorReturnsIsErrorOnNonZeroExit(t *testing.T) {
 		getenv: func(string) string { return "" },
 		allow:  allowAllTestURLs,
 	}
-	resp := executeMCPStdioToolCall(
+	resp := executeMCPStdioToolCallWithArtifacts(
 		context.Background(), 2, "doctor",
 		json.RawMessage(`{}`),
-		http.Header{}, c, otel.NewExporterFromEnv(func(string) string { return "" }, "test", "test", nil), deps, silent,
+		http.Header{}, c, otel.NewExporterFromEnv(func(string) string { return "" }, "test", "test", nil), deps, silent, nil,
 	)
 	isErr, text := extractStdioResult(t, resp)
 	if !isErr {
@@ -101,19 +101,19 @@ func TestStdioFetchURLAndBatchReturnIsErrorWhenAllFetchesFail(t *testing.T) {
 	deps := cliDeps{allow: allowAllTestURLs}
 	exp := otel.NewExporterFromEnv(func(string) string { return "" }, "test", "test", nil)
 
-	respOne := executeMCPStdioToolCall(
+	respOne := executeMCPStdioToolCallWithArtifacts(
 		context.Background(), 3, "fetch_url",
 		json.RawMessage(`{"url":"https://down.example.com/a"}`),
-		http.Header{}, c, exp, deps, silent,
+		http.Header{}, c, exp, deps, silent, nil,
 	)
 	if isErr, text := extractStdioResult(t, respOne); !isErr {
 		t.Fatalf("fetch_url: expected isError=true when fetch fails, got isError=false body=%s", text)
 	}
 
-	respBatch := executeMCPStdioToolCall(
+	respBatch := executeMCPStdioToolCallWithArtifacts(
 		context.Background(), 4, "fetch_batch",
 		json.RawMessage(`{"urls":["https://down.example.com/a","https://down.example.com/b"]}`),
-		http.Header{}, c, exp, deps, silent,
+		http.Header{}, c, exp, deps, silent, nil,
 	)
 	if isErr, text := extractStdioResult(t, respBatch); !isErr {
 		t.Fatalf("fetch_batch: expected isError=true when all fetches fail, got isError=false body=%s", text)
@@ -153,10 +153,10 @@ func TestStdioFetchBatchPlainTextAndStandaloneFeedFormatting(t *testing.T) {
 	deps := cliDeps{allow: allowAllTestURLs, getenv: func(string) string { return "" }}
 	exp := otel.NewExporterFromEnv(func(string) string { return "" }, "test", "test", nil)
 
-	respBatch := executeMCPStdioToolCall(
+	respBatch := executeMCPStdioToolCallWithArtifacts(
 		context.Background(), 5, "fetch_batch",
 		json.RawMessage(`{"urls":["https://docs.example.com/robots.txt","https://docs.example.com/llms.txt"],"includeBody":true}`),
-		http.Header{}, c, exp, deps, silent,
+		http.Header{}, c, exp, deps, silent, nil,
 	)
 	if isErr, text := extractStdioResult(t, respBatch); isErr {
 		t.Fatalf("fetch_batch plain text failed unexpectedly: %s", text)

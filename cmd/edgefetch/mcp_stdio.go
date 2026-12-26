@@ -366,20 +366,6 @@ func (s *localArtifactStore) get(rawID string) (localArtifactEntry, bool) {
 	return ent, ok
 }
 
-func executeMCPStdioToolCall(
-	ctx context.Context,
-	id any,
-	name string,
-	arguments json.RawMessage,
-	metaHdr http.Header,
-	crawler *crawl.Crawler,
-	otelExp *otel.Exporter,
-	deps cliDeps,
-	silentLog *slog.Logger,
-) map[string]any {
-	return executeMCPStdioToolCallWithArtifacts(ctx, id, name, arguments, metaHdr, crawler, otelExp, deps, silentLog, newLocalArtifactStore(localArtifactMaxBytes))
-}
-
 func executeMCPStdioToolCallWithArtifacts(
 	ctx context.Context,
 	id any,

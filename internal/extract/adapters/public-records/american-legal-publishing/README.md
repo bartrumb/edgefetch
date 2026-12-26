@@ -11,8 +11,8 @@ HTML extractor for American Legal Publishing Code Library municipal codes and or
 
 ## Example URLs
 
-- `https://codelibrary.amlegal.com/codes/san_francisco/latest/overview`
-- `https://codelibrary.amlegal.com/codes/chicago/latest/overview`
+- `https://codelibrary.amlegal.com/codes/san_francisco/latest/sf_charter/0-0-0-52610`
+- `https://codelibrary.amlegal.com/codes/san_francisco/latest/sf_admin/0-0-0-2`
 
 ## Routes
 
@@ -26,5 +26,5 @@ HTML extractor for American Legal Publishing Code Library municipal codes and or
 
 ```bash
 npm --prefix hub run adapter:test -- american-legal-publishing
-./edgefetch adapter-where https://codelibrary.amlegal.com/codes/san_francisco/latest/overview
+./edgefetch adapter-where https://codelibrary.amlegal.com/codes/san_francisco/latest/sf_charter/0-0-0-52610
 ```

@@ -12,7 +12,7 @@ Structurally detects Salesforce Commerce Cloud storefronts and extracts Product-
 
 ## Example URLs
 
-- `https://www.demandware.com/product/sample`
+- `https://www.underarmour.com/en-us/p/ua_unstoppable_mens_cargo_pants/1390256.html`
 
 ## Routes
 
@@ -27,5 +27,5 @@ Structurally detects Salesforce Commerce Cloud storefronts and extracts Product-
 
 ```bash
 npm --prefix hub run adapter:test -- sfcc-demandware
-./edgefetch adapter-where https://www.demandware.com/product/sample
+./edgefetch adapter-where https://www.underarmour.com/en-us/p/ua_unstoppable_mens_cargo_pants/1390256.html
 ```

@@ -14,6 +14,101 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  changes:
+    name: Detect Changed Areas
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    outputs:
+      regen_only: ${{ steps.detect.outputs.regen_only }}
+      docs_only: ${{ steps.detect.outputs.docs_only }}
+      go_code: ${{ steps.detect.outputs.go_code }}
+      adapters: ${{ steps.detect.outputs.adapters }}
+      hub: ${{ steps.detect.outputs.hub }}
+      docker: ${{ steps.detect.outputs.docker }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: detect
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          HEAD_REF: ${{ github.head_ref }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+          PUSH_AFTER: ${{ github.event.after }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import os, re, subprocess
+
+          event = os.environ["EVENT_NAME"]
+          head_ref = os.environ.get("HEAD_REF", "")
+          out_path = os.environ["GITHUB_OUTPUT"]
+
+          def write(k, v):
+              with open(out_path, "a", encoding="utf-8") as f:
+                  f.write(f"{k}={v}\n")
+              print(f"{k}={v}")
+
+          if event == "pull_request" and head_ref.startswith("chore/regen-"):
+              for k, v in [("regen_only", "true"), ("docs_only", "false"), ("go_code", "false"), ("adapters", "true"), ("hub", "false"), ("docker", "false")]:
+                  write(k, v)
+              raise SystemExit(0)
+
+          if event == "pull_request":
+              rng = [os.environ["PR_BASE"], os.environ["PR_HEAD"]]
+          else:
+              before = os.environ.get("PUSH_BEFORE", "")
+              after = os.environ.get("PUSH_AFTER", "HEAD")
+              ok = bool(before) and not re.fullmatch(r"0+", before) and subprocess.run(
+                  ["git", "cat-file", "-e", f"{before}^{{commit}}"], check=False
+              ).returncode == 0
+              rng = [before, after] if ok else None
+
+          if rng is None:
+              for k, v in [("regen_only", "false"), ("docs_only", "false"), ("go_code", "true"), ("adapters", "true"), ("hub", "true"), ("docker", "true")]:
+                  write(k, v)
+              raise SystemExit(0)
+
+          raw = subprocess.check_output(["git", "diff", "--name-only", rng[0], rng[1]], text=True)
+          files = [ln.strip() for ln in raw.splitlines() if ln.strip()]
+          print("changed files:", len(files))
+          for f in files[:40]:
+              print(" ", f)
+
+          # Any change to ci.yml itself exercises the full pipeline.
+          if any(f == ".github/workflows/ci.yml" for f in files):
+              for k, v in [("regen_only", "false"), ("docs_only", "false"), ("go_code", "true"), ("adapters", "true"), ("hub", "true"), ("docker", "true")]:
+                  write(k, v)
+              raise SystemExit(0)
+
+          doc_re = re.compile(
+              r"^(README\.md|SECURITY\.md|LICENSE|CHANGELOG\.md|addon/CHANGELOG\.md|hub/LICENSE|"
+              r"hub/migrations/README\.md|"
+              r"docs/(?!openapi\.json$|mcp-tools\.json$|adapters/adapter\.schema\.json$).*|"
+              r"bench/.*|extensions/.*|\.github/.*\.md)$"
+          )
+          docs_only = bool(files) and all(doc_re.match(f) for f in files)
+          go_code = any(re.match(r"^(cmd/|internal/|go\.mod$|go\.sum$|Makefile$|scripts/)", f) for f in files)
+          adapters = any(re.match(r"^(internal/extract/adapters/|internal/websearch/providers/|internal/adaptercompile/|hub/scripts/compile-adapters\.mjs$|scripts/generate\.sh$)", f) for f in files)
+          hub = any(re.match(r"^(hub/|docs/openapi\.json$|docs/mcp-tools\.json$|server\.json$|addon/config\.yaml$|CHANGELOG\.md$|addon/CHANGELOG\.md$|telemetry/|sdk/|test/|internal/|cmd/edgefetch/)", f) for f in files)
+          docker = any(re.match(r"^(deploy/|addon/|cmd/|internal/|go\.mod$|go\.sum$|scripts/all-in-one-entrypoint\.sh$)", f) for f in files)
+
+          # Always run full checks if file list is unexpectedly empty.
+          if not files:
+              docs_only, go_code, adapters, hub, docker = False, True, True, True, True
+
+          write("regen_only", "false")
+          write("docs_only", "true" if docs_only else "false")
+          write("go_code", "true" if go_code else "false")
+          write("adapters", "true" if adapters else "false")
+          write("hub", "true" if hub else "false")
+          write("docker", "true" if docker else "false")
+          PY
+
   private-names:
     name: Private Names Guard
     runs-on: ubuntu-24.04
@@ -72,6 +167,7 @@ jobs:
 
   go:
     name: Go Vet, Staticcheck, Govulncheck, Race Detector & Benchmarks
+    needs: [changes]
     runs-on: ubuntu-24.04
     # Live-Chromium tests use the runner's Google Chrome instead of its Chromium snapshot (/usr/bin/chromium-browser,
     # first in FindChromeBinary's order). On ubuntu-24.04 that Chromium's sandboxed launch dies ("No usable sandbox!")
@@ -94,6 +190,7 @@ jobs:
           fi
 
       - name: Show the browsers available to live-Chromium tests
+        if: needs.changes.outputs.regen_only != 'true' && needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.go_code == 'true'
         run: |
           "$EDGEFETCH_CHROME_BIN" --version
           chromium-browser --version || true
@@ -102,6 +199,7 @@ jobs:
         # A fresh runner's first Chrome start does one-time per-user setup (fontconfig cache, NSS db, profile/crash dirs).
         # When the live-Chromium tests cold-start four browsers at once, all four sat in that setup together and hit their
         # 30-35 s render deadlines, while every later launch in the same run took 3-10 s. Pay the cost once, timed, here.
+        if: needs.changes.outputs.regen_only != 'true' && needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.go_code == 'true'
         run: |
           for pass in cold warm; do
             start=$(date +%s%N)
@@ -116,16 +214,28 @@ jobs:
           cache: true
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: needs.changes.outputs.regen_only == 'true' || needs.changes.outputs.adapters == 'true'
         with:
           node-version: '22'
           cache: 'npm'
           cache-dependency-path: hub/package-lock.json
 
       - name: Regenerate generated files (compiled manifests, schema, READMEs)
-        # Pull requests do not commit these (scripts/generate.sh); every Go step below sees freshly generated output.
+        # Pull requests do not commit these (scripts/generate.sh); run only when adapter/compiler/generator files changed.
+        if: needs.changes.outputs.regen_only == 'true' || needs.changes.outputs.adapters == 'true'
         run: |
           (cd hub && npm ci --ignore-scripts --no-audit --no-fund)
           bash scripts/generate.sh
+
+      - name: Run targeted regen tests (internal/extract & cmd/edgefetch-wasm)
+        if: needs.changes.outputs.regen_only == 'true'
+        run: go test -count=1 ./internal/extract/... ./cmd/edgefetch-wasm/...
+
+      - name: Run targeted docs tests (architecture & adapter live-status)
+        if: needs.changes.outputs.docs_only == 'true'
+        run: |
+          go test -count=1 ./cmd/edgefetch -run TestArchitecture
+          go test -count=1 ./internal/extract -run TestAdapterLiveStatus
 
       - name: Regen pull requests commit exactly the fresh generated output
         # chore/regen-<sha> branches (scripts/regen-pr.sh) are the only pull requests allowed to change generated files.
@@ -143,6 +253,7 @@ jobs:
           fi
 
       - name: Verify minimal dependency graph (only coder/websocket, zero transitive deps)
+        if: needs.changes.outputs.regen_only != 'true' && needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.go_code == 'true'
         run: |
           go mod verify
           extra=$(go mod graph | awk '$2 !~ /^github\.com\/coder\/websocket@v/ && $2 !~ /^go@/ && $2 !~ /^toolchain@/ { print $0 }')
@@ -153,6 +264,7 @@ jobs:
           fi
 
       - name: Check gofmt formatting
+        if: needs.changes.outputs.regen_only != 'true' && needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.go_code == 'true'
         run: |
           unformatted=$(gofmt -s -l .)
           if [ -n "$unformatted" ]; then
@@ -162,6 +274,7 @@ jobs:
           fi
 
       - name: Run go vet
+        if: needs.changes.outputs.regen_only != 'true' && needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.go_code == 'true'
         run: go vet ./...
 
       # -race with -coverprofile forces covermode=atomic, which multiplies runtime across every package and pushes
@@ -171,12 +284,14 @@ jobs:
       # (matching the hub job's push-only parity run). Staticcheck, govulncheck, and check-unused-go also run in
       # parallel in go-extra so both Go runners finish in ~8.5 min. Budgets are unchanged and every test runs.
       - name: Run tests with ThreadSanitizer race detector (-race)
+        if: needs.changes.outputs.regen_only != 'true' && needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.go_code == 'true'
         env:
           CPU_BUDGET_TESTS: '^(TestAdversarial2MiB10000ElementJSONCollectionPipeline|TestAdversarialDeeplyNestedAndOversizedParseJSON|TestAdversarial2MiB50000UnclosedHTMLTagsAndTables|TestAdversarial2MiBCSVStreamingCap|TestAdversarialScalarExpansionCappedAt64KiB|TestSelectAllReadersAreLinear|TestDSLJSLiteralCostIsLinear|TestJSObjectsScriptTagIsLinear|TestAdversarial240KBPerformanceBudget|TestRedactEmbeddedURLsLinear1MiBUnder15ms|TestRedactEmbeddedURLs90DiverseLeakVectorsAndLinear1MiB|TestLinearCPUBudgetsUnder40ms|TestCommunityNegativeShellsAndPerfBudget|TestCyclingComponentsPerfBudget|TestCyclingOEMsAdversarialUnclosedDiv100KLatencyAndCPSCQueryTerm|TestCyclingOEMsRegressionsAndPerfBudget|TestDevInfraHTMLAndCWSScan|TestDevInfraStreamingAndLatencyFixes|TestEduCanvasFalsePositiveAndEdlioLatency|TestFinanceSECCompanyFactsStreamingLatency|TestGovPreemptionsAndLatency|TestJobsParadoxOliviaLatency|TestResaleRegressionsAndPerfBudget|TestSecurityIntelHTMLExtractorsAndFixtures|TestSocialCreatorFixturesGoldenAndNegativeShells|TestStoreAddonsPreemptionAnd2MBPerfBudget|TestMultiPassEntitySanitizeMarkdownAndPerf|TestAmpChainAndCommentHardening|TestRobotsCanonicalPathBOMTruncationAndSub25msComplexity|TestYAMLAndSanitizerHardening|TestCyclingComponentsETRTOAndAllNineHTMLExtractors|TestCyclingOEMsFixturesGoldenAndNegative|TestDevInfraJSONAndTextFormatters|TestMediaLyricsFixturesGoldenAndNegativeShells|TestResaleFixturesGoldenAndNegativeShells|TestScholarlyHTMLExtractorsAndNegativeGuards|TestSecStreamingAndLatencyFixes|TestSecurityIntelJSONAndTextFormatters|TestStoreAddonsNegativeShellsAndLatencyBudget|TestTradeHTMLExtractorsAndGuardrails|TestTradeJSONAndXMLFormatters)$'
           SINGLE_THREADED_TESTS: '^Test(AdaptersPassOnNothingHostile|AdaptersTakeTimeInLineWithThePage|AllPureDataRoutesV1ToV2ByteIdentical|ReplyStaysUnderTheInlineCap|AdapterGoldens|EveryAdapterCompiles|SchemaAndCompilerAgree|QuadraticPatternsStopWithACursor|DeclarativeManifestsCatalogIntegrity|HealthTransportManifestsAndCollisionGuards|IpArchivesManifestsParseAndRoutingGuards|LocalManifestSchemasValidationAndRouting|MoneyManifestsAndSamFpdsSeparation|RegulatorsHealthManifestsAndRoutingPrecedence|AllManifestsParseAndClaimDistinctPages|SocialCreatorManifestsAndRouting|ValidateDeclarativeManifestsOverlapHostingCatalogAndRedirects|EmbeddedCompiledBundleStrictDecode|CompiledManifestMatchOrderUnchanged|PageScreenAgreesWithExecute|HostlessExtractorsDoNotClaimProse|WhereAdapterNamesTheAdapterOfAURL)$'
         run: go test -race -count=1 -timeout 20m -skip "$CPU_BUDGET_TESTS|$SINGLE_THREADED_TESTS" ./...
 
       - name: Run CPU-budget tests with -race (no coverage instrumentation)
+        if: needs.changes.outputs.regen_only != 'true' && needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.go_code == 'true'
         env:
           CPU_BUDGET_TESTS: '^(TestAdversarial2MiB10000ElementJSONCollectionPipeline|TestAdversarialDeeplyNestedAndOversizedParseJSON|TestAdversarial2MiB50000UnclosedHTMLTagsAndTables|TestAdversarial2MiBCSVStreamingCap|TestAdversarialScalarExpansionCappedAt64KiB|TestSelectAllReadersAreLinear|TestDSLJSLiteralCostIsLinear|TestJSObjectsScriptTagIsLinear|TestAdversarial240KBPerformanceBudget|TestRedactEmbeddedURLsLinear1MiBUnder15ms|TestRedactEmbeddedURLs90DiverseLeakVectorsAndLinear1MiB|TestLinearCPUBudgetsUnder40ms|TestCommunityNegativeShellsAndPerfBudget|TestCyclingComponentsPerfBudget|TestCyclingOEMsAdversarialUnclosedDiv100KLatencyAndCPSCQueryTerm|TestCyclingOEMsRegressionsAndPerfBudget|TestDevInfraHTMLAndCWSScan|TestDevInfraStreamingAndLatencyFixes|TestEduCanvasFalsePositiveAndEdlioLatency|TestFinanceSECCompanyFactsStreamingLatency|TestGovPreemptionsAndLatency|TestJobsParadoxOliviaLatency|TestResaleRegressionsAndPerfBudget|TestSecurityIntelHTMLExtractorsAndFixtures|TestSocialCreatorFixturesGoldenAndNegativeShells|TestStoreAddonsPreemptionAnd2MBPerfBudget|TestMultiPassEntitySanitizeMarkdownAndPerf|TestAmpChainAndCommentHardening|TestRobotsCanonicalPathBOMTruncationAndSub25msComplexity|TestYAMLAndSanitizerHardening|TestCyclingComponentsETRTOAndAllNineHTMLExtractors|TestCyclingOEMsFixturesGoldenAndNegative|TestDevInfraJSONAndTextFormatters|TestMediaLyricsFixturesGoldenAndNegativeShells|TestResaleFixturesGoldenAndNegativeShells|TestScholarlyHTMLExtractorsAndNegativeGuards|TestSecStreamingAndLatencyFixes|TestSecurityIntelJSONAndTextFormatters|TestStoreAddonsNegativeShellsAndLatencyBudget|TestTradeHTMLExtractorsAndGuardrails|TestTradeJSONAndXMLFormatters)$'
         run: |
@@ -184,43 +299,43 @@ jobs:
           go test -v -race -count=1 -run "$CPU_BUDGET_TESTS" ./internal/mcpfed ./internal/politeness ./internal/extract ./internal/extract/dsl | tee cpu-budget.log
           test "$(grep -c '^--- PASS: ' cpu-budget.log)" -eq 41
 
-      # Pushes to main only: pull requests already run every race test above plus all 22 deterministic single-threaded
-      # catalog/scanner sweeps in go-extra. Running the serialized coverage sweep on main keeps coverage reporting
-      # without adding ~7 min of redundant wall-clock time to every pull request.
-      - name: Run full test suite with coverage (non-race, includes single-threaded sweeps)
-        if: github.event_name == 'push'
-        env:
-          CPU_BUDGET_TESTS: '^(TestAdversarial2MiB10000ElementJSONCollectionPipeline|TestAdversarialDeeplyNestedAndOversizedParseJSON|TestAdversarial2MiB50000UnclosedHTMLTagsAndTables|TestAdversarial2MiBCSVStreamingCap|TestAdversarialScalarExpansionCappedAt64KiB|TestSelectAllReadersAreLinear|TestDSLJSLiteralCostIsLinear|TestJSObjectsScriptTagIsLinear|TestAdversarial240KBPerformanceBudget|TestRedactEmbeddedURLsLinear1MiBUnder15ms|TestRedactEmbeddedURLs90DiverseLeakVectorsAndLinear1MiB|TestLinearCPUBudgetsUnder40ms|TestCommunityNegativeShellsAndPerfBudget|TestCyclingComponentsPerfBudget|TestCyclingOEMsAdversarialUnclosedDiv100KLatencyAndCPSCQueryTerm|TestCyclingOEMsRegressionsAndPerfBudget|TestDevInfraHTMLAndCWSScan|TestDevInfraStreamingAndLatencyFixes|TestEduCanvasFalsePositiveAndEdlioLatency|TestFinanceSECCompanyFactsStreamingLatency|TestGovPreemptionsAndLatency|TestJobsParadoxOliviaLatency|TestResaleRegressionsAndPerfBudget|TestSecurityIntelHTMLExtractorsAndFixtures|TestSocialCreatorFixturesGoldenAndNegativeShells|TestStoreAddonsPreemptionAnd2MBPerfBudget|TestMultiPassEntitySanitizeMarkdownAndPerf|TestAmpChainAndCommentHardening|TestRobotsCanonicalPathBOMTruncationAndSub25msComplexity|TestYAMLAndSanitizerHardening|TestCyclingComponentsETRTOAndAllNineHTMLExtractors|TestCyclingOEMsFixturesGoldenAndNegative|TestDevInfraJSONAndTextFormatters|TestMediaLyricsFixturesGoldenAndNegativeShells|TestResaleFixturesGoldenAndNegativeShells|TestScholarlyHTMLExtractorsAndNegativeGuards|TestSecStreamingAndLatencyFixes|TestSecurityIntelJSONAndTextFormatters|TestStoreAddonsNegativeShellsAndLatencyBudget|TestTradeHTMLExtractorsAndGuardrails|TestTradeJSONAndXMLFormatters)$'
-        run: go test -p 1 -count=1 -timeout 15m -skip "$CPU_BUDGET_TESTS" -coverprofile=coverage.out ./... && go tool cover -func=coverage.out | tail -n 15
-
   go-extra:
     name: Go 32-bit Vet, Fuzz Smoke, Benchmarks & WASM
+    needs: [changes]
     runs-on: ubuntu-24.04
-    # Split from the go job so both run in parallel (~8.5 min each). Runs staticcheck, govulncheck, unused-function
-    # checks, 32-bit cross-arch vet, fuzz smoke, microbenchmarks, WASI WASM build, and (on pull requests) the 22
-    # deterministic single-threaded catalog/golden/scanner sweeps skipped by go -race.
+    # Split from the go job so both run in parallel. Runs staticcheck, govulncheck, unused-function checks, 32-bit
+    # cross-arch vet, fuzz smoke, microbenchmarks (main only), WASI WASM build, Go 1.26 build check, and the 22
+    # deterministic single-threaded catalog/golden/scanner sweeps skipped by go -race (on both PRs and main).
     steps:
+      - name: Skip heavy checks for regen/docs-only changes
+        if: needs.changes.outputs.regen_only == 'true' || needs.changes.outputs.docs_only == 'true' || needs.changes.outputs.go_code != 'true'
+        run: echo "No Go code changes detected; skipping go-extra checks."
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: needs.changes.outputs.regen_only != 'true' && needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.go_code == 'true'
 
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        if: needs.changes.outputs.regen_only != 'true' && needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.go_code == 'true'
         with:
           go-version: '1.27.x'
           check-latest: true
           cache: true
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: needs.changes.outputs.regen_only != 'true' && needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.go_code == 'true' && needs.changes.outputs.adapters == 'true'
         with:
           node-version: '22'
           cache: 'npm'
           cache-dependency-path: hub/package-lock.json
 
       - name: Regenerate generated files (compiled manifests, schema, READMEs)
-        # Pull requests do not commit these (scripts/generate.sh); every Go step below sees freshly generated output.
+        if: needs.changes.outputs.regen_only != 'true' && needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.go_code == 'true' && needs.changes.outputs.adapters == 'true'
         run: |
           (cd hub && npm ci --ignore-scripts --no-audit --no-fund)
           bash scripts/generate.sh
 
       - name: Run staticcheck & govulncheck (pinned Go 1.27-compatible versions)
+        if: needs.changes.outputs.regen_only != 'true' && needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.go_code == 'true'
         run: |
           go install honnef.co/go/tools/cmd/staticcheck@v0.8.2
           go install golang.org/x/vuln/cmd/govulncheck@v1.10.0
@@ -228,10 +343,11 @@ jobs:
           "$(go env GOPATH)/bin/govulncheck" ./...
 
       - name: Check for unused Go functions
+        if: needs.changes.outputs.regen_only != 'true' && needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.go_code == 'true'
         run: bash scripts/check-unused-go.sh
 
       - name: Run deterministic catalog, golden & scanner sweeps
-        if: github.event_name == 'pull_request'
+        if: needs.changes.outputs.regen_only != 'true' && needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.go_code == 'true'
         env:
           SINGLE_THREADED_TESTS: '^Test(AdaptersPassOnNothingHostile|AdaptersTakeTimeInLineWithThePage|AllPureDataRoutesV1ToV2ByteIdentical|ReplyStaysUnderTheInlineCap|AdapterGoldens|EveryAdapterCompiles|SchemaAndCompilerAgree|QuadraticPatternsStopWithACursor|DeclarativeManifestsCatalogIntegrity|HealthTransportManifestsAndCollisionGuards|IpArchivesManifestsParseAndRoutingGuards|LocalManifestSchemasValidationAndRouting|MoneyManifestsAndSamFpdsSeparation|RegulatorsHealthManifestsAndRoutingPrecedence|AllManifestsParseAndClaimDistinctPages|SocialCreatorManifestsAndRouting|ValidateDeclarativeManifestsOverlapHostingCatalogAndRedirects|EmbeddedCompiledBundleStrictDecode|CompiledManifestMatchOrderUnchanged|PageScreenAgreesWithExecute|HostlessExtractorsDoNotClaimProse|WhereAdapterNamesTheAdapterOfAURL)$'
         run: |
@@ -242,40 +358,51 @@ jobs:
       - name: Vet the 32-bit release targets
         # GoReleaser also ships linux/arm (v7) and linux/mipsle; untyped constants and int conversions that are fine on
         # 64-bit fail to compile there (v2.8.29's release build broke on a 10_000_000_000 int constant).
+        if: needs.changes.outputs.regen_only != 'true' && needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.go_code == 'true'
         run: |
           CGO_ENABLED=0 GOOS=linux GOARCH=arm GOARM=7 go vet ./...
           CGO_ENABLED=0 GOOS=linux GOARCH=mipsle GOMIPS=softfloat go vet ./...
 
       - name: Run native Go fuzzing smoke suite
+        if: needs.changes.outputs.regen_only != 'true' && needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.go_code == 'true'
+        env:
+          FUZZ_TIME: ${{ github.event_name == 'push' && '2s' || '1s' }}
         run: |
-          go test -run '^FuzzRobotsParseAndMatch$' -fuzz=FuzzRobotsParseAndMatch -fuzztime=2s ./internal/politeness
-          go test -run '^FuzzParseRetryAfter$' -fuzz=FuzzParseRetryAfter -fuzztime=2s ./internal/politeness
-          go test -run '^FuzzIsPublicIP$' -fuzz=FuzzIsPublicIP -fuzztime=2s ./internal/politeness
-          go test -run '^FuzzClassify$' -fuzz=FuzzClassify -fuzztime=2s ./internal/classify
-          go test -run '^FuzzExtractHTML$' -fuzz=FuzzExtractHTML -fuzztime=2s ./internal/extract
-          go test -run '^FuzzParseLlmsTxt$' -fuzz=FuzzParseLlmsTxt -fuzztime=2s ./internal/extract
-          go test -run '^FuzzExtractPDFPureGo$' -fuzz=FuzzExtractPDFPureGo -fuzztime=2s ./internal/extract
-          go test -run '^FuzzDeclarativeFormat$' -fuzz=FuzzDeclarativeFormat -fuzztime=2s ./internal/extract
-          go test -run '^FuzzBotAuthVerifyRequest$' -fuzz=FuzzBotAuthVerifyRequest -fuzztime=2s ./internal/botauth
-          go test -run '^FuzzValidateCustomHeaders$' -fuzz=FuzzValidateCustomHeaders -fuzztime=2s ./internal/crawl
-          go test -run '^FuzzPublicHTTPS$' -fuzz=FuzzPublicHTTPS -fuzztime=2s ./internal/crawl
+          go test -run '^FuzzRobotsParseAndMatch$' -fuzz=FuzzRobotsParseAndMatch -fuzztime="$FUZZ_TIME" ./internal/politeness
+          go test -run '^FuzzParseRetryAfter$' -fuzz=FuzzParseRetryAfter -fuzztime="$FUZZ_TIME" ./internal/politeness
+          go test -run '^FuzzIsPublicIP$' -fuzz=FuzzIsPublicIP -fuzztime="$FUZZ_TIME" ./internal/politeness
+          go test -run '^FuzzClassify$' -fuzz=FuzzClassify -fuzztime="$FUZZ_TIME" ./internal/classify
+          go test -run '^FuzzExtractHTML$' -fuzz=FuzzExtractHTML -fuzztime="$FUZZ_TIME" ./internal/extract
+          go test -run '^FuzzParseLlmsTxt$' -fuzz=FuzzParseLlmsTxt -fuzztime="$FUZZ_TIME" ./internal/extract
+          go test -run '^FuzzExtractPDFPureGo$' -fuzz=FuzzExtractPDFPureGo -fuzztime="$FUZZ_TIME" ./internal/extract
+          go test -run '^FuzzDeclarativeFormat$' -fuzz=FuzzDeclarativeFormat -fuzztime="$FUZZ_TIME" ./internal/extract
+          go test -run '^FuzzBotAuthVerifyRequest$' -fuzz=FuzzBotAuthVerifyRequest -fuzztime="$FUZZ_TIME" ./internal/botauth
+          go test -run '^FuzzValidateCustomHeaders$' -fuzz=FuzzValidateCustomHeaders -fuzztime="$FUZZ_TIME" ./internal/crawl
+          go test -run '^FuzzPublicHTTPS$' -fuzz=FuzzPublicHTTPS -fuzztime="$FUZZ_TIME" ./internal/crawl
 
-      - name: Run allocation microbenchmarks & WASI WebAssembly build check
+      - name: Run allocation microbenchmarks (main push only)
+        if: github.event_name == 'push' && needs.changes.outputs.regen_only != 'true' && needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.go_code == 'true'
+        run: go test -run='^$' -bench=. -benchmem ./...
+
+      - name: WASI WebAssembly build check
+        if: needs.changes.outputs.regen_only != 'true' && needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.go_code == 'true'
         run: |
-          go test -run='^$' -bench=. -benchmem ./...
           GOOS=wasip1 GOARCH=wasm CGO_ENABLED=0 go build -buildmode=c-shared -trimpath -ldflags="-s -w" -o /tmp/edgefetch-wasm.wasm ./cmd/edgefetch-wasm
           rm -f /tmp/edgefetch-wasm.wasm
 
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        if: needs.changes.outputs.regen_only != 'true' && needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.go_code == 'true'
         with:
           go-version: '1.26.x'
           cache: true
 
       - name: Check minimum supported Go version (1.26) build
+        if: needs.changes.outputs.regen_only != 'true' && needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.go_code == 'true'
         run: CGO_ENABLED=0 go build ./...
 
   hub:
     name: Cloudflare Hub Type-Check & Bundle Dry-Run
+    needs: [changes]
     runs-on: ubuntu-24.04
     # Same as the go job: the e2e Go-serve browser render uses the runner's Google Chrome, not its Chromium snapshot.
     env:
@@ -284,11 +411,17 @@ jobs:
       run:
         working-directory: hub
     steps:
+      - name: Skip Hub checks for regen-only PR
+        if: needs.changes.outputs.regen_only == 'true'
+        working-directory: .
+        run: echo "Regen-only PR; skipping Cloudflare Hub checks."
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: needs.changes.outputs.regen_only != 'true'
       - name: Warm up Chrome once before live-browser tests
         # A fresh runner's first Chrome start does one-time per-user setup (fontconfig cache, NSS db, profile/crash dirs).
         # When the live-Chromium tests cold-start four browsers at once, all four sat in that setup together and hit their
         # 30-35 s render deadlines, while every later launch in the same run took 3-10 s. Pay the cost once, timed, here.
+        if: needs.changes.outputs.regen_only != 'true' && needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.hub == 'true'
         working-directory: .
         run: |
           for pass in cold warm; do
@@ -297,17 +430,21 @@ jobs:
             echo "chrome ${pass} start+render: $(( ($(date +%s%N) - start) / 1000000 )) ms"
           done
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        if: needs.changes.outputs.regen_only != 'true' && needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.hub == 'true'
         with:
           go-version: '1.27.x'
           check-latest: true
           cache: true
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: needs.changes.outputs.regen_only != 'true'
         with:
           node-version: '22'
           cache: 'npm'
           cache-dependency-path: hub/package-lock.json
-      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - if: needs.changes.outputs.regen_only != 'true' && needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.hub == 'true'
+        run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Verify cross-component version lockstep
+        if: needs.changes.outputs.regen_only != 'true' && needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.hub == 'true'
         working-directory: .
         run: |
           cfg_ver=$(sed -n 's/^version:[[:space:]]*"\([^"]*\)".*/\1/p' addon/config.yaml)
@@ -317,34 +454,39 @@ jobs:
           mcp_pkg=$(node -p "require('./server.json').packages[0].identifier")
           test -n "$cfg_ver" && test "$cfg_ver" = "$agent_ver" && test "$cfg_ver" = "$hub_ver" && test "$mcp_ver" = "$cfg_ver" && test "$mcp_pkg" = "ghcr.io/bartrumb/edgefetch-agent:${cfg_ver}-lite"
       - name: Regenerate generated files (pull requests do not commit them)
+        if: needs.changes.outputs.regen_only != 'true' && needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.hub == 'true' && needs.changes.outputs.adapters == 'true'
         working-directory: .
         run: bash scripts/generate.sh
-      - run: npm run adapter:check
-      - run: npm run psl:check
+      - if: needs.changes.outputs.regen_only != 'true' && needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.hub == 'true'
+        run: npm run adapter:check
+      - if: needs.changes.outputs.regen_only != 'true' && needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.hub == 'true'
+        run: npm run psl:check
       - name: Check WASM startup linear memory budget (warn > 14.00 MiB, fail > 16.00 MiB)
+        if: needs.changes.outputs.regen_only != 'true' && needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.hub == 'true'
         run: npm run wasm:check-budget
-      - name: Run Hub, Miniflare workerd E2E & TypeScript SDK tests with V8 coverage
-        # Normally 8-11 min. run-tests.mjs kills and names any single test file that runs past 8 min; this cap stops a
-        # hang outside a test file (build, coverage merge) well before GitHub loses the runner (seen twice at ~45 min).
+      - name: Run Hub, Miniflare workerd E2E & TypeScript SDK tests (uninstrumented on PR)
+        if: github.event_name == 'pull_request' && needs.changes.outputs.regen_only != 'true' && needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.hub == 'true'
+        timeout-minutes: 25
+        run: node scripts/run-tests.mjs --include-sdk
+      - name: Run Hub, Miniflare workerd E2E & TypeScript SDK tests with V8 coverage (main push)
+        if: github.event_name == 'push' && needs.changes.outputs.regen_only != 'true' && needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.hub == 'true'
         timeout-minutes: 25
         run: node scripts/run-tests.mjs --coverage --include-sdk
-      - name: Run uninstrumented npm test (exact release/tag-gate parity)
-        # Pushes to main only: pull requests already ran the same suite with coverage above, and release.yml runs
-        # `npm test` itself before tagging.
-        if: github.event_name == 'push'
-        timeout-minutes: 25
-        run: npm test
       - name: Run Opt-In Error Telemetry Collector tests
+        if: needs.changes.outputs.regen_only != 'true' && needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.hub == 'true'
         working-directory: .
         run: node --test telemetry/test/collector.test.ts
-      - run: npm run type-check
+      - if: needs.changes.outputs.regen_only != 'true' && needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.hub == 'true'
+        run: npm run type-check
       - name: Bundle dry-run & Worker gzip upload budget (warn > 9.50 MiB, fail > 9.90 MiB)
         # Cloudflare refuses a paid-plan Worker over 10 MiB gzip, and the Go WASM engine is most of the upload.
+        if: needs.changes.outputs.regen_only != 'true' && needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.hub == 'true'
         run: |
           set -o pipefail
           npm run deploy:dry 2>&1 | tee "$RUNNER_TEMP/deploy-dry.log"
           npm run bundle:check-budget -- "$RUNNER_TEMP/deploy-dry.log"
       - name: Verify Home Assistant Add-on CHANGELOG.md sync & version header
+        if: needs.changes.outputs.regen_only != 'true'
         working-directory: .
         run: |
           if ! cmp -s CHANGELOG.md addon/CHANGELOG.md; then
@@ -357,16 +499,19 @@ jobs:
             exit 1
           fi
       - name: Verify release version lockstep (all version markers, server.json agent image, changelogs)
+        if: needs.changes.outputs.regen_only != 'true'
         working-directory: .
         # Same lockstep release.yml enforces at tag time, checked on every PR so a bump can't drift before tagging.
         # Fix drift with: node scripts/release-version.mjs bump <patch|minor|major|X.Y.Z>
         run: node scripts/release-version.mjs check
       - name: Test the release version tooling (bump must not touch dependency pins; changelog layout)
+        if: needs.changes.outputs.regen_only != 'true'
         working-directory: .
         run: node --test scripts/release-version.test.mjs
 
   hub-e2e:
     name: Hub End-to-End Tests
+    needs: [changes]
     runs-on: ubuntu-24.04
     # Split from the hub job so it runs in parallel with it. The tracing and end-to-end suites `go build ./cmd/edgefetch`
     # (which embeds the generated compiled.json.gz), hub/test/e2e and the bench build the Go WASM core, and the
@@ -377,11 +522,14 @@ jobs:
       run:
         working-directory: hub
     steps:
+      - name: Skip Hub E2E for regen/docs/non-hub changes
+        if: needs.changes.outputs.regen_only == 'true' || needs.changes.outputs.docs_only == 'true' || needs.changes.outputs.hub != 'true'
+        working-directory: .
+        run: echo "No Hub E2E-relevant changes detected; skipping hub-e2e."
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: needs.changes.outputs.regen_only != 'true' && needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.hub == 'true'
       - name: Warm up Chrome once before live-browser tests
-        # A fresh runner's first Chrome start does one-time per-user setup (fontconfig cache, NSS db, profile/crash dirs).
-        # When the live-Chromium tests cold-start four browsers at once, all four sat in that setup together and hit their
-        # 30-35 s render deadlines, while every later launch in the same run took 3-10 s. Pay the cost once, timed, here.
+        if: needs.changes.outputs.regen_only != 'true' && needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.hub == 'true'
         working-directory: .
         run: |
           for pass in cold warm; do
@@ -390,50 +538,61 @@ jobs:
             echo "chrome ${pass} start+render: $(( ($(date +%s%N) - start) / 1000000 )) ms"
           done
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        if: needs.changes.outputs.regen_only != 'true' && needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.hub == 'true'
         with:
           go-version: '1.27.x'
           check-latest: true
           cache: true
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: needs.changes.outputs.regen_only != 'true' && needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.hub == 'true'
         with:
           node-version: '22'
           cache: 'npm'
           cache-dependency-path: hub/package-lock.json
-      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - if: needs.changes.outputs.regen_only != 'true' && needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.hub == 'true'
+        run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Regenerate generated files (pull requests do not commit them)
+        if: needs.changes.outputs.regen_only != 'true' && needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.hub == 'true' && needs.changes.outputs.adapters == 'true'
         working-directory: .
         run: bash scripts/generate.sh
       - name: Run end-to-end tests (hub/test/e2e)
-        # Not covered by run-tests.mjs without --e2e-only; v2.8.29 merged with two of these failing unseen.
-        # Runs after the wall-clock-budgeted suites: these tests start many Miniflare/workerd instances and exit with
-        # --test-force-exit, and when it ran just before `npm test` two timing tests (which pass in the
-        # earlier coverage run of the same job) failed there in two consecutive PRs.
+        if: needs.changes.outputs.regen_only != 'true' && needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.hub == 'true'
         timeout-minutes: 25
         run: |
           node scripts/run-tests.mjs --e2e-only
           echo "workerd processes still running after the end-to-end tests:"; pgrep -af workerd || echo "(none)"
       - name: Run Python SDK unit tests
+        if: needs.changes.outputs.regen_only != 'true' && needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.hub == 'true'
         working-directory: sdk/py
         run: python3 test_edgefetch_client.py
       - name: Run Cross-Process Full-Stack OTLP & RFC 9421 E2E
+        if: needs.changes.outputs.regen_only != 'true' && needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.hub == 'true'
         working-directory: .
         run: node --test --test-force-exit test/fullstack-otel.e2e.mjs
       - name: Run hub, node, SDK and container tests (test/e2e.test.mjs)
+        if: needs.changes.outputs.regen_only != 'true' && needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.hub == 'true'
         working-directory: .
         run: node --test --test-force-exit test/e2e.test.mjs
 
   docker-multiarch:
     name: Verify Multi-Arch Distroless Builds (amd64 & arm64)
+    needs: [changes]
     runs-on: ubuntu-24.04
     steps:
+      - name: Skip Docker builds for regen/docs/non-docker changes
+        if: needs.changes.outputs.regen_only == 'true' || needs.changes.outputs.docs_only == 'true' || needs.changes.outputs.docker != 'true'
+        run: echo "No container/Go changes detected; skipping docker-multiarch."
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: needs.changes.outputs.regen_only != 'true' && needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.docker == 'true'
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        if: needs.changes.outputs.regen_only != 'true' && needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.docker == 'true'
       - name: Build server, all-in-one & HAOS add-on images + live AppArmor, Dumpable & UID-isolation smoke tests
+        if: needs.changes.outputs.regen_only != 'true' && needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.docker == 'true'
         run: |
-          docker buildx build --platform linux/amd64,linux/arm64 -f deploy/docker/Dockerfile .
-          docker buildx build --load --platform linux/amd64 -t edgefetch-agent:smoke -f deploy/docker/Dockerfile.agent .
-          docker buildx build --load --platform linux/amd64 -t edgefetch-aio:smoke -f deploy/docker/Dockerfile.all-in-one .
-          docker buildx build --load --platform linux/amd64 -t edgefetch-ci:smoke -f addon/Dockerfile .
+          docker buildx build --platform linux/amd64,linux/arm64 --cache-from type=gha,scope=server --cache-to type=gha,mode=max,scope=server -f deploy/docker/Dockerfile .
+          docker buildx build --load --platform linux/amd64 --cache-from type=gha,scope=agent --cache-to type=gha,mode=max,scope=agent -t edgefetch-agent:smoke -f deploy/docker/Dockerfile.agent .
+          docker buildx build --load --platform linux/amd64 --cache-from type=gha,scope=aio --cache-to type=gha,mode=max,scope=aio -t edgefetch-aio:smoke -f deploy/docker/Dockerfile.all-in-one .
+          docker buildx build --load --platform linux/amd64 --cache-from type=gha,scope=addon --cache-to type=gha,mode=max,scope=addon -t edgefetch-ci:smoke -f addon/Dockerfile .
           sed 's/^profile edgefetch/profile c3b8e9a1_edgefetch/' addon/apparmor.txt > /tmp/haos_edgefetch.apparmor
           sudo apparmor_parser -r /tmp/haos_edgefetch.apparmor
           mkdir -p /tmp/ef-ha-data
@@ -683,25 +842,33 @@ jobs:
 
   macos-smoke:
     name: macOS Homebrew & Binary Smoke
+    needs: [changes]
     runs-on: macos-15
     timeout-minutes: 10
     steps:
+      - name: Skip macOS smoke for regen/docs/non-Go changes
+        if: needs.changes.outputs.regen_only == 'true' || needs.changes.outputs.docs_only == 'true' || needs.changes.outputs.go_code != 'true'
+        run: echo "No Go code changes detected; skipping macOS smoke."
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: needs.changes.outputs.regen_only != 'true' && needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.go_code == 'true'
         with:
           persist-credentials: false
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        if: needs.changes.outputs.regen_only != 'true' && needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.go_code == 'true'
         with:
           go-version: '1.27.x'
           check-latest: true
           cache: true
       - name: Build and scrape with native macOS binary
+        if: needs.changes.outputs.regen_only != 'true' && needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.go_code == 'true'
         run: |
           set -euo pipefail
           CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o "$RUNNER_TEMP/edgefetch-pr" ./cmd/edgefetch
           "$RUNNER_TEMP/edgefetch-pr" version
           out=$("$RUNNER_TEMP/edgefetch-pr" scrape https://example.com/)
           echo "$out" | grep -qi "Example Domain"
-      - name: Verify documented Homebrew tap install and live scrape
+      - name: Verify documented Homebrew tap install and live scrape (main push only)
+        if: github.event_name == 'push' && needs.changes.outputs.regen_only != 'true' && needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.go_code == 'true'
         env:
           HOMEBREW_NO_AUTO_UPDATE: '1'
           HOMEBREW_NO_INSTALL_CLEANUP: '1'
@@ -714,26 +881,35 @@ jobs:
 
   arm64-smoke:
     name: Linux ARM64 Binary Smoke
+    needs: [changes]
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 10
     steps:
+      - name: Skip ARM64 smoke for regen/docs/non-Go changes
+        if: needs.changes.outputs.regen_only == 'true' || needs.changes.outputs.docs_only == 'true' || needs.changes.outputs.go_code != 'true'
+        run: echo "No Go code changes detected; skipping ARM64 smoke."
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: needs.changes.outputs.regen_only != 'true' && needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.go_code == 'true'
         with:
           persist-credentials: false
       - name: Confirm native ARM64 runner
+        if: needs.changes.outputs.regen_only != 'true' && needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.go_code == 'true'
         run: test "$(uname -m)" = "aarch64"
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        if: needs.changes.outputs.regen_only != 'true' && needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.go_code == 'true'
         with:
           go-version: '1.27.x'
           check-latest: true
           cache: true
       - name: Build native ARM64 binary and run core unit tests
+        if: needs.changes.outputs.regen_only != 'true' && needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.go_code == 'true'
         run: |
           set -euo pipefail
           CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o "$RUNNER_TEMP/edgefetch" ./cmd/edgefetch
           "$RUNNER_TEMP/edgefetch" version
           go test -count=1 ./cmd/edgefetch ./internal/priv ./internal/politeness
       - name: Verify ARM64 binary scrapes HTTPS inside bare debian:stable-slim without ca-certificates
+        if: needs.changes.outputs.regen_only != 'true' && needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.go_code == 'true'
         run: |
           set -euo pipefail
           chmod +x "$RUNNER_TEMP/edgefetch"

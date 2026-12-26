@@ -319,7 +319,12 @@ standalone CLI and stdio MCP runs do not sign requests. [SIGNED-REQUESTS.md](SIG
 **A page comes back empty or incomplete.** Try `--render` or `renderMode: "always"`. If that works, the page builds its
 content with JavaScript. `edgefetch doctor` shows whether a browser was found.
 
-**Rendering does not work in Docker.** The container probably runs without the seccomp profile shown above.
+**Rendering does not work in Docker.** The container probably runs without the seccomp profile shown above. On Ubuntu
+24.04+, `kernel.apparmor_restrict_unprivileged_userns=1` can also block Chromium's inner user-namespace sandbox inside
+Docker even with `deploy/seccomp/chromium-sandbox.json` attached. If you control the host, allow unprivileged user
+namespaces for that container via an AppArmor profile (or set `sysctl kernel.apparmor_restrict_unprivileged_userns=0` on
+dedicated hosts). Only use `EDGEFETCH_ALLOW_NO_SANDBOX=1` when you accept shared-UID container confinement (Chromium
+shares UID `65532` with the Go worker; see [SECURITY.md](../SECURITY.md)).
 
 **`robots` or `challenge`.** The site does not want automated access to that page, and EdgeFetch stops there. Look for an
 API, a feed, or permission from the site.
@@ -369,9 +374,9 @@ both.
 | `AGENT_TOKENS` | none | Token per node: `{"home-1":"...","desk-1":"..."}`. | both |
 | `AGENT_TOKEN` | none | One token for all nodes that have none of their own. | both |
 | `SESSION_SECRET` | from the caller token | Signs `/admin` sessions, which last 8 hours (at least 24 characters when set). | both |
-| `VAULT_MASTER_KEY` | none | Encrypts stored credentials. On CF, needed to enter provider keys in `/admin`. | both |
+| `VAULT_MASTER_KEY` | none | Encrypts stored credentials via HKDF-SHA256 + AES-256-GCM. Use high-entropy random bytes (`openssl rand -hex 32`), never a passphrase; back it up separately from the DB. On CF, needed to enter provider keys in `/admin`. | both |
 | `OAUTH_REDIRECT_ALLOWLIST` | localhost only | Hosts that OAuth clients may return to (see [AI-app OAuth callback hosts](#ai-app-oauth-callback-hosts)). | both |
-| `ROBOTS_BYPASS_HOSTS` | none | Your own sites, where `robots.txt` may be skipped. | both |
+| `ROBOTS_BYPASS_HOSTS` | none | External public domains, `*.domain`, or `*` (all external public domains, including `strict_robots` adapters) where `respectRobots: false` is permitted; logged per request. | both |
 | `WEBHOOK_SECRET` | none | Signs webhooks (HMAC-SHA256). | both |
 | `BOT_CONTACT_URL` | this project | Contact for site owners, shown in `/.well-known/edgefetch-bot.json`. | both |
 | `EDGEFETCH_DATA_DIR` | none; `/data/hub` in images | Where the hub keeps its data. Empty means memory only. | Go |
@@ -424,7 +429,7 @@ List only the hosts of apps you connect to your hub in `OAUTH_REDIRECT_ALLOWLIST
 | `EDGEFETCH_PAUSE_JITTER_MS` | `400` | Random extra delay, up to 30000 ms. Add-on: `pause_jitter_ms`. |
 | `EDGEFETCH_MAX_JOBS` | `3`, or fewer with little memory | Jobs at the same time, 1 to 4. Add-on: `max_jobs`. |
 | `EDGEFETCH_ALLOWED_HOSTS` | all public hosts | Fetch only from these domains and their subdomains. Add-on: `allowed_hosts`. |
-| `EDGEFETCH_ROBOTS_BYPASS_HOSTS` | none | Your own sites, where `robots.txt` may be skipped. Add-on: `robots_bypass_hosts`. |
+| `EDGEFETCH_ROBOTS_BYPASS_HOSTS` | none | External public domains, `*.domain`, or `*` where `respectRobots: false` is permitted on standalone nodes (logged per request). Add-on: `robots_bypass_hosts`. |
 | `EDGEFETCH_MAX_FEED_BYTES` | 256 MiB | Largest feed or file to download, at most 1 GiB. Uses temporary disk space. |
 | `EDGEFETCH_MAX_PDF_BYTES` | 64 MiB | Largest PDF, at most 256 MiB. |
 | `EDGEFETCH_PROXY_URL` | none | SOCKS5 proxy for site traffic. `--proxy=` wins. |

@@ -29,12 +29,14 @@ power to do harm without asking you.
 
 ## The parts in more detail
 
-**Nodes** open no port. They connect out to the hub over TLS and accept only fetch jobs. They are not a general proxy.
+**Nodes** open no port. They connect out to the hub over TLS 1.2+ (`internal/ws/client.go` pins classic ECDHE curves `X25519`/`P-256`/`P-384` so post-quantum hybrid key shares do not push `ClientHello` packets past PPPoE, WireGuard, or VM NAT MTU limits) and accept only fetch jobs. They are not a general proxy.
 
 **Private networks.** Blocked are loopback, private and carrier-grade ranges (so also Tailscale), link-local addresses
-including cloud metadata, and IPv6 outside global unicast, along with the ranges that embed IPv4 addresses. The check
-runs in the dialer, between DNS and `connect`, so a name that changes its address in between does not get through.
-`Authorization` and `Cookie` headers are dropped when a redirect leaves the original site.
+including cloud metadata, and IPv6 outside global unicast, along with the ranges that embed IPv4 addresses. For direct
+and `socks5://` connections, the check runs in the dialer between DNS and `connect`, so a name that changes its address
+in between does not get through. When an operator configures `socks5h://`, DNS resolution is delegated to the upstream
+proxy, so EdgeFetch can only reject IP literals and local names; the proxy operator must enforce private-network egress
+blocks. `Authorization` and `Cookie` headers are dropped when a redirect leaves the original site.
 
 **The browser.** Chromium renders pages in its own sandbox and sends its traffic through a local proxy that applies the
 same address rules. If the sandbox is not available, as in a container without the
@@ -42,11 +44,20 @@ same address rules. If the sandbox is not available, as in a container without t
 overrides that; `EDGEFETCH_REQUIRE_BROWSER_SANDBOX=1` forbids the override. Chromium and `pdftotext` start with a
 minimal environment, so they do not see your tokens.
 
+| Mode reported by `list_agents` | Chromium inner userns sandbox | UID & isolation notes |
+|---|---|---|
+| `browserSandbox: "on"` | Enabled | Separate browser sandbox processes inside the container or host OS (default when `deploy/seccomp/chromium-sandbox.json` is attached and unprivileged user namespaces are allowed). |
+| `browserSandbox: "off"` (`browserConfinement: "container-mac+loopback-proxy"`) | Disabled (`EDGEFETCH_ALLOW_NO_SANDBOX=1` / `allow_no_sandbox_browser`) | Chromium shares UID `65532` with the Go worker process inside the container; relies on container MAC/AppArmor, unnamed stdio pipe, scrubbed env, ephemeral profile dir, and the loopback CONNECT proxy below. |
+
+On Ubuntu 24.04+, `kernel.apparmor_restrict_unprivileged_userns=1` blocks Chromium's inner user-namespace sandbox inside
+Docker even when `deploy/seccomp/chromium-sandbox.json` is attached. See
+[docs/USAGE.md](docs/USAGE.md#troubleshooting) for host options.
+
 When a container or Home Assistant OS node runs with Chromium's inner user-namespace sandbox disabled (`browserSandbox: "off"`),
 `list_agents` reports `browserConfinement: "container-mac+loopback-proxy"`. The compensating isolation layers enforced on those
 nodes are:
 
-- **Process & MAC confinement:** the add-on drops from root to an unprivileged user before opening network connections, runs
+- **Process & MAC confinement:** the add-on drops from root to an unprivileged user (UID `65532`) before opening network connections, runs
   under its container MAC / AppArmor profile, and controls Chromium over an unnamed stdio pipe with no remote-debugging TCP port.
 - **Credential isolation:** Chromium starts with a scrubbed minimal environment containing zero Hub, OAuth, vault, or API tokens.
 - **Filesystem & session isolation:** each browser instance uses a fresh ephemeral temporary profile directory (no host cookies
@@ -74,9 +85,22 @@ hub mode; it has no access to the Home Assistant API and no host network.
 
 **Site adapters** are YAML. They contain no code, and they cannot see secrets or choose a private address.
 
-**robots.txt** is a courtesy, not a security boundary, but people ask. Callers cannot switch it off. A hub's owner can
-list hosts they run or have permission to crawl in `ROBOTS_BYPASS_HOSTS`, and each such fetch is recorded. The optional
-browser-extension node does not check it.
+**Stored credential vault.** `VAULT_MASTER_KEY` is fed directly into `HKDF-SHA256` (no slow password stretching) and
+must be high-entropy random bytes generated with `openssl rand -hex 32` — never a human passphrase. Back it up separately
+from the database: losing the key makes stored credentials unrecoverable. Changing the key requires re-entering stored
+secrets; if a master key is compromised, rotate it and revoke/rotate the downstream credentials encrypted under it.
+Current AES-256-GCM envelopes bind user ID, row ID, and origin in AAD (blocking cross-user and cross-row ciphertext
+substitution), but do not include a secret version counter, so an attacker with write access to the database could roll
+back a single row to an older ciphertext captured under the same key.
+
+**robots.txt** is a courtesy, not a security boundary, but people ask. Callers cannot switch it off. Hub and node
+operators can exempt external public domains (explicit names, `*.domain`, or `*` for all external public domains,
+including adapters marked `strict_robots`; IP literals and internal/LAN hosts remain blocked) via
+`ROBOTS_BYPASS_HOSTS` / `EDGEFETCH_ROBOTS_BYPASS_HOSTS` or `/admin` Settings, and each bypassed fetch is recorded.
+Mid-stream `/robots.txt` read errors fail closed for 60 seconds (`robots_read_error`), while fetch timeouts and chains
+exceeding five redirects fail open per RFC 9309 so an unreachable `/robots.txt` does not permanently stall legitimate
+fetches. The browser extension in `extensions/browser-clipper` is a user-initiated tab clipper only; remote browser-node
+mode has been removed.
 
 ## What is left to you
 

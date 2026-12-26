@@ -96,9 +96,10 @@ much as its content:
 |---|---|
 | 2xx | parsed and cached for up to 24 hours |
 | 4xx other than 429 | everything allowed |
-| more than five redirects | everything allowed |
-| timeout or network error | everything allowed; the file is asked for again after 60 seconds |
-| cut off midway | the whole lines that arrived count, for 60 seconds |
+| more than five redirects | everything allowed (RFC 9309 §2.3.1.2) |
+| timeout or network error | everything allowed (RFC 9309 §2.3.1.4); the file is asked for again after 60 seconds |
+| timeout mid-body (5 s tarpit) | the whole lines that arrived count, for 60 seconds |
+| cut off by I/O error | everything disallowed for 60 seconds (`robots_read_error`) |
 | 429 or 5xx | everything disallowed for 60 seconds |
 
 - The fetch does not inherit the caller's cancellation (`context.WithoutCancel`), but it has its own five-second
@@ -358,6 +359,10 @@ more places than `keys/`: `internal/release/release.go`, `hub/keys/release-signi
 `.github/workflows/upstream-sync.yml`.
 Replace it in all of them at once.
 
+- The outbound node WebSocket (`internal/ws/client.go`) enforces `MinVersion: tls.VersionTLS12` and pins classic ECDHE
+  curves (`X25519`, `P-256`, `P-384`) so post-quantum hybrid `ClientHello` shares do not exceed PPPoE, WireGuard, or VM
+  NAT bridge MTU limits.
+
 ## Limits worth knowing
 
 Most constants are easy to find. These depend on each other:
@@ -375,8 +380,6 @@ Most constants are easy to find. These depend on each other:
 
 ## The browser extension
 
-The extension in `extensions/browser-clipper` can act as a node when the user turns that on. It is a much smaller
-implementation than the Go node. It checks URLs against its own rules and sends no cookies, but a browser extension
-cannot inspect the address a name resolved to, so it has no protection against DNS rebinding. It also does not read
-`robots.txt`. Browsers hide the target of a manual redirect, so it reports redirects as errors. It declares no
-capabilities, so jobs that need a browser renderer go to other nodes.
+The extension in `extensions/browser-clipper` is a user-initiated Tab Clipper only. When you click **Clip Active Tab**, it
+reads the current tab DOM via `activeTab` + `scripting` and POSTs it to `/v1/ingest-tab` on a configured HTTPS hub (or
+loopback `http://127.0.0.1`, `http://localhost`, or `http://[::1]`). Remote browser-node WebSocket mode is not included.

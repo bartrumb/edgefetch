@@ -156,4 +156,4 @@ Both the Cloudflare Hub (`hub/src/storage.ts`, D1, R2, Workflows) and the pure-G
 | `hub/src/admin` | `/admin` console APIs and UI (fleet health, node tokens, caller keys, OAuth clients, connector vault, access policies, logs). |
 | `hub/src/mcp.ts`, `hub/src/mcp-federation.ts`, `hub/src/mcp-vault.ts` | Streamable HTTP `/mcp` server (20 canonical tools), remote MCP federation, and WebCrypto AAD-bound vault storage. |
 | `hub/src/web-search.ts`, `hub/src/crawl-job.ts`, `hub/src/ingest.ts` | Hub-side keyed search fan-out + rerank, background `CrawlWorkflow`, and `IngestWorkflow`. |
-| `extensions/browser-clipper` | Optional browser-extension node (no `robots.txt` or post-DNS SSRF dialer; never handles browser-render jobs). |
+| `extensions/browser-clipper` | User-initiated Tab Clipper extension that posts the active tab DOM to `/v1/ingest-tab` over HTTPS or loopback HTTP. |

@@ -59,9 +59,9 @@ Pages without a matching adapter are fetched over HTTP/2, stripped of navigation
 
 In the 2026-12-25 live sweep ([`docs/adapters/live-status.json`](docs/adapters/live-status.json)), **398 of 492** adapters worked out of the box, **46** required a user-supplied API key, **25** were refused by site anti-bot checks, **11** were disallowed by `robots.txt` (including Reddit, Trustpilot, and Lobsters, which are not bypassed), and **12** had no public demo output or awaited route updates.
 
-**2. Polite by default, no bypasses.** Every request and redirect checks `robots.txt` and `Content-Signal`, honors `Crawl-delay` and `Retry-After`, uses a site-specific adapter first when one matches and falls back to `llms.txt` / companion or negotiated Markdown when offered, and stops cleanly at a login wall, CAPTCHA, or WAF challenge instead of rotating identities or solving challenges. You can exempt hosts you own. *(The optional [browser extension](extensions/browser-clipper) node is the one exception: it does not read `robots.txt`.)*
+**2. Polite by default.** Every request and redirect checks `robots.txt` and `Content-Signal`, honors `Crawl-delay` and `Retry-After`, uses a site-specific adapter first when one matches and falls back to `llms.txt` / companion or negotiated Markdown when offered, and stops cleanly at a login wall, CAPTCHA, or WAF challenge instead of rotating identities or solving challenges. Callers cannot turn off `robots.txt`; hub and node operators can exempt specific domains (or `*` for all external public domains, including adapters marked `strict_robots`) via `ROBOTS_BYPASS_HOSTS` / `EDGEFETCH_ROBOTS_BYPASS_HOSTS`, and every bypass is logged per request.
 
-**3. Treats both URLs and page bodies as hostile.** Destinations are validated after DNS resolution at `connect()` time (blocking loopback, RFC 1918, CGNAT/Tailscale, and cloud metadata IPs across redirects and Chromium sub-requests). Hidden text, zero-width smuggling characters, and unsafe link schemes are sanitized before Markdown reaches your model, and suspected prompt injections are flagged.
+**3. Treats both URLs and page bodies as hostile.** Destinations are validated after DNS resolution at `connect()` time (blocking loopback, RFC 1918, CGNAT/Tailscale, and cloud metadata IPs across redirects and Chromium sub-requests; when using an operator-configured `socks5h://` proxy, DNS resolution happens on the proxy and the proxy must enforce its own egress rules). Hidden text, zero-width smuggling characters, and unsafe link schemes are sanitized before Markdown reaches your model, and suspected prompt injections are flagged.
 
 **4. Zero telemetry, minimal dependencies.** The CLI and MCP server do not phone home or check for updates unless you opt in (`DO_NOT_TRACK=1` disables both). The Go engine depends on a single external module (`github.com/coder/websocket`) and compiles to one static binary — plus a WASI WebAssembly module shared verbatim by the optional Cloudflare Worker hub.
 
@@ -125,7 +125,7 @@ Launch the zero-cloud local stack (Go Hub + 2 sandboxed worker nodes, bound stri
 
 ```bash
 git clone https://github.com/bartrumb/edgefetch.git && cd edgefetch
-export CALLER_TOKEN="$(openssl rand -hex 24)" AGENT_TOKEN="$(openssl rand -hex 24)" VAULT_MASTER_KEY="$(openssl rand -hex 24)"
+export CALLER_TOKEN="$(openssl rand -hex 24)" AGENT_TOKEN="$(openssl rand -hex 24)" VAULT_MASTER_KEY="$(openssl rand -hex 32)"
 docker compose up --build -d
 
 curl -s -H "Authorization: Bearer $CALLER_TOKEN" -H 'Content-Type: application/json' \

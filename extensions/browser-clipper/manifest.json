@@ -1,27 +1,19 @@
 {
   "manifest_version": 3,
-  "name": "EdgeFetch Tab Clipper & Browser Node",
+  "name": "EdgeFetch Tab Clipper",
   "version": "2.9.23",
-  "description": "Clip your active browser tab as clean GFM Markdown into your private EdgeFetch FTS5 search index, or optionally contribute idle egress as an EdgeFetch node.",
+  "description": "Clip your active browser tab as clean GFM Markdown into your private EdgeFetch FTS5 search index.",
   "permissions": [
     "activeTab",
     "scripting",
-    "storage",
-    "offscreen"
+    "storage"
   ],
   "host_permissions": [
     "http://127.0.0.1/*",
     "http://localhost/*"
   ],
-  "optional_host_permissions": [
-    "https://*/*"
-  ],
   "action": {
-    "default_title": "EdgeFetch Clipper & Node",
+    "default_title": "EdgeFetch Tab Clipper",
     "default_popup": "popup.html"
-  },
-  "background": {
-    "service_worker": "service-worker.js",
-    "type": "module"
   }
 }

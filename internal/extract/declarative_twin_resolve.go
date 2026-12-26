@@ -666,7 +666,7 @@ func normalizeDeclarativeAccept(kind, rawAccept string) string {
 
 func isAllowedGoKindTextAccept(mime string) bool {
 	switch mime {
-	case "text/html", "text/markdown", "text/x-markdown", "application/xml", "text/xml", "application/rss+xml", "application/atom+xml", "application/json", "text/calendar", "text/plain":
+	case "text/html", "text/markdown", "text/x-markdown", "application/xml", "text/xml", "application/rss+xml", "application/atom+xml", "application/json", "application/vnd.github.raw+json", "text/calendar", "text/plain":
 		return true
 	default:
 		return false

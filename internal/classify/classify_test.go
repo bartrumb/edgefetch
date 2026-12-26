@@ -145,6 +145,7 @@ func TestAcceptForAndStopsHost(t *testing.T) {
 		{KindText, "application/rss+xml", "application/rss+xml", false},
 		{KindText, "application/atom+xml", "application/atom+xml", false},
 		{KindText, "application/json", "application/json", false},
+		{KindText, "application/vnd.github.raw+json", "application/vnd.github.raw+json", false},
 		{KindText, "text/calendar", "text/calendar", false},
 		{KindText, "text/plain", "text/plain", false},
 		{KindText, "", "", true},

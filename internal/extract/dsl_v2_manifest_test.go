@@ -159,8 +159,8 @@ func TestCompiledManifestMatchOrderUnchanged(t *testing.T) {
 	// Reviewed changes of an adapter's own example hosts since v2.8.42: example URL -> its host candidates now. The listed
 	// adapters move to or from the front of the HTML chain; nothing else about the match may change.
 	intendedHostCandidates := map[string][]string{
-		"https://learn.openapis.org/":                          nil,                                      // a guide, not an API reference: api-docs-portals no longer reads it
-		"https://petstore.swagger.io/":                         {"api-docs-portals"},                     // the new Swagger UI example
+		"https://learn.openapis.org/":                          nil,                                        // a guide, not an API reference: api-docs-portals no longer reads it
+		"https://petstore.swagger.io/":                         {"api-docs-portals"},                       // the new Swagger UI example
 		"https://gist.github.com/octocat/6cad326836d38bd3a7ae": {"github-gist", "github-repo", "osv-ghsa"}, // github-repo shares github.com (disjoint paths)
 		"https://github.com/advisories/GHSA-jfh8-c2jp-5v3q":    {"github-repo", "osv-ghsa", "github-gist"}, // github-repo reserves /advisories so osv-ghsa still wins
 		"https://github.com/.well-known/security.txt":          {"github-repo", "osv-ghsa", "github-gist"}, // security-txt twin still wins

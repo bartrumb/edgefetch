@@ -287,7 +287,7 @@ function mountPageKeyCase(router, spec, options = {}) {
 describe('page keys', () => {
   const PAGE_KEY_ADAPTERS = ['ecwid', 'medusa', 'algolia', 'bazaarvoice', 'yext-locator', 'headless-cms-delivery', 'brightcove'];
 
-  test('used by default', async () => {
+  test('off by default; opt-in via allowPageKeyTwins', async () => {
     const router = createOutboundRouter();
     const cases = PAGE_KEY_ADAPTERS.map((name) => mountPageKeyCase(router, buildPageKeyCase(name)));
 
@@ -296,19 +296,27 @@ describe('page keys', () => {
 
       for (const spec of cases) {
         const twinUrl = new URL(spec.twinUrl);
-        const res = await hub.scrape({ url: spec.entryUrl, discoverLlmsTxt: false });
-        assert.equal(res.status, 200, `${spec.slug} should resolve twin with 200`);
-        assert.equal(res.body.ok, true, `${spec.slug} ok=true`);
-
-        assert.ok(
-          router.countRequests(twinUrl.hostname, twinUrl.pathname) >= 1,
-          `${spec.slug} MUST call twinUrl by default when page-key gate is ON`,
+        const resOff = await hub.scrape({ url: spec.entryUrl, discoverLlmsTxt: false });
+        assert.equal(resOff.status, 200, `${spec.slug} should fall back cleanly with 200`);
+        assert.equal(resOff.body.ok, true, `${spec.slug} ok=true`);
+        assert.equal(
+          router.countRequests(twinUrl.hostname, twinUrl.pathname),
+          0,
+          `${spec.slug} MUST NOT call twinUrl by default when page-key gate is OFF`,
         );
 
-        const corpus = unescapeMarkdown(textCorpus(res.body));
+        const resOn = await hub.scrape({ url: spec.entryUrl, allowPageKeyTwins: true, discoverLlmsTxt: false, noCache: true });
+        assert.equal(resOn.status, 200, `${spec.slug} should resolve twin with 200 when opted in`);
+        assert.equal(resOn.body.ok, true, `${spec.slug} ok=true`);
+        assert.ok(
+          router.countRequests(twinUrl.hostname, twinUrl.pathname) >= 1,
+          `${spec.slug} MUST call twinUrl when allowPageKeyTwins=true`,
+        );
+
+        const corpus = unescapeMarkdown(textCorpus(resOn.body));
         assert.ok(
           corpus.includes(spec.twinOnlyToken),
-          `${spec.slug} must include twin-only token "${spec.twinOnlyToken}" by default`,
+          `${spec.slug} must include twin-only token "${spec.twinOnlyToken}" when opted in`,
         );
       }
     });
@@ -549,10 +557,11 @@ describe('page keys with other options', () => {
       assert.equal(allSerialized.includes('rider@yotpo-t3.example.org'), false);
       assert.equal(allSerialized.includes('800-555-0199'), false);
 
-      // Default ON (allowPageKeyTwins omitted) upgrades to Algolia twin
+      // Explicit opt-in (allowPageKeyTwins: true) upgrades to Algolia twin
       const resOn = await hub.extract({
         urls: [algolia.entryUrl],
         query: 'Apple MacBook Air',
+        allowPageKeyTwins: true,
         redactPii: true,
         includeRawContent: true,
         chunksPerSource: 3,

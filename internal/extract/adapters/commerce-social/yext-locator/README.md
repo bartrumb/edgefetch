@@ -12,7 +12,7 @@ Opt-in page-key adapter for Yext Live/Search API dealer locators; defaults OFF a
 
 ## Example URLs
 
-- `https://cdn.yextapis.com/v2/accounts/me/answers/query?api_key=01db1d1e5ebbaa7ea2e6807ad2196ab3&v=20220511&experienceKey=yext-help-hitchhikers&input=locator`
+- `https://cdn.yextapis.com/v2/accounts/me/answers/query?api_key=YOUR_API_KEY&v=20220511&experienceKey=yext-help-hitchhikers&input=locator`
 
 ## Routes
 
@@ -29,5 +29,5 @@ Opt-in page-key adapter for Yext Live/Search API dealer locators; defaults OFF a
 
 ```bash
 npm --prefix hub run adapter:test -- yext-locator
-./edgefetch adapter-where https://cdn.yextapis.com/v2/accounts/me/answers/query?api_key=01db1d1e5ebbaa7ea2e6807ad2196ab3&v=20220511&experienceKey=yext-help-hitchhikers&input=locator
+./edgefetch adapter-where https://cdn.yextapis.com/v2/accounts/me/answers/query?api_key=YOUR_API_KEY&v=20220511&experienceKey=yext-help-hitchhikers&input=locator
 ```

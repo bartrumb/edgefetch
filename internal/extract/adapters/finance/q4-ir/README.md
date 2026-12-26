@@ -13,7 +13,7 @@ Extracts Q4 Investor Relations /feed/PressRelease.svc and /feed/Event.svc JSON e
 ## Example URLs
 
 - `https://mtr.q4web.com/feed/PressRelease.svc/GetPressReleaseList?LanguageId=1&bodyType=0&pressReleaseDateFilter=3&pageSize=5&pageNumber=0`
-- `https://investors.braze.com/feed/Event.svc/GetEventList?apiKey=BF185719B0464B3AB809D2E68A89D240&LanguageId=1&eventDateFilter=3&pageSize=5&pageNumber=0`
+- `https://investors.braze.com/feed/Event.svc/GetEventList?apiKey=YOUR_API_KEY&LanguageId=1&eventDateFilter=3&pageSize=5&pageNumber=0`
 
 ## Routes
 

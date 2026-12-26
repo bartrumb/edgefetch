@@ -12,7 +12,7 @@ Opt-in page-key adapter for PowerReviews Read API reviews; defaults OFF and fall
 
 ## Example URLs
 
-- `https://readservices-b2c.powerreviews.com/m/8162/l/en_US/product/177197/reviews?apikey=412df53d-8be4-4d9e-8657-e8c846f08b1d`
+- `https://readservices-b2c.powerreviews.com/m/8162/l/en_US/product/177197/reviews?apikey=YOUR_API_KEY`
 
 ## Routes
 
@@ -29,5 +29,5 @@ Opt-in page-key adapter for PowerReviews Read API reviews; defaults OFF and fall
 
 ```bash
 npm --prefix hub run adapter:test -- powerreviews
-./edgefetch adapter-where https://readservices-b2c.powerreviews.com/m/8162/l/en_US/product/177197/reviews?apikey=412df53d-8be4-4d9e-8657-e8c846f08b1d
+./edgefetch adapter-where https://readservices-b2c.powerreviews.com/m/8162/l/en_US/product/177197/reviews?apikey=YOUR_API_KEY
 ```

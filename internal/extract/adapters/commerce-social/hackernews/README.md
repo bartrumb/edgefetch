@@ -11,7 +11,7 @@ Upgrades news.ycombinator.com/item?id=<id> threads (including monthly Who is Hir
 
 ## Example URLs
 
-- `https://news.ycombinator.com/item?id=41000000`
+- `https://news.ycombinator.com/item?id=8863`
 
 ## Routes
 
@@ -25,5 +25,5 @@ Upgrades news.ycombinator.com/item?id=<id> threads (including monthly Who is Hir
 
 ```bash
 npm --prefix hub run adapter:test -- hackernews
-./edgefetch adapter-where https://news.ycombinator.com/item?id=41000000
+./edgefetch adapter-where https://news.ycombinator.com/item?id=8863
 ```

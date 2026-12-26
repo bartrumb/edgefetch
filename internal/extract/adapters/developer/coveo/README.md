@@ -12,7 +12,7 @@ Opt-in page-key adapter for Coveo /rest/search/v2 endpoints (requires allowPageK
 
 ## Example URLs
 
-- `https://platform.cloud.coveo.com/rest/search/v2?organizationId=mycoveocloudv2organizationg8tp8wu3&access_token=xx564559b1-0045-48e1-953c-3addd1ee4457&q=coveo&numberOfResults=10`
+- `https://platform.cloud.coveo.com/rest/search/v2?organizationId=mycoveocloudv2organizationg8tp8wu3&access_token=YOUR_ACCESS_TOKEN&q=coveo&numberOfResults=10`
 
 ## Routes
 
@@ -27,5 +27,5 @@ Opt-in page-key adapter for Coveo /rest/search/v2 endpoints (requires allowPageK
 
 ```bash
 npm --prefix hub run adapter:test -- coveo
-./edgefetch adapter-where https://platform.cloud.coveo.com/rest/search/v2?organizationId=mycoveocloudv2organizationg8tp8wu3&access_token=xx564559b1-0045-48e1-953c-3addd1ee4457&q=coveo&numberOfResults=10
+./edgefetch adapter-where https://platform.cloud.coveo.com/rest/search/v2?organizationId=mycoveocloudv2organizationg8tp8wu3&access_token=YOUR_ACCESS_TOKEN&q=coveo&numberOfResults=10
 ```

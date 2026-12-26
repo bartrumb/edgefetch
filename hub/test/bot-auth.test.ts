@@ -2,10 +2,17 @@
 import assert from 'node:assert/strict';
 import { createHash, createPublicKey, generateKeyPairSync, verify } from 'node:crypto';
 import test from 'node:test';
-import { type BotAuthEnv, handleBotTransparencyRoutes } from '../src/bot-auth.ts';
+import {
+  type BotAuthEnv,
+  buildNodeBotAuthClearFrame,
+  buildNodeBotAuthFrame,
+  handleBotTransparencyRoutes,
+  isSecureOrLoopbackOrigin,
+} from '../src/bot-auth.ts';
 
 const DIRECTORY = 'https://hub.example.com/.well-known/http-message-signatures-directory';
 const DOCUMENT = 'https://hub.example.com/.well-known/edgefetch-bot.json';
+const BOT_PAGE = 'https://hub.example.com/bot';
 
 function newKey() {
   const { d, x } = generateKeyPairSync('ed25519').privateKey.export({ format: 'jwk' }) as { d: string; x: string };
@@ -112,12 +119,54 @@ test('the bot document names the crawler, its contact and its rules', async () =
 });
 
 test('only GET and HEAD are answered', async () => {
-  for (const url of [DIRECTORY, DOCUMENT]) {
+  for (const url of [DIRECTORY, DOCUMENT, BOT_PAGE]) {
     const res = await ask(url, {}, { method: 'HEAD' });
     assert.equal(res.status, 200);
     assert.equal(await res.text(), '');
   }
-  for (const [url, method] of [[DOCUMENT, 'POST'], ['https://hub.example.com/other', 'GET']] as const) {
+  for (const [url, method] of [[DOCUMENT, 'POST'], [BOT_PAGE, 'POST'], ['https://hub.example.com/other', 'GET']] as const) {
     assert.equal(await handleBotTransparencyRoutes(new Request(url, { method }), new URL(url), {}, '2.4.0'), null);
   }
+});
+
+test('/bot renders public HTML documentation with key IDs and escaping', async () => {
+  const key = newKey();
+  const res = await ask(BOT_PAGE, {
+    BOT_SIGNING_PRIVATE_KEY: key.seed,
+    USER_AGENT: 'Bot <tag>',
+    BOT_CONTACT_URL: 'mailto:ops@example.com',
+  });
+  assert.equal(res.status, 200);
+  assert.match(res.headers.get('content-type') ?? '', /^text\/html/);
+  assert.equal(res.headers.get('x-content-type-options'), 'nosniff');
+  const html = await res.text();
+  assert.match(html, /EdgeFetch Bot Documentation/);
+  assert.match(html, /Bot &lt;tag&gt;/);
+  assert.match(html, new RegExp(key.kid));
+  assert.match(html, /mailto:ops@example\.com/);
+});
+
+test('buildNodeBotAuthFrame enforces secure or loopback origins and valid seeds', () => {
+  const key = newKey();
+  assert.equal(isSecureOrLoopbackOrigin('https://hub.example.com'), true);
+  assert.equal(isSecureOrLoopbackOrigin('http://127.0.0.1:8787'), true);
+  assert.equal(isSecureOrLoopbackOrigin('http://localhost:8787'), true);
+  assert.equal(isSecureOrLoopbackOrigin('http://[::1]:8787'), true);
+  assert.equal(isSecureOrLoopbackOrigin('http://hub.example.com'), false);
+
+  assert.equal(buildNodeBotAuthFrame(key.seed, 'http://hub.example.com'), null);
+  assert.equal(buildNodeBotAuthFrame('invalid!!!', 'https://hub.example.com'), null);
+
+  const frame = buildNodeBotAuthFrame(key.seed, 'https://hub.example.com');
+  assert.ok(frame);
+  assert.deepEqual(JSON.parse(frame), {
+    type: 'bot_auth',
+    signingKey: key.seed,
+    directoryUrl: DIRECTORY,
+  });
+  assert.deepEqual(JSON.parse(buildNodeBotAuthClearFrame()), {
+    type: 'bot_auth',
+    signingKey: '',
+    directoryUrl: '',
+  });
 });

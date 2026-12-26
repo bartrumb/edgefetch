@@ -20,6 +20,8 @@ export interface AdminPortalDeps {
   retireNodeSite?: (siteId: string, reason: string) => Promise<void>;
   /** `hub_secrets` store (AgentHubDO stub). Absent = secrets API returns 501. */
   hubSecretsStore?: HubSecretsStore;
+  /** Pushes an updated or cleared `BOT_SIGNING_PRIVATE_KEY` to connected nodes on every shard. */
+  syncBotAuth?: (effectiveKey: string | null) => Promise<void>;
   /** Startup `ROBOTS_BYPASS_HOSTS` binding value (immutable env/add-on entries). */
   envRobotsBypassHosts?: string;
   /** Per-isolate cache scope key for dynamic `robots_bypass_hosts`. */

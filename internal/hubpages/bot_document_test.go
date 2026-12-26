@@ -29,3 +29,37 @@ func TestBotDocument(t *testing.T) {
 		}
 	}
 }
+
+func TestBotPageHTML(t *testing.T) {
+	html := BotPageHTML(BotParams{
+		Version:      "2.9.22",
+		UserAgent:    `EdgeFetch <script>alert(1)</script>`,
+		Contact:      `https://example.com/bot?a=1&b="2"`,
+		Origin:       "https://hub.example.com/",
+		KeyIDs:       []string{"kid_<1>"},
+		SelfSigned:   true,
+		ExemptsHosts: true,
+	})
+	if strings.Contains(html, "<script>") {
+		t.Fatalf("expected HTML escaping, got raw script tag: %s", html)
+	}
+	for _, want := range []string{
+		"<!doctype html>",
+		"EdgeFetch Bot Documentation",
+		"EdgeFetch &lt;script&gt;alert(1)&lt;/script&gt;",
+		"except on hosts explicitly exempted by this hub operator",
+		"directory self-signed",
+		"<code>kid_&lt;1&gt;</code>",
+		"https://hub.example.com/.well-known/http-message-signatures-directory",
+		"https://hub.example.com/.well-known/edgefetch-bot.json",
+		`href="https://example.com/bot?a=1&amp;b=&quot;2&quot;"`,
+	} {
+		if !strings.Contains(html, want) {
+			t.Errorf("missing %q in HTML output", want)
+		}
+	}
+	plain := BotPageHTML(BotParams{Origin: "https://hub.example.com"})
+	if !strings.Contains(plain, "none configured") || strings.Contains(plain, "exempted") {
+		t.Errorf("unexpected default BotPageHTML output: %s", plain)
+	}
+}

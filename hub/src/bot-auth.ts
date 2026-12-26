@@ -3,7 +3,7 @@
  * the hub's own key) and the bot document at `/.well-known/edgefetch-bot.json`. Nodes sign their own requests; see
  * `internal/botauth`. Go writes both documents; this file holds the key, hashes and signs.
  */
-import { base64ToBytes, bytesToBase64, sha256Base64Url } from './bytes.ts';
+import { base64ToBytes, bytesToBase64, bytesToBase64Url, sha256Base64Url } from './bytes.ts';
 import { callCoreWasm } from './wasm-bridge.ts';
 
 export interface BotAuthEnv {
@@ -89,7 +89,39 @@ async function keyDirectory(request: Request, url: URL, env: BotAuthEnv): Promis
   return new Response(request.method === 'HEAD' ? null : body, { status: 200, headers });
 }
 
-/** Handles public unauthenticated `/.well-known/http-message-signatures-directory` and `/.well-known/edgefetch-bot.json` routes. */
+/** Returns true when rawOrigin uses https, or http on a loopback host. */
+export function isSecureOrLoopbackOrigin(rawOrigin: string): boolean {
+  let u: URL;
+  try {
+    u = new URL(rawOrigin.trim());
+  } catch {
+    return false;
+  }
+  if (u.protocol === 'https:') return true;
+  if (u.protocol !== 'http:') return false;
+  const host = u.hostname.toLowerCase();
+  return host === 'localhost' || host === '::1' || host === '[::1]' || /^127(?:\.\d{1,3}){3}$/.test(host);
+}
+
+/** Builds the `bot_auth` control frame sent over `/agent/ws` when the hub has a valid signing key and a secure/loopback origin. */
+export function buildNodeBotAuthFrame(rawKey: string | undefined, hubOrigin: string): string | null {
+  if (!isSecureOrLoopbackOrigin(hubOrigin)) return null;
+  const seed = botSigningSeed(rawKey);
+  if (!seed) return null;
+  const u = new URL(hubOrigin.trim());
+  return JSON.stringify({
+    type: 'bot_auth',
+    signingKey: bytesToBase64Url(seed),
+    directoryUrl: `${u.origin}/.well-known/http-message-signatures-directory`,
+  });
+}
+
+/** Builds the `bot_auth` frame that tells connected nodes to stop signing requests. */
+export function buildNodeBotAuthClearFrame(): string {
+  return JSON.stringify({ type: 'bot_auth', signingKey: '', directoryUrl: '' });
+}
+
+/** Handles public unauthenticated `/bot`, `/.well-known/http-message-signatures-directory`, and `/.well-known/edgefetch-bot.json` routes. */
 export async function handleBotTransparencyRoutes(
   request: Request,
   url: URL,
@@ -100,9 +132,9 @@ export async function handleBotTransparencyRoutes(
   if (request.method !== 'GET' && request.method !== 'HEAD') return null;
   if (url.pathname === '/.well-known/http-message-signatures-directory') return keyDirectory(request, url, env);
 
-  if (url.pathname === '/.well-known/edgefetch-bot.json') {
+  if (url.pathname === '/.well-known/edgefetch-bot.json' || url.pathname === '/bot' || url.pathname === '/bot/') {
     const { signer, published } = await hubKeys(env);
-    const doc = callCoreWasm<{ document: object }>('bot_document', {
+    const out = callCoreWasm<{ document: object; html: string }>('bot_document', {
       version,
       userAgent: env.USER_AGENT,
       contact: env.BOT_CONTACT_URL,
@@ -110,8 +142,18 @@ export async function handleBotTransparencyRoutes(
       keyIds: published.map((k) => k.kid),
       selfSigned: signer !== null,
       exemptsHosts: (await robotsBypassHosts()).length > 0,
-    }).document;
-    const body = JSON.stringify(doc);
+    });
+    if (url.pathname === '/bot' || url.pathname === '/bot/') {
+      return new Response(request.method === 'HEAD' ? null : out.html, {
+        status: 200,
+        headers: {
+          'content-type': 'text/html; charset=utf-8',
+          'x-content-type-options': 'nosniff',
+          'cache-control': 'public, max-age=3600',
+        },
+      });
+    }
+    const body = JSON.stringify(out.document);
     return new Response(request.method === 'HEAD' ? null : body, {
       status: 200,
       headers: {

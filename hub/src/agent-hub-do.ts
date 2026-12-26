@@ -58,13 +58,20 @@ import type {
   LegacyCallerTokenUseBatch,
   ResolveCallerKeyParams,
 } from './caller-keys';
+import {
+  buildNodeBotAuthClearFrame,
+  buildNodeBotAuthFrame,
+  isSecureOrLoopbackOrigin,
+} from './bot-auth';
 import { createSqliteHubSettingsStore, HUB_SETTINGS_SQLITE_SCHEMA, type HubSettingsStore } from './dev-telemetry';
 import type { Env } from './env';
 import {
+  applyHubSecretOverlay,
   createSqliteHubSecretsStore,
   HUB_SECRETS_SQLITE_SCHEMA,
   type HubSecretRow,
   type HubSecretsStore,
+  invalidateHubSecretsCache,
 } from './hub-secrets';
 import {
   type McpVaultStore,
@@ -118,6 +125,8 @@ export class AgentHubDO extends DurableObject<Env> {
   private readonly helloLogBySocket = new WeakMap<WebSocket, number>();
   private trackerHydrated = false;
   private trackerHydrateRetryAt = 0;
+  private lastHubOrigin: string | null = null;
+  private readonly secretsCacheKey = {};
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -142,7 +151,11 @@ export class AgentHubDO extends DurableObject<Env> {
     let selfHost: string | undefined;
     if (env.EDGEFETCH_PUBLIC_ORIGIN) {
       try {
-        selfHost = new URL(env.EDGEFETCH_PUBLIC_ORIGIN).hostname;
+        const pubU = new URL(env.EDGEFETCH_PUBLIC_ORIGIN);
+        selfHost = pubU.hostname;
+        if (isSecureOrLoopbackOrigin(pubU.origin)) {
+          this.lastHubOrigin = pubU.origin;
+        }
       } catch {
         // ignore invalid EDGEFETCH_PUBLIC_ORIGIN
       }
@@ -243,23 +256,96 @@ export class AgentHubDO extends DurableObject<Env> {
     this.engine.setTrackerListBroadcast(version, frames);
   }
 
+  private async resolveBotAuthFrame(
+    origin: string,
+    overrideKey?: string | null,
+  ): Promise<{ ok: true; frame: string | null } | { ok: false }> {
+    if (!isSecureOrLoopbackOrigin(origin)) return { ok: true, frame: null };
+    if (overrideKey !== undefined) {
+      return { ok: true, frame: buildNodeBotAuthFrame(overrideKey ?? undefined, origin) };
+    }
+    let effectiveEnv: Env = this.env;
+    if (typeof this.env.VAULT_MASTER_KEY === 'string' && this.env.VAULT_MASTER_KEY) {
+      try {
+        effectiveEnv = await applyHubSecretOverlay(this.env, this.hubSecrets, this.env.VAULT_MASTER_KEY, {
+          cacheKey: this.secretsCacheKey,
+        });
+      } catch {
+        return { ok: false };
+      }
+    }
+    return { ok: true, frame: buildNodeBotAuthFrame(effectiveEnv.BOT_SIGNING_PRIVATE_KEY, origin) };
+  }
+
+  private async resolveStoredHubOrigin(): Promise<string | null> {
+    if (this.lastHubOrigin && isSecureOrLoopbackOrigin(this.lastHubOrigin)) {
+      return this.lastHubOrigin;
+    }
+    const stored = await this.settings.getSetting('bot_auth_hub_origin').catch(() => null);
+    if (stored && isSecureOrLoopbackOrigin(stored)) {
+      this.lastHubOrigin = stored;
+      return stored;
+    }
+    return null;
+  }
+
+  /** Broadcasts the hub's current Web Bot Auth signing frame (or clear frame) to every connected node on this shard. */
+  async syncBotAuth(overrideKey?: string | null): Promise<void> {
+    const origin = await this.resolveStoredHubOrigin();
+    if (!origin) return;
+    invalidateHubSecretsCache();
+    const resolved = await this.resolveBotAuthFrame(origin, overrideKey);
+    if (!resolved.ok) return;
+    const frame = resolved.frame ?? buildNodeBotAuthClearFrame();
+    for (const ws of this.ctx.getWebSockets()) {
+      try {
+        ws.send(frame);
+      } catch {
+        // socket closing or closed
+      }
+    }
+  }
+
   override async fetch(request: Request): Promise<Response> {
     if (request.headers.get('upgrade')?.toLowerCase() !== 'websocket') {
       return Response.json({ error: 'upgrade_required' }, { status: 426 });
     }
     await this.ensureTrackerListHydrated();
     const { headers } = request;
+    let reqOrigin = '';
+    const configured = this.env.EDGEFETCH_PUBLIC_ORIGIN?.trim();
+    if (configured && isSecureOrLoopbackOrigin(configured)) {
+      reqOrigin = new URL(configured).origin;
+    } else {
+      try {
+        const parsed = new URL(request.url).origin;
+        if (isSecureOrLoopbackOrigin(parsed)) reqOrigin = parsed;
+      } catch {
+        // leave reqOrigin empty
+      }
+    }
+    if (reqOrigin && reqOrigin !== this.lastHubOrigin) {
+      this.lastHubOrigin = reqOrigin;
+      await this.settings.setSetting('bot_auth_hub_origin', reqOrigin).catch(() => undefined);
+    }
+    const resolvedAuth = reqOrigin ? await this.resolveBotAuthFrame(reqOrigin) : { ok: true as const, frame: null };
+    const botAuthFrame = resolvedAuth.ok ? resolvedAuth.frame : null;
     const pair = new WebSocketPair();
     const [client, server] = Object.values(pair);
-    await this.admitNode(server, (headers.get('x-verified-site') ?? '').trim().toLowerCase(), {
-      arch: headers.get('x-agent-arch'),
-      version: headers.get('x-agent-version'),
-      browserVersion: headers.get('x-agent-browser-version'),
-      browserSandbox: headers.get('x-agent-browser-sandbox'),
-      publicIp: headers.get('x-verified-ip') ?? headers.get('cf-connecting-ip'),
-      capabilities: headers.get('x-agent-capabilities')?.split(',') ?? null,
-      maxJobs: headers.get('x-agent-max-jobs'),
-    });
+    await this.admitNode(
+      server,
+      (headers.get('x-verified-site') ?? '').trim().toLowerCase(),
+      {
+        arch: headers.get('x-agent-arch'),
+        version: headers.get('x-agent-version'),
+        browserVersion: headers.get('x-agent-browser-version'),
+        browserSandbox: headers.get('x-agent-browser-sandbox'),
+        publicIp: headers.get('x-verified-ip') ?? headers.get('cf-connecting-ip'),
+        capabilities: headers.get('x-agent-capabilities')?.split(',') ?? null,
+        maxJobs: headers.get('x-agent-max-jobs'),
+      },
+      botAuthFrame,
+    );
     const selectedProto = (request.headers.get('sec-websocket-protocol') ?? '')
       .split(',')
       .map((s) => s.trim())
@@ -271,11 +357,12 @@ export class AgentHubDO extends DurableObject<Env> {
     });
   }
 
-  private async admitNode(server: WebSocket, siteId: string, hello: NodeHello): Promise<void> {
+  private async admitNode(server: WebSocket, siteId: string, hello: NodeHello, botAuthFrame: string | null = null): Promise<void> {
     this.ctx.acceptWebSocket(server, [`site:${siteId}`]);
     const socket = server as unknown as HubSocketLike;
     const att = this.engine.registerAgent(socket, siteId, hello);
     server.send(JSON.stringify({ type: 'hello', siteId: att.siteId }));
+    if (botAuthFrame) server.send(botAuthFrame);
     this.engine.sendCurrentTrackerListToSocket(socket);
     await this.activity.recordEvent(callCoreWasm<HubEventInput>('node_event', { siteId: att.siteId, arch: att.arch, version: att.version }));
   }
@@ -541,9 +628,16 @@ export class AgentHubDO extends DurableObject<Env> {
   }
   async putHubSecretRow(row: HubSecretRow): Promise<void> {
     await this.hubSecrets.putHubSecretRow(row);
+    if (row.name === 'BOT_SIGNING_PRIVATE_KEY') {
+      invalidateHubSecretsCache();
+    }
   }
   async deleteHubSecretRow(name: string): Promise<boolean> {
-    return await this.hubSecrets.deleteHubSecretRow(name);
+    const deleted = await this.hubSecrets.deleteHubSecretRow(name);
+    if (deleted && name === 'BOT_SIGNING_PRIVATE_KEY') {
+      invalidateHubSecretsCache();
+    }
+    return deleted;
   }
   // `agent_node_tokens` RPCs (hub/src/node-tokens.ts). Names match NodeTokenStore so the stub satisfies it directly.
   async listNodeTokenRows(): Promise<NodeTokenSummary[]> {
@@ -605,6 +699,8 @@ export class AgentHubDO extends DurableObject<Env> {
         }
       } else if (msg.type === 'tracker_list_ack') {
         this.engine.updateAgentHello(ws as unknown as HubSocketLike, { trackerListVersion: msg.version });
+      } else if (msg.type === 'bot_auth_ack') {
+        this.engine.updateAgentHello(ws as unknown as HubSocketLike, { capabilities: msg.capabilities });
       }
     } catch {
       // ignore malformed frames

@@ -40,7 +40,20 @@ export async function handleAdmin(c: RouteContext): Promise<Response | null> {
   const onEvent: EventSink = (ev) => activity.recordEvent(ev);
 
   return await handleAdminRoute(request, url, {
-    ...(env.AGENT_HUB ? { hubSecretsStore: hub() as unknown as HubSecretsStore } : {}),
+    ...(env.AGENT_HUB
+      ? {
+          hubSecretsStore: hub() as unknown as HubSecretsStore,
+          syncBotAuth: async (effectiveKey: string | null) => {
+            await Promise.all(
+              shardNames.map((name) =>
+                (hubShard(name) as unknown as { syncBotAuth(k: string | null): Promise<void> })
+                  .syncBotAuth(effectiveKey)
+                  .catch(() => undefined),
+              ),
+            );
+          },
+        }
+      : {}),
     ...(env.AGENT_HUB
       ? {
           nodeTokenStore: hub() as unknown as NodeTokenStore,

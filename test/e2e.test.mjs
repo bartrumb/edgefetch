@@ -4799,8 +4799,6 @@ print(json.dumps({"cat": res, "recs": recs, "tid": c.last_trace_id}))
       allowPrivate: true,
       callerToken: hub.callerToken,
       env: {
-        EDGEFETCH_BOT_SIGNING_KEY: kp.privateKeySeed,
-        EDGEFETCH_BOT_DIRECTORY_URL: `${hub.baseUrl}/.well-known/http-message-signatures-directory`,
         OTEL_EXPORTER_OTLP_ENDPOINT: collector.endpoint,
       },
     });

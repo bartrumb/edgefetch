@@ -511,7 +511,7 @@ type Crawler struct {
 	llms              *llmsCache
 	renderer          *browser.Renderer
 	otelExp           *otel.Exporter
-	botSigner         *botauth.Signer
+	botSigner         atomic.Pointer[botauth.Signer]
 	robotsBypassHosts []string
 	globalMu          sync.Mutex
 	globalNext        time.Time
@@ -578,8 +578,10 @@ func (c *Crawler) SetRenderer(r *browser.Renderer) {
 	if r != nil && c.otelExp != nil {
 		r.SetOtelExporter(c.otelExp)
 	}
-	if r != nil && c.botSigner != nil {
-		r.SetBotSigner(c.botSigner)
+	if r != nil {
+		if s := c.botSigner.Load(); s != nil {
+			r.SetBotSigner(s)
+		}
 	}
 }
 
@@ -628,10 +630,39 @@ func (c *Crawler) SetOtelExporter(exp *otel.Exporter) {
 // SetBotSigner attaches an optional IETF RFC 9421 Ed25519 Web Bot Auth request signer. The browser renderer signs its
 // page loads with it too.
 func (c *Crawler) SetBotSigner(s *botauth.Signer) {
-	c.botSigner = s
+	if c == nil {
+		return
+	}
+	c.botSigner.Store(s)
 	if c.renderer != nil {
 		c.renderer.SetBotSigner(s)
 	}
+}
+
+type jobBotSignerCtxKey struct{}
+
+type jobBotSignerHolder struct {
+	signer *botauth.Signer
+}
+
+// WithJobBotSigner attaches a per-hub Web Bot Auth signer (or nil when that hub has signing disabled) onto ctx.
+func WithJobBotSigner(ctx context.Context, s *botauth.Signer) context.Context {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	return context.WithValue(ctx, jobBotSignerCtxKey{}, jobBotSignerHolder{signer: s})
+}
+
+func (c *Crawler) effectiveBotSigner(ctx context.Context) *botauth.Signer {
+	if ctx != nil {
+		if h, ok := ctx.Value(jobBotSignerCtxKey{}).(jobBotSignerHolder); ok {
+			return h.signer
+		}
+	}
+	if c == nil {
+		return nil
+	}
+	return c.botSigner.Load()
 }
 
 // Close shuts down any running headless Chromium subprocess, loopback SSRF proxy, and OTLP exporter.
@@ -684,7 +715,7 @@ func (c *Crawler) Capabilities() []string {
 	if extract.HasPDFToText() {
 		caps = append(caps, "pdf-v1")
 	}
-	if c != nil && c.botSigner != nil {
+	if c != nil && c.botSigner.Load() != nil {
 		caps = append(caps, "bot-auth-v1")
 	}
 	return caps
@@ -1597,8 +1628,8 @@ func (c *Crawler) onceWithPDFStreamTimed(ctx context.Context, r Request, accept 
 		req.Header.Set("If-Modified-Since", r.IfModifiedSince)
 	}
 	var botSigned bool
-	if c.botSigner != nil {
-		if signErr := c.botSigner.SignRequest(req, c.Now()); signErr == nil {
+	if signer := c.effectiveBotSigner(ctx); signer != nil {
+		if signErr := signer.SignRequest(req, c.Now()); signErr == nil {
 			botSigned = true
 		}
 	}

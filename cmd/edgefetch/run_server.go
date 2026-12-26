@@ -213,9 +213,14 @@ func (r *serverRun) startCrawler() bool {
 		r.crawler.SetAllowNoSandboxBrowser(r.agentCfg.AllowNoSandboxBrowser || (r.addon != nil && r.addon.AllowNoSandboxBrowser) || isTruthyEnv(getenv("EDGEFETCH_ALLOW_NO_SANDBOX")))
 		r.crawler.SetOtelExporter(r.otelExp)
 	}
-	signer, err := configureCrawlerBotAuth(r.crawler, r.agentCfg.HubURLs, getenv, r.log)
-	r.botSigner = signer
-	return err == nil
+	if r.modes.hub {
+		signer, err := configureCrawlerBotAuth(r.crawler, r.agentCfg.HubURLs, getenv, r.log)
+		if err != nil {
+			return false
+		}
+		r.botSigner = signer
+	}
+	return true
 }
 
 // readHubTokens reads the tokens that nodes and MCP clients use with a hub.

@@ -6,13 +6,16 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"log/slog"
+	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"slices"
 	"strings"
 	"time"
 
 	"github.com/bartrumb/edgefetch/v2/internal/agent"
+	"github.com/bartrumb/edgefetch/v2/internal/botauth"
 	"github.com/bartrumb/edgefetch/v2/internal/classify"
 	"github.com/bartrumb/edgefetch/v2/internal/crawl"
 	"github.com/bartrumb/edgefetch/v2/internal/hub/hubauth"
@@ -281,6 +284,112 @@ func (s *Server) capabilitiesPayload() map[string]any {
 		},
 		"trackerBlocking": trackerStatus,
 	}
+}
+
+func isLoopbackHostOrIP(raw string) bool {
+	host := strings.Trim(strings.ToLower(strings.TrimSpace(raw)), "[]")
+	if host == "localhost" {
+		return true
+	}
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsLoopback()
+}
+
+func isLoopbackRemoteAddr(remoteAddr string) bool {
+	raw := strings.TrimSpace(remoteAddr)
+	if raw == "" {
+		return false
+	}
+	host, _, err := net.SplitHostPort(raw)
+	if err != nil {
+		host = raw
+	}
+	return isLoopbackHostOrIP(host)
+}
+
+func isSecureOrLoopbackOrigin(rawOrigin string) bool {
+	u, err := url.Parse(strings.TrimSpace(rawOrigin))
+	if err != nil || u.Scheme == "" || u.Host == "" {
+		return false
+	}
+	if strings.EqualFold(u.Scheme, "https") {
+		return true
+	}
+	if !strings.EqualFold(u.Scheme, "http") {
+		return false
+	}
+	return isLoopbackHostOrIP(u.Hostname())
+}
+
+func defaultOriginPort(u *url.URL) string {
+	if p := u.Port(); p != "" {
+		return p
+	}
+	switch strings.ToLower(u.Scheme) {
+	case "https", "wss":
+		return "443"
+	case "http", "ws":
+		return "80"
+	default:
+		return ""
+	}
+}
+
+func sameBotAuthOrigin(dirU, originU *url.URL) bool {
+	if isLoopbackHostOrIP(originU.Hostname()) && isLoopbackHostOrIP(dirU.Hostname()) {
+		return true
+	}
+	return strings.EqualFold(dirU.Scheme, originU.Scheme) &&
+		strings.EqualFold(dirU.Hostname(), originU.Hostname()) &&
+		defaultOriginPort(dirU) == defaultOriginPort(originU)
+}
+
+func (s *Server) isPeerTransportSecureForBotAuth(r *http.Request, reqOrigin string) bool {
+	if r == nil {
+		return false
+	}
+	if r.TLS != nil {
+		return true
+	}
+	xfp := strings.TrimSpace(r.Header.Get("X-Forwarded-Proto"))
+	if xfp != "" {
+		first, _, _ := strings.Cut(xfp, ",")
+		return s.cfg.TrustProxy && strings.EqualFold(strings.TrimSpace(first), "https")
+	}
+	return isLoopbackRemoteAddr(r.RemoteAddr) && isSecureOrLoopbackOrigin(reqOrigin)
+}
+
+func (s *Server) sendBotAuthToSession(ctx context.Context, sess *agentSession, reqOrigin string, r *http.Request) {
+	if s.cfg.BotSigner == nil || sess == nil || sess.conn == nil {
+		return
+	}
+	seed := s.cfg.BotSigner.SeedB64URL()
+	if seed == "" || !s.isPeerTransportSecureForBotAuth(r, reqOrigin) || !isSecureOrLoopbackOrigin(reqOrigin) {
+		return
+	}
+	originU, err := url.Parse(strings.TrimSpace(reqOrigin))
+	if err != nil || originU.Scheme == "" || originU.Host == "" {
+		return
+	}
+	dirURL := strings.TrimSpace(s.cfg.BotSigner.DirectoryURL())
+	if dirURL == "" {
+		dirURL = strings.TrimRight(strings.TrimSpace(reqOrigin), "/") + botauth.DirectoryPath
+	}
+	dirU, err := url.Parse(dirURL)
+	if err != nil || dirU.User != nil || dirU.RawQuery != "" || dirU.Fragment != "" || !isSecureOrLoopbackOrigin(dirURL) || !sameBotAuthOrigin(dirU, originU) {
+		return
+	}
+	frame, err := json.Marshal(map[string]string{
+		"type":         "bot_auth",
+		"signingKey":   seed,
+		"directoryUrl": dirURL,
+	})
+	if err != nil {
+		return
+	}
+	wctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	_ = sess.conn.Write(wctx, websocket.MessageText, frame)
 }
 
 func (s *Server) sendTrackerListToSession(ctx context.Context, sess *agentSession) {

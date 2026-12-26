@@ -309,9 +309,10 @@ curl -s https://<your-hub>/v1/jobs \
 
 ## Signed requests
 
-Nodes can sign their requests, so that sites can tell your fetcher from one that copies its name. Create a key with
-`edgefetch keygen-bot-auth`, and set it on the hub, which publishes the public key, and on each node.
-[SIGNED-REQUESTS.md](SIGNED-REQUESTS.md) has the steps, how to register with Cloudflare, and how to verify a release.
+Request signing is a hub-only feature. Create a key with `edgefetch keygen-bot-auth` and set `BOT_SIGNING_PRIVATE_KEY`
+on the hub. Connected nodes receive it in memory over `/agent/ws` and sign outbound requests automatically. Local
+standalone CLI and stdio MCP runs do not sign requests. [SIGNED-REQUESTS.md](SIGNED-REQUESTS.md) covers key generation,
+`/bot` documentation, Cloudflare BotBase registration, and release checks.
 
 ## Troubleshooting
 
@@ -524,6 +525,6 @@ errors to stderr). The Cloudflare hub's logs and traces are also in the Cloudfla
 
 | Setting | Where | Meaning |
 |---|---|---|
-| `EDGEFETCH_BOT_SIGNING_KEY` | nodes, Go hub | The private key. `BOT_SIGNING_PRIVATE_KEY` is the same. |
-| `BOT_SIGNING_PRIVATE_KEY` | Cloudflare hub | The private key, to publish and sign the key directory. |
-| `EDGEFETCH_BOT_DIRECTORY_URL` | nodes | Address of the key directory. Default: on the first hub. |
+| `BOT_SIGNING_PRIVATE_KEY` | Cloudflare hub, Go hub | The Ed25519 private key. Publishes the signed key directory and pushes signing config to connected nodes over `/agent/ws`. |
+| `EDGEFETCH_BOT_SIGNING_KEY` | Go hub | Backwards-compatible alias for `BOT_SIGNING_PRIVATE_KEY`. Ignored on standalone CLI, stdio MCP, `--mode=server`, and `--mode=agent`. |
+| `EDGEFETCH_BOT_DIRECTORY_URL` | Go hub | Optional key directory URL override. Default: `<EDGEFETCH_PUBLIC_ORIGIN>/.well-known/http-message-signatures-directory` (or the incoming request origin when `EDGEFETCH_PUBLIC_ORIGIN` is unset). |

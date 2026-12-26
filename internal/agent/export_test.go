@@ -36,7 +36,7 @@ func handleDispatchWithOpts(
 	rtOpts RuntimeOpts,
 	msg controlMessage,
 ) {
-	handleQueuedDispatch(parentCtx, cfg, crawler, allow, replyClient, baseLog, rtOpts, msg, nil)
+	handleQueuedDispatch(parentCtx, cfg, crawler, allow, replyClient, baseLog, rtOpts, msg, nil, nil)
 }
 
 // LoadConfig loads `/data/options.json` (when present) and overlays `EDGEFETCH_*` (or `CRAWLER_*`) environment variables.

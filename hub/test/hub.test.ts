@@ -8367,7 +8367,7 @@ test('OpenAPI 3.1.0 endpoint, anti-drift /v1/* route & MCP schema contract, scra
 
   const info = liveSpec.info as { version: string; license: { name: string; url: string } };
   assert.equal(info.version, pkg.version);
-  assert.equal(info.license.name, 'FSL-1.1-MIT (Hub) / MIT (Worker, SDKs & Adapters)');
+  assert.equal(info.license.name, 'MIT');
   assert.equal(info.license.url, 'https://github.com/bartrumb/edgefetch/blob/main/README.md#license--trademarks');
 
   const components = liveSpec.components as {

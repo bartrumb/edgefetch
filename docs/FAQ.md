@@ -71,8 +71,7 @@ runs that code as WebAssembly. [Internals](INTERNALS.md) has the details.
 Mostly, under the direction of one maintainer. [How it was built](../README.md#how-it-was-built) says what we do about that,
 and the [security log](SECURITY-LOG.md) lists the bugs we found.
 
-## Why does the hub have a different license?
+## What license is EdgeFetch under?
 
-The hub is under FSL-1.1-MIT, which forbids offering it as a competing service for two years after each release, and then
-becomes MIT. Everything else, including the adapters, is MIT. FSL is not an open source license by the OSI's definition, so
-we call the hub "source available".
+The entire repository — CLI, worker nodes, Go hub, Cloudflare hub (`hub/`), SDKs, and site adapters — is open source under
+the [MIT License](../LICENSE). The EdgeFetch name and raven logo are trademarks and are not covered by the license.

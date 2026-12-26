@@ -2,7 +2,7 @@
   "name": "edgefetch-hub",
   "version": "2.9.23",
   "private": true,
-  "license": "FSL-1.1-MIT",
+  "license": "MIT",
   "description": "Cloudflare Hibernating WebSocket Durable Object coordinator, /admin Control Center, and Self-Hosted OAuth 2.1 /mcp server for EdgeFetch.",
   "scripts": {
     "adapter:compile": "node scripts/compile-adapters.mjs",

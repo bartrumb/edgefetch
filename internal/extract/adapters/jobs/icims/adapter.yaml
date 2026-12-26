@@ -5,6 +5,7 @@ name: iCIMS Enterprise Career Portals
 category: jobs
 dsl: 2
 description: Upgrades *.icims.com/jobs/... portals and postings to their server-rendered ?ss=1&in_iframe=1 twin, extracting JobPosting JSON-LD and open role cards without outer iframe shells.
+auth_mode: pub
 domains:
   - "*.icims.com"
 exampleUrls:

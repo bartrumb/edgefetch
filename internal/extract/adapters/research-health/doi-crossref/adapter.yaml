@@ -4,6 +4,7 @@ id: doi-crossref
 name: DOI.org & Crossref Bibliographic Resolver
 category: research-health
 description: Upgrades doi.org/10.<prefix>/<suffix> links to api.crossref.org/works/<doi> bibliographic JSON (authors, venue, citations, JATS abstract, and publisher URL).
+auth_mode: pub
 domains:
   - doi.org
   - www.doi.org

@@ -5,6 +5,7 @@ name: "IETF Datatracker & RFC Editor"
 category: developer
 dsl: 2
 description: "Strips ASCII RFC running page headers/footers ([Page N]) and promotes numbered section headings to Markdown headings."
+auth_mode: pub
 domains:
   - datatracker.ietf.org
   - rfc-editor.org

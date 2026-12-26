@@ -4,6 +4,7 @@ id: zendesk-hc
 name: Zendesk Help Center
 category: developer
 description: "Upgrades *.zendesk.com Help Center article, section, and category pages to the official Help Center v2 JSON API with breadcrumbs, updated timestamps, and Markdown conversion."
+auth_mode: pub
 domains:
   - "*.zendesk.com"
   # Custom-domain Help Centers (same /hc/ paths and /api/v2/help_center API).

@@ -4,6 +4,7 @@ id: legistar
 name: Legistar Municipal Council Legislation & Meetings
 category: public-records
 description: Upgrades <client>.legistar.com municipal council portals to the keyless webapi.legistar.com REST API for ordinances, resolutions, and meetings.
+auth_mode: pub
 domains:
   - "*.legistar.com"
 exampleUrls:

@@ -4,6 +4,7 @@ id: openfda
 name: openFDA Recalls, Labels & Adverse Events API
 category: research-health
 description: Formats keyless api.fda.gov JSON endpoints (drug/food/device enforcement recalls, drug labels, and adverse events) into clean Markdown tables.
+auth_mode: pub
 domains:
   - api.fda.gov
 exampleUrls:

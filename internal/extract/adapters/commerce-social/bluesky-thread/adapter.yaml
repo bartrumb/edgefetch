@@ -4,6 +4,7 @@ id: bluesky-thread
 name: Bluesky ATProto Post Threads
 category: commerce-social
 description: Upgrades bsky.app post URLs to public.api.bsky.app ATProto getPostThread JSON with replies and embeds.
+auth_mode: pub
 domains:
   - bsky.app
   - staging.bsky.app

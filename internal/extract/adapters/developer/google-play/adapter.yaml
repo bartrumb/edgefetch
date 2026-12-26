@@ -4,6 +4,7 @@ id: google-play
 name: Google Play Store
 category: developer
 description: "Extracts structured Google Play app metadata (package ID, developer, rating, downloads/reviews, category, price, and full description)."
+auth_mode: html
 domains:
   - play.google.com
 exampleUrls:

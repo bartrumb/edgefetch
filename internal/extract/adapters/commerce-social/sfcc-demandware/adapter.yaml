@@ -4,6 +4,7 @@ id: sfcc-demandware
 name: "Salesforce Commerce Cloud (Demandware) Storefronts"
 category: commerce-social
 description: "Structurally detects Salesforce Commerce Cloud storefronts and extracts Product-Variation twins, JSON-LD, variation options, and product geometry/specification tables."
+auth_mode: html
 domains:
   - www.demandware.com
 universalEngine: true

@@ -5,6 +5,7 @@ name: "Squarespace Commerce Storefronts"
 category: commerce-social
 dsl: 2
 description: "Detects Squarespace Commerce storefronts structurally and formats ?format=json-pretty product/collection payloads and HTML fallback into GFM tables and normalized CatalogRecord arrays."
+auth_mode: html
 domains:
   - commerce.squarespace.com
 universalEngine: true

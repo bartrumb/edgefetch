@@ -4,6 +4,7 @@ id: polymarket
 name: Polymarket Prediction Markets
 category: finance
 description: Upgrades polymarket.com/event/<slug> pages to gamma-api.polymarket.com JSON with live outcome probabilities, volume, and liquidity.
+auth_mode: pub
 domains:
   - polymarket.com
   - www.polymarket.com

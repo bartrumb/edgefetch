@@ -4,6 +4,7 @@ id: federal-register
 name: Federal Register
 category: public-records
 description: "Upgrades federalregister.gov/documents/<yyyy>/<mm>/<dd>/<doc_number>/* pages to the official /api/v1/documents/<doc_number>.json twin (strictly excluding disallowed /documents/current), and lists /api/v1/documents.json search results."
+auth_mode: pub
 domains:
   - www.federalregister.gov
   - federalregister.gov

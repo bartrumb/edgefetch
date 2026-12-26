@@ -30,7 +30,7 @@ interface ArtifactLookup {
   allowImageBlock?: boolean;
 }
 
-const MAX_AUTO_IMAGE_BYTES = 2 * 1024 * 1024;
+const MAX_AUTO_IMAGE_BYTES = 4 * 1024 * 1024;
 const MAX_EXPLICIT_IMAGE_BYTES = 4 * 1024 * 1024;
 
 function sniffImageMime(bytes: Uint8Array): string | null {

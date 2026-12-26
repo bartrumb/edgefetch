@@ -4,6 +4,7 @@ id: greenhouse-lever-boards
 name: "Greenhouse & Lever Whole-Board + EU APIs"
 category: jobs
 description: "Upgrades Greenhouse (US & EU) and Lever (US & EU) board root URLs to their official JSON posting feeds with truncation metadata."
+auth_mode: pub
 domains:
   - boards.greenhouse.io
   - job-boards.greenhouse.io

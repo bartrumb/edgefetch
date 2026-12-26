@@ -4,6 +4,7 @@ id: github-gist
 name: GitHub Gists
 category: developer
 description: "Extracts multi-file GitHub Gist code blocks with fenced language tags and rendered Markdown."
+auth_mode: html
 domains:
   - gist.github.com
 exampleUrls:

@@ -4,6 +4,7 @@ id: pypi-project
 name: PyPI Python Package Index
 category: developer
 description: "Extracts PyPI package install command, summary, and project README from pypi.org/project/<pkg>/ (respecting robots.txt on /json)."
+auth_mode: html
 domains:
   - pypi.org
   - www.pypi.org

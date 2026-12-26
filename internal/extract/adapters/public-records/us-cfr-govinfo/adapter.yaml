@@ -5,6 +5,7 @@ name: U.S. CFR & GovInfo
 category: public-records
 dsl: 2
 description: "Bypasses the empty Angular /app/details/ SPA on govinfo.gov by fetching static /content/pkg/<PKGID>/html/*.htm documents or /wssearch/getContentDetail summary JSON."
+auth_mode: pub
 domains:
   - www.govinfo.gov
   - govinfo.gov

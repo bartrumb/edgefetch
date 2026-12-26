@@ -4,6 +4,7 @@ id: socrata
 name: Socrata Open Data Portals (SODA Universal Engine)
 category: public-records
 description: Upgrades city, state, and federal Socrata open-data dataset URLs (/d/<4x4-id> or /dataset/.../<4x4-id>) to /api/views/<id>.json column schemas and SODA endpoints.
+auth_mode: pub
 domains:
   - data.cityofnewyork.us
   - data.sfgov.org

@@ -4,6 +4,7 @@ id: ckan
 name: CKAN Open Data Portals (Data.gov, UK, AU, Canada & City Portals)
 category: public-records
 description: Upgrades CKAN open-data portal dataset pages to /api/3/action/package_show JSON with organization, license, and downloadable resources.
+auth_mode: pub
 domains:
   - catalog.data.gov
   - data.boston.gov

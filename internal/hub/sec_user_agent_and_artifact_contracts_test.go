@@ -178,7 +178,7 @@ func TestSECUserAgentAndArtifactContracts(t *testing.T) {
 		t.Fatalf("internal _mcpImageData must not leak into JSON text block: %s", rpcResp.Result.Content[0]["text"])
 	}
 
-	// 6. Larger-than-40KB PNG must be reassembled in full (never truncated), and >2 MiB auto-image falls back cleanly.
+	// 6. Larger-than-40KB PNG must be reassembled in full (never truncated), and >4 MiB auto-image falls back cleanly.
 	bigPNG := make([]byte, 64*1024)
 	copy(bigPNG, pngBytes)
 	bigPNGB64 := base64.StdEncoding.EncodeToString(bigPNG)
@@ -200,7 +200,7 @@ func TestSECUserAgentAndArtifactContracts(t *testing.T) {
 		t.Fatalf("expected full %d-char base64 image block without truncation, got content=%d", len(bigPNGB64), len(bigResp.Result.Content))
 	}
 
-	hugePNG := make([]byte, 2*1024*1024+1024)
+	hugePNG := make([]byte, 4*1024*1024+1024)
 	copy(hugePNG, pngBytes)
 	hugeArtID := h.persistArtifact(ctx, base64.StdEncoding.EncodeToString(hugePNG), "owner", "public")
 	hugeReq := httptest.NewRequest(http.MethodPost, "/mcp", strings.NewReader(`{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"read_artifact","arguments":{"artifactId":"`+hugeArtID+`"}}}`))
@@ -217,6 +217,6 @@ func TestSECUserAgentAndArtifactContracts(t *testing.T) {
 		t.Fatalf("unmarshal huge image MCP reply: %v", err)
 	}
 	if len(hugeResp.Result.Content) != 1 || hugeResp.Result.Content[0]["type"] != "text" {
-		t.Fatalf("expected >2 MiB auto image read to fall back to text page, got %+v", hugeResp.Result.Content)
+		t.Fatalf("expected >4 MiB auto image read to fall back to text page, got %+v", hugeResp.Result.Content)
 	}
 }

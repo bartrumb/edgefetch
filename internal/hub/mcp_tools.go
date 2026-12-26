@@ -201,10 +201,7 @@ func (h *RouteHandler) artifactForMCP(ctx context.Context, name string, args map
 	}
 	if req.Format == "image" || (req.Format == "" && req.Offset == 0) {
 		if mime, ok := sniffImageBase64(page.Content); ok {
-			maxBytes := 2 * 1024 * 1024
-			if req.Format == "image" {
-				maxBytes = 4 * 1024 * 1024
-			}
+			maxBytes := 4 * 1024 * 1024
 			// Base64 expands 3 bytes to 4 chars; allow a tiny margin for whitespace/padding.
 			maxB64Chars := ((maxBytes+2)/3)*4 + 16
 			tooLarge := page.TotalChars > maxB64Chars

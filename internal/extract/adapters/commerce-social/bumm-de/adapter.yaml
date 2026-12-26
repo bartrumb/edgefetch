@@ -4,6 +4,7 @@ id: bumm-de
 name: Busch & Mueller (bumm.de)
 category: commerce-social
 description: "Extracts TYPO3 JSON-LD Product metadata, table.attributes-table technical specs, and PDF mounting manual links from bumm.de product pages."
+auth_mode: html
 domains:
   - bumm.de
   - www.bumm.de

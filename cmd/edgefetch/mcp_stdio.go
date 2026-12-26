@@ -4,6 +4,8 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -20,14 +22,17 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 	"unicode/utf8"
 
 	"github.com/bartrumb/edgefetch/v2/internal/agent"
+	"github.com/bartrumb/edgefetch/v2/internal/artifactsearch"
 	"github.com/bartrumb/edgefetch/v2/internal/browser"
 	"github.com/bartrumb/edgefetch/v2/internal/classify"
 	"github.com/bartrumb/edgefetch/v2/internal/crawl"
 	"github.com/bartrumb/edgefetch/v2/internal/errorreport"
+	"github.com/bartrumb/edgefetch/v2/internal/extract"
 	"github.com/bartrumb/edgefetch/v2/internal/hub"
 	"github.com/bartrumb/edgefetch/v2/internal/otel"
 )
@@ -64,6 +69,7 @@ func runMCPStdio(ctx context.Context, stdin io.Reader, stdout, stderr io.Writer,
 
 	scanner := bufio.NewScanner(stdin)
 	scanner.Buffer(make([]byte, 64<<10), 2<<20)
+	artifacts := newLocalArtifactStore(localArtifactMaxBytes)
 
 	writeRPC := func(obj map[string]any) {
 		var buf bytes.Buffer
@@ -186,6 +192,53 @@ func runMCPStdio(ctx context.Context, stdin io.Reader, stdout, stderr io.Writer,
 							},
 						},
 						{
+							"name":        "extract",
+							"description": "Fetch 1 to 10 public HTTPS URLs and return query-ranked relevant Markdown passages from each page.",
+							"inputSchema": map[string]any{
+								"type":     "object",
+								"required": []string{"urls", "query"},
+								"properties": map[string]any{
+									"urls":              map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "minItems": 1, "maxItems": 10},
+									"query":             map[string]any{"type": "string", "description": "Focus query used to rank and select passages"},
+									"maxCharsPerSource": map[string]any{"type": "integer", "default": 4000, "minimum": 200, "maximum": 40000},
+								},
+							},
+						},
+						{
+							"name":        "read_artifact",
+							"description": "Read a slice of a locally stored truncated scrape or fetch artifact returned in this stdio MCP session.",
+							"inputSchema": map[string]any{
+								"type":     "object",
+								"required": []string{"artifactId"},
+								"properties": map[string]any{
+									"artifactId": map[string]any{"type": "string", "description": "Artifact ID (<sha256> or md:<sha256>) returned by scrape, fetch_url, or extract"},
+									"offset":     map[string]any{"type": "integer", "default": 0, "minimum": 0},
+									"limit":      map[string]any{"type": "integer", "default": 40000, "minimum": 1, "maximum": 40000},
+									"format":     map[string]any{"type": "string", "enum": []string{"markdown", "raw"}},
+								},
+							},
+						},
+						{
+							"name":        "search_artifact",
+							"description": "Search inside a locally stored artifact by literal text, RE2 regex pattern, or JSON record filter without paging the full document.",
+							"inputSchema": map[string]any{
+								"type":     "object",
+								"required": []string{"artifactId"},
+								"properties": map[string]any{
+									"artifactId":    map[string]any{"type": "string"},
+									"text":          map[string]any{"type": "string"},
+									"pattern":       map[string]any{"type": "string"},
+									"filter":        map[string]any{"type": "string"},
+									"caseSensitive": map[string]any{"type": "boolean", "default": false},
+									"context":       map[string]any{"type": "integer", "default": 200, "minimum": 0, "maximum": 2000},
+									"limit":         map[string]any{"type": "integer", "default": 20, "minimum": 1, "maximum": 100},
+									"cursor":        map[string]any{"type": "string"},
+									"offset":        map[string]any{"type": "integer", "minimum": 0},
+									"format":        map[string]any{"type": "string", "enum": []string{"markdown", "raw"}},
+								},
+							},
+						},
+						{
 							"name":        "doctor",
 							"description": "Verify local SSRF guard, loopback CONNECT proxy, OS Chrome/Edge/Chromium binary, and pdftotext.",
 							"inputSchema": map[string]any{"type": "object", "properties": map[string]any{}},
@@ -225,7 +278,7 @@ func runMCPStdio(ctx context.Context, stdin io.Reader, stdout, stderr io.Writer,
 					metaHdr.Set("X-Span-Id", cp.Meta.SpanID)
 				}
 			}
-			writeRPC(executeMCPStdioToolCall(ctx, req.ID, cp.Name, cp.Arguments, metaHdr, crawler, otelExp, deps, silentLog))
+			writeRPC(executeMCPStdioToolCallWithArtifacts(ctx, req.ID, cp.Name, cp.Arguments, metaHdr, crawler, otelExp, deps, silentLog, artifacts))
 
 		default:
 			writeRPC(map[string]any{
@@ -239,6 +292,80 @@ func runMCPStdio(ctx context.Context, stdin io.Reader, stdout, stderr io.Writer,
 	return 0
 }
 
+const (
+	localArtifactMaxBytes    = 16 << 20 // 16 MiB bounded in-memory artifact store per stdio session
+	localInlineMaxRunes      = 40_000
+	localArtifactMaxReadChar = 40_000
+)
+
+type localArtifactEntry struct {
+	id       string
+	content  string
+	markdown bool
+	bytes    int
+}
+
+type localArtifactStore struct {
+	mu       sync.Mutex
+	maxBytes int
+	used     int
+	entries  map[string]localArtifactEntry
+	order    []string
+}
+
+func newLocalArtifactStore(maxBytes int) *localArtifactStore {
+	if maxBytes <= 0 {
+		maxBytes = localArtifactMaxBytes
+	}
+	return &localArtifactStore{
+		maxBytes: maxBytes,
+		entries:  map[string]localArtifactEntry{},
+	}
+}
+
+func (s *localArtifactStore) put(content string, markdown bool) string {
+	if s == nil || content == "" {
+		return ""
+	}
+	sum := sha256.Sum256([]byte(content))
+	id := hex.EncodeToString(sum[:])
+	if markdown {
+		id = "md:" + id
+	}
+	sz := len(content)
+	if sz > s.maxBytes {
+		return ""
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if _, exists := s.entries[id]; exists {
+		return id
+	}
+	for s.used+sz > s.maxBytes && len(s.order) > 0 {
+		oldest := s.order[0]
+		s.order = s.order[1:]
+		if ent, ok := s.entries[oldest]; ok {
+			s.used -= ent.bytes
+			delete(s.entries, oldest)
+		}
+	}
+	s.entries[id] = localArtifactEntry{id: id, content: content, markdown: markdown, bytes: sz}
+	s.order = append(s.order, id)
+	s.used += sz
+	return id
+}
+
+func (s *localArtifactStore) get(rawID string) (localArtifactEntry, bool) {
+	if s == nil {
+		return localArtifactEntry{}, false
+	}
+	id := strings.ToLower(strings.TrimSpace(rawID))
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	ent, ok := s.entries[id]
+	return ent, ok
+}
+
 func executeMCPStdioToolCall(
 	ctx context.Context,
 	id any,
@@ -249,6 +376,21 @@ func executeMCPStdioToolCall(
 	otelExp *otel.Exporter,
 	deps cliDeps,
 	silentLog *slog.Logger,
+) map[string]any {
+	return executeMCPStdioToolCallWithArtifacts(ctx, id, name, arguments, metaHdr, crawler, otelExp, deps, silentLog, newLocalArtifactStore(localArtifactMaxBytes))
+}
+
+func executeMCPStdioToolCallWithArtifacts(
+	ctx context.Context,
+	id any,
+	name string,
+	arguments json.RawMessage,
+	metaHdr http.Header,
+	crawler *crawl.Crawler,
+	otelExp *otel.Exporter,
+	deps cliDeps,
+	silentLog *slog.Logger,
+	artifacts *localArtifactStore,
 ) map[string]any {
 	tc := otel.ExtractOrNew(metaHdr)
 	toolSpan := otel.StartSpan(otelExp, tc, "edgefetch.mcp.tool", 2, map[string]any{
@@ -337,11 +479,38 @@ func executeMCPStdioToolCall(
 		}
 		formatStandaloneDataDoc(&res)
 		sanitizeStandaloneCrawlResult(&res)
+		capRunes := localInlineMaxRunes
 		if sp.MaxChars > 0 {
-			res.Markdown = truncateUTF8Safe(res.Markdown, sp.MaxChars)
-			sanitizeStandaloneCrawlResult(&res)
+			capRunes = sp.MaxChars
 		}
-		txt := marshalJSONNoEscapeHTML(res, "  ")
+		var out map[string]any
+		if rawMD := res.Markdown; rawMD != "" && utf8.RuneCountInString(rawMD) > capRunes {
+			artID := artifacts.put(rawMD, true)
+			res.Markdown = truncateUTF8Safe(rawMD, capRunes)
+			sanitizeStandaloneCrawlResult(&res)
+			nextOff := len(res.Markdown)
+			rawJSON, _ := json.Marshal(res)
+			_ = json.Unmarshal(rawJSON, &out)
+			if out == nil {
+				out = map[string]any{}
+			}
+			out["truncated"] = true
+			out["totalChars"] = len(rawMD)
+			out["nextOffset"] = nextOff
+			if artID != "" {
+				out["markdownArtifactId"] = artID
+				out["nextCall"] = map[string]any{
+					"tool":      "read_artifact",
+					"arguments": map[string]any{"artifactId": artID, "offset": nextOff},
+				}
+			}
+		}
+		var txt string
+		if out != nil {
+			txt = marshalJSONNoEscapeHTML(out, "  ")
+		} else {
+			txt = marshalJSONNoEscapeHTML(res, "  ")
+		}
 		isErr = res.Outcome != classify.OutcomeOK
 		if isErr {
 			errMsg = res.Problem
@@ -385,7 +554,43 @@ func executeMCPStdioToolCall(
 				errMsg = string(rep.Results[0].Outcome)
 			}
 		}
-		txt := marshalJSONNoEscapeHTML(rep, "  ")
+		var fetchOut map[string]any
+		if len(rep.Results) > 0 && rep.Results[0].Body != "" {
+			rawBody := rep.Results[0].Body
+			artID := artifacts.put(rawBody, false)
+			if utf8.RuneCountInString(rawBody) > localInlineMaxRunes {
+				rep.Results[0].Body = truncateUTF8Safe(rawBody, localInlineMaxRunes)
+				rep.Results[0].Truncated = true
+				nextOff := len(rep.Results[0].Body)
+				rawJSON, _ := json.Marshal(rep)
+				_ = json.Unmarshal(rawJSON, &fetchOut)
+				if fetchOut == nil {
+					fetchOut = map[string]any{}
+				}
+				fetchOut["truncated"] = true
+				fetchOut["nextOffset"] = nextOff
+				if artID != "" {
+					fetchOut["artifactId"] = artID
+					fetchOut["nextCall"] = map[string]any{
+						"tool":      "read_artifact",
+						"arguments": map[string]any{"artifactId": artID, "offset": nextOff},
+					}
+				}
+			} else if artID != "" {
+				rawJSON, _ := json.Marshal(rep)
+				_ = json.Unmarshal(rawJSON, &fetchOut)
+				if fetchOut == nil {
+					fetchOut = map[string]any{}
+				}
+				fetchOut["artifactId"] = artID
+			}
+		}
+		var txt string
+		if fetchOut != nil {
+			txt = marshalJSONNoEscapeHTML(fetchOut, "  ")
+		} else {
+			txt = marshalJSONNoEscapeHTML(rep, "  ")
+		}
 		return stdioToolResult(id, txt, isErr)
 
 	case "fetch_batch":
@@ -534,6 +739,209 @@ func executeMCPStdioToolCall(
 			"links": links,
 		}
 		return stdioToolResult(id, marshalJSONNoEscapeHTML(out, "  "), false)
+
+	case "extract":
+		var ep struct {
+			URLs              []string `json:"urls"`
+			Query             string   `json:"query"`
+			MaxCharsPerSource int      `json:"maxCharsPerSource"`
+		}
+		_ = json.Unmarshal(arguments, &ep)
+		ep.Query = strings.TrimSpace(ep.Query)
+		if len(ep.URLs) == 0 || len(ep.URLs) > 10 {
+			isErr = true
+			errMsg = "invalid_urls: provide 1 to 10 https:// URLs"
+			return stdioToolResult(id, errMsg, true)
+		}
+		if ep.Query == "" {
+			isErr = true
+			errMsg = "invalid_query: query is required"
+			return stdioToolResult(id, errMsg, true)
+		}
+		if ep.MaxCharsPerSource <= 0 {
+			ep.MaxCharsPerSource = 4000
+		} else if ep.MaxCharsPerSource > localInlineMaxRunes {
+			ep.MaxCharsPerSource = localInlineMaxRunes
+		}
+		results := make([]map[string]any, 0, len(ep.URLs))
+		failed := make([]map[string]any, 0)
+		for idx, rawU := range ep.URLs {
+			uStr := standaloneScrapeURL(strings.TrimSpace(rawU))
+			if uStr == "" {
+				failed = append(failed, map[string]any{"url": rawU, "error": "invalid_url"})
+				continue
+			}
+			call := crawl.FetchCall{
+				MaxSeconds: 45,
+				Options:    crawl.Options{Concurrency: 1, RespectRobots: crawl.Bool(true), DiscoverLlms: crawl.Bool(true)},
+				Requests: []crawl.Request{{
+					ID:              fmt.Sprintf("extract-%d", idx+1),
+					URL:             uStr,
+					Kind:            classify.KindScrape,
+					Formats:         []string{"markdown"},
+					OnlyMainContent: crawl.Bool(true),
+					DiscoverLlms:    crawl.Bool(true),
+					RenderMode:      "off",
+				}},
+			}
+			if code, msg, ok := crawl.ValidateCallWithCrawler(crawler, call, deps.allow); !ok {
+				failed = append(failed, map[string]any{"url": uStr, "error": code, "message": msg})
+				continue
+			}
+			res, twinOK := standaloneTwinResult(callCtx, fmt.Sprintf("extract-%d", idx+1), uStr, "", crawler, deps.allow, otelExp)
+			if !twinOK {
+				rep := crawl.ExecuteCallWithTrace(callCtx, crawler, call, traceHdr, silentLog, nil)
+				if len(rep.Results) == 0 {
+					failed = append(failed, map[string]any{"url": uStr, "error": "empty_reply"})
+					continue
+				}
+				res = rep.Results[0]
+			}
+			formatStandaloneDataDoc(&res)
+			sanitizeStandaloneCrawlResult(&res)
+			if res.Outcome != classify.OutcomeOK {
+				failed = append(failed, map[string]any{
+					"url": uStr, "status": res.Status, "outcome": res.Outcome, "problem": res.Problem,
+				})
+				continue
+			}
+			fullMD := res.Markdown
+			artID := artifacts.put(fullMD, true)
+			ranked := extract.RerankPassages(fullMD, ep.Query, ep.MaxCharsPerSource)
+			srcURL := res.FinalURL
+			if srcURL == "" {
+				srcURL = res.URL
+			}
+			if srcURL == "" {
+				srcURL = uStr
+			}
+			item := map[string]any{
+				"url":      srcURL,
+				"title":    res.Title,
+				"markdown": ranked,
+			}
+			if artID != "" {
+				item["markdownArtifactId"] = artID
+			}
+			results = append(results, item)
+		}
+		out := map[string]any{
+			"ok":            len(results) > 0,
+			"query":         ep.Query,
+			"results":       results,
+			"failedResults": failed,
+		}
+		isErr = len(results) == 0
+		if isErr {
+			errMsg = "all_extracts_failed"
+		}
+		return stdioToolResult(id, marshalJSONNoEscapeHTML(out, "  "), isErr)
+
+	case "read_artifact":
+		var rp struct {
+			ArtifactID string `json:"artifactId"`
+			Offset     int    `json:"offset"`
+			Limit      int    `json:"limit"`
+			Format     string `json:"format"`
+		}
+		_ = json.Unmarshal(arguments, &rp)
+		ent, ok := artifacts.get(rp.ArtifactID)
+		if !ok {
+			isErr = true
+			errMsg = "artifact_not_found"
+			return stdioToolResult(id, marshalJSONNoEscapeHTML(map[string]any{
+				"ok": false, "error": "artifact_not_found", "message": "Artifact not found or evicted from local stdio session store.",
+			}, "  "), true)
+		}
+		if rp.Offset < 0 {
+			rp.Offset = 0
+		}
+		if rp.Limit <= 0 || rp.Limit > localArtifactMaxReadChar {
+			rp.Limit = localArtifactMaxReadChar
+		}
+		total := len(ent.content)
+		off := rp.Offset
+		clamped := false
+		if off > total {
+			off = total
+			clamped = true
+		}
+		for off > 0 && off < total && !utf8.RuneStart(ent.content[off]) {
+			off--
+		}
+		end := min(total, off+rp.Limit)
+		for end < total && end > off && !utf8.RuneStart(ent.content[end]) {
+			end--
+		}
+		fmtOut := "raw"
+		if ent.markdown && rp.Format != "raw" {
+			fmtOut = "markdown"
+		}
+		hasMore := end < total
+		var nextOff any
+		if hasMore {
+			nextOff = end
+		}
+		out := map[string]any{
+			"ok":         true,
+			"artifactId": ent.id,
+			"format":     fmtOut,
+			"text":       ent.content[off:end],
+			"offset":     off,
+			"nextOffset": nextOff,
+			"hasMore":    hasMore,
+			"totalChars": total,
+		}
+		if clamped {
+			out["offsetClamped"] = true
+			out["requestedOffset"] = rp.Offset
+		}
+		return stdioToolResult(id, marshalJSONNoEscapeHTML(out, "  "), false)
+
+	case "search_artifact":
+		var rawArgs map[string]any
+		_ = json.Unmarshal(arguments, &rawArgs)
+		artID, _ := rawArgs["artifactId"].(string)
+		ent, ok := artifacts.get(artID)
+		if !ok {
+			isErr = true
+			errMsg = "artifact_not_found"
+			return stdioToolResult(id, marshalJSONNoEscapeHTML(map[string]any{
+				"ok": false, "error": "artifact_not_found", "message": "Artifact not found or evicted from local stdio session store.",
+			}, "  "), true)
+		}
+		fmtOut := "raw"
+		if ent.markdown {
+			if f, _ := rawArgs["format"].(string); f != "raw" {
+				fmtOut = "markdown"
+			}
+		}
+		canonID, _, scope := artifactsearch.Scope(ent.id, fmtOut)
+		q, qErr := artifactsearch.ParseQuery(rawArgs, scope)
+		if qErr != nil {
+			isErr = true
+			errMsg = qErr.Error()
+			return stdioToolResult(id, marshalJSONNoEscapeHTML(map[string]any{
+				"ok": false, "error": qErr.Code, "message": qErr.Message,
+			}, "  "), true)
+		}
+		sc := artifactsearch.NewScanner(q, false)
+		if fErr := sc.Feed(ent.content, true); fErr != nil {
+			isErr = true
+			errMsg = fErr.Error()
+			return stdioToolResult(id, marshalJSONNoEscapeHTML(map[string]any{
+				"ok": false, "error": fErr.Code, "message": fErr.Message,
+			}, "  "), true)
+		}
+		res, fErr := sc.Finish(canonID, fmtOut, len(ent.content), localArtifactMaxReadChar, nil)
+		if fErr != nil {
+			isErr = true
+			errMsg = fErr.Error()
+			return stdioToolResult(id, marshalJSONNoEscapeHTML(map[string]any{
+				"ok": false, "error": fErr.Code, "message": fErr.Message,
+			}, "  "), true)
+		}
+		return stdioToolResult(id, marshalJSONNoEscapeHTML(res, "  "), false)
 
 	default:
 		isErr = true

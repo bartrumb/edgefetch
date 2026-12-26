@@ -13,6 +13,7 @@ id: npm-registry
 name: npm Package Registry
 category: developer
 description: "Upgrades npmjs.com package pages to registry.npmjs.org metadata: version, description, license, TypeScript declarations, dependencies, homepage, repository and README (from jsDelivr when the registry document has none)."
+auth_mode: pub
 domains:
   - npmjs.com
   - www.npmjs.com

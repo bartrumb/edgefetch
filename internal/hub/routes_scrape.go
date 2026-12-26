@@ -704,7 +704,7 @@ func (h *RouteHandler) scrapePage(ctx context.Context, r scrapeRun, known map[st
 
 // persistResponseScreenshots mirrors Cloudflare Hub's node-screenshots persistence: valid PNG/JPEG screenshots are
 // stored as raw artifacts and referenced via screenshotArtifactId / actionScreenshotArtifacts so MCP Finish drops the
-// large inline base64 payloads while read_artifact({ format: "image" }) serves native MCP image blocks.
+// large inline base64 payloads while read_artifact({ artifactId }) (or format: "image") serves native MCP image blocks.
 func (h *RouteHandler) persistResponseScreenshots(ctx context.Context, out map[string]any, ownerID, visibility string) {
 	if h.deps.PersistRawArtifact == nil || out == nil {
 		return

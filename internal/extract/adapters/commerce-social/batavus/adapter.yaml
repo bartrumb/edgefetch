@@ -21,6 +21,7 @@ name: Batavus Bikes (collections, blog articles, products)
 category: commerce-social
 dsl: 2
 description: "Formats batavus.com collection listings (models, colours, recommended prices, links) and blog articles (headline, author, dates, tags, body) from server-rendered Shopify HTML and Article JSON-LD; product pages use the Shopify product extractor."
+auth_mode: html
 domains:
   - batavus.com
 exampleUrls:

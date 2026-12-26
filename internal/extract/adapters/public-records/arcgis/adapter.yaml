@@ -4,6 +4,7 @@ id: arcgis
 name: ArcGIS REST FeatureServer & MapServer Layers
 category: public-records
 description: Upgrades public ArcGIS REST FeatureServer/MapServer layer URLs to ?f=json metadata, geometry type, spatial reference, and field schemas.
+auth_mode: pub
 domains:
   - services.arcgis.com
 universalEngine: true

@@ -4,6 +4,7 @@ id: rubygems
 name: RubyGems Registry
 category: developer
 description: Upgrades rubygems.org gem pages to /api/v1/gems/<gem>.json metadata.
+auth_mode: pub
 domains:
   - rubygems.org
   - www.rubygems.org

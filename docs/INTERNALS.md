@@ -4,7 +4,7 @@ This file is for people who want to change EdgeFetch. It lists the rules that sp
 accidents until you know the reason. Rules that concern one function are in comments next to that function. If you
 change behaviour described here, change this file in the same commit.
 
-Related documents: [ARCHITECTURE.md](ARCHITECTURE.md) for codebase Mermaid diagrams and the package map, [PROTOCOL.md](PROTOCOL.md) for the hub and node wire format, [ADAPTERS.md](ADAPTERS.md) for
+Related documents: [ARCHITECTURE.md](ARCHITECTURE.md) for codebase SVG architecture diagrams and the package map, [PROTOCOL.md](PROTOCOL.md) for the hub and node wire format, [ADAPTERS.md](ADAPTERS.md) for
 writing site adapters, [USAGE.md](USAGE.md) for configuration, and [SECURITY.md](../SECURITY.md) for the threat model.
 
 ## Layout

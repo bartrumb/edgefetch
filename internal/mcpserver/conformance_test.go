@@ -2,6 +2,8 @@ package mcpserver
 
 import (
 	"encoding/json"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -290,6 +292,98 @@ func TestMCPPass3ErgonomicsScrapeNextCallAndJobsSuggestionAndBoardURL(t *testing
 	jobsOut := simulateChatGPTMCPBridge(jobsAns.Reply)
 	if s, _ := jobsOut["suggestion"].(string); !strings.Contains(s, "fallbackSearch:true") || !strings.Contains(s, "boardUrl") {
 		t.Fatalf("expected recovery suggestion when coverage=none, got %#v", jobsOut["suggestion"])
+	}
+}
+
+func TestMCPNextCallPayloadsMatchToolSchemas(t *testing.T) {
+	rawTools, err := os.ReadFile(filepath.Join("..", "..", "docs", "mcp-tools.json"))
+	if err != nil {
+		t.Fatalf("read mcp-tools.json: %v", err)
+	}
+	var toolDefs []struct {
+		Name        string `json:"name"`
+		InputSchema struct {
+			Required   []string       `json:"required"`
+			Properties map[string]any `json:"properties"`
+		} `json:"inputSchema"`
+	}
+	if err := json.Unmarshal(rawTools, &toolDefs); err != nil {
+		t.Fatalf("unmarshal mcp-tools.json: %v", err)
+	}
+	byName := make(map[string]struct {
+		Required   []string
+		Properties map[string]any
+	}, len(toolDefs))
+	for _, td := range toolDefs {
+		byName[td.Name] = struct {
+			Required   []string
+			Properties map[string]any
+		}{Required: td.InputSchema.Required, Properties: td.InputSchema.Properties}
+	}
+
+	validateNextCall := func(label string, out map[string]any) {
+		t.Helper()
+		nc, ok := out["nextCall"].(map[string]any)
+		if !ok {
+			t.Fatalf("%s: expected nextCall object, got %#v", label, out["nextCall"])
+		}
+		toolName, _ := nc["tool"].(string)
+		def, exists := byName[toolName]
+		if !exists {
+			t.Fatalf("%s: nextCall tool %q not in docs/mcp-tools.json", label, toolName)
+		}
+		args, ok := nc["arguments"].(map[string]any)
+		if !ok {
+			t.Fatalf("%s: nextCall arguments must be an object, got %#v", label, nc["arguments"])
+		}
+		for _, req := range def.Required {
+			if _, ok := args[req]; !ok {
+				t.Fatalf("%s: nextCall missing required arg %q for %s", label, req, toolName)
+			}
+		}
+		for k := range args {
+			if _, ok := def.Properties[k]; !ok {
+				t.Fatalf("%s: nextCall emits unknown arg %q for %s", label, k, toolName)
+			}
+		}
+	}
+
+	// Truncated scrape nextCall.
+	scrapePlan := Open(requestFrom(fullScopes, map[string]string{"version": "2025-11-25"}), []byte(callOf("scrape", `{"url":"https://example.com/","maxChars":500}`)))
+	scrapeBody := map[string]any{
+		"ok": true, "url": "https://example.com/", "status": 200, "markdown": "partial",
+		"truncated": true, "markdownArtifactId": "md:" + strings.Repeat("a", 64), "nextOffset": 500,
+	}
+	scrapeAns := Finish(scrapePlan.Steps[0].Call.State, Outcome{Status: 200}, scrapePlan.Steps[0].Call.Body(scrapeBody))
+	scrapeAns.FillIn(scrapeBody)
+	validateNextCall("scrape truncated", simulateChatGPTMCPBridge(scrapeAns.Reply))
+
+	// Screenshot note must omit format so stale pre-v2.9.12 clients can still read the image artifact.
+	shotPlan := Open(requestFrom(fullScopes, map[string]string{"version": "2025-11-25"}), []byte(callOf("scrape", `{"url":"https://example.com/","formats":["screenshot"]}`)))
+	shotBody := map[string]any{
+		"ok": true, "url": "https://example.com/", "status": 200, "markdown": "<b>",
+		"screenshotBase64": "AAAA", "screenshotArtifactId": strings.Repeat("b", 64),
+	}
+	shotAns := Finish(shotPlan.Steps[0].Call.State, Outcome{Status: 200}, shotPlan.Steps[0].Call.Body(shotBody))
+	shotAns.FillIn(shotBody)
+	shotOut := simulateChatGPTMCPBridge(shotAns.Reply)
+	note, _ := shotOut["screenshotNote"].(string)
+	if !strings.Contains(note, "read_artifact({ artifactId: screenshotArtifactId })") {
+		t.Fatalf("screenshotNote must recommend omitting format for client compatibility, got %q", note)
+	}
+
+	// Action screenshot note must also omit format so stale clients can still read actionScreenshotArtifacts.
+	actPlan := Open(requestFrom(fullScopes, map[string]string{"version": "2025-11-25"}), []byte(callOf("scrape", `{"url":"https://example.com/"}`)))
+	actBody := map[string]any{
+		"ok": true, "url": "https://example.com/", "status": 200, "markdown": "<b>",
+		"actionScreenshots": float64(1), "actionScreenshotArtifacts": float64(1),
+	}
+	actAns := Finish(actPlan.Steps[0].Call.State, Outcome{Status: 200}, actPlan.Steps[0].Call.Body(actBody))
+	actAns.FillIn(actBody)
+	actOut := simulateChatGPTMCPBridge(actAns.Reply)
+	actNote, _ := actOut["actionScreenshotsNote"].(string)
+	if !strings.Contains(actNote, "read_artifact({ artifactId: actionScreenshotArtifacts[i].artifactId })") {
+		t.Fatalf("actionScreenshotsNote must recommend omitting format for client compatibility, got %q", actNote)
 	}
 }
 

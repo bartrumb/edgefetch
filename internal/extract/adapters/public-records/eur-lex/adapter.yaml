@@ -4,6 +4,7 @@ id: eur-lex
 name: EUR-Lex
 category: public-records
 description: "Upgrades eur-lex.europa.eu/legal-content/<LANG>/TXT/?uri=* pages to the static /TXT/HTML/?uri=* twin while respecting robots.txt Crawl-delay and never touching disallowed /TXT/DOC/."
+auth_mode: pub
 domains:
   - eur-lex.europa.eu
 exampleUrls:

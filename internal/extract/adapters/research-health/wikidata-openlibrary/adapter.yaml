@@ -4,6 +4,7 @@ id: wikidata-openlibrary
 name: Wikidata & Open Library
 category: research-health
 description: "Upgrades wikidata.org/wiki/Q* to Special:EntityData/Q*.json (handling labels.en, labels.mul, and sitelinks.enwiki fallbacks) and openlibrary.org/isbn/* to /isbn/*.json (never calling disallowed /api/*)."
+auth_mode: pub
 domains:
   - www.wikidata.org
   - wikidata.org

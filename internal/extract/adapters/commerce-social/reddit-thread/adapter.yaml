@@ -4,6 +4,7 @@ id: reddit-thread
 name: "Reddit Threads & Comments"
 category: commerce-social
 description: "Extracts shreddit-post prose, subreddit/author/score metadata, and nested shreddit-comment trees."
+auth_mode: html
 domains:
   - reddit.com
   - "*.reddit.com"

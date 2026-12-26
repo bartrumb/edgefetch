@@ -4,6 +4,7 @@ id: bicycleretailer
 name: Bicycle Retailer & Industry News
 category: commerce-social
 description: "Extracts Drupal .node-article body, .view-content listings, and author/publishedTime metadata from bicycleretailer.com while stripping sidebar ads and leaving /rss.xml to feed XML parsing."
+auth_mode: html
 domains:
   - www.bicycleretailer.com
   - bicycleretailer.com

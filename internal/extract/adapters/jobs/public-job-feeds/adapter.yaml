@@ -5,6 +5,7 @@ id: public-job-feeds
 name: "Public Open Job Feeds (WWR, Himalayas, Working Nomads, The Muse, Jobicy, Arbeitnow & RemoteOK)"
 category: jobs
 description: "Formats robots.txt-allowed keyless public job feeds (We Work Remotely RSS, Himalayas, Working Nomads, The Muse, Jobicy, Arbeitnow, and RemoteOK) into clean job tables."
+auth_mode: pub
 domains:
   - weworkremotely.com
   - www.weworkremotely.com

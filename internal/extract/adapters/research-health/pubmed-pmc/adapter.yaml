@@ -4,6 +4,7 @@ id: pubmed-pmc
 name: PubMed & PubMed Central (NCBI / Europe PMC)
 category: research-health
 description: Upgrades PubMed & PMC URLs to robots.txt-allowed Europe PMC REST JSON/JATS XML (with NCBI HTML fallback).
+auth_mode: pub
 domains:
   - pubmed.ncbi.nlm.nih.gov
   - pmc.ncbi.nlm.nih.gov

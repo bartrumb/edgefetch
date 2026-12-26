@@ -4,6 +4,7 @@ id: teamtailor
 name: Teamtailor Career Portals
 category: jobs
 description: "Upgrades <org>[.na].teamtailor.com career roots to their /jobs.rss feed with locations and departments."
+auth_mode: pub
 domains:
   - "*.teamtailor.com"
 exampleUrls:

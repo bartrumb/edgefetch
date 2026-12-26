@@ -4,6 +4,7 @@ id: nhtsa-vpic-recalls
 name: NHTSA vPIC & Safety Recalls API
 category: public-records
 description: "Formats keyless vpic.nhtsa.dot.gov VIN decode and api.nhtsa.gov vehicle recalls & complaints JSON endpoints into structured Markdown tables (respecting HTTP 403/robots.txt without bypass)."
+auth_mode: pub
 domains:
   - vpic.nhtsa.dot.gov
   - api.nhtsa.gov

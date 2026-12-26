@@ -19,6 +19,7 @@ id: goodreads
 name: Goodreads
 category: commerce-social
 description: Extracts Goodreads book pages (title, authors, series, rating and breakdown, format, publication, genres, awards, description) and author pages (born, died, website, genres, influences, rating totals, series, biography, popular books) from robots.txt-permitted HTML.
+auth_mode: html
 domains:
   - www.goodreads.com
   - goodreads.com

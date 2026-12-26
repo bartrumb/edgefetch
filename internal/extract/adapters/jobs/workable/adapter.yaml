@@ -4,6 +4,7 @@ id: workable
 name: "Workable Job Boards & Postings"
 category: jobs
 description: "Upgrades apply.workable.com boards to /api/v1/widget/accounts/<org>?details=true (merging multi-location rows on shortcode) and single jobs to /api/v2/accounts/<org>/jobs/<code>."
+auth_mode: pub
 domains:
   - apply.workable.com
 exampleUrls:

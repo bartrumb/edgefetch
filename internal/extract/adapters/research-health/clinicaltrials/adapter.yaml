@@ -4,6 +4,7 @@ id: clinicaltrials
 name: ClinicalTrials.gov Studies
 category: research-health
 description: Extracts clinical trial NCT ID, recruitment status, phase, conditions, interventions, sponsor, and summary from rendered clinicaltrials.gov/study/NCT... pages (strictly respecting robots.txt).
+auth_mode: html
 domains:
   - clinicaltrials.gov
   - www.clinicaltrials.gov

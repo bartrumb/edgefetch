@@ -256,7 +256,7 @@ func BuildAgentTools(strictConstrainToURLs, hasSearchCollection bool, connectedM
 				"type": "object",
 				"properties": map[string]any{
 					"artifactId": map[string]any{"type": "string", "description": "64-character hex SHA-256 artifact ID, md:<sha256> markdownArtifactId, or set:<sha256> large download."},
-					"format":     map[string]any{"type": "string", "enum": []string{"raw", "markdown"}, "description": "Optional output format (\"raw\" or \"markdown\")."},
+					"format":     map[string]any{"type": "string", "enum": []string{"raw", "markdown", "image"}, "description": "Optional output format (\"raw\", \"markdown\", or \"image\")."},
 					"offset":     map[string]any{"type": "integer", "minimum": 0, "description": "Character/byte offset to start reading from (default 0)."},
 					"limit":      map[string]any{"type": "integer", "minimum": 1, "maximum": artifactReadChars, "description": "Maximum characters to return in this page."},
 				},

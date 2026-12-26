@@ -39,7 +39,7 @@ test('read_artifact returns native MCP image block without leaking internal fiel
     const pngArt = await writeArtifactToR2({ bucket, rawBytes: pngBytes });
     const txtArt = await writeArtifactToR2({ bucket, rawBytes: new TextEncoder().encode('hello world') });
 
-    // 1. Auto-detect image on MCP read_artifact (format omitted, offset 0, <= 2 MiB) & explicit format:"image"
+    // 1. Auto-detect image on MCP read_artifact (format omitted, offset 0, <= 4 MiB) & explicit format:"image"
     const deps: McpServerDeps = {
       serverName: 'edgefetch-test',
       serverVersion: '2.9.11',

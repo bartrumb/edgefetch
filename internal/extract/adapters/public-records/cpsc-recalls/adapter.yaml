@@ -4,6 +4,7 @@ id: cpsc-recalls
 name: CPSC Recalls & SaferProducts.gov
 category: public-records
 description: "Formats bounded saferproducts.gov RecallNumber queries via JSON twin and extracts structured recall details and RecallNumber from cpsc.gov/Recalls pages (never fetching the unfiltered 25 MiB SaferProducts dump)."
+auth_mode: pub
 domains:
   - www.saferproducts.gov
   - saferproducts.gov

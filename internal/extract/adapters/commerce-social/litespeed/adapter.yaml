@@ -27,6 +27,7 @@ id: litespeed
 name: "Litespeed Bicycles"
 category: commerce-social
 description: "Extracts litespeed.com blog articles from Schema.org Article JSON-LD (headline, author, dates, tags) and the article body, without the theme's product carousel."
+auth_mode: html
 domains:
   - litespeed.com
   - www.litespeed.com

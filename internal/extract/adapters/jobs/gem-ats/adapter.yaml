@@ -4,6 +4,7 @@ id: gem-ats
 name: Gem Job Boards
 category: jobs
 description: "Upgrades jobs.gem.com/<org> boards and job posts to the keyless api.gem.com/job_board/v0/<org>/job_posts/ JSON feed."
+auth_mode: pub
 domains:
   - jobs.gem.com
 exampleUrls:

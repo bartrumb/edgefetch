@@ -4,6 +4,7 @@ id: homebrew-formulae
 name: Homebrew Formulae & Casks
 category: developer
 description: "Upgrades formulae.brew.sh/formula/<id> and /cask/<id> pages to the official Homebrew JSON API with install commands, dependencies, deprecation/disable notices, and 30-day install analytics."
+auth_mode: pub
 domains:
   - formulae.brew.sh
 exampleUrls:

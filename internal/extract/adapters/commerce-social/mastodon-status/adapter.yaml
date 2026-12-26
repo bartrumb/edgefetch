@@ -4,6 +4,7 @@ id: mastodon-status
 name: "Mastodon & Fediverse Statuses (Universal Engine)"
 category: commerce-social
 description: "Upgrades Fediverse status permalinks (/@<user>/<numericId>) on any Mastodon instance to /api/v1/statuses/<id> JSON."
+auth_mode: pub
 domains:
   - mastodon.social
   - fosstodon.org

@@ -4,6 +4,7 @@ id: pubchem
 name: PubChem Chemical Compounds (NCBI)
 category: research-health
 description: Upgrades pubchem.ncbi.nlm.nih.gov/compound/<cid|name> to NCBI PUG-REST compound properties + pharmacological descriptions (with HTML JSON-LD fallback).
+auth_mode: pub
 domains:
   - pubchem.ncbi.nlm.nih.gov
 exampleUrls:

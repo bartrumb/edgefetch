@@ -266,6 +266,14 @@ jobs:
           GOOS=wasip1 GOARCH=wasm CGO_ENABLED=0 go build -buildmode=c-shared -trimpath -ldflags="-s -w" -o /tmp/edgefetch-wasm.wasm ./cmd/edgefetch-wasm
           rm -f /tmp/edgefetch-wasm.wasm
 
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: '1.26.x'
+          cache: true
+
+      - name: Check minimum supported Go version (1.26) build
+        run: CGO_ENABLED=0 go build ./...
+
   hub:
     name: Cloudflare Hub Type-Check & Bundle Dry-Run
     runs-on: ubuntu-24.04

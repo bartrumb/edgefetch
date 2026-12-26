@@ -4,6 +4,7 @@ id: sap-rmk-jibe
 name: "SAP SuccessFactors RMK & Jibe Enterprise Career Feeds"
 category: jobs
 description: "Formats Jibe /api/jobs JSON feeds and SAP SuccessFactors Recruiting Marketing (RMK) /sitemap.xml RSS job feeds."
+auth_mode: pub
 domains:
   - "careers.*.com"
   - "jobs.*.com"

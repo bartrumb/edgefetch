@@ -4,6 +4,7 @@ id: maven-central
 name: Maven Central
 category: developer
 description: "Upgrades central.sonatype.com/artifact/<group>/<artifact>[/<version>] pages to the keyless Maven Central Solr JSON API (central.sonatype.com for versioned artifacts, search.maven.org for artifact summaries) with Maven/Gradle coordinates and artifact metadata."
+auth_mode: pub
 domains:
   - central.sonatype.com
 exampleUrls:

@@ -4,6 +4,7 @@ id: xenforo-thread
 name: "XenForo 2 Forum Threads"
 category: commerce-social
 description: "Extracts structured forum posts, authors, timestamps, and clean quote blocks from XenForo 2 thread HTML (article.message--post) while stripping signatures and sidebar chrome."
+auth_mode: html
 domains:
   - forums.electricbikereview.com
   - mtbr.com

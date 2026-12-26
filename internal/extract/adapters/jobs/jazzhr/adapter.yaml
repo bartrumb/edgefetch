@@ -4,6 +4,7 @@ id: jazzhr
 name: "JazzHR Career Boards (applytojob.com)"
 category: jobs
 description: "Upgrades <org>.applytojob.com boards to app.jazz.co/feeds/export/jobs/<org> XML export (which includes full job descriptions and returns clean 404 on invalid slugs)."
+auth_mode: pub
 domains:
   - "*.applytojob.com"
 exampleUrls:

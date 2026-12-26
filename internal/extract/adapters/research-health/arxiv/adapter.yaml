@@ -4,6 +4,7 @@ id: arxiv
 name: arXiv Preprints
 category: research-health
 description: Extracts arXiv preprint title, authors, submission date, subject classifications, PDF/HTML links, and clean abstract from arxiv.org/abs/<id> (strictly respecting robots.txt).
+auth_mode: html
 domains:
   - arxiv.org
   - www.arxiv.org

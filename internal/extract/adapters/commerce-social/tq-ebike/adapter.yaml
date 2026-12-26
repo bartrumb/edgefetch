@@ -4,6 +4,7 @@ id: tq-ebike
 name: TQ e-Mobility Products & Support
 category: commerce-social
 description: "Extracts Product JSON-LD, drive system technical specs, and support documentation from www.tq-ebike.com product and help-support pages."
+auth_mode: html
 domains:
   - www.tq-ebike.com
   - tq-ebike.com

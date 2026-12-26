@@ -4,6 +4,7 @@ id: lobsters
 name: Lobste.rs Computing Stories
 category: commerce-social
 description: Upgrades lobste.rs/s/<id> story pages to their .json feed with nested plain-text comments.
+auth_mode: pub
 domains:
   - lobste.rs
 exampleUrls:

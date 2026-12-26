@@ -4,6 +4,7 @@ id: bigcommerce-store
 name: "BigCommerce Stencil Storefronts"
 category: commerce-social
 description: "Extracts BigCommerce Stencil BCData, JSON-LD, Microdata, cart-form options, product specs, category grids, and bounded /xmlsitemap.php product sitemaps."
+auth_mode: pub
 domains:
   - "*.mybigcommerce.com"
   - www.bigcommerce.com

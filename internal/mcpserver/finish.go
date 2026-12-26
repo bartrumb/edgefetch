@@ -316,14 +316,14 @@ func (f *finishing) dropStoredScreenshots() {
 	if id, _ := f.body["screenshotArtifactId"].(string); id != "" {
 		f.remove = append(f.remove, "screenshotBase64", "screenshot")
 		if note, _ := f.body["screenshotNote"].(string); note == "" {
-			f.set["screenshotNote"] = `PNG screenshot stored as an R2 artifact; call read_artifact({ artifactId: screenshotArtifactId, format: "image" }) to inspect as a native MCP image block (or format: "raw" for base64).`
+			f.set["screenshotNote"] = `PNG screenshot stored as an R2 artifact; call read_artifact({ artifactId: screenshotArtifactId }) to inspect as a native MCP image block (format: "image" is also supported; pass format: "raw" for base64).`
 		}
 	}
 	// Screenshots of single steps are left out only when each one was stored, in the same order.
 	taken, isList := f.body["actionScreenshots"].(float64)
 	if stored, _ := f.body["actionScreenshotArtifacts"].(float64); isList && taken > 0 && taken == stored {
 		f.remove = append(f.remove, "actionScreenshots")
-		f.set["actionScreenshotsNote"] = `Per-action screenshots stored as artifacts; call read_artifact({ artifactId: actionScreenshotArtifacts[i].artifactId, format: "image" }) to inspect as native MCP image blocks (or format: "raw" for base64).`
+		f.set["actionScreenshotsNote"] = `Per-action screenshots stored as artifacts; call read_artifact({ artifactId: actionScreenshotArtifacts[i].artifactId }) to inspect as native MCP image blocks (format: "image" is also supported; pass format: "raw" for base64).`
 	}
 }
 

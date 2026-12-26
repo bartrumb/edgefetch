@@ -1,6 +1,11 @@
 {
   "checkedAt": "2026-12-25",
   "total": 492,
+  "methodology": {
+    "runner": "scripts/adapter-live-sweep.mjs",
+    "passCriteria": "Each adapter is probed against its exampleUrls through EdgeFetch with robots.txt enabled and no API keys. 'works' means HTTP 2xx with matching extractorId or clean structured output; 'needs_key' means an API key is required with no working keyless HTML fallback; 'blocked_by_site' means the origin returned a WAF/anti-bot challenge or 403/429; 'robots' means disallowed by robots.txt; 'broken' means empty demo output or route awaiting update.",
+    "authModeReconciliation": "69 adapters declare top-level auth_mode: key, while 46 report needs_key in the live sweep because 23 keyed adapters fall back to keyless HTML routes when no API key is configured."
+  },
   "summary": {
     "works": 398,
     "needs_key": 46,

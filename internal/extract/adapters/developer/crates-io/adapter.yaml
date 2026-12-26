@@ -4,6 +4,7 @@ id: crates-io
 name: Rust Crates.io
 category: developer
 description: "Upgrades crates.io pages to the v1 JSON API with Cargo install command, MSRV, Cargo features, downloads, and release history."
+auth_mode: pub
 domains:
   - crates.io
   - www.crates.io

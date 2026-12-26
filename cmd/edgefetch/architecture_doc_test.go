@@ -1,6 +1,8 @@
 package main
 
 import (
+	"encoding/xml"
+	"io"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -61,51 +63,44 @@ func TestArchitectureDocCoversAllPackages(t *testing.T) {
 		t.Fatalf("expected >= 60 verified repository paths in docs/ARCHITECTURE.md, got %d", len(seen))
 	}
 
-	// 3. Validate Mermaid fenced blocks: balanced fences and supported diagram headers.
-	validHeaders := []string{"flowchart ", "graph ", "sequenceDiagram", "stateDiagram", "classDiagram", "erDiagram"}
-	lines := strings.Split(doc, "\n")
-	inMermaid := false
-	expectHeader := false
-	mermaidCount := 0
-	for idx, line := range lines {
-		trimmed := strings.TrimSpace(line)
-		if !inMermaid {
-			if trimmed == "```mermaid" {
-				inMermaid = true
-				expectHeader = true
-				mermaidCount++
-			}
+	// 3. Validate embedded animated architecture SVGs: well-formed XML, accessible, animated, and GitHub-safe (zero <script>).
+	svgRe := regexp.MustCompile(`!\[[^\]]*\]\((assets/arch/[A-Za-z0-9_.-]+\.svg)\)`)
+	matches := svgRe.FindAllStringSubmatch(doc, -1)
+	if len(matches) < 7 {
+		t.Fatalf("expected >= 7 embedded architecture SVGs in docs/ARCHITECTURE.md, got %d", len(matches))
+	}
+	checkedSVGs := map[string]bool{}
+	for _, m := range matches {
+		relSVG := m[1]
+		if checkedSVGs[relSVG] {
 			continue
 		}
-		if trimmed == "```" {
-			if expectHeader {
-				t.Errorf("docs/ARCHITECTURE.md:%d: empty mermaid block", idx+1)
-			}
-			inMermaid = false
-			expectHeader = false
+		checkedSVGs[relSVG] = true
+		svgPath := filepath.Join(repoRoot, "docs", filepath.FromSlash(relSVG))
+		b, err := os.ReadFile(svgPath)
+		if err != nil {
+			t.Errorf("missing SVG %q: %v", relSVG, err)
 			continue
 		}
-		if expectHeader && trimmed != "" {
-			ok := false
-			for _, h := range validHeaders {
-				if strings.HasPrefix(trimmed, h) {
-					ok = true
+		svgStr := string(b)
+		lower := strings.ToLower(svgStr)
+		if strings.Contains(lower, "<script") {
+			t.Errorf("%s must not contain <script> tags", relSVG)
+		}
+		for _, req := range []string{"<title", "<desc", "prefers-reduced-motion", "<marker", "<animateMotion"} {
+			if !strings.Contains(svgStr, req) {
+				t.Errorf("%s missing required element/attribute %q", relSVG, req)
+			}
+		}
+		dec := xml.NewDecoder(strings.NewReader(svgStr))
+		for {
+			if _, err := dec.Token(); err != nil {
+				if err == io.EOF {
 					break
 				}
+				t.Errorf("%s is not valid XML: %v", relSVG, err)
+				break
 			}
-			if !ok {
-				t.Errorf("docs/ARCHITECTURE.md:%d: unexpected mermaid diagram header %q", idx+1, trimmed)
-			}
-			expectHeader = false
 		}
-		if strings.Contains(trimmed, "<br") {
-			t.Errorf("docs/ARCHITECTURE.md:%d: avoid HTML <br> tags in mermaid diagrams: %s", idx+1, trimmed)
-		}
-	}
-	if inMermaid {
-		t.Errorf("docs/ARCHITECTURE.md: unclosed mermaid code fence")
-	}
-	if mermaidCount < 5 {
-		t.Errorf("expected at least 5 mermaid diagrams in docs/ARCHITECTURE.md, got %d", mermaidCount)
 	}
 }

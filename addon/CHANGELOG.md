@@ -2,6 +2,25 @@
 
 All notable changes to EdgeFetch are documented in this file. This project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.9.24] - 2026-12-26
+
+### Added
+- **GitHub repository, issue, PR, and release adapter (`internal/extract`, `internal/classify`).** Adds `github-repo` resolving `github.com/<owner>/<repo>` to raw README Markdown via `api.github.com/repos/{owner}/{repo}/readme` (falling back to HTML when absent or rate-limited) and `/issues/<n>`, `/pull/<n>`, and `/releases/tag/<tag>` to the public GitHub REST API; allows `application/vnd.github.raw+json` on `KindText` (#724, #731, #732).
+- **Local stdio MCP parity (`cmd/edgefetch`, `server.json`).** Adds bounded 16 MiB in-memory artifact storage plus `extract`, `read_artifact`, and `search_artifact` to `edgefetch mcp` (8 local tools total) and switches `server.json` to the lightweight `:lite` image (#727).
+- **Live adapter sweep runner & explicit `auth_mode` (`scripts/adapter-live-sweep.mjs`, `docs/adapters/live-status.json`, `internal/extract`).** Commits the reproducible sweep script, records methodology, backfills explicit top-level `auth_mode` across all 492 adapters, and adds `TestAdaptersDeclareAuthMode` (#727, #728).
+- **Import-boundary CI check & change-gated CI fast paths (`cmd/edgefetch/architecture_doc_test.go`, `.github/workflows/ci.yml`).** Enforces core-engine and WASI import boundaries via `go list -deps`, adds `changes`-based job gating, drops duplicate `main`-push test sweeps, and enables BuildKit GHA caching across Docker builds (#729, #730).
+
+### Changed
+- **MIT license repo-wide (`hub/LICENSE`, `hub/package.json`, `docs/openapi.json`, `hub/openapi.json`, `README.md`, `docs/FAQ.md`, `.github/CONTRIBUTING.md`).** Relicenses `hub/` from `FSL-1.1-MIT` to pure OSI `MIT` so the entire repository shares a single license (#733).
+- **Page-key adapters default OFF (`internal/hub`, `internal/crawl`, `internal/extract`, `hub/`).** Flips `allowPageKeyTwins` / `EDGEFETCH_ALLOW_PAGE_KEY_TWINS` to `false` by default (opt-in only) so embedded front-end key adapters no longer run automatically (#724).
+- **Tab Clipper only (`extensions/browser-clipper/`).** Removes remote WebSocket Browser Node mode from the Chrome extension, keeping user-initiated Tab Clipper uploads to `/v1/ingest-tab` over HTTPS or loopback HTTP only (#726).
+- **1080px light/dark paused architecture SVGs & docs polish (`docs/assets/arch/`, `docs/ARCHITECTURE.md`, `README.md`, `docs/USAGE.md`, `bench/REAL-PAGES.md`).** Rebuilds all 7 architecture SVGs with light/dark CSS variables, paused-by-default motion, and built-in collision checks (#730); tightens `README.md` with a single-wedge hero, live-verified `398 of 492` adapter count, 5-row comparison table, and 8-vs-20 MCP split; adds release retention policy and `hub/migrations/README.md`; splits `bench/REAL-PAGES.md` into Table A (HTML/PDF) and Table B (API-twin) refreshed at 22/22 key phrases matched (#733); rewrites 18 Go package headers and adds 12 plain-English file banners (#719).
+
+### Fixed
+- **Adapter correctness, key scrubbing & `FindExtractors` ranking (`internal/extract`).** Raises `hackernews` nested comment depth/limit with `<p>` separation and truncation notices, tightens `e-bike-state-laws` so non-bicycle statutes do not match, narrows `arc-xp` and `schema-software-app` guards on prose pages, scrubs committed third-party keys from `bazaarvoice`, `yext-locator`, and `fred` fixtures with a CI key lint, and improves `FindExtractors` ranking (#724, #725).
+- **Mid-stream `/robots.txt` read errors & security docs (`internal/crawl/robots.go`, `SECURITY.md`, `docs/SECURITY-LOG.md`).** Returns `robots_read_error` on non-deadline `/robots.txt` read failures (preserving the 5 s tarpit deadline), documents `socks5h://`, Chromium confinement, `VAULT_MASTER_KEY` entropy, and TLS 1.2+ curve trade-offs, and updates `SECURITY-LOG.md` through `v2.9.23` (#726).
+- **Screenshot `nextCall`, CLI `map` host filter & schema sync (`internal/hub`, `hub/`, `cmd/edgefetch/cli.go`, `docs/mcp-tools.json`).** Raises omitted-`format` `read_artifact` auto-image cap to 4 MiB and omits `format` from screenshot `nextCall` hints for stale cached MCP schemas; restricts CLI `edgefetch map` to same/subdomains by default (`--include-external` opt-in); syncs `mcp-tools.json` and `openapi.json` (#727).
+
 ## [2.9.23] - 2026-12-26
 
 ### Added

@@ -672,3 +672,69 @@ jobs:
           echo "Scanning: ${range} ($(git rev-list --count ${range} 2>/dev/null || echo 1) commits)"
           "$RUNNER_TEMP/gitleaks" git --no-banner --redact --verbose --config .gitleaks.toml \
             --log-opts="${range}" --exit-code 1 .
+
+  macos-smoke:
+    name: macOS Homebrew & Binary Smoke
+    runs-on: macos-15
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: '1.27.x'
+          check-latest: true
+          cache: true
+      - name: Build and scrape with native macOS binary
+        run: |
+          set -euo pipefail
+          CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o "$RUNNER_TEMP/edgefetch-pr" ./cmd/edgefetch
+          "$RUNNER_TEMP/edgefetch-pr" version
+          out=$("$RUNNER_TEMP/edgefetch-pr" scrape https://example.com/)
+          echo "$out" | grep -qi "Example Domain"
+      - name: Verify documented Homebrew tap install and live scrape
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: '1'
+          HOMEBREW_NO_INSTALL_CLEANUP: '1'
+        run: |
+          set -euo pipefail
+          brew install bartrumb/tap/edgefetch
+          edgefetch version
+          out=$(edgefetch scrape https://example.com/)
+          echo "$out" | grep -qi "Example Domain"
+
+  arm64-smoke:
+    name: Linux ARM64 Binary Smoke
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Confirm native ARM64 runner
+        run: test "$(uname -m)" = "aarch64"
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: '1.27.x'
+          check-latest: true
+          cache: true
+      - name: Build native ARM64 binary and run core unit tests
+        run: |
+          set -euo pipefail
+          CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o "$RUNNER_TEMP/edgefetch" ./cmd/edgefetch
+          "$RUNNER_TEMP/edgefetch" version
+          go test -count=1 ./cmd/edgefetch ./internal/priv ./internal/politeness
+      - name: Verify ARM64 binary scrapes HTTPS inside bare debian:stable-slim without ca-certificates
+        run: |
+          set -euo pipefail
+          chmod +x "$RUNNER_TEMP/edgefetch"
+          docker run --rm -v "$RUNNER_TEMP/edgefetch:/usr/local/bin/edgefetch:ro" \
+            debian:stable-slim sh -eu -c '
+              test "$(uname -m)" = "aarch64"
+              test ! -e /etc/ssl/certs/ca-certificates.crt
+              test ! -e /etc/ssl/cert.pem
+              out=$(edgefetch scrape https://example.com/)
+              echo "$out" | grep -qi "Example Domain"
+              echo "=== bare debian arm64 public HTTPS scrape OK ==="
+            '

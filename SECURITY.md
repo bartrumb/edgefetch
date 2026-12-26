@@ -96,8 +96,7 @@ gh attestation verify edgefetch_<version>_linux_amd64.tar.gz --repo bartrumb/edg
 
 `checksums.txt` and `release-manifest.json` are also signed with the Ed25519 key in
 [`keys/release-signing-pub.pem`](keys/release-signing-pub.pem). The same key is built into the program, and
-`edgefetch update` checks the signature before it installs anything. Releases up to 2.6.2 used an earlier key; check
-those with the attestation.
+`edgefetch update` checks the signature before it installs anything.
 
 ## Past findings
 

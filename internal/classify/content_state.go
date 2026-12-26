@@ -1,5 +1,12 @@
 package classify
 
+// This file inspects HTTP headers, titles, raw HTML, and extracted Markdown to detect WAF and
+// CAPTCHA pages, embedded third-party job or widget iframes, and soft-error states such as
+// closed postings, login walls, or empty shells. It works with `classify.go`, `browser_check.go`,
+// and `failover.go` so challenge pages halt immediately while normal articles that mention
+// CAPTCHAs are not misclassified. Raw HTML scans stop at `maxHTMLScanChars` (2 MiB), and
+// patterns compile lazily on first use to keep WASM startup memory small.
+
 import (
 	"encoding/json"
 	"html"

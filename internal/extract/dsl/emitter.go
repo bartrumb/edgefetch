@@ -1,5 +1,12 @@
 package dsl
 
+// This file runs Stage 3 of `dsl: 2` (`Execute`), turning the values and row lists produced by
+// Stage 1 (`readers_*.go`) and Stage 2 (`ops_*.go`, `collections.go`) into a sanitized `*Document`
+// with Markdown sections, `Records`, links, and pagination metadata. It is the single output exit
+// of the package and caps variant and fallback recursion (`maxDepth = 4`) along with link and
+// section counts. Every title, table cell, link destination (`javascript:`, `vbscript:`, `data:`,
+// `file:`, `blob:`), and raw HTML fragment outside code fences is sanitized before returning.
+
 import (
 	"encoding/json"
 	"fmt"

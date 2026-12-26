@@ -1,5 +1,12 @@
 package dsl
 
+// This file implements Stage 2 value formatters (dates, currencies, numbers, byte sizes,
+// durations, and units) and collection transforms (filtering, sorting, deduplicating, grouping,
+// and limiting) for `dsl: 2` adapters. It sits between Stage 1 source readers (`readers_*.go`)
+// and the Stage 3 Markdown emitter (`emitter.go`), alongside `ops_text.go` and `collections.go`.
+// Every row list is capped at `MaxCollectionItems` (2,000 items), and formatting avoids host
+// locales so native nodes and `cmd/edgefetch-wasm` produce identical output.
+
 import (
 	"encoding/json"
 	"fmt"

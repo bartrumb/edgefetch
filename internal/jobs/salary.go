@@ -1,14 +1,12 @@
 package jobs
 
-// Salary aggregation over employer-posted ATS pay ranges.
-//
-// Pipeline: StructuredJobRecord -> SalaryObservationFromJob (plausibility gate, annualization,
-// title/location/company normalization) -> hub persists one observation per posting URL ->
-// AggregateSalaries (URL dedupe, age/family/seniority/location/company filters, single-currency
-// and single-basis selection, cross-location cluster collapse, type-7 percentiles, Markdown).
-//
-// Everything here is deterministic, allocation-bounded, regex-free, and linear in its input size
-// so it runs unchanged inside cmd/edgefetch-wasm (GOOS=wasip1).
+// This file turns employer-posted pay ranges (`StructuredJobRecord`) into normalized yearly
+// observations (`SalaryObservationFromJob`) and computes deduplicated percentile breakdowns
+// (`AggregateSalaries`) for the `salaries` tool. It pairs with the ATS board parsers in the rest
+// of `internal/jobs`. Implausible figures outside currency-scaled annual bounds (1,000 to
+// 5,000,000) are dropped, duplicate multi-city postings from one employer are collapsed, mixed
+// currencies or bases are never combined, and string inputs are capped so it runs identically in
+// native builds and `cmd/edgefetch-wasm`.
 
 import (
 	"math"

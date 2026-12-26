@@ -1,5 +1,12 @@
 package extract
 
+// This file tracks CommonMark code-fence state across arbitrary offsets (`SanitizeMarkdownPageSlice`
+// and `MarkdownSliceCheckpoint`) and extracts HTML attributes by CSS selector. It works with
+// `sanitize_fences.go` and `internal/artifactpage` when callers page through a stored Markdown
+// artifact via `read_artifact`. Reopening or escaping fences across slice boundaries ensures that
+// cutting a page mid-fence never turns inert HTML inside a code block into live markup, while
+// HTML attribute scans stop at `maxHTMLScanBytesSlice` (2 MiB).
+
 import (
 	"encoding/json"
 	"fmt"

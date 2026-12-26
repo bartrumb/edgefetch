@@ -1,5 +1,12 @@
 package extract
 
+// This file scans extracted text, Markdown, and JSON-LD fields for indirect prompt-injection
+// directives aimed at language models (such as attempts to override instructions, exfiltrate
+// secrets, trigger tools, or slant answers). It is called by `internal/extract` and
+// `internal/mcpfed` so suspicious pages and remote tool replies carry `PromptInjectionResult`
+// triggers instead of being trusted silently. Input is pre-screened with cheap keyword and byte
+// checks before lazy RE2 patterns run, and scans stop at `maxPromptInjectionScanBytesPI` (8 MiB).
+
 import (
 	"strconv"
 	"strings"

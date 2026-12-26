@@ -1,9 +1,12 @@
-// Package agentloop implements EdgeFetch's vendor-neutral BYO-LLM configuration,
-// origin/path-prefix API key isolation, SSRF validation, log redaction, provider
-// wire codecs (OpenAI/OpenRouter/Compatible, Anthropic, Gemini, Ollama, Workers AI),
-// JSON Schema validation, <1ms dynamic BM25 adapter intent routing, remote MCP tool
-// schema sanitization, and the callback-driven /v1/agent research loop engine.
+// Package agentloop runs the multi-step research loop behind the `agent` tool and `/v1/agent`.
 //
-// The package has zero net/http or crypto/tls dependencies so it compiles cleanly to
-// both WASI WASM (GOOS=wasip1 GOARCH=wasm) and native Go binaries (--mode=hub).
+// It encodes requests and parses responses for supported model providers (OpenAI-compatible,
+// Anthropic, Gemini, Ollama, and Workers AI), validates final answers against a caller's JSON
+// Schema, routes adapter queries, cleans tool schemas and results returned by remote MCP
+// servers, and drives tool calls through callbacks supplied by the caller.
+//
+// Operator API keys are sent only to a provider's official origin or the base URL configured by
+// the operator (`resolveIsolatedAPIKey`). A caller who overrides `baseUrl` must supply their own
+// key. The package imports neither `net/http` nor `crypto/tls`, so it compiles into both the
+// native binary and `cmd/edgefetch-wasm`.
 package agentloop

@@ -1,11 +1,15 @@
-// Package mcpfed implements the pure-CPU Outbound MCP Credential Vault (HKDF-SHA256 + AES-256-GCM),
-// OAuth 2.1 PKCE metadata/state hygiene, Federated MCP untrusted output sanitizer, JSON Schema
-// allowlist rebuilder, Streamable HTTP SSE JSON-RPC parser, and Dual-Source MCP Registry fusion engine.
+// Package mcpfed handles remote MCP server federation, access policy checks, robots-bypass host
+// matching, and encrypted credential envelopes shared between the Go hub and the Cloudflare
+// Worker.
 //
-// WASM Dependency Invariant:
-//   - Zero imports of net/http, crypto/tls, crypto/x509, or host networking packages so cmd/edgefetch-wasm
-//     compiles cleanly under GOOS=wasip1 GOARCH=wasm with minimal binary footprint.
-//   - Cryptographic operations maintain 100% byte-for-byte wire compatibility with WebCrypto envelopes
-//     (v2 row-bound 5-field AAD, v2 origin-bound 2-field AAD, legacy v1 length-prefixed & v2.7.0 fallback,
-//     and pkce2 OAuth PKCE state blobs).
+// It rebuilds remote tool schemas from allowlists, cleans and marks remote tool outputs as
+// untrusted before a model sees them, parses Streamable HTTP SSE JSON-RPC replies, merges MCP
+// registry search results, evaluates per-user and global access rules (`access_policy.go`), and
+// matches operator robots-bypass host rules (`robots_bypass.go`).
+//
+// Secret envelopes (`vault_envelope.go`) bind ciphertext to the user, row, and origin through
+// AES-256-GCM associated data (AAD) while checking earlier envelope formats against downgrades.
+// Native encryption lives in `vault_crypto.go` behind a `!wasip1` build tag and matches the
+// Cloudflare Worker's WebCrypto bytes; the rest of the package imports neither `net/http` nor
+// `crypto/*` so `cmd/edgefetch-wasm` stays small.
 package mcpfed

@@ -1,17 +1,15 @@
-// Package hub implements EdgeFetch's self-hosted Go multi-node WebSocket controller (`--mode=hub` and
-// hybrid mesh `--mode=hub,agent`), allowing one static Go binary to serve as both central fleet coordinator
-// and fallback HTTP/2 + Chromium worker with zero external runtime dependencies beyond `coder/websocket`.
+// Package hub runs the self-hosted Go hub (`--mode=hub` and `--mode=hub,agent`), serving the
+// HTTP API (`/v1/*`, `/fetch`), the Streamable HTTP MCP server (`/mcp`), the admin console
+// (`/admin`), OAuth 2.1, and the worker-node coordinator from one binary.
 //
-// # Capabilities
+// Worker nodes connect out to `GET /agent/ws` using `EDGEFETCH_AGENT_TOKEN` or per-site tokens,
+// upload gzipped artifacts to `PUT /agent/artifacts/{sha}`, and post completed jobs to
+// `POST /agent/reply`. The hub routes requests across connected nodes using sticky host
+// affinity, least-recently-used fairness, capability checks (`browser-v1`), and per-host `429`
+// cooldowns. If no remote node is available, it falls back to the local `*crawl.Crawler` unless
+// local fetching is disabled.
 //
-//   - Accepts outbound Go worker connections on `GET /agent/ws` (authenticated via `EDGEFETCH_AGENT_TOKEN` or
-//     per-site `EDGEFETCH_AGENT_TOKENS`), streaming gzipped artifacts on `PUT /agent/artifacts/{sha}` and
-//     job completions on `POST /agent/reply`.
-//   - Routes requests across connected nodes using sticky host affinity, Least-Recently-Used (`lastJobAt`)
-//     fairness, capability matching (`browser-v1`), and per-`(site, host)` `429` cooldown failover, falling
-//     back automatically to the local in-process `*crawl.Crawler` when no remote agents are available.
-//   - Exposes `GET /health`, `GET /agents`, `GET /v1/capabilities`, `POST /fetch`, `POST /v1/scrape`, and a
-//     built-in Streamable HTTP Model Context Protocol server on `POST /mcp`.
-//   - When paired with `--mode=hub,agent` and `EDGEFETCH_HUB_URLS`, enables active-active multi-controller
-//     and Tailscale/LAN standby mesh topologies.
+// In `--mode=hub,agent` mode with `EDGEFETCH_HUB_URLS`, a hub can also forward jobs to peer hubs
+// while tagging forwarded requests so two hubs cannot loop. Policy, extraction, and fleet rules
+// come from the same Go packages compiled into the Cloudflare Worker.
 package hub

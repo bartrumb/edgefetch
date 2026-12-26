@@ -34,14 +34,17 @@ func TestAmericanLegalPublishingExtractsCurrSectionHTML(t *testing.T) {
 }
 
 func TestSubstackProfileFallbackWhenPreloadsExceedsHydrationCap(t *testing.T) {
-	// Real substack.com/@handle pages carry >1 MiB in <script id="preloads-json"> (past the 512 KiB hydration cap).
+	// Real substack.com/@handle pages place <script id="preloads-json"> past the 64 KiB probe window and
+	// carry >1 MiB of JSON (past the 512 KiB hydration cap).
+	headPadding := strings.Repeat(" ", 70_000)
 	oversized := `{"padding":"` + strings.Repeat("x", 600_000) + `"}`
 	html := `<!doctype html><html lang="en"><head>
 <title>Hamish McKenzie | Substack</title>
 <meta property="og:title" content="Hamish McKenzie | Substack">
 <meta name="description" content="Co-founder of Substack. Chief Writing Officer.">
+</head><body><div id="entry"></div><!--` + headPadding + `-->
 <script type="application/json" id="preloads-json">` + oversized + `</script>
-</head><body><div id="entry"></div></body></html>`
+</body></html>`
 
 	ext := ExtractHTMLDocumentFull(html, FullExtractOptions{
 		BaseURL:         "https://substack.com/@hamish",
@@ -55,6 +58,14 @@ func TestSubstackProfileFallbackWhenPreloadsExceedsHydrationCap(t *testing.T) {
 	}
 	if !strings.Contains(ext.Markdown, "@hamish") || !strings.Contains(ext.Markdown, "Chief Writing Officer") {
 		t.Fatalf("expected handle and bio in markdown, got:\n%s", ext.Markdown)
+	}
+
+	noteExt := ExtractHTMLDocumentFull(html, FullExtractOptions{
+		BaseURL:         "https://substack.com/@hamish/note/c-123",
+		OnlyMainContent: true,
+	})
+	if noteExt.ExtractorID == "substack-notes-beehiiv" {
+		t.Fatalf("expected note URL without hydration to skip profile fallback, got extractorId=%q", noteExt.ExtractorID)
 	}
 
 	emptyShell := `<!doctype html><html><head><title>Substack</title></head><body><div id="root"></div></body></html>`

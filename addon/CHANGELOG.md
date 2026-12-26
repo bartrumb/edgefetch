@@ -2,6 +2,12 @@
 
 All notable changes to EdgeFetch are documented in this file. This project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.9.23] - 2026-12-26
+
+### Added
+- **Hub-managed Web Bot Auth signing key sync (`internal/agent`, `internal/hub`, `internal/botauth`, `hub/`).** Request signing is now strictly hub-only: set `BOT_SIGNING_PRIVATE_KEY` on the Cloudflare Worker hub or Go hub (`EDGEFETCH_BOT_SIGNING_KEY` remains accepted as an alias on the Go hub) and connected worker nodes receive the Ed25519 key in memory over `/agent/ws` via `bot_auth` / `bot_auth_ack`, advertising `"bot-auth-v1"` in capabilities with zero node key configuration. Standalone local runs no longer sign requests, and the hub enforces TLS for non-loopback key delivery (#722).
+- **Public HTML bot documentation page (`GET`/`HEAD /bot`) and BotBase guide (`internal/hubpages`, `cmd/edgefetch-wasm`, `internal/hub`, `hub/`, `docs/SIGNED-REQUESTS.md`).** Every hub now serves an unauthenticated, HTML-escaped `/bot` page alongside `/.well-known/edgefetch-bot.json` and `/.well-known/http-message-signatures-directory` with `X-Content-Type-Options: nosniff`, plus updated Cloudflare BotBase submission instructions (#722).
+
 ## [2.9.22] - 2026-12-26
 
 ### Fixed

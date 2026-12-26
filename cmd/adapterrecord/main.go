@@ -4,6 +4,7 @@ package main
 
 import (
 	"context"
+	"crypto/tls"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -21,6 +22,7 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/crawl"
 	"github.com/bartrumb/edgefetch/v2/internal/extract"
 	"github.com/bartrumb/edgefetch/v2/internal/politeness"
+	"github.com/bartrumb/edgefetch/v2/internal/ws"
 )
 
 // maxRecordedBytes keeps fixtures small enough to review.
@@ -43,9 +45,19 @@ func main() {
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
+	tlsCfg := ws.ClassicTLSConfig()
 	transport := &http.Transport{
+		Proxy:             nil,
 		DialContext:       (&net.Dialer{Timeout: 10 * time.Second, Control: politeness.RejectNonPublicPeer}).DialContext,
-		ForceAttemptHTTP2: true,
+		TLSClientConfig:   tlsCfg,
+		ForceAttemptHTTP2: false,
+	}
+	switch strings.ToLower(strings.TrimSpace(os.Getenv("EDGEFETCH_ORIGIN_HTTP2"))) {
+	case "1", "true", "yes", "on":
+		transport.ForceAttemptHTTP2 = true
+	default:
+		tlsCfg.NextProtos = []string{"http/1.1"}
+		transport.TLSNextProto = make(map[string]func(string, *tls.Conn) http.RoundTripper)
 	}
 	fx, markdown, err := record(ctx, transport, os.Args[1], os.Args[2])
 	if err != nil {

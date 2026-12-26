@@ -44,6 +44,7 @@ func runMCPStdio(ctx context.Context, stdin io.Reader, stdout, stderr io.Writer,
 	}
 	if deps.transport == nil {
 		tr := newCrawlTransport(60*time.Second, 2)
+		configureOriginHTTPProtocol(tr, originHTTP2Enabled(deps.getenv))
 		applyEgressProxy(tr, deps.proxy, false, nil)
 		deps.transport = tr
 	}
@@ -830,6 +831,7 @@ func runServeModeWithDeps(ctx context.Context, args []string, stdout, stderr io.
 	}
 
 	allowFn, transport := resolveCrawlPolicy(allowPrivate, 60*time.Second, 2)
+	configureOriginHTTPProtocol(transport, originHTTP2Enabled(deps.getenv))
 	applyEgressProxy(transport, deps.proxy, allowPrivate, nil)
 	var rt http.RoundTripper = transport
 	if !allowPrivate {
@@ -913,6 +915,7 @@ func runDesktopModeWithDeps(ctx context.Context, args []string, stdout, stderr i
 	}
 	allowFn := crawl.PublicHTTPS
 	desktopTr := newCrawlTransport(60*time.Second, 2)
+	configureOriginHTTPProtocol(desktopTr, originHTTP2Enabled(deps.getenv))
 	applyEgressProxy(desktopTr, deps.proxy, false, nil)
 	var rt http.RoundTripper = desktopTr
 	if deps.allow != nil {

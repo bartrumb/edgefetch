@@ -174,6 +174,7 @@ func (r *serverRun) readCrawlPolicy() bool {
 		return false
 	}
 	r.egressProxy = proxy
+	configureOriginHTTPProtocol(r.crawlTr, originHTTP2Enabled(r.deps.getenv))
 	applyEgressProxy(r.crawlTr, proxy, r.allowPrivate, r.agentCfg.HubURLs)
 	if proxy != nil {
 		r.log.Info("egress_proxy", slog.String("proxy", egressProxyLabel(proxy)), slog.Bool("remote_dns", proxy.RemoteDNS()))
@@ -309,6 +310,7 @@ func (r *serverRun) hubConfig() hub.Config {
 	operatorTr := r.hubTr
 	if r.addon != nil {
 		operatorTr = newCrawlTransport(90*time.Second, 2)
+		configureOriginHTTPProtocol(operatorTr, originHTTP2Enabled(getenv))
 	}
 	return hub.Config{
 		CallerToken: r.callerToken,

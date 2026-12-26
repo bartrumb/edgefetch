@@ -152,6 +152,7 @@ func runOneShotCLI(ctx context.Context, args []string, stdout, stderr io.Writer,
 	}
 	if deps.transport == nil {
 		tr := newCrawlTransport(30*time.Second, 2)
+		configureOriginHTTPProtocol(tr, originHTTP2Enabled(deps.getenv))
 		applyEgressProxy(tr, deps.proxy, false, nil)
 		deps.transport = tr
 	}

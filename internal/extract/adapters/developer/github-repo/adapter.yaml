@@ -4,7 +4,7 @@ id: github-repo
 name: "GitHub Repositories, Issues, PRs & Releases"
 category: developer
 auth_mode: pub
-description: "Upgrades github.com/<owner>/<repo>, /issues/<n>, /pull/<n>, and /releases/tag/<tag> pages to the public api.github.com REST API (falls back to HTML extraction on unauthenticated rate limits)."
+description: "Resolves github.com/<owner>/<repo> to the repository README via api.github.com/repos/<owner>/<repo>/readme (falling back to HTML when absent or rate-limited), and upgrades /issues/<n>, /pull/<n>, and /releases/tag/<tag> to the public REST API."
 domains:
   - github.com
   - www.github.com
@@ -168,34 +168,14 @@ routes:
           maxLen: 100
     twin:
       id: github-repo
-      fetchUrl: "https://api.github.com/repos/{owner}/{repo}"
-      kind: json
-      accept: application/vnd.github+json
-    extract:
-      requireFields: [full_name]
-      vars:
-        fullName: { paths: [full_name] }
-        description: { paths: [description], trim: true }
-        language: { paths: [language] }
-        stars: { paths: [stargazers_count] }
-        forks: { paths: [forks_count] }
-        openIssues: { paths: [open_issues_count] }
-        license: { paths: [license.spdx_id, license.name] }
-        defaultBranch: { paths: [default_branch] }
-        pushedAt: { paths: [pushed_at] }
-        homepage: { paths: [homepage] }
-        htmlUrl: { paths: [html_url] }
-      titleTemplate: "{fullName}"
-      publishedTimeVar: pushedAt
-      metaLine:
-        - { label: Description, template: "{description}", whenVar: description }
-        - { label: Language, template: "{language}", whenVar: language }
-        - { label: Stars, template: "{stars}", whenVar: stars }
-        - { label: Forks, template: "{forks}", whenVar: forks }
-        - { label: Open Issues, template: "{openIssues}", whenVar: openIssues }
-        - { label: License, template: "{license}", whenVar: license }
-        - { label: Default Branch, template: "{defaultBranch}", whenVar: defaultBranch }
-        - { label: Updated, template: "{pushedAt}", whenVar: pushedAt }
-        - { label: Homepage, template: "{homepage}", whenVar: homepage }
-        - { label: URL, template: "{htmlUrl}", whenVar: htmlUrl }
-      linksVars: [htmlUrl, homepage]
+      fetchUrl: "https://api.github.com/repos/{owner}/{repo}/readme"
+      kind: text
+      accept: application/vnd.github.raw+json
+    dslV2:
+      source:
+        kind: text
+        text:
+          mode: yaml_frontmatter_card
+          blankLineBeforeFences: true
+      emit:
+        titleTemplate: "{owner}/{repo}"

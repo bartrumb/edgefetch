@@ -374,7 +374,7 @@ func AcceptFor(kind Kind, requested string) (string, error) {
 		return "*/*", nil
 	case KindText:
 		switch requested {
-		case "text/html", "text/markdown", "text/x-markdown", "application/xml", "text/xml", "application/rss+xml", "application/atom+xml", "application/json", "text/calendar", "text/plain", "image/svg+xml", "text/vtt":
+		case "text/html", "text/markdown", "text/x-markdown", "application/xml", "text/xml", "application/rss+xml", "application/atom+xml", "application/json", "application/vnd.github.raw+json", "text/calendar", "text/plain", "image/svg+xml", "text/vtt":
 			return requested, nil
 		}
 		return "", fmt.Errorf("unsupported KindText accept %q", requested)

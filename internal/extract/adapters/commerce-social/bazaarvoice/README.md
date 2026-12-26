@@ -12,7 +12,7 @@ Opt-in page-key adapter for Bazaarvoice Display API reviews; defaults OFF and fa
 
 ## Example URLs
 
-- `https://api.bazaarvoice.com/data/reviews.json?apiversion=5.4&passkey=lgnkpccztvv6hpje273tu0cx8&Filter=ProductId:YWSHTS&Include=Products&Stats=Reviews&Limit=5`
+- `https://api.bazaarvoice.com/data/reviews.json?apiversion=5.4&passkey=YOUR_PASSKEY&Filter=ProductId:YWSHTS&Include=Products&Stats=Reviews&Limit=5`
 
 ## Routes
 
@@ -28,5 +28,5 @@ Opt-in page-key adapter for Bazaarvoice Display API reviews; defaults OFF and fa
 
 ```bash
 npm --prefix hub run adapter:test -- bazaarvoice
-./edgefetch adapter-where https://api.bazaarvoice.com/data/reviews.json?apiversion=5.4&passkey=lgnkpccztvv6hpje273tu0cx8&Filter=ProductId:YWSHTS&Include=Products&Stats=Reviews&Limit=5
+./edgefetch adapter-where https://api.bazaarvoice.com/data/reviews.json?apiversion=5.4&passkey=YOUR_PASSKEY&Filter=ProductId:YWSHTS&Include=Products&Stats=Reviews&Limit=5
 ```

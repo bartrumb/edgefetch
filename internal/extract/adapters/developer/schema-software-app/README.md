@@ -24,7 +24,6 @@ Universal Schema.org extractor for SoftwareApplication, WebApplication, and Mobi
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
-- [`fixtures/edgefetch-dev.json`](./fixtures/edgefetch-dev.json)
 - [`fixtures/web-app-offers.json`](./fixtures/web-app-offers.json)
 
 ```bash

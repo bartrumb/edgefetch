@@ -12,7 +12,7 @@ Extracts public Stamped, Junip, and Loox storefront API review JSON payloads wit
 
 ## Example URLs
 
-- `https://stamped.io/api/widget/reviews?sId=291293&apiKey=a23ad1ea-e527-4a21-9a95-37fefe0ff5cd&productId=8317758832957&page=1&take=10`
+- `https://stamped.io/api/widget/reviews?sId=291293&apiKey=YOUR_API_KEY&productId=8317758832957&page=1&take=10`
 
 ## Routes
 
@@ -34,5 +34,5 @@ Extracts public Stamped, Junip, and Loox storefront API review JSON payloads wit
 
 ```bash
 npm --prefix hub run adapter:test -- stamped-loox-junip
-./edgefetch adapter-where https://stamped.io/api/widget/reviews?sId=291293&apiKey=a23ad1ea-e527-4a21-9a95-37fefe0ff5cd&productId=8317758832957&page=1&take=10
+./edgefetch adapter-where https://stamped.io/api/widget/reviews?sId=291293&apiKey=YOUR_API_KEY&productId=8317758832957&page=1&take=10
 ```

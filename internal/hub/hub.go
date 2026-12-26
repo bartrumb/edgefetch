@@ -414,27 +414,46 @@ func (s *Server) handleBotTransparencyRoutes(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
-	scheme := "https"
-	if r.TLS == nil && !strings.EqualFold(r.Header.Get("X-Forwarded-Proto"), "https") {
-		scheme = "http"
-	}
-	host := r.Host
-	if host == "" && r.URL != nil {
-		host = r.URL.Host
+	origin := strings.TrimRight(strings.TrimSpace(s.configuredOrigin), "/")
+	if origin == "" {
+		scheme := "https"
+		if r.TLS == nil && !strings.EqualFold(r.Header.Get("X-Forwarded-Proto"), "https") {
+			scheme = "http"
+		}
+		host := r.Host
+		if host == "" && r.URL != nil {
+			host = r.URL.Host
+		}
+		if parsed, _, _ := hubrules.ParsePublicOrigin(scheme + "://" + host); parsed != "" {
+			origin = parsed
+		} else {
+			origin = scheme + "://127.0.0.1"
+		}
 	}
 	kids := make([]string, 0, len(keys))
 	for _, k := range keys {
 		kids = append(kids, k.Kid)
 	}
-	body, _ := json.Marshal(hubpages.BotDocument(hubpages.BotParams{
+	params := hubpages.BotParams{
 		Version:      agent.Version,
 		UserAgent:    s.cfg.UserAgent,
 		Contact:      s.cfg.BotContactURL,
-		Origin:       scheme + "://" + host,
+		Origin:       origin,
 		KeyIDs:       kids,
 		SelfSigned:   s.cfg.BotSigner != nil,
 		ExemptsHosts: len(s.effectiveRobotsBypassHosts()) > 0,
-	}))
+	}
+	if r.URL.Path == "/bot" || r.URL.Path == "/bot/" {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		w.Header().Set("Cache-Control", "public, max-age=3600")
+		w.WriteHeader(http.StatusOK)
+		if r.Method != http.MethodHead {
+			_, _ = w.Write([]byte(hubpages.BotPageHTML(params)))
+		}
+		return
+	}
+	body, _ := json.Marshal(hubpages.BotDocument(params))
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.Header().Set("Cache-Control", "public, max-age=3600")
 	w.WriteHeader(http.StatusOK)
@@ -501,7 +520,15 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	r = r.WithContext(otel.WithTraceContext(r.Context(), rootTC))
 
 	if r.URL.Path == "/agent/ws" {
-		s.handleAgentWS(w, r)
+		fallbackOrigin := "http://127.0.0.1"
+		if r.TLS != nil {
+			fallbackOrigin = "https://127.0.0.1"
+		}
+		if r.Host != "" {
+			fallbackOrigin = strings.Split(fallbackOrigin, "://")[0] + "://" + r.Host
+		}
+		wsOrigin, _ := hubauth.ResolveRequestPublicOrigin(r, s.configuredOrigin, fallbackOrigin, s.cfg.TrustProxy)
+		s.handleAgentWS(w, r, wsOrigin)
 		return
 	}
 
@@ -560,7 +587,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		serveFavicon(w, r, faviconForPath(r.URL.Path))
 		return
 
-	case (r.URL.Path == "/.well-known/http-message-signatures-directory" || r.URL.Path == "/.well-known/edgefetch-bot.json") &&
+	case (r.URL.Path == "/bot" || r.URL.Path == "/bot/" || r.URL.Path == "/.well-known/http-message-signatures-directory" || r.URL.Path == "/.well-known/edgefetch-bot.json") &&
 		(r.Method == http.MethodGet || r.Method == http.MethodHead):
 		s.handleBotTransparencyRoutes(w, r)
 		return
@@ -778,7 +805,7 @@ func (s *Server) authorizeAgent(r *http.Request) (string, bool) {
 	return decision.Site, decision.OK
 }
 
-func (s *Server) handleAgentWS(w http.ResponseWriter, r *http.Request) {
+func (s *Server) handleAgentWS(w http.ResponseWriter, r *http.Request, reqOrigin string) {
 	if r.Method != http.MethodGet {
 		writeJSON(w, http.StatusMethodNotAllowed, map[string]string{"error": "method_not_allowed"})
 		return
@@ -848,6 +875,7 @@ func (s *Server) handleAgentWS(w http.ResponseWriter, r *http.Request) {
 
 	helloBytes, _ := json.Marshal(map[string]string{"type": "hello", "siteId": siteID})
 	_ = conn.Write(r.Context(), websocket.MessageText, helloBytes)
+	s.sendBotAuthToSession(r.Context(), sess, reqOrigin, r)
 	s.sendTrackerListToSession(r.Context(), sess)
 	s.log.Info("hub_agent_connected", slog.String("site", siteID), slog.String("arch", sess.arch), slog.String("version", sess.version))
 
@@ -895,7 +923,23 @@ func (s *Server) handleAgentWS(w http.ResponseWriter, r *http.Request) {
 		var message struct {
 			Type string `json:"type"`
 		}
-		if json.Unmarshal(data, &message) != nil || message.Type != "agent_hello" {
+		if json.Unmarshal(data, &message) != nil {
+			continue
+		}
+		if message.Type == "bot_auth_ack" {
+			var ack struct {
+				Capabilities *[]string `json:"capabilities"`
+			}
+			if json.Unmarshal(data, &ack) == nil && ack.Capabilities != nil {
+				if hello, err := fleet.ParseHello(data); err == nil {
+					sess.mu.Lock()
+					sess.capabilities = hello.Capabilities
+					sess.mu.Unlock()
+				}
+			}
+			continue
+		}
+		if message.Type != "agent_hello" {
 			continue
 		}
 		if hello, err := fleet.ParseHello(data); err == nil {

@@ -100,6 +100,8 @@ type controlMessage struct {
 	ChunkIndex        int                     `json:"chunkIndex,omitempty"`
 	TotalChunks       int                     `json:"totalChunks,omitempty"`
 	ChunkData         string                  `json:"data,omitempty"`
+	SigningKey        string                  `json:"signingKey,omitempty"`
+	DirectoryURL      string                  `json:"directoryUrl,omitempty"`
 	// Relay is set on "relay" messages: a whole hub API request for this node's in-process Go hub (relay.go).
 	Relay *RelayRequest `json:"relay,omitempty"`
 }
@@ -223,6 +225,7 @@ func RunAll(
 		subCfg := cfg
 		subCfg.HubURL = hURL
 		subCfg.HubURLs = []string{hURL}
+		subCfg.multiHub = true
 		subLog := log.With(slog.String("controller", hURL))
 		wg.Add(1)
 		go func() {
@@ -265,6 +268,7 @@ func Run(
 	}
 
 	cfg.MaxJobs = cfg.maxJobs()
+	botState := &sessionBotAuth{syncGlobal: !cfg.multiHub && len(cfg.HubURLs) <= 1}
 	queue := newDispatchQueue(cfg.MaxJobs, crawler.CanRender)
 	busySem := make(chan struct{}, maxQueuedDispatches)
 	var dispatchWG sync.WaitGroup
@@ -277,7 +281,7 @@ func Run(
 				if !ok {
 					return
 				}
-				handleQueuedDispatch(ctx, cfg, crawler, allow, replyClient, log, rtOpts, job.msg, queue)
+				handleQueuedDispatch(ctx, cfg, crawler, allow, replyClient, log, rtOpts, job.msg, queue, botState)
 				queue.done(job)
 			}
 		}()
@@ -295,7 +299,7 @@ func Run(
 		}
 
 		connectedAt := time.Now()
-		err := runSession(ctx, cfg, crawler, allow, replyClient, log, rtOpts, attempt, lastErr, queue, busySem, &dispatchWG)
+		err := runSession(ctx, cfg, crawler, allow, replyClient, log, rtOpts, attempt, lastErr, queue, busySem, &dispatchWG, botState)
 		if ctx.Err() != nil {
 			log.Info("agent_exit", slog.String("reason", "context_cancelled"))
 			return nil
@@ -338,7 +342,9 @@ func runSession(
 	queue *dispatchQueue,
 	busySem chan struct{},
 	dispatchWG *sync.WaitGroup,
+	botState *sessionBotAuth,
 ) error {
+	botState.reset(crawler)
 	relaySem := make(chan struct{}, maxConcurrentRelays)
 	relayQueueSem := make(chan struct{}, maxConcurrentRelays+maxQueuedRelays)
 	relayBusySem := make(chan struct{}, maxQueuedDispatches)
@@ -445,6 +451,24 @@ func runSession(
 		switch msg.Type {
 		case "hello", "pong":
 			continue
+		case "bot_auth":
+			signer, bErr := validateHubBotAuthConfig(cfg.HubURL, msg.SigningKey, msg.DirectoryURL)
+			if bErr != nil {
+				log.Warn("agent_bot_auth_rejected", slog.String("error", bErr.Error()))
+				continue
+			}
+			if botState != nil {
+				botState.signer.Store(signer)
+				botState.received.Store(true)
+				if botState.syncGlobal {
+					crawler.SetBotSigner(signer)
+				}
+			}
+			ackBytes, _ := json.Marshal(map[string]any{
+				"type":         "bot_auth_ack",
+				"capabilities": sessionCapabilities(crawler, signer != nil),
+			})
+			_ = conn.WriteText(string(ackBytes))
 		case "tracker_list":
 			resetChunks()
 			if err := applyGzippedTrackerList(crawler, msg.Version, msg.SHA256, msg.HostsGzipB64); err != nil {
@@ -696,6 +720,7 @@ func handleQueuedDispatch(
 	rtOpts RuntimeOpts,
 	msg controlMessage,
 	queue *dispatchQueue,
+	botState *sessionBotAuth,
 ) {
 	rtOpts = rtOpts.withDefaults()
 	jobBaseCtx, cancelDrain := context.WithCancel(context.Background())
@@ -741,6 +766,9 @@ func handleQueuedDispatch(
 		if len(jobBypassHosts) > 0 {
 			jobBaseCtx = crawl.WithJobRobotsBypassHosts(jobBaseCtx, jobBypassHosts)
 		}
+	}
+	if botState != nil && botState.received.Load() {
+		jobBaseCtx = crawl.WithJobBotSigner(jobBaseCtx, botState.signer.Load())
 	}
 
 	var reply crawl.FetchReply

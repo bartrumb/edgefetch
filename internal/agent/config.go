@@ -97,6 +97,7 @@ func LoadAddonOptions(optionsPath string) (AddonOptions, bool, error) {
 
 // Config holds validated settings for outbound `agent` mode (including multi-controller HA via `HubURLs`).
 type Config struct {
+	// Existing fields unchanged; multiHub is set by RunAll when connected to 2+ hubs.
 	HubURL                string   `json:"hub_url"`
 	HubURLs               []string `json:"hub_urls,omitempty"`
 	AgentToken            string   `json:"agent_token"`
@@ -109,7 +110,8 @@ type Config struct {
 	AllowNoSandboxBrowser bool     `json:"allow_no_sandbox_browser,omitempty"`
 	// MaxJobs is how many dispatched jobs run at once per hub connection, at most fleet.MaxJobsCeiling. 0 picks a default
 	// from the Go heap limit (slots.go); 1 runs them one after another.
-	MaxJobs int `json:"max_jobs,omitempty"`
+	MaxJobs  int  `json:"max_jobs,omitempty"`
+	multiHub bool // set by RunAll when connected to 2+ hubs so global crawler/browser signer is not shared across hubs
 }
 
 func firstEnv(getenv func(string) string, keys ...string) string {

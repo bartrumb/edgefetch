@@ -866,7 +866,7 @@ func configureCrawlerBotAuth(c *crawl.Crawler, hubURLs []string, getenv func(str
 	if getenv == nil {
 		getenv = os.Getenv
 	}
-	privKey := firstNonEmpty(getenv("EDGEFETCH_BOT_SIGNING_KEY"), getenv("BOT_SIGNING_PRIVATE_KEY"))
+	privKey := firstNonEmpty(getenv("BOT_SIGNING_PRIVATE_KEY"), getenv("EDGEFETCH_BOT_SIGNING_KEY"))
 	if privKey == "" {
 		return nil, nil
 	}

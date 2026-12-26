@@ -824,8 +824,8 @@ func runKeygenBotAuth(args []string, stdout, stderr io.Writer) int {
 		_ = enc.Encode(kp)
 		return 0
 	}
-	_, _ = fmt.Fprintf(stdout, "# RFC 9421 Web Bot Auth (Ed25519) Keypair\n")
-	_, _ = fmt.Fprintf(stdout, "EDGEFETCH_BOT_SIGNING_KEY=%s\n", kp.PrivateKeySeedB64URL)
+	_, _ = fmt.Fprintf(stdout, "# RFC 9421 Web Bot Auth (Ed25519) Keypair — set BOT_SIGNING_PRIVATE_KEY on your hub\n")
+	_, _ = fmt.Fprintf(stdout, "BOT_SIGNING_PRIVATE_KEY=%s\n", kp.PrivateKeySeedB64URL)
 	_, _ = fmt.Fprintf(stdout, "BOT_SIGNING_PUBLIC_KEY=%s\n", kp.PublicKeyB64URL)
 	_, _ = fmt.Fprintf(stdout, "BOT_KEY_ID=%s\n", kp.KeyID)
 	return 0

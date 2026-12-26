@@ -810,8 +810,6 @@ describe('Cross-Process Full-Stack OTLP E2E (EdgeFetchClient -> Portable Hub -> 
       env: {
         OTEL_EXPORTER_OTLP_ENDPOINT: collector.endpoint,
         OTEL_SERVICE_NAME: 'edgefetch-agent-e2e',
-        EDGEFETCH_BOT_SIGNING_KEY: botKey.privateKeySeed,
-        EDGEFETCH_BOT_DIRECTORY_URL: `${hubBaseUrl}/.well-known/http-message-signatures-directory`,
       },
     });
 

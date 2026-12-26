@@ -238,9 +238,9 @@
     },
     {
       "name": "BOT_SIGNING_PRIVATE_KEY",
-      "what": "Ed25519 private key for RFC 9421 Web Bot Auth request signatures.",
-      "benefit": "Sites can cryptographically verify that requests come from your EdgeFetch deployment.",
-      "obtain": "Generate it with edgefetch keygen-bot-auth and publish the public key it prints.",
+      "what": "Ed25519 private key for RFC 9421 Web Bot Auth request signatures (hub-only; pushed to connected nodes over /agent/ws).",
+      "benefit": "Sites can cryptographically verify that requests come from your EdgeFetch hub and its connected worker nodes.",
+      "obtain": "Generate it with edgefetch keygen-bot-auth and set BOT_SIGNING_PRIVATE_KEY on your hub.",
       "url": "https://datatracker.ietf.org/doc/draft-meunier-web-bot-auth-architecture/",
       "kind": "deployment"
     }

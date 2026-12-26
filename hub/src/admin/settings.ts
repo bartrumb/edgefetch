@@ -37,6 +37,10 @@ export async function changeSecret(c: AdminSessionContext, span: AdminAuditSpan)
     await c.audit('hub_secret_rejected', { name, actor, error: out.error });
     return refuseAdmin(span, out);
   }
+  if (out.name === 'BOT_SIGNING_PRIVATE_KEY' && deps.syncBotAuth) {
+    const envFallback = typeof deps.secretsEnv?.BOT_SIGNING_PRIVATE_KEY === 'string' ? deps.secretsEnv.BOT_SIGNING_PRIVATE_KEY : null;
+    await deps.syncBotAuth(remove ? envFallback : value.trim());
+  }
   span.setAttribute('admin.setting_name', out.name);
   await c.audit(remove ? 'hub_secret_delete' : 'hub_secret_set', {
     name: out.name,

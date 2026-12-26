@@ -119,7 +119,7 @@ func TestRunSessionAnswersRelayMessages(t *testing.T) {
 		return RelayResponse{Status: 200, Headers: map[string]string{"content-type": "application/json"}, BodyB64: base64.StdEncoding.EncodeToString([]byte(`{"ok":true}`))}
 	}}.withDefaults()
 	err := runSession(ctx, Config{HubURL: srv.URL, AgentToken: "agent-secret-token-0123456789-abcdef", SiteID: "site-relay", UserAgent: crawl.DefaultUserAgent},
-		cr, crawl.PublicHTTPS, srv.Client(), log, opts, 0, "", queue, busySem, &dispatchWG)
+		cr, crawl.PublicHTTPS, srv.Client(), log, opts, 0, "", queue, busySem, &dispatchWG, nil)
 	dispatchWG.Wait()
 	if err != nil {
 		t.Fatalf("runSession: %v", err)
@@ -247,7 +247,7 @@ func TestRunSessionBoundsQueuedRelayRequests(t *testing.T) {
 		},
 	}.withDefaults()
 	err := runSession(ctx, Config{HubURL: srv.URL, AgentToken: "agent-secret-token-0123456789-abcdef", SiteID: "site-relay-cap", UserAgent: crawl.DefaultUserAgent},
-		cr, crawl.PublicHTTPS, srv.Client(), log, opts, 0, "", queue, busySem, &dispatchWG)
+		cr, crawl.PublicHTTPS, srv.Client(), log, opts, 0, "", queue, busySem, &dispatchWG, nil)
 	dispatchWG.Wait()
 	if err != nil {
 		t.Fatalf("runSession: %v", err)

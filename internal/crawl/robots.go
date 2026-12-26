@@ -244,8 +244,8 @@ func (c *Crawler) fetchRobotsWithUA(ctx context.Context, target *url.URL, userAg
 			}
 			req.Header.Set("User-Agent", userAgent)
 			req.Header.Set("Accept", "text/plain,*/*;q=0.8")
-			if c.botSigner != nil {
-				_ = c.botSigner.SignRequest(req, c.Now())
+			if signer := c.effectiveBotSigner(ctx); signer != nil {
+				_ = signer.SignRequest(req, c.Now())
 			}
 
 			resp, err = c.client.Do(req)

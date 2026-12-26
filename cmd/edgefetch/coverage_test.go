@@ -317,15 +317,18 @@ func TestRunMainAndConfigureCrawlerBotAuth(t *testing.T) {
 	}
 	if rc := runMain(context.Background(), []string{"edgefetch", "--mode=agent"}, &out, &errBuf, mainDeps{
 		getenv: func(k string) string {
-			if k == "EDGEFETCH_BOT_SIGNING_KEY" {
+			if k == "EDGEFETCH_BOT_SIGNING_KEY" || k == "BOT_SIGNING_PRIVATE_KEY" {
 				return "bad"
 			}
 			return agentEnv(k)
 		},
 		lockDownSecrets: func(...string) error { return nil },
 		dropRoot:        func() error { return nil },
-	}); rc != 2 {
-		t.Fatalf("expected rc=2 for invalid bot key in agent mode, got %d", rc)
+		runAgent: func(context.Context, agent.Config, *crawl.Crawler, func(*url.URL) error, http.RoundTripper, *slog.Logger, agent.RuntimeOpts) error {
+			return nil
+		},
+	}); rc != 0 {
+		t.Fatalf("expected rc=0 because agent ignores local bot signing key env, got %d", rc)
 	}
 	if rc := runMain(context.Background(), []string{"edgefetch", "--mode=agent"}, &out, &errBuf, mainDeps{
 		getenv:          agentEnv,
@@ -369,15 +372,15 @@ func TestRunMainAndConfigureCrawlerBotAuth(t *testing.T) {
 	}); rc != 2 {
 		t.Fatalf("expected rc=2 for hybrid agent config fail, got %d", rc)
 	}
-	if rc := runMain(context.Background(), []string{"edgefetch", "--mode=server", "--addr=127.0.0.1:0"}, &out, &errBuf, mainDeps{
+	if rc := runMain(context.Background(), []string{"edgefetch", "--mode=hub", "--addr=127.0.0.1:0"}, &out, &errBuf, mainDeps{
 		getenv: func(k string) string {
-			if k == "EDGEFETCH_BOT_SIGNING_KEY" {
+			if k == "BOT_SIGNING_PRIVATE_KEY" {
 				return "bad"
 			}
 			return ""
 		},
 	}); rc != 2 {
-		t.Fatalf("expected rc=2 for invalid bot key in server mode, got %d", rc)
+		t.Fatalf("expected rc=2 for invalid bot key in hub mode, got %d", rc)
 	}
 	if rc := runMain(context.Background(), []string{"edgefetch", "--mode=hub", "--addr=127.0.0.1:0"}, &out, &errBuf, mainDeps{
 		getenv: func(k string) string {
@@ -584,7 +587,7 @@ func TestCLISubcommandsMapCrawlScrapeBugReportAndDoctorEdges(t *testing.T) {
 
 	// keygen-bot-auth plain & --json
 	out.Reset()
-	if rc := runOneShotCLI(context.Background(), []string{"keygen-bot-auth"}, &out, &errBuf, cliDeps{}); rc != 0 || !strings.Contains(out.String(), "EDGEFETCH_BOT_SIGNING_KEY=") {
+	if rc := runOneShotCLI(context.Background(), []string{"keygen-bot-auth"}, &out, &errBuf, cliDeps{}); rc != 0 || !strings.Contains(out.String(), "BOT_SIGNING_PRIVATE_KEY=") {
 		t.Fatalf("unexpected keygen-bot-auth plain: rc=%d out=%q", rc, out.String())
 	}
 	out.Reset()

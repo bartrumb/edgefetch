@@ -2,10 +2,10 @@
 // `draft-meunier-http-message-signatures-directory` self-signed JWKS responses, and RFC 7638 Ed25519 JWK
 // Thumbprints using only the Go standard library (`crypto/ed25519`, `crypto/sha256`, `encoding/base64`).
 //
-// When configured via `EDGEFETCH_BOT_SIGNING_KEY` (base64url 32-byte Ed25519 seed or 64-byte private key) and optional
-// `EDGEFETCH_BOT_DIRECTORY_URL` (`https://<hub>/.well-known/http-message-signatures-directory`), EdgeFetch attaches
-// cryptographic `Signature-Input`, `Signature`, and `Signature-Agent` headers so origins and Cloudflare Verified Bots
-// can cryptographically authenticate the crawler without relying on static IP allowlists.
+// When configured on a hub via `BOT_SIGNING_PRIVATE_KEY` (base64url 32-byte Ed25519 seed or 64-byte private key), the hub
+// publishes the key directory at `/.well-known/http-message-signatures-directory` and pushes the signing seed and directory
+// URL in memory to connected worker nodes over `/agent/ws`. Nodes attach cryptographic `Signature-Input`, `Signature`, and
+// `Signature-Agent` headers so origins and Cloudflare Verified Bots can authenticate the crawler without static IP allowlists.
 package botauth
 
 import (
@@ -190,6 +190,22 @@ func (s *Signer) SetKeyValidity(nbf, exp int64) {
 
 // KeyID returns the RFC 7638 JWK thumbprint identifying this signer's public key.
 func (s *Signer) KeyID() string { return s.keyID }
+
+// SeedB64URL returns the unpadded base64url 32-byte Ed25519 seed for pushing to authenticated worker nodes over `/agent/ws`.
+func (s *Signer) SeedB64URL() string {
+	if s == nil || len(s.priv) == 0 {
+		return ""
+	}
+	return base64.RawURLEncoding.EncodeToString(s.priv.Seed())
+}
+
+// DirectoryURL returns the configured key directory URL for this signer, or "" when unset.
+func (s *Signer) DirectoryURL() string {
+	if s == nil {
+		return ""
+	}
+	return s.directoryURL
+}
 
 // PublicJWK returns the public OKP JWK for publishing at `/.well-known/http-message-signatures-directory`.
 func (s *Signer) PublicJWK() PublicJWK {

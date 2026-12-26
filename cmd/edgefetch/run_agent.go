@@ -57,9 +57,6 @@ func runAgentOnly(ctx context.Context, args []string, deps mainDeps, hubTr *http
 	crawler.SetRobotsBypassHosts(mcpfed.NormalizeRobotsBypassHosts(cfg.RobotsBypassHosts))
 	crawler.SetAllowNoSandboxBrowser(cfg.AllowNoSandboxBrowser)
 	crawler.SetOtelExporter(otel.NewExporterFromEnv(deps.getenv, "edgefetch-agent-"+cfg.SiteID, agent.Version, hubTr))
-	if _, err := configureCrawlerBotAuth(crawler, cfg.HubURLs, deps.getenv, siteLog); err != nil {
-		return 2
-	}
 	warmCtx, cancelWarm := context.WithTimeout(ctx, 6*time.Second)
 	_ = crawler.WarmUp(warmCtx)
 	cancelWarm()

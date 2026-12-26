@@ -24,7 +24,10 @@ func handleHubPagesRPC(op string, payload json.RawMessage) (any, bool, error) {
 		if err := json.Unmarshal(payload, &p); err != nil {
 			return nil, true, err
 		}
-		return map[string]any{"document": hubpages.BotDocument(p)}, true, nil
+		return map[string]any{
+			"document": hubpages.BotDocument(p),
+			"html":     hubpages.BotPageHTML(p),
+		}, true, nil
 	case "release_check":
 		var in release.CheckInput
 		if err := json.Unmarshal(payload, &in); err != nil {

@@ -2,6 +2,16 @@
 
 All notable changes to EdgeFetch are documented in this file. This project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.9.22] - 2026-12-26
+
+### Fixed
+- **HTTP/1.1 default for origin page fetches (`cmd/edgefetch`, `cmd/adapterrecord`, `scripts/all-in-one-entrypoint.sh`).** Pins origin crawl transports (`newCrawlTransport`, `newAgentPrivateTransportWithPool`, and `cmd/adapterrecord`) to HTTP/1.1 by default (`ForceAttemptHTTP2: false`, non-nil empty `TLSNextProto`, and TLS ALPN `http/1.1`) while keeping node-to-hub HTTP traffic (`newHubTransport`) on HTTP/2. Adds `EDGEFETCH_ORIGIN_HTTP2=1` to re-enable HTTP/2 on origin fetches without a rebuild (#720).
+- **Refreshed stale adapter examples and HTML fallbacks (`internal/extract`).** Updates example URLs and HTML fallback guards across declarative adapters (including `substack-notes-beehiiv` and `orcid`) and regenerates the compiled adapter manifests (#713, #714).
+
+### Added
+- **Live adapter status manifest and cross-platform CI smoke checks (`docs/adapters/live-status.json`, `.github/workflows/ci.yml`).** Publishes the representative live adapter status summary and adds macOS Homebrew and Linux ARM64 binary smoke checks in CI (#715).
+- **Pure-vector codebase architecture diagrams (`docs/ARCHITECTURE.md`, `docs/assets/arch/`, `cmd/edgefetch/architecture_doc_test.go`).** Adds seven filter-free SVG architecture diagrams covering runtime targets, package layers, hub/node relay, scrape pipeline, declarative adapters, browser confinement, and tenant storage with automated package-coverage checks (#716, #717, #718).
+
 ## [2.9.21] - 2026-12-25
 
 ### Fixed

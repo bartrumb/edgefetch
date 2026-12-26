@@ -5,7 +5,7 @@ This document is the visual, code-level map of EdgeFetch: how the Go engine, the
 - For package-spanning invariants and "why does this look unusual?" notes, read [INTERNALS.md](INTERNALS.md).
 - For the exact WebSocket and HTTP wire envelopes between Hub and Node, read [PROTOCOL.md](PROTOCOL.md).
 - For the threat model and past audit findings, read [SECURITY.md](../SECURITY.md) and [SECURITY-LOG.md](SECURITY-LOG.md).
-- All 7 animated SVG diagrams are generated deterministically by [make-architecture-svgs.py](assets/make-architecture-svgs.py) (python3 docs/assets/make-architecture-svgs.py). They respect prefers-reduced-motion and contain zero <script> tags.
+- All 7 SVG diagrams are generated deterministically by [make-architecture-svgs.py](assets/make-architecture-svgs.py) (`python3 docs/assets/make-architecture-svgs.py`). They use a `1080px` viewBox with light/dark theme variables, pause animations by default, respect `prefers-reduced-motion`, and contain zero `<script>` tags.
 
 ---
 
@@ -22,11 +22,11 @@ EdgeFetch is written once in Go with a single external Go dependency (`github.co
 
 ---
 
-## 2. Layered Go Package Map (4 `cmd/` + 54 `internal/`)
+## 2. Functional Go Package Map (4 `cmd/` + 54 `internal/`)
 
-Every package in `cmd/` and `internal/` belongs to one of seven architectural layers. Dependency arrows flow downward; lower layers never depend on hub or agent orchestration.
+Every package in `cmd/` and `internal/` belongs to one of seven functional groups (with domain workflows shown above `crawl` and `extract`). Core-engine and WASI import boundaries are enforced via `go list` in `cmd/edgefetch/architecture_doc_test.go`.
 
-![02 · Layered Go Package Map (4 cmd/ + 54 internal/)](assets/arch/02-package-layers.svg)
+![02 · Functional Go Package Map (58 Packages)](assets/arch/02-package-layers.svg)
 
 ---
 
@@ -51,9 +51,9 @@ Inside `internal/crawl/crawl.go` and `internal/extract`, every URL follows a str
 
 ## 5. Declarative YAML Adapter Pipeline (`internal/extract` + `internal/extract/dsl`)
 
-EdgeFetch ships 491 declarative adapters under `internal/extract/adapters`. Adapters are pure data (YAML anchors, aliases, merge keys, and tags are rejected) and execute inside linear time and memory bounds.
+EdgeFetch ships 492 declarative adapters under `internal/extract/adapters`. Adapters are pure data (YAML anchors, aliases, merge keys, and tags are rejected) and execute inside linear time and memory bounds.
 
-![05 · Declarative YAML Adapter Pipeline (491 Pure-Data Adapters)](assets/arch/05-declarative-adapter-engine.svg)
+![05 · Declarative YAML Adapter Pipeline](assets/arch/05-declarative-adapter-engine.svg)
 
 ---
 
@@ -67,7 +67,7 @@ On worker nodes and containers, untrusted web pages and headless Chromium are is
 
 ## 7. Storage, Tenant Isolation & Vault AAD Cryptography
 
-Both the Cloudflare Hub (`hub/src/storage.ts`, D1, R2, Workflows) and the pure-Go self-hosted Hub (`internal/hub/hubstore`) enforce identical visibility partitioning and tamper-resistant secret storage.
+Both the Cloudflare Hub (`hub/src/storage.ts`, D1, R2, Workflows) and the pure-Go self-hosted Hub (`internal/hub/hubstore`) enforce the same visibility partitioning and per-tenant AES-256-GCM secret storage (AAD binds user ID, row ID, and origin).
 
 ![07 · Storage, Tenant Isolation & Vault AAD Cryptography](assets/arch/07-storage-tenant-vault.svg)
 
@@ -117,7 +117,7 @@ Both the Cloudflare Hub (`hub/src/storage.ts`, D1, R2, Workflows) and the pure-G
 | **Browser & Classify** | `internal/browser` | Headless Chrome/Chromium CDP controller, `interact` ref/observe/action runner, loopback CONNECT proxy (`proxy.go`), and pre-script challenge guard (`challenge_guard.go`). |
 | **Browser & Classify** | `internal/trackerlist` | EasyPrivacy tracker host list parsing and transfer for blocking tracking subresources in Chromium. |
 | **Browser & Classify** | `internal/classify` | WAF, CAPTCHA, login-wall, 402 payment-wall, thin-JS shell detection (`browser_check.go`), and node failover rules (`failover.go`). |
-| **Adapters & Extract** | `internal/extract` | 491 declarative YAML adapters (`internal/extract/adapters`), compiled bundle (`internal/extract/manifests`), HTML-to-Markdown, Markdown/slice sanitizer, and `internal/extract/dsl` bounded v2 execution engine (`lazy.go`, `lazy_screen.go`). |
+| **Adapters & Extract** | `internal/extract` | 492 declarative YAML adapters (`internal/extract/adapters`), compiled bundle (`internal/extract/manifests`), HTML-to-Markdown, Markdown/slice sanitizer, and `internal/extract/dsl` bounded v2 execution engine (`lazy.go`, `lazy_screen.go`). |
 | **Adapters & Extract** | `internal/adaptercompile` | Go-side YAML adapter parser, JSON Schema agreement verifier, route ordering, and compilation logic. |
 | **Adapters & Extract** | `internal/pdftext` | Bounded pure-Go PDF text and table extractor (with optional `poppler-pdftotext` integration on nodes). |
 | **Adapters & Extract** | `internal/docformat` | Non-HTML document formatters (RSS/Atom feeds, OpenAPI specs, Jupyter notebooks, CSV/JSON/XML). |
@@ -154,6 +154,6 @@ Both the Cloudflare Hub (`hub/src/storage.ts`, D1, R2, Workflows) and the pure-G
 | `hub/src/storage.ts` | D1 (`META`, `SEARCH`) + R2 (`ARTIFACTS`) persistence, `SCRAPE_PIPELINE_VERSION` cache keying, and SHA-256 upload verification. |
 | `hub/src/oauth.ts`, `hub/src/oauth`, `hub/src/caller-keys.ts`, `hub/src/hub-secrets.ts` | OAuth 2.1 + PKCE dynamic client registration, rotating refresh tokens, scoped caller keys, and encrypted runtime secret overrides. |
 | `hub/src/admin` | `/admin` console APIs and UI (fleet health, node tokens, caller keys, OAuth clients, connector vault, access policies, logs). |
-| `hub/src/mcp.ts`, `hub/src/mcp-federation.ts`, `hub/src/mcp-vault.ts` | Streamable HTTP `/mcp` server (20 canonical tools), remote MCP federation, and WebCrypto AAD-bound vault storage. |
+| `hub/src/mcp.ts`, `hub/src/mcp-federation.ts`, `hub/src/mcp-vault.ts` | Streamable HTTP `/mcp` server (20 tools), remote MCP federation, and WebCrypto AAD-bound vault storage. |
 | `hub/src/web-search.ts`, `hub/src/crawl-job.ts`, `hub/src/ingest.ts` | Hub-side keyed search fan-out + rerank, background `CrawlWorkflow`, and `IngestWorkflow`. |
 | `extensions/browser-clipper` | User-initiated Tab Clipper extension that posts the active tab DOM to `/v1/ingest-tab` over HTTPS or loopback HTTP. |

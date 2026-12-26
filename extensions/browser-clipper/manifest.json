@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "EdgeFetch Tab Clipper",
-  "version": "2.9.23",
+  "version": "2.9.24",
   "description": "Clip your active browser tab as clean GFM Markdown into your private EdgeFetch FTS5 search index.",
   "permissions": [
     "activeTab",

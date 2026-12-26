@@ -6,7 +6,7 @@ Extracts clean statutory and CFR regulatory text from www.law.cornell.edu/cfr/* 
 - **ID:** `cornell-lii`
 - **Category:** `public-records`
 - **Tier:** **Pure Data (YAML DSL)**
-- **Auth Mode:** `pub`
+- **Auth Mode:** `html`
 - **Domains:** `www.law.cornell.edu`, `law.cornell.edu`
 
 ## Example URLs

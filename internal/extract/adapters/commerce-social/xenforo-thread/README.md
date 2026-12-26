@@ -6,7 +6,7 @@ Extracts structured forum posts, authors, timestamps, and clean quote blocks fro
 - **ID:** `xenforo-thread`
 - **Category:** `commerce-social`
 - **Tier:** **Pure Data (YAML DSL)**
-- **Auth Mode:** `pub`
+- **Auth Mode:** `html`
 - **Universal Engine:** `true`
 - **Domains:** `forums.electricbikereview.com`, `mtbr.com`, `www.mtbr.com`, `endless-sphere.com`
 

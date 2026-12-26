@@ -6,7 +6,7 @@ Strips top-bar navigation and duplicate version/scorecard tabs from jsr.io/@scop
 - **ID:** `jsr-io`
 - **Category:** `developer`
 - **Tier:** **Pure Data (YAML DSL)**
-- **Auth Mode:** `pub`
+- **Auth Mode:** `html`
 - **Domains:** `jsr.io`
 
 ## Example URLs

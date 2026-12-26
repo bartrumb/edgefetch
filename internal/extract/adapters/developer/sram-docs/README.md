@@ -6,7 +6,7 @@ Extracts bounded Fluid Topics SSR HTML documentation from docs.sram.com, strippi
 - **ID:** `sram-docs`
 - **Category:** `developer`
 - **Tier:** **Pure Data (YAML DSL)**
-- **Auth Mode:** `pub`
+- **Auth Mode:** `html`
 - **Domains:** `docs.sram.com`
 
 ## Example URLs

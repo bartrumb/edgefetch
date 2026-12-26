@@ -6,7 +6,7 @@ Structurally detects Salesforce Commerce Cloud storefronts and extracts Product-
 - **ID:** `sfcc-demandware`
 - **Category:** `commerce-social`
 - **Tier:** **Pure Data (YAML DSL)**
-- **Auth Mode:** `pub`
+- **Auth Mode:** `html`
 - **Universal Engine:** `true`
 - **Domains:** `www.demandware.com`
 

@@ -6,7 +6,7 @@ Extracts barcode, brand, Nutri-Score, NOVA group, ingredients, and nutrition fac
 - **ID:** `openfoodfacts`
 - **Category:** `commerce-social`
 - **Tier:** **Pure Data (YAML DSL)**
-- **Auth Mode:** `pub`
+- **Auth Mode:** `html`
 - **Domains:** `world.openfoodfacts.org`, `openfoodfacts.org`, `*.openfoodfacts.org`
 
 ## Example URLs

@@ -6,7 +6,7 @@ Extracts FCC ID grant metadata, technical frequency/power tables, and exhibit PD
 - **ID:** `fcc-id`
 - **Category:** `public-records`
 - **Tier:** **Pure Data (YAML DSL)**
-- **Auth Mode:** `pub`
+- **Auth Mode:** `html`
 - **Domains:** `fccid.io`, `www.fccid.io`
 
 ## Example URLs

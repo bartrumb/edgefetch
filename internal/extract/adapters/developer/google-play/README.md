@@ -6,7 +6,7 @@ Extracts structured Google Play app metadata (package ID, developer, rating, dow
 - **ID:** `google-play`
 - **Category:** `developer`
 - **Tier:** **Pure Data (YAML DSL)**
-- **Auth Mode:** `pub`
+- **Auth Mode:** `html`
 - **Domains:** `play.google.com`
 
 ## Example URLs

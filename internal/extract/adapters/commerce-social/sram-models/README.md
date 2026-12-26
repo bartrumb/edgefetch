@@ -6,7 +6,7 @@ Extracts structured Product JSON-LD and technical component specification tables
 - **ID:** `sram-models`
 - **Category:** `commerce-social`
 - **Tier:** **Pure Data (YAML DSL)**
-- **Auth Mode:** `pub`
+- **Auth Mode:** `html`
 - **Domains:** `www.sram.com`, `sram.com`
 
 ## Example URLs

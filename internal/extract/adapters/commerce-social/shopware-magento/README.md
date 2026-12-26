@@ -6,7 +6,7 @@ Structurally detects Magento 2 (text/x-magento-init swatches and bounded product
 - **ID:** `shopware-magento`
 - **Category:** `commerce-social`
 - **Tier:** **Go-Backed**
-- **Auth Mode:** `pub`
+- **Auth Mode:** `html`
 - **Universal Engine:** `true`
 - **Domains:** `www.shopware.com`, `business.adobe.com`
 

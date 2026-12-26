@@ -6,7 +6,7 @@ Extracts Goodreads book pages (title, authors, series, rating and breakdown, for
 - **ID:** `goodreads`
 - **Category:** `commerce-social`
 - **Tier:** **Pure Data (YAML DSL)**
-- **Auth Mode:** `pub`
+- **Auth Mode:** `html`
 - **Domains:** `www.goodreads.com`, `goodreads.com`
 
 ## Example URLs

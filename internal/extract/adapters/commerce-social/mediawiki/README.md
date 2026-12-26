@@ -6,7 +6,7 @@ Robots-compliant Wikipedia & MediaWiki adapter: strips [ ], Edit links, [n] cita
 - **ID:** `mediawiki`
 - **Category:** `commerce-social`
 - **Tier:** **Pure Data (YAML DSL)**
-- **Auth Mode:** `pub`
+- **Auth Mode:** `html`
 - **Universal Engine:** `true`
 - **Domains:** `*.wikipedia.org`, `wiki.archlinux.org`
 

@@ -6,7 +6,7 @@ Extracts arXiv preprint title, authors, submission date, subject classifications
 - **ID:** `arxiv`
 - **Category:** `research-health`
 - **Tier:** **Pure Data (YAML DSL)**
-- **Auth Mode:** `pub`
+- **Auth Mode:** `html`
 - **Domains:** `arxiv.org`, `www.arxiv.org`
 
 ## Example URLs

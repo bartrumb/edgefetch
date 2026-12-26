@@ -6,7 +6,7 @@ Extracts bike specifications, geometry GFM tables, and owner manual PDF links fr
 - **ID:** `giant-liv-bikes`
 - **Category:** `commerce-social`
 - **Tier:** **Pure Data (YAML DSL)**
-- **Auth Mode:** `pub`
+- **Auth Mode:** `html`
 - **Domains:** `www.giant-bicycles.com`, `*.giant-bicycles.com`, `giant-bicycles.com`, `www.liv-cycling.com`, `*.liv-cycling.com`, `liv-cycling.com`
 
 ## Example URLs

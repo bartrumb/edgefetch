@@ -191,9 +191,9 @@ var hubSecretInfo = map[string]HubSecretInfo{
 		Obtain:  "Generate a 24+ character token per node and set the JSON map at deployment.",
 	},
 	"BOT_SIGNING_PRIVATE_KEY": {
-		What:    "Ed25519 private key for RFC 9421 Web Bot Auth request signatures.",
-		Benefit: "Sites can cryptographically verify that requests come from your EdgeFetch deployment.",
-		Obtain:  "Generate it with edgefetch keygen-bot-auth and publish the public key it prints.",
+		What:    "Ed25519 private key for RFC 9421 Web Bot Auth request signatures (hub-only; pushed to connected nodes over /agent/ws).",
+		Benefit: "Sites can cryptographically verify that requests come from your EdgeFetch hub and its connected worker nodes.",
+		Obtain:  "Generate it with edgefetch keygen-bot-auth and set BOT_SIGNING_PRIVATE_KEY on your hub.",
 		URL:     "https://datatracker.ietf.org/doc/draft-meunier-web-bot-auth-architecture/",
 	},
 }

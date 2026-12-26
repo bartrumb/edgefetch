@@ -12,7 +12,7 @@ import (
 //   - awards without a title are skipped, so a list of only untitled awards rejects (failIfEmptyRows).
 func TestDSLV2NSFAwardsFormatterOnlyRejects(t *testing.T) {
 	const u = "https://api.nsf.gov/services/v1/awards.json?keyword=synthetic"
-	tm, ok := ResolveDeclarativeTwinWithOptions(u, DeclarativeResolveOptions{})
+	tm, ok := ResolveDeclarativeTwinWithOptions(u, DeclarativeResolveOptions{AllowPageKeyTwins: BoolPtr(true)})
 	if !ok {
 		t.Fatalf("no nsf-awards twin for %s", u)
 	}
@@ -38,7 +38,7 @@ func TestDSLV2NSFAwardsFormatterOnlyRejects(t *testing.T) {
 // collectLinks: only https, deduplicated body links reach doc.Links.
 func TestDSLV2ConfluencePublicFormatterOnlyRejects(t *testing.T) {
 	const u = "https://ecosystem.atlassian.net/wiki/api/v2/pages/424242"
-	tm, ok := ResolveDeclarativeTwinWithOptions(u, DeclarativeResolveOptions{})
+	tm, ok := ResolveDeclarativeTwinWithOptions(u, DeclarativeResolveOptions{AllowPageKeyTwins: BoolPtr(true)})
 	if !ok {
 		t.Fatalf("no confluence-public twin for %s", u)
 	}
@@ -73,7 +73,7 @@ func TestDSLV2ConfluencePublicFormatterOnlyRejects(t *testing.T) {
 // `truthy`), invalid versions are dropped, and a module with neither a valid slug nor a valid name is rejected.
 func TestDSLV2PuppetForgeConditionRules(t *testing.T) {
 	const u = "https://forgeapi.puppet.com/v3/modules/examplecorp-synthmod"
-	tm, ok := ResolveDeclarativeTwinWithOptions(u, DeclarativeResolveOptions{})
+	tm, ok := ResolveDeclarativeTwinWithOptions(u, DeclarativeResolveOptions{AllowPageKeyTwins: BoolPtr(true)})
 	if !ok {
 		t.Fatalf("no ansible-puppet-forge twin for %s", u)
 	}
@@ -111,7 +111,7 @@ func TestDSLV2PuppetForgeConditionRules(t *testing.T) {
 // `data` rows, and empty or missing module and entity lists.
 func TestDSLV2YextLocatorFormatterOnlyRejects(t *testing.T) {
 	const u = "https://liveapi.yext.com/v2/accounts/me/answers/query"
-	tm, ok := ResolveDeclarativeTwinWithOptions(u, DeclarativeResolveOptions{})
+	tm, ok := ResolveDeclarativeTwinWithOptions(u, DeclarativeResolveOptions{AllowPageKeyTwins: BoolPtr(true)})
 	if !ok {
 		t.Fatalf("no yext-locator twin for %s", u)
 	}
@@ -135,7 +135,7 @@ func TestDSLV2YextLocatorFormatterOnlyRejects(t *testing.T) {
 // row when no envelope array matched and it carries a title or name.
 func TestDSLV2OpenGovFormatterOnlyRejects(t *testing.T) {
 	const u = "https://exampleville.opengov.com/api/v1/reports"
-	tm, ok := ResolveDeclarativeTwinWithOptions(u, DeclarativeResolveOptions{})
+	tm, ok := ResolveDeclarativeTwinWithOptions(u, DeclarativeResolveOptions{AllowPageKeyTwins: BoolPtr(true)})
 	if !ok {
 		t.Fatalf("no opengov-portals twin for %s", u)
 	}
@@ -161,7 +161,7 @@ func TestDSLV2OpenGovFormatterOnlyRejects(t *testing.T) {
 // carries course rows, plus `error` envelopes and payloads without any course code or name.
 func TestDSLV2CoursedogFormatterOnlyRejects(t *testing.T) {
 	const u = "https://app.coursedog.com/api/v1/cm/demo/courses/search"
-	tm, ok := ResolveDeclarativeTwinWithOptions(u, DeclarativeResolveOptions{})
+	tm, ok := ResolveDeclarativeTwinWithOptions(u, DeclarativeResolveOptions{AllowPageKeyTwins: BoolPtr(true)})
 	if !ok {
 		t.Fatalf("no coursedog twin for %s", u)
 	}

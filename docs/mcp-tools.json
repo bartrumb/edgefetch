@@ -531,8 +531,8 @@
         },
         "allowPageKeyTwins": {
           "type": "boolean",
-          "default": true,
-          "description": "Resolve embedded front-end page-key API twins (algolia, bazaarvoice, powerreviews, yext-locator). Defaults to true; set false to disable and fall back to HTML/JSON-LD."
+          "default": false,
+          "description": "Opt-in resolver for embedded front-end page-key API twins (algolia, bazaarvoice, powerreviews, yext-locator). Defaults to false and falls back to HTML/JSON-LD; set true to opt in."
         },
         "apiKeys": {
           "type": "object",
@@ -657,8 +657,8 @@
         },
         "allowPageKeyTwins": {
           "type": "boolean",
-          "default": true,
-          "description": "Resolve embedded front-end page-key API twins (algolia, bazaarvoice, powerreviews, yext-locator). Defaults to true; set false to disable and fall back to HTML/JSON-LD."
+          "default": false,
+          "description": "Opt-in resolver for embedded front-end page-key API twins (algolia, bazaarvoice, powerreviews, yext-locator). Defaults to false and falls back to HTML/JSON-LD; set true to opt in."
         },
         "apiKeys": {
           "type": "object",
@@ -1203,7 +1203,7 @@
             "markdown",
             "image"
           ],
-          "description": "Optional output format (\"raw\" returns stored bytes as-is with no Markdown fence; \"markdown\" reads derived clean Markdown when available, escaping raw HTML `<` outside code spans/fences as `&lt;`; \"image\" returns a native MCP image content block for PNG/JPEG/GIF/WebP artifacts up to 4 MiB, and omitting format at offset 0 auto-returns native image blocks for images up to 2 MiB)."
+          "description": "Optional output format (\"raw\" returns stored bytes as-is with no Markdown fence; \"markdown\" reads derived clean Markdown when available, escaping raw `<` outside fenced code blocks as `&lt;` — including inline code spans, to prevent CommonMark renderer XSS disagreements; pass format: \"raw\" on an artifactId when you need unescaped inline generics or HTML tags; \"image\" returns a native MCP image content block for PNG/JPEG/GIF/WebP artifacts up to 4 MiB, and omitting format at offset 0 auto-returns native image blocks for images up to 2 MiB)."
         },
         "retention": {
           "type": "string",

@@ -287,7 +287,7 @@ func (p *pageReading) readPlatform(headers map[string]string) *pageSource {
 	found := extract.DiscoverPlatformCompanionTwin(truncateUTF8(p.raw, maxPlatformScanBytes), extract.PlatformTwinDiscoveryInput{
 		PageURL: p.finalURL, AllowPageKeyTwins: p.run.opts.pageKeyTwins, Headers: headers, ExistingExtractorID: p.doc.ExtractorID,
 	})
-	keysAllowed := p.run.opts.pageKeyTwins == nil || *p.run.opts.pageKeyTwins
+	keysAllowed := p.run.opts.pageKeyTwins != nil && *p.run.opts.pageKeyTwins
 	if !found.Matched || found.AdapterID == "" || found.Format == "" || (found.RequiresPageKeyOptIn && !keysAllowed) {
 		return nil
 	}

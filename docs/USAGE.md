@@ -455,7 +455,7 @@ its own settings, so set them there.
 | `CRAWL4AI_API_URL`, `CRAWL4AI_API_TOKEN` | none | A Crawl4AI server for pages that came back without content. |
 | `FIRECRAWL_API_URL`, `FIRECRAWL_API_KEY` | none | The same with Firecrawl. |
 | `PDF_OCR_URL`, `PDF_OCR_TOKEN` | none | An OCR service for scanned PDFs. |
-| `EDGEFETCH_ALLOW_PAGE_KEY_TWINS` | on | `0` does not use the API key that some sites put in their public pages. A request decides for itself with `allowPageKeyTwins`. |
+| `EDGEFETCH_ALLOW_PAGE_KEY_TWINS` | off | `1` or `true` enables adapters that use the API key some sites put in their public pages. A request decides for itself with `allowPageKeyTwins`. |
 
 The external renderers receive the address of the page. They are not used for pages that `robots.txt` or a challenge
 blocks. A request can turn them off with `spaFallback: "off"`.

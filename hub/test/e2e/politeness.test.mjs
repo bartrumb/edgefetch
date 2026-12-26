@@ -428,9 +428,10 @@ describe('politeness on other routes', () => {
       await hub.compat('/compat/firecrawl/v2/scrape', { url: amazon.url });
       assert.equal(router.getRequests('www.amazon.com').filter((r) => r.pathname !== '/robots.txt').length, 0);
 
-      // 3. Default page-key ON (omitted) via Firecrawl v2 compat resolves real Algolia twin JSON
+      // 3. Explicit page-key opt-in via Firecrawl v2 compat resolves real Algolia twin JSON
       const algTwinRes = await hub.compat('/compat/firecrawl/v2/scrape', {
         url: algoliaEntryUrl,
+        allowPageKeyTwins: true,
         discoverLlmsTxt: false,
       });
       assert.equal(algTwinRes.status, 200);

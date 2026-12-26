@@ -7,7 +7,7 @@ description: "Upgrades news.ycombinator.com/item?id=<id> threads (including mont
 domains:
   - news.ycombinator.com
 exampleUrls:
-  - "https://news.ycombinator.com/item?id=41000000"
+  - "https://news.ycombinator.com/item?id=8863"
 
 # Matches /item?id=<digits> up to 12 digits
 match:
@@ -75,5 +75,5 @@ extract:
         childrenPath: children
         authorPath: author
         htmlTextPath: text
-        maxDepth: 2
-        maxItems: 60
+        maxDepth: 6
+        maxItems: 250

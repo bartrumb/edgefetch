@@ -143,8 +143,8 @@ func TestDiscoverPlatformCompanionTwinAndPageKeyGate(t *testing.T) {
 	sameOriginDefault := DiscoverPlatformCompanionTwin(pageKeyHTML, PlatformTwinDiscoveryInput{
 		PageURL: "https://algdemo16-dsn.algolia.net/search?q=bikes",
 	})
-	if !sameOriginDefault.Matched || sameOriginDefault.AdapterID != "algolia" || sameOriginDefault.Method != "POST" || !sameOriginDefault.RequiresPageKeyOptIn {
-		t.Fatalf("expected same-origin algolia companion discovery with default AllowPageKeyTwins, got %+v", sameOriginDefault)
+	if sameOriginDefault.Matched {
+		t.Fatalf("expected same-origin algolia companion discovery to stay OFF by default, got %+v", sameOriginDefault)
 	}
 	sameOriginOn := DiscoverPlatformCompanionTwin(pageKeyHTML, PlatformTwinDiscoveryInput{
 		PageURL:           "https://algdemo16-dsn.algolia.net/search?q=bikes",

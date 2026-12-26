@@ -117,10 +117,9 @@ func TestHeadlessCMSDeliverySingleDocOnly(t *testing.T) {
 		if mOff, okOff := ResolveDeclarativeTwinWithOptions(u, DeclarativeResolveOptions{AllowPageKeyTwins: BoolPtr(false)}); okOff || mOff != nil {
 			t.Fatalf("page-key URL %s MUST NOT resolve with AllowPageKeyTwins=false", u)
 		}
-		// Default ON: MUST resolve when omitted
-		mDef, okDef := ResolveDeclarativeTwin(u)
-		if !okDef || mDef == nil || mDef.AdapterID != "headless-cms-delivery" || !mDef.RequiresPageKeyOptIn {
-			t.Fatalf("expected single-doc headless-cms-delivery twin by default for %s, got ok=%v m=%+v", u, okDef, mDef)
+		// Default OFF: MUST NOT resolve when omitted
+		if mDef, okDef := ResolveDeclarativeTwin(u); okDef || mDef != nil {
+			t.Fatalf("expected single-doc headless-cms-delivery twin to stay OFF by default for %s, got ok=%v m=%+v", u, okDef, mDef)
 		}
 		// Explicit ON: MUST resolve
 		mOn, okOn := ResolveDeclarativeTwinWithOptions(u, DeclarativeResolveOptions{AllowPageKeyTwins: BoolPtr(true)})

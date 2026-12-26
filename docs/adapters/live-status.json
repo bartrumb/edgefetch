@@ -1,8 +1,8 @@
 {
   "checkedAt": "2026-12-25",
-  "total": 491,
+  "total": 492,
   "summary": {
-    "works": 397,
+    "works": 398,
     "needs_key": 46,
     "blocked_by_site": 25,
     "robots": 11,
@@ -712,6 +712,10 @@
     "github-gist": {
       "status": "works",
       "checkedAt": "2026-12-25"
+    },
+    "github-repo": {
+      "status": "works",
+      "checkedAt": "2026-12-26"
     },
     "gitlab-forgejo": {
       "status": "works",

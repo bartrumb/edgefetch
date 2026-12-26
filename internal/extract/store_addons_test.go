@@ -19,17 +19,19 @@ func TestStoreAddonsLeaveShopifyProductPages(t *testing.T) {
 func TestStoreAddonsPlatformTwinStorefrontGraphQL(t *testing.T) {
 	html := `<!doctype html><html><head><title>The Layering Collection</title><script>window.Shopify = {shop:"henryrose.myshopify.com"}; const storefrontAccessToken = "c6f547549c3f539b991db94e4c0fb111";</script></head><body><h1>The Layering Collection</h1></body></html>`
 
-	// Opt-out via AllowPageKeyTwins = false
-	off := DiscoverPlatformCompanionTwin(html, PlatformTwinDiscoveryInput{
-		PageURL:           "https://www.henryrose.com/products/the-layering-collection",
-		AllowPageKeyTwins: BoolPtr(false),
-	})
-	if off.Matched {
-		t.Fatalf("expected Matched=false when AllowPageKeyTwins=false, got %+v", off)
+	// Default OFF (nil) and explicit false
+	for _, ptr := range []*bool{nil, BoolPtr(false)} {
+		off := DiscoverPlatformCompanionTwin(html, PlatformTwinDiscoveryInput{
+			PageURL:           "https://www.henryrose.com/products/the-layering-collection",
+			AllowPageKeyTwins: ptr,
+		})
+		if off.Matched {
+			t.Fatalf("expected Matched=false when AllowPageKeyTwins=%v, got %+v", ptr, off)
+		}
 	}
 
-	// Default ON (nil) and explicit true
-	for _, ptr := range []*bool{nil, BoolPtr(true)} {
+	// Explicit opt-in via true
+	for _, ptr := range []*bool{BoolPtr(true)} {
 		cand := DiscoverPlatformCompanionTwin(html, PlatformTwinDiscoveryInput{
 			PageURL:           "https://www.henryrose.com/products/the-layering-collection",
 			AllowPageKeyTwins: ptr,

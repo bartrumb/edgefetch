@@ -37,6 +37,8 @@ htmlRoutes:
         _products: { lenOf: products }
         _noProduct: { literal: '1', steps: [ { op: when, when: { var: _products, op: equals, value: '0' } } ] }
         # A site can name its app on every page. An article of 200 words or more about something else stays an article.
+        # A rich root homepage (>=200 words in <main>/<article>) without version, download, offer, or rating metadata
+        # also stays a normal page instead of prepending a duplicate app card above the hero.
         _pageKey: { template: '{requestUrl}', steps: [ { op: regex, mode: replace, pattern: '#.*$', to: '' }, { op: regex, mode: replace, pattern: '(?i)^https?://', to: '' }, { op: regex, mode: replace, pattern: '/+(\?|$)', to: '$1' } ] }
         _canonKey: { cssAttr: { selector: 'link[rel="canonical" i]', attr: href }, steps: [ { op: resolveUrl }, { op: regex, mode: replace, pattern: '#.*$', to: '' }, { op: regex, mode: replace, pattern: '(?i)^https?://', to: '' }, { op: regex, mode: replace, pattern: '/+(\?|$)', to: '$1' } ] }
         _appUrl: { paths: [ 'apps[0].url' ], pathTypes: [ string ], steps: [ { op: regex, pattern: '\S' } ] }
@@ -46,8 +48,8 @@ htmlRoutes:
         _inner: { coalesceVars: [ _pageKey ], steps: [ { op: regex, pattern: '/[^/?]' } ] }
         _longArticle: { whenVars: [ _elsewhere, _inner ], cssText: [ article ], steps: [ { op: regex, pattern: '^\s*(?:\S+\s+){199}\S' } ] }
         _longMain: { whenVars: [ _elsewhere, _inner ], cssText: [ main ], steps: [ { op: regex, pattern: '^\s*(?:\S+\s+){199}\S' } ] }
-        _siteWide: { coalesceVars: [ _longArticle, _longMain ] }
-        _ownApp: { literal: '1', steps: [ { op: when, when: { var: _siteWide, op: truthy, not: true } } ] }
+        _rootLongMain: { cssText: [ main, article ], steps: [ { op: regex, pattern: '^\s*(?:\S+\s+){199}\S' } ] }
+        _rootPage: { literal: '1', steps: [ { op: when, when: { var: _inner, op: truthy, not: true } } ] }
         title: { paths: [ 'apps[0].name', 'apps[0].headline' ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 220 } ] }
         appType: { paths: [ 'apps[0]._type' ], steps: [ { op: regex, pattern: '(?i)^(?:softwareapplication|webapplication|mobileapplication)$' } ], default: SoftwareApplication }
         version: { paths: [ 'apps[0].softwareVersion', 'apps[0].version' ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 64 }, { op: replaceLiteral, from: "`", to: "'" } ] }
@@ -83,6 +85,10 @@ htmlRoutes:
         creatorName: { paths: [ 'apps[0].creator' ], each: { paths: [ _value, name, alternateName ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 180 } ] }, limit: 5, dedupe: {}, join: ', ' }
         maker: { coalesceVars: [ authorName, publisherName, creatorName ] }
         download: { paths: [ 'apps[0].downloadUrl', 'apps[0].installUrl' ], pathTypes: [ string ], steps: [ { op: resolveUrl, mode: encode }, { op: regex, pattern: '^https?://' } ] }
+        _hasAppSignal: { coalesceVars: [ version, download, price, ratingValue ] }
+        _richBareRoot: { whenVars: [ _rootPage, _rootLongMain ], literal: '1', steps: [ { op: when, when: { var: _hasAppSignal, op: truthy, not: true } } ] }
+        _siteWide: { coalesceVars: [ _longArticle, _longMain, _richBareRoot ] }
+        _ownApp: { literal: '1', steps: [ { op: when, when: { var: _siteWide, op: truthy, not: true } } ] }
         appLink: { paths: [ 'apps[0].url' ], pathTypes: [ string ], steps: [ { op: resolveUrl, mode: encode }, { op: regex, pattern: '^https?://' } ] }
         offerLink: { paths: [ 'apps[0].offers.url', 'apps[0].offers[0].url' ], pathTypes: [ string ], steps: [ { op: resolveUrl, mode: encode }, { op: regex, pattern: '^https?://' } ] }
         desc: { paths: [ 'apps[0].description' ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 1200 } ] }

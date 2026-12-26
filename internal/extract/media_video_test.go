@@ -107,13 +107,13 @@ func TestMediaVideoManifestsAndRoutingGuards(t *testing.T) {
 		t.Fatalf("wistia must not match disallowed /oembed")
 	}
 
-	// brightcove: page-key defaults ON; opt-out when AllowPageKeyTwins=false
+	// brightcove: page-key defaults OFF; opt-in when AllowPageKeyTwins=true
 	bcURL := "https://edge.api.brightcove.com/playback/v1/accounts/1752604059001/videos/4093643993001"
 	if _, ok := testResolveManifest(t, manifests["brightcove"], bcURL, DeclarativeResolveOptions{AllowPageKeyTwins: BoolPtr(false)}); ok {
 		t.Fatalf("brightcove page-key twin must be disabled when AllowPageKeyTwins=false")
 	}
-	if mDef, okDef := testResolveManifest(t, manifests["brightcove"], bcURL, DeclarativeResolveOptions{}); !okDef || mDef == nil || !mDef.RequiresPageKeyOptIn {
-		t.Fatalf("brightcove page-key twin failed with default AllowPageKeyTwins: ok=%v m=%+v", okDef, mDef)
+	if mDef, okDef := testResolveManifest(t, manifests["brightcove"], bcURL, DeclarativeResolveOptions{}); okDef || mDef != nil {
+		t.Fatalf("brightcove page-key twin must stay OFF with default AllowPageKeyTwins=nil: ok=%v m=%+v", okDef, mDef)
 	}
 	if m, ok := testResolveManifest(t, manifests["brightcove"], bcURL, DeclarativeResolveOptions{AllowPageKeyTwins: BoolPtr(true)}); !ok || m == nil || !m.RequiresPageKeyOptIn {
 		t.Fatalf("brightcove page-key twin failed when AllowPageKeyTwins=true: ok=%v m=%+v", ok, m)
@@ -214,12 +214,16 @@ func TestMediaVideoJSONAndAntiXSSIFormatters(t *testing.T) {
 	bcManifest := loadManifest("brightcove")
 	bcPayload := `{"id":"4093643993001","account_id":"1752604059001","name":"Tiger Video","description":"Brightcove sample clip","duration":31200,"published_at":"2015-03-05T15:12:00Z","tags":["nature"],"sources":[{"type":"application/x-mpegURL","src":"https://manifest.prod.boltdns.net/sample.m3u8"}]}`
 	bcURL := "https://edge.api.brightcove.com/playback/v1/accounts/1752604059001/videos/4093643993001"
-	if d, ok := FormatTwinOnManifest(bcManifest, bcURL, bcPayload, bcURL); !ok || !strings.Contains(d.Markdown, "Tiger Video") {
+	if tm, ok := testResolveManifest(t, bcManifest, bcURL, DeclarativeResolveOptions{AllowPageKeyTwins: BoolPtr(true)}); !ok {
+		t.Fatalf("brightcove resolve failed")
+	} else if d, ok := tm.Format(bcPayload); !ok || !strings.Contains(d.Markdown, "Tiger Video") {
 		t.Fatalf("brightcove dsl:2 failed: ok=%v d=%+v", ok, d)
 	}
 	bcBadURL := "https://edge.api.brightcove.com/playback/v1/accounts/1752604059001/videos/4093643993001"
-	if _, bcErr := FormatTwinOnManifest(bcManifest, bcBadURL, `[{"error_code":"VIDEO_NOT_FOUND"}]`, bcBadURL); bcErr {
-		t.Fatalf("brightcove dsl:2 must reject error array")
+	if tm, ok := testResolveManifest(t, bcManifest, bcBadURL, DeclarativeResolveOptions{AllowPageKeyTwins: BoolPtr(true)}); ok {
+		if _, bcErr := tm.Format(`[{"error_code":"VIDEO_NOT_FOUND"}]`); bcErr {
+			t.Fatalf("brightcove dsl:2 must reject error array")
+		}
 	}
 
 	// jwplayer dsl:2

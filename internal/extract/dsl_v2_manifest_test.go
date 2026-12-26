@@ -24,8 +24,8 @@ func TestCompiledManifestMatchOrderUnchanged(t *testing.T) {
 		t.Fatalf("Decode compiled.json: %v", err)
 	}
 
-	if len(bundle.Manifests) != 491 {
-		t.Fatalf("expected 491 manifests in compiled.json, got %d", len(bundle.Manifests))
+	if len(bundle.Manifests) != 492 {
+		t.Fatalf("expected 492 manifests in compiled.json, got %d", len(bundle.Manifests))
 	}
 
 	twinRoutes := 0
@@ -51,8 +51,9 @@ func TestCompiledManifestMatchOrderUnchanged(t *testing.T) {
 	// + ecfr's /current/ section and part routes. 699 = + federal-register's /api/v1/documents.json search route
 	// (searches came back as raw JSON).
 	// 698 = - ukg-paylocity-dover's board-to-feed upgrade (the feed is not keyed by the board's guid).
-	if twinRoutes != 698 {
-		t.Fatalf("expected 698 twin routes in compiled.json, got %d", twinRoutes)
+	// 702 = 698 + github-repo's 4 routes (repo, issue, pull, release).
+	if twinRoutes != 702 {
+		t.Fatalf("expected 702 twin routes in compiled.json, got %d", twinRoutes)
 	}
 	// 428 = 425 + fediverse-pack's misskey.io /notes/{noteId} meta route (robots.txt disallows the /api twin)
 	// + college-scorecard's /school/ profile route (the page is a script shell)
@@ -77,8 +78,15 @@ func TestCompiledManifestMatchOrderUnchanged(t *testing.T) {
 	if err := json.NewDecoder(gzReader).Decode(&v42Bundle); err != nil {
 		t.Fatalf("Decode v2.8.42 compiled.json: %v", err)
 	}
-	if len(v42Bundle.Manifests) != len(bundle.Manifests) {
-		t.Fatalf("v2.8.42 manifest count %d != current %d", len(v42Bundle.Manifests), len(bundle.Manifests))
+	addedSinceV42 := map[string]bool{"github-repo": true}
+	var currentV42IDs []string
+	for i := range bundle.Manifests {
+		if !addedSinceV42[bundle.Manifests[i].ID] {
+			currentV42IDs = append(currentV42IDs, bundle.Manifests[i].ID)
+		}
+	}
+	if len(v42Bundle.Manifests) != len(currentV42IDs) {
+		t.Fatalf("v2.8.42 manifest count %d != current non-added %d", len(v42Bundle.Manifests), len(currentV42IDs))
 	}
 
 	regV42 := &declarativeRegistry{
@@ -87,8 +95,8 @@ func TestCompiledManifestMatchOrderUnchanged(t *testing.T) {
 	seenV42 := make(map[string]bool)
 	twinsV42 := make(map[string]string)
 	for i := range v42Bundle.Manifests {
-		if v42Bundle.Manifests[i].ID != bundle.Manifests[i].ID {
-			t.Fatalf("manifest order changed vs v2.8.42 at index %d: v2.8.42=%q vs current=%q", i, v42Bundle.Manifests[i].ID, bundle.Manifests[i].ID)
+		if v42Bundle.Manifests[i].ID != currentV42IDs[i] {
+			t.Fatalf("manifest order changed vs v2.8.42 at index %d: v2.8.42=%q vs current=%q", i, v42Bundle.Manifests[i].ID, currentV42IDs[i])
 		}
 		if err := registerManifestInRegistry(regV42, &v42Bundle.Manifests[i], seenV42, twinsV42); err != nil {
 			t.Fatalf("registerManifestInRegistry(v2.8.42[%d] %s): %v", i, v42Bundle.Manifests[i].ID, err)
@@ -127,6 +135,9 @@ func TestCompiledManifestMatchOrderUnchanged(t *testing.T) {
 		"https://www.schooljobs.com/careers/lausd":                            "neogov",
 		// a Federal Register search came back as raw JSON; the new search route lists it.
 		"https://www.federalregister.gov/api/v1/documents.json?conditions%5Bterm%5D=electric+bicycle&per_page=3": "federal-register",
+		// new github-repo adapter resolves GitHub repository and issue pages to api.github.com.
+		"https://github.com/bartrumb/edgefetch": "github-repo",
+		"https://github.com/golang/go/issues/1": "github-repo",
 	}
 	// Reviewed twin removals since v2.8.42: these example URLs must now resolve to no twin; the rest of the match is
 	// unchanged.
@@ -148,8 +159,11 @@ func TestCompiledManifestMatchOrderUnchanged(t *testing.T) {
 	// Reviewed changes of an adapter's own example hosts since v2.8.42: example URL -> its host candidates now. The listed
 	// adapters move to or from the front of the HTML chain; nothing else about the match may change.
 	intendedHostCandidates := map[string][]string{
-		"https://learn.openapis.org/":  nil,                  // a guide, not an API reference: api-docs-portals no longer reads it
-		"https://petstore.swagger.io/": {"api-docs-portals"}, // the new Swagger UI example
+		"https://learn.openapis.org/":                          nil,                                        // a guide, not an API reference: api-docs-portals no longer reads it
+		"https://petstore.swagger.io/":                         {"api-docs-portals"},                       // the new Swagger UI example
+		"https://gist.github.com/octocat/6cad326836d38bd3a7ae": {"github-gist", "github-repo", "osv-ghsa"}, // github-repo shares github.com (disjoint paths)
+		"https://github.com/advisories/GHSA-jfh8-c2jp-5v3q":    {"github-repo", "osv-ghsa", "github-gist"}, // github-repo reserves /advisories so osv-ghsa still wins
+		"https://github.com/.well-known/security.txt":          {"github-repo", "osv-ghsa", "github-gist"}, // security-txt twin still wins
 	}
 
 	var changed []string

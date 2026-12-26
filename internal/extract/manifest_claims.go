@@ -158,6 +158,7 @@ func WildcardsCovering(host string) []string {
 var approvedPathDisjointExactExemptions = map[string]bool{
 	"cpsc-ebike-incidents|cpsc-recalls:saferproducts.gov":     true,
 	"cpsc-ebike-incidents|cpsc-recalls:www.saferproducts.gov": true,
+	"github-repo|osv-ghsa:github.com":                         true,
 }
 
 var approvedSAPATSExactExemptions = map[string]bool{

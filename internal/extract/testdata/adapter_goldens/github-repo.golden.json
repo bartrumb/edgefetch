@@ -1,0 +1,27 @@
+[
+  {
+    "fixture": "default.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "bartrumb/edgefetch",
+      "publishedTime": "2026-12-26T18:21:00Z",
+      "markdown": "# bartrumb/edgefetch\n\n**Description**: Polite web extraction, search, and remote MCP hub for AI agents. Single Go binary, 491 declarative API adapters, zero inbound ports. · **Language**: Go · **Stars**: 1 · **Forks**: 1 · **Open Issues**: 0 · **License**: MIT · **Default Branch**: main · **Updated**: 2026-12-26T18:21:00Z · **Homepage**: https://edgefetch.dev · **URL**: https://github.com/bartrumb/edgefetch",
+      "links": [
+        "https://github.com/bartrumb/edgefetch",
+        "https://edgefetch.dev"
+      ]
+    },
+    "damaged": "29314a3f44eb77df"
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:rate-limit-403",
+    "ok": false
+  },
+  {
+    "fixture": "default.json",
+    "case": "negative:not-found-404",
+    "ok": false
+  }
+]

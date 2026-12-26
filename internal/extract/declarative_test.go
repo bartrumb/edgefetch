@@ -139,8 +139,11 @@ func TestDeclarativeManifestsCatalogIntegrity(t *testing.T) {
 				if mOff, okOff := ResolveDeclarativeTwinWithOptions(ex, DeclarativeResolveOptions{AllowPageKeyTwins: BoolPtr(false)}); okOff && mOff != nil && mOff.RequiresPageKeyOptIn {
 					t.Fatalf("page-key adapter %q unexpectedly resolved with AllowPageKeyTwins=false on %q", entry.ID, ex)
 				}
+				if mDef, okDef := ResolveDeclarativeTwinWithOptions(ex, DeclarativeResolveOptions{}); okDef && mDef != nil && mDef.RequiresPageKeyOptIn {
+					t.Fatalf("page-key adapter %q unexpectedly resolved with default AllowPageKeyTwins=nil on %q", entry.ID, ex)
+				}
 			}
-			m, ok := ResolveDeclarativeTwin(ex)
+			m, ok := ResolveDeclarativeTwinWithOptions(ex, DeclarativeResolveOptions{AllowPageKeyTwins: BoolPtr(isPageKeyAdapter)})
 			if !ok || m == nil {
 				continue
 			}
@@ -203,8 +206,8 @@ func TestDeclarativeManifestsCatalogIntegrity(t *testing.T) {
 		{"weather-gov", "https://api.weather.gov/points/39.7456,-97.0892", false},
 	} {
 		if tc.pageKey {
-			if mDefault, okDefault := ResolveDeclarativeTwin(tc.url); !okDefault || mDefault == nil || mDefault.AdapterID != tc.id {
-				t.Fatalf("expected page-key twin %q to resolve by default, got ok=%v m=%+v", tc.id, okDefault, mDefault)
+			if mDefault, okDefault := ResolveDeclarativeTwin(tc.url); okDefault || mDefault != nil {
+				t.Fatalf("expected page-key twin %q to stay OFF by default, got ok=%v m=%+v", tc.id, okDefault, mDefault)
 			}
 			if mOff, okOff := ResolveDeclarativeTwinWithOptions(tc.url, DeclarativeResolveOptions{AllowPageKeyTwins: BoolPtr(false)}); okOff || mOff != nil {
 				t.Fatalf("expected page-key twin %q to stay disabled when AllowPageKeyTwins=false, got %+v", tc.id, mOff)
@@ -1808,11 +1811,11 @@ extract:
 	if m.AuthMode != "page-key" || !m.RequiresPageKeyOptIn || m.UserAgentProfile != "openstreetmap" || m.MinIntervalMs != 1000 || m.MaxCacheTtlMs != 86400000 {
 		t.Fatalf("unexpected parsed Wave 2A schema fields: %+v", m)
 	}
-	// Default ON: page-key twin MUST resolve when AllowPageKeyTwins is omitted!
-	if tmDefault, okDefault := ResolveTwinOnManifest(m, "https://shop.example.com/search?q=gravel"); !okDefault || tmDefault == nil {
-		t.Fatalf("expected page-key twin to resolve by default, got ok=%v tm=%+v", okDefault, tmDefault)
+	// Default OFF: page-key twin MUST NOT resolve when AllowPageKeyTwins is omitted or false.
+	if tmDefault, okDefault := ResolveTwinOnManifest(m, "https://shop.example.com/search?q=gravel"); okDefault || tmDefault != nil {
+		t.Fatalf("expected page-key twin to remain OFF by default, got ok=%v tm=%+v", okDefault, tmDefault)
 	}
-	// Explicit opt-out: page-key twin MUST NOT resolve when AllowPageKeyTwins=false!
+	// Explicit opt-out: page-key twin MUST NOT resolve when AllowPageKeyTwins=false.
 	if tmOff, okOff := ResolveTwinOnManifestWithOptions(m, "https://shop.example.com/search?q=gravel", DeclarativeResolveOptions{AllowPageKeyTwins: BoolPtr(false)}); okOff || tmOff != nil {
 		t.Fatalf("expected page-key twin to remain OFF when AllowPageKeyTwins=false, got %+v", tmOff)
 	}

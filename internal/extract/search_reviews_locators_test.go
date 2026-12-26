@@ -259,8 +259,8 @@ func TestLocatorsKMLAndGuardrails(t *testing.T) {
 		if cross := DiscoverPlatformCompanionTwin(html, PlatformTwinDiscoveryInput{PageURL: "https://merchant.example.com/page"}); cross.Matched {
 			t.Fatalf("Rule 7 violation: %s emitted cross-origin twin on merchant.example.com", tc.provider)
 		}
-		if sameDef := DiscoverPlatformCompanionTwin(html, PlatformTwinDiscoveryInput{PageURL: "https://" + tc.host + "/page"}); !sameDef.Matched || sameDef.AdapterID != tc.provider {
-			t.Fatalf("expected same-origin %s companion twin to match by default, got %+v", tc.provider, sameDef)
+		if sameDef := DiscoverPlatformCompanionTwin(html, PlatformTwinDiscoveryInput{PageURL: "https://" + tc.host + "/page"}); sameDef.Matched {
+			t.Fatalf("expected same-origin %s companion twin to stay OFF by default, got %+v", tc.provider, sameDef)
 		}
 		if same := DiscoverPlatformCompanionTwin(html, PlatformTwinDiscoveryInput{PageURL: "https://" + tc.host + "/page", AllowPageKeyTwins: BoolPtr(true)}); !same.Matched || same.AdapterID != tc.provider {
 			t.Fatalf("expected same-origin %s companion twin to match, got %+v", tc.provider, same)

@@ -61,8 +61,8 @@ func TestCommerceRoutingCollisionsAndPlatformTwins(t *testing.T) {
 		t.Fatalf("medusa companion twin must stay OFF when AllowPageKeyTwins=false: %+v", off)
 	}
 	onDefault := DiscoverPlatformCompanionTwin(medusaHTML, PlatformTwinDiscoveryInput{PageURL: "https://shop.example.com/dk/products/hoodie"})
-	if !onDefault.Matched || onDefault.AdapterID != "medusa" || onDefault.Headers["x-publishable-api-key"] != "pk_01JABCDEF1234567890ABCDEF" {
-		t.Fatalf("medusa companion twin failed with default AllowPageKeyTwins: %+v", onDefault)
+	if onDefault.Matched {
+		t.Fatalf("medusa companion twin must default OFF when AllowPageKeyTwins is nil: %+v", onDefault)
 	}
 	onMed := DiscoverPlatformCompanionTwin(medusaHTML, PlatformTwinDiscoveryInput{PageURL: "https://shop.example.com/dk/products/hoodie", AllowPageKeyTwins: BoolPtr(true)})
 	if !onMed.Matched || onMed.AdapterID != "medusa" || onMed.Headers["x-publishable-api-key"] != "pk_01JABCDEF1234567890ABCDEF" {
@@ -116,6 +116,7 @@ func TestCommerceRoutingCollisionsAndPlatformTwins(t *testing.T) {
 	if genericShopify := DiscoverPlatformCompanionTwin(aemAndStorefrontHTML, PlatformTwinDiscoveryInput{
 		PageURL:             "https://www.example.com/products/widget",
 		ExistingExtractorID: "shopify",
+		AllowPageKeyTwins:   BoolPtr(true),
 	}); !genericShopify.Matched || genericShopify.AdapterID != "shopify-storefront-graphql" {
 		t.Fatalf("expected generic ExistingExtractorID=shopify to keep shopify-storefront-graphql companion discovery working, got %+v", genericShopify)
 	}

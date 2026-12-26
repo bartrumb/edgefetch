@@ -12,7 +12,7 @@ domains:
 universalEngine: true
 auth_mode: pub
 exampleUrls:
-  - https://stamped.io/api/widget/reviews?sId=291293&apiKey=a23ad1ea-e527-4a21-9a95-37fefe0ff5cd&productId=8317758832957&page=1&take=10
+  - https://stamped.io/api/widget/reviews?sId=291293&apiKey=YOUR_API_KEY&productId=8317758832957&page=1&take=10
 dsl: 2
 dslV2:
   defaults:

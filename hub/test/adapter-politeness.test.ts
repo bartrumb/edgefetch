@@ -168,17 +168,17 @@ test('User-Agent, pacing, and refused cookies', async (t) => {
   const publicPageJson = (await publicPageRes.json()) as { results?: Array<{ outcome?: string }> };
   assert.equal(publicPageJson.results?.[0]?.outcome, 'ok');
 
-  // Verify MCP_TOOL_SCHEMAS include allowPageKeyTwins (default: true) and apiKeys
+  // Verify MCP_TOOL_SCHEMAS include allowPageKeyTwins (default: false) and apiKeys
   assert.ok(MCP_TOOL_SCHEMAS.scrape?.properties && 'allowPageKeyTwins' in MCP_TOOL_SCHEMAS.scrape.properties);
   assert.equal(
     (MCP_TOOL_SCHEMAS.scrape.properties as Record<string, { default?: unknown }>).allowPageKeyTwins?.default,
-    true,
+    false,
   );
   assert.ok(MCP_TOOL_SCHEMAS.scrape?.properties && 'apiKeys' in MCP_TOOL_SCHEMAS.scrape.properties);
   assert.ok(MCP_TOOL_SCHEMAS.extract?.properties && 'allowPageKeyTwins' in MCP_TOOL_SCHEMAS.extract.properties);
   assert.equal(
     (MCP_TOOL_SCHEMAS.extract.properties as Record<string, { default?: unknown }>).allowPageKeyTwins?.default,
-    true,
+    false,
   );
   assert.ok(MCP_TOOL_SCHEMAS.extract?.properties && 'apiKeys' in MCP_TOOL_SCHEMAS.extract.properties);
 });

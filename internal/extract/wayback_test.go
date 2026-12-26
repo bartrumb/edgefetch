@@ -68,7 +68,7 @@ func TestWaybackReplayURLsNeverYieldHostDerivedTwins(t *testing.T) {
 	}
 
 	html := `<!doctype html><html><head><script src="https://cdn.shopify.com/s/files/x.js"></script><script>const storefrontAccessToken = "c6f547549c3f539b991db94e4c0fb111";</script></head><body></body></html>`
-	live := DiscoverPlatformCompanionTwin(html, PlatformTwinDiscoveryInput{PageURL: "https://store.example.com/products/fat-tire-electric-bike-20"})
+	live := DiscoverPlatformCompanionTwin(html, PlatformTwinDiscoveryInput{PageURL: "https://store.example.com/products/fat-tire-electric-bike-20", AllowPageKeyTwins: BoolPtr(true)})
 	if !live.Matched || live.FetchURL != "https://store.example.com/api/2024-10/graphql.json" {
 		t.Fatalf("live storefront companion twin = %+v; want same-origin storefront GraphQL", live)
 	}

@@ -1,0 +1,201 @@
+# yaml-language-server: $schema=../../../../../docs/adapters/adapter.schema.json
+# Shared Go + TypeScript Declarative Site Adapter: GitHub Repositories, Issues, PRs & Releases
+id: github-repo
+name: "GitHub Repositories, Issues, PRs & Releases"
+category: developer
+auth_mode: pub
+description: "Upgrades github.com/<owner>/<repo>, /issues/<n>, /pull/<n>, and /releases/tag/<tag> pages to the public api.github.com REST API (falls back to HTML extraction on unauthenticated rate limits)."
+domains:
+  - github.com
+  - www.github.com
+exampleUrls:
+  - "https://github.com/bartrumb/edgefetch"
+  - "https://github.com/golang/go/issues/1"
+
+routes:
+  - match:
+      exactSegments: true
+      reservedFirstSegment: [advisories, about, apps, blog, collections, contact, customer-stories, enterprise, events, explore, features, gist, issues, login, marketplace, notifications, orgs, pricing, pulls, search, security, settings, signup, sponsors, topics, trending]
+      pathSegments:
+        - param: owner
+          charset: alnum_dash
+          minLen: 1
+          maxLen: 39
+        - param: repo
+          charset: pkg
+          minLen: 1
+          maxLen: 100
+        - issues
+        - param: number
+          charset: digits
+          minLen: 1
+          maxLen: 10
+    twin:
+      id: github-repo-issue
+      fetchUrl: "https://api.github.com/repos/{owner}/{repo}/issues/{number}"
+      kind: json
+      accept: application/vnd.github+json
+    extract:
+      requireFields: [title, number]
+      vars:
+        title: { paths: [title], trim: true }
+        number: { paths: [number] }
+        state: { paths: [state] }
+        author: { paths: [user.login] }
+        createdAt: { paths: [created_at] }
+        updatedAt: { paths: [updated_at] }
+        commentsCount: { paths: [comments] }
+        htmlUrl: { paths: [html_url] }
+        body: { paths: [body], trim: true }
+      titleTemplate: "#{number}: {title}"
+      authorVar: author
+      publishedTimeVar: createdAt
+      metaLine:
+        - { label: Repo, template: "{owner}/{repo}" }
+        - { label: State, template: "{state}", whenVar: state }
+        - { label: Author, template: "{author}", whenVar: author }
+        - { label: Comments, template: "{commentsCount}", whenVar: commentsCount }
+        - { label: Updated, template: "{updatedAt}", whenVar: updatedAt }
+        - { label: URL, template: "{htmlUrl}", whenVar: htmlUrl }
+      bodyVar: body
+      linksVars: [htmlUrl]
+
+  - match:
+      exactSegments: true
+      reservedFirstSegment: [advisories, about, apps, blog, collections, contact, customer-stories, enterprise, events, explore, features, gist, issues, login, marketplace, notifications, orgs, pricing, pulls, search, security, settings, signup, sponsors, topics, trending]
+      pathSegments:
+        - param: owner
+          charset: alnum_dash
+          minLen: 1
+          maxLen: 39
+        - param: repo
+          charset: pkg
+          minLen: 1
+          maxLen: 100
+        - pull
+        - param: number
+          charset: digits
+          minLen: 1
+          maxLen: 10
+    twin:
+      id: github-repo-pull
+      fetchUrl: "https://api.github.com/repos/{owner}/{repo}/pulls/{number}"
+      kind: json
+      accept: application/vnd.github+json
+    extract:
+      requireFields: [title, number]
+      vars:
+        title: { paths: [title], trim: true }
+        number: { paths: [number] }
+        state: { paths: [state] }
+        author: { paths: [user.login] }
+        createdAt: { paths: [created_at] }
+        updatedAt: { paths: [updated_at] }
+        additions: { paths: [additions] }
+        deletions: { paths: [deletions] }
+        changedFiles: { paths: [changed_files] }
+        htmlUrl: { paths: [html_url] }
+        body: { paths: [body], trim: true }
+      titleTemplate: "PR #{number}: {title}"
+      authorVar: author
+      publishedTimeVar: createdAt
+      metaLine:
+        - { label: Repo, template: "{owner}/{repo}" }
+        - { label: State, template: "{state}", whenVar: state }
+        - { label: Author, template: "{author}", whenVar: author }
+        - { label: Files Changed, template: "{changedFiles}", whenVar: changedFiles }
+        - { label: Additions, template: "{additions}", whenVar: additions }
+        - { label: Deletions, template: "{deletions}", whenVar: deletions }
+        - { label: Updated, template: "{updatedAt}", whenVar: updatedAt }
+        - { label: URL, template: "{htmlUrl}", whenVar: htmlUrl }
+      bodyVar: body
+      linksVars: [htmlUrl]
+
+  - match:
+      exactSegments: true
+      reservedFirstSegment: [advisories, about, apps, blog, collections, contact, customer-stories, enterprise, events, explore, features, gist, issues, login, marketplace, notifications, orgs, pricing, pulls, search, security, settings, signup, sponsors, topics, trending]
+      pathSegments:
+        - param: owner
+          charset: alnum_dash
+          minLen: 1
+          maxLen: 39
+        - param: repo
+          charset: pkg
+          minLen: 1
+          maxLen: 100
+        - releases
+        - tag
+        - param: tag
+          charset: url_seg
+          minLen: 1
+          maxLen: 120
+    twin:
+      id: github-repo-release
+      fetchUrl: "https://api.github.com/repos/{owner}/{repo}/releases/tags/{tag}"
+      kind: json
+      accept: application/vnd.github+json
+    extract:
+      requireFields: [tag_name]
+      vars:
+        name: { paths: [name, tag_name], trim: true }
+        tagName: { paths: [tag_name] }
+        author: { paths: [author.login] }
+        publishedAt: { paths: [published_at] }
+        htmlUrl: { paths: [html_url] }
+        body: { paths: [body], trim: true }
+      titleTemplate: "{owner}/{repo} {name}"
+      authorVar: author
+      publishedTimeVar: publishedAt
+      metaLine:
+        - { label: Tag, template: "{tagName}" }
+        - { label: Published, template: "{publishedAt}", whenVar: publishedAt }
+        - { label: Author, template: "{author}", whenVar: author }
+        - { label: URL, template: "{htmlUrl}", whenVar: htmlUrl }
+      bodyVar: body
+      linksVars: [htmlUrl]
+
+  - match:
+      exactSegments: true
+      reservedFirstSegment: [advisories, about, apps, blog, collections, contact, customer-stories, enterprise, events, explore, features, gist, issues, login, marketplace, notifications, orgs, pricing, pulls, search, security, settings, signup, sponsors, topics, trending]
+      pathSegments:
+        - param: owner
+          charset: alnum_dash
+          minLen: 1
+          maxLen: 39
+        - param: repo
+          charset: pkg
+          minLen: 1
+          maxLen: 100
+    twin:
+      id: github-repo
+      fetchUrl: "https://api.github.com/repos/{owner}/{repo}"
+      kind: json
+      accept: application/vnd.github+json
+    extract:
+      requireFields: [full_name]
+      vars:
+        fullName: { paths: [full_name] }
+        description: { paths: [description], trim: true }
+        language: { paths: [language] }
+        stars: { paths: [stargazers_count] }
+        forks: { paths: [forks_count] }
+        openIssues: { paths: [open_issues_count] }
+        license: { paths: [license.spdx_id, license.name] }
+        defaultBranch: { paths: [default_branch] }
+        pushedAt: { paths: [pushed_at] }
+        homepage: { paths: [homepage] }
+        htmlUrl: { paths: [html_url] }
+      titleTemplate: "{fullName}"
+      publishedTimeVar: pushedAt
+      metaLine:
+        - { label: Description, template: "{description}", whenVar: description }
+        - { label: Language, template: "{language}", whenVar: language }
+        - { label: Stars, template: "{stars}", whenVar: stars }
+        - { label: Forks, template: "{forks}", whenVar: forks }
+        - { label: Open Issues, template: "{openIssues}", whenVar: openIssues }
+        - { label: License, template: "{license}", whenVar: license }
+        - { label: Default Branch, template: "{defaultBranch}", whenVar: defaultBranch }
+        - { label: Updated, template: "{pushedAt}", whenVar: pushedAt }
+        - { label: Homepage, template: "{homepage}", whenVar: homepage }
+        - { label: URL, template: "{htmlUrl}", whenVar: htmlUrl }
+      linksVars: [htmlUrl, homepage]

@@ -1,8 +1,8 @@
 # Security findings so far
 
-EdgeFetch was written mostly by coding agents, so passing tests alone did not seem like enough. Between versions 2.5.1
-and 2.7.8 we ran nine review rounds in which separate reviewers, also language models, tried to break the code with
-working exploits. Every confirmed bug got a regression test. No outside firm has audited EdgeFetch.
+EdgeFetch was written mostly by coding agents, so passing tests alone did not seem like enough. Between versions 2.5.1 and 2.7.8 we ran nine review rounds in which separate reviewers, also language models, tried to
+break the code with working exploits. Additional hardening continued through 2.9.23 (summarized below). Every confirmed
+bug got a regression test. No outside firm has audited EdgeFetch.
 
 This page describes the kinds of bugs that turned up. To report a new one, see [SECURITY.md](../SECURITY.md).
 
@@ -63,6 +63,20 @@ suspicious input, because an attacker could then pad a page to switch the check 
 - The hub's tracing accepted an internal header as proof that a request was authenticated, so a caller could send it
   too. The state is now kept in memory.
 - Version strings sent by the opt-in telemetry could contain a host name in their build suffix. The suffix is removed.
+
+## Hardening through v2.9.23
+
+Work after the initial nine rounds focused on parser bounds, hub isolation, and operational hardening:
+
+- **Bounded PDF extraction:** PDF text extraction enforces work and page limits so crafted PDFs cannot exhaust worker memory.
+- **Linear HTML and CSS scans:** Remaining superlinear edge cases in HTML/selector parsing were replaced with linear scans and explicit work budgets.
+- **Shared cache isolation:** Cache keys isolate per-user and opt-in behaviors (including `allowPageKeyTwins`, custom headers, and `discoverLlmsTxt: false`) so one caller cannot pollute or read another's entries.
+- **Local API origin checks:** Loopback server modes reject cross-origin browser requests (`Origin` / `Host` validation).
+- **Home Assistant `/data` lockdown:** Secret options files under `/data` are locked before dropping privileges to UID `65532`, without changing unrelated directory ownership when running outside Home Assistant.
+- **Bounded relay queue and `robots.txt` cache:** Waiting hub-to-node dispatches are capped with immediate `503 relay_node_busy` overflow responses, and the parsed `robots.txt` cache enforces a total memory budget.
+- **Hub-managed request signing:** Optional RFC 9421 Web Bot Auth signing keys stay on the hub and are pushed to connected nodes in memory over `/agent/ws` rather than stored on nodes or run locally.
+- **Mid-stream `/robots.txt` read errors:** Truncated 2xx `/robots.txt` transfers (`readErr != nil`) now fail closed for 60 seconds (`robots_read_error`) instead of evaluating partial lines.
+- **Browser extension scope reduction:** Remote browser-node WebSocket mode was removed from `extensions/browser-clipper`; it now operates strictly as a user-initiated Tab Clipper over HTTPS or loopback HTTP.
 
 ## Where the tests are
 

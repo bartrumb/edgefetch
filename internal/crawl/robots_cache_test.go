@@ -2,7 +2,11 @@ package crawl
 
 import (
 	"context"
+	"io"
+	"log/slog"
 	"net/http"
+	"net/http/httptest"
+	"net/url"
 	"sync/atomic"
 	"testing"
 
@@ -75,5 +79,39 @@ func TestExplicitRobotsRequestCached404(t *testing.T) {
 	}, Options{PauseMs: 1000, IncludeBody: true, RespectRobots: Bool(true)})
 	if robotsHits.Load() != 1 || res[1].Status != http.StatusNotFound || res[1].ContentSource != "robots-cache" || res[1].Outcome == classify.OutcomeOK {
 		t.Fatalf("hits=%d robots=%+v", robotsHits.Load(), res[1])
+	}
+}
+
+func TestRobotsMidStreamReadErrorMarksDistressed(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hj, ok := w.(http.Hijacker)
+		if !ok {
+			t.Errorf("ResponseWriter does not implement http.Hijacker")
+			return
+		}
+		conn, buf, err := hj.Hijack()
+		if err != nil {
+			t.Errorf("hijack: %v", err)
+			return
+		}
+		_, _ = buf.WriteString("HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 120\r\n\r\nUser-agent: *\nAllow: /\n")
+		_ = buf.Flush()
+		_ = conn.Close()
+	}))
+	defer srv.Close()
+
+	u, err := url.Parse(srv.URL)
+	if err != nil {
+		t.Fatalf("parse server url: %v", err)
+	}
+	allowLocal := func(*url.URL) error { return nil }
+	c := NewCrawler(srv.Client().Transport, allowLocal, DefaultUserAgent, slog.New(slog.NewJSONHandler(io.Discard, nil)))
+
+	ent, _ := c.fetchRobots(context.Background(), u)
+	if ent == nil || !ent.Distressed || ent.Reason != "robots_read_error" {
+		t.Fatalf("expected distressed robots_read_error on truncated TCP stream, got %+v", ent)
+	}
+	if ent.Allowed("/private") {
+		t.Fatalf("expected /private disallowed when /robots.txt terminated mid-stream, got allowed")
 	}
 }

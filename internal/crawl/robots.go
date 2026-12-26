@@ -349,8 +349,16 @@ func (c *Crawler) fetchRobotsWithUA(ctx context.Context, target *url.URL, userAg
 		}
 		raw, readErr := io.ReadAll(io.LimitReader(resp.Body, politeness.RobotsMaxBytes+1))
 		_ = resp.Body.Close()
+		if readErr != nil && !errors.Is(readErr, context.DeadlineExceeded) {
+			// A mid-stream I/O error could drop Disallow lines that follow an Allow line; treat as distressed rather than parsing partial rules.
+			return &politeness.RobotsEntry{
+				Distressed: true,
+				Reason:     "robots_read_error",
+				ExpiresAt:  now.Add(politeness.RobotsDistressTTL),
+			}, 0
+		}
 		if len(raw) > politeness.RobotsMaxBytes || readErr != nil {
-			// The last line may be cut, so only whole lines count.
+			// The last line may be cut by the size cap or the 5 s tarpit deadline, so only whole lines count.
 			raw = raw[:min(len(raw), politeness.RobotsMaxBytes)]
 			if nl := strings.LastIndexAny(string(raw), "\r\n\u0085\u2028\u2029"); nl >= 0 {
 				raw = raw[:nl]

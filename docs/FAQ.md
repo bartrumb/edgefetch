@@ -19,14 +19,13 @@ EdgeFetch fits when you want a tool on your own machine, with few parts, that an
 EdgeFetch fetches a page because a person or their agent asked for it. It does not gather training data.
 
 - `robots.txt` and `Content-Signal` are checked for the first URL, each redirect, each API address that an adapter uses, and
-  each page a browser opens. A caller cannot turn this off. The person who runs the hub or node can exempt hosts, which is
-  meant for sites they own.
+  each page a browser opens. A caller cannot turn this off. The person who runs the hub or node can exempt external hosts
+  (or `*` for all external public domains) via `ROBOTS_BYPASS_HOSTS` / `EDGEFETCH_ROBOTS_BYPASS_HOSTS`, which is logged
+  per request.
 - Requests to one host are made one at a time on each node, and `Crawl-delay` and `Retry-After` are respected.
 - A bot challenge ends the attempt. The result says so, and names an official API when the site has one.
 - Requests can be [signed](https://datatracker.ietf.org/doc/draft-meunier-web-bot-auth-architecture/), so that a site can
   recognize an operator, and allow or block them.
-
-The browser extension's optional node mode does not read `robots.txt`. It fetches pages as your own browser would.
 
 ## Whose IP address does it use?
 

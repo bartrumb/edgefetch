@@ -34,7 +34,6 @@ export const LOCKSTEP_FILES = [
   'deploy/docker/compose.agent.yaml',
   'docs/openapi.json',
   'extensions/browser-clipper/manifest.json',
-  'extensions/browser-clipper/offscreen.js',
   'hub/openapi.json',
   'hub/package.json',
   'hub/test/hub.test.ts',

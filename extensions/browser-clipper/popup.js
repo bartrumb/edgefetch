@@ -2,10 +2,6 @@ const els = {
   hubUrl: document.getElementById('hubUrl'),
   callerToken: document.getElementById('callerToken'),
   collectionId: document.getElementById('collectionId'),
-  agentToken: document.getElementById('agentToken'),
-  siteId: document.getElementById('siteId'),
-  nodeToggle: document.getElementById('nodeToggle'),
-  nodeBadge: document.getElementById('nodeBadge'),
   clipBtn: document.getElementById('clipBtn'),
   saveBtn: document.getElementById('saveBtn'),
   statusBox: document.getElementById('statusBox'),
@@ -16,64 +12,59 @@ function showStatus(msg) {
   els.statusBox.textContent = msg;
 }
 
+function validateHubUrl(raw) {
+  const trimmed = raw.trim().replace(/\/+$/, '');
+  if (!trimmed) {
+    throw new Error('Hub URL is required.');
+  }
+  let parsed;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    throw new Error('Hub URL is not a valid URL.');
+  }
+  if (parsed.username || parsed.password) {
+    throw new Error('Hub URL must not include embedded credentials.');
+  }
+  const proto = parsed.protocol.toLowerCase();
+  const host = parsed.hostname.toLowerCase();
+  const isLoopback = host === '127.0.0.1' || host === 'localhost' || host === '[::1]' || host === '::1';
+  if (proto === 'https:' || (proto === 'http:' && isLoopback)) {
+    return trimmed;
+  }
+  throw new Error('Hub URL must use https://, or http:// on loopback (127.0.0.1, localhost, or [::1]).');
+}
+
 async function loadSettings() {
   const cfg = await chrome.storage.local.get([
     'hubUrl',
     'callerToken',
     'collectionId',
-    'agentToken',
-    'siteId',
-    'nodeEnabled',
-    'nodeConnected',
   ]);
   els.hubUrl.value = cfg.hubUrl || 'http://127.0.0.1:8787';
   els.callerToken.value = cfg.callerToken || '';
   els.collectionId.value = cfg.collectionId || 'browser-clips';
-  els.agentToken.value = cfg.agentToken || '';
-  els.siteId.value = cfg.siteId || 'browser-ext-1';
-  els.nodeToggle.checked = Boolean(cfg.nodeEnabled);
-  updateBadge(Boolean(cfg.nodeEnabled), Boolean(cfg.nodeConnected));
-}
-
-function updateBadge(enabled, connected) {
-  if (!enabled) {
-    els.nodeBadge.textContent = 'Node: Off';
-    els.nodeBadge.className = 'badge';
-  } else if (connected) {
-    els.nodeBadge.textContent = 'Node: Connected';
-    els.nodeBadge.className = 'badge live';
-  } else {
-    els.nodeBadge.textContent = 'Node: Connecting...';
-    els.nodeBadge.className = 'badge';
-  }
 }
 
 async function saveSettings() {
+  const hubUrl = validateHubUrl(els.hubUrl.value);
   const cfg = {
-    hubUrl: els.hubUrl.value.trim().replace(/\/+$/, ''),
+    hubUrl,
     callerToken: els.callerToken.value.trim(),
     collectionId: els.collectionId.value.trim() || 'browser-clips',
-    agentToken: els.agentToken.value.trim(),
-    siteId: els.siteId.value.trim() || 'browser-ext-1',
-    nodeEnabled: els.nodeToggle.checked,
   };
   await chrome.storage.local.set(cfg);
-  const reply = await chrome.runtime.sendMessage({ type: 'SYNC_NODE_CONFIG', cfg });
-  updateBadge(cfg.nodeEnabled, Boolean(reply?.connected));
   showStatus('Settings saved.');
+  return cfg;
 }
 
 els.saveBtn.addEventListener('click', () => {
   saveSettings().catch((err) => showStatus(`Save failed: ${err.message}`));
 });
 
-els.nodeToggle.addEventListener('change', () => {
-  saveSettings().catch((err) => showStatus(`Node toggle error: ${err.message}`));
-});
-
 els.clipBtn.addEventListener('click', async () => {
   try {
-    await saveSettings();
+    const cfg = await saveSettings();
     showStatus('Capturing active tab DOM...');
     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
     if (!tab?.id || !tab.url) {
@@ -89,20 +80,19 @@ els.clipBtn.addEventListener('click', async () => {
       }),
     });
 
-    const baseUrl = els.hubUrl.value.trim().replace(/\/+$/, '');
     const headers = { 'content-type': 'application/json' };
-    if (els.callerToken.value.trim()) {
-      headers.authorization = `Bearer ${els.callerToken.value.trim()}`;
+    if (cfg.callerToken) {
+      headers.authorization = `Bearer ${cfg.callerToken}`;
     }
 
-    const res = await fetch(`${baseUrl}/v1/ingest-tab`, {
+    const res = await fetch(`${cfg.hubUrl}/v1/ingest-tab`, {
       method: 'POST',
       headers,
       body: JSON.stringify({
         url: result.url,
         title: result.title,
         html: result.html,
-        collectionId: els.collectionId.value.trim() || 'browser-clips',
+        collectionId: cfg.collectionId,
       }),
     });
     const out = await res.json();

@@ -3,7 +3,7 @@
 id: setlist-lastfm
 name: Setlist.fm & Last.fm Music Metadata
 category: commerce-social
-description: Official keyed Setlist.fm REST 1.0 (SETLISTFM_API_KEY) and Last.fm Audioscrobbler 2.0 (LASTFM_API_KEY) adapters plus Setlist.fm / Last.fm SSR HTML extraction with Fastly challenge rejection.
+description: Official keyed Setlist.fm REST 1.0 (SETLISTFM_API_KEY) and Last.fm Audioscrobbler 2.0 (LASTFM_API_KEY) adapters plus SSR HTML extraction (API keys required when unauthenticated HTML hits WAF challenges).
 domains:
   - api.setlist.fm
   - www.setlist.fm

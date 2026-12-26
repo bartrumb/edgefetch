@@ -3,7 +3,7 @@
 id: ebay
 name: eBay Official Browse API
 category: commerce-social
-description: Extracts eBay item pricing, condition, MPN, strict GTIN, and search summaries via the official eBay Browse API.
+description: Extracts eBay item pricing, condition, MPN, strict GTIN, and search summaries via the official eBay Browse API (requires EBAY_BEARER_TOKEN; unauthenticated storefront HTML is blocked).
 domains:
   - ebay.com
   - www.ebay.com

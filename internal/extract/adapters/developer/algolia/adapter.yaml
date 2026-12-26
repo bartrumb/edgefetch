@@ -3,7 +3,7 @@
 id: algolia
 name: Algolia On-Site Search
 category: developer
-description: Opt-in page-key adapter for Algolia search index JSON twins; defaults OFF and falls back cleanly to HTML/JSON-LD when disabled.
+description: Opt-in page-key adapter for Algolia search index JSON twins (requires allowPageKeyTwins and valid app credentials; unauthenticated endpoints return 403 and fall back cleanly to HTML/JSON-LD).
 domains:
   - latency-dsn.algolia.net
 universalEngine: true

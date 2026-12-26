@@ -10,8 +10,7 @@ universalEngine: true
 auth_mode: pub
 min_interval_ms: 5000
 exampleUrls:
-  - https://community.qlik.com/t5/Product-Innovation/AI-Without-Context-Is-Guessing-With-Confidence-Our-October-Qlik/ba-p/2560737
-  - https://community.qlik.com/api/2.0/messages/2560737
+  - https://community.cisco.com/t5/network-platform-api/cisco-dnac-api-get-device-limited-to-first-500/td-p/4657943
 dsl: 2
 dslV2:
   defaults:

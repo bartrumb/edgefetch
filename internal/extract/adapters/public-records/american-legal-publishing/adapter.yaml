@@ -8,8 +8,8 @@ domains:
   - codelibrary.amlegal.com
 auth_mode: html
 exampleUrls:
-  - https://codelibrary.amlegal.com/codes/san_francisco/latest/overview
-  - https://codelibrary.amlegal.com/codes/chicago/latest/overview
+  - https://codelibrary.amlegal.com/codes/san_francisco/latest/sf_charter/0-0-0-52610
+  - https://codelibrary.amlegal.com/codes/san_francisco/latest/sf_admin/0-0-0-2
 htmlRoutes:
   - id: american-legal-publishing
     match:
@@ -140,6 +140,7 @@ htmlRoutes:
             - tslug
         bodyMd:
           cssHtmlToMd:
+            - div#curr-section
             - div.document-content
             - div.content-body
             - main.code-container

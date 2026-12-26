@@ -4,7 +4,7 @@ id: boarddocs
 name: Diligent BoardDocs Public Meeting Portals
 category: public-records
 dsl: 2
-description: Extracts public school board and municipal BoardDocs meeting lists, agendas, and HTML views while detecting CloudFront blocks.
+description: Extracts public school board and municipal BoardDocs meeting lists, agendas, and HTML views while detecting CloudFront 403 blocks and empty unauthenticated bodies.
 domains:
   - go.boarddocs.com
 auth_mode: pub

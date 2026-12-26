@@ -10,7 +10,7 @@ domains:
 universalEngine: true
 auth_mode: html
 exampleUrls:
-  - "https://www.vivietmargot.com/product-page/bon-appetit-linen-napkin-lin-bleu"
+  - "https://www.vivietmargot.com/product-page/artisan-wicker-cutlery-tray"
 
 htmlRoutes:
   - id: wix-stores

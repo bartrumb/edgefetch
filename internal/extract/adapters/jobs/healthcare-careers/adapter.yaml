@@ -3,7 +3,7 @@
 id: healthcare-careers
 name: "Healthcare Careers (HealthcareSource & symplr)"
 category: jobs
-description: "Extracts hospital and clinical job postings from HealthcareSource (*.healthcaresource.com) and symplr career pages while rejecting Application Error and WAF shells and deferring careers.symplr.com to Jibe."
+description: "Extracts rendered hospital and clinical job postings from HealthcareSource (*.healthcaresource.com) and symplr career pages (JS shells require browser rendering; defers careers.symplr.com to Jibe)."
 domains:
   - "*.healthcaresource.com"
   - www.symplr.com

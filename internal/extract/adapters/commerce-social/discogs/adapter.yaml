@@ -3,7 +3,7 @@
 id: discogs
 name: Discogs Music Database & Marketplace
 category: commerce-social
-description: Public and optionally keyed Discogs REST API adapter for releases, masters, artists, labels, and catalog search, with www.discogs.com HTML fallback and Cloudflare challenge rejection.
+description: Discogs REST API adapter for releases, masters, artists, labels, and catalog search (DISCOGS_TOKEN required when unauthenticated API/HTML requests receive 401 or Cloudflare challenges).
 domains:
   - api.discogs.com
   - www.discogs.com

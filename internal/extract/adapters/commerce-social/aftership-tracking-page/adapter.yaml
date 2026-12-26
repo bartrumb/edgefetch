@@ -3,7 +3,7 @@
 id: aftership-tracking-page
 name: "AfterShip Order Tracking Pages"
 category: commerce-social
-description: "Extracts hydrated AfterShip tracking portals and shipment checkpoints while enforcing strict_robots for *.aftership.com and rejecting Cloudflare/empty shells."
+description: "Extracts hydrated AfterShip tracking portals containing active shipment checkpoints (empty lookup forms and Cloudflare/empty shells are rejected; enforces strict_robots for *.aftership.com)."
 domains:
   - "*.aftership.com"
   - www.aftership.com

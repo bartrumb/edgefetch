@@ -287,10 +287,10 @@ func TestJobBoardFromItsAPI(t *testing.T) {
 
 func TestPageKeyTwinsOption(t *testing.T) {
 	h, _ := siteHandler(t, mapTestSite{})
-	for value, want := range map[string]bool{"1": true, "0": false} {
+	for value, want := range map[string]bool{"": false, "1": true, "true": true, "0": false, "false": false} {
 		h.deps.Getenv = func(name string) string { return map[string]string{"EDGEFETCH_ALLOW_PAGE_KEY_TWINS": value}[name] }
 		if (ScrapeRequest{}).options().pageKeyTwins != nil || h.pageKeyTwinsAllowed() != want {
-			t.Fatalf("without the option the hub's own setting %q decides", value)
+			t.Fatalf("without the option the hub's own setting %q decides (got %v, want %v)", value, h.pageKeyTwinsAllowed(), want)
 		}
 	}
 	for _, want := range []bool{true, false} {
@@ -308,7 +308,7 @@ func TestNewOptionsHaveTheirOwnCacheEntry(t *testing.T) {
 		"page markers": {Parsers: []any{map[string]any{"type": "pdf", "pageMarkers": true}}},
 		"ocr off":      {OCR: "off"},
 		"lite board":   {AtsLiteBoard: true},
-		"page keys":    {AllowPageKeyTwins: false},
+		"page keys":    {AllowPageKeyTwins: true},
 		"product":      {Formats: []any{"product"}},
 		"json":         {Formats: []any{map[string]any{"type": "json", "prompt": "a"}}},
 		"json prompt":  {Formats: []any{map[string]any{"type": "json", "prompt": "b"}}},

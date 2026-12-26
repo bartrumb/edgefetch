@@ -51,14 +51,72 @@ func (p *jsonTwinPage) renderComments(sec *DeclarativeSectionSpec) {
 		maxDepth = 2
 	}
 	maxItems := tree.MaxItems
-	if maxItems <= 0 || maxItems > 200 {
+	if maxItems <= 0 {
 		maxItems = 60
+	} else if maxItems > 500 {
+		maxItems = 500
 	}
 	lines := appendComments(nil, tree, threads, 0, maxDepth, maxItems)
 	if len(lines) > 0 {
+		total := countComments(tree, threads, 0, maxDepth)
+		body := strings.Join(lines, "\n")
+		if len(lines) < total {
+			body += "\n\n_Showing " + strconv.Itoa(len(lines)) + " of " + strconv.Itoa(total) + " comments (truncated by adapter limit)._"
+		}
 		heading := p.sectionHeading(sec, map[string]string{"topCount": strconv.Itoa(len(threads))})
-		p.addSection(underHeading(heading, strings.Join(lines, "\n")))
+		p.addSection(underHeading(heading, body))
 	}
+}
+
+// countComments counts non-empty comments within maxDepth so truncation can be reported explicitly.
+func countComments(tree *DeclarativeTreeCommentsSpec, comments []any, depth, maxDepth int) int {
+	total := 0
+	for _, node := range comments {
+		comment, isObject := node.(map[string]any)
+		if !isObject {
+			continue
+		}
+		html := jsonScalarToString(getByDotPath(comment, tree.HTMLTextPath))
+		if strings.TrimSpace(html) == "" {
+			continue
+		}
+		if escapeDeclMarkdownBlock(SanitizeScrapedMeta(stripTagsInlineLinear(preserveCommentBreaks(html)))) != "" {
+			total++
+		}
+		if depth < maxDepth {
+			replies, _ := getByDotPath(comment, tree.ChildrenPath).([]any)
+			total += countComments(tree, replies, depth+1, maxDepth)
+		}
+	}
+	return total
+}
+
+// preserveCommentBreaks inserts spaces for HTML paragraph/line-break tags before inline tag stripping
+// so adjacent sentences in HN/Algolia comments never jam together.
+func preserveCommentBreaks(html string) string {
+	if !strings.Contains(html, "<") {
+		return html
+	}
+	var b strings.Builder
+	b.Grow(len(html) + 8)
+	for i := 0; i < len(html); {
+		if html[i] == '<' {
+			end := strings.IndexByte(html[i:], '>')
+			if end > 0 && end <= 8 {
+				tag := strings.ToLower(strings.TrimSpace(html[i+1 : i+end]))
+				tag = strings.TrimSuffix(tag, "/")
+				tag = strings.TrimSpace(tag)
+				if tag == "p" || tag == "/p" || tag == "br" {
+					b.WriteByte(' ')
+					i += end + 1
+					continue
+				}
+			}
+		}
+		b.WriteByte(html[i])
+		i++
+	}
+	return b.String()
 }
 
 // appendComments appends the comments and, indented below each, the replies to it.
@@ -76,7 +134,7 @@ func appendComments(lines []string, tree *DeclarativeTreeCommentsSpec, comments 
 		if strings.TrimSpace(html) == "" {
 			continue
 		}
-		if text := escapeDeclMarkdownBlock(SanitizeScrapedMeta(stripTagsInlineLinear(html))); text != "" {
+		if text := escapeDeclMarkdownBlock(SanitizeScrapedMeta(stripTagsInlineLinear(preserveCommentBreaks(html)))); text != "" {
 			author := escapeDeclMarkdownBrackets(SanitizeScrapedMeta(jsonScalarToString(getByDotPath(comment, tree.AuthorPath))))
 			if author == "" {
 				author = "user"

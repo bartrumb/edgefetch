@@ -52,12 +52,12 @@ Most web-scraping tools jump straight to headless Chromium, burn tokens on HTML 
 | `stackoverflow.com/questions/<id>/...` | Stack Exchange API |
 | `crates.io/crates/<name>` | `crates.io/api/v1/crates/<name>` |
 | `npmjs.com/package/<name>` | npm registry |
-| `news.ycombinator.com/item?id=<id>` | Hacker News Firebase API |
+| `news.ycombinator.com/item?id=<id>` | Hacker News Algolia API |
 | `boards.greenhouse.io/<org>/...` | Greenhouse public job-board API |
 
 Pages without a matching adapter are fetched over HTTP/2, stripped of navigation/chrome, and converted to clean Markdown — falling back to your local Chrome/Chromium only when a thin JS shell needs rendering.
 
-In the 2026-12-25 live sweep ([`docs/adapters/live-status.json`](docs/adapters/live-status.json)), **397 of 491** adapters worked out of the box, **46** required a user-supplied API key, **25** were refused by site anti-bot checks, **11** were disallowed by `robots.txt` (including Reddit, Trustpilot, and Lobsters, which are not bypassed), and **12** had no public demo output or awaited route updates.
+In the 2026-12-25 live sweep ([`docs/adapters/live-status.json`](docs/adapters/live-status.json)), **398 of 492** adapters worked out of the box, **46** required a user-supplied API key, **25** were refused by site anti-bot checks, **11** were disallowed by `robots.txt` (including Reddit, Trustpilot, and Lobsters, which are not bypassed), and **12** had no public demo output or awaited route updates.
 
 **2. Polite by default, no bypasses.** Every request and redirect checks `robots.txt` and `Content-Signal`, honors `Crawl-delay` and `Retry-After`, uses a site-specific adapter first when one matches and falls back to `llms.txt` / companion or negotiated Markdown when offered, and stops cleanly at a login wall, CAPTCHA, or WAF challenge instead of rotating identities or solving challenges. You can exempt hosts you own. *(The optional [browser extension](extensions/browser-clipper) node is the one exception: it does not read `robots.txt`.)*
 

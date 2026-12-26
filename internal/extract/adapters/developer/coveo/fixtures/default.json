@@ -2,8 +2,8 @@
   "adapterId": "coveo",
   "mode": "twin",
   "allowPageKeyTwins": true,
-  "inputUrl": "https://platform.cloud.coveo.com/rest/search/v2?organizationId=mycoveocloudv2organizationg8tp8wu3&access_token=xx564559b1-0045-48e1-953c-3addd1ee4457&q=coveo&numberOfResults=10",
-  "expectedFetchUrl": "https://platform.cloud.coveo.com/rest/search/v2?organizationId=mycoveocloudv2organizationg8tp8wu3&access_token=xx564559b1-0045-48e1-953c-3addd1ee4457&q=coveo&numberOfResults=10",
+  "inputUrl": "https://platform.cloud.coveo.com/rest/search/v2?organizationId=mycoveocloudv2organizationg8tp8wu3&access_token=YOUR_ACCESS_TOKEN&q=coveo&numberOfResults=10",
+  "expectedFetchUrl": "https://platform.cloud.coveo.com/rest/search/v2?organizationId=mycoveocloudv2organizationg8tp8wu3&access_token=YOUR_ACCESS_TOKEN&q=coveo&numberOfResults=10",
   "mockPayload": "{\"totalCount\":240,\"totalCountFiltered\":240,\"pipeline\":\"default\",\"results\":[{\"title\":\"Coveo Query Pipeline Reference\",\"clickUri\":\"https://docs.coveo.com/en/1450/manage-a-query-pipeline/query-pipeline-reference\",\"uniqueId\":\"cov-doc-1\",\"excerpt\":\"Configure rules and ranking expressions.\",\"raw\":{\"source\":\"Coveo Docs\"}},{\"title\":\"Search API v2 Overview\",\"clickUri\":\"https://docs.coveo.com/en/13/api-reference/search-api\",\"uniqueId\":\"cov-doc-2\",\"excerpt\":\"Execute REST search queries.\",\"raw\":{\"source\":\"Coveo Docs\"}}]}",
   "expectTitleIncludes": "coveo",
   "expectMarkdownIncludes": [

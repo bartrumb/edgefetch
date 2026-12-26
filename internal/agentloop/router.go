@@ -99,6 +99,17 @@ var (
 		"hn": "hackernews",
 	}
 
+	// genericSearchTokens match many unrelated adapters (e.g. "news" in "Hacker News" matching 9 news outlets).
+	genericSearchTokens = map[string]bool{
+		"news": true, "api": true, "data": true, "docs": true, "store": true, "feed": true, "search": true,
+	}
+
+	// fixtureCDNHosts host sample data files in exampleUrls without identifying the adapter's real site.
+	fixtureCDNHosts = map[string]bool{
+		"raw.githubusercontent.com":  true,
+		"gist.githubusercontent.com": true,
+	}
+
 	// routingStopwords are prompt filler words ignored in Routing mode: they substring-match many adapter names
 	// ("the" in "The Movie Database", "site" in "websites") and their weak hits used to add up to a route.
 	routingStopwords = map[string]bool{
@@ -169,12 +180,35 @@ func buildBoundaryTokenSet(s string) map[string]bool {
 	return set
 }
 
+func filterExampleURLsForSearch(exampleURLs, domains []string) []string {
+	if len(exampleURLs) == 0 {
+		return nil
+	}
+	domSet := make(map[string]bool, len(domains))
+	for _, d := range domains {
+		domSet[strings.TrimPrefix(strings.TrimPrefix(strings.ToLower(d), "*."), "www.")] = true
+	}
+	out := make([]string, 0, len(exampleURLs))
+	for _, rawU := range exampleURLs {
+		u, err := url.Parse(rawU)
+		if err == nil {
+			h := strings.TrimPrefix(strings.ToLower(u.Hostname()), "www.")
+			if fixtureCDNHosts[h] && !domSet[h] {
+				continue
+			}
+		}
+		out = append(out, rawU)
+	}
+	return out
+}
+
 func buildIndexedEntry(a AdapterCatalogItem) indexedAdapterEntry {
 	idLower := strings.ToLower(a.ID)
 	nameLower := strings.ToLower(a.Name)
 	descLower := strings.ToLower(a.Description)
+	searchableExamples := filterExampleURLsForSearch(a.ExampleURLs, a.Domains)
 	searchable := strings.ToLower(idLower + " " + nameLower + " " + descLower + " " +
-		strings.Join(a.Domains, " ") + " " + strings.Join(a.ExampleURLs, " "))
+		strings.Join(a.Domains, " ") + " " + strings.Join(searchableExamples, " "))
 	cleanDoms := make([]string, 0, len(a.Domains))
 	for _, d := range a.Domains {
 		cd := strings.TrimPrefix(strings.TrimPrefix(strings.ToLower(d), "*."), "www.")
@@ -305,6 +339,14 @@ func FindRelevantAdapters(input FindRelevantAdaptersInput) []RankedAdapterMatch 
 			}
 		}
 
+		qTrim := strings.TrimSpace(qLower)
+		qCompact := strings.ReplaceAll(strings.ReplaceAll(qTrim, " ", ""), "-", "")
+		idCompact := strings.ReplaceAll(entry.idLower, "-", "")
+		if qTrim != "" && (entry.idLower == qTrim || entry.idSpaced == qTrim || (len(qCompact) >= 4 && idCompact == qCompact)) {
+			score += 20
+		} else if len(qTrim) >= 4 && strings.Contains(qTrim, " ") && hasBoundedPhrase(entry.nameLower, qTrim) {
+			score += 18
+		}
 		explicitIDMatch := (len(entry.idLower) >= 4 && qTokenSet[entry.idLower]) ||
 			(len(entry.idSpaced) >= 4 && hasBoundedPhrase(qLower, entry.idSpaced))
 		if explicitIDMatch || qTokenSet[entry.idLower] {
@@ -315,23 +357,27 @@ func FindRelevantAdapters(input FindRelevantAdaptersInput) []RankedAdapterMatch 
 			if input.Routing && routingStopwords[tok] {
 				continue
 			}
+			weight := 1.0
+			if !input.Routing && genericSearchTokens[tok] && len(qTokens) > 1 {
+				weight = 0.25
+			}
 			if len(tok) < 3 {
 				aliasID, ok := shortTokenAdapterAliases[tok]
 				if !ok {
 					continue
 				}
 				if entry.idNameTokens[tok] || entry.idLower == aliasID {
-					score += 6
+					score += 6 * weight
 				} else if entry.searchableTokens[tok] {
-					score += 2.5
+					score += 2.5 * weight
 				}
 				continue
 			}
 			if len(tok) == 3 && !strings.ContainsAny(tok, "._-") {
 				if entry.idNameTokens[tok] {
-					score += 6
+					score += 6 * weight
 				} else if entry.searchableTokens[tok] {
-					score += 2.5
+					score += 2.5 * weight
 				}
 				continue
 			}
@@ -352,9 +398,9 @@ func FindRelevantAdapters(input FindRelevantAdaptersInput) []RankedAdapterMatch 
 				continue
 			}
 			if strings.Contains(entry.idLower, tok) || strings.Contains(entry.nameLower, tok) {
-				score += 6
+				score += 6 * weight
 			} else if strings.Contains(entry.searchable, tok) {
-				score += 2.5
+				score += 2.5 * weight
 			}
 		}
 
@@ -399,6 +445,16 @@ func FindRelevantAdapters(input FindRelevantAdaptersInput) []RankedAdapterMatch 
 		}
 		return scored[i].ID < scored[j].ID
 	})
+	if !input.Routing && len(urlHosts) == 0 && len(qTokens) <= 3 && len(scored) > 1 && scored[0].Score >= 20 {
+		cutoff := scored[0].Score * 0.35
+		kept := scored[:0]
+		for _, m := range scored {
+			if m.Score >= cutoff {
+				kept = append(kept, m)
+			}
+		}
+		scored = kept
+	}
 	if len(scored) > limit {
 		scored = scored[:limit]
 	}

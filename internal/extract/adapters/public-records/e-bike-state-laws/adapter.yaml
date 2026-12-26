@@ -58,18 +58,10 @@ htmlRoutes:
           - uh oh!
         genericTitles:
           - search
-          - 99spokes
-          - 99 spokes
-          - geometrygeeks
-          - geometry geeks
-          - ulproductiq
-          - ul productiq
-          - ulproduct iq
-          - ul product iq
-          - saferproducts
         requireVars:
-          - zzzz_guardRejectOk
-          - _okPref
+          - _urlNotError
+          - _uPref
+          - _bPref
           - docTitle
           - _hasContent
       source:
@@ -174,15 +166,6 @@ htmlRoutes:
             - op: rejectNegativeTitle
               values:
                 - search
-                - 99spokes
-                - 99 spokes
-                - geometrygeeks
-                - geometry geeks
-                - ulproductiq
-                - ul productiq
-                - ulproduct iq
-                - ul product iq
-                - saferproducts
             - op: plainField
               maxChars: 240
         _ogT:
@@ -192,28 +175,10 @@ htmlRoutes:
             - op: rejectNegativeTitle
               values:
                 - search
-                - 99spokes
-                - 99 spokes
-                - geometrygeeks
-                - geometry geeks
-                - ulproductiq
-                - ul productiq
-                - ulproduct iq
-                - ul product iq
-                - saferproducts
             - op: cleanCompositeTitle
               maxChars: 240
               values:
                 - search
-                - 99spokes
-                - 99 spokes
-                - geometrygeeks
-                - geometry geeks
-                - ulproductiq
-                - ul productiq
-                - ulproduct iq
-                - ul product iq
-                - saferproducts
         _tagT:
           cssText:
             - title
@@ -221,28 +186,10 @@ htmlRoutes:
             - op: rejectNegativeTitle
               values:
                 - search
-                - 99spokes
-                - 99 spokes
-                - geometrygeeks
-                - geometry geeks
-                - ulproductiq
-                - ul productiq
-                - ulproduct iq
-                - ul product iq
-                - saferproducts
             - op: cleanCompositeTitle
               maxChars: 240
               values:
                 - search
-                - 99spokes
-                - 99 spokes
-                - geometrygeeks
-                - geometry geeks
-                - ulproductiq
-                - ul productiq
-                - ulproduct iq
-                - ul product iq
-                - saferproducts
         _h2T:
           cssText:
             - main h2
@@ -252,15 +199,6 @@ htmlRoutes:
             - op: rejectNegativeTitle
               values:
                 - search
-                - 99spokes
-                - 99 spokes
-                - geometrygeeks
-                - geometry geeks
-                - ulproductiq
-                - ul productiq
-                - ulproduct iq
-                - ul product iq
-                - saferproducts
             - op: plainField
               maxChars: 240
         docTitle:
@@ -278,12 +216,8 @@ htmlRoutes:
         _bPref:
           regexExtract:
             source: raw
-            pattern: (?i)(electric bicycle|e-bike|ncsl)
+            pattern: (?i)\b(electric[- ]bicycles?|e-bikes?|electric-assisted\s+bicycles?|class\s*[123]\s+electric)\b
             group: 1
-        _okPref:
-          coalesceVars:
-            - _uPref
-            - _bPref
         desc:
           metaKeys:
             - description
@@ -498,7 +432,7 @@ htmlRoutes:
             steps:
               - op: resolveUrl
             requireHttps: true
-        zzzz_guardRejectOk:
+        _urlNotError:
           literal: "1"
           steps:
             - op: when

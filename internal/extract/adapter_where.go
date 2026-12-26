@@ -15,7 +15,7 @@ type AdapterWhereOptions struct {
 	// RepoRoot is the EdgeFetch source tree, where Go formatters are looked up. Empty means: search upward from the
 	// working directory.
 	RepoRoot string
-	// AllowPageKeyTwins controls whether `page-key` twin routes are eligible during URL resolution (defaults to true when nil).
+	// AllowPageKeyTwins controls whether `page-key` twin routes are eligible during URL resolution (defaults to false when nil).
 	AllowPageKeyTwins *bool
 }
 

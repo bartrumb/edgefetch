@@ -147,10 +147,10 @@ func truthyJSON(v any) bool {
 	return v != nil && v != false && v != "" && v != float64(0)
 }
 
-// pageKeyTwinsAllowed is the hub's own setting for adapters that use the key a site puts in its public pages.
+// pageKeyTwinsAllowed is the hub's own setting for adapters that use the key a site puts in its public pages (opt-in, defaults OFF).
 func (h *RouteHandler) pageKeyTwinsAllowed() bool {
 	v := strings.ToLower(strings.TrimSpace(h.getenv("EDGEFETCH_ALLOW_PAGE_KEY_TWINS")))
-	return v != "false" && v != "0"
+	return v == "true" || v == "1" || v == "yes" || v == "on"
 }
 
 // extractPageRequest is the scrape that `extract` runs for each of its pages, with the page options of its own payload.
@@ -309,7 +309,7 @@ func (req ScrapeRequest) cacheURLWith(u string, o scrapeOptions, noLlms bool) st
 	add("pdfPages", o.pdf.pages, true)
 	add("pdfPageMarkers", o.pdf.markers, true)
 	add("ocr", o.pdf.ocr != ocrAuto, o.pdf.ocr)
-	add("noPageKeyTwins", o.pageKeyTwins != nil && !*o.pageKeyTwins, true)
+	add("allowPageKeyTwins", o.pageKeyTwins != nil && *o.pageKeyTwins, true)
 	add("atsLiteBoard", o.atsLiteBoard, true)
 	add("attributes", len(o.attributes) > 0, o.attributes)
 	add("wholePage", !o.onlyMain, true)

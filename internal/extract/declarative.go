@@ -824,7 +824,7 @@ type DeclarativeAdapterSummary struct {
 	StrictRobots         bool     `json:"strictRobots,omitempty"`
 }
 
-// DeclarativeResolveOptions controls twin resolution behavior (e.g. `page-key` twins default ON when nil).
+// DeclarativeResolveOptions controls twin resolution behavior (`page-key` twins default OFF when nil).
 type DeclarativeResolveOptions struct {
 	AllowPageKeyTwins *bool
 	// ResponseHeaders are the twin response's headers, for the Format* helpers: see WithResponseHeaders.
@@ -837,7 +837,7 @@ func BoolPtr(v bool) *bool {
 }
 
 func allowPageKeyTwinsEnabled(ptr *bool) bool {
-	return ptr == nil || *ptr
+	return ptr != nil && *ptr
 }
 
 // DeclarativeFormattedDoc holds the structured Markdown and metadata produced from a declarative twin payload.
@@ -1963,7 +1963,11 @@ func FindDeclarativeAdapters(query, category string, limit int) []DeclarativeAda
 	all := ListDeclarativeAdapters()
 	catNorm := strings.ToLower(strings.TrimSpace(category))
 	qNorm := strings.ToLower(strings.TrimSpace(query))
+	qCompact := strings.ReplaceAll(strings.ReplaceAll(qNorm, " ", ""), "-", "")
 	tokens := strings.Fields(qNorm)
+	genericTokens := map[string]bool{
+		"news": true, "api": true, "data": true, "docs": true, "store": true, "feed": true, "search": true,
+	}
 
 	type scored struct {
 		item  DeclarativeAdapterSummary
@@ -1978,25 +1982,46 @@ func FindDeclarativeAdapters(query, category string, limit int) []DeclarativeAda
 			matches = append(matches, scored{item: a, score: 1})
 			continue
 		}
-		haystack := strings.ToLower(a.ID + " " + a.Name + " " + a.Category + " " + a.Description + " " + strings.Join(a.Domains, " "))
+		idLower := strings.ToLower(a.ID)
+		idSpaced := strings.ReplaceAll(idLower, "-", " ")
+		idCompact := strings.ReplaceAll(idLower, "-", "")
+		nameLower := strings.ToLower(a.Name)
+		haystack := idLower + " " + nameLower + " " + a.Category + " " + strings.ToLower(a.Description) + " " + strings.ToLower(strings.Join(a.Domains, " "))
 		sc := 0
-		if qNorm != "" && (a.ID == qNorm || strings.Contains(strings.ToLower(a.Name), qNorm)) {
-			sc += 10
+		if qNorm != "" {
+			if idLower == qNorm || idSpaced == qNorm || (len(qCompact) >= 4 && idCompact == qCompact) {
+				sc += 24
+			} else if strings.Contains(nameLower, qNorm) {
+				sc += 18
+			}
 		}
 		for _, tok := range tokens {
-			if a.ID == tok {
-				sc += 8
-			} else if strings.Contains(a.ID, tok) {
-				sc += 5
+			isGeneric := genericTokens[tok] && len(tokens) > 1
+			if idLower == tok {
+				sc += 10
+			} else if strings.Contains(idLower, tok) {
+				if isGeneric {
+					sc += 1
+				} else {
+					sc += 6
+				}
 			}
 			for _, dom := range a.Domains {
 				if strings.Contains(strings.ToLower(dom), tok) {
-					sc += 5
+					if isGeneric {
+						sc += 1
+					} else {
+						sc += 6
+					}
 					break
 				}
 			}
 			if strings.Contains(haystack, tok) {
-				sc += 2
+				if isGeneric {
+					sc += 1
+				} else {
+					sc += 2
+				}
 			}
 		}
 		if sc > 0 {
@@ -2009,6 +2034,16 @@ func FindDeclarativeAdapters(query, category string, limit int) []DeclarativeAda
 		}
 		return matches[i].item.ID < matches[j].item.ID
 	})
+	if len(tokens) <= 3 && len(matches) > 1 && matches[0].score >= 18 {
+		cutoff := (matches[0].score * 35) / 100
+		kept := matches[:0]
+		for _, m := range matches {
+			if m.score >= cutoff {
+				kept = append(kept, m)
+			}
+		}
+		matches = kept
+	}
 	if limit > 0 && len(matches) > limit {
 		matches = matches[:limit]
 	}

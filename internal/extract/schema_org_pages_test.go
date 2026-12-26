@@ -606,11 +606,11 @@ func TestSchemaSoftwareAppSiteWideJSONLDYieldsToArticle(t *testing.T) {
 	}
 }
 
-// TestSchemaSoftwareAppHomepageKeepsMainBody pins the main body of a SoftwareApplication page: the edgefetch.dev homepage
-// (site-root SoftwareApplication JSON-LD, ~500 words of landing-page prose) collapsed to a 55-word app card. The
-// card must keep the page's main body alongside the structured fields and render each structured bullet once.
-func TestSchemaSoftwareAppHomepageKeepsMainBody(t *testing.T) {
-	raw, err := os.ReadFile(filepath.Join("adapters", "developer", "schema-software-app", "fixtures", "edgefetch-dev.json"))
+// TestSchemaSoftwareAppDeclinesRichBareHomepage verifies that a rich root homepage (>=200 words in <main>/<article>)
+// with site-root SoftwareApplication JSON-LD and no version/download/offer/rating metadata yields to normal HTML
+// extraction instead of prepending a duplicate app card above the hero.
+func TestSchemaSoftwareAppDeclinesRichBareHomepage(t *testing.T) {
+	raw, err := os.ReadFile(filepath.Join("testdata", "edgefetch_dev_homepage.json"))
 	if err != nil {
 		t.Fatalf("read fixture: %v", err)
 	}
@@ -621,41 +621,17 @@ func TestSchemaSoftwareAppHomepageKeepsMainBody(t *testing.T) {
 	if err := json.Unmarshal(raw, &fx); err != nil {
 		t.Fatalf("decode fixture: %v", err)
 	}
-	res := ApplyAdapterDSLV2HTML("schema-software-app", fx.MockPayload, fx.InputURL)
-	if res == nil || res.ExtractorID != "schema-software-app" {
-		t.Fatalf("expected schema-software-app card on edgefetch.dev homepage, got %+v", res)
+	if res := ApplyAdapterDSLV2HTML("schema-software-app", fx.MockPayload, fx.InputURL); res != nil {
+		t.Fatalf("expected schema-software-app to decline rich bare homepage %s, got %+v", fx.InputURL, res)
 	}
-	for _, want := range []string{
-		"# EdgeFetch",
-		"- **Schema Type**: SoftwareApplication",
-		"- **Category**: DeveloperApplication",
-		"- **Operating System**: Linux, macOS, Windows",
-		"491",
-	} {
-		if !strings.Contains(res.Markdown, want) {
-			t.Fatalf("homepage markdown missing %q:\n%s", want, res.Markdown)
-		}
-	}
-	seen := map[string]bool{}
-	for _, line := range strings.Split(res.Markdown, "\n") {
-		if !strings.HasPrefix(line, "- **") {
-			continue
-		}
-		label := line[:strings.Index(line[4:], "**")+6]
-		if seen[label] {
-			t.Fatalf("duplicate bullet %q in:\n%s", label, res.Markdown)
-		}
-		seen[label] = true
-	}
-	if strings.Count(res.Markdown, "# EdgeFetch\n") != 1 {
-		t.Fatalf("expected a single H1 title:\n%s", res.Markdown)
-	}
-	if words := countWordsSchema(res.Markdown); words < 250 {
-		t.Fatalf("expected homepage main body kept (>= 250 words), got %d:\n%s", words, res.Markdown)
-	}
-
 	doc := ExtractHTMLDocumentFull(fx.MockPayload, FullExtractOptions{BaseURL: fx.InputURL, OnlyMainContent: true})
-	if doc.ExtractorID != "schema-software-app" || doc.WordCount < 250 || !strings.Contains(doc.Markdown, "491") {
+	if doc.ExtractorID == "schema-software-app" {
+		t.Fatalf("full extraction must not select schema-software-app on rich bare homepage: %s", doc.Markdown[:min(len(doc.Markdown), 200)])
+	}
+	if strings.Contains(doc.Markdown, "- **Schema Type**: SoftwareApplication") {
+		t.Fatalf("homepage markdown must not prepend duplicate SoftwareApplication card")
+	}
+	if doc.WordCount < 250 || !strings.Contains(doc.Markdown, "491") {
 		t.Fatalf("full extraction: extractor=%q words=%d has491=%v", doc.ExtractorID, doc.WordCount, strings.Contains(doc.Markdown, "491"))
 	}
 }

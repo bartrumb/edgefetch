@@ -177,7 +177,7 @@ htmlRoutes:
     dslV2:
       # The same article object as the twin route reads, taken from the page script: keep the two in step.
       guard:
-        requireAnyProbe: [ fusion.globalcontent, fusion.contextpath, fusion.layout, fusion-metadata, /pf/resources/, /pf/dist/, arcpublishing.com/pf/, arcpublishing.com/resizer/ ]
+        requireAnyProbe: [ fusion.globalcontent=, "fusion.globalcontent =", fusion.contextpath=, "fusion.contextpath =", fusion.layout=, fusion-metadata, /pf/resources/, /pf/dist/, arcpublishing.com/pf/, arcpublishing.com/resizer/ ]
         fallbackUnlessVars: [ docTitle ]
       source:
         kind: html
@@ -279,7 +279,7 @@ htmlRoutes:
         recordFields: { title: '{docTitle}', id: '{docId}', publishedTime: '{pubDate}' }
       fallback:
         guard:
-          requireAnyProbe: [ fusion.globalcontent, fusion.contextpath, fusion.layout, fusion-metadata, /pf/resources/, /pf/dist/, arcpublishing.com/pf/, arcpublishing.com/resizer/ ]
+          requireAnyProbe: [ fusion.globalcontent=, "fusion.globalcontent =", fusion.contextpath=, "fusion.contextpath =", fusion.layout=, fusion-metadata, /pf/resources/, /pf/dist/, arcpublishing.com/pf/, arcpublishing.com/resizer/ ]
           rejectNegativeShell: true
           requireVars: [ heading ]
         source: { kind: html, html: { jsonLd: { articles: { types: [ NewsArticle, Article ], maxNodes: 50 } } } }

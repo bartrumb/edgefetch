@@ -2,6 +2,21 @@
 
 All notable changes to EdgeFetch are documented in this file. This project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.9.25] - 2026-12-27
+
+### Added
+- **Weekly automated adapter live health monitor (`.github/workflows/adapter-rot-monitor.yml`, `scripts/adapter-rot-report.mjs`).** Runs a scheduled weekly strict live sweep across all 492 adapters, diffs against `docs/adapters/live-status.json`, and maintains a single rolling GitHub issue whenever upstream changes break or recover a route (#735).
+- **Universal-adapter false-positive & example-URL key tests (`internal/extract/universal_false_positive_test.go`, `cmd/edgefetch/mcp_stdio_docs_test.go`).** Verifies no `universalEngine` HTML adapter hijacks unrelated directory or docs pages, prevents hardcoded query keys in `exampleUrls`, and locks `README.md` and `docs/USAGE.md` to the exact tools returned by `edgefetch mcp` (#735).
+
+### Changed
+- **Strict keyless live adapter sweep (`scripts/adapter-live-sweep.mjs`, `docs/adapters/live-status.json`, `README.md`).** Tightens `works` to require `extractorId === adapter.id`, HTTP 2xx, and non-error Markdown under default keyless settings (`334 works`, `42 needs_key`, `58 blocked_by_site`, `22 robots`, `36 broken`) (#735).
+- **Real-pages benchmark stamped on `v2.9.25` (`bench/REAL-PAGES.md`).** Re-runs all 22 live pages against the `2.9.25` binary before tagging.
+
+### Fixed
+- **Universal-engine false-positive guards & example key scrubbing (`internal/extract/adapters`).** Tightens DOM/asset markers across 12 `universalEngine` adapters (`bentobox`, `idx-broker-showcase`, `brightspot`, `company-newsrooms`, `q4-ir`, `bullhorn-career-portal`, `staffing-ats-pack`, `canvas-public-courses`, `coursedog`, `edlio-thrillshare`, `finalsite`, `cms-price-transparency`) so outbound `<a href>` links and directory prose never misfire, replaces third-party example query keys with `YOUR_*` placeholders in 4 commerce adapters, and regenerates compiled manifests (#735, #736).
+- **Browser Tab Clipper remote HTTPS permissions (`extensions/browser-clipper/`).** Adds `optional_host_permissions: ["https://*/*"]` and requests host permission for configured HTTPS hubs via `chrome.permissions.request` inside the click handler (#735).
+- **Documentation & metadata parity (`README.md`, `docs/`, `internal/hubpages/bot_document.go`, `internal/crawl/`, `internal/classify/`, `hub/`).** Reconciles the 8 local `edgefetch mcp` tools across `README.md` and `docs/USAGE.md`, updates crawler docs from HTTP/2 to HTTP/1.1 by default, and simplifies `robots.txt` descriptions across bot metadata and docs without changing runtime behavior (#735).
+
 ## [2.9.24] - 2026-12-26
 
 ### Added

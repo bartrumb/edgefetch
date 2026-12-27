@@ -316,7 +316,7 @@ htmlRoutes:
         _prefilter:
           regexExtract:
             source: markup
-            pattern: (?i)(\.coursedog\.com)
+            pattern: (?i)(<(?:script|link|img|iframe|meta)\b[^>]{0,300}\b(?:src|href|content)=["'][^"']*\.coursedog\.com)
             group: 1
         siteNameMeta:
           metaKeys:

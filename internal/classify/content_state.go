@@ -2754,15 +2754,15 @@ func IsEligibleForWaybackFallback(status int, outcome, wafCategory, urlStr, meth
 }
 
 // robotsUnreachableSuggestion explains a `robots_unreachable` block. An HTTP 429 on /robots.txt is reported as
-// rate limiting rather than "timed out or returned 5xx" (both assume disallow temporarily per RFC 9309 §2.3.1.4).
+// rate limiting rather than "timed out or returned 5xx" (both assume disallow temporarily).
 func robotsUnreachableSuggestion(labelHost, diag string) string {
 	if reRobots429.MatchString(diag) {
-		return labelHost + "'s /robots.txt is rate-limited (429) (disallow assumed temporarily per RFC 9309 §2.3.1.4). Retry after a pause."
+		return labelHost + "'s /robots.txt is rate-limited (429) (disallow assumed temporarily). Retry after a pause."
 	}
 	if reRobotsTLS.MatchString(diag) {
 		return labelHost + " presents a TLS certificate that does not verify for this host, so /robots.txt could not be read. This is a fault on the site; retrying will not help until the site fixes its certificate."
 	}
-	return labelHost + "'s /robots.txt timed out or returned 5xx (disallow assumed temporarily per RFC 9309 §2.3.1.4). Retry shortly."
+	return labelHost + "'s /robots.txt timed out or returned 5xx (disallow assumed temporarily). Retry shortly."
 }
 
 // RefineBlockedMapInput is what RefineBlockedMap reads of a fetch.

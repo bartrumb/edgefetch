@@ -238,7 +238,7 @@ htmlRoutes:
         bspProbe:
           regexExtract:
             source: markup
-            pattern: (brightspotcdn\.|brightspot\.cached|bspcontentuuid|bsp-|richtextarticlebody|richtextstorybody|page-headline)
+            pattern: (?i)((?:src|href|content|data-[a-z-]+)=["'][^"']*(?:brightspotcdn\.|brightspot\.cached)|name=["']brightspot\.cached["']|data-bspcontentuuid|class=["'][^"']*(?:bsp-|richtextarticlebody|richtextstorybody|page-headline))
         bspOk:
           coalesceVars:
             - bspHost

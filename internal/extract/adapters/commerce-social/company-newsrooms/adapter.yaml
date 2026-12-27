@@ -340,7 +340,7 @@ htmlRoutes:
         _bNr:
           regexExtract:
             source: markup
-            pattern: '(?i)(\.prowly\.com|prowly-prod|"pr-story|\.prezly\.com|/cision\.com|\.cision\.com|"cision-|"cision_| cision-| cision_|cisionweb|\.prnewswire\.com|powered by cision)'
+            pattern: '(?i)(<(?:script|link|img|iframe|meta)\b[^>]{0,300}\b(?:src|href|content)=["''][^"'']*(?:\.prowly\.com|prowly-prod|\.prezly\.com|/cision\.com|\.cision\.com|cisionweb|\.prnewswire\.com)|class=["''][^"'']*(?:pr-story|cision-|cision_)|powered by cision)'
             group: 1
         _okNr:
           coalesceVars:

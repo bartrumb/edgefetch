@@ -20,8 +20,7 @@ EdgeFetch fetches a page because a person or their agent asked for it. It does n
 
 - `robots.txt` and `Content-Signal` are checked for the first URL, each redirect, each API address that an adapter uses, and
   each page a browser opens. A caller cannot turn this off. The person who runs the hub or node can exempt external hosts
-  (or `*` for all external public domains) via `ROBOTS_BYPASS_HOSTS` / `EDGEFETCH_ROBOTS_BYPASS_HOSTS`, which is logged
-  per request.
+  via `ROBOTS_BYPASS_HOSTS` / `EDGEFETCH_ROBOTS_BYPASS_HOSTS`, which is logged per request.
 - Requests to one host are made one at a time on each node, and `Crawl-delay` and `Retry-After` are respected.
 - A bot challenge ends the attempt. The result says so, and names an official API when the site has one.
 - Requests can be [signed](https://datatracker.ietf.org/doc/draft-meunier-web-bot-auth-architecture/), so that a site can
@@ -43,7 +42,8 @@ tracker blocklist once a day, which nodes use in the pages a browser opens; `EDG
 
 Some do. An adapter that finds nothing it recognizes returns nothing, and the page goes through the general converter
 instead. Nearly every adapter has a recorded response and a recorded result that the tests compare, which catches changes in our
-code. Nothing watches the live sites yet, so a change in theirs is found when someone reports it. Adapters are YAML and
+code. A weekly automated GitHub Actions sweep (`.github/workflows/adapter-rot-monitor.yml`) also probes every adapter against
+live sites and updates a rolling health issue in the repository when an upstream change breaks a route. Adapters are YAML and
 cannot run code.
 
 ## What protects an agent from a malicious page?

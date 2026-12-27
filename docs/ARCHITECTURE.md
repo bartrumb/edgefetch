@@ -103,10 +103,10 @@ Both the Cloudflare Hub (`hub/src/storage.ts`, D1, R2, Workflows) and the pure-G
 | **Fleet & Transport** | `internal/noderequest` | Request shaping and scrape payload translation from hub routes to node jobs. |
 | **Fleet & Transport** | `internal/ws` | Hardened WebSocket dialer (`client.go`) pinning HTTP/1.1 ALPN, classic TLS curves, disabled permessage-deflate, and 1 MiB frame caps. |
 | **Fleet & Transport** | `internal/uploadclaim` | Authorization checks for node artifact upload claims and content-hash binding. |
-| **Crawl & Network** | `internal/crawl` | Core HTTP/2 batch crawler (`crawl.go`), manual hop-by-hop redirect loop, `llms.txt` & companion Markdown discovery, and Nostr helper. |
+| **Crawl & Network** | `internal/crawl` | Core HTTP/1.1-by-default batch crawler (`crawl.go`, opt-in HTTP/2), manual hop-by-hop redirect loop, `llms.txt` & companion Markdown discovery, and Nostr helper. |
 | **Crawl & Network** | `internal/crawljob` | Multi-page crawl state machine, frontier batching, preview, progress tracking, and webhook notifications. |
 | **Crawl & Network** | `internal/fetchtool` | High-level `fetch_url` / `fetch_batch` planning, content-kind auto-detection, and response assembly. |
-| **Crawl & Network** | `internal/politeness` | Per-host channel locks, `nextAllowed`/`penaltyUntil` pacing, circuit breaker, RFC 9309 `robots.txt` + `Content-Signal` engine, and post-DNS `RejectNonPublicPeer` dial hook (`politeness.go`). |
+| **Crawl & Network** | `internal/politeness` | Per-host channel locks, `nextAllowed`/`penaltyUntil` pacing, circuit breaker, `robots.txt` + `Content-Signal` engine, and post-DNS `RejectNonPublicPeer` dial hook (`politeness.go`). |
 | **Crawl & Network** | `internal/publichost` | Public IP/IPv6 classification (`2000::/3` allowlist, RFC 1918/CGNAT/metadata/NAT64/6to4/Teredo rejection) and client address extraction. |
 | **Crawl & Network** | `internal/socks5` | Optional SOCKS5/SOCKS5h egress dialer with SSRF checks and redacted error reporting. |
 | **Crawl & Network** | `internal/botauth` | Optional RFC 9421 HTTP Message Signatures (`Signature` / `Signature-Input`) for verifiable crawler identity. |

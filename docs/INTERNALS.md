@@ -87,17 +87,16 @@ caller gets the answer and the hub records a cooldown for that node and host.
 
 ## robots.txt
 
-Matching follows RFC 9309: the longest rule wins and a tie goes to `Allow`. One thing differs. The RFC assumes
-"everything disallowed" when the file cannot be reached. EdgeFetch reads pages that a person asked for, so silence does
-not refuse them. The result of fetching the file matters as
-much as its content:
+Matching uses longest-rule precedence and breaks ties in favor of `Allow`. Because EdgeFetch reads pages that a person
+asked for, pre-header timeouts do not refuse the fetch. The result of fetching `/robots.txt` matters as much as its
+content:
 
 | Answer for `/robots.txt` | Effect |
 |---|---|
 | 2xx | parsed and cached for up to 24 hours |
 | 4xx other than 429 | everything allowed |
-| more than five redirects | everything allowed (RFC 9309 §2.3.1.2) |
-| timeout or network error | everything allowed (RFC 9309 §2.3.1.4); the file is asked for again after 60 seconds |
+| more than five redirects | everything allowed |
+| timeout or network error | everything allowed; the file is asked for again after 60 seconds |
 | timeout mid-body (5 s tarpit) | the whole lines that arrived count, for 60 seconds |
 | cut off by I/O error | everything disallowed for 60 seconds (`robots_read_error`) |
 | 429 or 5xx | everything disallowed for 60 seconds |
@@ -110,9 +109,8 @@ much as its content:
   and matching must stay linear.
 - `Content-Signal: ai-input=no` disallows the whole host for the group it applies to.
 - A caller cannot turn robots off alone. The host must also be on the operator's bypass list (`ROBOTS_BYPASS_HOSTS` or
-  `/admin` Settings: domains, `*.domain`, or `*` for all external public domains), which also overrides `strict_robots`
-  adapter hosts when listed. The bypass appears in the trace. See `shouldCheckRobots` in
-  `internal/crawl/crawl.go` and `internal/mcpfed/robots_bypass.go`.
+  `/admin` Settings: domains or `*.domain`), which also overrides `strict_robots` adapter hosts when listed. The bypass
+  appears in the trace. See `shouldCheckRobots` in `internal/crawl/crawl.go` and `internal/mcpfed/robots_bypass.go`.
 - Navigation inside the browser always checks robots, including clicks made by `interact`.
 
 ## Keeping requests on the public internet

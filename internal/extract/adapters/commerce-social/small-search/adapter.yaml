@@ -13,7 +13,7 @@ universalEngine: true
 auth_mode: page-key
 requires_page_key_opt_in: true
 exampleUrls:
-  - https://searchserverapi1.com/getresults?apiKey=3O4A8B9F4q&q=brew&output=json&maxResults=10
+  - https://searchserverapi1.com/getresults?apiKey=YOUR_API_KEY&q=brew&output=json&maxResults=10
 dsl: 2
 dslV2:
   defaults:

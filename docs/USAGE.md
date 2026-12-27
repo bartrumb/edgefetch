@@ -97,7 +97,7 @@ For a client that `init` does not know, add this to its MCP configuration:
 { "mcpServers": { "edgefetch": { "command": "edgefetch", "args": ["mcp"] } } }
 ```
 
-This local server has the tools `scrape`, `map`, `fetch_url`, `fetch_batch` and `doctor`. The other tools, such as
+This local server has eight tools: `scrape`, `extract`, `fetch_url`, `fetch_batch`, `map`, `read_artifact`, `search_artifact` and `doctor`. The other tools, such as
 search, jobs and browser interaction, are served by a hub at `/mcp`:
 
 ```bash
@@ -380,7 +380,7 @@ both.
 | `SESSION_SECRET` | from the caller token | Signs `/admin` sessions, which last 8 hours (at least 24 characters when set). | both |
 | `VAULT_MASTER_KEY` | none | Encrypts stored credentials via HKDF-SHA256 + AES-256-GCM. Use high-entropy random bytes (`openssl rand -hex 32`), never a passphrase; back it up separately from the DB. On CF, needed to enter provider keys in `/admin`. | both |
 | `OAUTH_REDIRECT_ALLOWLIST` | localhost only | Hosts that OAuth clients may return to (see [AI-app OAuth callback hosts](#ai-app-oauth-callback-hosts)). | both |
-| `ROBOTS_BYPASS_HOSTS` | none | External public domains, `*.domain`, or `*` (all external public domains, including `strict_robots` adapters) where `respectRobots: false` is permitted; logged per request. | both |
+| `ROBOTS_BYPASS_HOSTS` | none | External public domains or `*.domain` where `respectRobots: false` is permitted; logged per request. | both |
 | `WEBHOOK_SECRET` | none | Signs webhooks (HMAC-SHA256). | both |
 | `BOT_CONTACT_URL` | this project | Contact for site owners, shown in `/.well-known/edgefetch-bot.json`. | both |
 | `EDGEFETCH_DATA_DIR` | none; `/data/hub` in images | Where the hub keeps its data. Empty means memory only. | Go |
@@ -433,7 +433,7 @@ List only the hosts of apps you connect to your hub in `OAUTH_REDIRECT_ALLOWLIST
 | `EDGEFETCH_PAUSE_JITTER_MS` | `400` | Random extra delay, up to 30000 ms. Add-on: `pause_jitter_ms`. |
 | `EDGEFETCH_MAX_JOBS` | `3`, or fewer with little memory | Jobs at the same time, 1 to 4. Add-on: `max_jobs`. |
 | `EDGEFETCH_ALLOWED_HOSTS` | all public hosts | Fetch only from these domains and their subdomains. Add-on: `allowed_hosts`. |
-| `EDGEFETCH_ROBOTS_BYPASS_HOSTS` | none | External public domains, `*.domain`, or `*` where `respectRobots: false` is permitted on standalone nodes (logged per request). Add-on: `robots_bypass_hosts`. |
+| `EDGEFETCH_ROBOTS_BYPASS_HOSTS` | none | External public domains or `*.domain` where `respectRobots: false` is permitted on standalone nodes (logged per request). Add-on: `robots_bypass_hosts`. |
 | `EDGEFETCH_MAX_FEED_BYTES` | 256 MiB | Largest feed or file to download, at most 1 GiB. Uses temporary disk space. |
 | `EDGEFETCH_MAX_PDF_BYTES` | 64 MiB | Largest PDF, at most 256 MiB. |
 | `EDGEFETCH_PROXY_URL` | none | SOCKS5 proxy for site traffic. `--proxy=` wins. |

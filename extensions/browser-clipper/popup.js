@@ -46,8 +46,25 @@ async function loadSettings() {
   els.collectionId.value = cfg.collectionId || 'browser-clips';
 }
 
+async function ensureHubHostPermission(hubUrl) {
+  const parsed = new URL(hubUrl);
+  const host = parsed.hostname.toLowerCase();
+  const isLoopback = host === '127.0.0.1' || host === 'localhost' || host === '[::1]' || host === '::1';
+  if (parsed.protocol.toLowerCase() !== 'https:' || isLoopback) {
+    return;
+  }
+  if (!chrome?.permissions?.request) {
+    return;
+  }
+  const granted = await chrome.permissions.request({ origins: [`${parsed.origin}/*`] });
+  if (!granted) {
+    throw new Error(`Host permission for ${parsed.origin} was not granted.`);
+  }
+}
+
 async function saveSettings() {
   const hubUrl = validateHubUrl(els.hubUrl.value);
+  await ensureHubHostPermission(hubUrl);
   const cfg = {
     hubUrl,
     callerToken: els.callerToken.value.trim(),

@@ -1,0 +1,80 @@
+name: Weekly Adapter Live Health Monitor
+
+on:
+  schedule:
+    - cron: "17 6 * * 1"
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: adapter-rot-monitor
+  cancel-in-progress: false
+
+jobs:
+  monitor:
+    name: Probe All Adapters & Update Health Issue
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+
+      - name: Build edgefetch CLI
+        run: go build -o ./edgefetch ./cmd/edgefetch
+
+      - name: Run strict keyless live sweep
+        run: node scripts/adapter-live-sweep.mjs --cli ./edgefetch --concurrency 8 --out /tmp/live-status.json
+
+      - name: Diff against committed baseline and write report
+        env:
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          node scripts/adapter-rot-report.mjs \
+            --baseline docs/adapters/live-status.json \
+            --current /tmp/live-status.json \
+            --out-md /tmp/adapter-rot-report.md \
+            --out-json /tmp/adapter-rot-summary.json \
+            --run-url "$RUN_URL"
+          cat /tmp/adapter-rot-report.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Update rolling GitHub health issue
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          TITLE="Adapter Live Health Report (Weekly Automated Sweep)"
+          LABEL="adapter-health"
+
+          gh label create "$LABEL" --repo "$REPO" --color "d93f0b" --description "Automated weekly live adapter health monitor" --force || true
+
+          BROKEN=$(node -e "const s = JSON.parse(require('fs').readFileSync('/tmp/adapter-rot-summary.json','utf8')); console.log(s.brokenCount || 0);")
+          REGR=$(node -e "const s = JSON.parse(require('fs').readFileSync('/tmp/adapter-rot-summary.json','utf8')); console.log(s.regressionsCount || 0);")
+          ISSUE_NUM=$(gh issue list --repo "$REPO" --state open --label "$LABEL" --json number,title --jq ".[] | select(.title == \"$TITLE\") | .number" | head -n 1 || true)
+
+          if [ "$BROKEN" -gt 0 ] || [ "$REGR" -gt 0 ]; then
+            if [ -n "$ISSUE_NUM" ]; then
+              gh issue edit "$ISSUE_NUM" --repo "$REPO" --body-file /tmp/adapter-rot-report.md
+              if [ "$REGR" -gt 0 ]; then
+                REGR_LIST=$(node -e "const s = JSON.parse(require('fs').readFileSync('/tmp/adapter-rot-summary.json','utf8')); console.log((s.regressions || []).map(x => '- \`' + x + '\`').join('\n'));")
+                gh issue comment "$ISSUE_NUM" --repo "$REPO" --body "New weekly regressions detected (\`works\` -> \`broken\`):"$'\n\n'"$REGR_LIST"
+              fi
+            else
+              gh issue create --repo "$REPO" --title "$TITLE" --label "$LABEL" --body-file /tmp/adapter-rot-report.md
+            fi
+          elif [ -n "$ISSUE_NUM" ]; then
+            gh issue edit "$ISSUE_NUM" --repo "$REPO" --body-file /tmp/adapter-rot-report.md
+            gh issue close "$ISSUE_NUM" --repo "$REPO" --comment "All previously broken adapters recovered in the latest weekly sweep."
+          fi

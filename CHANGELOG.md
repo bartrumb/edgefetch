@@ -2,6 +2,22 @@
 
 All notable changes to EdgeFetch are documented in this file. This project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.9.26] - 2026-12-27
+
+### Added
+- **Removed-adapter domain registry (`docs/adapters/removed-adapters.json`, `internal/extract/adapter_live_status_test.go`).** Records all 34 deleted robots-disallowed and blocked keyless adapters with their normalized domains and adds `TestNoRemovedAdaptersOrDomainsReintroduced` so they are not re-added as keyless adapters (#738).
+- **Opt-out for browser `interact` JavaScript evaluation (`internal/browser`, `internal/agent`, `cmd/edgefetch`).** Adds `EDGEFETCH_DISABLE_INTERACT_JS=1` / `CRAWLER_DISABLE_INTERACT_JS=1` / `--disable-interact-js` / `disable_interact_js` so operators can disable `executeJavascript` steps while keeping them on by default (#738).
+- **Manual dispatch for adapter health monitor (`.github/workflows/adapter-rot-monitor.yml`).** Adds `workflow_dispatch:` so maintainers can run the live adapter sweep on demand (#738).
+
+### Changed
+- **Adapter cleanup and live keyless sweep (`internal/extract/adapters/`, `docs/adapters/live-status.json`, `README.md`).** Removes 34 keyless adapters blocked by `robots.txt` or anti-bot walls (`492 -> 458`), promotes 16 working secondary `exampleUrls`, tightens `paradox-olivia` filter-label exclusions, and updates `live-status.json` and `README.md` (`374 works`, `68 needs_key`, `1 blocked_by_site`, `0 robots`, `15 broken`) (#738, #739).
+- **Consistent `/robots.txt` non-return and bot document schema (`internal/crawl/robots.go`, `internal/hubpages/bot_document.go`, `docs/`).** Applies complete lines already received on mid-stream `/robots.txt` cutoffs (re-checking after 60 s), keeps explicit `429`/`5xx` holds at 60 s, aligns `BotDocument` keys (`robotsToken`, `documentation`, `sourceRepository`, `policies.robotsTxtUnreachable`, `policies.http402`), and syncs `SECURITY.md`, `docs/SECURITY-LOG.md`, `docs/PROTOCOL.md`, `docs/USAGE.md`, `docs/INTERNALS.md`, `docs/FAQ.md`, and OpenAPI descriptions (#738).
+- **Real-pages benchmark stamped on `v2.9.26` (`bench/REAL-PAGES.md`, `bench/real-pages.mjs`).** Fixes plain-fetch headers so `go.dev` returns HTTP 200, adds optional Readability baseline loading via `READABILITY_DIR`, and re-runs all 22 live pages on `2.9.26`.
+
+### Fixed
+- **Pre-fetch `robots.txt` check for API twins (`internal/crawl`, `internal/hub`).** Adds `RobotsPageURL` so the original page's `robots.txt` is checked before an API twin fetch runs (without holding two host locks simultaneously) and stops retrying `fallbackURL` when refused at `robots_page` (#738).
+- **Tab Clipper loopback extension origin & stdio MCP polish (`internal/hubrules`, `internal/hub`, `hub/`, `extensions/browser-clipper`, `cmd/edgefetch`).** Allows `chrome-extension://` and `moz-extension://` origins on tokenless loopback `POST /v1/ingest-tab` only when `X-EdgeFetch-Clipper: 1` is sent (adding `http://[::1]/*` to the manifest), switches local stdio MCP `scrape`/`fetch_url` labels to HTTP/1.1, and teaches stdio `map` to follow `/robots.txt` `Sitemap:` directives (#738).
+
 ## [2.9.25] - 2026-12-27
 
 ### Added

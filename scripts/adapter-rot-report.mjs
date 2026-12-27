@@ -16,13 +16,19 @@ export function computeRotDiff(baseline, current) {
   const regressions = [];
   const recoveries = [];
   const broken = [];
+  const robots = [];
+  const details = {};
 
   for (const id of Object.keys(curMap).sort()) {
     const prev = baseMap[id]?.status || 'unknown';
     const next = curMap[id]?.status || 'unknown';
     if (next === 'broken') broken.push(id);
+    if (next === 'robots') robots.push(id);
     if (prev === 'works' && next === 'broken') regressions.push(id);
     if (prev === 'broken' && next === 'works') recoveries.push(id);
+    if (curMap[id]?.detail && (next === 'broken' || next === 'robots' || (prev === 'works' && next === 'broken'))) {
+      details[id] = curMap[id].detail;
+    }
   }
   return {
     checkedAt: current?.checkedAt || new Date().toISOString().slice(0, 10),
@@ -31,7 +37,21 @@ export function computeRotDiff(baseline, current) {
     regressions,
     recoveries,
     broken,
+    robots,
+    details,
   };
+}
+
+function formatDetailLine(id, details) {
+  const d = details?.[id];
+  if (!d) return `- \`${id}\``;
+  const parts = [];
+  if (d.outcome) parts.push(`outcome=${d.outcome}`);
+  if (d.status) parts.push(`status=${d.status}`);
+  if (d.extractorId) parts.push(`extractorId=${d.extractorId}`);
+  if (d.title) parts.push(`title=${JSON.stringify(d.title)}`);
+  if (d.problem) parts.push(`problem=${JSON.stringify(d.problem)}`);
+  return parts.length > 0 ? `- \`${id}\` — ${parts.join(', ')}` : `- \`${id}\``;
 }
 
 export function renderMarkdownReport(diff, runUrl = '') {
@@ -52,7 +72,7 @@ export function renderMarkdownReport(diff, runUrl = '') {
   ];
   if (diff.regressions.length > 0) {
     lines.push(`### New Regressions (\`works\` -> \`broken\`, ${diff.regressions.length})`, '');
-    for (const id of diff.regressions) lines.push(`- \`${id}\``);
+    for (const id of diff.regressions) lines.push(formatDetailLine(id, diff.details));
     lines.push('');
   } else {
     lines.push('### New Regressions', '', 'None since baseline.', '');
@@ -62,9 +82,14 @@ export function renderMarkdownReport(diff, runUrl = '') {
     for (const id of diff.recoveries) lines.push(`- \`${id}\``);
     lines.push('');
   }
+  if (diff.robots?.length > 0) {
+    lines.push(`### Disallowed by robots.txt (${diff.robots.length})`, '');
+    for (const id of diff.robots) lines.push(formatDetailLine(id, diff.details));
+    lines.push('');
+  }
   if (diff.broken.length > 0) {
     lines.push(`### Currently Broken (${diff.broken.length})`, '');
-    for (const id of diff.broken) lines.push(`- \`${id}\``);
+    for (const id of diff.broken) lines.push(formatDetailLine(id, diff.details));
     lines.push('');
   }
   if (runUrl) {
@@ -76,19 +101,28 @@ export function renderMarkdownReport(diff, runUrl = '') {
 const args = process.argv.slice(2);
 if (args.includes('--self-test')) {
   const d = computeRotDiff(
-    { adapters: { a: { status: 'works' }, b: { status: 'broken' }, c: { status: 'works' } } },
+    { adapters: { a: { status: 'works' }, b: { status: 'broken' }, c: { status: 'works' }, r: { status: 'works' } } },
     {
       checkedAt: '2026-12-26',
-      total: 3,
-      summary: { works: 2, needs_key: 0, blocked_by_site: 0, robots: 0, broken: 1 },
-      adapters: { a: { status: 'broken' }, b: { status: 'works' }, c: { status: 'works' } },
+      total: 4,
+      summary: { works: 2, needs_key: 0, blocked_by_site: 0, robots: 1, broken: 1 },
+      adapters: {
+        a: { status: 'broken', detail: { outcome: 'ok', status: 200, extractorId: 'generic', title: 'Bad', problem: '' } },
+        b: { status: 'works' },
+        c: { status: 'works' },
+        r: { status: 'robots', detail: { outcome: 'robots', status: 0, extractorId: '', title: '', problem: 'robots_disallowed' } },
+      },
     },
   );
   assert.deepEqual(d.regressions, ['a']);
   assert.deepEqual(d.recoveries, ['b']);
   assert.deepEqual(d.broken, ['a']);
+  assert.deepEqual(d.robots, ['r']);
   const md = renderMarkdownReport(d, 'https://example.invalid/run/1');
-  assert.ok(md.includes('`a`') && md.includes('`b`') && md.includes('2026-12-26'));
+  assert.ok(md.includes('`a` — outcome=ok, status=200, extractorId=generic, title="Bad"'));
+  assert.ok(md.includes('### Disallowed by robots.txt (1)'));
+  assert.ok(md.includes('`r` — outcome=robots, problem="robots_disallowed"'));
+  assert.ok(md.includes('`b`') && md.includes('2026-12-26'));
   console.log('adapter-rot-report self-test passed');
   process.exit(0);
 }
@@ -123,8 +157,11 @@ writeFileSync(
       regressionsCount: diff.regressions.length,
       recoveriesCount: diff.recoveries.length,
       brokenCount: diff.broken.length,
+      robotsCount: diff.robots.length,
       regressions: diff.regressions,
       broken: diff.broken,
+      robots: diff.robots,
+      details: diff.details,
     },
     null,
     2,

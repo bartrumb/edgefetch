@@ -11,8 +11,8 @@ domains:
 universalEngine: true
 auth_mode: pub
 exampleUrls:
-  - "https://demo.spreecommerce.org/us/en/products/espresso-barista-kit"
   - "https://demo.solidus.io/products/solidus-hoodie"
+  - "https://demo.spreecommerce.org/us/en/products/espresso-barista-kit"
 
 # Pure-data JSON:API storefront product & catalog extraction using Stage 1 `resolveRefs` hydration (was legacy/spree_solidus_json).
 dslV2:

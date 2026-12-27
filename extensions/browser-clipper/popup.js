@@ -97,7 +97,7 @@ els.clipBtn.addEventListener('click', async () => {
       }),
     });
 
-    const headers = { 'content-type': 'application/json' };
+    const headers = { 'content-type': 'application/json', 'x-edgefetch-clipper': '1' };
     if (cfg.callerToken) {
       headers.authorization = `Bearer ${cfg.callerToken}`;
     }

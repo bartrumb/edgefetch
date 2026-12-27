@@ -167,7 +167,7 @@ func resolvePreFetchTwin(ctx context.Context, u string, pageKeyTwins *bool, allo
 			addCompanionSection(ctx, doc, u, allow, fetch)
 			return doc, true
 		}
-		if doc != nil && !doc.SourceFailed && (doc.Result.Outcome == classify.OutcomeNotFound || sameSiteHost(fetchURL, u)) {
+		if doc != nil && !doc.SourceFailed && (doc.Result.Outcome == classify.OutcomeNotFound || doc.Result.BlockedPhase == "robots_page" || sameSiteHost(fetchURL, u)) {
 			return doc, false
 		}
 		if doc != nil {
@@ -204,6 +204,7 @@ func fetchTwinURL(ctx context.Context, cand twinCandidate, pageURL, fetchURL str
 		req = crawl.Request{ID: "twin-1", URL: fetchURL, Kind: cand.kind, Accept: cand.accept, UserAgentProfile: cand.request.UserAgentProfile, MinIntervalMs: cand.request.MinIntervalMs}
 	}
 	req.RedirectsTo = cand.id
+	req.RobotsPageURL = pageURL
 	if cand.companionURL == "" { // a companion fills a gap in the raw feed, so the node must not finish without it
 		req.SiteDoc = &crawl.SiteDocSpec{PageURL: pageURL, AllowPageKeyTwins: cand.pageKeyTwins}
 		req.StoreLarge = true

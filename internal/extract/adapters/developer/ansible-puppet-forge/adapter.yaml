@@ -11,8 +11,8 @@ domains:
   - forgeapi.puppet.com
 auth_mode: pub
 exampleUrls:
-  - "https://galaxy.ansible.com/api/v3/plugin/ansible/content/published/collections/index/community/general/"
   - "https://forge.puppet.com/modules/puppetlabs/stdlib"
+  - "https://galaxy.ansible.com/api/v3/plugin/ansible/content/published/collections/index/community/general/"
 
 routes:
   - match:

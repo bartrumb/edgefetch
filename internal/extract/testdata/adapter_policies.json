@@ -19,15 +19,6 @@
   }
  },
  {
-  "name": "aca-prod.accela.com/SANDIEGO/Default.aspx",
-  "args": {
-   "url": "https://aca-prod.accela.com/SANDIEGO/Default.aspx"
-  },
-  "want": {
-   "adapterId": "accela-citizen-access"
-  }
- },
- {
   "name": "addons.mozilla.org/api/v5/addons/addon/ublock-origin",
   "args": {
    "url": "https://addons.mozilla.org/api/v5/addons/addon/ublock-origin/"
@@ -170,15 +161,6 @@
   "want": {
    "adapterId": "datacite",
    "minIntervalMs": 1000
-  }
- },
- {
-  "name": "api.deps.dev/v3/systems/npm/packages/express",
-  "args": {
-   "url": "https://api.deps.dev/v3/systems/npm/packages/express"
-  },
-  "want": {
-   "adapterId": "deps-dev"
   }
  },
  {
@@ -590,16 +572,6 @@
   }
  },
  {
-  "name": "apps.fcc.gov/oetcf/eas/reports/ViewExhibitReport.cfm",
-  "args": {
-   "url": "https://apps.fcc.gov/oetcf/eas/reports/ViewExhibitReport.cfm?mode=Exhibits&RequestTimeout=500&calledFromFrame=N&application_id=123456&fcc_id=BCG-E3542A"
-  },
-  "want": {
-   "adapterId": "fcc-test-report",
-   "minIntervalMs": 1000
-  }
- },
- {
   "name": "apps.fs.usda.gov/arcx/rest/services/EDW/EDW_TrailNFSPublish_01/MapServer/0/query",
   "args": {
    "url": "https://apps.fs.usda.gov/arcx/rest/services/EDW/EDW_TrailNFSPublish_01/MapServer/0/query?f=json&outFields=trail_name%2Ctrail_no%2Ctrail_type%2Ctrail_class%2Ctrail_surface%2Csegment_length%2Cadmin_org&resultRecordCount=2&returnGeometry=false&where=1%3D1"
@@ -682,17 +654,6 @@
   },
   "want": {
    "adapterId": "bundlephobia-packagephobia"
-  }
- },
- {
-  "name": "business.fortworthchamber.com/list/category/apartments-25",
-  "args": {
-   "url": "https://business.fortworthchamber.com/list/category/apartments-25"
-  },
-  "want": {
-   "adapterId": "chambermaster-growthzone",
-   "minIntervalMs": 2000,
-   "strictRobots": true
   }
  },
  {
@@ -1107,18 +1068,6 @@
   }
  },
  {
-  "name": "dblp.org/rec/conf/nips/VaswaniSPUJGKP17.html",
-  "args": {
-   "url": "https://dblp.org/rec/conf/nips/VaswaniSPUJGKP17.html"
-  },
-  "want": {
-   "adapterId": "dblp",
-   "minIntervalMs": 4000,
-   "maxConcurrent": 1,
-   "strictRobots": true
-  }
- },
- {
   "name": "demo.solidus.io/products/solidus-hoodie",
   "args": {
    "url": "https://demo.solidus.io/products/solidus-hoodie"
@@ -1239,17 +1188,6 @@
    "url": "https://edgefetch.dev/concepts/search/"
   },
   "want": {}
- },
- {
-  "name": "emma.msrb.org/Security/Details/A1B2C3D4E5",
-  "args": {
-   "url": "https://emma.msrb.org/Security/Details/A1B2C3D4E5"
-  },
-  "want": {
-   "adapterId": "msrb-emma",
-   "minIntervalMs": 1500,
-   "strictRobots": true
-  }
  },
  {
   "name": "endless-sphere.com/sphere/threads/bafang-m620.88123",
@@ -1462,15 +1400,6 @@
    "url": "https://history.example.com/p/spartacus"
   },
   "want": {}
- },
- {
-  "name": "hts.usitc.gov",
-  "args": {
-   "url": "https://hts.usitc.gov/"
-  },
-  "want": {
-   "adapterId": "usitc-hts"
-  }
  },
  {
   "name": "hub.arcgis.com/api/v3/datasets",
@@ -1887,16 +1816,6 @@
   }
  },
  {
-  "name": "okc.primegov.com/api/v2/PublicPortal/ListUpcomingMeetings",
-  "args": {
-   "url": "https://okc.primegov.com/api/v2/PublicPortal/ListUpcomingMeetings"
-  },
-  "want": {
-   "adapterId": "primegov",
-   "strictRobots": true
-  }
- },
- {
   "name": "online.univ.edu/courses/ml-101",
   "args": {
    "url": "https://online.univ.edu/courses/ml-101"
@@ -1924,16 +1843,6 @@
   },
   "want": {
    "adapterId": "fcc-uls",
-   "minIntervalMs": 1000
-  }
- },
- {
-  "name": "opengtindb.org",
-  "args": {
-   "url": "https://opengtindb.org/?ean=4006381333931&cmd=query&queryid=400000000"
-  },
-  "want": {
-   "adapterId": "open-product-wikidata-gtin",
    "minIntervalMs": 1000
   }
  },
@@ -2147,16 +2056,6 @@
   }
  },
  {
-  "name": "registry.faa.gov/aircraftinquiry/Search/NNumberResult",
-  "args": {
-   "url": "https://registry.faa.gov/aircraftinquiry/Search/NNumberResult?NNumberTxt=N101"
-  },
-  "want": {
-   "adapterId": "faa-registry",
-   "strictRobots": true
-  }
- },
- {
   "name": "registry.modelcontextprotocol.io/v0/servers",
   "args": {
    "url": "https://registry.modelcontextprotocol.io/v0/servers?limit=5"
@@ -2191,15 +2090,6 @@
   },
   "want": {
    "adapterId": "model-hub-pack"
-  }
- },
- {
-  "name": "repology.org/api/v1/project/python",
-  "args": {
-   "url": "https://repology.org/api/v1/project/python"
-  },
-  "want": {
-   "adapterId": "repology"
   }
  },
  {
@@ -2730,27 +2620,6 @@
   }
  },
  {
-  "name": "www.bicyclebluebook.com/value-guide/cyclocross/all-city/macho-king-ltd/2017",
-  "args": {
-   "url": "https://www.bicyclebluebook.com/value-guide/cyclocross/all-city/macho-king-ltd/2017"
-  },
-  "want": {
-   "adapterId": "bicycle-blue-book",
-   "minIntervalMs": 1000,
-   "strictRobots": true
-  }
- },
- {
-  "name": "www.bidnetdirect.com/colorado/solicitations/open-bids/W-38th-Ave-Multimodal-Improvements-D",
-  "args": {
-   "url": "https://www.bidnetdirect.com/colorado/solicitations/open-bids/W-38th-Ave-Multimodal-Improvements-Design-Services/0000443656?purchasingGroupId=8409951&origin=2"
-  },
-  "want": {
-   "adapterId": "public-bid-portals",
-   "strictRobots": true
-  }
- },
- {
   "name": "www.bikereg.com/api/search",
   "args": {
    "url": "https://www.bikereg.com/api/search?name=Hush%20Money"
@@ -3004,15 +2873,6 @@
   }
  },
  {
-  "name": "www.fueleconomy.gov/ws/rest/vehicle/41276",
-  "args": {
-   "url": "https://www.fueleconomy.gov/ws/rest/vehicle/41276"
-  },
-  "want": {
-   "adapterId": "epa-fueleconomy"
-  }
- },
- {
   "name": "www.gao.gov/products/gao-27-108423",
   "args": {
    "url": "https://www.gao.gov/products/gao-27-108423"
@@ -3107,18 +2967,6 @@
   "want": {
    "adapterId": "civicplus",
    "minIntervalMs": 2000,
-   "strictRobots": true
-  }
- },
- {
-  "name": "www.homedepot.com/p/Milwaukee-M18-FUEL/320326137",
-  "args": {
-   "url": "https://www.homedepot.com/p/Milwaukee-M18-FUEL/320326137"
-  },
-  "want": {
-   "adapterId": "home-depot-lowes",
-   "minIntervalMs": 3000,
-   "maxConcurrent": 1,
    "strictRobots": true
   }
  },
@@ -3218,17 +3066,6 @@
   }
  },
  {
-  "name": "www.loc.gov/item/2014645520",
-  "args": {
-   "url": "https://www.loc.gov/item/2014645520/"
-  },
-  "want": {
-   "adapterId": "loc-gov",
-   "minIntervalMs": 5000,
-   "strictRobots": true
-  }
- },
- {
   "name": "www.maplevalleywa.gov/government/city_council_meetings_agendas_and_minutes.php",
   "args": {
    "url": "https://www.maplevalleywa.gov/government/city_council_meetings_agendas_and_minutes.php"
@@ -3318,17 +3155,6 @@
   }
  },
  {
-  "name": "www.osha.gov/pls/imis/establishment.html",
-  "args": {
-   "url": "https://www.osha.gov/pls/imis/establishment.html"
-  },
-  "want": {
-   "adapterId": "osha-establishment",
-   "minIntervalMs": 1500,
-   "strictRobots": true
-  }
- },
- {
   "name": "www.osti.gov/api/v1/records/1800000",
   "args": {
    "url": "https://www.osti.gov/api/v1/records/1800000"
@@ -3336,17 +3162,6 @@
   "want": {
    "adapterId": "doe-osti",
    "minIntervalMs": 1000
-  }
- },
- {
-  "name": "www.p65warnings.ca.gov/fact-sheets/acrylamide",
-  "args": {
-   "url": "https://www.p65warnings.ca.gov/fact-sheets/acrylamide"
-  },
-  "want": {
-   "adapterId": "prop65-warnings",
-   "minIntervalMs": 1500,
-   "strictRobots": true
   }
  },
  {
@@ -3515,15 +3330,6 @@
   },
   "want": {
    "adapterId": "smartetailing"
-  }
- },
- {
-  "name": "www.trustpilot.com/review/shopify.com",
-  "args": {
-   "url": "https://www.trustpilot.com/review/shopify.com"
-  },
-  "want": {
-   "adapterId": "trustpilot"
   }
  },
  {

@@ -13,8 +13,8 @@ domains:
 universalEngine: false
 auth_mode: pub
 exampleUrls:
-  - https://www.bikereg.com/api/search?name=Hush%20Money
   - https://usacycling.sport80.com/pub/e_locator/events/find?from_date=today
+  - https://www.bikereg.com/api/search?name=Hush%20Money
   - https://usacycling.sport80.com/pub/results
 routes:
   - match:

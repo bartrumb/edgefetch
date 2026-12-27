@@ -5,6 +5,7 @@ import "testing"
 func TestValidateTokenlessRequestLoopbackMode(t *testing.T) {
 	t.Parallel()
 	pinned := TokenlessGuardOptions{AllowedLoopbackPort: "8787"}
+	pinnedExt := TokenlessGuardOptions{AllowedLoopbackPort: "8787", AllowBrowserExtensionOrigin: true}
 	unpinned := TokenlessGuardOptions{}
 
 	cases := []struct {
@@ -21,6 +22,11 @@ func TestValidateTokenlessRequestLoopbackMode(t *testing.T) {
 		{"ok_localhost_unpinned", "GET", "localhost", "", "", "", unpinned, 0},
 		{"ok_ipv6_bare", "GET", "[::1]", "", "", "", unpinned, 0},
 		{"ok_ipv6_pinned", "POST", "[::1]:8787", "http://[::1]:8787", "same-origin", "application/json", pinned, 0},
+		{"ok_chrome_extension_opt_in", "POST", "127.0.0.1:8787", "chrome-extension://abcdefghijklmnopabcdefghijklmnop", "cross-site", "application/json", pinnedExt, 0},
+		{"ok_moz_extension_opt_in", "POST", "127.0.0.1:8787", "moz-extension://12345678-1234-1234-1234-1234567890ab", "none", "application/json", pinnedExt, 0},
+		{"reject_chrome_extension_without_opt_in", "POST", "127.0.0.1:8787", "chrome-extension://abcdefghijklmnopabcdefghijklmnop", "cross-site", "application/json", pinned, 403},
+		{"reject_web_origin_even_with_ext_opt_in", "POST", "127.0.0.1:8787", "https://evil.example", "cross-site", "application/json", pinnedExt, 403},
+		{"reject_ext_origin_with_path", "POST", "127.0.0.1:8787", "chrome-extension://abcdefghijklmnopabcdefghijklmnop/page", "cross-site", "application/json", pinnedExt, 403},
 		{"reject_empty_host", "GET", "", "", "", "", unpinned, 403},
 		{"reject_non_loopback_host", "POST", "rebind.example:8787", "", "", "application/json", pinned, 403},
 		{"reject_bracketed_ipv4", "GET", "[127.0.0.1]", "", "", "", unpinned, 403},

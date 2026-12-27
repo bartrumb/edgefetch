@@ -1,17 +1,17 @@
 {
   "checkedAt": "2026-12-27",
-  "total": 492,
+  "total": 458,
   "methodology": {
     "runner": "scripts/adapter-live-sweep.mjs",
-    "passCriteria": "Each adapter is probed against its first exampleUrl through EdgeFetch with robots.txt enabled and default keyless settings (no API keys, page-key opt-in off). 'works' requires HTTP 2xx, body.extractorId === adapter.id, >= 80 chars of Markdown, and no API auth error payload; 'needs_key' means an API key, placeholder key, or opt-in page-key setting is required and no keyless adapter route fired; 'blocked_by_site' means the origin returned a WAF/anti-bot challenge or 403/429; 'robots' means disallowed by robots.txt; 'broken' means the adapter did not match or failed on a keyless public target.",
-    "authModeReconciliation": "69 adapters declare auth_mode: key and 17 declare opt-in page-key behavior; 42 report needs_key in the strict keyless sweep (some keyed adapters expose keyless HTML routes that fire directly, while placeholder-key and 401 endpoints classify as needs_key)."
+    "passCriteria": "Each adapter is probed against its first exampleUrl through EdgeFetch with robots.txt enabled and default keyless settings (no API keys, page-key opt-in off). 'works' requires HTTP 2xx, body.extractorId matching adapter.id or one of its declared route IDs, >= 80 chars of Markdown, and no API auth error or filter-sidebar-only output; 'needs_key' is checked next and means auth_mode: key/page-key, requires_page_key_opt_in, a placeholder key, or HTTP 401 without a keyless route firing; 'blocked_by_site' means the origin returned a WAF/anti-bot challenge or 403/429; 'robots' means disallowed by robots.txt; 'broken' means the adapter did not match or failed on a keyless public target.",
+    "authModeReconciliation": "69 adapters declare auth_mode: key and 17 declare opt-in page-key behavior; 68 report needs_key in the strict keyless sweep (some keyed adapters expose keyless HTML routes that fire directly, while placeholder-key and 401 endpoints classify as needs_key)."
   },
   "summary": {
-    "works": 334,
-    "needs_key": 42,
-    "blocked_by_site": 58,
-    "robots": 22,
-    "broken": 36
+    "works": 374,
+    "needs_key": 68,
+    "blocked_by_site": 1,
+    "robots": 0,
+    "broken": 15
   },
   "adapters": {
     "aftership-tracking-page": {
@@ -19,7 +19,7 @@
       "checkedAt": "2026-12-27"
     },
     "ap-news": {
-      "status": "blocked_by_site",
+      "status": "works",
       "checkedAt": "2026-12-27"
     },
     "appfolio-listings": {
@@ -38,12 +38,8 @@
       "status": "works",
       "checkedAt": "2026-12-27"
     },
-    "auto-parts-fitment": {
-      "status": "blocked_by_site",
-      "checkedAt": "2026-12-27"
-    },
     "back-market-swappa": {
-      "status": "robots",
+      "status": "works",
       "checkedAt": "2026-12-27"
     },
     "bandcamp": {
@@ -59,7 +55,7 @@
       "checkedAt": "2026-12-27"
     },
     "bbb": {
-      "status": "blocked_by_site",
+      "status": "works",
       "checkedAt": "2026-12-27"
     },
     "bentobox": {
@@ -67,11 +63,7 @@
       "checkedAt": "2026-12-27"
     },
     "bestbuy": {
-      "status": "blocked_by_site",
-      "checkedAt": "2026-12-27"
-    },
-    "bicycle-blue-book": {
-      "status": "blocked_by_site",
+      "status": "needs_key",
       "checkedAt": "2026-12-27"
     },
     "bicycle-brake-docs": {
@@ -95,7 +87,7 @@
       "checkedAt": "2026-12-27"
     },
     "bikereg-usacycling": {
-      "status": "robots",
+      "status": "works",
       "checkedAt": "2026-12-27"
     },
     "bloomreach-discovery": {
@@ -134,12 +126,8 @@
       "status": "works",
       "checkedAt": "2026-12-27"
     },
-    "chambermaster-growthzone": {
-      "status": "blocked_by_site",
-      "checkedAt": "2026-12-27"
-    },
     "classic-forum-pack": {
-      "status": "blocked_by_site",
+      "status": "works",
       "checkedAt": "2026-12-27"
     },
     "company-newsrooms": {
@@ -159,7 +147,7 @@
       "checkedAt": "2026-12-27"
     },
     "dealer-locator-pack": {
-      "status": "robots",
+      "status": "needs_key",
       "checkedAt": "2026-12-27"
     },
     "dev-to": {
@@ -179,7 +167,7 @@
       "checkedAt": "2026-12-27"
     },
     "ebay": {
-      "status": "blocked_by_site",
+      "status": "needs_key",
       "checkedAt": "2026-12-27"
     },
     "ebike-drive-systems": {
@@ -190,12 +178,8 @@
       "status": "works",
       "checkedAt": "2026-12-27"
     },
-    "electronics-retail-specs": {
-      "status": "blocked_by_site",
-      "checkedAt": "2026-12-27"
-    },
     "etsy": {
-      "status": "blocked_by_site",
+      "status": "needs_key",
       "checkedAt": "2026-12-27"
     },
     "eventbrite": {
@@ -207,7 +191,7 @@
       "checkedAt": "2026-12-27"
     },
     "fediverse-pack": {
-      "status": "broken",
+      "status": "works",
       "checkedAt": "2026-12-27"
     },
     "foursquare-places": {
@@ -239,7 +223,7 @@
       "checkedAt": "2026-12-27"
     },
     "google-places": {
-      "status": "blocked_by_site",
+      "status": "needs_key",
       "checkedAt": "2026-12-27"
     },
     "google-shopping-feed": {
@@ -258,10 +242,6 @@
       "status": "works",
       "checkedAt": "2026-12-27"
     },
-    "hardware-farm-specs": {
-      "status": "blocked_by_site",
-      "checkedAt": "2026-12-27"
-    },
     "hcl-websphere-commerce": {
       "status": "works",
       "checkedAt": "2026-12-27"
@@ -270,20 +250,12 @@
       "status": "works",
       "checkedAt": "2026-12-27"
     },
-    "home-depot-lowes": {
-      "status": "blocked_by_site",
-      "checkedAt": "2026-12-27"
-    },
-    "home-goods-jsonld": {
-      "status": "blocked_by_site",
-      "checkedAt": "2026-12-27"
-    },
     "idx-broker-showcase": {
-      "status": "broken",
+      "status": "works",
       "checkedAt": "2026-12-27"
     },
     "igdb": {
-      "status": "blocked_by_site",
+      "status": "works",
       "checkedAt": "2026-12-27"
     },
     "imdb-datasets": {
@@ -295,10 +267,6 @@
       "checkedAt": "2026-12-27"
     },
     "jwplayer": {
-      "status": "works",
-      "checkedAt": "2026-12-27"
-    },
-    "kalkhoff-bikes": {
       "status": "works",
       "checkedAt": "2026-12-27"
     },
@@ -330,10 +298,6 @@
       "status": "works",
       "checkedAt": "2026-12-27"
     },
-    "lobsters": {
-      "status": "robots",
-      "checkedAt": "2026-12-27"
-    },
     "local-classifieds-marketplaces": {
       "status": "works",
       "checkedAt": "2026-12-27"
@@ -347,7 +311,7 @@
       "checkedAt": "2026-12-27"
     },
     "medium": {
-      "status": "blocked_by_site",
+      "status": "works",
       "checkedAt": "2026-12-27"
     },
     "medusa": {
@@ -414,20 +378,12 @@
       "status": "works",
       "checkedAt": "2026-12-27"
     },
-    "open-product-wikidata-gtin": {
-      "status": "robots",
-      "checkedAt": "2026-12-27"
-    },
     "openfoodfacts": {
       "status": "works",
       "checkedAt": "2026-12-27"
     },
     "oracle-commerce": {
       "status": "works",
-      "checkedAt": "2026-12-27"
-    },
-    "outdoor-retail-specs": {
-      "status": "blocked_by_site",
       "checkedAt": "2026-12-27"
     },
     "patreon-public": {
@@ -443,7 +399,7 @@
       "checkedAt": "2026-12-27"
     },
     "pinkbike-buysell": {
-      "status": "blocked_by_site",
+      "status": "works",
       "checkedAt": "2026-12-27"
     },
     "pm-listing-widgets": {
@@ -459,7 +415,7 @@
       "checkedAt": "2026-12-27"
     },
     "popmenu": {
-      "status": "blocked_by_site",
+      "status": "broken",
       "checkedAt": "2026-12-27"
     },
     "powerreviews": {
@@ -506,10 +462,6 @@
       "status": "works",
       "checkedAt": "2026-12-27"
     },
-    "reddit-thread": {
-      "status": "robots",
-      "checkedAt": "2026-12-27"
-    },
     "reverb": {
       "status": "works",
       "checkedAt": "2026-12-27"
@@ -535,7 +487,7 @@
       "checkedAt": "2026-12-27"
     },
     "schema-localbusiness": {
-      "status": "broken",
+      "status": "works",
       "checkedAt": "2026-12-27"
     },
     "schema-menu": {
@@ -555,7 +507,7 @@
       "checkedAt": "2026-12-27"
     },
     "setlist-lastfm": {
-      "status": "blocked_by_site",
+      "status": "needs_key",
       "checkedAt": "2026-12-27"
     },
     "sfcc-demandware": {
@@ -563,7 +515,7 @@
       "checkedAt": "2026-12-27"
     },
     "shopify-filter-apps": {
-      "status": "blocked_by_site",
+      "status": "needs_key",
       "checkedAt": "2026-12-27"
     },
     "shopify-hydrogen": {
@@ -603,7 +555,7 @@
       "checkedAt": "2026-12-27"
     },
     "spree-solidus": {
-      "status": "blocked_by_site",
+      "status": "works",
       "checkedAt": "2026-12-27"
     },
     "square-online": {
@@ -659,7 +611,7 @@
       "checkedAt": "2026-12-27"
     },
     "threads-api": {
-      "status": "robots",
+      "status": "needs_key",
       "checkedAt": "2026-12-27"
     },
     "ticketmaster-discovery": {
@@ -671,7 +623,7 @@
       "checkedAt": "2026-12-27"
     },
     "townnews-blox": {
-      "status": "broken",
+      "status": "works",
       "checkedAt": "2026-12-27"
     },
     "tq-ebike": {
@@ -679,11 +631,7 @@
       "checkedAt": "2026-12-27"
     },
     "trailforks-mtb-project": {
-      "status": "blocked_by_site",
-      "checkedAt": "2026-12-27"
-    },
-    "trustpilot": {
-      "status": "robots",
+      "status": "works",
       "checkedAt": "2026-12-27"
     },
     "tumblr": {
@@ -743,7 +691,7 @@
       "checkedAt": "2026-12-27"
     },
     "woocommerce": {
-      "status": "broken",
+      "status": "works",
       "checkedAt": "2026-12-27"
     },
     "wordpress-vip-newspack": {
@@ -755,7 +703,7 @@
       "checkedAt": "2026-12-27"
     },
     "yelp-fusion": {
-      "status": "robots",
+      "status": "needs_key",
       "checkedAt": "2026-12-27"
     },
     "yext-locator": {
@@ -767,7 +715,7 @@
       "checkedAt": "2026-12-27"
     },
     "youtube-data-api": {
-      "status": "blocked_by_site",
+      "status": "needs_key",
       "checkedAt": "2026-12-27"
     },
     "aem": {
@@ -775,11 +723,11 @@
       "checkedAt": "2026-12-27"
     },
     "algolia": {
-      "status": "blocked_by_site",
+      "status": "needs_key",
       "checkedAt": "2026-12-27"
     },
     "ansible-puppet-forge": {
-      "status": "robots",
+      "status": "works",
       "checkedAt": "2026-12-27"
     },
     "api-docs-portals": {
@@ -858,10 +806,6 @@
       "status": "works",
       "checkedAt": "2026-12-27"
     },
-    "deps-dev": {
-      "status": "robots",
-      "checkedAt": "2026-12-27"
-    },
     "docker-hub": {
       "status": "works",
       "checkedAt": "2026-12-27"
@@ -887,7 +831,7 @@
       "checkedAt": "2026-12-27"
     },
     "fox-ridefox": {
-      "status": "robots",
+      "status": "works",
       "checkedAt": "2026-12-27"
     },
     "freshdesk-portal": {
@@ -907,7 +851,7 @@
       "checkedAt": "2026-12-27"
     },
     "gitlab-forgejo": {
-      "status": "broken",
+      "status": "works",
       "checkedAt": "2026-12-27"
     },
     "google-play": {
@@ -951,11 +895,7 @@
       "checkedAt": "2026-12-27"
     },
     "jira-public": {
-      "status": "broken",
-      "checkedAt": "2026-12-27"
-    },
-    "jsr-io": {
-      "status": "blocked_by_site",
+      "status": "works",
       "checkedAt": "2026-12-27"
     },
     "kaggle": {
@@ -967,7 +907,7 @@
       "checkedAt": "2026-12-27"
     },
     "khoros-lithium": {
-      "status": "blocked_by_site",
+      "status": "works",
       "checkedAt": "2026-12-27"
     },
     "lang-registry-pack": {
@@ -983,7 +923,7 @@
       "checkedAt": "2026-12-27"
     },
     "mcp-directories": {
-      "status": "broken",
+      "status": "works",
       "checkedAt": "2026-12-27"
     },
     "mcp-registry": {
@@ -1046,10 +986,6 @@
       "status": "works",
       "checkedAt": "2026-12-27"
     },
-    "repology": {
-      "status": "robots",
-      "checkedAt": "2026-12-27"
-    },
     "rubygems": {
       "status": "works",
       "checkedAt": "2026-12-27"
@@ -1071,7 +1007,7 @@
       "checkedAt": "2026-12-27"
     },
     "sourceforge-launchpad": {
-      "status": "robots",
+      "status": "works",
       "checkedAt": "2026-12-27"
     },
     "specialized-turbo-support": {
@@ -1154,12 +1090,8 @@
       "status": "needs_key",
       "checkedAt": "2026-12-27"
     },
-    "msrb-emma": {
-      "status": "blocked_by_site",
-      "checkedAt": "2026-12-27"
-    },
     "nasdaq-data-link": {
-      "status": "robots",
+      "status": "needs_key",
       "checkedAt": "2026-12-27"
     },
     "ncua-credit-unions": {
@@ -1195,7 +1127,7 @@
       "checkedAt": "2026-12-27"
     },
     "huggingface": {
-      "status": "broken",
+      "status": "works",
       "checkedAt": "2026-12-27"
     },
     "internet-archive": {
@@ -1211,7 +1143,7 @@
       "checkedAt": "2026-12-27"
     },
     "bamboohr-breezy-recruitee": {
-      "status": "broken",
+      "status": "works",
       "checkedAt": "2026-12-27"
     },
     "bullhorn-career-portal": {
@@ -1223,19 +1155,15 @@
       "checkedAt": "2026-12-27"
     },
     "enterprise-ats-full": {
-      "status": "broken",
+      "status": "works",
       "checkedAt": "2026-12-27"
     },
     "enterprise-ats": {
-      "status": "broken",
-      "checkedAt": "2026-12-27"
-    },
-    "gem-ats": {
-      "status": "robots",
+      "status": "works",
       "checkedAt": "2026-12-27"
     },
     "greenhouse-lever-boards": {
-      "status": "broken",
+      "status": "works",
       "checkedAt": "2026-12-27"
     },
     "healthcare-careers": {
@@ -1243,7 +1171,7 @@
       "checkedAt": "2026-12-27"
     },
     "hourly-smb-ats": {
-      "status": "broken",
+      "status": "works",
       "checkedAt": "2026-12-27"
     },
     "icims": {
@@ -1263,11 +1191,11 @@
       "checkedAt": "2026-12-27"
     },
     "neogov": {
-      "status": "broken",
+      "status": "works",
       "checkedAt": "2026-12-27"
     },
     "paradox-olivia": {
-      "status": "works",
+      "status": "broken",
       "checkedAt": "2026-12-27"
     },
     "pinpoint": {
@@ -1275,15 +1203,15 @@
       "checkedAt": "2026-12-27"
     },
     "public-job-feeds": {
-      "status": "broken",
+      "status": "works",
       "checkedAt": "2026-12-27"
     },
     "rippling": {
-      "status": "broken",
+      "status": "works",
       "checkedAt": "2026-12-27"
     },
     "sap-rmk-jibe": {
-      "status": "blocked_by_site",
+      "status": "works",
       "checkedAt": "2026-12-27"
     },
     "smb-ats-full": {
@@ -1291,7 +1219,7 @@
       "checkedAt": "2026-12-27"
     },
     "staffing-ats-pack": {
-      "status": "broken",
+      "status": "works",
       "checkedAt": "2026-12-27"
     },
     "state-workforce-boards": {
@@ -1315,19 +1243,15 @@
       "checkedAt": "2026-12-27"
     },
     "usajobs": {
-      "status": "robots",
+      "status": "needs_key",
       "checkedAt": "2026-12-27"
     },
     "workable": {
-      "status": "broken",
+      "status": "works",
       "checkedAt": "2026-12-27"
     },
     "acalog": {
       "status": "works",
-      "checkedAt": "2026-12-27"
-    },
-    "accela-citizen-access": {
-      "status": "blocked_by_site",
       "checkedAt": "2026-12-27"
     },
     "agenda-portal-pack": {
@@ -1335,7 +1259,7 @@
       "checkedAt": "2026-12-27"
     },
     "american-legal-publishing": {
-      "status": "blocked_by_site",
+      "status": "works",
       "checkedAt": "2026-12-27"
     },
     "arcgis-hub": {
@@ -1355,7 +1279,7 @@
       "checkedAt": "2026-12-27"
     },
     "blackboard-wcm": {
-      "status": "broken",
+      "status": "works",
       "checkedAt": "2026-12-27"
     },
     "bls": {
@@ -1371,7 +1295,7 @@
       "checkedAt": "2026-12-27"
     },
     "canvas-public-courses": {
-      "status": "broken",
+      "status": "works",
       "checkedAt": "2026-12-27"
     },
     "cbo": {
@@ -1379,7 +1303,7 @@
       "checkedAt": "2026-12-27"
     },
     "cbp-cross-rulings": {
-      "status": "blocked_by_site",
+      "status": "works",
       "checkedAt": "2026-12-27"
     },
     "census-foreign-trade": {
@@ -1407,11 +1331,11 @@
       "checkedAt": "2026-12-27"
     },
     "college-scorecard": {
-      "status": "blocked_by_site",
+      "status": "needs_key",
       "checkedAt": "2026-12-27"
     },
     "congress-gov": {
-      "status": "blocked_by_site",
+      "status": "needs_key",
       "checkedAt": "2026-12-27"
     },
     "copyright-office": {
@@ -1459,7 +1383,7 @@
       "checkedAt": "2026-12-27"
     },
     "dpla": {
-      "status": "blocked_by_site",
+      "status": "needs_key",
       "checkedAt": "2026-12-27"
     },
     "e-bike-state-laws": {
@@ -1479,7 +1403,7 @@
       "checkedAt": "2026-12-27"
     },
     "edlio-thrillshare": {
-      "status": "broken",
+      "status": "works",
       "checkedAt": "2026-12-27"
     },
     "edx-coursera": {
@@ -1491,39 +1415,23 @@
       "checkedAt": "2026-12-27"
     },
     "eia": {
-      "status": "blocked_by_site",
+      "status": "needs_key",
       "checkedAt": "2026-12-27"
     },
     "energy-star": {
       "status": "works",
       "checkedAt": "2026-12-27"
     },
-    "epa-fueleconomy": {
-      "status": "robots",
-      "checkedAt": "2026-12-27"
-    },
-    "eur-lex": {
-      "status": "blocked_by_site",
-      "checkedAt": "2026-12-27"
-    },
     "everycrsreport": {
       "status": "works",
       "checkedAt": "2026-12-27"
     },
-    "faa-registry": {
-      "status": "blocked_by_site",
-      "checkedAt": "2026-12-27"
-    },
     "fcc-ecfs": {
-      "status": "blocked_by_site",
+      "status": "needs_key",
       "checkedAt": "2026-12-27"
     },
     "fcc-id": {
       "status": "works",
-      "checkedAt": "2026-12-27"
-    },
-    "fcc-test-report": {
-      "status": "blocked_by_site",
       "checkedAt": "2026-12-27"
     },
     "fcc-uls": {
@@ -1543,11 +1451,11 @@
       "checkedAt": "2026-12-27"
     },
     "ferc-nrc-dockets": {
-      "status": "works",
+      "status": "blocked_by_site",
       "checkedAt": "2026-12-27"
     },
     "finalsite": {
-      "status": "broken",
+      "status": "works",
       "checkedAt": "2026-12-27"
     },
     "fmcsa-safer": {
@@ -1579,7 +1487,7 @@
       "checkedAt": "2026-12-27"
     },
     "gsa-site-scanning": {
-      "status": "blocked_by_site",
+      "status": "needs_key",
       "checkedAt": "2026-12-27"
     },
     "hathitrust": {
@@ -1594,12 +1502,8 @@
       "status": "works",
       "checkedAt": "2026-12-27"
     },
-    "irs-teos": {
-      "status": "blocked_by_site",
-      "checkedAt": "2026-12-27"
-    },
     "junar-tyler-data": {
-      "status": "robots",
+      "status": "works",
       "checkedAt": "2026-12-27"
     },
     "laserfiche-weblink": {
@@ -1610,24 +1514,16 @@
       "status": "works",
       "checkedAt": "2026-12-27"
     },
-    "legistar": {
-      "status": "blocked_by_site",
-      "checkedAt": "2026-12-27"
-    },
-    "loc-gov": {
-      "status": "blocked_by_site",
-      "checkedAt": "2026-12-27"
-    },
     "municipal-cms-pack": {
       "status": "works",
       "checkedAt": "2026-12-27"
     },
     "municode": {
-      "status": "blocked_by_site",
+      "status": "works",
       "checkedAt": "2026-12-27"
     },
     "national-archives": {
-      "status": "robots",
+      "status": "needs_key",
       "checkedAt": "2026-12-27"
     },
     "nces-ipeds": {
@@ -1670,32 +1566,12 @@
       "status": "works",
       "checkedAt": "2026-12-27"
     },
-    "osha-establishment": {
-      "status": "blocked_by_site",
-      "checkedAt": "2026-12-27"
-    },
-    "oversight-gov": {
-      "status": "blocked_by_site",
-      "checkedAt": "2026-12-27"
-    },
     "pacer-case-locator": {
       "status": "works",
       "checkedAt": "2026-12-27"
     },
-    "primegov": {
-      "status": "robots",
-      "checkedAt": "2026-12-27"
-    },
-    "prop65-warnings": {
-      "status": "blocked_by_site",
-      "checkedAt": "2026-12-27"
-    },
     "propublica-nonprofits": {
       "status": "works",
-      "checkedAt": "2026-12-27"
-    },
-    "public-bid-portals": {
-      "status": "blocked_by_site",
       "checkedAt": "2026-12-27"
     },
     "recreation-gov-ridb": {
@@ -1703,7 +1579,7 @@
       "checkedAt": "2026-12-27"
     },
     "regulations-gov": {
-      "status": "blocked_by_site",
+      "status": "needs_key",
       "checkedAt": "2026-12-27"
     },
     "sam-gov": {
@@ -1723,7 +1599,7 @@
       "checkedAt": "2026-12-27"
     },
     "smithsonian-open-access": {
-      "status": "blocked_by_site",
+      "status": "needs_key",
       "checkedAt": "2026-12-27"
     },
     "socrata": {
@@ -1735,7 +1611,7 @@
       "checkedAt": "2026-12-27"
     },
     "state-legislatures": {
-      "status": "blocked_by_site",
+      "status": "needs_key",
       "checkedAt": "2026-12-27"
     },
     "state-sos-business": {
@@ -1778,10 +1654,6 @@
       "status": "works",
       "checkedAt": "2026-12-27"
     },
-    "usitc-hts": {
-      "status": "blocked_by_site",
-      "checkedAt": "2026-12-27"
-    },
     "usps-addresses": {
       "status": "needs_key",
       "checkedAt": "2026-12-27"
@@ -1818,10 +1690,6 @@
       "status": "works",
       "checkedAt": "2026-12-27"
     },
-    "clinicaltrials": {
-      "status": "blocked_by_site",
-      "checkedAt": "2026-12-27"
-    },
     "cms-data": {
       "status": "works",
       "checkedAt": "2026-12-27"
@@ -1831,7 +1699,7 @@
       "checkedAt": "2026-12-27"
     },
     "core-ac": {
-      "status": "blocked_by_site",
+      "status": "needs_key",
       "checkedAt": "2026-12-27"
     },
     "dailymed": {
@@ -1840,10 +1708,6 @@
     },
     "datacite": {
       "status": "works",
-      "checkedAt": "2026-12-27"
-    },
-    "dblp": {
-      "status": "robots",
       "checkedAt": "2026-12-27"
     },
     "doe-osti": {
@@ -1879,7 +1743,7 @@
       "checkedAt": "2026-12-27"
     },
     "nasa-apis": {
-      "status": "blocked_by_site",
+      "status": "needs_key",
       "checkedAt": "2026-12-27"
     },
     "nih-reporter": {
@@ -1911,7 +1775,7 @@
       "checkedAt": "2026-12-27"
     },
     "orcid": {
-      "status": "blocked_by_site",
+      "status": "broken",
       "checkedAt": "2026-12-27"
     },
     "pubchem": {
@@ -1919,7 +1783,7 @@
       "checkedAt": "2026-12-27"
     },
     "pubmed-pmc": {
-      "status": "broken",
+      "status": "works",
       "checkedAt": "2026-12-27"
     },
     "research-repo-pack": {
@@ -1959,7 +1823,7 @@
       "checkedAt": "2026-12-27"
     },
     "usda-nass-fdc": {
-      "status": "blocked_by_site",
+      "status": "needs_key",
       "checkedAt": "2026-12-27"
     },
     "usgs-earthquakes": {

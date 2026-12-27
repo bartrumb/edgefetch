@@ -105,6 +105,9 @@ type Request struct {
 	// RedirectsTo limits redirects to another host, which are otherwise followed: to the hosts of the adapter with this
 	// ID, or to none with SameHost. A refused redirect is an error with the redirect's status and its target as FinalURL.
 	RedirectsTo string `json:"redirectsTo,omitempty"`
+	// RobotsPageURL names the requested page URL when URL is a resolved API twin or companion document.
+	// The crawler checks robots.txt (and Content-Signal) on RobotsPageURL before fetching URL.
+	RobotsPageURL string `json:"robotsPageUrl,omitempty"`
 	// SiteDoc lets the node finish an adapter feed that is over MaxBytes (see SiteDocSpec).
 	SiteDoc *SiteDocSpec `json:"siteDoc,omitempty"`
 	// StoreLarge keeps a text body over MaxBytes as an artifact set when the hub allows it (see SetStore). Without
@@ -608,6 +611,14 @@ func (c *Crawler) SetAllowNoSandboxBrowser(allow bool) {
 		return
 	}
 	c.renderer.SetAllowNoSandbox(allow)
+}
+
+// SetDisableInteractJS disables the browser interact executeJavascript action when true.
+func (c *Crawler) SetDisableInteractJS(disable bool) {
+	if c == nil || c.renderer == nil {
+		return
+	}
+	c.renderer.SetDisableInteractJS(disable)
 }
 
 // SetBrowserUpstreamDial routes headless-browser (`interact` / rendered fetch) tunnels through fn, for example a

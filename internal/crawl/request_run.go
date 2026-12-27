@@ -161,6 +161,29 @@ func (r *requestRun) fetch(ctx context.Context, paceInitialHop bool) (Result, bo
 	// visited holds every URL requested in this redirect chain. The crawler sends no cookies between hops, so a Location
 	// that points back at one of them repeats forever: stop at once instead of spending the full hop budget.
 	visited := map[string]bool{pageURL: true}
+	var origRobotsMs int64
+	if origPageURL := strings.TrimSpace(r.req.RobotsPageURL); origPageURL != "" && origPageURL != pageURL {
+		origTarget, pErr := url.Parse(origPageURL)
+		if pErr != nil {
+			return r.withTrace(r.failed(RedactEmbeddedURLs(pErr.Error()))), false
+		}
+		if end := r.checkTarget(ctx, origTarget, 0); end != nil {
+			return end.res, end.cancelled
+		}
+		origHost := hostOf(origPageURL)
+		origHS, origEnd := r.enterHost(ctx, origHost)
+		if origEnd != nil {
+			return origEnd.res, origEnd.cancelled
+		}
+		origRobotsMs, origEnd = r.obeyRobots(ctx, origHS, origHost, origPageURL, 0)
+		if origEnd != nil {
+			if origEnd.res.BlockedPhase == "" {
+				origEnd.res.BlockedPhase = "robots_page"
+			}
+			return origEnd.res, origEnd.cancelled
+		}
+		origHS.Release()
+	}
 
 	for hop := 0; hop <= MaxRedirects; hop++ {
 		target, err := url.Parse(pageURL)
@@ -195,7 +218,8 @@ func (r *requestRun) fetch(ctx context.Context, paceInitialHop bool) (Result, bo
 		}
 
 		res, location, body := r.fetchHop(ctx, hs, pageURL, hop)
-		res.Timing.RobotsMs += robotsMs
+		res.Timing.RobotsMs += origRobotsMs + robotsMs
+		origRobotsMs = 0
 		r.recordOutcome(hs, pause, res)
 		if !isRedirectStatus(res.Status) || location == "" || res.CfMitigated != "" {
 			return r.finishPage(ctx, res, body), false
@@ -357,10 +381,17 @@ func (robots robotsCheckResult) refusal(otherwise classify.Outcome) (outcome cla
 }
 
 func (r *requestRun) noteRobotsBypass(host string, hop int) {
+	canon := canonicalBypassHost(host)
+	if n := len(r.trace); n > 0 {
+		prev := r.trace[n-1]
+		if prev.Step == "robots_bypass" && prev.Host == canon && prev.Hop == hop {
+			return
+		}
+	}
 	r.trace = append(r.trace, TraceStep{
 		Step:    "robots_bypass",
 		Outcome: "robots_bypassed",
-		Host:    canonicalBypassHost(host),
+		Host:    canon,
 		Source:  "robots_bypass_hosts",
 		Hop:     hop,
 	})

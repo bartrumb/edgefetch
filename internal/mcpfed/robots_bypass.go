@@ -19,9 +19,8 @@ import (
 // Invariants:
 //   - Strictly external public domain names ONLY — never bypasses SSRF or private/LAN network restrictions.
 //   - Maximum 64 Admin Console hosts (MaxRobotsBypassHosts).
-//   - Accepts "*" to allow respectRobots: false across all external public domains, and accepts *.example.com (the same as
-//     example.com: the site and all its subdomains). Explicit entries and "*" also override strict_robots adapter hosts.
-//     Rejects any other use of *, URL schemes/paths/queries/fragments/credentials, ports (:8080),
+//   - Accepts example.com or *.example.com (the site and all its subdomains), including strict_robots adapter hosts.
+//     Rejects any other use of wildcards, URL schemes/paths/queries/fragments/credentials, ports (:8080),
 //     whitespace, control/smuggling characters, ALL IP literals (private, loopback, link-local, ULA, Supervisor, CGNAT,
 //     or public), single-label internal hostnames (localhost, supervisor, homeassistant, hassio, intranet), internal/LAN
 //     suffixes (.local, .home.arpa, .lan, .internal, .localdomain, .corp, .home, .arpa, .onion), bare TLDs / public
@@ -457,7 +456,7 @@ func ValidateAdminRobotsBypassHost(raw string, allowPrivate bool) (string, *Robo
 		return "", &RobotsBypassError{
 			Status:  400,
 			Error:   "wildcard_not_allowed",
-			Message: fmt.Sprintf("%q: use * for all public domains, or *.example.com in front of a domain.", raw),
+			Message: fmt.Sprintf("%q: wildcards are only allowed as *.example.com in front of a domain.", raw),
 		}
 	}
 	if strings.Contains(raw, "://") || strings.ContainsAny(raw, `/\?#@`) {
@@ -631,7 +630,7 @@ func normalizeLenientHostEntry(raw string) string {
 }
 
 // NormalizeRobotsBypassHosts canonicalizes startup environment / Home Assistant add-on robots_bypass_hosts values
-// (splitting any comma-delimited entries, keeping "*" and canonical external public FQDNs, and dropping malformed
+// (splitting any comma-delimited entries, keeping canonical external public FQDNs, and dropping malformed
 // wildcards, IP literals, internal/LAN/single-label hosts, and public/shared-hosting suffixes).
 func NormalizeRobotsBypassHosts(rawItems []string) []string {
 	out := make([]string, 0, len(rawItems))
@@ -653,7 +652,7 @@ func NormalizeStartupRobotsBypassHosts(rawItems []string) []string {
 	return NormalizeRobotsBypassHosts(rawItems)
 }
 
-// SanitizeDispatchedRobotsBypassHosts filters per-job Hub->Agent bypass hosts so a worker node only honors "*" or
+// SanitizeDispatchedRobotsBypassHosts filters per-job Hub->Agent bypass hosts so a worker node only honors
 // canonical external public FQDNs (never IP literals, internal/LAN/single-label hosts, or public/shared suffixes).
 func SanitizeDispatchedRobotsBypassHosts(rawHosts []string, allowPrivate bool) []string {
 	_ = allowPrivate
@@ -796,8 +795,8 @@ func extractCanonicalTargetHost(hostOrURL string) string {
 	return canon
 }
 
-// IsRobotsBypassHostAllowed reports whether hostOrURL matches an entry in allowlist ("*" for any external public
-// non-suffix domain, or an exact/subdomain entry), including strict_robots adapter hosts when allowlisted.
+// IsRobotsBypassHostAllowed reports whether hostOrURL matches an entry in allowlist (an exact or subdomain entry),
+// including strict_robots adapter hosts when allowlisted.
 func IsRobotsBypassHostAllowed(hostOrURL string, allowlist []string) bool {
 	if len(allowlist) == 0 {
 		return false

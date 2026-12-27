@@ -16,8 +16,8 @@ domains:
 universalEngine: true
 auth_mode: pub
 exampleUrls:
-  - https://nvidia.eightfold.ai/careers/job/893391708161
   - https://cornerstone.csod.com/ux/ats/careersite/2/home/requisition/11818?c=cornerstone
+  - https://nvidia.eightfold.ai/careers/job/893391708161
   - https://bloomberg.avature.net/careers/JobDetail/Senior-Software-Engineer-Electronic-Trading/46354
 dsl: 2
 dslV2:

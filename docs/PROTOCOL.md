@@ -65,7 +65,7 @@ sequenceDiagram
 | `X-Agent-Site` | Yes | `mac-mini-arm64` | Lowercase node ID matching `^[a-z0-9][a-z0-9_-]{0,31}$`. Only 1 active socket per `site`; reconnects evict stale sockets cleanly. |
 | `X-Agent-Arch` | Yes | `arm64` / `amd64` | Go `runtime.GOARCH`. |
 | `X-Agent-Version` | Yes | `2.1.0` | Binary version reported in `/admin` fleet telemetry. |
-| `X-Agent-Capabilities` | Yes | `http2-v1,scrape-v2,llms-v1,browser-v1,interact-v1,pdf-v1` | Comma-separated capability tokens used by `AgentHubDO` to route `kind: "render"` / `interact` jobs exclusively to Chromium-capable Fat nodes. |
+| `X-Agent-Capabilities` | Yes | `artifacts-v1,site-doc-v1,artifact-sets-v1,browser-v1,pdf-v1` | Comma-separated capability tokens used by `AgentHubDO` to route `kind: "render"` / `interact` jobs exclusively to Chromium-capable nodes (plus `bot-auth-v1` when request signing is active). |
 | `X-Agent-Max-Jobs` | No | `3` | Jobs the node runs at once. The hub clamps it to `1`-`4`; a missing or invalid value means `1`. |
 
 ### TLS & Framing Invariants (`internal/ws`)
@@ -83,7 +83,7 @@ Immediately after receiving `101 Switching Protocols`, the Go agent transmits a 
   "version": "2.1.0",
   "arch": "arm64",
   "goVersion": "go1.26.2",
-  "capabilities": ["http2-v1", "scrape-v2", "llms-v1", "browser-v1", "interact-v1", "pdf-v1"],
+  "capabilities": ["artifacts-v1", "site-doc-v1", "artifact-sets-v1", "browser-v1", "pdf-v1"],
   "maxJobs": 3,
   "reconnectAttempt": 0,
   "lastError": ""

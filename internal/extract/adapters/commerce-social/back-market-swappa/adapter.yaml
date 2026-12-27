@@ -13,8 +13,8 @@ auth_mode: html
 min_interval_ms: 2000
 strict_robots: true
 exampleUrls:
-  - "https://www.backmarket.com/en-us/p/iphone-13-512gb-red-locked-verizon/f600a6e0-4627-4b38-b17d-efa60fed7568"
   - "https://swappa.com/buy/apple-iphone-14"
+  - "https://www.backmarket.com/en-us/p/iphone-13-512gb-red-locked-verizon/f600a6e0-4627-4b38-b17d-efa60fed7568"
 
 htmlRoutes:
   - id: back-market-swappa

@@ -130,3 +130,39 @@ func TestMCPStdioExposesEightToolsAndLocalArtifacts(t *testing.T) {
 		t.Fatalf("expected search_artifact to find 1 match, got %s", searchTxt)
 	}
 }
+
+func TestMCPStdioMapFollowsRobotsSitemapDirective(t *testing.T) {
+	tr := stdioLocalRT(func(r *http.Request) (*http.Response, error) {
+		var status int
+		var ct, body string
+		switch r.URL.Path {
+		case "/robots.txt":
+			status, ct, body = 200, "text/plain", "User-agent: *\nAllow: /\nSitemap: https://docs.example.test/custom-sitemap.xml\n"
+		case "/custom-sitemap.xml":
+			status, ct, body = 200, "application/xml", `<?xml version="1.0"?><urlset><url><loc>https://docs.example.test/from-robots-sitemap</loc></url></urlset>`
+		case "/sitemap.xml", "/llms.txt":
+			status, ct, body = 404, "text/plain", "not found"
+		default:
+			status, ct, body = 200, "text/html", "<html><head><title>Home</title></head><body><main><h1>Home</h1></main></body></html>"
+		}
+		return &http.Response{
+			StatusCode: status,
+			Header:     http.Header{"Content-Type": []string{ct}},
+			Request:    r,
+			Body:       io.NopCloser(strings.NewReader(body)),
+		}, nil
+	})
+	deps := cliDeps{
+		transport: tr,
+		allow:     func(*url.URL) error { return nil },
+		getenv:    func(string) string { return "" },
+	}
+	var out bytes.Buffer
+	in := `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"map","arguments":{"url":"https://docs.example.test/"}}}` + "\n"
+	if rc := runMCPStdio(context.Background(), strings.NewReader(in), &out, io.Discard, deps); rc != 0 {
+		t.Fatalf("runMCPStdio rc=%d", rc)
+	}
+	if !strings.Contains(out.String(), "https://docs.example.test/from-robots-sitemap") {
+		t.Fatalf("expected map to discover URL from /robots.txt Sitemap directive, got: %s", out.String())
+	}
+}

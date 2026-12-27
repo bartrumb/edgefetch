@@ -164,7 +164,6 @@ var approvedPathDisjointExactExemptions = map[string]bool{
 var approvedSAPATSExactExemptions = map[string]bool{
 	"enterprise-ats:jobs.smartrecruiters.com": true,
 	"enterprise-ats:jobs.jobvite.com":         true,
-	"gem-ats:jobs.gem.com":                    true,
 	"ukg-paylocity-dover:jobs.dover.com":      true,
 	"paradox-olivia:jobs.mchire.com":          true,
 	"staffing-ats-pack:jobs.crelate.com":      true,

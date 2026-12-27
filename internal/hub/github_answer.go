@@ -13,8 +13,7 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/extract"
 )
 
-// GitHub's file and commit pages are read from the raw file and the patch: a few kilobytes in place of a heavy page,
-// and allowed by robots.txt where the page often is not.
+// GitHub's file and commit pages are read from the raw file and the patch when robots.txt allows the requested page.
 
 var (
 	reCommitSHA = regexp.MustCompile(`(?i)^[0-9a-f]{7,40}$`)
@@ -117,7 +116,7 @@ func (g gitHubSource) document(text, pageURL string) *extract.FormattedPayloadDo
 func (h *RouteHandler) fetchGitHubText(ctx context.Context, r scrapeRun, g *gitHubSource) (string, crawl.Result, string) {
 	res, via, ok := h.fetchForScrape(ctx, r, crawl.FetchCall{
 		MaxSeconds: 30, Options: crawl.Options{Concurrency: 1, IncludeBody: true, RespectRobots: crawl.Bool(true), MaxBytes: maxAdapterBytes},
-		Requests: []crawl.Request{{ID: "github-1", URL: g.url, Kind: classify.KindText, Accept: "text/plain", RedirectsTo: crawl.SameHost}},
+		Requests: []crawl.Request{{ID: "github-1", URL: g.url, Kind: classify.KindText, Accept: "text/plain", RedirectsTo: crawl.SameHost, RobotsPageURL: r.u}},
 	})
 	trusted, _ := extract.ValidateTwinRedirectFull("", g.url, res.FinalURL, "")
 	text := decodeReplyBodyString(res)

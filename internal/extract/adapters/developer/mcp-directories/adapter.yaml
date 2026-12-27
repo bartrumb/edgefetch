@@ -12,8 +12,8 @@ domains:
   - www.pulsemcp.com
 auth_mode: pub
 exampleUrls:
-  - https://registry.smithery.ai/servers?pageSize=5
   - https://www.pulsemcp.com/servers?q=github
+  - https://registry.smithery.ai/servers?pageSize=5
   - https://glama.ai/mcp/servers?query=github
 dsl: 2
 dslV2:

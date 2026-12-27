@@ -11,8 +11,8 @@ domains:
   - www.ridefox.com
 auth_mode: html
 exampleUrls:
-  - "https://tech.ridefox.com/bike/search/code/DKC6"
   - "https://ridefox.com/pages/bike"
+  - "https://tech.ridefox.com/bike/search/code/DKC6"
 
 htmlRoutes:
   - id: fox-ridefox

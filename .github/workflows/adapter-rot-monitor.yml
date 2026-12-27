@@ -1,6 +1,7 @@
 name: Weekly Adapter Live Health Monitor
 
 on:
+  workflow_dispatch:
   schedule:
     - cron: "17 6 * * 1"
 

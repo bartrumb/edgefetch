@@ -36,6 +36,7 @@ type AddonOptions struct {
 	AllowedHosts          []string `json:"allowed_hosts"`
 	RobotsBypassHosts     []string `json:"robots_bypass_hosts,omitempty"`
 	AllowNoSandboxBrowser bool     `json:"allow_no_sandbox_browser,omitempty"`
+	DisableInteractJS     bool     `json:"disable_interact_js,omitempty"`
 	AdapterDiagnostics    bool     `json:"adapter_diagnostics,omitempty"`
 	MaxJobs               int      `json:"max_jobs,omitempty"`
 }
@@ -108,6 +109,7 @@ type Config struct {
 	AllowedHosts          []string `json:"allowed_hosts"`
 	RobotsBypassHosts     []string `json:"robots_bypass_hosts,omitempty"`
 	AllowNoSandboxBrowser bool     `json:"allow_no_sandbox_browser,omitempty"`
+	DisableInteractJS     bool     `json:"disable_interact_js,omitempty"`
 	// MaxJobs is how many dispatched jobs run at once per hub connection, at most fleet.MaxJobsCeiling. 0 picks a default
 	// from the Go heap limit (slots.go); 1 runs them one after another.
 	MaxJobs  int  `json:"max_jobs,omitempty"`
@@ -253,6 +255,9 @@ func LoadConfigFrom(optionsPath string, getenv func(string) string) (Config, err
 	}
 	if v := firstEnv(getenv, "EDGEFETCH_ALLOW_NO_SANDBOX", "CRAWLER_ALLOW_NO_SANDBOX"); v != "" {
 		cfg.AllowNoSandboxBrowser = v == "1" || strings.EqualFold(v, "true") || strings.EqualFold(v, "yes")
+	}
+	if v := firstEnv(getenv, "EDGEFETCH_DISABLE_INTERACT_JS", "CRAWLER_DISABLE_INTERACT_JS"); v != "" {
+		cfg.DisableInteractJS = v == "1" || strings.EqualFold(v, "true") || strings.EqualFold(v, "yes")
 	}
 
 	var rawHubs []string

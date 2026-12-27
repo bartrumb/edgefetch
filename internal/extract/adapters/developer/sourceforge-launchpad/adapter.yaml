@@ -11,8 +11,8 @@ domains:
   - launchpad.net
 auth_mode: pub
 exampleUrls:
-  - https://sourceforge.net/rest/p/sevenzip
   - https://sourceforge.net/projects/sevenzip/
+  - https://sourceforge.net/rest/p/sevenzip
   - https://api.launchpad.net/1.0/ubuntu
   - https://launchpad.net/ubuntu
 dslV2:

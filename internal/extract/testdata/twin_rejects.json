@@ -91,13 +91,6 @@
     "payload": "{\"results\":{\"company\":{}}}"
   },
   {
-    "adapter": "primegov",
-    "fixture": "multi.json",
-    "name": "no-titled-meetings",
-    "inputUrl": "https://okc.primegov.com/public/portal/",
-    "payload": "[{\"id\":1,\"dateTime\":\"2026-12-01\"}]"
-  },
-  {
     "adapter": "sam-gov",
     "fixture": "canonical.json",
     "name": "canonical-missing-title",

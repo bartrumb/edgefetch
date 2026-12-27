@@ -1562,7 +1562,7 @@ func TestDeclarativeXMLAndJSONTitlesEscapeHostileText(t *testing.T) {
 		t.Fatalf("nuget Branch 2 title leaked clickable link:\n%+v", nugetB2)
 	}
 
-	// Declarative HTML routes (dom, stackexchange_html, reddit_shreddit, ietf_rfc)
+	// Declarative HTML routes (dom, stackexchange_html, ietf_rfc)
 	fccHTML := `<!doctype html><html><head><title>FCC [Phish](https://evil.com/dom)</title></head><body><h1>FCC [Phish](https://evil.com/dom)</h1><main><p>Grant details for device.</p></main></body></html>`
 	fccDoc, okFcc := ApplyDeclarativeHTMLExtractor(fccHTML, "https://fccid.io/BCG-E3542A", "", nil)
 	if !okFcc || fccDoc == nil || hasUnescapedClickableEvilLink(fccDoc.Markdown) || !strings.Contains(fccDoc.Markdown, `\[Phish\]`) {
@@ -1573,12 +1573,6 @@ func TestDeclarativeXMLAndJSONTitlesEscapeHostileText(t *testing.T) {
 	seDoc, okSe := ApplyDeclarativeHTMLExtractor(seHTML, "https://stackoverflow.com/questions/123/test", "", nil)
 	if !okSe || seDoc == nil || hasUnescapedClickableEvilLink(seDoc.Markdown) || !strings.Contains(seDoc.Markdown, "[SE Docs](https://example.org/docs)") || !strings.Contains(seDoc.Markdown, "`go'bad'`") {
 		t.Fatalf("stackexchange-qa failed escaping or broke legit link:\n%+v", seDoc)
-	}
-
-	rdHTML := `<!doctype html><html><body><shreddit-post post-title="Reddit [Phish](https://evil.com/rd)" subreddit-prefixed-name="r/golang*evil*" author="bob [Phish](https://evil.com/ra)" score="[Phish](https://evil.com/rs)"><p>Body text</p></shreddit-post><shreddit-comment author="alice [Phish](https://evil.com/rc)" score="[Phish](https://evil.com/rcs)" depth="0"><p>Nice</p></shreddit-comment></body></html>`
-	rdDoc, okRd := ApplyDeclarativeHTMLExtractor(rdHTML, "https://www.reddit.com/r/golang/comments/1abc123/test/", "", nil)
-	if !okRd || rdDoc == nil || hasUnescapedClickableEvilLink(rdDoc.Markdown) || !strings.Contains(rdDoc.Markdown, `r/golang\*evil\*`) {
-		t.Fatalf("reddit_shreddit leaked clickable link or unescaped italic:\n%+v", rdDoc)
 	}
 
 	rfcBody := "1. Introduction\n\nThis document defines HTTP Message Signatures and provides detailed specification text exceeding eighty characters."
@@ -1804,34 +1798,6 @@ func TestTwinBodiesEscapeHostileText(t *testing.T) {
 }
 
 func TestPlainTextFallbacksEscapeHostileText(t *testing.T) {
-	// gem-ats plain-text fallback (content_plain) escapes links, headings, and HTML while HTML content preserves
-	// legitimate links
-	gemPlainDoc, okGemPlain := FormatDeclarativeTwinByURL(
-		"https://jobs.gem.com/acme/job-123",
-		`[{"id":"job-123","title":"Backend Engineer","content":"","content_plain":"[GemPhish](https://evil.com/gem)\n# FakeGemHeading\n<img src=x onerror=1>\nPlain job description."}]`,
-		"",
-	)
-	if !okGemPlain || gemPlainDoc == nil ||
-		hasUnescapedClickableEvilLink(gemPlainDoc.Markdown) ||
-		!strings.Contains(gemPlainDoc.Markdown, `\[GemPhish\]`) ||
-		strings.Contains(gemPlainDoc.Markdown, "\n# FakeGemHeading") ||
-		!strings.Contains(gemPlainDoc.Markdown, `\# FakeGemHeading`) ||
-		strings.Contains(gemPlainDoc.Markdown, "<img ") ||
-		!strings.Contains(gemPlainDoc.Markdown, "Plain job description.") {
-		t.Fatalf("gem-ats bodyPlain fallback leaked unescaped link/heading/HTML:\n%+v", gemPlainDoc)
-	}
-
-	gemHTMLDoc, okGemHTML := FormatDeclarativeTwinByURL(
-		"https://jobs.gem.com/acme/job-456",
-		`[{"id":"job-456","title":"Systems Engineer","content":"<p>Explore <a href=\"https://acme.com/benefits\">Benefits</a> today.</p>","content_plain":"[Ignored](https://evil.com/ignored)"}]`,
-		"",
-	)
-	if !okGemHTML || gemHTMLDoc == nil ||
-		!strings.Contains(gemHTMLDoc.Markdown, "[Benefits](https://acme.com/benefits)") ||
-		strings.Contains(gemHTMLDoc.Markdown, "evil.com/ignored") {
-		t.Fatalf("gem-ats HTML branch must preserve legitimate Markdown links:\n%+v", gemHTMLDoc)
-	}
-
 	// XenForo quoteTitle escapes literal [ and ] without double-escaping
 	xfQuoteHTML := `<!doctype html><html><body>
 		<h1 class="p-title-value">Topic Title</h1>
@@ -1898,7 +1864,6 @@ func TestPaylocityJobTitleAndLiveJobFixtures(t *testing.T) {
 	fixtureToYAML := map[string]string{
 		"bamboohr-breezy-recruitee": "bamboohr-breezy-recruitee.yaml",
 		"enterprise-ats":            "enterprise-ats.yaml",
-		"gem-ats":                   "gem-ats.yaml",
 		"greenhouse-lever-boards":   "greenhouse-lever.yaml",
 		"icims":                     "icims.yaml",
 		"jazzhr":                    "jazzhr.yaml",

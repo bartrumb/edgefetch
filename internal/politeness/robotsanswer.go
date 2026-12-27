@@ -25,7 +25,7 @@ func RobotsUnreachable(status int) string {
 	if isAnswer {
 		return ""
 	}
-	return fmt.Sprintf("robots_unreachable: /robots.txt returned HTTP %d (disallow assumed per RFC 9309)", status)
+	return fmt.Sprintf("robots_unreachable: /robots.txt returned HTTP %d", status)
 }
 
 // RobotsAnswer is a response to a request for robots.txt, or with status 0 the address before the first request.

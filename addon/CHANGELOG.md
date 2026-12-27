@@ -2,6 +2,20 @@
 
 All notable changes to EdgeFetch are documented in this file. This project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.9.27] - 2026-12-27
+
+### Added
+- **CI zero-broken adapter gate (`internal/extract/adapter_live_status_test.go`).** Enforces `broken == 0`, `robots == 0`, and `blocked_by_site == 0` in `docs/adapters/live-status.json` so non-working or disallowed keyless adapters cannot merge back in (#742).
+- **Explicit `liveTested` status flag (`scripts/adapter-live-sweep.mjs`, `docs/adapters/live-status.json`).** Records `liveTested: true` for the `375` live-verified keyless adapters and `liveTested: false` for the `67` `needs_key` adapters that are fixture-tested only and not live-tested against upstream APIs (#744).
+
+### Changed
+- **Removed 16 non-working, blocked, or robots-disallowed adapters (`internal/extract/adapters/`, `docs/adapters/removed-adapters.json`, `internal/extract/manifests/`).** Drops the catalog from `458` to `442` adapters, records all 16 removals in `docs/adapters/removed-adapters.json` (`50` total), prunes unused wildcard domain patterns and policies, updates CI CPU-budget test counts, and regenerates compiled manifests and READMEs (#742, #743).
+- **Real-pages benchmark stamped on `v2.9.27` (`bench/REAL-PAGES.md`).** Re-runs all 22 live pages on `2.9.27`.
+
+### Fixed
+- **Corrected 3 `auth_mode: pub` adapter classifications and live sweep labels (`internal/extract/adapters/`, `README.md`, `cmd/edgefetch-wasm/testdata/`).** Promotes `https://catalog.pratt.edu/courses` as `coursedog`'s first example URL (`works`, `liveTested: true`), marks `discogs` and `stamped-loox-junip` as `auth_mode: key` (updating the two matching WASM `resolve_twin` goldens and regenerating manifests/READMEs), and updates `README.md` and `docs/adapters/live-status.json` to `375` verified keyless, `67` needs_key fixture-tested only, `0` blocked/robots/broken (#744, #745).
+- **Replaced removed `ClinicalTrials` example references with `PubMed` (`docs/mcp-tools.json`, `docs/openapi.json`, `hub/openapi.json`, `internal/agentloop/agent_plan.go`).** Keeps tool docs and planner examples aligned with the shipped adapter catalog (#742).
+
 ## [2.9.26] - 2026-12-27
 
 ### Added

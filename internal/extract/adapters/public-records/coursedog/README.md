@@ -12,9 +12,9 @@ Extracts Coursedog public university catalogs from SSR __NUXT_DATA__ and rendere
 
 ## Example URLs
 
-- `https://app.coursedog.com/api/v1/cm/umn/courses/search`
 - `https://catalog.pratt.edu/courses`
 - `https://umtc.catalog.prod.coursedog.com/`
+- `https://app.coursedog.com/api/v1/cm/umn/courses/search`
 
 ## Routes
 
@@ -33,5 +33,5 @@ Extracts Coursedog public university catalogs from SSR __NUXT_DATA__ and rendere
 
 ```bash
 npm --prefix hub run adapter:test -- coursedog
-./edgefetch adapter-where https://app.coursedog.com/api/v1/cm/umn/courses/search
+./edgefetch adapter-where https://catalog.pratt.edu/courses
 ```

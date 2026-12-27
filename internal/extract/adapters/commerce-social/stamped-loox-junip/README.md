@@ -6,7 +6,7 @@ Extracts public Stamped, Junip, and Loox storefront API review JSON payloads wit
 - **ID:** `stamped-loox-junip`
 - **Category:** `commerce-social`
 - **Tier:** **Pure Data (YAML DSL)**
-- **Auth Mode:** `pub`
+- **Auth Mode:** `key`
 - **Universal Engine:** `true`
 - **Domains:** `stamped.io`, `api.juniphq.com`, `apid.juniphq.com`, `storefront-api.loox.io`
 

@@ -32,7 +32,7 @@
 ```bash
 brew install bartrumb/tap/edgefetch                                  # macOS & Linux
 go install github.com/bartrumb/edgefetch/v2/cmd/edgefetch@latest     # any platform (Go 1.26+)
-edgefetch scrape https://crates.io/crates/serde                      # clean Markdown in ~0.2s
+edgefetch scrape https://crates.io/crates/serde                      # clean Markdown via crates.io API (~0.3s)
 ```
 
 <p align="center">

@@ -1324,7 +1324,7 @@ test('extractors, jobs, catalog and batch scrape', async () => {
       'openrouter',
       'doi-crossref',
       'usaspending',
-      'lobsters',
+      'crates-io',
       'packagist',
       'hex-pm',
     ]) {

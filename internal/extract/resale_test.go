@@ -28,7 +28,6 @@ func TestResaleManifestsAndRouting(t *testing.T) {
 		"reverb",
 		"pinkbike-buysell",
 		"used-bikes-shopify",
-		"bicycle-blue-book",
 		"back-market-swappa",
 		"peer-resale-fashion",
 		"local-classifieds-marketplaces",
@@ -208,13 +207,6 @@ func TestResaleJSONAndHTMLModes(t *testing.T) {
 		t.Fatalf("used-bikes-shopify must reject Upway homepage fallback")
 	}
 
-	// Bicycle Blue Book model list + detail
-	bbbListHTML := `<!doctype html><html><head><title>All-City Cyclocross Bikes - Bicycle Blue Book</title><script type="application/ld+json">{"@context":"https://schema.org","@type":"ItemList","itemListElement":[{"@type":"ListItem","name":"2017 All-City Macho King LTD","url":"https://www.bicyclebluebook.com/value-guide/cyclocross/all-city/macho-king-ltd/2017"}]}</script></head><body><h1>All-City Cyclocross</h1></body></html>`
-	resBBBList, okBBB := ExtractHTMLOnManifest(loadResaleManifest("bicycle-blue-book"), bbbListHTML, "https://www.bicyclebluebook.com/value-guide/cyclocross/all-city", "", nil)
-	if !okBBB || resBBBList == nil || len(resBBBList.Records) != 1 || !strings.Contains(resBBBList.Markdown, "Macho King LTD") {
-		t.Fatalf("bicycle-blue-book model list failed: %+v", resBBBList)
-	}
-
 	// Poshmark category ItemList
 	poshCatHTML := `<!doctype html><html><head><title>Women's Fashion | Poshmark</title><script type="application/ld+json">{"@context":"https://schema.org","@type":"ItemList","itemListElement":[{"@type":"ListItem","item":{"@type":"Product","name":"Patagonia Better Sweater Jacket","url":"https://poshmark.com/listing/patagonia-123","offers":{"@type":"Offer","price":"65","priceCurrency":"USD"}}}]}</script></head><body><h1>Women</h1></body></html>`
 	resPoshCat, okPC := ExtractHTMLOnManifest(loadResaleManifest("peer-resale-fashion"), poshCatHTML, "https://poshmark.com/category/Women", "", nil)
@@ -270,7 +262,6 @@ func TestResaleFixturesGoldenAndNegativeShells(t *testing.T) {
 		"reverb",
 		"pinkbike-buysell",
 		"used-bikes-shopify",
-		"bicycle-blue-book",
 		"back-market-swappa",
 		"peer-resale-fashion",
 		"local-classifieds-marketplaces",
@@ -559,33 +550,6 @@ func TestResaleRegressionsAndPerfBudget(t *testing.T) {
 	// Empty <div id="app"></div> without data-page props must still be rejected as SPA shell
 	if negGum, okNG := ExtractHTMLOnManifest(cdsManifest, `<!doctype html><html><head><title>Gumroad</title></head><body><div id="app"></div></body></html>`, "https://gumroad.com/discover", "", nil); okNG || negGum != nil {
 		t.Fatalf("empty Gumroad <div id=app> shell must return nil, got %+v", negGum)
-	}
-}
-
-func TestBicycleBlueBookSiblingTagsAndItemList(t *testing.T) {
-	raw, err := os.ReadFile(resolveManifestPath("bicycle-blue-book"))
-	if err != nil {
-		t.Fatalf("read bicycle-blue-book manifest: %v", err)
-	}
-	m, err := ParseDeclarativeYAMLManifest(raw)
-	if err != nil {
-		t.Fatalf("parse bicycle-blue-book manifest: %v", err)
-	}
-	liveLikeHTML := `<!doctype html><html><head><title>2017 All-City Macho King LTD - Bicycle Blue Book</title><meta name="description" content="Find out how much a 2017 All-City Macho King LTD is worth."><script type="application/ld+json">{"@context":"https://schema.org","@type":"ItemList","itemListElement":[{"@type":"ListItem","position":1,"name":"2020 All-City Macho King LTD","url":"https://www.bicyclebluebook.com/value-guide/2020-macho-king-ltd"},{"@type":"ListItem","position":2,"name":"2017 All-City Macho King LTD","url":"https://www.bicyclebluebook.com/value-guide/2017-macho-king-ltd"}]}</script></head><body><main><h1>2017 All-City Macho King LTD</h1><div class="vg-msrp-strip"><p class="vg-msrp-strip__title">Original MSRP</p><p class="text-xl">$3,399</p></div><div><p>Previous used estimate</p><p>$1,084 - $1,115</p></div><div><p>12-month projected trend</p><p><svg><path d="M1,2"/></svg>8 %</p></div></main></body></html>`
-	res, ok := ExtractHTMLOnManifest(m, liveLikeHTML, "https://www.bicyclebluebook.com/value-guide/cyclocross/all-city/macho-king-ltd/2017", "", nil)
-	if !ok || res == nil {
-		t.Fatalf("expected bicycle-blue-book match on sibling-tag valuation + ItemList page")
-	}
-	for _, want := range []string{
-		"- **Original MSRP**: $3399",
-		"- **Used Estimate Range**: $1084 - $1115",
-		"- **12-Month Projected Trend**: 8%",
-		"## Models",
-		"2020 All-City Macho King LTD",
-	} {
-		if !strings.Contains(res.Markdown, want) {
-			t.Fatalf("bicycle-blue-book missing %q in Markdown:\n%s", want, res.Markdown)
-		}
 	}
 }
 

@@ -121,9 +121,10 @@ func TestAdapterLiveStatus(t *testing.T) {
 		t.Fatalf("read %s: %v", readmePath, err)
 	}
 	readme := string(readmeBytes)
+	wantLine9 := fmt.Sprintf("%d/%d site adapters verified keyless", counted["works"], live.Total)
 	wantWorked := fmt.Sprintf("**%d of %d**", counted["works"], live.Total)
 	wantKeys := fmt.Sprintf("**%d** required a user-supplied API key", counted["needs_key"])
-	for _, needle := range []string{live.CheckedAt, "docs/adapters/live-status.json", wantWorked, wantKeys} {
+	for _, needle := range []string{live.CheckedAt, "docs/adapters/live-status.json", wantLine9, wantWorked, wantKeys} {
 		if !strings.Contains(readme, needle) {
 			t.Errorf("README.md missing expected live-status reference %q", needle)
 		}
@@ -179,5 +180,77 @@ func TestAdaptersDeclareAuthMode(t *testing.T) {
 	}
 	if len(invalid) > 0 {
 		t.Fatalf("invalid auth_mode values: %v", invalid)
+	}
+}
+
+func TestNoRemovedAdaptersOrDomainsReintroduced(t *testing.T) {
+	regPath := filepath.Join("..", "..", "docs", "adapters", "removed-adapters.json")
+	rawReg, err := os.ReadFile(regPath)
+	if err != nil {
+		t.Fatalf("read %s: %v", regPath, err)
+	}
+	var reg struct {
+		SharedDomainsExempt []string `json:"sharedDomainsExempt"`
+		Removed             []struct {
+			ID      string   `json:"id"`
+			Reason  string   `json:"reason"`
+			Domains []string `json:"domains"`
+		} `json:"removed"`
+	}
+	if err := json.Unmarshal(rawReg, &reg); err != nil {
+		t.Fatalf("unmarshal %s: %v", regPath, err)
+	}
+
+	normDom := func(d string) string {
+		s := strings.ToLower(strings.TrimSpace(d))
+		s = strings.TrimPrefix(s, "*.")
+		s = strings.TrimPrefix(s, "www.")
+		return strings.TrimSuffix(s, ".")
+	}
+	exempt := make(map[string]bool, len(reg.SharedDomainsExempt))
+	for _, d := range reg.SharedDomainsExempt {
+		exempt[normDom(d)] = true
+	}
+	blockedIDs := make(map[string]string, len(reg.Removed))
+	blockedDomains := make(map[string]string)
+	for _, entry := range reg.Removed {
+		blockedIDs[entry.ID] = entry.Reason
+		for _, d := range entry.Domains {
+			nd := normDom(d)
+			if nd != "" && !exempt[nd] {
+				blockedDomains[nd] = entry.ID + " (" + entry.Reason + ")"
+			}
+		}
+	}
+
+	compiledPath := filepath.Join("manifests", "compiled.json")
+	rawCompiled, err := os.ReadFile(compiledPath)
+	if err != nil {
+		t.Fatalf("read %s: %v", compiledPath, err)
+	}
+	var compiled struct {
+		Manifests []struct {
+			ID       string   `json:"id"`
+			AuthMode string   `json:"auth_mode"`
+			Domains  []string `json:"domains"`
+		} `json:"manifests"`
+	}
+	if err := json.Unmarshal(rawCompiled, &compiled); err != nil {
+		t.Fatalf("unmarshal %s: %v", compiledPath, err)
+	}
+
+	for _, m := range compiled.Manifests {
+		if m.AuthMode == "key" {
+			continue
+		}
+		if reason, hit := blockedIDs[m.ID]; hit {
+			t.Errorf("removed adapter %q (%s) was reintroduced as keyless; see docs/adapters/removed-adapters.json", m.ID, reason)
+		}
+		for _, d := range m.Domains {
+			nd := normDom(d)
+			if src, hit := blockedDomains[nd]; hit {
+				t.Errorf("adapter %q declares removed domain %q (blocked by %s); see docs/adapters/removed-adapters.json", m.ID, d, src)
+			}
+		}
 	}
 }

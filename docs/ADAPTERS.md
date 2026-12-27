@@ -30,8 +30,9 @@ coding agent write an adapter, give it [ADAPTER-AGENT-PROMPT.md](ADAPTER-AGENT-P
    ./edgefetch adapter-where https://rubygems.org/gems/rails
    ```
 
-2. Read the site's `robots.txt`. If it disallows the API path, use `htmlRoutes` on the public pages. If it disallows
-   those too, or says `ai-input=no`, do not write an adapter.
+2. Read the site's `robots.txt` and check `docs/adapters/removed-adapters.json`. If the domain is listed there (enforced
+   by `TestNoRemovedAdaptersOrDomainsReintroduced`), or if `robots.txt` disallows the API path and public pages (or says
+   `ai-input=no`), do not write a keyless adapter.
 
 3. Create the files. The default template is for an API or feed, `--html` is for pages.
 

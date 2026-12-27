@@ -37,13 +37,10 @@ func TestGovManifestsOnDiskAndArcGISNarrowed(t *testing.T) {
 		"municipal-cms-pack",
 		"boarddocs",
 		"civicclerk",
-		"primegov",
 		"agenda-portal-pack",
 		"laserfiche-weblink",
-		"accela-citizen-access",
 		"tyler-energov",
 		"opengov-portals",
-		"public-bid-portals",
 		"arcgis-hub",
 		"dkan",
 		"opendatasoft",
@@ -194,17 +191,6 @@ func TestGovHTMLExtractorsAndGuardrails(t *testing.T) {
 		t.Fatalf("laserfiche-weblink failed: res=%+v", lfRes)
 	}
 
-	// 6. Accela Citizen Access: extracts CapDetail spans, rejects Default.aspx "Message Bar" without permit fields
-	accGood := `<!doctype html><html><head><title>Accela Citizen Access</title></head><body><h1>Message Bar</h1><span id="ctl00_PlaceHolderMain_lblPermitNumber">PMT-3398658</span><span id="ctl00_PlaceHolderMain_lblPermitType">Combination Building Permit</span><span id="ctl00_PlaceHolderMain_lblRecordStatus">Closed</span><div id="ctl00_PlaceHolderMain_divWorkLocation">1200 Third Ave, San Diego, CA</div></body></html>`
-	rawAcc, okAcc := readPageJSON("accela-citizen-access", accGood, "https://aca-prod.accela.com/SANDIEGO/Cap/CapDetail.aspx?Module=DSD&capID1=REC26")
-	if !okAcc || !strings.Contains(rawAcc, "PMT-3398658") || !strings.Contains(rawAcc, "Combination Building Permit") {
-		t.Fatalf("accela-citizen-access positive failed: ok=%v raw=%s", okAcc, rawAcc)
-	}
-	accBad := `<!doctype html><html><head><title>Accela Citizen Access</title></head><body><h1>Message Bar</h1><form id="aspnetForm"><input name="txtSearch" /></form></body></html>`
-	if _, ok := readPageJSON("accela-citizen-access", accBad, "https://aca-prod.accela.com/SANDIEGO/Default.aspx"); ok {
-		t.Fatalf("accela-citizen-access must reject Default.aspx without permit fields")
-	}
-
 	// 7. Tyler EnerGov rejects unhydrated AngularJS SPA shell "Welcome to portal home"
 	egBad := `<!doctype html><html ng-app="app.main"><head><title>SelfService Public Site</title></head><body><h1>Welcome to portal home</h1><div ui-view></div></body></html>`
 	if _, ok := readPageJSON("tyler-energov", egBad, "https://energovweb.capecoral.gov/EnerGovProd/selfservice"); ok {
@@ -219,17 +205,6 @@ func TestGovHTMLExtractorsAndGuardrails(t *testing.T) {
 	ogGood := `<!doctype html><html><head><title>City of Torrance Transparency</title></head><body><script>window.gon = {"entity":{"name":"City of Torrance"},"currentFiscalYear":"2026","views":[{"id":"v1","title":"Annual Operating Budget"}]};</script><div id="App"><p>Explore annual operating budgets, capital projects, and department expenditures.</p></div></body></html>`
 	if rawOG, ok := readPageJSON("opengov-portals", ogGood, "https://torranceca.opengov.com/transparency"); !ok || !strings.Contains(rawOG, "City of Torrance") {
 		t.Fatalf("opengov-portals positive failed: ok=%v raw=%s", ok, rawOG)
-	}
-
-	// 9. Public Bid Portals: public BidNet page WITH header .loginWindow + real bid fields SUCCEEDS; login-gated page returns nil
-	bidPublic := `<!doctype html><html><head><title>W. 38th Ave Multimodal Improvements</title><script type="application/ld+json">{"@type":"Organization","name":"City and County of Denver"}</script></head><body><header><div class="loginWindow"><input type="password" name="pwd" /><a href="/login">Login</a></div></header><main><h1>202686685 - W. 38th Ave. Multimodal Improvements Design Services</h1><div class="mets-field"><div class="mets-field-label">Reference Number</div><div class="mets-field-body">0000443656</div></div><div class="mets-field"><div class="mets-field-label">Closing Date</div><div class="mets-field-body">2026-12-15 14:00 MST</div></div></main></body></html>`
-	rawBid, okBid := readPageJSON("public-bid-portals", bidPublic, "https://www.bidnetdirect.com/colorado/solicitations/open-bids/W-38th-Ave-Multimodal-Improvements-Design-Services/0000443656")
-	if !okBid || !strings.Contains(rawBid, "0000443656") || !strings.Contains(rawBid, "City and County of Denver") {
-		t.Fatalf("public-bid-portals must extract public BidNet page with header loginWindow: ok=%v raw=%s", okBid, rawBid)
-	}
-	bidGated := `<!doctype html><html><head><title>BidNet Direct</title></head><body><main><h1>Sign In to View Documents</h1><p>You must be logged in and register to download solicitation attachments.</p><form><input type="password" name="password" /></form></main></body></html>`
-	if _, ok := readPageJSON("public-bid-portals", bidGated, "https://www.bidnetdirect.com/colorado/solicitations/download/0000443656"); ok {
-		t.Fatalf("public-bid-portals must return nil on login-gated download page")
 	}
 
 	// 11. Agenda Portal Pack (eScribe positive + empty WebForms shell rejected)
@@ -330,8 +305,8 @@ func TestGovJSONAndTextFormatters(t *testing.T) {
 func TestGovFixturesJSONValid(t *testing.T) {
 	catAIDs := []string{
 		"civicplus", "granicus-govdelivery", "municipal-cms-pack", "boarddocs",
-		"civicclerk", "primegov", "agenda-portal-pack", "laserfiche-weblink",
-		"accela-citizen-access", "tyler-energov", "opengov-portals", "public-bid-portals",
+		"civicclerk", "agenda-portal-pack", "laserfiche-weblink",
+		"tyler-energov", "opengov-portals",
 		"arcgis-hub", "dkan", "opendatasoft", "junar-tyler-data",
 	}
 	for _, id := range catAIDs {
@@ -379,13 +354,6 @@ func TestGovDKANExcludedHostsAndPublicBidHeader(t *testing.T) {
 	}
 	if m, ok := ResolveDeclarativeTwin("https://data.medicaid.gov/dataset/ae4d5347-5137-5f6c-b66c-3420fa0316d8"); !ok || m == nil || m.AdapterID != "medicaid-nadac" {
 		t.Fatalf("medicaid-nadac must match data.medicaid.gov: ok=%v m=%+v", ok, m)
-	}
-
-	// Public Bid Portals: concise (<65w) BidNet solicitation with header .loginWindow password input extracts cleanly
-	conciseBidNet := `<!doctype html><html><head><title>RFP-2026-101 - Snow Plowing</title></head><body><header><div class="loginWindow"><input type="password" name="pwd"/><a href="/login">Login</a></div></header><main><h1>RFP-2026-101 - Snow Plowing</h1><div class="mets-field"><div class="mets-field-label">Reference Number</div><div class="mets-field-body">0000443657</div></div><div class="mets-field"><div class="mets-field-label">Closing Date</div><div class="mets-field-body">2026-12-20</div></div><div class="mets-field"><div class="mets-field-label">Location</div><div class="mets-field-body">Denver, CO</div></div></main></body></html>`
-	rawBid, okBid := readPageJSON("public-bid-portals", conciseBidNet, "https://www.bidnetdirect.com/colorado/solicitations/open-bids/rfp/0000443657")
-	if !okBid || !strings.Contains(rawBid, "0000443657") || !strings.Contains(rawBid, "Snow Plowing") {
-		t.Fatalf("public-bid-portals concise solicitation with header .loginWindow failed: ok=%v raw=%s", okBid, rawBid)
 	}
 }
 

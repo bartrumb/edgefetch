@@ -767,13 +767,17 @@ func isLoopbackHostnameOnly(h string) bool {
 }
 
 func (s *Server) validateTokenlessLoopbackRequest(r *http.Request) (int, string) {
+	allowExt := r.URL.Path == "/v1/ingest-tab" && r.Method == http.MethodPost && r.Header.Get("X-EdgeFetch-Clipper") == "1"
 	return hubrules.ValidateTokenlessRequest(
 		r.Method,
 		r.Host,
 		r.Header.Get("Origin"),
 		r.Header.Get("Sec-Fetch-Site"),
 		r.Header.Get("Content-Type"),
-		hubrules.TokenlessGuardOptions{AllowedLoopbackPort: s.cfg.AllowedLoopbackPort},
+		hubrules.TokenlessGuardOptions{
+			AllowedLoopbackPort:         s.cfg.AllowedLoopbackPort,
+			AllowBrowserExtensionOrigin: allowExt,
+		},
 	)
 }
 

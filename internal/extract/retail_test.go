@@ -29,15 +29,6 @@ func retailDecodeFormattedDoc(t *testing.T, raw string) *DeclarativeFormattedDoc
 	return &doc
 }
 
-func retailDecodeHTMLResult(t *testing.T, raw string) *DeclarativePostFetchResult {
-	t.Helper()
-	var res DeclarativePostFetchResult
-	if err := json.Unmarshal([]byte(raw), &res); err != nil {
-		t.Fatalf("failed to unmarshal DeclarativePostFetchResult: %v\nraw=%s", err, raw)
-	}
-	return &res
-}
-
 func TestRetailManifestSchemasAndRouting(t *testing.T) {
 	slugs := []string{
 		"bestbuy",
@@ -46,12 +37,7 @@ func TestRetailManifestSchemasAndRouting(t *testing.T) {
 		"etsy",
 		"kroger",
 		"target",
-		"home-depot-lowes",
 		"costco-sams-club",
-		"electronics-retail-specs",
-		"home-goods-jsonld",
-		"auto-parts-fitment",
-		"hardware-farm-specs",
 		"google-shopping-feed",
 		"product-feed-discovery",
 	}
@@ -110,12 +96,6 @@ func TestRetailManifestSchemasAndRouting(t *testing.T) {
 	}
 	if parsed["costco-sams-club"].MinIntervalMs < 3000 || parsed["costco-sams-club"].HTMLRoutes[0].EffectiveMode() != "dsl_v2" {
 		t.Fatalf("costco-sams-club.yaml mode/interval mismatch: %+v", parsed["costco-sams-club"])
-	}
-
-	// home-depot-lowes low-rate policy fields
-	hdl := parsed["home-depot-lowes"]
-	if hdl.MinIntervalMs < 3000 || hdl.MaxConcurrent != 1 || !hdl.StrictRobots {
-		t.Fatalf("home-depot-lowes.yaml policy mismatch: interval=%d concurrent=%d strict=%v", hdl.MinIntervalMs, hdl.MaxConcurrent, hdl.StrictRobots)
 	}
 
 	// #143 & universal feed routing and non-hijacking exclusions
@@ -289,54 +269,6 @@ func TestRetailFeedXMLFormatters(t *testing.T) {
 }
 
 func TestRetailHTMLExtractorsAndFitment(t *testing.T) {
-	// Home Depot / Lowe's: JSON-LD Product ONLY
-	hdlHTML := `<!doctype html><html><head><title>Milwaukee M18 FUEL Drill</title><script type="application/ld+json">{"@context":"https://schema.org","@type":"Product","name":"M18 FUEL 1/2 in. Cordless Hammer Drill Driver","sku":"320326137","mpn":"2904-20","gtin12":"045242637089","offers":{"@type":"Offer","price":"199.00","priceCurrency":"USD","availability":"https://schema.org/InStock"}}</script></head><body><h1>M18 FUEL Drill</h1></body></html>`
-	rawHDL, okHDL := readPageJSON("home-depot-lowes", hdlHTML, "https://www.homedepot.com/p/Milwaukee-M18-FUEL/320326137")
-	if !okHDL {
-		t.Fatalf("home-depot-lowes failed")
-	}
-	resHDL := retailDecodeHTMLResult(t, rawHDL)
-	if resHDL.ExtractorID != "home-depot-lowes" || resHDL.Records[0]["gtin"] != "045242637089" {
-		t.Fatalf("home-depot-lowes unexpected: %+v", resHDL)
-	}
-	// Non-Product DOM/WebPage must return false for #137
-	if _, o := readPageJSON("home-depot-lowes", `<html><head><title>Drill</title><script type="application/ld+json">{"@type":"WebPage","name":"Drill"}</script></head><body><h1>Drill</h1><p>No Product JSON-LD here.</p></body></html>`, "https://www.homedepot.com/p/drill/123"); o {
-		t.Fatalf("home-depot-lowes must reject pages without Product/ProductGroup JSON-LD")
-	}
-
-	// Electronics Retail Specs (Micro Center @graph + div.spec-body)
-	mcHTML := `<!doctype html><html><head><title>AMD Ryzen 7 7800X3D | Micro Center</title><script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","name":"Micro Center"},{"@type":"Product","name":"AMD Ryzen 7 7800X3D Raphael AM5","sku":"682542","mpn":"1000001922","gtin12":"730143314930","brand":{"@type":"Brand","name":"AMD"},"offers":{"@type":"Offer","price":"389.99","priceCurrency":"USD"}}]}</script></head><body><h1>AMD Ryzen 7 7800X3D</h1><div class="spec-body"><div>Socket</div><div>AM5</div></div><div class="spec-body"><div>Cores</div><div>8-Core</div></div></body></html>`
-	rawMC, okMC := readPageJSON("electronics-retail-specs", mcHTML, "https://www.microcenter.com/product/678482/amd-ryzen-7-7800x3d")
-	if !okMC || !strings.Contains(rawMC, "730143314930") || !strings.Contains(rawMC, "AM5") {
-		t.Fatalf("electronics-retail-specs failed: ok=%v raw=%s", okMC, rawMC)
-	}
-
-	hgHTML := `<!doctype html><html><head><title>Solid Oak Bookshelf | Wayfair</title><script type="application/ld+json">{"@context":"https://schema.org","@type":"Product","name":"Solid White Oak 5-Tier Bookshelf","sku":"WF-140","gtin13":"4006381333931","material":"Solid Oak","color":"Natural","width":{"@type":"QuantitativeValue","value":"36","unitText":"in"},"offers":{"@type":"Offer","price":"449.00","priceCurrency":"USD"}}</script></head><body><h1>Solid White Oak 5-Tier Bookshelf</h1></body></html>`
-	if r, o := readPageJSON("home-goods-jsonld", hgHTML, "https://www.wayfair.com/furniture/pdp/solid-oak-bookshelf-wf140.html"); !o || !strings.Contains(r, "Solid Oak") || !strings.Contains(r, "4006381333931") {
-		t.Fatalf("home-goods-jsonld failed: ok=%v raw=%s", o, r)
-	}
-
-	// Auto Parts Fitment (Vehicle JSON-LD + additionalProperty + HTML fitment table)
-	apHTML := `<!doctype html><html><head><title>Duralast Gold Ceramic Front Brake Pads DG1410</title><script type="application/ld+json">{"@context":"https://schema.org","@type":"Product","name":"Duralast Gold Ceramic Front Brake Pads DG1410","sku":"DG1410","mpn":"DG1410","gtin12":"012345678905","brand":{"@type":"Brand","name":"Duralast Gold"},"offers":{"@type":"Offer","price":"64.99","priceCurrency":"USD"},"isRelatedTo":{"@type":"Vehicle","vehicleModelDate":"2022","manufacturer":"Toyota","model":"Tacoma","vehicleEngine":{"@type":"EngineSpecification","name":"3.5L V6"}}}</script></head><body><section class="fitment-table"><table><tr><th>Year</th><th>Make</th><th>Model</th><th>Engine</th></tr><tr><td>2023</td><td>Toyota</td><td>Tacoma</td><td>3.5L V6</td></tr></table></section></body></html>`
-	rawAP, okAP := readPageJSON("auto-parts-fitment", apHTML, "https://www.autozone.com/brakes/dg1410/141001_0_0")
-	if !okAP {
-		t.Fatalf("auto-parts-fitment failed")
-	}
-	resAP := retailDecodeHTMLResult(t, rawAP)
-	fitObj, okFit := resAP.Records[0]["fitment"].(map[string]any)
-	if !okFit || fitObj["year"] != "2022" || fitObj["make"] != "Toyota" || fitObj["model"] != "Tacoma" || fitObj["engine"] != "3.5L V6" {
-		t.Fatalf("auto-parts-fitment missing structured fitment: %+v", resAP.Records[0])
-	}
-	if resAP.Records[0]["sku"] != "DG1410" || !strings.Contains(resAP.Markdown, "## Vehicle Fitment") {
-		t.Fatalf("auto-parts-fitment missing sku or fitment markdown: %+v", resAP)
-	}
-
-	// Hardware & Farm Specs (Harbor Freight __APOLLO_STATE__)
-	hfHTML := `<!doctype html><html><head><title>BAUER 20V Brushless Cordless Drill Kit</title></head><body><script>window.__APOLLO_STATE__ = {"SimpleProduct:59420":{"__typename":"SimpleProduct","sku":"59420","name":"20V Brushless Cordless 1/2 in. Drill/Driver Kit","price_range":{"minimum_price":{"final_price":{"value":79.99,"currency":"USD"}}}}};</script></body></html>`
-	if r, o := readPageJSON("hardware-farm-specs", hfHTML, "https://www.harborfreight.com/20v-brushless-drill-59420.html"); !o || !strings.Contains(r, "59420") || !strings.Contains(r, "79.99") {
-		t.Fatalf("hardware-farm-specs Apollo failed: ok=%v raw=%s", o, r)
-	}
-
 	// Product Feed Discovery dsl:2 must reject SAP RMK job feeds containing <g:employer> / <g:job_title>
 	pfdRaw, errPFD := os.ReadFile(resolveManifestPath("product-feed-discovery"))
 	if errPFD != nil {
@@ -355,32 +287,6 @@ func TestRetailHTMLExtractorsAndFitment(t *testing.T) {
 	for _, attr := range []string{`type="application/ld&#x2B;json"`, `type="application/ld&#43;json"`, `type="application/ld&#x2b;json; charset=utf-8"`} {
 		if !IsJSONLDScriptAttr(attr) {
 			t.Fatalf("IsJSONLDScriptAttr(%q) = false, want true", attr)
-		}
-	}
-
-	// Negative HTML shells across all 5 HTML modes
-	negShells := []struct {
-		name string
-		url  string
-		html string
-	}{
-		{"404", "https://www.homedepot.com/p/missing", `<html><head><title>404 Page Not Found</title></head><body><h1>404</h1></body></html>`},
-		{"error-url", "https://www.homedepot.com/error", `<html><head><title>Product</title></head><body><h1>Unavailable</h1></body></html>`},
-		{"maintenance", "https://www.wayfair.com/pdp/1", `<html><head><title>Scheduled Maintenance</title></head><body><h1>Maintenance</h1></body></html>`},
-		{"akamai-403", "https://www.lowes.com/pd/1", `<html><head><title>Access Denied</title></head><body><p>Reference #18.abc on errors.edgesuite.net</p></body></html>`},
-		{"empty-spa", "https://www.autozone.com/pdp/1", `<!doctype html><html><head><title>AutoZone</title></head><body><div id="root"></div><script src="/app.js"></script></body></html>`},
-	}
-	for _, mode := range []string{
-		"home-depot-lowes",
-		"electronics-retail-specs",
-		"home-goods-jsonld",
-		"auto-parts-fitment",
-		"hardware-farm-specs",
-	} {
-		for _, neg := range negShells {
-			if _, ok := readPageJSON(mode, neg.html, neg.url); ok {
-				t.Fatalf("mode %s unexpectedly accepted negative shell %s", mode, neg.name)
-			}
 		}
 	}
 }

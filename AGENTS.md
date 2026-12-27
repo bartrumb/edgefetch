@@ -14,7 +14,9 @@
    the address check at dial time (`RejectNonPublicPeer`), and stopping at a block or a CAPTCHA. Browser disguises,
    TLS fingerprint spoofing and CAPTCHA solvers are out of scope.
 5. **Adapters are data.** The YAML in `internal/extract/adapters/` and the extractors in `internal/extract` and
-   `internal/jobs` turn a URL and a body into a record. They get no secrets and no network access.
+   `internal/jobs` turn a URL and a body into a record. They get no secrets and no network access. Do not re-add keyless
+   adapters or domains listed in `docs/adapters/removed-adapters.json` (enforced by
+   `TestNoRemovedAdaptersOrDomainsReintroduced`).
 6. **Read untrusted input in linear time**, within a size limit. No nested quantifiers, no rescanning from each `<`.
    Timing belongs in benchmarks, not in unit tests.
 7. **Do not bend tests.** Never loosen an assertion, raise a limit or add a skip to get a green run, and never rerun a

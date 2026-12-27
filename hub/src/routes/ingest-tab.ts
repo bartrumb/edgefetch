@@ -11,7 +11,7 @@ import type { RouteContext } from './context';
 const CORS = {
   'access-control-allow-origin': '*',
   'access-control-allow-methods': 'POST, OPTIONS',
-  'access-control-allow-headers': 'Authorization, Content-Type',
+  'access-control-allow-headers': 'Authorization, Content-Type, X-EdgeFetch-Clipper',
 };
 
 interface TabRefusal {

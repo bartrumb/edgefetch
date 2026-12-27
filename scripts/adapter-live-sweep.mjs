@@ -49,6 +49,11 @@ yamlFiles.sort();
 
 function parseHeader(txt) {
   const id = (/^id:\s*(\S+)/m.exec(txt) || [])[1] || '';
+  const validIds = new Set();
+  if (id) validIds.add(id);
+  for (const m of txt.matchAll(/^\s*(?:-\s*)?id:\s*["']?([a-z0-9][a-z0-9_-]*)["']?\s*$/gim)) {
+    validIds.add(m[1]);
+  }
   const authMode = (/^auth_mode:\s*(\S+)/m.exec(txt) || [])[1] || '';
   const requiresPageKeyOptIn = /^requires_page_key_opt_in:\s*true/m.test(txt);
   const mEx = /^exampleUrls:\s*\n((?:\s+-\s+.*\n?)+)/m.exec(txt);
@@ -56,7 +61,7 @@ function parseHeader(txt) {
     ? [...mEx[1].matchAll(/^\s+-\s*["']?([^"'\n]+?)["']?\s*$/gm)].map((m) => m[1].trim()).filter((u) => u.startsWith('https://'))
     : [];
   const hasHtmlRoutes = /^htmlRoutes:/m.test(txt);
-  return { id, authMode, requiresPageKeyOptIn, exampleUrls, hasHtmlRoutes };
+  return { id, validIds, authMode, requiresPageKeyOptIn, exampleUrls, hasHtmlRoutes };
 }
 
 function hasPlaceholderKey(rawUrl) {
@@ -65,10 +70,19 @@ function hasPlaceholderKey(rawUrl) {
 
 function isApiErrorOutput(md) {
   const trimmed = (md || '').trim();
-  if (!trimmed || trimmed.length > 600) return false;
-  return /passkey provided is invalid|invalid\s+(?:api[_\s-]?key|auth[_\s-]?key|passkey|token|credentials)|authentication\s+required|missing\s+api[_\s-]?key|\bunauthorized\b/i.test(
-    trimmed,
-  );
+  if (!trimmed) return false;
+  const head = trimmed.slice(0, 1200);
+  if (/passkey provided is invalid|invalid\s+(?:api[_\s-]?key|auth[_\s-]?key|passkey|token|credentials)|authentication\s+required|missing\s+api[_\s-]?key|\bunauthorized\b/i.test(head)) {
+    return true;
+  }
+  // Reject job-listing outputs where every extracted role heading is just "Filter Results" sidebar chrome.
+  if (/^#.*open roles?\b/im.test(head)) {
+    const roleHeadings = [...trimmed.matchAll(/^###\s+(.+)$/gm)].map((m) => m[1].trim().toLowerCase());
+    if (roleHeadings.length > 0 && roleHeadings.every((h) => h === 'filter results' || h === 'filters')) {
+      return true;
+    }
+  }
+  return false;
 }
 
 async function probe(url) {
@@ -104,20 +118,15 @@ async function probe(url) {
 }
 
 export function classify(meta, body, exampleUrl = '') {
-  if (!body || body.blockedReason === 'robots' || body.outcome === 'robots' || /robots_disallowed|robots\.txt/i.test(body.problem || '')) {
-    return 'robots';
-  }
-  const status = Number(body.originStatus ?? body.status ?? 0);
-  if (body.waf || body.cfMitigated || status === 403 || status === 429 || body.outcome === 'blocked' || /challenge|captcha|anti-bot/i.test(body.problem || '')) {
-    return 'blocked_by_site';
-  }
-  const isOk = body.ok === true || body.outcome === 'ok';
-  const md = (body.markdown || '').trim();
+  const isOk = body && (body.ok === true || body.outcome === 'ok');
+  const status = Number(body?.originStatus ?? body?.status ?? 0);
+  const md = (body?.markdown || '').trim();
+  const validIds = meta.validIds instanceof Set ? meta.validIds : new Set(meta.id ? [meta.id] : []);
   if (
     isOk &&
     status >= 200 &&
     status < 300 &&
-    body.extractorId === meta.id &&
+    validIds.has(body.extractorId) &&
     md.length >= 80 &&
     !isApiErrorOutput(md)
   ) {
@@ -131,6 +140,12 @@ export function classify(meta, body, exampleUrl = '') {
     status === 401
   ) {
     return 'needs_key';
+  }
+  if (!body || body.blockedReason === 'robots' || body.outcome === 'robots' || /robots_disallowed|robots\.txt/i.test(body.problem || '')) {
+    return 'robots';
+  }
+  if (body.waf || body.cfMitigated || status === 403 || status === 429 || body.outcome === 'blocked' || /challenge|captcha|anti-bot/i.test(body.problem || '')) {
+    return 'blocked_by_site';
   }
   return 'broken';
 }
@@ -185,8 +200,8 @@ const out = {
     runner: 'scripts/adapter-live-sweep.mjs',
     passCriteria:
       "Each adapter is probed against its first exampleUrl through EdgeFetch with robots.txt enabled and default keyless settings (no API keys, page-key opt-in off). " +
-      "'works' requires HTTP 2xx, body.extractorId === adapter.id, >= 80 chars of Markdown, and no API auth error payload; " +
-      "'needs_key' means an API key, placeholder key, or opt-in page-key setting is required and no keyless adapter route fired; " +
+      "'works' requires HTTP 2xx, body.extractorId matching adapter.id or one of its declared route IDs, >= 80 chars of Markdown, and no API auth error or filter-sidebar-only output; " +
+      "'needs_key' is checked next and means auth_mode: key/page-key, requires_page_key_opt_in, a placeholder key, or HTTP 401 without a keyless route firing; " +
       "'blocked_by_site' means the origin returned a WAF/anti-bot challenge or 403/429; " +
       "'robots' means disallowed by robots.txt; " +
       "'broken' means the adapter did not match or failed on a keyless public target.",

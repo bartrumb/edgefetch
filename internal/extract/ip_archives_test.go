@@ -127,17 +127,7 @@ func TestIpArchivesPPUBSAndCopyrightOffice(t *testing.T) {
 	}
 }
 
-func TestIpArchivesLocGovAndChroniclingAmerica(t *testing.T) {
-	// LOC single item ?fo=json
-	locItem := `{"item":{"id":"https://www.loc.gov/item/2014645520/","title":"Abraham Lincoln papers: Series 1. General Correspondence.","date":"1863-01-01","call_number":"MSS30189","format_headings":["Manuscripts"],"subject":["Lincoln, Abraham","United States--History--Civil War"],"contributor_names":["Lincoln, Abraham"],"description":["Draft emancipation proclamation correspondence."]}}`
-	locDoc, locOK := formatTwin("loc-gov", []byte(locItem), nil, "https://www.loc.gov/item/2014645520/?fo=json")
-	if !locOK || locDoc == nil || !strings.Contains(locDoc.Markdown, "Abraham Lincoln") || !strings.Contains(locDoc.Markdown, "MSS30189") {
-		t.Fatalf("loc-gov item failed: ok=%v doc=%+v", locOK, locDoc)
-	}
-	if _, badLoc := formatTwin("loc-gov", []byte(`{"status":404,"message":"Not found"}`), nil, "https://www.loc.gov/item/missing/?fo=json"); badLoc {
-		t.Fatalf("expected LOC 404 JSON to be rejected")
-	}
-
+func TestIpArchivesChroniclingAmerica(t *testing.T) {
 	// Chronicling America: both modern loc.gov collection ?fo=json AND legacy chroniclingamerica JSON
 	caModern := `{"title":"Chronicling America","pagination":{"total":2},"results":[{"title":"New-York tribune. [volume]","date":"1866-04-10","id":"https://www.loc.gov/item/sn83030214/","contributor":["New York, N.Y."]}]}`
 	caDoc, caOK := formatTwin("chronicling-america", []byte(caModern), nil, "https://www.loc.gov/collections/chronicling-america/?fo=json")
@@ -212,7 +202,6 @@ func TestIpArchivesManifestsParseAndRoutingGuards(t *testing.T) {
 		"uspto-tsdr",
 		"uspto-ppubs",
 		"copyright-office",
-		"loc-gov",
 		"chronicling-america",
 		"national-archives",
 		"dpla",
@@ -258,25 +247,11 @@ func TestIpArchivesManifestsParseAndRoutingGuards(t *testing.T) {
 		}
 	}
 
-	loc := byID["loc-gov"]
 	ca := byID["chronicling-america"]
-	if !loc.StrictRobots || loc.MinIntervalMs < 5000 {
-		t.Fatalf("loc-gov must enforce strict_robots=true and min_interval_ms>=5000, got strict=%v interval=%d", loc.StrictRobots, loc.MinIntervalMs)
-	}
 	if !ca.StrictRobots || ca.MinIntervalMs < 5000 || !ca.UniversalEngine {
 		t.Fatalf("chronicling-america must enforce universalEngine=true, strict_robots=true, min_interval_ms>=5000")
 	}
 
-	// vs partition checks
-	if locItemMatch, okLoc := ipTestResolveManifest(t, loc, "https://loc.gov/item/2014645520/"); !okLoc || locItemMatch.FetchURL != "https://www.loc.gov/item/2014645520/?fo=json" {
-		t.Fatalf("loc-gov failed rewriting loc.gov/item to www.loc.gov/?fo=json: ok=%v match=%+v", okLoc, locItemMatch)
-	}
-	if locSearch, okSearch := ipTestResolveManifest(t, loc, "https://www.loc.gov/search/?q=lincoln"); okSearch || locSearch != nil {
-		t.Fatalf("loc-gov must NOT match robots-disallowed /search/, got %+v", locSearch)
-	}
-	if locCA, okLocCA := ipTestResolveManifest(t, loc, "https://www.loc.gov/collections/chronicling-america/"); okLocCA || locCA != nil {
-		t.Fatalf("loc-gov must reserve chronicling-america collection, got %+v", locLocCAPrint(locCA))
-	}
 	if caColMatch, okCACol := ipTestResolveManifest(t, ca, "https://www.loc.gov/collections/chronicling-america/"); !okCACol || caColMatch.FetchURL != "https://www.loc.gov/collections/chronicling-america/?fo=json" {
 		t.Fatalf("chronicling-america failed matching www.loc.gov/collections/chronicling-america/: ok=%v match=%+v", okCACol, caColMatch)
 	}
@@ -292,13 +267,6 @@ func TestIpArchivesManifestsParseAndRoutingGuards(t *testing.T) {
 	if byID["hathitrust"].StrictRobots {
 		t.Fatalf("hathitrust strict_robots should be false due to CF challenge on /robots.txt")
 	}
-}
-
-func locLocCAPrint(m *DeclarativeTwinMatch) string {
-	if m == nil {
-		return "<nil>"
-	}
-	return m.FetchURL
 }
 
 func TestIpArchivesAdversarialXSSAndLatency(t *testing.T) {
@@ -320,7 +288,6 @@ func TestIpArchivesAdversarialXSSAndLatency(t *testing.T) {
 		"uspto-tsdr",
 		"uspto-ppubs",
 		"copyright-office",
-		"loc-gov",
 		"chronicling-america",
 		"national-archives",
 		"dpla",
@@ -344,7 +311,6 @@ func TestIpArchivesFixturesContentStateAndNegativeGuards(t *testing.T) {
 		"uspto-tsdr",
 		"uspto-ppubs",
 		"copyright-office",
-		"loc-gov",
 		"chronicling-america",
 		"national-archives",
 		"dpla",

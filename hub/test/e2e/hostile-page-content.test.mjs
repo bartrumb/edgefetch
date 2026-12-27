@@ -808,7 +808,7 @@ describe('hostile page text in other formats', () => {
     assert.ok(!nugetMd.replace(/`[^`\n]*`/g, '').includes('](https://evil.com/'));
   });
 
-  test('DOM, Stack Exchange, Reddit, RFC, Inertia and WordPress', async () => {
+  test('DOM, Stack Exchange, RFC, Inertia and WordPress', async () => {
     const fccUrl = 'https://fccid.io/R7BCG-E3542A';
     router.html(fccUrl, '<!doctype html><html><head><title>FCC [Phish](https://evil.com/dom)</title></head><body><h1>FCC [Phish](https://evil.com/dom)</h1><main><p>Grant details for device.</p></main></body></html>');
     const fccRes = await hub.scrape({ url: fccUrl, discoverLlmsTxt: false });
@@ -826,17 +826,6 @@ describe('hostile page text in other formats', () => {
     assert.ok(!(seRes.body.markdown ?? '').includes('](https://evil.com/'));
     assert.ok((seRes.body.markdown ?? '').includes('[SE Docs](https://example.org/docs)'));
     assert.ok((seRes.body.markdown ?? '').includes("`go'bad'`"));
-
-    const rdUrl = 'https://www.reddit.com/r/golang/comments/r7test/post/';
-    router.status('https://www.reddit.com/r/golang/comments/r7test/post/.json?limit=25', 404);
-    router.html(
-      rdUrl,
-      '<!doctype html><html><body><shreddit-post post-title="Reddit [Phish](https://evil.com/rd)" subreddit-prefixed-name="r/golang*evil*" author="bob [Phish](https://evil.com/ra)" score="[Phish](https://evil.com/rs)"><p>Body text</p></shreddit-post><shreddit-comment author="alice [Phish](https://evil.com/rc)" score="[Phish](https://evil.com/rcs)" depth="0"><p>Nice</p></shreddit-comment></body></html>',
-    );
-    const rdRes = await hub.scrape({ url: rdUrl, discoverLlmsTxt: false });
-    assert.equal(rdRes.status, 200);
-    assert.ok(!(rdRes.body.markdown ?? '').includes('](https://evil.com/'));
-    assert.ok((rdRes.body.markdown ?? '').includes('r/golang\\*evil\\*'));
 
     const jsonUrl = 'https://r7go3.example.com/payload.json';
     router.json(jsonUrl, { title: 'JSON [Phish](https://evil.com/json)', ok: true });
@@ -1008,34 +997,8 @@ describe('hostile page text in other formats', () => {
     assert.ok(hfH1.includes('\\[Phish\\]') && !hfH1.includes('[Phish]('));
   });
 
-  test('job text, forum quotes and headings', async () => {
+  test('forum quotes and headings', async () => {
     const hasUnescapedEvilLink = (md) => /(^|[^\\])\[[^\]]*\]\(https:\/\/evil\.com\//.test(md);
-
-    // gem-ats bodyPlain fallback vs HTML content
-    router.json('https://api.gem.com/job_board/v0/r9acme/job_posts/', [
-      {
-        id: 'job-plain',
-        title: 'Backend Eng',
-        content: '',
-        content_plain: '[GemPhish](https://evil.com/gem)\n# FakeGemHeading\n<img src=x onerror=1>\nPlain job description.',
-      },
-      {
-        id: 'job-html',
-        title: 'Systems Eng',
-        content: '<p>See <a href="https://r9acme.example/benefits">Benefits</a> for info.</p>',
-        content_plain: '[Ignored](https://evil.com/ignored)',
-      },
-    ]);
-    const gemPlainRes = await hub.scrape({ url: 'https://jobs.gem.com/r9acme/job-plain', discoverLlmsTxt: false });
-    assert.equal(gemPlainRes.status, 200);
-    const gemPlainMd = gemPlainRes.body.markdown ?? '';
-    assert.ok(!hasUnescapedEvilLink(gemPlainMd), `gem-ats bodyPlain leaked clickable link: ${gemPlainMd}`);
-    assert.ok(!gemPlainMd.includes('\n# FakeGemHeading') && gemPlainMd.includes('\\# FakeGemHeading'));
-    assert.ok(!gemPlainMd.includes('<img '));
-
-    const gemHtmlRes = await hub.scrape({ url: 'https://jobs.gem.com/r9acme/job-html', discoverLlmsTxt: false });
-    assert.equal(gemHtmlRes.status, 200);
-    assert.ok((gemHtmlRes.body.markdown ?? '').includes('[Benefits](https://r9acme.example/benefits)'));
 
     // xenforo quoteTitle escaping
     const xfQuoteUrl = 'https://www.mtbr.com/threads/r9-quote-topic.456/';

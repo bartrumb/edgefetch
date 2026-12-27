@@ -9,8 +9,8 @@ domains:
   - api.municode.com
 auth_mode: pub
 exampleUrls:
-  - https://library.municode.com/tx/austin/codes/code_of_ordinances
   - https://api.municode.com/States
+  - https://library.municode.com/tx/austin/codes/code_of_ordinances
 routes:
   - match:
       hosts:

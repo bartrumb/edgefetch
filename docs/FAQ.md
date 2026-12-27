@@ -19,7 +19,7 @@ EdgeFetch fits when you want a tool on your own machine, with few parts, that an
 EdgeFetch fetches a page because a person or their agent asked for it. It does not gather training data.
 
 - `robots.txt` and `Content-Signal` are checked for the first URL, each redirect, each API address that an adapter uses, and
-  each page a browser opens. A caller cannot turn this off. The person who runs the hub or node can exempt external hosts
+  the entry URL a browser opens. A caller cannot turn this off. The person who runs the hub or node can exempt external hosts
   via `ROBOTS_BYPASS_HOSTS` / `EDGEFETCH_ROBOTS_BYPASS_HOSTS`, which is logged per request.
 - Requests to one host are made one at a time on each node, and `Crawl-delay` and `Retry-After` are respected.
 - A bot challenge ends the attempt. The result says so, and names an official API when the site has one.
@@ -33,7 +33,7 @@ connection.
 
 ## Does it send anything home?
 
-The command line and the MCP server make no calls except the ones you ask for, plus `robots.txt`. Error telemetry
+The command line and the MCP server make no calls except the ones you ask for, plus `robots.txt` (and, on `scrape`, same-origin `/llms.txt` and companion `.md` checks unless disabled with `discoverLlmsTxt: false` and `preferOriginMarkdown: false`). Error telemetry
 (`EDGEFETCH_DEV_TELEMETRY`) and update checks (`EDGEFETCH_CHECK_UPDATES`) are off until you turn them on, and
 `DO_NOT_TRACK=1` overrides those as well as the `/admin` release check. A running hub downloads a public
 tracker blocklist once a day, which nodes use in the pages a browser opens; `EDGEFETCH_TRACKER_LIST=off` stops it.

@@ -20,14 +20,12 @@ func devTestResolveManifest(t *testing.T, m *DeclarativeAdapterManifest, rawURL 
 
 func TestDevManifestsAndRoutingGuards(t *testing.T) {
 	slugs := []string{
-		"deps-dev",
 		"libraries-io",
 		"docs-rs",
 		"readthedocs-sphinx",
 		"javadoc-dokka",
 		"lang-registry-pack",
 		"os-package-pack",
-		"repology",
 		"mcp-registry",
 		"mcp-directories",
 		"api-docs-portals",
@@ -48,16 +46,6 @@ func TestDevManifestsAndRoutingGuards(t *testing.T) {
 		manifests[slug] = m
 	}
 
-	// deps-dev: unscoped + scoped npm (both raw @scope and %40scope) + direct API
-	if tw, ok := devTestResolveManifest(t, manifests["deps-dev"], "https://deps.dev/npm/express", DeclarativeResolveOptions{}); !ok || tw == nil || tw.FetchURL != "https://api.deps.dev/v3/systems/npm/packages/express" {
-		t.Fatalf("deps-dev unscoped failed: ok=%v tw=%+v", ok, tw)
-	}
-	for _, scopedURL := range []string{"https://deps.dev/npm/@babel/core", "https://deps.dev/npm/%40babel/core"} {
-		if tw, ok := devTestResolveManifest(t, manifests["deps-dev"], scopedURL, DeclarativeResolveOptions{}); !ok || tw == nil || tw.FetchURL != "https://api.deps.dev/v3/systems/npm/packages/%40babel%2Fcore" {
-			t.Fatalf("deps-dev scoped npm (%s) failed: ok=%v tw=%+v", scopedURL, ok, tw)
-		}
-	}
-
 	// libraries-io: auth_mode=key, no HTML fallback, scoped npm (@scope and %40scope) -> %40babel%2Fcore
 	if manifests["libraries-io"].AuthMode != "key" || len(manifests["libraries-io"].HTMLRoutes) != 0 {
 		t.Fatalf("libraries-io must have auth_mode=key and no htmlRoutes")
@@ -68,14 +56,6 @@ func TestDevManifestsAndRoutingGuards(t *testing.T) {
 	for _, scopedURL := range []string{"https://libraries.io/npm/@babel/core", "https://libraries.io/npm/%40babel/core"} {
 		if tw, ok := devTestResolveManifest(t, manifests["libraries-io"], scopedURL, DeclarativeResolveOptions{}); !ok || tw == nil || tw.FetchURL != "https://libraries.io/api/npm/%40babel%2Fcore" {
 			t.Fatalf("libraries-io scoped npm (%s) failed: ok=%v tw=%+v", scopedURL, ok, tw)
-		}
-	}
-
-	// jsr-io: htmlRoutes npm_scope matches both raw /@std/path and percent-encoded /%40std/path
-	jsrMD := "Skip to main content\n[Packages](/packages)\n# @std/path\nPublished 1.0.8\n[Overview](/@std/path) [Docs](/@std/path/doc)\nCross-platform path utilities for Deno and the web."
-	for _, jsrURL := range []string{"https://jsr.io/@std/path", "https://jsr.io/%40std/path"} {
-		if res, ok := ApplyDeclarativeHTMLExtractor("", jsrURL, jsrMD, nil); !ok || res == nil || res.ExtractorID != "jsr-io" || !strings.Contains(res.Markdown, "Cross-platform path utilities") {
-			t.Fatalf("jsr-io npm_scope extraction failed for %s: ok=%v res=%+v", jsrURL, ok, res)
 		}
 	}
 
@@ -138,10 +118,7 @@ func TestDevManifestsAndRoutingGuards(t *testing.T) {
 		t.Fatalf("winget twin failed: ok=%v tw=%+v", ok, tw)
 	}
 
-	// repology, mcp-registry, mcp-directories, kaggle, edge-cloud-changelogs
-	if tw, ok := devTestResolveManifest(t, manifests["repology"], "https://repology.org/project/python/versions", DeclarativeResolveOptions{}); !ok || tw == nil || tw.FetchURL != "https://repology.org/api/v1/project/python" {
-		t.Fatalf("repology twin failed: ok=%v tw=%+v", ok, tw)
-	}
+	// mcp-registry, mcp-directories, kaggle, edge-cloud-changelogs
 	if tw, ok := devTestResolveManifest(t, manifests["mcp-registry"], "https://registry.modelcontextprotocol.io/v0/servers?limit=5", DeclarativeResolveOptions{}); !ok || tw == nil {
 		t.Fatalf("mcp-registry twin failed")
 	}
@@ -166,16 +143,6 @@ func TestDevManifestsAndRoutingGuards(t *testing.T) {
 }
 
 func TestDevJSONFormattersAndRule4(t *testing.T) {
-	// deps_dev_json: prefers isDefault==true over newer alpha and older 0.14.0, handles %2F scoped names
-	depsPayload := `{"packageKey":{"system":"NPM","name":"@babel%2Fcore"},"versions":[{"versionKey":{"system":"NPM","name":"@babel%2Fcore","version":"7.0.0"},"publishedAt":"2018-08-27T00:00:00Z","isDefault":false},{"versionKey":{"system":"NPM","name":"@babel%2Fcore","version":"7.26.0"},"publishedAt":"2026-10-10T00:00:00Z","isDefault":true},{"versionKey":{"system":"NPM","name":"@babel%2Fcore","version":"8.0.0-alpha.1"},"publishedAt":"2026-11-01T00:00:00Z","isDefault":false}]}`
-	dDoc, ok := formatTwin("deps-dev", []byte(depsPayload), nil, "https://api.deps.dev/v3/systems/npm/packages/%40babel%2Fcore")
-	if !ok || dDoc == nil || !strings.Contains(dDoc.Title, "@babel/core 7.26.0") || dDoc.Records[0]["version"] != "7.26.0" {
-		t.Fatalf("deps-dev failed: ok=%v doc=%+v", ok, dDoc)
-	}
-	if _, errOK := formatTwin("deps-dev", []byte(`{"code":5,"message":"Not found"}`), nil, "https://api.deps.dev/v3/systems/npm/packages/none"); errOK {
-		t.Fatalf("deps-dev must reject gRPC error envelope")
-	}
-
 	// libraries_io_json: prefers latest_stable_release_number over prerelease latest_release_number
 	libPayload := `{"name":"express","platform":"NPM","description":"Web framework","homepage":"https://expressjs.com/","normalized_licenses":["MIT"],"latest_stable_release_number":"5.1.0","latest_stable_release_published_at":"2026-09-10T14:20:00Z","latest_release_number":"5.2.0-beta.1"}`
 	lDoc, ok := formatTwin("libraries-io", []byte(libPayload), nil, "https://libraries.io/api/npm/express")
@@ -222,22 +189,6 @@ func TestDevJSONFormattersAndRule4(t *testing.T) {
 	wgPayload := `{"Package":{"Id":"Microsoft.PowerToys","Publisher":"Microsoft","Latest":{"Name":"PowerToys","License":"MIT"},"Versions":["0.85.0","0.86.0-preview","0.84.1"]}}`
 	if wDoc, ok := formatTwin("os-package-pack#6", []byte(wgPayload), nil, "https://winget.run/pkg/Microsoft/PowerToys"); !ok || wDoc.Records[0]["version"] != "0.85.0" {
 		t.Fatalf("os-package-pack must prefer newest non-preview 0.85.0: ok=%v doc=%+v", ok, wDoc)
-	}
-
-	// repology_json: newest first + <= 25 record cap
-	var repRows []string
-	for i := 1; i <= 30; i++ {
-		st := "outdated"
-		ver := "3.11.0"
-		if i == 28 {
-			st = "newest"
-			ver = "3.13.7"
-		}
-		repRows = append(repRows, `{"repo":"distro`+string(rune('a'+(i%26)))+`","visiblename":"python","version":"`+ver+`","status":"`+st+`"}`)
-	}
-	rDoc, ok := formatTwin("repology", []byte("["+strings.Join(repRows, ",")+"]"), nil, "https://repology.org/api/v1/project/python")
-	if !ok || len(rDoc.Records) != 25 || rDoc.Records[0]["status"] != "newest" || rDoc.Records[0]["version"] != "3.13.7" || !*rDoc.Truncated {
-		t.Fatalf("repology failed newest-first + 25 cap: ok=%v doc=%+v", ok, rDoc)
 	}
 
 	// mcp_registry_json (official) vs smithery_registry_json (community + untrusted)
@@ -296,11 +247,6 @@ func TestDevTextAndHTMLModes(t *testing.T) {
 	}
 	if _, htmlErr := formatTwin("edge-cloud-changelogs", "<html><body>404</body></html>", nil, "https://vercel.com/atom"); htmlErr {
 		t.Fatalf("edge-cloud-changelogs must reject HTML")
-	}
-
-	// deps_dev_html rejects 1.6KB SPA shell
-	if res := readPage("deps-dev", `<!doctype html><html><head><title>deps.dev</title></head><body><div id="app"></div><noscript>Enable JS</noscript></body></html>`, "https://deps.dev/npm/express", "deps-dev"); res != nil {
-		t.Fatalf("deps-dev must reject empty SPA shell")
 	}
 
 	// docs-rs dslV2 rejects disallowed /releases & extracts crate SSR HTML

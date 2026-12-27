@@ -9,8 +9,10 @@ import (
 	"net/url"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/bartrumb/edgefetch/v2/internal/classify"
+	"github.com/bartrumb/edgefetch/v2/internal/politeness"
 )
 
 func TestExplicitRobotsRequestServedFromRobotsCheckCache(t *testing.T) {
@@ -82,7 +84,7 @@ func TestExplicitRobotsRequestCached404(t *testing.T) {
 	}
 }
 
-func TestRobotsMidStreamReadErrorMarksDistressed(t *testing.T) {
+func TestRobotsMidStreamTruncationAppliesCompleteLines(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		hj, ok := w.(http.Hijacker)
 		if !ok {
@@ -94,7 +96,8 @@ func TestRobotsMidStreamReadErrorMarksDistressed(t *testing.T) {
 			t.Errorf("hijack: %v", err)
 			return
 		}
-		_, _ = buf.WriteString("HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 120\r\n\r\nUser-agent: *\nAllow: /\n")
+		// Trailing incomplete line ("Disallow: /trunc") must be dropped; complete lines already received apply for 60s.
+		_, _ = buf.WriteString("HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: 160\r\n\r\nUser-agent: *\nDisallow: /secret/\nDisallow: /trunc")
 		_ = buf.Flush()
 		_ = conn.Close()
 	}))
@@ -108,10 +111,19 @@ func TestRobotsMidStreamReadErrorMarksDistressed(t *testing.T) {
 	c := NewCrawler(srv.Client().Transport, allowLocal, DefaultUserAgent, slog.New(slog.NewJSONHandler(io.Discard, nil)))
 
 	ent, _ := c.fetchRobots(context.Background(), u)
-	if ent == nil || !ent.Distressed || ent.Reason != "robots_read_error" {
-		t.Fatalf("expected distressed robots_read_error on truncated TCP stream, got %+v", ent)
+	if ent == nil || ent.Distressed {
+		t.Fatalf("expected non-distressed entry using complete lines on truncated TCP stream, got %+v", ent)
 	}
-	if ent.Allowed("/private") {
-		t.Fatalf("expected /private disallowed when /robots.txt terminated mid-stream, got allowed")
+	if ent.Allowed("/secret/page") {
+		t.Fatalf("expected /secret/page disallowed from complete line received before cutoff")
+	}
+	if !ent.Allowed("/trunc") {
+		t.Fatalf("expected incomplete trailing line /trunc to be dropped")
+	}
+	if !ent.Allowed("/public") {
+		t.Fatalf("expected /public allowed when no disallow rule matched")
+	}
+	if ttl := time.Until(ent.ExpiresAt); ttl <= 0 || ttl > politeness.RobotsDistressTTL+5*time.Second {
+		t.Fatalf("expected short re-check TTL (~60s), got %v", ttl)
 	}
 }

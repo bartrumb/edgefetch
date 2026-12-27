@@ -31,7 +31,6 @@ func tradeResolveManifest(t *testing.T, m *DeclarativeAdapterManifest, rawURL st
 
 func TestTradeManifestsAndDisjointDomains(t *testing.T) {
 	catJIDs := []string{
-		"usitc-hts",
 		"cbp-cross-rulings",
 		"census-foreign-trade",
 		"ustr-301",
@@ -93,15 +92,6 @@ func TestTradeManifestsAndDisjointDomains(t *testing.T) {
 		}
 	}
 
-	// usitc-hts routes (shared dslV2 spec)
-	hts := byID["usitc-hts"]
-	if tm, ok := tradeResolveManifest(t, hts, "https://hts.usitc.gov/reststop/search?keyword=bicycle"); !ok || tm.route.DSLV2 == nil {
-		t.Fatalf("usitc-hts search route failed: ok=%v tm=%+v", ok, tm)
-	}
-	if tm, ok := tradeResolveManifest(t, hts, "https://hts.usitc.gov/reststop/exportList?from=8712.00&to=8712.00&format=JSON&styles=false"); !ok || tm.route.DSLV2 == nil {
-		t.Fatalf("usitc-hts exportList route failed: ok=%v tm=%+v", ok, tm)
-	}
-
 	cbp := byID["cbp-cross-rulings"]
 	if tm, ok := tradeResolveManifest(t, cbp, "https://rulings.cbp.gov/api/ruling/N328640"); !ok || tm.EffectiveMaxBytes() != 2097152 || tm.route.DSLV2 == nil || tm.ExtractMode() != "" {
 		t.Fatalf("cbp-cross-rulings API route failed: ok=%v tm=%+v", ok, tm)
@@ -141,20 +131,6 @@ func TestTradeManifestsAndDisjointDomains(t *testing.T) {
 }
 
 func TestTradeJSONAndXMLFormatters(t *testing.T) {
-	// 1. usitc_hts_json
-	htsPayload := `[{"htsno":"8712.00.15.00","indent":"1","description":"Bicycles having both wheels not exceeding 63.5 cm in diameter","units":["No."],"general":"11%","special":"Free (A+,AU)","other":"30%","footnotes":[{"columns":["general"],"marker":"1","value":"See 9903.88.15."}],"additionalDuties":"See 9903.88.15"}]`
-	htsRaw, ok := formatTwinJSON("usitc-hts", []byte(htsPayload), nil, "https://hts.usitc.gov/reststop/search?keyword=bicycle")
-	if !ok {
-		t.Fatalf("usitc-hts failed")
-	}
-	htsDoc := tradeDecodeDoc(t, htsRaw)
-	if len(htsDoc.Records) != 1 || !strings.Contains(htsDoc.Markdown, "8712.00.15.00") || !strings.Contains(htsDoc.Markdown, "9903.88.15") {
-		t.Fatalf("unexpected usitc-hts output: %+v", htsDoc)
-	}
-	if _, negOK := formatTwinJSON("usitc-hts", []byte(`[]`), nil, "https://hts.usitc.gov/reststop/search?keyword=none"); negOK {
-		t.Fatalf("usitc-hts must reject empty array")
-	}
-
 	// 2. cbp_cross_json (single ruling + search error rejection)
 	cbpPayload := `{"rulingNumber":"N328640","rulingDate":"2022-10-18","category":"Classification","tariffs":["8712.00.1500"],"subject":"Bicycle frame assemblies","fullText":"Classified under subheading 8712.00.1500."}`
 	cbpRaw, ok := formatTwinJSON("cbp-cross-rulings", []byte(cbpPayload), nil, "https://rulings.cbp.gov/api/ruling/N328640")
@@ -269,7 +245,6 @@ func TestTradeJSONAndXMLFormatters(t *testing.T) {
 
 func TestTradeHTMLExtractorsAndGuardrails(t *testing.T) {
 	modes := []string{
-		"usitc-hts",
 		"cbp-cross-rulings",
 		"census-foreign-trade",
 		"ustr-301",
@@ -281,7 +256,6 @@ func TestTradeHTMLExtractorsAndGuardrails(t *testing.T) {
 
 	// Test every fixture (positive + all negative cases) and verify latency < 25ms
 	slugs := []string{
-		"usitc-hts",
 		"cbp-cross-rulings",
 		"census-foreign-trade",
 		"ustr-301",

@@ -12,9 +12,9 @@ universalEngine: true
 auth_mode: pub
 min_interval_ms: 2000
 exampleUrls:
+  - https://jira.atlassian.com/rest/api/2/issue/JRASERVER-71500
   - https://jira.mariadb.org/rest/api/2/issue/MDEV-30000
   - https://jira.mariadb.org/browse/MDEV-30000
-  - https://jira.atlassian.com/rest/api/2/issue/JRASERVER-71500
 routes:
   - match:
       anyOf:

@@ -32,18 +32,23 @@ func BotDocument(p BotParams) map[string]any {
 		keyIDs = []string{}
 	}
 	return map[string]any{
-		"bot":             "EdgeFetch",
-		"version":         p.Version,
-		"category":        "user-triggered-agent-retrieval",
-		"userAgent":       cmp.Or(strings.TrimSpace(p.UserAgent), extract.DefaultPolicyUserAgent),
-		"operatorContact": cmp.Or(strings.TrimSpace(p.Contact), sourceURL),
+		"bot":              "EdgeFetch",
+		"version":          p.Version,
+		"category":         "user-triggered-agent-retrieval",
+		"userAgent":        cmp.Or(strings.TrimSpace(p.UserAgent), extract.DefaultPolicyUserAgent),
+		"robotsToken":      "EdgeFetch",
+		"operatorContact":  cmp.Or(strings.TrimSpace(p.Contact), sourceURL),
+		"documentation":    "https://edgefetch.dev/site-owners/",
+		"sourceRepository": sourceURL,
 		"policies": map[string]any{
-			"robotsTxt":         robots,
-			"contentSignals":    "honored (ai-input)",
-			"crawlDelay":        "honored",
-			"retryAfter":        "honored",
-			"antiBotChallenges": "halt-immediately-never-bypass",
-			"aiModelTraining":   false,
+			"robotsTxt":            robots,
+			"robotsTxtUnreachable": "proceed-when-no-rules-returned",
+			"contentSignals":       "honored (ai-input)",
+			"crawlDelay":           "honored",
+			"retryAfter":           "honored",
+			"http402":              "reported-never-auto-paid",
+			"antiBotChallenges":    "halt-immediately-never-bypass",
+			"aiModelTraining":      false,
 		},
 		"webBotAuth": map[string]any{
 			"rfc9421Supported":    true,
@@ -121,7 +126,7 @@ ul{padding-left:1.25rem}
 <h2>Behavior and rules</h2>
 <ul>
 <li>` + esc(robotsPolicy) + `</li>
-<li>Stops immediately on HTTP 401/403/429 responses and anti-bot challenges; it never attempts to bypass blocks or CAPTCHAs.</li>
+<li>Stops immediately on HTTP 401/403 responses and anti-bot challenges, and honors HTTP 429 Retry-After (retrying non-challenge 429s at most twice when the wait is 30 seconds or less); it never attempts to bypass blocks or CAPTCHAs.</li>
 <li>Limits concurrency per host and spaces repeated requests to the same origin.</li>
 </ul>
 <h2>Identity details</h2>

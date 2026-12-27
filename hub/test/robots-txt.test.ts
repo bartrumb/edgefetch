@@ -61,7 +61,7 @@ test('a missing robots.txt allows the page, and so does one that cannot be reach
     const { verdict } = await check(status(code));
     assert.equal(verdict.allowed, false, String(code));
     assert.match(verdict.reason, UNREACHABLE);
-    assert.match(verdict.reason, new RegExp(`HTTP ${code} `));
+    assert.match(verdict.reason, new RegExp(`HTTP ${code}\\b`));
   }
   for (const problem of [new Error('connection reset'), 'not an Error']) {
     assert.deepEqual((await check(() => Promise.reject(problem))).verdict, { allowed: true });

@@ -553,6 +553,9 @@ func (st *actionStep) scrape(ctx context.Context) error {
 }
 
 func (st *actionStep) executeJavascript(ctx context.Context) error {
+	if st.r != nil && st.r.disableInteractJS.Load() {
+		return errors.New("executeJavascript is disabled on this node (EDGEFETCH_DISABLE_INTERACT_JS)")
+	}
 	script := strings.TrimSpace(st.act.Script)
 	if script == "" {
 		script = strings.TrimSpace(st.value)

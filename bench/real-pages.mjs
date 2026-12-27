@@ -7,7 +7,8 @@
 // source, not from any tool's output. Nothing is retried, and failed pages stay in the table.
 
 import { execFile } from 'node:child_process';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
@@ -15,6 +16,19 @@ import { estimateTokens, goldRecall } from './compare/fetch/text.mjs';
 
 const run = promisify(execFile);
 const here = dirname(fileURLToPath(import.meta.url));
+let Readability = null;
+let parseHTML = null;
+try {
+  const pkgPath = join(process.env.READABILITY_DIR || '/tmp/readability-bench', 'package.json');
+  if (existsSync(pkgPath)) {
+    const req = createRequire(pkgPath);
+    ({ Readability } = req('@mozilla/readability'));
+    ({ parseHTML } = req('linkedom'));
+  }
+} catch {
+  Readability = null;
+  parseHTML = null;
+}
 const argv = process.argv.slice(2);
 const bin = argv.includes('--bin') ? argv[argv.indexOf('--bin') + 1] : 'edgefetch';
 const pages = JSON.parse(readFileSync(join(here, 'compare/fetch/urls.json'), 'utf8'));
@@ -23,9 +37,34 @@ const version = (await run(bin, ['--version'])).stdout.split(' (')[0].trim();
 /** The page as a plain HTTP client gets it, for the size comparison. Null when the site refuses or sends no text. */
 async function plainFetch(url) {
   try {
-    const res = await fetch(url, { signal: AbortSignal.timeout(30_000), headers: { 'user-agent': 'edgefetch-bench' } });
-    if (!res.ok || !/html|text/.test(res.headers.get('content-type') ?? '')) return null;
-    return await res.text();
+    const res = await fetch(url, {
+      signal: AbortSignal.timeout(30_000),
+      headers: {
+        'user-agent': 'EdgeFetch-Bench/1.0',
+        accept: 'text/html,text/plain,*/*;q=0.8',
+      },
+    });
+    if (!res.ok || !/html|text|xml|json/i.test(res.headers.get('content-type') ?? '')) return null;
+    return { body: await res.text(), contentType: res.headers.get('content-type') ?? '' };
+  } catch {
+    return null;
+  }
+}
+
+function runReadability(url, html, contentType) {
+  if (!Readability || !parseHTML || !html || !/html/i.test(contentType)) return null;
+  try {
+    const { document } = parseHTML(html);
+    if (!document?.documentElement) return null;
+    try {
+      Object.defineProperty(document, 'baseURI', { value: url, configurable: true });
+    } catch {
+      // Ignore if read-only in this DOM implementation.
+    }
+    const article = new Readability(document).parse();
+    const text = (article?.textContent ?? '').trim();
+    if (!text) return null;
+    return text;
   } catch {
     return null;
   }
@@ -58,7 +97,11 @@ for (const page of pages) {
   const contentSource = String(result.contentSource ?? '');
   const isTwin = contentSource.startsWith('twin:');
   const extractorId = String(result.extractorId ?? '');
-  const html = await plainFetch(page.url);
+  const plain = await plainFetch(page.url);
+  const html = plain?.body ?? null;
+  const readabilityText = plain ? runReadability(page.url, plain.body, plain.contentType) : null;
+  const readabilityRecall = readabilityText === null ? null : goldRecall(readabilityText, page.gold);
+  const readabilityMatched = readabilityRecall === null ? null : Math.round(readabilityRecall * page.gold.length);
   const recall = goldRecall(markdown, page.gold);
   const row = {
     page,
@@ -71,6 +114,9 @@ for (const page of pages) {
     tokens: estimateTokens(markdown),
     htmlTokens: html === null ? null : estimateTokens(html),
     textTokens: html === null ? null : estimateTokens(visibleText(html)),
+    readabilityMatched,
+    readabilityRecall,
+    readabilityTokens: readabilityText === null ? null : estimateTokens(readabilityText),
     seconds,
   };
   rows.push(row);
@@ -98,14 +144,30 @@ const ratioSummary = (subset, label) => {
   return `Across the ${subset.length} ${label} pages a plain HTTP client could also download, Markdown was a median **${pctHtml}%** of raw HTML and **${pctText}%** of visible text.`;
 };
 
+const readA = tableA.filter((r) => r.readabilityRecall !== null);
+const readAPass = readA.filter((r) => r.readabilityRecall === 1);
+const readB = tableB.filter((r) => r.readabilityRecall !== null);
+const readBPass = readB.filter((r) => r.readabilityRecall === 1);
+
+const readabilitySummary = (subset, passedSubset, label) => {
+  if (subset.length === 0) return '';
+  const efPass = subset.filter((r) => r.outcome === 'ok' && r.recall === 1).length;
+  return ` On the ${subset.length} ${label} HTML pages a plain HTTP GET downloaded, Mozilla Readability matched all key phrases on **${passedSubset.length}/${subset.length}** (median ${num(median(subset.map((r) => r.readabilityTokens)))} tokens) vs EdgeFetch **${efPass}/${subset.length}** (median ${num(median(subset.map((r) => r.tokens)))} tokens).`;
+};
+
+const readabilityCell = (r) => {
+  if (r.readabilityRecall === null) return 'n/a';
+  return `${r.readabilityMatched}/${r.page.gold.length} (${num(r.readabilityTokens)})`;
+};
+
 const renderTable = (subset, includeAdapter) => {
   const head = includeAdapter
-    ? '| Page | Source / Adapter | Key Phrases Matched | HTML | Visible text | Markdown | Seconds |\n|---|---|---|---:|---:|---:|---:|'
-    : '| Page | Extractor | Key Phrases Matched | HTML | Visible text | Markdown | Seconds |\n|---|---|---|---:|---:|---:|---:|';
+    ? '| Page | Source / Adapter | Key Phrases Matched | HTML | Visible text | Readability (phrases / tokens) | Markdown | Seconds |\n|---|---|---|---:|---:|---:|---:|---:|'
+    : '| Page | Extractor | Key Phrases Matched | HTML | Visible text | Readability (phrases / tokens) | Markdown | Seconds |\n|---|---|---|---:|---:|---:|---:|---:|';
   const body = subset
     .map((r) => {
       const via = includeAdapter ? `\`${r.contentSource}\`` : r.extractorId ? `\`${r.extractorId}\`` : 'generic';
-      return `| [${r.page.id}](${r.page.url}) | ${via} | ${matchedLabel(r)} | ${num(r.htmlTokens)} | ${num(r.textTokens)} | ${num(r.tokens)} | ${r.seconds.toFixed(1)} |`;
+      return `| [${r.page.id}](${r.page.url}) | ${via} | ${matchedLabel(r)} | ${num(r.htmlTokens)} | ${num(r.textTokens)} | ${readabilityCell(r)} | ${num(r.tokens)} | ${r.seconds.toFixed(1)} |`;
     })
     .join('\n');
   return `${head}\n${body}`;
@@ -121,13 +183,13 @@ Results are split so full-page HTML/PDF extraction is not mixed with structured 
 
 ## Table A: Full-Page HTML & PDF Extraction (${tableA.length} pages)
 
-Origin HTML pages (including HTML layout adapters) and PDF documents fetched directly. ${ratioSummary(sizedA, 'Table A')}
+Origin HTML pages (including HTML layout adapters) and PDF documents fetched directly. ${ratioSummary(sizedA, 'Table A')}${readabilitySummary(readA, readAPass, 'Table A')}
 
 ${renderTable(tableA, false)}
 
 ## Table B: Official API-Twin Resolution (${tableB.length} pages)
 
-Pages resolved to an official JSON, XML, RSS, or raw Markdown API endpoint (\`contentSource: "twin:<id>"\`). ${ratioSummary(sizedB, 'Table B')}
+Pages resolved to an official JSON, XML, RSS, or raw Markdown API endpoint (\`contentSource: "twin:<id>"\`). ${ratioSummary(sizedB, 'Table B')}${readabilitySummary(readB, readBPass, 'Table B')}
 
 ${renderTable(tableB, true)}
 
@@ -135,7 +197,8 @@ ${renderTable(tableB, true)}
 
 **Methodology & limitations:**
 - Single home connection, internal 22-page set, no retries. Individual timings vary with cold DNS/TLS/edge latency (for example, \`go.dev/doc/effective_go\` took ~5.5 s on a cold run and ~0.4 s on an immediate repeat).
-- Sizes are approximate tokens (4 characters per token). \`n/a\` means the site refused a plain HTTP client or returned a PDF.
+- Sizes are approximate tokens (4 characters per token). \`n/a\` means the site refused a plain HTTP client or returned a PDF/non-HTML document.
+- **Readability** column runs \`@mozilla/readability\` (via \`linkedom\`) on the same plain HTTP GET HTML response as a minimal \`curl\` + Readability baseline.
 - **Key Phrases Matched** only checks whether 1–3 phrases chosen from the page source appear in the output. It does not prove that nothing was missed or that no extra boilerplate remained.
 - Markdown can exceed visible text because it preserves link URLs, code formatting, or API fields.
 `;

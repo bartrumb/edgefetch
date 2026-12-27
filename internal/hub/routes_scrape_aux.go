@@ -349,7 +349,7 @@ func (h *RouteHandler) verifyOrMintInteractSession(rawSess, ownerID string) (str
 func (h *RouteHandler) HandleIngestTab(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Access-Control-Allow-Origin", "*")
 	w.Header().Set("Access-Control-Allow-Methods", "POST, OPTIONS")
-	w.Header().Set("Access-Control-Allow-Headers", "Authorization, Content-Type, X-API-Key, Traceparent")
+	w.Header().Set("Access-Control-Allow-Headers", "Authorization, Content-Type, X-API-Key, Traceparent, X-EdgeFetch-Clipper")
 	if r.Method == http.MethodOptions {
 		w.WriteHeader(http.StatusNoContent)
 		return

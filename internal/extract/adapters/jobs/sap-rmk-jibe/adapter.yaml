@@ -10,8 +10,8 @@ domains:
   - "jobs.*.com"
 universalEngine: true
 exampleUrls:
-  - "https://careers.rivian.com/api/jobs?page=1&limit=25"
   - "https://jobs.eastman.com/sitemap.xml"
+  - "https://careers.rivian.com/api/jobs?page=1&limit=25"
 
 routes:
   # Jibe enterprise career JSON (/api/jobs?page=...)

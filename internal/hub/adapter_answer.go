@@ -208,7 +208,7 @@ func (h *RouteHandler) fetchATS(ctx context.Context, r scrapeRun, spec *jobs.ATS
 		return crawl.Result{}, "", false
 	}
 	req := crawl.Request{
-		ID: "ats-" + spec.ID, URL: spec.FetchURL, RedirectsTo: spec.ID, Method: spec.Method, RequestBody: spec.RequestBody, ContentType: spec.ContentType,
+		ID: "ats-" + spec.ID, URL: spec.FetchURL, RedirectsTo: spec.ID, RobotsPageURL: r.u, Method: spec.Method, RequestBody: spec.RequestBody, ContentType: spec.ContentType,
 		Kind: classify.Kind(spec.Kind), Accept: spec.Accept,
 	}
 	maxBytes := maxAdapterBytes

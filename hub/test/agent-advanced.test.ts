@@ -88,13 +88,13 @@ test('the adapter search ranks all keyless adapters without a cap of three', () 
   // Multi-domain compound research query surfaces > 5 distinct providers simultaneously (beating Firecrawl's 3-source / 5-toolkit cap!)
   const multiMatches = findRelevantAdapters({
     query: 'Compare Y Combinator founders, SEC EDGAR filings, ClinicalTrials NCT studies, OpenAlex citations, Workable jobs, and Shopify products',
-    urls: ['https://www.ycombinator.com/companies/stripe', 'https://clinicaltrials.gov/study/NCT04280705'],
+    urls: ['https://www.ycombinator.com/companies/stripe', 'https://openalex.org/works/W2741809807'],
     limit: 12,
   });
   assert.ok(multiMatches.length >= 6);
   const ids = new Set(multiMatches.map((m) => m.id));
   assert.ok(ids.has('ycombinator'));
-  assert.ok(ids.has('clinicaltrials'));
+  assert.ok(ids.has('openalex'));
   assert.ok(ids.has('sec-edgar'));
 });
 

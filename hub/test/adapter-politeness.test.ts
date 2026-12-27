@@ -185,7 +185,7 @@ test('User-Agent, pacing, and refused cookies', async (t) => {
 
 test('strict robots rules, one request at a time and the crawl delay cannot be bypassed', async () => {
 
-  // Unallowlisted strictRobots host is refused; explicit host or "*" in ROBOTS_BYPASS_HOSTS overrides strictRobots.
+  // Unallowlisted strictRobots host is refused; explicit host in ROBOTS_BYPASS_HOSTS overrides strictRobots.
   const strictBody = JSON.stringify({
     options: { respectRobots: false },
     requests: [{ id: 'r1', url: 'https://www.rei.com/product/230456/co-op', kind: 'page' }],

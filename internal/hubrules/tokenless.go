@@ -12,6 +12,20 @@ type TokenlessGuardOptions struct {
 	// AllowContainerHost permits non-loopback service Host headers (for example inside an isolated container bridge
 	// started with --allow-unauthenticated) while still refusing browser Origin/Sec-Fetch-Site requests and non-JSON writes.
 	AllowContainerHost bool
+	// AllowBrowserExtensionOrigin permits chrome-extension:// and moz-extension:// origins (for example the user-initiated
+	// Tab Clipper posting to /v1/ingest-tab with X-EdgeFetch-Clipper: 1) while still refusing arbitrary web origins.
+	AllowBrowserExtensionOrigin bool
+}
+
+func isBrowserExtensionOrigin(ou *url.URL) bool {
+	if ou == nil {
+		return false
+	}
+	scheme := strings.ToLower(ou.Scheme)
+	if scheme != "chrome-extension" && scheme != "moz-extension" {
+		return false
+	}
+	return ou.User == nil && ou.Host != "" && ou.Port() == "" && ou.Path == "" && ou.RawQuery == "" && ou.Fragment == ""
 }
 
 // IsStrictLoopbackHostname reports whether h is literally 127.0.0.1, localhost, or ::1 (optionally bracketed as [::1]).
@@ -88,17 +102,22 @@ func ValidateTokenlessRequest(method, rawHost, origin, secFetchSite, contentType
 		return 403, "Host header port mismatch"
 	}
 
-	if sfs := strings.ToLower(strings.TrimSpace(secFetchSite)); sfs == "cross-site" {
-		return 403, "cross-site browser requests are forbidden"
+	trimmedOrigin := strings.TrimSpace(origin)
+	extensionOrigin := false
+	if trimmedOrigin != "" {
+		ou, oErr := url.Parse(trimmedOrigin)
+		if oErr == nil && opts.AllowBrowserExtensionOrigin && isBrowserExtensionOrigin(ou) {
+			extensionOrigin = true
+		} else if oErr != nil || (ou.Scheme != "http" && ou.Scheme != "https") || !IsStrictLoopbackHostname(ou.Hostname()) {
+			return 403, "cross-origin browser requests are forbidden"
+		} else if wantPort != "" && ou.Port() != wantPort {
+			return 403, "Origin port mismatch"
+		}
 	}
 
-	if trimmedOrigin := strings.TrimSpace(origin); trimmedOrigin != "" {
-		ou, oErr := url.Parse(trimmedOrigin)
-		if oErr != nil || (ou.Scheme != "http" && ou.Scheme != "https") || !IsStrictLoopbackHostname(ou.Hostname()) {
-			return 403, "cross-origin browser requests are forbidden"
-		}
-		if wantPort != "" && ou.Port() != wantPort {
-			return 403, "Origin port mismatch"
+	if !extensionOrigin {
+		if sfs := strings.ToLower(strings.TrimSpace(secFetchSite)); sfs == "cross-site" {
+			return 403, "cross-site browser requests are forbidden"
 		}
 	}
 

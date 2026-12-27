@@ -37,7 +37,6 @@ func TestScholarlyManifestsRoutesAndCompliance(t *testing.T) {
 		"core-ac",
 		"orcid",
 		"ror",
-		"dblp",
 		"biorxiv-medrxiv",
 		"nasa-ads",
 		"nih-reporter",
@@ -86,7 +85,7 @@ func TestScholarlyManifestsRoutesAndCompliance(t *testing.T) {
 	// Verify strict disjointness from existing scholarly/baseline manifests
 	for _, existingID := range []string{
 		"arxiv", "doi-crossref", "openalex", "pubmed-pmc", "nasa-apis",
-		"clinicaltrials", "dailymed", "medlineplus", "pubchem", "rxnorm-rxnav", "schema-course",
+		"dailymed", "medlineplus", "pubchem", "rxnorm-rxnav", "schema-course",
 	} {
 		raw, err := os.ReadFile(resolveManifestPath(existingID))
 		if err != nil {
@@ -144,18 +143,6 @@ func TestScholarlyManifestsRoutesAndCompliance(t *testing.T) {
 	if tm, ok := scholarlyResolveManifest(t, ror, "https://ror.org/03yrm5c26"); !ok ||
 		tm.FetchURL != "https://api.ror.org/v2/organizations/03yrm5c26" {
 		t.Fatalf("ror twin failed: ok=%v tm=%+v", ok, tm)
-	}
-
-	// dblp: /search/publ/api -> JSON (DSL v2), /rec/*.xml -> XML (DSL v2 XML tree), /rec/*.html -> falls through to htmlRoutes (robots.txt Disallow: /rec/xml)
-	dblp := byID["dblp"]
-	if tm, ok := scholarlyResolveManifest(t, dblp, "https://dblp.org/search/publ/api?q=attention&format=json"); !ok || tm.route.DSLV2 == nil {
-		t.Fatalf("dblp search API failed: ok=%v tm=%+v", ok, tm)
-	}
-	if tm, ok := scholarlyResolveManifest(t, dblp, "https://dblp.org/rec/conf/nips/VaswaniSPUJGKP17.xml"); !ok || tm.route.DSLV2 == nil || tm.route.DSLV2.Spec().Source.Kind != "xml" {
-		t.Fatalf("dblp xml route failed: ok=%v tm=%+v", ok, tm)
-	}
-	if tm, ok := scholarlyResolveManifest(t, dblp, "https://dblp.org/rec/conf/nips/VaswaniSPUJGKP17.html"); ok || tm != nil {
-		t.Fatalf("dblp .html must NOT upgrade to /rec/*.xml (robots.txt disallowed): %+v", tm)
 	}
 
 	// biorxiv-medrxiv: www.medrxiv.org MUST NOT twin-fetch api.biorxiv.org
@@ -265,21 +252,6 @@ func TestScholarlyJSONAndXMLFormatters(t *testing.T) {
 		t.Fatalf("ror must reject errors")
 	}
 
-	// dblp (DSL v2 JSON) & dblp_xml
-	dblpMatch, okDBLP := ResolveDeclarativeTwin("https://dblp.org/search/publ/api?q=attention&format=json")
-	if !okDBLP || dblpMatch == nil {
-		t.Fatalf("dblp twin failed to resolve")
-	}
-	if _, ok := dblpMatch.Format(`{"result":{"hits":{"@total":"1","hit":[{"info":{"title":"Attention Is All You Need","authors":{"author":[{"text":"Author Example"}]},"venue":"NIPS","year":"2017"}}]}}}`); !ok {
-		t.Fatalf("dblp DSL v2 failed")
-	}
-	if _, ok := formatTwinJSON("dblp#1", `<?xml version="1.0"?><dblp><inproceedings key="conf/nips/VaswaniSPUJGKP17"><author>Author Example</author><title>Attention Is All You Need.</title><booktitle>NIPS</booktitle><year>2017</year></inproceedings></dblp>`, nil, "https://dblp.org/rec/conf/nips/VaswaniSPUJGKP17.xml"); !ok {
-		t.Fatalf("dblp failed")
-	}
-	if _, neg := formatTwinJSON("dblp#1", `<html><head><title>Making sure you're not a bot!</title><script id="anubis_version">"v1.27.0"</script></head></html>`, nil, "https://dblp.org/rec/conf/nips/VaswaniSPUJGKP17.xml"); neg {
-		t.Fatalf("dblp must reject Anubis PoW HTML")
-	}
-
 	// biorxiv-medrxiv (DSL v2 JSON)
 	bioMatch, okBio := ResolveDeclarativeTwin("https://api.biorxiv.org/details/biorxiv/10.1101/2020.09.02.278911/na/json")
 	if !okBio || bioMatch == nil {
@@ -376,7 +348,6 @@ func TestScholarlyHTMLExtractorsAndNegativeGuards(t *testing.T) {
 		html string
 	}{
 		{"orcid", "https://orcid.org/0000-0002-1825-0097", `<!doctype html><html><head><title>ORCID</title><meta name="robots" content="[ROBOTS_PARAMETERS]"></head><body><app-root></app-root></body></html>`},
-		{"dblp", "https://dblp.org/rec/conf/nips/VaswaniSPUJGKP17.html", `<!doctype html><html><head><title>Making sure you're not a bot!</title><script id="anubis_version">"v1.27.0"</script><script id="anubis_challenge">{}</script></head><body><h1>Making sure you're not a bot!</h1></body></html>`},
 		{"core-ac", "https://core.ac.uk/works/11689643", `<!doctype html><html><head><title>Just a moment...</title></head><body><div id="challenge-platform">cf-turnstile</div></body></html>`},
 		{"ror", "https://ror.org/03yrm5c26", `<!doctype html><html><head><title>Vercel Security Checkpoint</title></head><body><p>We're verifying your browser</p></body></html>`},
 		{"biorxiv-medrxiv", "https://www.medrxiv.org/content/10.1101/2020.05.28.20116129v1", `<!doctype html><html><head><title>Attention Required! | Cloudflare</title></head><body><h1>Sorry, you have been blocked</h1></body></html>`},
@@ -400,7 +371,6 @@ func TestScholarlyFixturesGoldenAndNegative(t *testing.T) {
 		"core-ac",
 		"orcid",
 		"ror",
-		"dblp",
 		"biorxiv-medrxiv",
 		"nasa-ads",
 		"nih-reporter",

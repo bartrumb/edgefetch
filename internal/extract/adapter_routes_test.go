@@ -28,7 +28,6 @@ func TestAdapterManifestsRegisteredAndValid(t *testing.T) {
 		"federal-register",
 		"cpsc-recalls",
 		"us-cfr-govinfo",
-		"eur-lex",
 		"terraform-registry",
 		"docker-hub",
 		"maven-central",
@@ -145,22 +144,6 @@ func TestRegistryAdaptersResolutionAndFormatting(t *testing.T) {
 	govSumDoc, ok := govSum.Format(`{"title":"Title 16 Commercial Practices","packageId":"CFR-2023-title16-vol2","collectionName":"Code of Federal Regulations","dateIssued":"2023-01-01","download":{"pdfLink":"https://www.govinfo.gov/content/pkg/CFR-2023-title16-vol2/pdf/CFR-2023-title16-vol2.pdf"}}`)
 	if !ok || !strings.Contains(govSumDoc.Markdown, "CFR-2023-title16-vol2.pdf") {
 		t.Fatalf("unexpected govinfo summary markdown: %+v", govSumDoc)
-	}
-
-	// 5. eur-lex: textMode html_document + never /TXT/DOC/
-	if _, ok := ResolveDeclarativeTwin("https://eur-lex.europa.eu/legal-content/EN/TXT/DOC/?uri=CELEX:32016R0679"); ok {
-		t.Fatalf("expected /TXT/DOC/ NOT to match eur-lex")
-	}
-	if _, ok := ResolveDeclarativeTwin("https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:32016R0679"); ok {
-		t.Fatalf("expected /TXT/HTML/ NOT to match eur-lex twin route")
-	}
-	eurTwin, ok := ResolveDeclarativeTwin("https://eur-lex.europa.eu/legal-content/en/TXT/?uri=CELEX:32016R0679")
-	if !ok || eurTwin.FetchURL != "https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX%3A32016R0679" {
-		t.Fatalf("unexpected eur-lex match: ok=%v twin=%+v", ok, eurTwin)
-	}
-	eurDoc, ok := eurTwin.Format(`<!doctype html><html><head><title>GDPR Regulation (EU) 2016/679</title></head><body><main><h1>Article 1 Subject-matter</h1><p>This Regulation lays down rules relating to the protection of natural persons.</p></main></body></html>`)
-	if !ok || !strings.Contains(eurDoc.Markdown, "protection of natural persons") {
-		t.Fatalf("expected eur-lex html_document extraction, got ok=%v doc=%+v", ok, eurDoc)
 	}
 }
 

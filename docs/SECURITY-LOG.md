@@ -75,7 +75,7 @@ Work after the initial nine rounds focused on parser bounds, hub isolation, and 
 - **Home Assistant `/data` lockdown:** Secret options files under `/data` are locked before dropping privileges to UID `65532`, without changing unrelated directory ownership when running outside Home Assistant.
 - **Bounded relay queue and `robots.txt` cache:** Waiting hub-to-node dispatches are capped with immediate `503 relay_node_busy` overflow responses, and the parsed `robots.txt` cache enforces a total memory budget.
 - **Hub-managed request signing:** Optional RFC 9421 Web Bot Auth signing keys stay on the hub and are pushed to connected nodes in memory over `/agent/ws` rather than stored on nodes or run locally.
-- **Mid-stream `/robots.txt` read errors:** Truncated 2xx `/robots.txt` transfers (`readErr != nil`) now fail closed for 60 seconds (`robots_read_error`) instead of evaluating partial lines.
+- **Mid-stream `/robots.txt` truncations:** Truncated 2xx `/robots.txt` transfers drop any incomplete trailing line, apply the complete lines already received, and re-check after 60 seconds instead of caching for 24 hours.
 - **Browser extension scope reduction:** Remote browser-node WebSocket mode was removed from `extensions/browser-clipper`; it now operates strictly as a user-initiated Tab Clipper over HTTPS or loopback HTTP.
 
 ## Where the tests are

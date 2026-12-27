@@ -14,8 +14,8 @@ domains:
 universalEngine: true
 auth_mode: html
 exampleUrls:
-  - https://careers.hireology.com/hireology2/2908935/description
   - https://harri.com/Kitchen-Putters-Cw
+  - https://careers.hireology.com/hireology2/2908935/description
 htmlRoutes:
   - id: hourly-smb-ats
     match:

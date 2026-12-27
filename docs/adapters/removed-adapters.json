@@ -1,0 +1,300 @@
+{
+  "updatedAt": "2026-12-27",
+  "policy": "Keyless adapters removed because the target site disallows EdgeFetch in robots.txt, rate-limits /robots.txt, or blocks polite fetches with anti-bot challenges. Do not re-add these adapter IDs or domains as keyless adapters unless the site opens an official public API or lifts its block (official auth_mode: key APIs are permitted).",
+  "sharedDomainsExempt": [],
+  "removed": [
+    {
+      "id": "accela-citizen-access",
+      "reason": "blocked_by_site",
+      "removedAt": "2026-12-27",
+      "domains": [
+        "aca-prod.accela.com"
+      ]
+    },
+    {
+      "id": "auto-parts-fitment",
+      "reason": "blocked_by_site",
+      "removedAt": "2026-12-27",
+      "domains": [
+        "advanceautoparts.com",
+        "autozone.com",
+        "napaonline.com",
+        "oreillyauto.com",
+        "shop.advanceautoparts.com"
+      ]
+    },
+    {
+      "id": "bicycle-blue-book",
+      "reason": "blocked_by_site",
+      "removedAt": "2026-12-27",
+      "domains": [
+        "bicyclebluebook.com"
+      ]
+    },
+    {
+      "id": "chambermaster-growthzone",
+      "reason": "blocked_by_site",
+      "removedAt": "2026-12-27",
+      "domains": [
+        "brownstownchamber.org",
+        "business.fortworthchamber.com",
+        "chambermaster.com",
+        "growthzoneapp.com"
+      ]
+    },
+    {
+      "id": "clinicaltrials",
+      "reason": "blocked_by_site",
+      "removedAt": "2026-12-27",
+      "domains": [
+        "clinicaltrials.gov"
+      ]
+    },
+    {
+      "id": "dblp",
+      "reason": "robots_disallowed",
+      "removedAt": "2026-12-27",
+      "domains": [
+        "dblp.org"
+      ]
+    },
+    {
+      "id": "deps-dev",
+      "reason": "robots_disallowed",
+      "removedAt": "2026-12-27",
+      "domains": [
+        "api.deps.dev",
+        "deps.dev"
+      ]
+    },
+    {
+      "id": "electronics-retail-specs",
+      "reason": "blocked_by_site",
+      "removedAt": "2026-12-27",
+      "domains": [
+        "bhphotovideo.com",
+        "microcenter.com",
+        "newegg.com"
+      ]
+    },
+    {
+      "id": "epa-fueleconomy",
+      "reason": "robots_disallowed",
+      "removedAt": "2026-12-27",
+      "domains": [
+        "fueleconomy.gov"
+      ]
+    },
+    {
+      "id": "eur-lex",
+      "reason": "blocked_by_site",
+      "removedAt": "2026-12-27",
+      "domains": [
+        "eur-lex.europa.eu"
+      ]
+    },
+    {
+      "id": "faa-registry",
+      "reason": "blocked_by_site",
+      "removedAt": "2026-12-27",
+      "domains": [
+        "registry.faa.gov"
+      ]
+    },
+    {
+      "id": "fcc-test-report",
+      "reason": "blocked_by_site",
+      "removedAt": "2026-12-27",
+      "domains": [
+        "apps.fcc.gov"
+      ]
+    },
+    {
+      "id": "gem-ats",
+      "reason": "robots_disallowed",
+      "removedAt": "2026-12-27",
+      "domains": [
+        "jobs.gem.com"
+      ]
+    },
+    {
+      "id": "hardware-farm-specs",
+      "reason": "blocked_by_site",
+      "removedAt": "2026-12-27",
+      "domains": [
+        "harborfreight.com",
+        "tractorsupply.com"
+      ]
+    },
+    {
+      "id": "home-depot-lowes",
+      "reason": "blocked_by_site",
+      "removedAt": "2026-12-27",
+      "domains": [
+        "homedepot.com",
+        "lowes.com"
+      ]
+    },
+    {
+      "id": "home-goods-jsonld",
+      "reason": "blocked_by_site",
+      "removedAt": "2026-12-27",
+      "domains": [
+        "overstock.com",
+        "wayfair.com"
+      ]
+    },
+    {
+      "id": "irs-teos",
+      "reason": "blocked_by_site",
+      "removedAt": "2026-12-27",
+      "domains": [
+        "apps.irs.gov"
+      ]
+    },
+    {
+      "id": "jsr-io",
+      "reason": "blocked_by_site",
+      "removedAt": "2026-12-27",
+      "domains": [
+        "jsr.io"
+      ]
+    },
+    {
+      "id": "kalkhoff-bikes",
+      "reason": "robots_unreachable",
+      "removedAt": "2026-12-27",
+      "domains": [
+        "kalkhoff-bikes.com"
+      ]
+    },
+    {
+      "id": "legistar",
+      "reason": "blocked_by_site",
+      "removedAt": "2026-12-27",
+      "domains": [
+        "legistar.com"
+      ]
+    },
+    {
+      "id": "lobsters",
+      "reason": "robots_disallowed",
+      "removedAt": "2026-12-27",
+      "domains": [
+        "lobste.rs"
+      ]
+    },
+    {
+      "id": "loc-gov",
+      "reason": "blocked_by_site",
+      "removedAt": "2026-12-27",
+      "domains": [
+        "loc.gov"
+      ]
+    },
+    {
+      "id": "msrb-emma",
+      "reason": "blocked_by_site",
+      "removedAt": "2026-12-27",
+      "domains": [
+        "emma.msrb.org",
+        "emmalabs.msrb.org"
+      ]
+    },
+    {
+      "id": "open-product-wikidata-gtin",
+      "reason": "robots_disallowed",
+      "removedAt": "2026-12-27",
+      "domains": [
+        "opengtindb.org",
+        "query.wikidata.org"
+      ]
+    },
+    {
+      "id": "osha-establishment",
+      "reason": "blocked_by_site",
+      "removedAt": "2026-12-27",
+      "domains": [
+        "osha.gov"
+      ]
+    },
+    {
+      "id": "outdoor-retail-specs",
+      "reason": "blocked_by_site",
+      "removedAt": "2026-12-27",
+      "domains": [
+        "backcountry.com",
+        "competitivecyclist.com",
+        "rei.com"
+      ]
+    },
+    {
+      "id": "oversight-gov",
+      "reason": "blocked_by_site",
+      "removedAt": "2026-12-27",
+      "domains": [
+        "oversight.gov"
+      ]
+    },
+    {
+      "id": "primegov",
+      "reason": "robots_disallowed",
+      "removedAt": "2026-12-27",
+      "domains": [
+        "primegov.com"
+      ]
+    },
+    {
+      "id": "prop65-warnings",
+      "reason": "blocked_by_site",
+      "removedAt": "2026-12-27",
+      "domains": [
+        "oehha.ca.gov",
+        "p65warnings.ca.gov"
+      ]
+    },
+    {
+      "id": "public-bid-portals",
+      "reason": "blocked_by_site",
+      "removedAt": "2026-12-27",
+      "domains": [
+        "app.periscopeholdings.com",
+        "bidnetdirect.com",
+        "bidsync.com",
+        "bonfirehub.com"
+      ]
+    },
+    {
+      "id": "reddit-thread",
+      "reason": "robots_disallowed",
+      "removedAt": "2026-12-27",
+      "domains": [
+        "reddit.com"
+      ]
+    },
+    {
+      "id": "repology",
+      "reason": "robots_disallowed",
+      "removedAt": "2026-12-27",
+      "domains": [
+        "repology.org"
+      ]
+    },
+    {
+      "id": "trustpilot",
+      "reason": "robots_disallowed",
+      "removedAt": "2026-12-27",
+      "domains": [
+        "trustpilot.com"
+      ]
+    },
+    {
+      "id": "usitc-hts",
+      "reason": "blocked_by_site",
+      "removedAt": "2026-12-27",
+      "domains": [
+        "hts.usitc.gov"
+      ]
+    }
+  ]
+}

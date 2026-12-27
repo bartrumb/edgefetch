@@ -97,8 +97,7 @@ content:
 | 4xx other than 429 | everything allowed |
 | more than five redirects | everything allowed |
 | timeout or network error | everything allowed; the file is asked for again after 60 seconds |
-| timeout mid-body (5 s tarpit) | the whole lines that arrived count, for 60 seconds |
-| cut off by I/O error | everything disallowed for 60 seconds (`robots_read_error`) |
+| timeout or cut off mid-body | the whole lines that arrived count, for 60 seconds |
 | 429 or 5xx | everything disallowed for 60 seconds |
 
 - The fetch does not inherit the caller's cancellation (`context.WithoutCancel`), but it has its own five-second
@@ -111,7 +110,7 @@ content:
 - A caller cannot turn robots off alone. The host must also be on the operator's bypass list (`ROBOTS_BYPASS_HOSTS` or
   `/admin` Settings: domains or `*.domain`), which also overrides `strict_robots` adapter hosts when listed. The bypass
   appears in the trace. See `shouldCheckRobots` in `internal/crawl/crawl.go` and `internal/mcpfed/robots_bypass.go`.
-- Navigation inside the browser always checks robots, including clicks made by `interact`.
+- Browser renders and `interact` sessions check `robots.txt` on the entry URL (not on in-page script requests or clicks inside Chromium); operators can disable `interact`'s `executeJavascript` action with `EDGEFETCH_DISABLE_INTERACT_JS=1`.
 
 ## Keeping requests on the public internet
 

@@ -4056,8 +4056,8 @@ print(c.last_trace_id)
 
   test('OAuth 2.1 x /mcp x YAML Twin edgefetch.adapter_id x OTLP', async () => {
     const collector = await startLocalOtlpCollector();
-    const lobstersOrigin = await startCapturedSiteOrigin({
-      routes: { '/s/widi4g.json': loadCapturedFixture('lobsters-story-api') },
+    const cratesOrigin = await startCapturedSiteOrigin({
+      routes: { '/api/v1/crates/itoa': loadCapturedFixture('crates-itoa-api') },
     });
     const hub = await startTestHub({ OTEL_EXPORTER_OTLP_ENDPOINT: collector.endpoint }, suiteTmpDir);
     const agent = await startConnectedRealGoNode({
@@ -4066,7 +4066,7 @@ print(c.last_trace_id)
       agentToken: hub.agentToken,
       callerToken: hub.callerToken,
       siteId: 't3-5',
-      hostToLocalOrigin: { 'lobste.rs': lobstersOrigin.url },
+      hostToLocalOrigin: { 'crates.io': cratesOrigin.url },
     });
 
     try {
@@ -4084,7 +4084,7 @@ print(c.last_trace_id)
           jsonrpc: '2.0',
           id: 1,
           method: 'tools/call',
-          params: { name: 'scrape', arguments: { url: 'https://lobste.rs/s/widi4g/working-on-servo' } },
+          params: { name: 'scrape', arguments: { url: 'https://crates.io/crates/itoa' } },
         }),
       });
       assert.equal(res.status, 200);
@@ -4092,17 +4092,17 @@ print(c.last_trace_id)
 
       await collector.waitForSpans((e) =>
         e.some((x) => x.span.traceId === traceId && x.span.name === 'edgefetch.mcp.tool') &&
-        e.some((x) => x.span.traceId === traceId && getOtlpAttrValue(x.span.attributes, 'edgefetch.adapter_id') === 'lobsters') &&
+        e.some((x) => x.span.traceId === traceId && getOtlpAttrValue(x.span.attributes, 'edgefetch.adapter_id') === 'crates-io') &&
         e.some((x) => x.span.name.startsWith('edgefetch.oauth.')),
       );
       const spans = collector.findByTraceId(traceId);
       assert.ok(spans.some((e) => e.span.name === 'edgefetch.mcp.tool'), 'missing edgefetch.mcp.tool');
-      assert.ok(spans.some((e) => getOtlpAttrValue(e.span.attributes, 'edgefetch.adapter_id') === 'lobsters'), 'missing edgefetch.adapter_id=lobsters');
+      assert.ok(spans.some((e) => getOtlpAttrValue(e.span.attributes, 'edgefetch.adapter_id') === 'crates-io'), 'missing edgefetch.adapter_id=crates-io');
       assert.ok(collector.entries.some((e) => e.span.name.startsWith('edgefetch.oauth.')), 'missing edgefetch.oauth.*');
     } finally {
       await agent.close();
       await hub.close();
-      await lobstersOrigin.close();
+      await cratesOrigin.close();
       await collector.close();
     }
   });

@@ -141,7 +141,7 @@ func runMCPStdio(ctx context.Context, stdin io.Reader, stdout, stderr io.Writer,
 					"tools": []map[string]any{
 						{
 							"name":        "scrape",
-							"description": "Polite HTTP/2 + optional OS Chrome/Edge JS-rendered scrape of a public HTTPS URL into clean GFM Markdown.",
+							"description": "Polite HTTP/1.1 + optional OS Chrome/Edge JS-rendered scrape of a public HTTPS URL into clean GFM Markdown.",
 							"inputSchema": map[string]any{
 								"type":     "object",
 								"required": []string{"url"},
@@ -155,7 +155,7 @@ func runMCPStdio(ctx context.Context, stdin io.Reader, stdout, stderr io.Writer,
 						},
 						{
 							"name":        "fetch_url",
-							"description": "Low-level HTTP/2 fetch returning status, httptrace phase timings, headers, and extracted metadata.",
+							"description": "Low-level HTTP/1.1 fetch returning status, httptrace phase timings, headers, and extracted metadata.",
 							"inputSchema": map[string]any{
 								"type":     "object",
 								"required": []string{"url"},
@@ -648,12 +648,14 @@ func executeMCPStdioToolCallWithArtifacts(
 			mp.Limit = 100
 		}
 		origin := "https://" + uParsed.Host
+		defaultSitemap := origin + "/sitemap.xml"
 		call := crawl.FetchCall{
 			MaxSeconds: 30,
 			Options:    crawl.Options{Concurrency: 2, IncludeBody: true, RespectRobots: crawl.Bool(true)},
 			Requests: []crawl.Request{
+				{ID: "robots", URL: origin + "/robots.txt", Kind: classify.KindText, Accept: "text/plain"},
 				{ID: "llms", URL: origin + "/llms.txt", Kind: classify.KindText, Accept: "text/plain"},
-				{ID: "sitemap", URL: origin + "/sitemap.xml", Kind: classify.KindText, Accept: "application/xml"},
+				{ID: "sitemap", URL: defaultSitemap, Kind: classify.KindText, Accept: "application/xml"},
 				{ID: "home", URL: strings.TrimSpace(mp.URL), Kind: classify.KindScrape, Formats: []string{"links"}},
 			},
 		}
@@ -663,10 +665,49 @@ func executeMCPStdioToolCallWithArtifacts(
 			return stdioToolResult(id, errMsg, true)
 		}
 		rep := crawl.ExecuteCallWithTrace(callCtx, crawler, call, traceHdr, silentLog, nil)
+		allResults := append([]crawl.Result(nil), rep.Results...)
+		seenSitemaps := map[string]struct{}{defaultSitemap: {}}
+		var extraSitemapReqs []crawl.Request
+		for _, r := range rep.Results {
+			if r.ID != "robots" || r.Outcome != classify.OutcomeOK {
+				continue
+			}
+			for _, line := range strings.Split(r.Body, "\n") {
+				trimmed := strings.TrimSpace(line)
+				if len(trimmed) < 8 || !strings.EqualFold(trimmed[:8], "sitemap:") {
+					continue
+				}
+				smURL := strings.TrimSpace(trimmed[8:])
+				if !strings.HasPrefix(strings.ToLower(smURL), "https://") {
+					continue
+				}
+				if _, dup := seenSitemaps[smURL]; dup || len(extraSitemapReqs) >= 3 {
+					continue
+				}
+				seenSitemaps[smURL] = struct{}{}
+				extraSitemapReqs = append(extraSitemapReqs, crawl.Request{
+					ID:     fmt.Sprintf("robots-sitemap-%d", len(extraSitemapReqs)+1),
+					URL:    smURL,
+					Kind:   classify.KindText,
+					Accept: "application/xml",
+				})
+			}
+		}
+		if len(extraSitemapReqs) > 0 {
+			smCall := crawl.FetchCall{
+				MaxSeconds: 20,
+				Options:    crawl.Options{Concurrency: 2, IncludeBody: true, RespectRobots: crawl.Bool(true)},
+				Requests:   extraSitemapReqs,
+			}
+			if _, _, ok := crawl.ValidateCallWithCrawler(crawler, smCall, deps.allow); ok {
+				smRep := crawl.ExecuteCallWithTrace(callCtx, crawler, smCall, traceHdr, silentLog, nil)
+				allResults = append(allResults, smRep.Results...)
+			}
+		}
 		seen := map[string]struct{}{}
 		links := []string{}
 		anyOK := false
-		failures := make([]map[string]any, 0, len(rep.Results))
+		failures := make([]map[string]any, 0, len(allResults))
 		filterLower := strings.ToLower(strings.TrimSpace(mp.Search))
 		addCandidate := func(cand string) {
 			cand = strings.TrimSpace(cand)
@@ -681,7 +722,7 @@ func executeMCPStdioToolCallWithArtifacts(
 				links = append(links, cand)
 			}
 		}
-		for _, r := range rep.Results {
+		for _, r := range allResults {
 			if r.Outcome != classify.OutcomeOK {
 				failures = append(failures, map[string]any{
 					"id":      r.ID,
@@ -693,6 +734,9 @@ func executeMCPStdioToolCallWithArtifacts(
 				continue
 			}
 			anyOK = true
+			if r.ID == "robots" {
+				continue
+			}
 			for _, l := range r.Links {
 				addCandidate(l)
 			}
@@ -1333,6 +1377,7 @@ func runDesktopModeWithDeps(ctx context.Context, args []string, stdout, stderr i
 	log := slog.New(slog.NewJSONHandler(stdout, nil))
 	crawler := crawl.NewCrawler(rt, allowFn, cliUserAgent(deps.getenv), log)
 	attachBrowserEgress(crawler, deps.proxy)
+	crawler.SetDisableInteractJS(isTruthyEnv(deps.getenv("EDGEFETCH_DISABLE_INTERACT_JS")) || hasFlag(args, "--disable-interact-js"))
 	otelExp := otel.NewExporterFromEnv(deps.getenv, "edgefetch-desktop", agent.Version, newHubTransport())
 	crawler.SetOtelExporter(otelExp)
 	defer func() { _ = crawler.Close() }()

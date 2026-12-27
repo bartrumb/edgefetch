@@ -132,29 +132,6 @@ func TestReviewsAndTrustpilot(t *testing.T) {
 	if !okLx || looxDoc == nil || !strings.Contains(looxDoc.Markdown, "Jordan") {
 		t.Fatalf("loox failed: ok=%v doc=%+v", okLx, looxDoc)
 	}
-
-	// 4. Trustpilot: __NEXT_DATA__, JSON-LD fallback, and negative empty SPA shell
-	tpNextHTML := `<!doctype html><html><body><script id="__NEXT_DATA__" type="application/json">{"props":{"pageProps":{"businessUnit":{"displayName":"Acme Cloud","trustScore":4.6,"numberOfReviews":{"total":420},"websiteUrl":"https://acme.example.com"},"reviews":[{"id":"tp1","rating":5,"title":"Fast support","text":"Solved in 5 minutes.","dates":{"publishedDate":"2026-11-25T11:00:00Z"},"consumer":{"displayName":"Taylor K."}}]}}}</script></body></html>`
-	tpRes, okTP := ApplyDeclarativeHTMLExtractor(tpNextHTML, "https://www.trustpilot.com/review/acme.example.com", "", nil)
-	if !okTP || tpRes == nil || tpRes.ExtractorID != "trustpilot" || !strings.Contains(tpRes.Markdown, "Acme Cloud") || !strings.Contains(tpRes.Markdown, "Taylor K.") {
-		t.Fatalf("trustpilot __NEXT_DATA__ failed: ok=%v res=%+v", okTP, tpRes)
-	}
-	tpLDHTML := `<!doctype html><html><head><script type="application/ld+json">{"@context":"https://schema.org","@type":"Organization","name":"Nordic Gear","aggregateRating":{"@type":"AggregateRating","ratingValue":"4.4","reviewCount":"85"}}</script></head><body></body></html>`
-	tpLDRes, okLD := ApplyDeclarativeHTMLExtractor(tpLDHTML, "https://www.trustpilot.com/review/nordic.example.com", "", nil)
-	if !okLD || tpLDRes == nil || !strings.Contains(tpLDRes.Markdown, "Nordic Gear") {
-		t.Fatalf("trustpilot JSON-LD fallback failed: ok=%v res=%+v", okLD, tpLDRes)
-	}
-	if negRes, okNeg := ApplyDeclarativeHTMLExtractor(`<!doctype html><html><head><title>Loading</title></head><body><div id="root"></div></body></html>`, "https://www.trustpilot.com/review/empty.example.com", "", nil); okNeg || negRes != nil {
-		t.Fatalf("expected empty Trustpilot SPA shell to return nil, got %+v", negRes)
-	}
-	tpNotFoundHTML := `<!doctype html><html><head><script type="application/ld+json">{"@context":"https://schema.org","@type":"Organization","name":"Ghost","aggregateRating":{"@type":"AggregateRating","ratingValue":"4.0","reviewCount":"1"}}</script></head><body><script id="__NEXT_DATA__" type="application/json">{"props":{"pageProps":{"notFound":true,"businessUnit":{"displayName":"Ghost","trustScore":4.0}}}}</script></body></html>`
-	if nfRes, okNF := ApplyDeclarativeHTMLExtractor(tpNotFoundHTML, "https://www.trustpilot.com/review/ghost.example.com", "", nil); okNF || nfRes != nil {
-		t.Fatalf("expected Trustpilot notFound:true pageProps to return nil, got %+v", nfRes)
-	}
-	tpIsErrorHTML := `<!doctype html><html><body><script id="__NEXT_DATA__" type="application/json">{"props":{"pageProps":{"isError":true,"businessUnit":{"displayName":"Broken","trustScore":4.2}}}}</script></body></html>`
-	if errRes, okErr := ApplyDeclarativeHTMLExtractor(tpIsErrorHTML, "https://www.trustpilot.com/review/broken.example.com", "", nil); okErr || errRes != nil {
-		t.Fatalf("expected Trustpilot isError:true pageProps to return nil, got %+v", errRes)
-	}
 }
 
 func TestLocatorsKMLAndGuardrails(t *testing.T) {

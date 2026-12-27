@@ -22,7 +22,6 @@ func TestMoneyManifestsAndSamFpdsSeparation(t *testing.T) {
 		"fpds-sam-contract-awards",
 		"treasury-fiscal-data",
 		"propublica-nonprofits",
-		"irs-teos",
 		"fdic-bankfind",
 		"ncua-credit-unions",
 		"finra-brokercheck",
@@ -114,8 +113,8 @@ func TestMoneyManifestsAndSamFpdsSeparation(t *testing.T) {
 	}
 
 	// #80, #82, strict_robots + pacing
-	if !reg.byID["irs-teos"].StrictRobots || !reg.byID["ncua-credit-unions"].StrictRobots || !reg.byID["state-sos-business"].StrictRobots {
-		t.Fatalf("expected strict_robots=true on irs-teos, ncua-credit-unions, state-sos-business")
+	if !reg.byID["ncua-credit-unions"].StrictRobots || !reg.byID["state-sos-business"].StrictRobots {
+		t.Fatalf("expected strict_robots=true on ncua-credit-unions, state-sos-business")
 	}
 	if reg.byID["state-sos-business"].MinIntervalMs < 2000 || reg.byID["state-sos-business"].MaxConcurrent != 1 {
 		t.Fatalf("expected state-sos-business minInterval>=2000 & maxConcurrent=1")
@@ -189,10 +188,7 @@ func TestMoneyJSONExtractors(t *testing.T) {
 		t.Fatalf("ProPublica failed: ok=%v md=%s", okPP, ppMD)
 	}
 
-	// IRS TEOS, FDIC, NCUA, CFPB, OpenCorporates, State SOS
-	if md, ok := formatTwinMarkdown("irs-teos", []byte(`{"organizations":[{"ein":"521693387","name":"World Wildlife Fund Inc","city":"Washington","state":"DC","deductibilityStatus":"PC"}]}`), nil, "https://apps.irs.gov/app/eos/allSearch?ein=521693387"); !ok || !strings.Contains(md, "52-1693387") {
-		t.Fatalf("IRS TEOS JSON failed: ok=%v md=%s", ok, md)
-	}
+	// FDIC, NCUA, CFPB, OpenCorporates, State SOS
 	fdicManifest := moneyLoadManifest(t, "fdic-bankfind")
 	fdicURL := "https://api.fdic.gov/banks/institutions?filters=CERT:3511&limit=1"
 	if doc, ok := FormatTwinOnManifest(fdicManifest, fdicURL, `{"meta":{"total":1},"data":[{"data":{"CERT":3511,"NAME":"Wells Fargo Bank, National Association","CITY":"Sioux Falls","STALP":"SD","ASSET":1700000000}}]}`, fdicURL); !ok || doc == nil || !strings.Contains(doc.Markdown, "CERT #3511") {
@@ -249,7 +245,6 @@ func TestMoneyHTMLAndNegativeRejections(t *testing.T) {
 		url  string
 		html string
 	}{
-		{"irs-teos", "https://apps.irs.gov/app/eos/", `<html><head><title>Access Denied</title></head><body><h1>Access Denied</h1><p>You don't have permission to access. errors.edgesuite.net</p></body></html>`},
 		{"senate-lda", "https://lda.senate.gov/filings/public/filing/1/", `<html><head><title>U.S. Senate: Site Under Maintenance</title></head><body><h1>Site Under Maintenance</h1></body></html>`},
 		{"state-sos-business", "https://bizfileonline.sos.ca.gov/search/business", `<html><head><META NAME="robots" CONTENT="NOINDEX, NOFOLLOW"><script src="/_Incapsula_Resource?SWJIYLWA=1"></script></head><body><p>Request unsuccessful. Incapsula incident ID: 999</p></body></html>`},
 		{"state-sos-business", "https://search.sunbiz.org/Inquiry/CorporationSearch/ByName", `<html><head><title>Just a moment...</title></head><body><div class="challenge-platform">Enable JavaScript</div></body></html>`},
@@ -278,7 +273,6 @@ func TestMoneyHTMLAndNegativeRejections(t *testing.T) {
 		{"fpds-sam-contract-awards#3", `{"awardSummary":[]}`},
 		{"treasury-fiscal-data", `{"data":[]}`},
 		{"propublica-nonprofits", `{"error":"Organization not found"}`},
-		{"irs-teos", `{"organizations":[]}`},
 		{"opencorporates", `{"error":{"message":"Invalid Api Token. Please check your OpenCorporates account"}}`},
 		{"state-sos-business", `{"rows":{}}`},
 	}

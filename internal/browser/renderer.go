@@ -113,10 +113,11 @@ type Renderer struct {
 	// botSigner signs Document requests (Web Bot Auth); see botsign.go.
 	botSigner atomic.Pointer[botauth.Signer]
 	// consentDismiss closes cookie consent banners with their reject control after load (EDGEFETCH_CONSENT_BANNERS).
-	consentDismiss bool
-	sem            chan struct{}
-	requireSandbox bool
-	allowNoSandbox bool
+	consentDismiss    bool
+	sem               chan struct{}
+	requireSandbox    bool
+	allowNoSandbox    bool
+	disableInteractJS atomic.Bool
 
 	// remoteWS is the DevTools address of a browser this process did not start.
 	remoteWS   string
@@ -221,6 +222,14 @@ func (r *Renderer) SetAllowNoSandbox(allow bool) {
 		r.disabledByPolicy = false
 	}
 	r.mu.Unlock()
+}
+
+// SetDisableInteractJS disables the browser interact executeJavascript action when true.
+func (r *Renderer) SetDisableInteractJS(disable bool) {
+	if r == nil {
+		return
+	}
+	r.disableInteractJS.Store(disable)
 }
 
 // SetOtelExporter attaches an optional non-blocking OpenTelemetry OTLP/HTTP span exporter.

@@ -10,8 +10,13 @@ func TestBotDocument(t *testing.T) {
 	plain, _ := json.Marshal(BotDocument(BotParams{Version: "2.9.4", UserAgent: " ", Origin: "https://hub.example.com"}))
 	for _, want := range []string{
 		`"userAgent":"EdgeFetch (bot@edgefetch.dev)"`,
+		`"robotsToken":"EdgeFetch"`,
 		`"operatorContact":"https://github.com/bartrumb/edgefetch"`,
+		`"documentation":"https://edgefetch.dev/site-owners/"`,
+		`"sourceRepository":"https://github.com/bartrumb/edgefetch"`,
 		`"robotsTxt":"enforced"`,
+		`"robotsTxtUnreachable":"proceed-when-no-rules-returned"`,
+		`"http402":"reported-never-auto-paid"`,
 		`"antiBotChallenges":"halt-immediately-never-bypass"`,
 		`"contentSignals":"honored (ai-input)"`,
 		`"directorySelfSigned":false`,
@@ -48,6 +53,7 @@ func TestBotPageHTML(t *testing.T) {
 		"EdgeFetch Bot Documentation",
 		"EdgeFetch &lt;script&gt;alert(1)&lt;/script&gt;",
 		"except on hosts explicitly exempted by this hub operator",
+		"retrying non-challenge 429s at most twice when the wait is 30 seconds or less",
 		"directory self-signed",
 		"<code>kid_&lt;1&gt;</code>",
 		"https://hub.example.com/.well-known/http-message-signatures-directory",

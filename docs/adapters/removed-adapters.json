@@ -1,6 +1,6 @@
 {
   "updatedAt": "2026-12-27",
-  "policy": "Keyless adapters removed because the target site disallows EdgeFetch in robots.txt, rate-limits /robots.txt, or blocks polite fetches with anti-bot challenges. Do not re-add these adapter IDs or domains as keyless adapters unless the site opens an official public API or lifts its block (official auth_mode: key APIs are permitted).",
+  "policy": "Keyless adapters removed because the target site disallows EdgeFetch in robots.txt, rate-limits /robots.txt, blocks polite fetches with anti-bot challenges, or fails/returns empty or dead targets on default keyless fetches. Do not re-add these adapter IDs or domains as keyless adapters unless the site opens an official public API or lifts its block (official auth_mode: key APIs are permitted).",
   "sharedDomainsExempt": [],
   "removed": [
     {
@@ -9,6 +9,15 @@
       "removedAt": "2026-12-27",
       "domains": [
         "aca-prod.accela.com"
+      ]
+    },
+    {
+      "id": "aftership-tracking-page",
+      "reason": "blocked_by_site",
+      "removedAt": "2026-12-27",
+      "domains": [
+        "*.aftership.com",
+        "www.aftership.com"
       ]
     },
     {
@@ -29,6 +38,32 @@
       "removedAt": "2026-12-27",
       "domains": [
         "bicyclebluebook.com"
+      ]
+    },
+    {
+      "id": "boarddocs",
+      "reason": "blocked_by_site",
+      "removedAt": "2026-12-27",
+      "domains": [
+        "go.boarddocs.com"
+      ]
+    },
+    {
+      "id": "branded-tracking-pack",
+      "reason": "broken",
+      "removedAt": "2026-12-27",
+      "domains": [
+        "*.narvar.com",
+        "tracking.route.com"
+      ]
+    },
+    {
+      "id": "census-foreign-trade",
+      "reason": "broken",
+      "removedAt": "2026-12-27",
+      "domains": [
+        "usatradeonline.census.gov",
+        "usatrade.census.gov"
       ]
     },
     {
@@ -65,6 +100,19 @@
       "domains": [
         "api.deps.dev",
         "deps.dev"
+      ]
+    },
+    {
+      "id": "dining-reservations",
+      "reason": "blocked_by_site",
+      "removedAt": "2026-12-27",
+      "domains": [
+        "opentable.com",
+        "www.opentable.com",
+        "resy.com",
+        "www.resy.com",
+        "toasttab.com",
+        "www.toasttab.com"
       ]
     },
     {
@@ -110,6 +158,38 @@
       ]
     },
     {
+      "id": "ferc-nrc-dockets",
+      "reason": "blocked_by_site",
+      "removedAt": "2026-12-27",
+      "domains": [
+        "elibrary.ferc.gov",
+        "www.ferc.gov",
+        "ferc.gov",
+        "adams.nrc.gov",
+        "adams-search.nrc.gov",
+        "www.nrc.gov",
+        "nrc.gov"
+      ]
+    },
+    {
+      "id": "gannett-usatoday-network",
+      "reason": "blocked_by_site",
+      "removedAt": "2026-12-27",
+      "domains": [
+        "www.usatoday.com",
+        "usatoday.com",
+        "www.azcentral.com",
+        "www.freep.com",
+        "www.indystar.com",
+        "www.cincinnati.com",
+        "www.dispatch.com",
+        "www.detroitnews.com",
+        "www.jsonline.com",
+        "www.tennessean.com",
+        "www.courier-journal.com"
+      ]
+    },
+    {
       "id": "gem-ats",
       "reason": "robots_disallowed",
       "removedAt": "2026-12-27",
@@ -124,6 +204,16 @@
       "domains": [
         "harborfreight.com",
         "tractorsupply.com"
+      ]
+    },
+    {
+      "id": "healthcare-careers",
+      "reason": "broken",
+      "removedAt": "2026-12-27",
+      "domains": [
+        "*.healthcaresource.com",
+        "www.symplr.com",
+        "symplr.com"
       ]
     },
     {
@@ -142,6 +232,14 @@
       "domains": [
         "overstock.com",
         "wayfair.com"
+      ]
+    },
+    {
+      "id": "icims",
+      "reason": "broken",
+      "removedAt": "2026-12-27",
+      "domains": [
+        "*.icims.com"
       ]
     },
     {
@@ -211,6 +309,27 @@
       ]
     },
     {
+      "id": "opendatasoft",
+      "reason": "robots_disallowed",
+      "removedAt": "2026-12-27",
+      "domains": [
+        "public.opendatasoft.com",
+        "*.opendatasoft.com",
+        "data.townofcary.org",
+        "data.jerseycitynj.gov"
+      ]
+    },
+    {
+      "id": "orcid",
+      "reason": "robots_disallowed",
+      "removedAt": "2026-12-27",
+      "domains": [
+        "pub.orcid.org",
+        "orcid.org",
+        "www.orcid.org"
+      ]
+    },
+    {
       "id": "osha-establishment",
       "reason": "blocked_by_site",
       "removedAt": "2026-12-27",
@@ -234,6 +353,26 @@
       "removedAt": "2026-12-27",
       "domains": [
         "oversight.gov"
+      ]
+    },
+    {
+      "id": "paradox-olivia",
+      "reason": "broken",
+      "removedAt": "2026-12-27",
+      "domains": [
+        "*.paradox.ai",
+        "jobs.mchire.com",
+        "www.mchire.com"
+      ]
+    },
+    {
+      "id": "popmenu",
+      "reason": "blocked_by_site",
+      "removedAt": "2026-12-27",
+      "domains": [
+        "popmenu.com",
+        "www.popmenu.com",
+        "*.popmenu.com"
       ]
     },
     {
@@ -281,11 +420,37 @@
       ]
     },
     {
+      "id": "salesforce-knowledge",
+      "reason": "broken",
+      "removedAt": "2026-12-27",
+      "domains": [
+        "help.salesforce.com",
+        "help.mulesoft.com"
+      ]
+    },
+    {
+      "id": "specialized-turbo-support",
+      "reason": "broken",
+      "removedAt": "2026-12-27",
+      "domains": [
+        "support.specialized.com"
+      ]
+    },
+    {
       "id": "trustpilot",
       "reason": "robots_disallowed",
       "removedAt": "2026-12-27",
       "domains": [
         "trustpilot.com"
+      ]
+    },
+    {
+      "id": "tyler-energov",
+      "reason": "broken",
+      "removedAt": "2026-12-27",
+      "domains": [
+        "energovweb.capecoral.gov",
+        "energovcss.miamibeachfl.gov"
       ]
     },
     {

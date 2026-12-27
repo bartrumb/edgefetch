@@ -38,7 +38,6 @@ func TestLocalManifestSchemasValidationAndRouting(t *testing.T) {
 		"ticketmaster-discovery",
 		"meetup-luma",
 		"bbb",
-		"dining-reservations",
 		"county-assessor",
 		"hud-fhfa",
 	}
@@ -152,17 +151,6 @@ func TestLocalManifestSchemasValidationAndRouting(t *testing.T) {
 
 	if !parsed["bbb"].StrictRobots || parsed["bbb"].AuthMode != "html" {
 		t.Fatalf("bbb.yaml must set strict_robots: true and auth_mode: html")
-	}
-
-	// dining-reservations: upgraded to auth_mode: html (order.toasttab.com stays unclaimed)
-	dr := parsed["dining-reservations"]
-	if dr.AuthMode != "html" || !dr.StrictRobots || dr.MinIntervalMs < 2000 || dr.MaxConcurrent != 1 || len(dr.Routes) != 0 || len(dr.HTMLRoutes) == 0 || dr.HTMLRoutes[0].EffectiveMode() != "dsl_v2" {
-		t.Fatalf("dining-reservations.yaml upgraded contract mismatch: %+v", dr)
-	}
-	for _, d := range dr.Domains {
-		if d == "order.toasttab.com" || strings.Contains(d, "*") {
-			t.Fatalf("dining-reservations.yaml must leave order.toasttab.com and *.toasttab.com unclaimed, got %q", d)
-		}
 	}
 
 	ca := parsed["county-assessor"]

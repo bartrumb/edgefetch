@@ -1208,15 +1208,6 @@
   }
  },
  {
-  "name": "energovweb.capecoral.gov/EnerGovProd/selfservice",
-  "args": {
-   "url": "https://energovweb.capecoral.gov/EnerGovProd/selfservice"
-  },
-  "want": {
-   "adapterId": "tyler-energov"
-  }
- },
- {
   "name": "engblog.example.com/postmortem",
   "args": {
    "url": "https://engblog.example.com/postmortem"
@@ -1336,16 +1327,6 @@
   }
  },
  {
-  "name": "go.boarddocs.com/ca/sandi/Board.nsf/Public",
-  "args": {
-   "url": "https://go.boarddocs.com/ca/sandi/Board.nsf/Public"
-  },
-  "want": {
-   "adapterId": "boarddocs",
-   "strictRobots": true
-  }
- },
- {
   "name": "graph.threads.net/v1.0/me",
   "args": {
    "url": "https://graph.threads.net/v1.0/me?fields=id,username,name,threads_biography"
@@ -1374,15 +1355,6 @@
    "adapterId": "taleo-full",
    "minIntervalMs": 3000,
    "strictRobots": true
-  }
- },
- {
-  "name": "help.salesforce.com/s/articleView",
-  "args": {
-   "url": "https://help.salesforce.com/s/articleView?id=000391748&type=1"
-  },
-  "want": {
-   "adapterId": "salesforce-knowledge"
   }
  },
  {
@@ -1718,17 +1690,6 @@
   }
  },
  {
-  "name": "nealsyardremedies.aftership.com",
-  "args": {
-   "url": "https://nealsyardremedies.aftership.com/"
-  },
-  "want": {
-   "adapterId": "aftership-tracking-page",
-   "minIntervalMs": 1000,
-   "strictRobots": true
-  }
- },
- {
   "name": "neworleanscitypark.org/series/crescent-city-farmers-market-2",
   "args": {
    "url": "https://neworleanscitypark.org/series/crescent-city-farmers-market-2/"
@@ -1853,16 +1814,6 @@
   },
   "want": {
    "adapterId": "confluence-public",
-   "minIntervalMs": 1000
-  }
- },
- {
-  "name": "orcid.org/0000-0002-1825-0097",
-  "args": {
-   "url": "https://orcid.org/0000-0002-1825-0097"
-  },
-  "want": {
-   "adapterId": "orcid",
    "minIntervalMs": 1000
   }
  },
@@ -2003,17 +1954,6 @@
    "url": "https://public-rest33.bullhornstaffing.com/rest-services/sample/search/JobOrder?query=(isOpen:1)&fields=id,title,publishedCategory,address,employmentType,dateLastPublished&count=25"
   },
   "want": {}
- },
- {
-  "name": "public.opendatasoft.com/api/explore/v2.1/catalog/datasets/us-state-boundaries",
-  "args": {
-   "url": "https://public.opendatasoft.com/api/explore/v2.1/catalog/datasets/us-state-boundaries"
-  },
-  "want": {
-   "adapterId": "opendatasoft",
-   "minIntervalMs": 1000,
-   "strictRobots": true
-  }
  },
  {
   "name": "publicapi.fcc.gov/ecfs/filings",
@@ -2168,17 +2108,6 @@
   },
   "want": {
    "adapterId": "rxnorm-rxnav"
-  }
- },
- {
-  "name": "samplebistro.popmenu.com/menu",
-  "args": {
-   "url": "https://samplebistro.popmenu.com/menu"
-  },
-  "want": {
-   "adapterId": "popmenu",
-   "minIntervalMs": 2000,
-   "strictRobots": true
   }
  },
  {
@@ -2354,16 +2283,6 @@
   },
   "want": {
    "adapterId": "opengov-portals"
-  }
- },
- {
-  "name": "tracking.narvar.com/asics/tracking",
-  "args": {
-   "url": "https://tracking.narvar.com/asics/tracking"
-  },
-  "want": {
-   "adapterId": "branded-tracking-pack",
-   "minIntervalMs": 1000
   }
  },
  {
@@ -3145,16 +3064,6 @@
   }
  },
  {
-  "name": "www.nrc.gov/documents-reports/adams-public-documents",
-  "args": {
-   "url": "https://www.nrc.gov/documents-reports/adams-public-documents"
-  },
-  "want": {
-   "adapterId": "ferc-nrc-dockets",
-   "strictRobots": true
-  }
- },
- {
   "name": "www.osti.gov/api/v1/records/1800000",
   "args": {
    "url": "https://www.osti.gov/api/v1/records/1800000"
@@ -3330,15 +3239,6 @@
   },
   "want": {
    "adapterId": "smartetailing"
-  }
- },
- {
-  "name": "www.usatoday.com",
-  "args": {
-   "url": "https://www.usatoday.com/"
-  },
-  "want": {
-   "adapterId": "gannett-usatoday-network"
   }
  },
  {

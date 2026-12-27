@@ -223,7 +223,7 @@ func BuildAgentTools(strictConstrainToURLs, hasSearchCollection bool, connectedM
 	tools = append(tools,
 		LLMToolDefinition{
 			Name:        "find_extractors",
-			Description: "Search EdgeFetch’s 400+ keyless site/API extractors (SEC EDGAR, YC, Polymarket, Ashby/Greenhouse/Lever/Workday/Workable/Gem/Rippling ATS, arXiv, OpenAlex, DOI/Crossref, ClinicalTrials, openFDA, PubChem, Socrata, CKAN, ArcGIS, Legistar, USAspending, NIST NVD CVEs, npm, PyPI, Crates, Shopify, etc.) by keyword or domain to discover example URLs and capabilities on demand.",
+			Description: "Search EdgeFetch’s 400+ keyless site/API extractors (SEC EDGAR, YC, Polymarket, Ashby/Greenhouse/Lever/Workday/Workable/Gem/Rippling ATS, arXiv, OpenAlex, DOI/Crossref, PubMed, openFDA, PubChem, Socrata, CKAN, ArcGIS, Legistar, USAspending, NIST NVD CVEs, npm, PyPI, Crates, Shopify, etc.) by keyword or domain to discover example URLs and capabilities on demand.",
 			Parameters: map[string]any{
 				"type": "object",
 				"properties": map[string]any{

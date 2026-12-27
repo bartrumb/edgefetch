@@ -6,7 +6,6 @@ import (
 	"os"
 	"strings"
 	"testing"
-	"time"
 )
 
 func jobsPublicTestResolveManifest(t *testing.T, m *DeclarativeAdapterManifest, rawURL string) (*DeclarativeTwinMatch, bool) {
@@ -59,11 +58,9 @@ func TestJobsPublicManifestsParseAndSapExclusions(t *testing.T) {
 		"neogov",
 		"bullhorn-career-portal",
 		"taleo-full",
-		"paradox-olivia",
 		"staffing-ats-pack",
 		"smb-ats-full",
 		"edu-job-boards",
-		"healthcare-careers",
 	}
 
 	parsed := make(map[string]*DeclarativeAdapterManifest, len(slugs))
@@ -156,12 +153,6 @@ func TestJobsPublicManifestsParseAndSapExclusions(t *testing.T) {
 		t.Fatalf("taleo FTL HTML route mismatch: ok=%v mode=%q", ok, mode)
 	}
 
-	// paradox-olivia: universalEngine: true
-	po := parsed["paradox-olivia"]
-	if !po.UniversalEngine {
-		t.Fatalf("paradox-olivia must set universalEngine: true")
-	}
-
 	// staffing-ats-pack: Crelate RSS + JSON + HTML
 	stf := parsed["staffing-ats-pack"]
 	if tm, ok := jobsPublicTestResolveManifest(t, stf, "https://jobs.crelate.com/portal/promotive/rss"); !ok || tm.Kind != "text" {
@@ -181,18 +172,6 @@ func TestJobsPublicManifestsParseAndSapExclusions(t *testing.T) {
 	edu := parsed["edu-job-boards"]
 	if tm, ok := jobsPublicTestResolveManifest(t, edu, "https://jobs.chronicle.com/jobsrss/?countrycode=US"); !ok || tm.Kind != "text" {
 		t.Fatalf("chronicle RSS twin mismatch: ok=%v", ok)
-	}
-
-	// healthcare-careers: excludes careers.symplr.com + universalEngine: true
-	hc := parsed["healthcare-careers"]
-	if !hc.UniversalEngine {
-		t.Fatalf("healthcare-careers must set universalEngine: true")
-	}
-	if _, ok := jobsPublicTestMatchHTMLRoute(t, hc, "https://careers.symplr.com/jobs"); ok {
-		t.Fatalf("healthcare-careers must exclude careers.symplr.com")
-	}
-	if mode, ok := jobsPublicTestMatchHTMLRoute(t, hc, "https://pm.healthcaresource.com/CS/midwesthealth"); !ok || mode != "dsl_v2" {
-		t.Fatalf("healthcare-careers HTML route mismatch: ok=%v mode=%q", ok, mode)
 	}
 }
 
@@ -251,16 +230,6 @@ func TestJobsPublicJSONAndHTMLPositiveAndNegatives(t *testing.T) {
 		t.Fatalf("taleo_full_html must reject blank jobsearch.ftl form, got %s", raw)
 	}
 
-	// Paradox Olivia: __NEXT_DATA__ board + non-Paradox universal isolation
-	paradoxNext := `<!doctype html><html><head><title>McDonald's Careers</title><script src="https://cdn.paradox.ai/olivia.js"></script><script id="__NEXT_DATA__" type="application/json">{"props":{"pageProps":{"jobs":[{"title":"Crew Member","location":"Chicago, IL","employmentType":"Part-Time","url":"https://jobs.mchire.com/job/101"}]}}}</script></head><body><div id="__next"></div></body></html>`
-	if raw, ok := readPageJSON("paradox-olivia", paradoxNext, "https://jobs.mchire.com/jobs"); !ok || !strings.Contains(raw, "Crew Member") {
-		t.Fatalf("paradox-olivia __NEXT_DATA__ failed: ok=%v raw=%s", ok, raw)
-	}
-	unrelatedHTML := `<!doctype html><html><head><title>Simpson's Paradox in Statistics</title></head><body><article><h1>Simpson's Paradox</h1><p>A statistical phenomenon in probability and data science.</p></article></body></html>`
-	if _, ok := readPageJSON("paradox-olivia", unrelatedHTML, "https://en.wikipedia.org/wiki/Simpson%27s_paradox"); ok {
-		t.Fatalf("paradox-olivia must not match unrelated pages mentioning paradox")
-	}
-
 	// Staffing ATS: Organization Portal Disabled rejected
 	disabledHTML := `<!doctype html><html><head><title>Organization Portal Disabled</title></head><body><h1>Organization Portal Disabled</h1><p>This portal is currently disabled.</p></body></html>`
 	if _, ok := readPageJSON("staffing-ats-pack", disabledHTML, "https://jobs.crelate.com/portal/corapt"); ok {
@@ -290,16 +259,6 @@ func TestJobsPublicJSONAndHTMLPositiveAndNegatives(t *testing.T) {
 	if _, ok := readPageJSON("edu-job-boards", edjoinCSR, "https://www.edjoin.org/Home/Jobs?keywords=teacher"); ok {
 		t.Fatalf("edu-job-boards must reject unhydrated Underscore CSR template")
 	}
-
-	// Healthcare Careers: Application Error rejected + careers.symplr.com excluded
-	appErrHTML := `<!doctype html><html><head><title>Application Error</title></head><body><p>You have encountered a system error. Please verify that you have entered the correct URL .</p></body></html>`
-	if _, ok := readPageJSON("healthcare-careers", appErrHTML, "https://pm.healthcaresource.com/CS/henryford"); ok {
-		t.Fatalf("healthcare-careers must reject Application Error")
-	}
-	symplrJibeHTML := `<!doctype html><html><head><title>symplr Careers</title><script type="application/ld+json">{"@type":"JobPosting","title":"Senior DevOps Engineer","description":"Manage cloud systems."}</script></head><body><h1>Senior DevOps Engineer</h1></body></html>`
-	if _, ok := readPageJSON("healthcare-careers", symplrJibeHTML, "https://careers.symplr.com/jobs/2662"); ok {
-		t.Fatalf("healthcare-careers must never extract on careers.symplr.com")
-	}
 }
 
 func TestJobsPublicFixtures(t *testing.T) {
@@ -307,11 +266,9 @@ func TestJobsPublicFixtures(t *testing.T) {
 		"neogov",
 		"bullhorn-career-portal",
 		"taleo-full",
-		"paradox-olivia",
 		"staffing-ats-pack",
 		"smb-ats-full",
 		"edu-job-boards",
-		"healthcare-careers",
 	}
 
 	type fixtureNeg struct {
@@ -411,52 +368,5 @@ func TestJobsPublicFixtures(t *testing.T) {
 				}
 			}
 		}
-	}
-}
-
-func TestJobsHealthcareCareersDoesNotHijackParadoxOlivia(t *testing.T) {
-	// healthcare-careers vs paradox-olivia: stray "symplr" mention on Paradox page must NOT hijack paradox-olivia
-	paradoxHTML := `<!doctype html><html lang="en"><head><title>Registered Nurse | Memorial Health</title><script src="https://cdn.paradox.ai/olivia.js"></script><script type="application/ld+json">{"@context":"https://schema.org","@type":"JobPosting","title":"Registered Nurse","hiringOrganization":{"@type":"Organization","name":"Memorial Health"},"description":"<p>Provide patient care across inpatient units.</p>"}</script></head><body><h1>Registered Nurse</h1><div>Powered by symplr legacy link</div></body></html>`
-	u := "https://careers.memorialhealth.org/jobs/123"
-
-	if raw, ok := readPageJSON("healthcare-careers", paradoxHTML, u); ok {
-		t.Fatalf("healthcare-careers must NOT hijack Paradox Olivia page with stray symplr mention: %s", raw)
-	}
-	if _, ok := readPageJSON("paradox-olivia", paradoxHTML, u); !ok {
-		t.Fatalf("paradox-olivia should extract Paradox Olivia page")
-	}
-	declRes, ok := ApplyDeclarativeHTMLExtractor(paradoxHTML, u, "", nil)
-	if !ok || declRes == nil || declRes.ExtractorID != "paradox-olivia" {
-		t.Fatalf("ApplyDeclarativeHTMLExtractor expected paradox-olivia, got ok=%v res=%+v", ok, declRes)
-	}
-
-	// Stray symplr mention on an arbitrary non-HealthcareSource host without HealthcareSource/symplr portal DOM markers must not match
-	strayHTML := `<!doctype html><html><head><title>Software Engineer | Example Corp</title><script type="application/ld+json">{"@context":"https://schema.org","@type":"JobPosting","title":"Software Engineer","description":"Build backend APIs."}</script></head><body><h1>Software Engineer</h1><footer>Integrates with symplr scheduling</footer></body></html>`
-	if raw, ok := readPageJSON("healthcare-careers", strayHTML, "https://jobs.examplecorp.org/role/42"); ok {
-		t.Fatalf("healthcare-careers must NOT match arbitrary host with stray symplr text: %s", raw)
-	}
-}
-
-func TestJobsParadoxOliviaLatency(t *testing.T) {
-	descHTML := strings.Repeat(`<p>Package Handler loads and unloads packages safely in a fast-paced warehouse environment.</p><ul><li>Lift up to 50 lbs</li><li>Weekly pay</li></ul>`, 60)
-	ldJSON, _ := json.Marshal(map[string]any{
-		"@context":           "https://schema.org",
-		"@type":              "JobPosting",
-		"title":              "Warehouse Package Handler",
-		"hiringOrganization": map[string]any{"@type": "Organization", "name": "FedEx"},
-		"jobLocation":        map[string]any{"@type": "Place", "address": map[string]any{"addressLocality": "Memphis", "addressRegion": "TN", "addressCountry": "US"}},
-		"employmentType":     "PART_TIME",
-		"datePosted":         "2026-11-20",
-		"description":        descHTML,
-	})
-	paradoxHTML := `<!doctype html><html><head><title>Warehouse Package Handler - FedEx</title><script src="https://cdn.paradox.ai/olivia.js"></script><script type="application/ld+json">` + string(ldJSON) + `</script></head><body><h1>Warehouse Package Handler</h1>` + strings.Repeat("<div>nav</div>", 5000) + `</body></html>`
-	start := time.Now()
-	raw, ok := readPageJSON("paradox-olivia", paradoxHTML, "https://careers.fedex.com/jobs/12345")
-	elapsed := time.Since(start)
-	if !ok || !strings.Contains(raw, "Warehouse Package Handler") || !strings.Contains(raw, "Weekly pay") {
-		t.Fatalf("paradox-olivia latency test failed: ok=%v", ok)
-	}
-	if elapsed > 25*time.Millisecond*time.Duration(extractRaceSlowdown) {
-		t.Fatalf("paradox-olivia exceeded 25ms latency budget: %v", elapsed)
 	}
 }

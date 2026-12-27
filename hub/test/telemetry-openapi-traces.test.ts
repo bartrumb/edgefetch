@@ -469,7 +469,7 @@ test('the collector limits addresses, checks its schema and keeps repeated error
     sqlite.exec('UPDATE error_fingerprints SET count = 500');
 
     const noiseAdapters = [
-      'icims',
+      'crates-io',
       'rippling',
       'workable',
       'pinpoint',

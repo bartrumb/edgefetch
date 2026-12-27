@@ -1,6 +1,6 @@
 {
   "checkedAt": "2026-12-27",
-  "total": 458,
+  "total": 442,
   "methodology": {
     "runner": "scripts/adapter-live-sweep.mjs",
     "passCriteria": "Each adapter is probed against its first exampleUrl through EdgeFetch with robots.txt enabled and default keyless settings (no API keys, page-key opt-in off). 'works' requires HTTP 2xx, body.extractorId matching adapter.id or one of its declared route IDs, >= 80 chars of Markdown, and no API auth error or filter-sidebar-only output; 'needs_key' is checked next and means auth_mode: key/page-key, requires_page_key_opt_in, a placeholder key, or HTTP 401 without a keyless route firing; 'blocked_by_site' means the origin returned a WAF/anti-bot challenge or 403/429; 'robots' means disallowed by robots.txt; 'broken' means the adapter did not match or failed on a keyless public target.",
@@ -9,15 +9,11 @@
   "summary": {
     "works": 374,
     "needs_key": 68,
-    "blocked_by_site": 1,
+    "blocked_by_site": 0,
     "robots": 0,
-    "broken": 15
+    "broken": 0
   },
   "adapters": {
-    "aftership-tracking-page": {
-      "status": "broken",
-      "checkedAt": "2026-12-27"
-    },
     "ap-news": {
       "status": "works",
       "checkedAt": "2026-12-27"
@@ -98,10 +94,6 @@
       "status": "works",
       "checkedAt": "2026-12-27"
     },
-    "branded-tracking-pack": {
-      "status": "broken",
-      "checkedAt": "2026-12-27"
-    },
     "brightcove": {
       "status": "needs_key",
       "checkedAt": "2026-12-27"
@@ -154,10 +146,6 @@
       "status": "works",
       "checkedAt": "2026-12-27"
     },
-    "dining-reservations": {
-      "status": "broken",
-      "checkedAt": "2026-12-27"
-    },
     "discogs": {
       "status": "needs_key",
       "checkedAt": "2026-12-27"
@@ -196,10 +184,6 @@
     },
     "foursquare-places": {
       "status": "needs_key",
-      "checkedAt": "2026-12-27"
-    },
-    "gannett-usatoday-network": {
-      "status": "broken",
       "checkedAt": "2026-12-27"
     },
     "genius-lyrics": {
@@ -412,10 +396,6 @@
     },
     "podcasts-apple-lookup": {
       "status": "works",
-      "checkedAt": "2026-12-27"
-    },
-    "popmenu": {
-      "status": "broken",
       "checkedAt": "2026-12-27"
     },
     "powerreviews": {
@@ -990,10 +970,6 @@
       "status": "works",
       "checkedAt": "2026-12-27"
     },
-    "salesforce-knowledge": {
-      "status": "broken",
-      "checkedAt": "2026-12-27"
-    },
     "schema-software-app": {
       "status": "works",
       "checkedAt": "2026-12-27"
@@ -1008,10 +984,6 @@
     },
     "sourceforge-launchpad": {
       "status": "works",
-      "checkedAt": "2026-12-27"
-    },
-    "specialized-turbo-support": {
-      "status": "broken",
       "checkedAt": "2026-12-27"
     },
     "sram-docs": {
@@ -1166,16 +1138,8 @@
       "status": "works",
       "checkedAt": "2026-12-27"
     },
-    "healthcare-careers": {
-      "status": "broken",
-      "checkedAt": "2026-12-27"
-    },
     "hourly-smb-ats": {
       "status": "works",
-      "checkedAt": "2026-12-27"
-    },
-    "icims": {
-      "status": "broken",
       "checkedAt": "2026-12-27"
     },
     "jazzhr": {
@@ -1192,10 +1156,6 @@
     },
     "neogov": {
       "status": "works",
-      "checkedAt": "2026-12-27"
-    },
-    "paradox-olivia": {
-      "status": "broken",
       "checkedAt": "2026-12-27"
     },
     "pinpoint": {
@@ -1286,10 +1246,6 @@
       "status": "works",
       "checkedAt": "2026-12-27"
     },
-    "boarddocs": {
-      "status": "broken",
-      "checkedAt": "2026-12-27"
-    },
     "bts-transtats": {
       "status": "works",
       "checkedAt": "2026-12-27"
@@ -1304,10 +1260,6 @@
     },
     "cbp-cross-rulings": {
       "status": "works",
-      "checkedAt": "2026-12-27"
-    },
-    "census-foreign-trade": {
-      "status": "broken",
       "checkedAt": "2026-12-27"
     },
     "census": {
@@ -1450,10 +1402,6 @@
       "status": "works",
       "checkedAt": "2026-12-27"
     },
-    "ferc-nrc-dockets": {
-      "status": "blocked_by_site",
-      "checkedAt": "2026-12-27"
-    },
     "finalsite": {
       "status": "works",
       "checkedAt": "2026-12-27"
@@ -1554,10 +1502,6 @@
       "status": "works",
       "checkedAt": "2026-12-27"
     },
-    "opendatasoft": {
-      "status": "broken",
-      "checkedAt": "2026-12-27"
-    },
     "opengov-portals": {
       "status": "works",
       "checkedAt": "2026-12-27"
@@ -1628,10 +1572,6 @@
     },
     "transitland-gtfs": {
       "status": "needs_key",
-      "checkedAt": "2026-12-27"
-    },
-    "tyler-energov": {
-      "status": "broken",
       "checkedAt": "2026-12-27"
     },
     "ul-product-iq": {
@@ -1772,10 +1712,6 @@
     },
     "openfda": {
       "status": "works",
-      "checkedAt": "2026-12-27"
-    },
-    "orcid": {
-      "status": "broken",
       "checkedAt": "2026-12-27"
     },
     "pubchem": {

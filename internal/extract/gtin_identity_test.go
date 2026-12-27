@@ -70,8 +70,8 @@ func TestGTINManifestsAndRouting(t *testing.T) {
 		byID[id] = m
 	}
 
-	// Disjointness from existing related manifests (wikidata-openlibrary, fcc-id, fcc-uls, fcc-ecfs, opendatasoft, socrata, openfoodfacts)
-	for _, existingID := range []string{"wikidata-openlibrary", "fcc-id", "fcc-uls", "fcc-ecfs", "opendatasoft", "socrata", "openfoodfacts"} {
+	// Disjointness from existing related manifests (wikidata-openlibrary, fcc-id, fcc-uls, fcc-ecfs, socrata, openfoodfacts)
+	for _, existingID := range []string{"wikidata-openlibrary", "fcc-id", "fcc-uls", "fcc-ecfs", "socrata", "openfoodfacts"} {
 		raw, err := os.ReadFile(resolveManifestPath(existingID))
 		if err != nil {
 			t.Fatalf("read %s.yaml: %v", existingID, err)

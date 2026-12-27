@@ -191,21 +191,6 @@ func TestHelpCenters_ServiceNowSalesforceConfluenceNotion(t *testing.T) {
 		t.Fatalf("expected ServiceNow KB999999999 soft-404 shell to be rejected")
 	}
 
-	// Salesforce Knowledge hydrated DOM vs unhydrated Aura error shell & /s/login
-	sfAuraErr := `<!doctype html><html><head><title>Salesforce Help</title><script type="application/ld+json">{"@type":"WebSite","name":"Salesforce Help"}</script></head><body><script>/* markup://siteforce:communityApp */</script><div>Salesforce Help Loading × Sorry to interrupt CSS Error Refresh</div></body></html>`
-	if rSFerr, okSFerr := ApplyDeclarativeHTMLExtractor(sfAuraErr, "https://help.salesforce.com/s/articleView?id=000391748&type=1", "", nil); okSFerr && rSFerr != nil && rSFerr.ExtractorID == "salesforce-knowledge" {
-		t.Fatalf("expected unhydrated Salesforce Aura error shell to be rejected, got %+v", rSFerr)
-	}
-	sfLogin := `<!doctype html><html><head><title>Login</title></head><body><script>window.location="https://help.salesforce.com/s/login?ec=302&startURL=%2Fsitemap.xml";</script></body></html>`
-	if rSFL, okSFL := ApplyDeclarativeHTMLExtractor(sfLogin, "https://help.salesforce.com/s/login?ec=302", "", nil); okSFL && rSFL != nil && rSFL.ExtractorID == "salesforce-knowledge" {
-		t.Fatalf("expected Salesforce /s/login auth-wall to be rejected")
-	}
-	sfHydrated := `<!doctype html><html><head><title>Warranty Checklist | Salesforce</title></head><body><div class="selfServiceArticleLayout"><h1>Warranty Checklist</h1><div class="forceCommunityRichText"><p>Attach proof of purchase and serial photo.</p></div></div></body></html>`
-	resSF, okSF := ApplyDeclarativeHTMLExtractor(sfHydrated, "https://help.salesforce.com/s/articleView?id=000391748&type=1", "", nil)
-	if !okSF || resSF == nil || resSF.ExtractorID != "salesforce-knowledge" || !strings.Contains(resSF.Markdown, "Attach proof of purchase") {
-		t.Fatalf("expected hydrated salesforce-knowledge extraction, got ok=%v res=%+v", okSF, resSF)
-	}
-
 	// Confluence v1 JSON + 403/404 rejection
 	confURL := "https://openmrs.atlassian.net/wiki/spaces/docs/pages/25462110/Reporting+Module"
 	mConf, _ := ResolveDeclarativeTwin(confURL)
@@ -302,13 +287,6 @@ func TestHelpCentersLeaveOtherSitesAlone(t *testing.T) {
 		if r, ok := ApplyDeclarativeHTMLExtractor(tc.html, tc.url, "", nil); ok && r != nil {
 			t.Fatalf("expected genuine 404 shell %s to be rejected, got %+v", tc.url, r)
 		}
-	}
-
-	// Salesforce hydrated KB article with header /s/login link
-	sfHeaderLogin := `<!doctype html><html><head><title>SSO Setup | Acme Help</title></head><body><header><a href="/s/login">Log In</a></header><div class="selfServiceArticleLayout"><h1>SSO Setup</h1><div class="forceCommunityRichText"><p>Configure SAML assertions in Setup.</p></div></div></body></html>`
-	resSFHeader, okSFHeader := ApplyDeclarativeHTMLExtractor(sfHeaderLogin, "https://acme.my.site.com/s/article/sso-setup", "", nil)
-	if !okSFHeader || resSFHeader == nil || resSFHeader.ExtractorID != "salesforce-knowledge" || !strings.Contains(resSFHeader.Markdown, "Configure SAML assertions") {
-		t.Fatalf("expected hydrated Salesforce page with header /s/login link to extract cleanly, got ok=%v res=%+v", okSFHeader, resSFHeader)
 	}
 
 	// Confluence HTML discussing permission error messages inside .wiki-content / .ak-renderer-document

@@ -36,7 +36,6 @@ func TestRegulatorsManifestsOnDisk(t *testing.T) {
 		"ftc-cases",
 		"fcc-ecfs",
 		"fcc-uls",
-		"ferc-nrc-dockets",
 		"financial-regulators-enforcement",
 	}
 
@@ -67,10 +66,6 @@ func TestRegulatorsManifestsOnDisk(t *testing.T) {
 	ftc := byID["ftc-cases"]
 	if !ftc.StrictRobots || ftc.MinIntervalMs != 5000 || ftc.MaxConcurrent != 1 {
 		t.Fatalf("ftc-cases.yaml politeness mismatch: strict_robots=%v min_interval_ms=%d max_concurrent=%d", ftc.StrictRobots, ftc.MinIntervalMs, ftc.MaxConcurrent)
-	}
-
-	if !byID["ferc-nrc-dockets"].StrictRobots {
-		t.Fatalf("ferc-nrc-dockets.yaml must set strict_robots: true")
 	}
 
 	// fcc-ecfs: must NOT claim apps.fcc.gov; keyed route on publicapi.fcc.gov/ecfs/
@@ -177,19 +172,6 @@ func TestRegulatorsHTMLExtractorsAndGuardrails(t *testing.T) {
 		t.Fatalf("fcc-uls failed: ok=%v raw=%s", okULS, rawULS)
 	}
 
-	// FERC/NRC HTML positive & Cloudflare / Angular shell rejection
-	nrcHTML := `<!doctype html><html><head><title>ADAMS Public Documents | U.S. NRC</title></head><body><main id="main-content"><h1>ADAMS Public Documents</h1><p>Publicly available NRC regulatory records including ML26101A014.</p><table><tr><th>Accession</th><th>Title</th></tr><tr><td>ML26101A014</td><td>Inspection Report</td></tr></table></main></body></html>`
-	rawNRC, okNRC := readPageJSON("ferc-nrc-dockets", nrcHTML, "https://www.nrc.gov/documents-reports/adams-public-documents")
-	if !okNRC || !strings.Contains(rawNRC, "ML26101A014") {
-		t.Fatalf("ferc-nrc-dockets failed: ok=%v raw=%s", okNRC, rawNRC)
-	}
-	if _, okCFChl := readPageJSON("ferc-nrc-dockets", `<html><head><title>Just a moment...</title></head><body><script src="/cdn-cgi/challenge-platform/scripts/jsd/main.js"></script></body></html>`, "https://elibrary.ferc.gov/eLibrary/search"); okCFChl {
-		t.Fatalf("ferc-nrc-dockets must reject Cloudflare challenge")
-	}
-	if _, okAng := readPageJSON("ferc-nrc-dockets", `<html><head><title>NRC ADAMS</title></head><body><app-root></app-root></body></html>`, "https://adams-search.nrc.gov/"); okAng {
-		t.Fatalf("ferc-nrc-dockets must reject unhydrated <app-root></app-root>")
-	}
-
 	// CFTC / OCC / FinCEN HTML + OCC 404 marker rejection
 	occHTML := `<!doctype html><html><head><title>Third-Party Relationships | OCC</title></head><body><main id="main_content"><p><span class="category">OCC Bulletin 2023-17</span> | <span class="date">June 6, 2023</span></p><h1>Third-Party Relationships: Interagency Guidance on Risk Management</h1><section class="occgov-issuance-content"><h2>Summary</h2><p>The Office of the Comptroller of the Currency issued interagency third-party risk management guidance for national banks and federal savings associations.</p></section></main></body></html>`
 	rawOCC, okOCC := readPageJSON("financial-regulators-enforcement", occHTML, "https://www.occ.gov/news-issuances/bulletins/2023/bulletin-2023-17.html")
@@ -255,7 +237,6 @@ func TestRegulatorsJSONFormattersAndFixtures(t *testing.T) {
 		{"eeoc-litigation", "eeoc-litigation", false},
 		{"ftc-cases", "ftc-cases", false},
 		{"fcc-uls", "fcc-uls", true},
-		{"ferc-nrc-dockets", "ferc-nrc-dockets", false},
 		{"financial-regulators-enforcement", "financial-regulators-enforcement", false},
 	}
 

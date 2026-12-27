@@ -32,7 +32,6 @@ func tradeResolveManifest(t *testing.T, m *DeclarativeAdapterManifest, rawURL st
 func TestTradeManifestsAndDisjointDomains(t *testing.T) {
 	catJIDs := []string{
 		"cbp-cross-rulings",
-		"census-foreign-trade",
 		"ustr-301",
 		"trade-gov-csl",
 		"ofac-sdn",
@@ -246,7 +245,6 @@ func TestTradeJSONAndXMLFormatters(t *testing.T) {
 func TestTradeHTMLExtractorsAndGuardrails(t *testing.T) {
 	modes := []string{
 		"cbp-cross-rulings",
-		"census-foreign-trade",
 		"ustr-301",
 		"trade-gov-csl",
 		"ofac-sdn",
@@ -257,7 +255,6 @@ func TestTradeHTMLExtractorsAndGuardrails(t *testing.T) {
 	// Test every fixture (positive + all negative cases) and verify latency < 25ms
 	slugs := []string{
 		"cbp-cross-rulings",
-		"census-foreign-trade",
 		"ustr-301",
 		"trade-gov-csl",
 		"ofac-sdn",

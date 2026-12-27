@@ -8842,7 +8842,7 @@
       },
       "McpTool_FindExtractorsInput": {
         "title": "Search Built-In Keyless Site Adapters (MCP find_extractors)",
-        "description": "Searches built-in keyless site and public-data adapters (such as SEC EDGAR, arXiv, OpenAlex, ClinicalTrials, openFDA, NIST NVD CVEs, npm, PyPI, Crates, job boards, and Shopify) and returns matching adapter URL patterns and capabilities.",
+        "description": "Searches built-in keyless site and public-data adapters (such as SEC EDGAR, arXiv, OpenAlex, PubMed, openFDA, NIST NVD CVEs, npm, PyPI, Crates, job boards, and Shopify) and returns matching adapter URL patterns and capabilities.",
         "type": "object",
         "properties": {
           "query": {

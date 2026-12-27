@@ -123,28 +123,6 @@ func TestStoreAddonsHTMLModesPositiveAndPreemption(t *testing.T) {
 		t.Fatalf("recharge-bold-subscriptions must yield on plain Shopify PDP, got %+v", got)
 	}
 
-	// 3. aftership-tracking-page (positive + CF rejection)
-	asHTML := `<!doctype html><html><head><title>Track Your Order | Neal's Yard Remedies</title><script id="__NEXT_DATA__" type="application/json">{"props":{"pageProps":{"organization":{"name":"Neal's Yard Remedies"},"tracking":{"tracking_number":"1Z999AA10123456784","courier_name":"UPS","tag":"Delivered","subtag_message":"Delivered to Front Porch","expected_delivery":"2026-11-28","checkpoints":[{"checkpoint_time":"2026-11-28T14:20:00Z","location":"Boston, MA","tag":"Delivered","message":"Delivered at front door"}]}}}}</script></head><body><h1>Track Your Order</h1><div id="__next"></div></body></html>`
-	asRes := ApplyAdapterDSLV2HTML("aftership-tracking-page", asHTML, "https://track.example.com/1Z999AA10123456784")
-	if asRes == nil || asRes.ExtractorID != "aftership-tracking-page" || !strings.Contains(asRes.Markdown, "1Z999AA10123456784") || !strings.Contains(asRes.Markdown, "Boston, MA") {
-		t.Fatalf("aftership-tracking-page positive failed: %+v", asRes)
-	}
-	cfHTML := `<!doctype html><html><head><title>Just a moment...</title></head><body><div class="cf-turnstile">Enable JavaScript and cookies to continue</div></body></html>`
-	if got := ApplyAdapterDSLV2HTML("aftership-tracking-page", cfHTML, "https://www.aftership.com/track"); got != nil {
-		t.Fatalf("aftership-tracking-page must reject CF challenge, got %+v", got)
-	}
-
-	// 4. branded-tracking-pack (positive Narvar + Route 1KB empty shell rejection)
-	narvarHTML := `<!doctype html><html><head><title>ASICS Order Tracking | Narvar</title><script src="https://sutro-cdn.domain-track.prod20.narvar.com/_next/static/app.js"></script><script id="__NEXT_DATA__" type="application/json">{"props":{"pageProps":{"retailerName":"ASICS","trackingNumber":"9400111899223344556677","carrier":"USPS","status":"In Transit","tracking":{"checkpoints":[{"time":"2026-11-27","location":"Newark, NJ","message":"Departed USPS Regional Facility"}]}}}}</script></head><body><h1>ASICS Order Tracking</h1></body></html>`
-	nvRes := ApplyAdapterDSLV2HTML("branded-tracking-pack", narvarHTML, "https://tracking.narvar.com/asics/tracking")
-	if nvRes == nil || nvRes.ExtractorID != "branded-tracking-pack" || !strings.Contains(nvRes.Markdown, "Narvar") || !strings.Contains(nvRes.Markdown, "9400111899223344556677") {
-		t.Fatalf("branded-tracking-pack Narvar positive failed: %+v", nvRes)
-	}
-	routeEmptyShell := `<!doctype html><html><head><title>Route Tracking</title><script defer src="https://tracking.route.com/static/js/main.js"></script></head><body><noscript>You need to enable JavaScript to run this app.</noscript><div id="root"></div></body></html>`
-	if got := ApplyAdapterDSLV2HTML("branded-tracking-pack", routeEmptyShell, "https://tracking.route.com/"); got != nil {
-		t.Fatalf("branded-tracking-pack must reject 1KB Route empty CSR shell, got %+v", got)
-	}
-
 	// 5. gorgias-reamaze (Gorgias __NEXT_DATA__ + Re:amaze DOM)
 	gorgiasHTML := `<!doctype html><html><head><title>Contact Us | BURGA Help Center</title><script src="https://assets.gorgias.help/_next/static/app.js"></script><script id="__NEXT_DATA__" type="application/json">{"props":{"pageProps":{"article":{"title":"How to Contact Support","excerpt":"Reach BURGA customer care 24/7.","updatedAt":"2026-11-15T10:00:00Z","body":"<p>Email us anytime at support@example.com or use live chat.</p>"}}}}</script></head><body><h1>How to Contact Support</h1></body></html>`
 	gRes := ApplyAdapterDSLV2HTML("gorgias-reamaze", gorgiasHTML, "https://support.burga.com/en-US/articles/contact-us-24868")
@@ -185,8 +163,6 @@ func TestStoreAddonsNegativeShellsAndLatencyBudget(t *testing.T) {
 	activeModes := []string{
 		"shopify-hydrogen",
 		"recharge-bold-subscriptions",
-		"aftership-tracking-page",
-		"branded-tracking-pack",
 		"gorgias-reamaze",
 		"klaviyo-attentive-forms",
 	}
@@ -226,7 +202,6 @@ func TestStoreAddonsPreemptionAnd2MBPerfBudget(t *testing.T) {
 	pad := strings.Repeat("<div><p>Product catalog item description and styling details for storefront layout.</p></div>\n", 26000)
 	bigKlaviyo := `<!doctype html><html><head><title>Casely</title><script async src="https://static.klaviyo.com/onsite/js/L74p8W/klaviyo.js?company_id=L74p8W"></script><script src="https://cdn.attn.tv/casely/dtag.js"></script></head><body><div class="klaviyo-form-XyZ123" data-klaviyo-form-id="XyZ123">Sign up for 15% off</div>` + pad + `</body></html>`
 	bigRecharge := `<!doctype html><html><head><title>Coffee</title><script src="https://static.rechargecdn.com/assets/js/widget.min.js?shop=coffee.myshopify.com"></script></head><body><h1>Coffee</h1>` + pad + `</body></html>`
-	bigBranded := `<!doctype html><html><head><title>Track</title><script src="https://sutro-cdn.domain-track.prod20.narvar.com/_next/static/app.js"></script></head><body><p>` + strings.Repeat("Order status details. ", 15) + `</p>` + pad + `</body></html>`
 
 	for _, tc := range []struct {
 		mode string
@@ -234,7 +209,6 @@ func TestStoreAddonsPreemptionAnd2MBPerfBudget(t *testing.T) {
 	}{
 		{"klaviyo-attentive-forms", bigKlaviyo},
 		{"recharge-bold-subscriptions", bigRecharge},
-		{"branded-tracking-pack", bigBranded},
 	} {
 		tStart := time.Now()
 		_ = readPage(tc.mode, tc.html, "https://example.com/", "")

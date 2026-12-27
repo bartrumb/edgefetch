@@ -66,24 +66,6 @@ func TestJSONTwins(t *testing.T) {
 			needles:     []string{"2476814 total", "| Utilization Type | State | NDC |", "| FFSU | AK | 00002010102 |", "00002032702"},
 		},
 		{
-			name:         "opendatasoft-explore-page",
-			reqURL:       "https://public.opendatasoft.com/explore/dataset/us-state-boundaries/",
-			fixture:      "opendatasoft_dataset.json",
-			wantAdapter:  "opendatasoft",
-			wantFetchURL: "https://public.opendatasoft.com/api/explore/v2.1/catalog/datasets/us-state-boundaries",
-			wantRecords:  1,
-			wantTitle:    "US State Boundaries",
-			needles:      []string{"`us-state-boundaries`", "Public domain", "| `arealand` |", "/records?limit=20"},
-		},
-		{
-			name:        "opendatasoft-records",
-			reqURL:      "https://public.opendatasoft.com/api/explore/v2.1/catalog/datasets/us-state-boundaries/records?limit=3&select=name,stusab,region,division",
-			fixture:     "opendatasoft_records.json",
-			wantAdapter: "opendatasoft",
-			wantRecords: 3,
-			needles:     []string{"56 total", "| name | stusab | region | division |", "| New Jersey | NJ | 1 | 2 |", "Louisiana"},
-		},
-		{
 			name:         "taleo-searchjobs",
 			reqURL:       "https://hdr.taleo.net/careersection/rest/jobboard/searchjobs?lang=en&portal=101430233&section=ex",
 			fixture:      "taleo_searchjobs.json",
@@ -299,15 +281,7 @@ func TestSchemaRecipeDuration(t *testing.T) {
 }
 
 func TestOMPrefixedBodies(t *testing.T) {
-	m, ok := ResolveDeclarativeTwin("https://public.opendatasoft.com/api/explore/v2.1/catalog/datasets/us-state-boundaries/records?limit=3")
-	if !ok {
-		t.Fatal("expected twin")
-	}
 	const bom = "\xef\xbb\xbf"
-	body := bom + civicFixture(t, "opendatasoft_records.json")
-	if doc, ok := m.Format(body); !ok || doc == nil || len(doc.Records) != 3 {
-		t.Fatalf("BOM-prefixed JSON must still format")
-	}
 	html := bom + civicFixture(t, "schema_recipe.html")
 	if out := ApplyAdapterDSLV2HTML("schema-recipe", html, "https://www.budgetbytes.com/one-pot-creamy-cajun-chicken-pasta/"); out == nil {
 		t.Fatal("BOM-prefixed HTML must still extract")

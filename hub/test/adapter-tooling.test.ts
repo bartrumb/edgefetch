@@ -59,7 +59,7 @@ test('compiling the adapters twice gives identical files', () => {
 
 test('every adapter has a README whose links work, and --check finds a stale one', () => {
   const entries = findAdapterFiles(repoRoot);
-  assert.equal(entries.length, 458, `expected 458 adapters, found ${entries.length}`);
+  assert.equal(entries.length, 442, `expected 442 adapters, found ${entries.length}`);
 
   let goLinks = 0;
   let fixtureLinks = 0;

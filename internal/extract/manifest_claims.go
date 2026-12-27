@@ -165,7 +165,6 @@ var approvedSAPATSExactExemptions = map[string]bool{
 	"enterprise-ats:jobs.smartrecruiters.com": true,
 	"enterprise-ats:jobs.jobvite.com":         true,
 	"ukg-paylocity-dover:jobs.dover.com":      true,
-	"paradox-olivia:jobs.mchire.com":          true,
 	"staffing-ats-pack:jobs.crelate.com":      true,
 	"smb-ats-full:jobs.manatal.com":           true,
 	"edu-job-boards:jobs.chronicle.com":       true,

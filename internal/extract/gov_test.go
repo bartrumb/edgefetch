@@ -35,15 +35,12 @@ func TestGovManifestsOnDiskAndArcGISNarrowed(t *testing.T) {
 		"civicplus",
 		"granicus-govdelivery",
 		"municipal-cms-pack",
-		"boarddocs",
 		"civicclerk",
 		"agenda-portal-pack",
 		"laserfiche-weblink",
-		"tyler-energov",
 		"opengov-portals",
 		"arcgis-hub",
 		"dkan",
-		"opendatasoft",
 		"junar-tyler-data",
 	}
 
@@ -97,18 +94,6 @@ func TestGovManifestsOnDiskAndArcGISNarrowed(t *testing.T) {
 	}
 	if !dkan.UniversalEngine {
 		t.Fatalf("dkan.yaml must set universalEngine: true")
-	}
-
-	// opendatasoft must set strict_robots: true and support direct /api/explore/v2.1/catalog/datasets
-	ods := byID["opendatasoft"]
-	if !ods.StrictRobots {
-		t.Fatalf("opendatasoft.yaml must set strict_robots: true")
-	}
-	if tm, ok := govResolveManifest(t, ods, "https://public.opendatasoft.com/explore/assets/geonames-all-cities-with-a-population-1000/"); ok || tm != nil {
-		t.Fatalf("opendatasoft must NOT rewrite HTML /explore/assets/ to /api/: %+v", tm)
-	}
-	if tm, ok := govResolveManifest(t, ods, "https://data.townofcary.org/api/explore/v2.1/catalog/datasets?limit=3"); !ok || tm.route.DSLV2 == nil || tm.ExtractMode() != "" {
-		t.Fatalf("opendatasoft direct API route failed: ok=%v tm=%+v", ok, tm)
 	}
 
 	// granicus-govdelivery must NOT rewrite HTML bulletins to .rss
@@ -180,21 +165,10 @@ func TestGovHTMLExtractorsAndGuardrails(t *testing.T) {
 		t.Fatalf("municipal-cms-pack failed: ok=%v raw=%s", okMC, rawMC)
 	}
 
-	// 4. BoardDocs CloudFront 403 rejection
-	if _, okBD := readPageJSON("boarddocs", `<html><head><title>ERROR: The request could not be satisfied</title></head><body><h1>403 ERROR</h1><p>Error from cloudfront</p></body></html>`, "https://go.boarddocs.com/ca/sandi/Board.nsf/Public"); okBD {
-		t.Fatalf("boarddocs must reject CloudFront 403")
-	}
-
 	// 5. Laserfiche WebLink missing-repo CookieCheck error guidance
 	lfMissing := `<!doctype html><html><head><title>STR_ERROR_PAGE_TITLE</title></head><body><p id="ErrorMsg">INDEX_COOKIE_WARNING</p></body></html>`
 	if lfRes := ApplyAdapterDSLV2HTML("laserfiche-weblink", lfMissing, "https://records.hawaiicounty.gov/WebLink/DocView.aspx?id=991357&dbid=1&cr=1"); lfRes == nil || !strings.Contains(lfRes.Markdown, "repo=") {
 		t.Fatalf("laserfiche-weblink failed: res=%+v", lfRes)
-	}
-
-	// 7. Tyler EnerGov rejects unhydrated AngularJS SPA shell "Welcome to portal home"
-	egBad := `<!doctype html><html ng-app="app.main"><head><title>SelfService Public Site</title></head><body><h1>Welcome to portal home</h1><div ui-view></div></body></html>`
-	if _, ok := readPageJSON("tyler-energov", egBad, "https://energovweb.capecoral.gov/EnerGovProd/selfservice"); ok {
-		t.Fatalf("tyler-energov must reject unhydrated AngularJS SelfService shell")
 	}
 
 	// 8. OpenGov rejects "OpenGov — Page Not Found" and Cloudflare challenge; extracts window.gon
@@ -245,10 +219,7 @@ func TestGovJSONAndTextFormatters(t *testing.T) {
 		t.Fatalf("civicclerk failed: ok=%v raw=%s", okCC, rawCC)
 	}
 
-	// 2. EnerGov, OpenGov JSON (PrimeGov JSON is `dsl: 2`, covered by the goldens)
-	if rawEGJ, okEGJ := formatTwinJSON("tyler-energov", []byte(`{"Result":{"Entities":[{"CaseNumber":"BLDR-2026-0412","CaseType":"Building","CaseStatus":"Issued","AddressDisplay":"1015 Cultural Park Blvd"}]}}`), nil, "https://energovweb.capecoral.gov/EnerGovProd/selfservice/api/energov/permits"); !okEGJ || !strings.Contains(rawEGJ, "BLDR-2026-0412") {
-		t.Fatalf("tyler-energov failed: ok=%v raw=%s", okEGJ, rawEGJ)
-	}
+	// 2. OpenGov JSON (PrimeGov JSON is `dsl: 2`, covered by the goldens)
 	if rawOGJ, okOGJ := formatTwinJSON("opengov-portals", []byte(`{"data":[{"id":"b1","title":"FY26 Budget"}]}`), nil, "https://torranceca.opengov.com/api/v1/reports"); !okOGJ || !strings.Contains(rawOGJ, "FY26 Budget") {
 		t.Fatalf("opengov-portals failed: ok=%v raw=%s", okOGJ, rawOGJ)
 	}
@@ -272,15 +243,11 @@ func TestGovJSONAndTextFormatters(t *testing.T) {
 		t.Fatalf("arcgis-hub OGC GeoJSON failed: ok=%v raw=%s", okOGC, rawOGC)
 	}
 
-	// 4. DKAN single item & OpenDataSoft catalog list
+	// 4. DKAN single item
 	dkanItem := `{"@type":"dcat:Dataset","title":"Agent Broker Registration Tracker","identifier":"e4rr-zk4i","description":"Registration tracker.","modified":"2026-11-27T14:43:00+00:00","license":"https://www.usa.gov/publicdomain/label/1.0/","publisher":{"data":{"name":"data.healthcare.gov"}},"distribution":[{"data":{"downloadURL":"https://data.healthcare.gov/sites/default/files/AB.csv"}}]}`
 	docDK, okDK := formatTwin("dkan", []byte(dkanItem), nil, "https://data.healthcare.gov/api/1/metastore/schemas/dataset/items/e4rr-zk4i")
 	if !okDK || docDK == nil || !strings.Contains(docDK.Markdown, "Agent Broker Registration Tracker") {
 		t.Fatalf("dkan failed: ok=%v doc=%+v", okDK, docDK)
-	}
-	odsJSON := `{"total_count":1,"results":[{"dataset_id":"geonames-cities","metas":{"default":{"title":"Geonames Cities","publisher":"OpenDataSoft","modified":"2026-11-01"}}}]}`
-	if docODS, okODSJ := formatTwin("opendatasoft#1", []byte(odsJSON), nil, "https://data.townofcary.org/api/explore/v2.1/catalog/datasets"); !okODSJ || docODS == nil || !strings.Contains(docODS.Markdown, "Geonames Cities") {
-		t.Fatalf("opendatasoft catalog list failed: ok=%v doc=%+v", okODSJ, docODS)
 	}
 
 	// 5. Junar NotAuthenticated rejected & Tyler catalog v1 accepted
@@ -291,23 +258,14 @@ func TestGovJSONAndTextFormatters(t *testing.T) {
 	if rawTC, okTC := formatTwinJSON("junar-tyler-data", []byte(tylerCat), nil, "https://data.tylertech.com/api/catalog/v1"); !okTC || !strings.Contains(rawTC, "Tyler Sample Dataset") {
 		t.Fatalf("junar-tyler-data Tyler catalog v1 failed: ok=%v raw=%s", okTC, rawTC)
 	}
-
-	// 6. BoardDocs Domino XML & CloudFront 403 rejection
-	bdXML := `<meetings><meeting><id>M1</id><name>Regular Board Meeting</name><date>2026-12-10</date></meeting></meetings>`
-	if rawBD, okBD := formatTwinJSON("boarddocs", bdXML, map[string]string{"org": "sandi"}, "https://go.boarddocs.com/ca/sandi/Board.nsf/BD-GetMeetingsList"); !okBD || !strings.Contains(rawBD, "Regular Board Meeting") {
-		t.Fatalf("boarddocs XML failed: ok=%v raw=%s", okBD, rawBD)
-	}
-	if _, okBD403 := formatTwinJSON("boarddocs", `<html><head><title>ERROR: The request could not be satisfied</title></head><body><h1>403 ERROR</h1><p>Error from cloudfront</p></body></html>`, nil, "https://go.boarddocs.com/ca/sandi/Board.nsf/BD-GetMeetingsList"); okBD403 {
-		t.Fatalf("boarddocs must reject CloudFront 403")
-	}
 }
 
 func TestGovFixturesJSONValid(t *testing.T) {
 	catAIDs := []string{
-		"civicplus", "granicus-govdelivery", "municipal-cms-pack", "boarddocs",
+		"civicplus", "granicus-govdelivery", "municipal-cms-pack",
 		"civicclerk", "agenda-portal-pack", "laserfiche-weblink",
-		"tyler-energov", "opengov-portals",
-		"arcgis-hub", "dkan", "opendatasoft", "junar-tyler-data",
+		"opengov-portals",
+		"arcgis-hub", "dkan", "junar-tyler-data",
 	}
 	for _, id := range catAIDs {
 		raw, err := os.ReadFile(resolveAdapterFixturePath(id))

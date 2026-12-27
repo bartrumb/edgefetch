@@ -11,7 +11,6 @@ func TestHasSiteHTMLAdapterRouteAndExtractorClassification(t *testing.T) {
 		"https://fccid.io/BCG-E8432A",
 		"https://wordpress.org/plugins/akismet/",
 		"https://portland.managebuilding.com/Resident/public/rentals",
-		"https://orcid.org/0000-0002-1825-0097",
 	}
 	for _, u := range wantSite {
 		if !HasSiteHTMLAdapterRoute(u) {
@@ -43,38 +42,6 @@ func TestHasSiteHTMLAdapterRouteAndExtractorClassification(t *testing.T) {
 	}
 	if IsSiteSpecificExtractorID("") {
 		t.Error("empty extractor ID must NOT be treated as site-specific")
-	}
-}
-
-func TestORCIDAllowsHydratedProfileWithRobotsParametersMarker(t *testing.T) {
-	// Real ORCID profiles include "[robots_parameters]" in their rendered shell meta/script config.
-	// The adapter must still extract hydrated profiles while still rejecting empty Angular shells.
-	profileHTML := `<!doctype html><html><head>
-<title>Josiah Carberry (0000-0002-1825-0097) - ORCID</title>
-<meta name="robots" content="[robots_parameters]">
-</head><body><main>
-<h1>Josiah Carberry</h1>
-<section><h2>Biography</h2><p>Josiah Carberry is a professor of psychoceramics at Brown University researching cracked pots.</p></section>
-<section><h2>Employment</h2><p>Brown University — Professor of Psychoceramics (1929 to present)</p></section>
-</main></body></html>`
-	ext := ExtractHTMLDocumentFull(profileHTML, FullExtractOptions{
-		BaseURL:         "https://orcid.org/0000-0002-1825-0097",
-		OnlyMainContent: true,
-	})
-	if ext.ExtractorID != "orcid" {
-		t.Fatalf("expected extractorId=orcid on hydrated profile with [robots_parameters], got %q", ext.ExtractorID)
-	}
-	if !strings.Contains(ext.Markdown, "Josiah Carberry") {
-		t.Fatalf("expected Josiah Carberry in ORCID markdown, got: %s", ext.Markdown)
-	}
-
-	emptyShell := `<!doctype html><html><head><title>ORCID</title><meta name="robots" content="[robots_parameters]"></head><body><app-root></app-root></body></html>`
-	emptyExt := ExtractHTMLDocumentFull(emptyShell, FullExtractOptions{
-		BaseURL:         "https://orcid.org/0000-0002-1825-0097",
-		OnlyMainContent: true,
-	})
-	if emptyExt.ExtractorID == "orcid" {
-		t.Fatalf("expected empty Angular shell to remain rejected by orcid adapter, got extractorId=%q", emptyExt.ExtractorID)
 	}
 }
 

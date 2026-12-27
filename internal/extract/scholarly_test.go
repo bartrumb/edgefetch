@@ -35,7 +35,6 @@ func TestScholarlyManifestsRoutesAndCompliance(t *testing.T) {
 		"semantic-scholar",
 		"unpaywall",
 		"core-ac",
-		"orcid",
 		"ror",
 		"biorxiv-medrxiv",
 		"nasa-ads",
@@ -131,12 +130,6 @@ func TestScholarlyManifestsRoutesAndCompliance(t *testing.T) {
 		tm.route.Twin.AuthMode != "key" ||
 		tm.FetchURL != "https://api.core.ac.uk/v3/works/11689643" {
 		t.Fatalf("core-ac work twin failed: ok=%v tm=%+v", ok, tm)
-	}
-
-	orc := byID["orcid"]
-	if tm, ok := scholarlyResolveManifest(t, orc, "https://orcid.org/0000-0002-1825-0097"); !ok ||
-		tm.FetchURL != "https://pub.orcid.org/v3.0/0000-0002-1825-0097/record" {
-		t.Fatalf("orcid twin failed: ok=%v tm=%+v", ok, tm)
 	}
 
 	ror := byID["ror"]
@@ -236,13 +229,6 @@ func TestScholarlyJSONAndXMLFormatters(t *testing.T) {
 	}
 	if _, neg := formatTwinJSON("core-ac", []byte(`{"results":[]}`), nil, "https://api.core.ac.uk/v3/search/works?q=none"); neg {
 		t.Fatalf("core-ac must reject empty results")
-	}
-
-	if _, ok := formatTwinJSON("orcid", []byte(`{"orcid-identifier":{"path":"0000-0002-1825-0097"},"person":{"name":{"credit-name":{"value":"Josiah Carberry"}}}}`), nil, "https://pub.orcid.org/v3.0/0000-0002-1825-0097/record"); !ok {
-		t.Fatalf("orcid failed")
-	}
-	if _, neg := formatTwinJSON("orcid", []byte(`{"error-code":9016,"developer-message":"not found"}`), nil, "https://pub.orcid.org/v3.0/bad/record"); neg {
-		t.Fatalf("orcid must reject error-code")
 	}
 
 	if _, ok := formatTwinJSON("ror", []byte(`{"id":"https://ror.org/03yrm5c26","status":"active","names":[{"types":["ror_display"],"value":"California Digital Library"}],"domains":["cdlib.org"]}`), nil, "https://api.ror.org/v2/organizations/03yrm5c26"); !ok {
@@ -347,7 +333,6 @@ func TestScholarlyHTMLExtractorsAndNegativeGuards(t *testing.T) {
 		url  string
 		html string
 	}{
-		{"orcid", "https://orcid.org/0000-0002-1825-0097", `<!doctype html><html><head><title>ORCID</title><meta name="robots" content="[ROBOTS_PARAMETERS]"></head><body><app-root></app-root></body></html>`},
 		{"core-ac", "https://core.ac.uk/works/11689643", `<!doctype html><html><head><title>Just a moment...</title></head><body><div id="challenge-platform">cf-turnstile</div></body></html>`},
 		{"ror", "https://ror.org/03yrm5c26", `<!doctype html><html><head><title>Vercel Security Checkpoint</title></head><body><p>We're verifying your browser</p></body></html>`},
 		{"biorxiv-medrxiv", "https://www.medrxiv.org/content/10.1101/2020.05.28.20116129v1", `<!doctype html><html><head><title>Attention Required! | Cloudflare</title></head><body><h1>Sorry, you have been blocked</h1></body></html>`},
@@ -369,7 +354,6 @@ func TestScholarlyFixturesGoldenAndNegative(t *testing.T) {
 		"semantic-scholar",
 		"unpaywall",
 		"core-ac",
-		"orcid",
 		"ror",
 		"biorxiv-medrxiv",
 		"nasa-ads",

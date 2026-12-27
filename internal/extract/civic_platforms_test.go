@@ -200,18 +200,6 @@ func TestHTMLAdapters(t *testing.T) {
 				"Robotics with LEGO"},
 		},
 		{
-			name: "chambermaster-category", pageURL: "https://business.fortworthchamber.com/list/category/apartments-25", fixture: "chambermaster_category.html",
-			wantID: "chambermaster-growthzone", wantRecords: 3,
-			needles: []string{"[The Harden at Public Market](https://business.fortworthchamber.com/list/member/the-harden-at-public-market-50786)",
-				"1440 Henderson St., Fort Worth", "(817) 693-2800"},
-		},
-		{
-			name: "chambermaster-member", pageURL: "https://business.fortworthchamber.com/list/member/the-harden-at-public-market-50786", fixture: "chambermaster_member.html",
-			wantID: "chambermaster-growthzone", wantRecords: 1, wantTitle: "The Harden at Public Market",
-			needles: []string{"**Categories**: Apartments", "**Phone**: (817) 693-2800", "https://thehardenatpublicmarket.com",
-				"Monday through Thursday 9:00am", "## About"},
-		},
-		{
 			name: "schema-recipe", pageURL: "https://www.budgetbytes.com/one-pot-creamy-cajun-chicken-pasta/", fixture: "schema_recipe.html",
 			wantID: "schema-recipe", wantRecords: 1, wantTitle: "One Pot Cajun Chicken Pasta",
 			needles: []string{"**Author**: Beth Moncel", "**Total Time**: 30 min", "## Ingredients", "2 tsp smoked paprika", "## Instructions", "1. ",
@@ -286,7 +274,7 @@ func TestSchemaLocalBusinessMode(t *testing.T) {
 func TestUniversalModesStayQuietOnUnrelatedPages(t *testing.T) {
 	plain := `<!doctype html><html><head><title>Hello</title></head><body><main><h1>Hello</h1><p>Plain page with a catAgendaRow word and class="courseblock" text but no platform.</p></main></body></html>`
 	article := `<!doctype html><html><head><title>News</title><script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"NewsArticle","headline":"Council votes"},{"@type":"LocalBusiness","name":"Cafe","address":{"@type":"PostalAddress","streetAddress":"1 Main St"}}]}</script></head><body><p>x</p></body></html>`
-	for _, mode := range []string{"schema-event", "schema-localbusiness", "schema-recipe", "chambermaster-growthzone", "civicplus", "courseleaf", "job-boards-jsonld-pack"} {
+	for _, mode := range []string{"schema-event", "schema-localbusiness", "schema-recipe", "civicplus", "courseleaf", "job-boards-jsonld-pack"} {
 		if out := readPage(mode, plain, "https://example.com/page", ""); out != nil {
 			t.Errorf("%s fired on a plain page: %q", mode, out.Markdown)
 		}

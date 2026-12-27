@@ -30,7 +30,6 @@ func TestFinanceManifestsAndRouting(t *testing.T) {
 		"nasdaq-data-link",
 		"market-quotes-pack",
 		"sec-xbrl-frames",
-		"msrb-emma",
 		"ffiec-cdr",
 	}
 
@@ -299,12 +298,6 @@ func TestFinanceModesAndCatS(t *testing.T) {
 		t.Fatalf("sec_xbrl_frames_json companyconcept failed: ok=%v doc=%+v", okCC, ccDoc)
 	}
 
-	// 5. msrb_emma_html strict 403/awselb rejection
-	aws403 := `<html><head><title>403 Forbidden</title></head><body><center><h1>403 Forbidden</h1></center><hr><center>awselb/2.0</center></body></html>`
-	if res403 := readPage("msrb-emma", aws403, "https://emma.msrb.org/Home/Index", "msrb-emma"); res403 != nil {
-		t.Fatalf("msrb-emma must reject awselb/2.0 403 Forbidden")
-	}
-
 	// 6. ffiec_cdr_json + ffiec_cdr_html Error.aspx rejection
 	cdrPeriods := []byte(`["12/31/2025","09/30/2025","06/30/2025"]`)
 	cdrDoc, okCDR := formatTwin("ffiec-cdr", cdrPeriods, nil, "https://ffieccdr.azure-api.us/public/v1/RetrieveReportingPeriods")
@@ -340,7 +333,6 @@ func TestFinanceFixturesGoldenAndNegativeShells(t *testing.T) {
 		"nasdaq-data-link",
 		"market-quotes-pack",
 		"sec-xbrl-frames",
-		"msrb-emma",
 		"ffiec-cdr",
 	}
 
@@ -531,22 +523,6 @@ func TestFinanceMarkdownHardening(t *testing.T) {
 	}
 	if !strings.Contains(factsDoc.Markdown, "`123'45'`") {
 		t.Fatalf("sec_xbrl_frames_json companyfacts must sanitize backticks in CIK inline code span:\n%s", factsDoc.Markdown)
-	}
-
-	// 3. msrb_emma_html (h1, dl, table)
-	emmaHTML := `<!doctype html><html><head><title>Bond [Phish](https://evil.example/emma)</title></head><body><main><h1>Bond [Phish](https://evil.example/emma)</h1><dl><dt>Issuer [Phish](https://evil.example/emmadt)</dt><dd>City [Phish](https://evil.example/emmadd)</dd></dl><table><tr><th>Field [Phish](https://evil.example/emmath)</th><th>Value</th></tr><tr><td>Series [Phish](https://evil.example/emmatd)</td><td>2026A</td></tr></table></main></body></html>`
-	emmaRes := readPage("msrb-emma", emmaHTML, "https://emma.msrb.org/Security/Details/123456789", "msrb-emma")
-	if emmaRes == nil {
-		t.Fatal("expected FinanceRunHTML(msrb-emma) to succeed")
-	}
-	if hasUnescapedClickableEvilLink(emmaRes.Markdown) || strings.Contains(emmaRes.Markdown, "[Phish](") || !strings.Contains(emmaRes.Markdown, `\[Phish\]`) {
-		t.Fatalf("msrb-emma leaked unescaped clickable link in Markdown:\n%s", emmaRes.Markdown)
-	}
-	if reInjectedHeading.MatchString(emmaRes.Markdown) {
-		t.Fatalf("msrb-emma allowed injected ATX heading:\n%s", emmaRes.Markdown)
-	}
-	if !strings.Contains(emmaRes.Title, "[Phish]") {
-		t.Fatalf("msrb-emma Title must remain unescaped plain text, got %q", emmaRes.Title)
 	}
 }
 

@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/url"
-	"os"
 	"strings"
 	"testing"
 )
@@ -159,27 +158,6 @@ func TestHealthTransportTransportAdapters(t *testing.T) {
 		t.Fatalf("unexpected fmcsa-safer output: %+v", shRes)
 	}
 
-	// faa-registry HTML + Akamai 403 rejection
-	faaRawM, errFAAM := os.ReadFile(resolveManifestPath("faa-registry"))
-	if errFAAM != nil {
-		t.Fatalf("read faa-registry manifest: %v", errFAAM)
-	}
-	faaManifest, errFAAP := ParseDeclarativeYAMLManifest(faaRawM)
-	if errFAAP != nil {
-		t.Fatalf("parse faa-registry manifest: %v", errFAAP)
-	}
-	faaHTML := `<!doctype html><html><head><title>FAA Registry - Aircraft - N-Number Inquiry</title></head><body><h1>FAA REGISTRY</h1><table><caption class="devkit-table-title">Aircraft Description</caption><tr><td data-label="Serial Number">208B0101</td><td data-label="Manufacturer Name">CESSNA</td><td data-label="Model">208B</td><td data-label="Mfr Year">1989</td><td data-label="Status">Valid</td><td data-label="Mode S Code (Base 16 / Hex)">A0041C</td></tr></table></body></html>`
-	faaRes, faaOK := ExtractHTMLOnManifest(faaManifest, faaHTML, "https://registry.faa.gov/aircraftinquiry/Search/NNumberResult?NNumberTxt=N101", "", nil)
-	if !faaOK || faaRes == nil {
-		t.Fatalf("faa-registry dsl_v2 failed")
-	}
-	if !strings.Contains(faaRes.Title, "N101") || !strings.Contains(faaRes.Markdown, "CESSNA") || !strings.Contains(faaRes.Markdown, "208B0101") {
-		t.Fatalf("unexpected faa-registry dsl_v2 output: %+v", faaRes)
-	}
-	if _, akamaiErr := ExtractHTMLOnManifest(faaManifest, `<html><head><title>Access Denied</title></head><body><h1>Access Denied</h1><p>You don't have permission to access on this server. Reference #18.abc</p></body></html>`, "https://registry.faa.gov/aircraftinquiry/Search/NNumberResult?NNumberTxt=N101", "", nil); akamaiErr {
-		t.Fatalf("expected Akamai 403 Access Denied page to be rejected")
-	}
-
 	// bts-transtats JSON + TranStats error page rejection
 	btsView := `{"id":"crem-w557","name":"Monthly Transportation Statistics","attribution":"Bureau of Transportation Statistics","columns":[{"fieldName":"date","name":"Date","dataTypeName":"calendar_date"}]}`
 	btsDoc, btsOK := formatTwin("bts-transtats", []byte(btsView), nil, "https://data.bts.gov/api/views/crem-w557.json")
@@ -204,13 +182,6 @@ func TestHealthTransportTransportAdapters(t *testing.T) {
 	}
 	if _, tlNotFound := readPageJSON("transitland-gtfs", `<html><head><title>Transitland</title></head><body><h1>Feed not found</h1></body></html>`, "https://www.transit.land/data/feeds/f-missing"); tlNotFound {
 		t.Fatalf("expected Transitland Feed not found HTML to be rejected")
-	}
-
-	// epa-fueleconomy JSON + MPG cap check
-	feJSON := `{"id":"41276","make":"Nissan","model":"Leaf (62 kW-hr battery pack)","year":"2019","city08":"118","highway08":"97","comb08":"108","fuelType":"Electricity","drive":"Front-Wheel Drive","range":"226","co2":"0"}`
-	feDoc, feOK := formatTwin("epa-fueleconomy", []byte(feJSON), nil, "https://www.fueleconomy.gov/ws/rest/vehicle/41276")
-	if !feOK || !strings.Contains(feDoc.Title, "2019 Nissan Leaf") || !strings.Contains(feDoc.Markdown, "226 mi") {
-		t.Fatalf("epa-fueleconomy failed: ok=%v doc=%+v", feOK, feDoc)
 	}
 
 	// auto-dealer-inventory SRP CollectionPage + VIN validation + cap <= 25
@@ -253,10 +224,8 @@ func TestHealthTransportManifestsAndCollisionGuards(t *testing.T) {
 		"cdc-wonder-healthdata",
 		"hrsa-samhsa-locator",
 		"fmcsa-safer",
-		"faa-registry",
 		"bts-transtats",
 		"transitland-gtfs",
-		"epa-fueleconomy",
 		"auto-dealer-inventory",
 	}
 
@@ -312,15 +281,6 @@ func TestHealthTransportManifestsAndCollisionGuards(t *testing.T) {
 		t.Fatalf("socrata must still handle data.cdc.gov/d/9bhg-hcku")
 	}
 
-	// faa-registry: .asp disallowed; Search MVC route allowed
-	faa := parsedByID["faa-registry"]
-	if healthTransportTestMatchHTMLRoute(t, faa, "https://registry.faa.gov/aircraftinquiry/NNum_results.asp?NNumbertxt=N101") {
-		t.Fatalf("faa-registry must NOT match disallowed .asp route")
-	}
-	if !healthTransportTestMatchHTMLRoute(t, faa, "https://registry.faa.gov/aircraftinquiry/Search/NNumberResult?NNumberTxt=N101") {
-		t.Fatalf("faa-registry must match /aircraftinquiry/Search/NNumberResult")
-	}
-
 	// transitland-gtfs: www.transit.land/data/feeds/{id} upgrades to apex transit.land/api/v2/rest/feeds/{id}
 	tl := parsedByID["transitland-gtfs"]
 	if mTL, ok := healthTransportTestResolveManifest(t, tl, "https://www.transit.land/data/feeds/f-9q9-bart"); !ok || mTL.FetchURL != "https://transit.land/api/v2/rest/feeds/f-9q9-bart" {
@@ -359,19 +319,5 @@ func TestHealthTransportAdversarialXSSAndLatency(t *testing.T) {
 		if _, ok2 := readPageJSON(ref, unclosedComments30k, "https://example.gov/page"); ok2 {
 			t.Fatalf("%s unexpectedly extracted unclosed-comments-30k", ref)
 		}
-	}
-	faaRawM, errFAAM := os.ReadFile(resolveManifestPath("faa-registry"))
-	if errFAAM != nil {
-		t.Fatalf("read faa-registry manifest: %v", errFAAM)
-	}
-	faaM, errFAAP := ParseDeclarativeYAMLManifest(faaRawM)
-	if errFAAP != nil {
-		t.Fatalf("parse faa-registry manifest: %v", errFAAP)
-	}
-	if _, ok1 := ExtractHTMLOnManifest(faaM, unclosed50k, "https://registry.faa.gov/aircraftinquiry/Search/NNumberResult?NNumberTxt=N101", "", nil); ok1 {
-		t.Fatalf("faa-registry dsl_v2 unexpectedly extracted unclosed-pseudo-tags-50k")
-	}
-	if _, ok2 := ExtractHTMLOnManifest(faaM, unclosedComments30k, "https://registry.faa.gov/aircraftinquiry/Search/NNumberResult?NNumberTxt=N101", "", nil); ok2 {
-		t.Fatalf("faa-registry dsl_v2 unexpectedly extracted unclosed-comments-30k")
 	}
 }

@@ -113,8 +113,8 @@ type Renderer struct {
 	// botSigner signs Document requests (Web Bot Auth); see botsign.go.
 	botSigner atomic.Pointer[botauth.Signer]
 	// consentDismiss closes cookie consent banners with their reject control after load (EDGEFETCH_CONSENT_BANNERS).
-	consentDismiss bool
-	sem            chan struct{}
+	consentDismiss    bool
+	sem               chan struct{}
 	requireSandbox    bool
 	allowNoSandbox    bool
 	disableInteractJS atomic.Bool

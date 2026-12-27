@@ -9,24 +9,7 @@ import (
 )
 
 func TestCommunityHTMLModesPositiveAndNegative(t *testing.T) {
-	// 1. chambermaster-growthzone (chambermaster_html)
-	cmHTML := `<!doctype html><html><head><title>Business Directory Search | Brownstown Chamber</title><meta property="og:site_name" content="Brownstown Chamber of Commerce"></head><body><h1>Business Directory Search</h1><div class="mn-content"><div class="mn-module-content"><div class="mn-listing"><a href="/list/member/main-street-bakery-101">Main Street Bakery</a><p>Artisan sourdough and pastries in downtown Brownstown.</p></div><div class="mn-event"><a href="/events/details/chamber-mixer-42">Monthly Chamber Networking Mixer</a></div></div></div></body></html>`
-	cmRes := ApplyAdapterDSLV2HTML("chambermaster-growthzone", cmHTML, "https://www.brownstownchamber.org/list/")
-	if cmRes == nil || cmRes.ExtractorID != "chambermaster-growthzone" {
-		t.Fatalf("chambermaster positive failed: %+v", cmRes)
-	}
-	if !strings.Contains(cmRes.Markdown, "Main Street Bakery") || !strings.Contains(cmRes.Markdown, "Monthly Chamber Networking Mixer") {
-		t.Fatalf("chambermaster missing expected items:\n%s", cmRes.Markdown)
-	}
-	cmEmpty := `<!doctype html><html><head><title>Directory</title></head><body><div class="mn-content"></div></body></html>`
-	if got := ApplyAdapterDSLV2HTML("chambermaster-growthzone", cmEmpty, "https://www.brownstownchamber.org/list/"); got != nil {
-		t.Fatalf("chambermaster empty mn-content must return nil, got %+v", got)
-	}
-	if got := ApplyAdapterDSLV2HTML("chambermaster-growthzone", cmHTML, "https://example.chambermaster.com/login"); got != nil {
-		t.Fatalf("chambermaster /login must return nil")
-	}
-
-	// 2. wild-apricot (skips "Wrong document context!" first h1, rejects /sys/login & WaGadgetLoginButton-only shell)
+	// 1. wild-apricot (skips "Wrong document context!" first h1, rejects /sys/login & WaGadgetLoginButton-only shell)
 	waHTML := `<!doctype html><html><head><title>North Dakota Society of Health-System Pharmacists - Dakota Night</title><meta property="og:site_name" content="NDSHP"></head><body><div class="WaGadgetLoginButton"><a href="/sys/login">Log in</a></div><h1>Wrong document context!</h1><h1>Dakota Night ASHP Mid-Year Clinical Meeting</h1><div class="WaGadgetEvents WaGadgetEventsStateDetails" id="idEvent6925405"><p>Annual clinical networking reception for North Dakota pharmacists and pharmacy residents.</p><a href="/event-6925405">Event Details</a></div></body></html>`
 	waRes := readPage("wild-apricot", waHTML, "https://www.ndshp.org/event-6925405", "")
 	if waRes == nil || waRes.ExtractorID != "wild-apricot" {
@@ -256,17 +239,6 @@ func TestCommunityNonHijackAndASPNetDateBounds(t *testing.T) {
 	personifyHTML := `<!doctype html><html><head><title>Literary Devices</title></head><body><article><h1>Personification</h1><p>Poets often personify nature to convey human emotion in verse.</p><ul><li>Metaphor</li><li>Simile</li></ul></article></body></html>`
 	if got := readPage("association-ams-pack", personifyHTML, "https://lit.example.org/devices", ""); got != nil {
 		t.Fatalf("association-ams-pack hijacked unrelated page containing 'personify': %+v", got)
-	}
-
-	// chambermaster-growthzone MUST NOT hijack "tar-gz-" / "gz-" in generic class/url
-	gzHTML := `<!doctype html><html><head><title>Archive Tools</title></head><body><div class="tar-gz-box"><p>Download compressed archive packages safely.</p><ul><li>tar.gz format</li></ul></div></body></html>`
-	if got := ApplyAdapterDSLV2HTML("chambermaster-growthzone", gzHTML, "https://tools.example.org/tar-gz-info"); got != nil {
-		t.Fatalf("chambermaster-growthzone hijacked unrelated page containing 'gz-': %+v", got)
-	}
-	// Positive GrowthZone gz-card MUST still match
-	gzCardHTML := `<!doctype html><html><head><title>Members</title></head><body><div class="gz-card"><a href="/list/member/acme">Acme Co</a><p>Local manufacturing partner.</p></div></body></html>`
-	if got := ApplyAdapterDSLV2HTML("chambermaster-growthzone", gzCardHTML, "https://chamber.example.org/list"); got == nil || got.ExtractorID != "chambermaster-growthzone" {
-		t.Fatalf("chambermaster-growthzone gz-card positive failed: %+v", got)
 	}
 
 	// wild-apricot MUST NOT hijack "validevent", "avoidevent", "gridevent"

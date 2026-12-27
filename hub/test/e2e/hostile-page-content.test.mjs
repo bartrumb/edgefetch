@@ -808,7 +808,7 @@ describe('hostile page text in other formats', () => {
     assert.ok(!nugetMd.replace(/`[^`\n]*`/g, '').includes('](https://evil.com/'));
   });
 
-  test('DOM, Stack Exchange, Reddit, RFC, Inertia and WordPress', async () => {
+  test('DOM, Stack Exchange, RFC, Inertia and WordPress', async () => {
     const fccUrl = 'https://fccid.io/R7BCG-E3542A';
     router.html(fccUrl, '<!doctype html><html><head><title>FCC [Phish](https://evil.com/dom)</title></head><body><h1>FCC [Phish](https://evil.com/dom)</h1><main><p>Grant details for device.</p></main></body></html>');
     const fccRes = await hub.scrape({ url: fccUrl, discoverLlmsTxt: false });
@@ -826,17 +826,6 @@ describe('hostile page text in other formats', () => {
     assert.ok(!(seRes.body.markdown ?? '').includes('](https://evil.com/'));
     assert.ok((seRes.body.markdown ?? '').includes('[SE Docs](https://example.org/docs)'));
     assert.ok((seRes.body.markdown ?? '').includes("`go'bad'`"));
-
-    const rdUrl = 'https://www.reddit.com/r/golang/comments/r7test/post/';
-    router.status('https://www.reddit.com/r/golang/comments/r7test/post/.json?limit=25', 404);
-    router.html(
-      rdUrl,
-      '<!doctype html><html><body><shreddit-post post-title="Reddit [Phish](https://evil.com/rd)" subreddit-prefixed-name="r/golang*evil*" author="bob [Phish](https://evil.com/ra)" score="[Phish](https://evil.com/rs)"><p>Body text</p></shreddit-post><shreddit-comment author="alice [Phish](https://evil.com/rc)" score="[Phish](https://evil.com/rcs)" depth="0"><p>Nice</p></shreddit-comment></body></html>',
-    );
-    const rdRes = await hub.scrape({ url: rdUrl, discoverLlmsTxt: false });
-    assert.equal(rdRes.status, 200);
-    assert.ok(!(rdRes.body.markdown ?? '').includes('](https://evil.com/'));
-    assert.ok((rdRes.body.markdown ?? '').includes('r/golang\\*evil\\*'));
 
     const jsonUrl = 'https://r7go3.example.com/payload.json';
     router.json(jsonUrl, { title: 'JSON [Phish](https://evil.com/json)', ok: true });

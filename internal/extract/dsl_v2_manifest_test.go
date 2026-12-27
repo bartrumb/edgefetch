@@ -24,8 +24,8 @@ func TestCompiledManifestMatchOrderUnchanged(t *testing.T) {
 		t.Fatalf("Decode compiled.json: %v", err)
 	}
 
-	if len(bundle.Manifests) != 492 {
-		t.Fatalf("expected 492 manifests in compiled.json, got %d", len(bundle.Manifests))
+	if len(bundle.Manifests) != 458 {
+		t.Fatalf("expected 458 manifests in compiled.json, got %d", len(bundle.Manifests))
 	}
 
 	twinRoutes := 0
@@ -47,19 +47,13 @@ func TestCompiledManifestMatchOrderUnchanged(t *testing.T) {
 		htmlRoutes += len(m.HTMLRoutes)
 	}
 
-	// 698 = v2.8.42's 695 + reverb's reverb.com/marketplace?query= search twin
-	// + ecfr's /current/ section and part routes. 699 = + federal-register's /api/v1/documents.json search route
-	// (searches came back as raw JSON).
-	// 698 = - ukg-paylocity-dover's board-to-feed upgrade (the feed is not keyed by the board's guid).
-	// 702 = 698 + github-repo's 4 routes (repo, issue, pull, release).
-	if twinRoutes != 702 {
-		t.Fatalf("expected 702 twin routes in compiled.json, got %d", twinRoutes)
+	// 674 = 702 after removing the 34 robots/blocked adapters recorded in docs/adapters/removed-adapters.json (net -28 twin routes).
+	if twinRoutes != 674 {
+		t.Fatalf("expected 674 twin routes in compiled.json, got %d", twinRoutes)
 	}
-	// 428 = 425 + fediverse-pack's misskey.io /notes/{noteId} meta route (robots.txt disallows the /api twin)
-	// + college-scorecard's /school/ profile route (the page is a script shell)
-	// + pm-listing-widgets' hosted-domain route without requireAnyProbe (Buildium <head> scripts push markers past 64 KiB).
-	if htmlRoutes != 428 {
-		t.Fatalf("expected 428 htmlRoutes in compiled.json, got %d", htmlRoutes)
+	// 400 = 428 after removing the 34 robots/blocked adapters recorded in docs/adapters/removed-adapters.json (net -28 html routes).
+	if htmlRoutes != 400 {
+		t.Fatalf("expected 400 htmlRoutes in compiled.json, got %d", htmlRoutes)
 	}
 
 	// Compare every exampleUrls entry across all 491 adapters against the v2.8.42 compiled.json match order.
@@ -78,15 +72,43 @@ func TestCompiledManifestMatchOrderUnchanged(t *testing.T) {
 	if err := json.NewDecoder(gzReader).Decode(&v42Bundle); err != nil {
 		t.Fatalf("Decode v2.8.42 compiled.json: %v", err)
 	}
+	rawRemoved, err := os.ReadFile(filepath.Join("..", "..", "docs", "adapters", "removed-adapters.json"))
+	if err != nil {
+		t.Fatalf("ReadFile(removed-adapters.json): %v", err)
+	}
+	var removedReg struct {
+		Removed []struct {
+			ID string `json:"id"`
+		} `json:"removed"`
+	}
+	if err := json.Unmarshal(rawRemoved, &removedReg); err != nil {
+		t.Fatalf("Decode removed-adapters.json: %v", err)
+	}
+	removedSinceV42 := make(map[string]bool, len(removedReg.Removed))
+	for _, r := range removedReg.Removed {
+		removedSinceV42[r.ID] = true
+	}
+
 	addedSinceV42 := map[string]bool{"github-repo": true}
+	var v42Kept []DeclarativeAdapterManifest
+	removedExampleURLs := make(map[string]bool)
+	for i := range v42Bundle.Manifests {
+		if removedSinceV42[v42Bundle.Manifests[i].ID] {
+			for _, u := range v42Bundle.Manifests[i].ExampleURLs {
+				removedExampleURLs[u] = true
+			}
+			continue
+		}
+		v42Kept = append(v42Kept, v42Bundle.Manifests[i])
+	}
 	var currentV42IDs []string
 	for i := range bundle.Manifests {
 		if !addedSinceV42[bundle.Manifests[i].ID] {
 			currentV42IDs = append(currentV42IDs, bundle.Manifests[i].ID)
 		}
 	}
-	if len(v42Bundle.Manifests) != len(currentV42IDs) {
-		t.Fatalf("v2.8.42 manifest count %d != current non-added %d", len(v42Bundle.Manifests), len(currentV42IDs))
+	if len(v42Kept) != len(currentV42IDs) {
+		t.Fatalf("v2.8.42 kept manifest count %d != current non-added %d", len(v42Kept), len(currentV42IDs))
 	}
 
 	regV42 := &declarativeRegistry{
@@ -94,12 +116,12 @@ func TestCompiledManifestMatchOrderUnchanged(t *testing.T) {
 	}
 	seenV42 := make(map[string]bool)
 	twinsV42 := make(map[string]string)
-	for i := range v42Bundle.Manifests {
-		if v42Bundle.Manifests[i].ID != currentV42IDs[i] {
-			t.Fatalf("manifest order changed vs v2.8.42 at index %d: v2.8.42=%q vs current=%q", i, v42Bundle.Manifests[i].ID, currentV42IDs[i])
+	for i := range v42Kept {
+		if v42Kept[i].ID != currentV42IDs[i] {
+			t.Fatalf("manifest order changed vs v2.8.42 at index %d: v2.8.42=%q vs current=%q", i, v42Kept[i].ID, currentV42IDs[i])
 		}
-		if err := registerManifestInRegistry(regV42, &v42Bundle.Manifests[i], seenV42, twinsV42); err != nil {
-			t.Fatalf("registerManifestInRegistry(v2.8.42[%d] %s): %v", i, v42Bundle.Manifests[i].ID, err)
+		if err := registerManifestInRegistry(regV42, &v42Kept[i], seenV42, twinsV42); err != nil {
+			t.Fatalf("registerManifestInRegistry(v2.8.42[%d] %s): %v", i, v42Kept[i].ID, err)
 		}
 	}
 
@@ -109,9 +131,9 @@ func TestCompiledManifestMatchOrderUnchanged(t *testing.T) {
 
 	seenExampleURLs := make(map[string]bool)
 	var exampleURLs []string
-	for i := range v42Bundle.Manifests {
-		for _, u := range v42Bundle.Manifests[i].ExampleURLs {
-			if !seenExampleURLs[u] {
+	for i := range v42Kept {
+		for _, u := range v42Kept[i].ExampleURLs {
+			if !seenExampleURLs[u] && !removedExampleURLs[u] {
 				seenExampleURLs[u] = true
 				exampleURLs = append(exampleURLs, u)
 			}
@@ -249,7 +271,7 @@ func TestCompiledManifestMatchOrderUnchanged(t *testing.T) {
 		}
 	}
 
-	t.Logf("Verified %d unique exampleUrls across 491 manifests against v2.8.42 match order: changed=%d", len(exampleURLs), len(changed))
+	t.Logf("Verified %d unique exampleUrls across 458 manifests against v2.8.42 match order: changed=%d", len(exampleURLs), len(changed))
 	if len(changed) > 0 {
 		t.Fatalf("matching adapter order changed vs v2.8.42 on %d URL(s):\n%s", len(changed), strings.Join(changed, "\n"))
 	}

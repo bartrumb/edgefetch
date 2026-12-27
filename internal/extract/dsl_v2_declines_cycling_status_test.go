@@ -8,8 +8,6 @@ func TestDSLV2CyclingAndStatusSpecsLeaveOtherPages(t *testing.T) {
 	for _, tc := range []struct{ adapter, name, url, page string }{
 		{"arc-xp", "arc-page-without-article", "https://www.clickondetroit.com/news/2026/01/02/lumo-opens/",
 			`<!doctype html><html><head><title>Weather</title><link href="/pf/resources/app.css"></head><body><h1>Weather</h1><p>Sunny.</p></body></html>`},
-		{"outdoor-retail-specs", "help-page", "https://www.rei.com/product/500100/lumo-gravel-bike",
-			`<!doctype html><html><head><title>Returns</title></head><body><main><h1>Returns</h1><p>Return anything within a year.</p></main></body></html>`},
 		{"specialized", "product-page-without-facts", "https://www.specialized.com/gb/en/lumo-trail-comp/p/900123",
 			`<!doctype html><html><head><title>Lumo Trail Comp</title></head><body><main><h1>Lumo Trail Comp</h1><p>Find a store.</p></main></body></html>`},
 		{"trailforks-mtb-project", "page-without-trail", "https://www.mtbproject.com/trail/900200/lumo-ridge",

@@ -87,7 +87,6 @@ func TestDeclarativeManifestsCatalogIntegrity(t *testing.T) {
 		"changelog-roadmap-pack":   true,
 		"dealer-locator-pack":      true,
 		"ecwid":                    true,
-		"fcc-test-report":          true,
 		"ffiec-cdr":                true,
 		"granicus-govdelivery":     true,
 		"hcl-websphere-commerce":   true,
@@ -349,16 +348,6 @@ func TestDeclarativeTwinFormatParityAcrossAllTenManifests(t *testing.T) {
 	hfBlobDoc, ok := hfBlobTwin.Format("pub fn add(a: i32, b: i32) -> i32 { a + b }\n")
 	if !ok || !strings.Contains(hfBlobDoc.Markdown, "```rust") {
 		t.Fatalf("huggingface blob format mismatch: ok=%v doc=%+v", ok, hfBlobDoc)
-	}
-
-	// 6. Lobste.rs (metaLine + indented comments)
-	lobTwin, ok := ResolveDeclarativeTwin("https://lobste.rs/s/abc123/zero_alloc_go_parsers")
-	if !ok || lobTwin.FetchURL != "https://lobste.rs/s/abc123.json" {
-		t.Fatalf("lobsters resolve mismatch: ok=%v twin=%+v", ok, lobTwin)
-	}
-	lobDoc, ok := lobTwin.Format(`{"title":"Zero-Alloc Go Parsers","url":"https://example.org/post","score":89,"submitter_user":"gopher","tags":["go","performance"],"comments":[{"commenting_user":"alice","score":12,"indent_level":1,"comment_plain":"Great benchmarks!"},{"commenting_user":"bob","score":5,"indent_level":2,"comment_plain":"Agreed."}]}`)
-	if !ok || !strings.Contains(lobDoc.Markdown, "**Tags**: `go`, `performance`") || !strings.Contains(lobDoc.Markdown, "  - **@bob** (5 pts): Agreed.") {
-		t.Fatalf("lobsters format mismatch: ok=%v doc=%+v", ok, lobDoc)
 	}
 
 	// 7. DOI / Crossref
@@ -776,13 +765,6 @@ func TestDeclarativeParsingSearchAndRealManifestBranches(t *testing.T) {
 		"---\nBody only"
 	if doc, ok := hfCardTwin.Format(manyPropsFM); !ok || !strings.Contains(doc.Markdown, "# org/model") {
 		t.Fatalf("huggingface manyPropsFM mismatch: ok=%v doc=%+v", ok, doc)
-	}
-
-	// 5. lobsters: indent_level <0 and >maxInd, non-object comment item, empty comment skipped
-	lobTwin, _ := ResolveDeclarativeTwin("https://lobste.rs/s/abc123/post")
-	lobDoc, ok := lobTwin.Format(`{"title":"T","comments":["bad-item",{"commenting_user":"x","comment_plain":"   "},{"commenting_user":"a","score":1,"indent_level":-5,"comment_plain":"neg"},{"commenting_user":"b","score":2,"indent_level":99,"comment_plain":"deep\n\nline2"}]}`)
-	if !ok || !strings.Contains(lobDoc.Markdown, "- **@a**") || !strings.Contains(lobDoc.Markdown, strings.Repeat("  ", 6)+"- **@b**") {
-		t.Fatalf("lobsters edge comments mismatch: ok=%v doc=%+v", ok, lobDoc)
 	}
 
 	// 6. openrouter: zero and negative pricing, non-object item, non-matching model
@@ -1650,21 +1632,6 @@ connected</pre>
 		if strings.Contains(fullDoc.Markdown+"\n", leaked) {
 			t.Fatalf("expected ExtractHTMLDocumentFull to strip Go Playground toolbar chrome %q, got:\n%s", leaked, fullDoc.Markdown)
 		}
-	}
-}
-
-func TestEurLexCaseInsensitiveURIQueryParam(t *testing.T) {
-	t.Parallel()
-	upperTwin, okUpper := ResolveDeclarativeTwin("https://eur-lex.europa.eu/legal-content/EN/TXT/?URI=CELEX:32016R0679")
-	if !okUpper || upperTwin == nil || upperTwin.ID != "eur-lex" {
-		t.Fatalf("expected uppercase ?URI= to match eur-lex twin, got ok=%v twin=%+v", okUpper, upperTwin)
-	}
-	lowerTwin, okLower := ResolveDeclarativeTwin("https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX:32016R0679")
-	if !okLower || lowerTwin == nil || lowerTwin.ID != "eur-lex" {
-		t.Fatalf("expected lowercase ?uri= to match eur-lex twin, got ok=%v twin=%+v", okLower, lowerTwin)
-	}
-	if upperTwin.FetchURL != lowerTwin.FetchURL {
-		t.Fatalf("expected ?URI= and ?uri= to resolve identically: upper=%q lower=%q", upperTwin.FetchURL, lowerTwin.FetchURL)
 	}
 }
 

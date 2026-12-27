@@ -69,7 +69,7 @@ export function recordedFixtures(category?: string): Array<{ file: string; fx: R
   for (const cat of category ? [category] : adapterCategories()) {
     for (const id of readdirSync(join(recordedAdaptersDir, cat)).sort()) {
       const dir = join(recordedAdaptersDir, cat, id, 'fixtures');
-      // mediawiki and jsr-io only tidy Markdown, so they have no recorded pages.
+      // mediawiki only tidies Markdown, so it has no recorded pages.
       if (!existsSync(dir)) continue;
       for (const name of readdirSync(dir).filter((n) => n.endsWith('.json')).sort()) {
         out.push({ file: `${id}/${name}`, fx: JSON.parse(readFileSync(join(dir, name), 'utf8')) as RecordedFixture });

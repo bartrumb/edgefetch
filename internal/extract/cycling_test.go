@@ -144,23 +144,6 @@ func TestCyclingSpecializedZeroJsonLdAndNegatives(t *testing.T) {
 	}
 }
 
-func TestCyclingOutdoorRetailSpecsAndWAFRejection(t *testing.T) {
-	reiHTML := `<!doctype html><html><head><title>Co-op ADV 2.2</title><script type="application/ld+json">{"@type":"Product","name":"Co-op ADV 2.2","sku":"230456","gtin":"123456789","gtin12":"601479130405","offers":{"price":"1399.00","priceCurrency":"USD","availability":"https://schema.org/InStock"}}</script></head><body><h1>Co-op ADV 2.2</h1><table class="tech-specs"><tr><th>Weight</th><td>23 lbs 6 oz</td></tr></table></body></html>`
-	out, ok := ApplyDeclarativeHTMLExtractor(reiHTML, "https://www.rei.com/product/230456/co-op-adv-22", "", nil)
-	if !ok || out == nil || out.ExtractorID != "outdoor-retail-specs" {
-		t.Fatalf("outdoor-retail-specs failed: ok=%v out=%+v", ok, out)
-	}
-	if out.Records[0]["gtin"] != "601479130405" {
-		t.Fatalf("expected strict 12-digit GTIN fallback (ignoring 9-digit), got %+v", out.Records[0])
-	}
-
-	// Akamai Access Denied 403 WAF HTML must be rejected
-	wafHTML := `<html><head><title>Access Denied</title></head><body><h1>Access Denied</h1><p>You don't have permission to access on this server. errors.edgesuite.net</p></body></html>`
-	if wafOut, wafOK := ApplyDeclarativeHTMLExtractor(wafHTML, "https://www.backcountry.com/product-1", "", nil); wafOK || wafOut != nil {
-		t.Fatalf("expected WAF HTML to be rejected, got %+v", wafOut)
-	}
-}
-
 func TestCyclingTrailforksAndMtbProject(t *testing.T) {
 	// 1. E2E {"return": {...}} payload shape
 	retDoc, retOK := formatTwin("trailforks-mtb-project", []byte(`{"return":{"trailid":"40401","title":"Betasso Preserve","difficulty":"Blue Square","distance_km":5.15,"status":"Open / Dry"}}`), nil, "https://www.trailforks.com/api/1/trail?id=40401")

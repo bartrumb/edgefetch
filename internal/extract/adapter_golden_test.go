@@ -28,7 +28,7 @@ const (
 
 // markdownCleanAdapters tidy the Markdown of a page that was already converted, so they have no page fixtures. Their tests
 // are in dev_test.go and forum_docs_html_test.go.
-var markdownCleanAdapters = map[string]bool{"jsr-io": true, "mediawiki": true}
+var markdownCleanAdapters = map[string]bool{"mediawiki": true}
 
 type adapterGoldenCase struct {
 	Fixture string                   `json:"fixture"`

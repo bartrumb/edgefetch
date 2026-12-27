@@ -37,7 +37,7 @@ func TestFindRelevantAdaptersAndSpeed(t *testing.T) {
 
 	multiMatches := FindRelevantAdapters(FindRelevantAdaptersInput{
 		Query: "Compare Y Combinator founders, SEC EDGAR filings, ClinicalTrials NCT studies, OpenAlex citations, Workable jobs, and Shopify products",
-		URLs:  []string{"https://www.ycombinator.com/companies/stripe", "https://clinicaltrials.gov/study/NCT04280705"},
+		URLs:  []string{"https://www.ycombinator.com/companies/stripe", "https://openalex.org/works/W2741809807"},
 		Limit: 12,
 	})
 	if len(multiMatches) < 6 {
@@ -47,7 +47,7 @@ func TestFindRelevantAdaptersAndSpeed(t *testing.T) {
 	for _, m := range multiMatches {
 		ids[m.ID] = true
 	}
-	for _, want := range []string{"ycombinator", "clinicaltrials", "sec-edgar"} {
+	for _, want := range []string{"ycombinator", "openalex", "sec-edgar"} {
 		if !ids[want] {
 			t.Fatalf("missing expected adapter %q in %+v", want, multiMatches)
 		}

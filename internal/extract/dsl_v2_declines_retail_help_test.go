@@ -36,8 +36,6 @@ func TestDSLV2RetailAndHelpSpecsLeaveOtherPages(t *testing.T) {
 			`<!doctype html><html><head><title>Blog</title></head><body><article><h1>Blog</h1><img src="https://1.hubspotusercontent-na1.net/a.png"><p>Words of a site that only links a file.</p></article></body></html>`},
 		{"servicenow-kb", "portal-shell", "https://support.servicenow.com/kb?id=kb_article_view&sysparm_article=KB1",
 			`<!doctype html><html ng-app="sn.$sp"><head><title>Now Support Portal</title></head><body><sp-page-row></sp-page-row></body></html>`},
-		{"salesforce-knowledge", "app-shell", "https://help.salesforce.com/s/articleView?id=1&type=1",
-			`<!doctype html><html><head><title>Help And Training Community</title></head><body><div class="auraLoadingBox">Loading</div></body></html>`},
 	} {
 		if r := ApplyAdapterDSLV2HTML(tc.adapter, tc.page, tc.url); r != nil {
 			t.Errorf("%s reads %s: %q\n%s", tc.adapter, tc.name, r.Title, r.Markdown)
@@ -68,7 +66,6 @@ func TestDSLV2RetailAndHelpSpecsHostileText(t *testing.T) {
 		{"schema-software-app", "https://example.com/s", ld(`{"@type":"SoftwareApplication","name":BAD,"author":{"name":BAD},"description":BAD,"operatingSystem":BAD,"applicationCategory":BAD,"offers":{"price":"0"}}`)},
 		{"intercom-help", "https://help.example.com/en/articles/1-a", next(`{"props":{"pageProps":{"articleContent":{"articleId":"1","title":BAD,"description":BAD,"blocks":[{"type":"paragraph","text":"Words."}],"author":{"name":BAD}},"breadcrumbs":[{"name":BAD}],"helpCenterSite":{"customDomain":"help.example.com"}}}}`)},
 		{"servicenow-kb", "https://support.servicenow.com/kb?id=kb_article_view&sysparm_article=KB1", ld(`{"@type":"TechArticle","headline":BAD,"articleBody":"<p>Words.</p>","author":{"name":BAD},"keywords":BAD}`)},
-		{"salesforce-knowledge", "https://help.salesforce.com/s/articleView?id=1&type=1", ld(`{"@type":"TechArticle","headline":BAD,"articleBody":"<p>Words.</p>","author":{"name":BAD}}`)},
 	} {
 		r := ApplyAdapterDSLV2HTML(tc.adapter, tc.page, tc.url)
 		if r == nil {

@@ -54,16 +54,6 @@ func TestAllManifestsParseAndClaimDistinctPages(t *testing.T) {
 		t.Fatalf("costco-sams-club policy mismatch: %+v", costco)
 	}
 
-	dining := byID["dining-reservations"]
-	if dining == nil || dining.AuthMode != "html" || dining.MinIntervalMs < 2000 || dining.MaxConcurrent != 1 || !dining.StrictRobots {
-		t.Fatalf("dining-reservations policy mismatch: %+v", dining)
-	}
-	for _, d := range dining.Domains {
-		if d == "order.toasttab.com" || strings.Contains(d, "*") {
-			t.Fatalf("dining-reservations must keep order.toasttab.com and *.toasttab.com unclaimed (found %q)", d)
-		}
-	}
-
 	target := byID["target"]
 	if target == nil || target.AuthMode != "html" || target.MinIntervalMs < 2000 || target.MaxConcurrent != 1 || !target.StrictRobots || len(target.Routes) != 0 {
 		t.Fatalf("target policy/routes mismatch: %+v", target)
@@ -268,7 +258,6 @@ func TestUpgradedFixturesPositiveAndFourNegatives(t *testing.T) {
 
 	slugs := []string{
 		"costco-sams-club",
-		"dining-reservations",
 		"target",
 		"ncaa-espn",
 		"finra-brokercheck",

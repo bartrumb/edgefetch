@@ -70,13 +70,6 @@ func TestPropRestIRHTMLPositiveAndGuards(t *testing.T) {
 		t.Fatalf("idx-broker-showcase IDX Broker failed: %+v", idxBRes)
 	}
 
-	// popmenu
-	popHTML := `<!doctype html><html><head><title>Menu | Sample Bistro</title><meta property="og:site_name" content="Sample Bistro"></head><body><div class="pop-menu"><div class="pm-menu-item"><h3 class="item-title">Wood-Fired Margherita</h3><span class="item-price">$18.50</span><p class="item-description">San Marzano tomatoes and basil.</p></div></div></body></html>`
-	popRes, okPop := ExtractHTMLOnManifest(loadPRIR("popmenu"), popHTML, "https://samplebistro.popmenu.com/menu", "", nil)
-	if !okPop || popRes == nil || popRes.ExtractorID != "popmenu" || !strings.Contains(popRes.Markdown, "Wood-Fired Margherita") {
-		t.Fatalf("popmenu failed: %+v", popRes)
-	}
-
 	// bentobox
 	bentoHTML := `<!doctype html><html><head><title>Menu | Gramercy Tavern</title><script src="https://assets.getbento.com/bento-analytics.js"></script></head><body><section class="menu-section"><h2 class="menu-section__header">First Courses</h2><div class="menu-item"><p class="menu-item__heading--name">Roasted Maitake Mushrooms</p><p class="menu-item__details--description">Brioche, egg yolk</p><p class="menu-item__details--price">$28</p></div></section></body></html>`
 	bentoRes, okBento := ExtractHTMLOnManifest(loadPRIR("bentobox"), bentoHTML, "https://www.gramercytavern.com/dining-room-menu/", "", nil)

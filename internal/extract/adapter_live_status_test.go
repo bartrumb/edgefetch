@@ -113,6 +113,11 @@ func TestAdapterLiveStatus(t *testing.T) {
 	if sum != live.Total {
 		t.Errorf("live-status.json summary sum=%d, total=%d", sum, live.Total)
 	}
+	for _, disallowed := range []string{"broken", "robots", "blocked_by_site"} {
+		if got := counted[disallowed]; got != 0 {
+			t.Errorf("live-status.json must not ship %q adapters (got %d); remove or fix them and record removals in docs/adapters/removed-adapters.json", disallowed, got)
+		}
+	}
 
 	// Verify README.md matches the dated live-status counts and does not advertise robots-disallowed sites in its example table.
 	readmePath := filepath.Join("..", "..", "README.md")

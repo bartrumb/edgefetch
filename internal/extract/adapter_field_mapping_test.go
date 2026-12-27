@@ -220,49 +220,6 @@ func TestFederalRegisterURLDateMismatchWarning(t *testing.T) {
 	}
 }
 
-func TestIcimsGenericHeadingAndCompanyFallback(t *testing.T) {
-	// Single job without JSON-LD: generic h1.iCIMS_Header skipped, real h1 used; company from og:site_name.
-	single := `<!doctype html><html><head><meta property="og:site_name" content="Acme Robotics"><title>Job Details | Careers</title></head><body>
-		<h1 class="iCIMS_Header">Job Details</h1><h1>Senior Robotics Engineer</h1>
-		<div class="iCIMS_JobContent"><p>Build robots.</p></div></body></html>`
-	doc, ok := ApplyDeclarativeHTMLExtractor(single, "https://careers-acme.icims.com/jobs/4242/senior-robotics-engineer/job", "", nil)
-	if !ok || doc == nil || doc.Title != "Senior Robotics Engineer @ Acme Robotics" {
-		t.Fatalf("expected generic heading skipped and og:site_name company, got: %+v", doc)
-	}
-
-	// Company from "<...> at <Company>" in <title> when og:site_name is absent.
-	titled := `<!doctype html><html><head><title>Senior Robotics Engineer at Initech Systems | iCIMS</title></head><body>
-		<h1 class="iCIMS_Header">Senior Robotics Engineer</h1><div class="iCIMS_JobContent"><p>Build robots.</p></div></body></html>`
-	doc, ok = ApplyDeclarativeHTMLExtractor(titled, "https://careers-initech.icims.com/jobs/77/senior-robotics-engineer/job", "", nil)
-	if !ok || doc == nil || doc.Title != "Senior Robotics Engineer @ Initech Systems" {
-		t.Fatalf("expected company from title 'at' segment, got: %+v", doc)
-	}
-
-	// No usable metadata: subdomain slug remains the final fallback.
-	bare := `<!doctype html><html><head><title>Careers</title></head><body><h1>Data Analyst</h1><div class="iCIMS_JobContent"><p>Analyze.</p></div></body></html>`
-	doc, ok = ApplyDeclarativeHTMLExtractor(bare, "https://careers-globex.icims.com/jobs/88/data-analyst/job", "", nil)
-	if !ok || doc == nil || doc.Title != "Data Analyst @ careers-globex" {
-		t.Fatalf("expected subdomain slug company fallback, got: %+v", doc)
-	}
-
-	// Only generic headings and no JSON-LD title: no job title can be derived.
-	onlyGeneric := `<!doctype html><html><body><h1 class="iCIMS_Header">Job Details</h1><div class="iCIMS_JobContent"><p>Text.</p></div></body></html>`
-	if doc, ok = ApplyDeclarativeHTMLExtractor(onlyGeneric, "https://careers-globex.icims.com/jobs/89/x/job", "", nil); ok && doc != nil && strings.HasPrefix(doc.Title, "Job Details") {
-		t.Fatalf("expected generic heading never used as job title, got: %+v", doc)
-	}
-
-	// Portal listing with a generic header: company label from og:site_name, not "Search Jobs".
-	board := `<!doctype html><html><head><meta property="og:site_name" content="Acme Robotics"></head><body><h1 class="iCIMS_Header">Search Jobs</h1>
-		<div class="iCIMS_JobsTable"><div class="row"><a class="iCIMS_Anchor" href="/jobs/4242/senior-robotics-engineer/job"><h3>Senior Robotics Engineer</h3></a></div></div></body></html>`
-	doc, ok = ApplyDeclarativeHTMLExtractor(board, "https://careers-acme.icims.com/jobs/search?in_iframe=1", "", nil)
-	if !ok || doc == nil || !strings.HasPrefix(doc.Title, "Acme Robotics — iCIMS Career Portal") {
-		t.Fatalf("expected og:site_name portal company label, got: %+v", doc)
-	}
-	if len(doc.Records) != 1 || doc.Records[0]["company"] != "Acme Robotics" {
-		t.Fatalf("expected record company Acme Robotics, got: %+v", doc.Records)
-	}
-}
-
 func TestSelectPreferWhereElement(t *testing.T) {
 	arr := []any{
 		map[string]any{"rank": "normal", "v": "a"},

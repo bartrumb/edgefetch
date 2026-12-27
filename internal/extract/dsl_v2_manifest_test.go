@@ -24,8 +24,8 @@ func TestCompiledManifestMatchOrderUnchanged(t *testing.T) {
 		t.Fatalf("Decode compiled.json: %v", err)
 	}
 
-	if len(bundle.Manifests) != 458 {
-		t.Fatalf("expected 458 manifests in compiled.json, got %d", len(bundle.Manifests))
+	if len(bundle.Manifests) != 442 {
+		t.Fatalf("expected 442 manifests in compiled.json, got %d", len(bundle.Manifests))
 	}
 
 	twinRoutes := 0
@@ -47,13 +47,13 @@ func TestCompiledManifestMatchOrderUnchanged(t *testing.T) {
 		htmlRoutes += len(m.HTMLRoutes)
 	}
 
-	// 674 = 702 after removing the 34 robots/blocked adapters recorded in docs/adapters/removed-adapters.json (net -28 twin routes).
-	if twinRoutes != 674 {
-		t.Fatalf("expected 674 twin routes in compiled.json, got %d", twinRoutes)
+	// 663 = 674 after removing the 16 broken/blocked/robots adapters recorded in docs/adapters/removed-adapters.json (net -11 twin routes).
+	if twinRoutes != 663 {
+		t.Fatalf("expected 663 twin routes in compiled.json, got %d", twinRoutes)
 	}
-	// 400 = 428 after removing the 34 robots/blocked adapters recorded in docs/adapters/removed-adapters.json (net -28 html routes).
-	if htmlRoutes != 400 {
-		t.Fatalf("expected 400 htmlRoutes in compiled.json, got %d", htmlRoutes)
+	// 385 = 400 after removing the 16 broken/blocked/robots adapters recorded in docs/adapters/removed-adapters.json (net -15 html routes).
+	if htmlRoutes != 385 {
+		t.Fatalf("expected 385 htmlRoutes in compiled.json, got %d", htmlRoutes)
 	}
 
 	// Compare every exampleUrls entry across all 491 adapters against the v2.8.42 compiled.json match order.
@@ -271,7 +271,7 @@ func TestCompiledManifestMatchOrderUnchanged(t *testing.T) {
 		}
 	}
 
-	t.Logf("Verified %d unique exampleUrls across 458 manifests against v2.8.42 match order: changed=%d", len(exampleURLs), len(changed))
+	t.Logf("Verified %d unique exampleUrls across 442 manifests against v2.8.42 match order: changed=%d", len(exampleURLs), len(changed))
 	if len(changed) > 0 {
 		t.Fatalf("matching adapter order changed vs v2.8.42 on %d URL(s):\n%s", len(changed), strings.Join(changed, "\n"))
 	}

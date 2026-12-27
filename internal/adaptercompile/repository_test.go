@@ -42,8 +42,8 @@ func adapters(t *testing.T) []File {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(files) < 458 {
-		t.Fatalf("found %d adapters, want at least 458", len(files))
+	if len(files) < 442 {
+		t.Fatalf("found %d adapters, want at least 442", len(files))
 	}
 	return files
 }

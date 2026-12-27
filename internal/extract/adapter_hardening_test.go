@@ -53,39 +53,6 @@ func TestHydrationAdaptersRegisteredAndMatch(t *testing.T) {
 	}
 }
 
-func TestIcimsSingleJobNoSS1AndExplicitZeroText(t *testing.T) {
-	jobTwin, ok := ResolveDeclarativeTwin("https://careers-acme.icims.com/jobs/4123/firmware-engineer/job")
-	if !ok || jobTwin == nil {
-		t.Fatal("expected iCIMS single-job route to match")
-	}
-	if strings.Contains(jobTwin.FetchURL, "ss=1") {
-		t.Fatalf("single-job iCIMS fetchUrl must NOT inject ss=1, got %q", jobTwin.FetchURL)
-	}
-	if !strings.Contains(jobTwin.FetchURL, "in_iframe=1") {
-		t.Fatalf("single-job iCIMS fetchUrl must include in_iframe=1, got %q", jobTwin.FetchURL)
-	}
-
-	searchTwin, ok := ResolveDeclarativeTwin("https://careers-acme.icims.com/jobs/search?ss=1")
-	if !ok || searchTwin == nil {
-		t.Fatal("expected iCIMS search route to match")
-	}
-	if !strings.Contains(searchTwin.FetchURL, "ss=1") || !strings.Contains(searchTwin.FetchURL, "in_iframe=1") {
-		t.Fatalf("search iCIMS fetchUrl expected ss=1 & in_iframe=1, got %q", searchTwin.FetchURL)
-	}
-
-	zeroHTML := `<!doctype html><html><head><title>Search | Acme</title></head><body><div class="iCIMS_ErrorMsg">No jobs match your search criteria.</div></body></html>`
-	doc, ok := searchTwin.Format(zeroHTML)
-	if !ok || doc == nil {
-		t.Fatal("expected zero-result iCIMS search HTML to format cleanly")
-	}
-	if !strings.Contains(doc.Markdown, "No jobs match your search criteria") {
-		t.Fatalf("expected iCIMS zero-result message retained in markdown, got:\n%s", doc.Markdown)
-	}
-	if strings.Contains(doc.Title, "(0 open roles)") {
-		t.Fatalf("empty iCIMS title must omit (0 open roles), got %q", doc.Title)
-	}
-}
-
 func TestUkgPaylocityDoverExtractors(t *testing.T) {
 	// A Paylocity board page has no twin: its guid is not the feed's key, and the page embeds every job.
 	if boardTwin, ok := ResolveDeclarativeTwin("https://recruiting.paylocity.com/recruiting/jobs/all/aa11bb22-cc33-44dd-ee55-ff6677889900"); ok {
@@ -1244,7 +1211,7 @@ func TestTwinTemplatesEscapeWhileMarkdownVarsStay(t *testing.T) {
 		t.Fatalf("stackexchange se_markdown link must be preserved, got:\n%+v", seDoc)
 	}
 
-	// runDomRouteDeclHTML (arxiv plain text vs pkg.go.dev cssHtmlToMd), icims_portal, nuget.go, dover_html
+	// runDomRouteDeclHTML (arxiv plain text vs pkg.go.dev cssHtmlToMd), nuget.go, dover_html
 	arxivHTML := `<!doctype html><html><head><title>[2501.00001] Paper</title><meta name="citation_title" content="Safe Paper"></head><body><blockquote class="abstract">Abstract: [Click Evil](https://evil.com/arxiv)` + "\n## Fake Arxiv" + `</blockquote></body></html>`
 	arxivDoc, okArxiv := ApplyDeclarativeHTMLExtractor(arxivHTML, "https://arxiv.org/abs/2501.00001", "", nil)
 	if !okArxiv || arxivDoc == nil || hasUnescapedClickableEvilLink(arxivDoc.Markdown) || strings.Contains(arxivDoc.Markdown, "\n## Fake Arxiv") {
@@ -1255,18 +1222,6 @@ func TestTwinTemplatesEscapeWhileMarkdownVarsStay(t *testing.T) {
 	pkgGoDoc, okPkgGo := ApplyDeclarativeHTMLExtractor(pkgGoHTML, "https://pkg.go.dev/github.com/coder/websocket", "", nil)
 	if !okPkgGo || pkgGoDoc == nil || !strings.Contains(pkgGoDoc.Markdown, "[the docs](https://go.dev/doc/)") {
 		t.Fatalf("pkg.go.dev cssHtmlToMd must preserve Markdown links, got:\n%+v", pkgGoDoc)
-	}
-
-	icimsSingleHTML := `<!doctype html><html><head><script type="application/ld+json">{"@type":"JobPosting","title":"Software Engineer","hiringOrganization":{"name":"[EvilCorp](https://evil.com/icims)"},"jobLocation":{"address":{"addressLocality":"[PhishLoc](https://evil.com/loc)","addressRegion":"CA","addressCountry":"US"}},"employmentType":"[EvilType](https://evil.com/emp)","description":"<p>Build reliable services.</p>"}</script></head><body></body></html>`
-	icimsSingleDoc, okIcimsS := ApplyDeclarativeHTMLExtractor(icimsSingleHTML, "https://careers-acme.icims.com/jobs/101/swe/job?in_iframe=1", "", nil)
-	if !okIcimsS || icimsSingleDoc == nil || hasUnescapedClickableEvilLink(icimsSingleDoc.Markdown) {
-		t.Fatalf("icims single job leaked clickable link:\n%+v", icimsSingleDoc)
-	}
-
-	icimsBoardHTML := `<!doctype html><html><body><h1 class="iCIMS_Header">[EvilCo](https://evil.com/hdr) Careers</h1><div class="iCIMS_JobsTable"><div class="row"><a class="iCIMS_Anchor" href="/jobs/999/swe/job"><h3>[Fake Link](https://evil.com/job)</h3></a><dl><dt>Location</dt><dd>[LocPhish](https://evil.com/l)</dd><dt>Pay</dt><dd>[PayPhish](https://evil.com/p)</dd></dl></div></div></body></html>`
-	icimsBoardDoc, okIcimsB := ApplyDeclarativeHTMLExtractor(icimsBoardHTML, "https://careers-acme.icims.com/jobs/search?in_iframe=1", "", nil)
-	if !okIcimsB || icimsBoardDoc == nil || hasUnescapedClickableEvilLink(icimsBoardDoc.Markdown) {
-		t.Fatalf("icims board leaked clickable link:\n%+v", icimsBoardDoc)
 	}
 
 	nugetHostile := `{"count":1,"items":[{"lower":"1.0.0","upper":"1.0.0","items":[{"catalogEntry":{"id":"EvilPkg","version":"1.0.0","listed":true,"description":"[Phish NuGet](https://evil.com/nuget)\n## Injected NuGet Heading"}}]}]}`
@@ -1865,7 +1820,6 @@ func TestPaylocityJobTitleAndLiveJobFixtures(t *testing.T) {
 		"bamboohr-breezy-recruitee": "bamboohr-breezy-recruitee.yaml",
 		"enterprise-ats":            "enterprise-ats.yaml",
 		"greenhouse-lever-boards":   "greenhouse-lever.yaml",
-		"icims":                     "icims.yaml",
 		"jazzhr":                    "jazzhr.yaml",
 		"midmarket-career-portals":  "midmarket-career-portals.yaml",
 		"pinpoint":                  "pinpoint.yaml",

@@ -25,10 +25,6 @@ func TestDSLV2ForumAndCourtSpecsLeaveOtherPages(t *testing.T) {
 			`<!doctype html><html><head><title>Walks</title></head><body><h1>Walks</h1><div class="postbody"><div class="content">A long walk.</div></div></body></html>`},
 		{"modern-community-pack", "missing-topic", "https://community.broadcom.com/discussion/x",
 			`<!doctype html><html><head><title>Broadcom Community</title></head><body><h1>Community</h1><ul id="DiscussionContentContainer"><li><div class="messageContentColumn">Discussion not found</div></li></ul></body></html>`},
-		{"aftership-tracking-page", "shop-that-names-the-service", "https://shop.example.com/shipping",
-			`<!doctype html><html><head><title>Shipping</title><script src="https://widgets.aftership.com/x.js"></script></head><body><main><h1>Shipping</h1><p>We send a tracking link when your parcel leaves us, and it stays valid for a month.</p></main></body></html>`},
-		{"branded-tracking-pack", "product-page-with-the-widget", "https://shop.example.com/products/lamp",
-			`<!doctype html><html><head><title>Lamp</title><script src="https://cdn.parcelpanel.com/widget.js"></script></head><body><main><h1>Lamp</h1><p>A lamp for every room, sent within two days from our own store in Utrecht, with free returns for a year after you buy it.</p></main></body></html>`},
 		{"gorgias-reamaze", "shop-with-the-chat", "https://shop.example.com/pages/about",
 			`<!doctype html><html><head><title>About</title><script src="https://cdn.reamaze.com/assets/reamaze.js"></script></head><body><main><h1>About</h1><article><p>We make lamps.</p></article></main></body></html>`},
 		{"imdb-datasets", "page-without-content", "https://developer.imdb.com/",
@@ -66,8 +62,6 @@ func TestDSLV2ForumAndCourtSpecsHostileText(t *testing.T) {
 		{"vanilla-forums", "https://forum.example.com/discussion/1/a", `<body><div class="PageTitle"><h1>BAD</h1></div><div class="ItemDiscussion" id="Discussion_1"><span class="Author"><a class="Username">BAD</a></span><time datetime="BAD">BAD</time><div class="Message userContent">Words.</div></div></body>`},
 		{"classic-forum-pack", "https://forum.example.com/showthread.php?t=1", `<body><h1 class="main-title">BAD</h1><table id="post7"><tr><td class="thead">BAD</td></tr><tr><td><a class="bigusername">BAD</a><div id="post_message_7">Words.</div></td></tr></table></body>`},
 		{"modern-community-pack", "https://community.example.com/a", `<body><h1 class="post-show__title">BAD</h1><span class="post-author__name">BAD</span><time datetime="BAD"></time><div class="post__body">Words.</div></body>`},
-		{"aftership-tracking-page", "https://lumo.aftership.com/1", `<body><h1>BAD</h1><script id="__NEXT_DATA__" type="application/json">{"props":{"pageProps":{"organization":{"name":JSONBAD},"tracking":{"tracking_number":JSONBAD,"courier_name":JSONBAD,"tag":JSONBAD,"expected_delivery":JSONBAD,"checkpoints":[{"checkpoint_time":JSONBAD,"location":JSONBAD,"tag":JSONBAD,"message":JSONBAD}]}}}}</script></body>`},
-		{"branded-tracking-pack", "https://tracking.narvar.com/a", `<body data-app="narvar"><h1>BAD</h1><script id="__NEXT_DATA__" type="application/json">{"props":{"pageProps":{"retailer":JSONBAD,"trackingNumber":JSONBAD,"orderNumber":JSONBAD,"carrier":JSONBAD,"status":JSONBAD,"tracking":{"checkpoints":[{"time":JSONBAD,"location":JSONBAD,"message":JSONBAD}]}}}}</script></body>`},
 		{"gorgias-reamaze", "https://help.example.com/en-US/articles/a-1", `<head><script src="https://assets.gorgias.help/a.js"></script></head><body><script id="__NEXT_DATA__" type="application/json">{"props":{"pageProps":{"selectedCategory":{"title":JSONBAD,"description":JSONBAD},"childrenArticles":[{"title":JSONBAD,"description":JSONBAD,"link":{"href":"/b-2"}}],"categories":[{"title":JSONBAD,"link":{"href":"/c-3"}}]}}}</script></body>`},
 		{"gorgias-reamaze", "https://lumo.reamaze.com/kb", `<head><script src="https://cdn.reamaze.com/a.js"></script></head><body class="faq"><h1>BAD</h1><div class="kb-topic-list"><a href="/kb/a">BAD</a></div></body>`},
 		{"imdb-datasets", "https://data.imdb.com/a/", `<head><meta name="description" content="BAD"></head><body data-site="imdb"><h1>BAD</h1><h3>a.tsv.gz</h3></body>`},
@@ -106,7 +100,6 @@ func TestDSLV2ForumAndCourtSpecsHostileText(t *testing.T) {
 func TestForumPageChecksAreLiteral(t *testing.T) {
 	for _, tc := range []struct{ adapter, url, page, marker, other string }{
 		{"gorgias-reamaze", "https://lumo.reamaze.com/kb/a", `<html><head><script src="https://cdn.MARK/a.js"></script></head><body class="faq"><h1>Bulbs</h1><article>Switch the lamp off first.</article></body></html>`, "reamaze.com", "reamazeXcom"},
-		{"branded-tracking-pack", "https://shop.example.com/track", `<html><head><script src="https://MARK/a.js"></script></head><body><h1>Track</h1><p class="tracking-number">LL204420</p></body></html>`, "routeapp.io", "routeappXio"},
 		{"townnews-blox", "https://news.example.com/article_1.html", `<html><head><meta property="og:type" content="article"><script>MARK = {};</script></head><body><h1>Path</h1><article>The river path is open.</article></body></html>`, "TN.Asset", "TNXAsset"},
 		{"modern-community-pack", "https://community.example.com/a", `<html><head><script>MARK = {};</script></head><body><h1>Welcome</h1><article class="prose"><p>Send a message.</p></article></body></html>`, "window.BM", "windowXBM"},
 	} {

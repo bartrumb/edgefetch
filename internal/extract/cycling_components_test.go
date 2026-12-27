@@ -35,7 +35,6 @@ func TestCyclingComponentsManifestsAndRouting(t *testing.T) {
 		"park-tool",
 		"ifixit",
 		"ebike-drive-systems",
-		"specialized-turbo-support",
 		"bicycle-tire-specs",
 		"wheel-hub-specs",
 		"bicycle-brake-docs",
@@ -108,12 +107,6 @@ func TestCyclingComponentsManifestsAndRouting(t *testing.T) {
 		if strings.Contains(strings.ToLower(d), "hopetech") {
 			t.Fatalf("bicycle-brake-docs must not claim %q", d)
 		}
-	}
-
-	// specialized-turbo-support claims support.specialized.com ONLY
-	sts := byID["specialized-turbo-support"]
-	if len(sts.Domains) != 1 || sts.Domains[0] != "support.specialized.com" {
-		t.Fatalf("specialized-turbo-support must claim support.specialized.com only, got %v", sts.Domains)
 	}
 
 	// ifixit twin route resolution for guides & wikis
@@ -195,19 +188,6 @@ func TestCyclingComponentsETRTOAndAllNineHTMLExtractors(t *testing.T) {
 		t.Fatalf("ebike-drive-systems QORE failed: ok=%v res=%s", okQ, qRes)
 	}
 
-	// 7. Specialized Turbo Support (rendered KB article succeeds; eGain launcher & API-GW 403 fail)
-	stsHTML := `<!doctype html><html><head><title>Turbo Diagnostic Codes</title></head><body><article class="kb-article"><h1>Turbo Diagnostic Codes</h1><p>Inspect MasterMind TCU battery LED codes.</p></article></body></html>`
-	if stsRes, okSTS := readPageJSON("specialized-turbo-support", stsHTML, "https://support.specialized.com/kb/sp_en-us/diagnostics"); !okSTS || !strings.Contains(stsRes, "MasterMind TCU") {
-		t.Fatalf("specialized-turbo-support failed: ok=%v res=%s", okSTS, stsRes)
-	}
-	egainShell := `<!doctype html><html><head><title></title><script>var egGlobal={};parseLaunchParams();saveParamsAndLoadPage();</script></head><body><p class="loading_container"><span>.</span></p></body></html>`
-	if bad := readPage("specialized-turbo-support", egainShell, "https://support.specialized.com/kb/sp_en-us/home", "specialized-turbo-support"); bad != nil {
-		t.Fatalf("specialized-turbo-support must reject eGain launcher shell, got %+v", bad)
-	}
-	if badGW := readPage("specialized-turbo-support", `{"message":"Missing Authentication Token"}`, "https://support.specialized.com/home", "specialized-turbo-support"); badGW != nil {
-		t.Fatalf("specialized-turbo-support must reject API Gateway 403 JSON, got %+v", badGW)
-	}
-
 	// 8. #347, #348, Cloudflare Turnstile script tag inside valid 200 product page MUST succeed,
 	// while minimal "Just a moment..." challenge page MUST be rejected.
 	i9WithCF := `<!doctype html><html><head><title>Sector AL | Industry Nine</title><script src="/cdn-cgi/challenge-platform/scripts/jsd/main.js"></script><script src="https://challenges.cloudflare.com/turnstile/v0/api.js"></script></head><body><main><h1>Industry Nine Hydra Sector AL</h1><p>148 mm Boost spacing, 690 POE engagement, 28H, XD and Micro Spline freehubs.</p></main></body></html>`
@@ -239,7 +219,6 @@ func TestCyclingComponentsETRTOAndAllNineHTMLExtractors(t *testing.T) {
 		"park-tool",
 		"ifixit",
 		"ebike-drive-systems",
-		"specialized-turbo-support",
 		"bicycle-tire-specs",
 		"wheel-hub-specs",
 		"bicycle-brake-docs",
@@ -279,7 +258,6 @@ func TestCyclingComponentsFixturesParity(t *testing.T) {
 		"park-tool",
 		"ifixit",
 		"ebike-drive-systems",
-		"specialized-turbo-support",
 		"bicycle-tire-specs",
 		"wheel-hub-specs",
 		"bicycle-brake-docs",

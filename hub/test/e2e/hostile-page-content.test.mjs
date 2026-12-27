@@ -532,16 +532,7 @@ describe('hostile page text in other formats', () => {
     assert.ok(!(nuRes.body.markdown ?? '').includes('](https://evil.com/nu)'));
     assert.ok(!(nuRes.body.markdown ?? '').includes('\n## Fake NuGet'));
 
-    // 5. iCIMS portal board + Dover boardTitle
-    const icimsUrl = 'https://careers-r5acme.icims.com/';
-    router.html(
-      'https://careers-r5acme.icims.com/jobs/search?ss=1&in_iframe=1',
-      '<html><body><h1 class="iCIMS_Header">[EvilCo](https://evil.com/co)</h1><div class="iCIMS_JobsTable"><div class="row"><a class="iCIMS_Anchor" href="/jobs/42/swe/job"><h3>[FakeRole](https://evil.com/r)</h3></a><dl><dt>Location</dt><dd>[LocPhish](https://evil.com/l)</dd></dl></div></div></body></html>',
-    );
-    const icimsRes = await hub.scrape({ url: icimsUrl, discoverLlmsTxt: false });
-    assert.equal(icimsRes.status, 200);
-    assert.ok(!(icimsRes.body.markdown ?? '').includes('](https://evil.com/'));
-
+    // 5. Dover boardTitle
     const doverUrl = 'https://app.dover.com/jobs/r5dover';
     router.html(
       doverUrl,

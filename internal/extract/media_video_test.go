@@ -23,7 +23,6 @@ func testResolveManifest(t *testing.T, m *DeclarativeAdapterManifest, rawURL str
 func TestMediaVideoManifestsAndRoutingGuards(t *testing.T) {
 	slugs := []string{
 		"brightspot",
-		"gannett-usatoday-network",
 		"wordpress-vip-newspack",
 		"nyt-api",
 		"npr-pbs",
@@ -56,11 +55,6 @@ func TestMediaVideoManifestsAndRoutingGuards(t *testing.T) {
 	for _, d := range manifests["brightspot"].Domains {
 		if strings.Contains(d, "deseret") {
 			t.Fatalf("brightspot must not claim deseret.com")
-		}
-	}
-	for _, d := range manifests["gannett-usatoday-network"].Domains {
-		if strings.Contains(d, "statesman") {
-			t.Fatalf("gannett-usatoday-network must not claim statesman.com")
 		}
 	}
 
@@ -303,9 +297,6 @@ func TestMediaVideoRSSAndHTMLModes(t *testing.T) {
 	if res := readPage("wistia", `<html><head><title>Sign in to your Wistia account</title></head><body><h1>Sign in to your Wistia account</h1></body></html>`, "https://fast.wistia.com/medias/29b0fbf547", "wistia"); res != nil {
 		t.Fatalf("wistia must reject Wistia login wall")
 	}
-	if _, ok := ExtractHTMLOnManifest(loadMediaManifest("gannett-usatoday-network"), `<html><head><title>Access Restricted</title></head><body><h1>Access Restricted</h1><p>We're unable to allow access.</p></body></html>`, "https://www.usatoday.com/", "", nil); ok {
-		t.Fatalf("gannett-usatoday-network dsl_v2 must reject HTTP 402 Access Restricted page")
-	}
 	if _, ok := ExtractHTMLOnManifest(loadMediaManifest("ap-news"), `<html><head><title>Just a moment...</title></head><body><div>Checking your browser</div></body></html>`, "https://apnews.com/", "", nil); ok {
 		t.Fatalf("ap-news dsl_v2 must reject Cloudflare challenge")
 	}
@@ -330,9 +321,6 @@ func TestMediaVideoRSSAndHTMLModes(t *testing.T) {
 		t.Fatalf("npr-pbs text.npr.org failed: err=%v out=%s", err, string(rawOut))
 	}
 
-	if res, ok := ExtractHTMLOnManifest(loadMediaManifest("gannett-usatoday-network"), `<!doctype html><html><head><title>USA TODAY</title><script type="application/ld+json">{"@type":"NewsArticle","headline":"Transit Report","articleBody":"Winter transit report details."}</script></head><body><h1>Transit Report</h1></body></html>`, "https://www.usatoday.com/", "", nil); !ok || res == nil || !strings.Contains(res.Markdown, "Winter transit report details.") {
-		t.Fatalf("gannett-usatoday-network dsl_v2 failed: ok=%v res=%+v", ok, res)
-	}
 	if res, ok := ExtractHTMLOnManifest(loadMediaManifest("ap-news"), `<!doctype html><html><head><title>AP News</title><script type="application/ld+json">{"@type":"NewsArticle","headline":"AP Budget Update","articleBody":"Negotiators met Friday."}</script></head><body><div class="RichTextStoryBody"><p>Negotiators met Friday.</p></div></body></html>`, "https://apnews.com/hub/us-news", "", nil); !ok || res == nil || !strings.Contains(res.Markdown, "Negotiators met Friday.") {
 		t.Fatalf("ap-news dsl_v2 failed: ok=%v res=%+v", ok, res)
 	}

@@ -29,15 +29,6 @@ func retailDecodeFormattedDoc(t *testing.T, raw string) *DeclarativeFormattedDoc
 	return &doc
 }
 
-func retailDecodeHTMLResult(t *testing.T, raw string) *DeclarativePostFetchResult {
-	t.Helper()
-	var res DeclarativePostFetchResult
-	if err := json.Unmarshal([]byte(raw), &res); err != nil {
-		t.Fatalf("failed to unmarshal DeclarativePostFetchResult: %v\nraw=%s", err, raw)
-	}
-	return &res
-}
-
 func TestRetailManifestSchemasAndRouting(t *testing.T) {
 	slugs := []string{
 		"bestbuy",

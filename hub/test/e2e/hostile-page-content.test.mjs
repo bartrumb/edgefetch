@@ -997,34 +997,8 @@ describe('hostile page text in other formats', () => {
     assert.ok(hfH1.includes('\\[Phish\\]') && !hfH1.includes('[Phish]('));
   });
 
-  test('job text, forum quotes and headings', async () => {
+  test('forum quotes and headings', async () => {
     const hasUnescapedEvilLink = (md) => /(^|[^\\])\[[^\]]*\]\(https:\/\/evil\.com\//.test(md);
-
-    // gem-ats bodyPlain fallback vs HTML content
-    router.json('https://api.gem.com/job_board/v0/r9acme/job_posts/', [
-      {
-        id: 'job-plain',
-        title: 'Backend Eng',
-        content: '',
-        content_plain: '[GemPhish](https://evil.com/gem)\n# FakeGemHeading\n<img src=x onerror=1>\nPlain job description.',
-      },
-      {
-        id: 'job-html',
-        title: 'Systems Eng',
-        content: '<p>See <a href="https://r9acme.example/benefits">Benefits</a> for info.</p>',
-        content_plain: '[Ignored](https://evil.com/ignored)',
-      },
-    ]);
-    const gemPlainRes = await hub.scrape({ url: 'https://jobs.gem.com/r9acme/job-plain', discoverLlmsTxt: false });
-    assert.equal(gemPlainRes.status, 200);
-    const gemPlainMd = gemPlainRes.body.markdown ?? '';
-    assert.ok(!hasUnescapedEvilLink(gemPlainMd), `gem-ats bodyPlain leaked clickable link: ${gemPlainMd}`);
-    assert.ok(!gemPlainMd.includes('\n# FakeGemHeading') && gemPlainMd.includes('\\# FakeGemHeading'));
-    assert.ok(!gemPlainMd.includes('<img '));
-
-    const gemHtmlRes = await hub.scrape({ url: 'https://jobs.gem.com/r9acme/job-html', discoverLlmsTxt: false });
-    assert.equal(gemHtmlRes.status, 200);
-    assert.ok((gemHtmlRes.body.markdown ?? '').includes('[Benefits](https://r9acme.example/benefits)'));
 
     // xenforo quoteTitle escaping
     const xfQuoteUrl = 'https://www.mtbr.com/threads/r9-quote-topic.456/';

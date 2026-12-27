@@ -19,22 +19,6 @@ func healthTransportTestResolveManifest(t *testing.T, m *DeclarativeAdapterManif
 	return resolveManifestTwinOnParsedURL(m, u, host, rawParts, DeclarativeResolveOptions{})
 }
 
-func healthTransportTestMatchHTMLRoute(t *testing.T, m *DeclarativeAdapterManifest, rawURL string) bool {
-	t.Helper()
-	u, err := url.Parse(rawURL)
-	if err != nil {
-		t.Fatalf("url.Parse(%q): %v", rawURL, err)
-	}
-	host := strings.TrimSuffix(strings.ToLower(u.Hostname()), ".")
-	rawParts := splitNonEmptyEscapedSegments(u.EscapedPath())
-	for _, hr := range m.HTMLRoutes {
-		if _, ok := matchDeclarativeRoute(hr.Match, u, host, rawParts); ok {
-			return true
-		}
-	}
-	return false
-}
-
 func healthTransportDecodeFormattedDoc(t *testing.T, raw string) *DeclarativeFormattedDoc {
 	t.Helper()
 	var doc DeclarativeFormattedDoc

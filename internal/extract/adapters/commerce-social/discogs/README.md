@@ -6,7 +6,7 @@ Discogs REST API adapter for releases, masters, artists, labels, and catalog sea
 - **ID:** `discogs`
 - **Category:** `commerce-social`
 - **Tier:** **Pure Data (YAML DSL)**
-- **Auth Mode:** `pub`
+- **Auth Mode:** `key`
 - **Domains:** `api.discogs.com`, `www.discogs.com`, `discogs.com`
 
 ## Example URLs

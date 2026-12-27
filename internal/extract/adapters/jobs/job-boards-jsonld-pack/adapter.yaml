@@ -17,10 +17,10 @@ auth_mode: html
 min_interval_ms: 3000
 strict_robots: true
 exampleUrls:
+  - "https://www.alljobs.co.il/Search/UploadSingle.aspx?JobID=8822511"
   - "https://www.careerarc.com/job-listing/state-of-vermont-jobs-trooper-probationary-53326582"
   - "https://www.nexxt.com/jobs/registered-nurse-rn-lebanon-oh-3496987559-job.html"
   - "https://www.reed.co.uk/jobs/nurse-wca/57553089"
-  - "https://www.alljobs.co.il/Search/UploadSingle.aspx?JobID=8822511"
 
 htmlRoutes:
   - id: job-boards-jsonld-pack

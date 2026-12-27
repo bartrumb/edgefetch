@@ -58,6 +58,9 @@ export function classify(meta, body, exampleUrl = '') {
   ) {
     return 'needs_key';
   }
+  if (/robots_unreachable/i.test(body?.problem || '')) {
+    return 'blocked_by_site';
+  }
   if (!body || body.blockedReason === 'robots' || body.outcome === 'robots' || /robots_disallowed|robots\.txt/i.test(body.problem || '')) {
     return 'robots';
   }
@@ -86,6 +89,7 @@ if (args.includes('--self-test')) {
   assert.equal(classify(base, { ok: true, status: 200, extractorId: 'demo', markdown: okMd }), 'works');
   assert.equal(classify({ ...base, authMode: 'key' }, { ok: false, status: 401 }), 'needs_key');
   assert.equal(classify(base, { ok: false, outcome: 'robots', problem: 'robots_disallowed' }), 'robots');
+  assert.equal(classify(base, { ok: false, outcome: 'stop', problem: 'robots_unreachable: /robots.txt returned HTTP 609' }), 'blocked_by_site');
   assert.equal(classify(base, { ok: false, outcome: 'challenge', status: 0, problem: 'Cloudflare challenge' }), 'blocked_by_site');
   assert.equal(classify(base, { ok: false, outcome: 'rate_limited', status: 0 }), 'blocked_by_site');
   assert.equal(classify(base, { ok: false, status: 403 }), 'blocked_by_site');
@@ -188,11 +192,26 @@ async function probe(url) {
       });
       return JSON.parse(stdout);
     } catch (err) {
-      try {
-        return JSON.parse(err.stdout || '{}');
-      } catch {
-        return { ok: false, outcome: 'error', problem: String(err.message || err) };
+      const rawOut = (err.stdout || '').trim();
+      if (rawOut) {
+        try {
+          const parsed = JSON.parse(rawOut);
+          if (
+            parsed &&
+            typeof parsed === 'object' &&
+            ('outcome' in parsed || 'status' in parsed || 'originStatus' in parsed || 'problem' in parsed || 'ok' in parsed)
+          ) {
+            return parsed;
+          }
+        } catch {
+          // Fall through to structured error below.
+        }
       }
+      return {
+        ok: false,
+        outcome: err.killed ? 'timeout' : 'error',
+        problem: clip(err.stderr || err.message || 'empty cli output', 180),
+      };
     }
   }
   const headers = { 'content-type': 'application/json' };

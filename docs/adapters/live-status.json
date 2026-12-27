@@ -1,1986 +1,1986 @@
 {
-  "checkedAt": "2026-12-25",
+  "checkedAt": "2026-12-27",
   "total": 492,
   "methodology": {
     "runner": "scripts/adapter-live-sweep.mjs",
-    "passCriteria": "Each adapter is probed against its exampleUrls through EdgeFetch with robots.txt enabled and no API keys. 'works' means HTTP 2xx with matching extractorId or clean structured output; 'needs_key' means an API key is required with no working keyless HTML fallback; 'blocked_by_site' means the origin returned a WAF/anti-bot challenge or 403/429; 'robots' means disallowed by robots.txt; 'broken' means empty demo output or route awaiting update.",
-    "authModeReconciliation": "69 adapters declare top-level auth_mode: key, while 46 report needs_key in the live sweep because 23 keyed adapters fall back to keyless HTML routes when no API key is configured."
+    "passCriteria": "Each adapter is probed against its first exampleUrl through EdgeFetch with robots.txt enabled and default keyless settings (no API keys, page-key opt-in off). 'works' requires HTTP 2xx, body.extractorId === adapter.id, >= 80 chars of Markdown, and no API auth error payload; 'needs_key' means an API key, placeholder key, or opt-in page-key setting is required and no keyless adapter route fired; 'blocked_by_site' means the origin returned a WAF/anti-bot challenge or 403/429; 'robots' means disallowed by robots.txt; 'broken' means the adapter did not match or failed on a keyless public target.",
+    "authModeReconciliation": "69 adapters declare auth_mode: key and 17 declare opt-in page-key behavior; 42 report needs_key in the strict keyless sweep (some keyed adapters expose keyless HTML routes that fire directly, while placeholder-key and 401 endpoints classify as needs_key)."
   },
   "summary": {
-    "works": 398,
-    "needs_key": 46,
-    "blocked_by_site": 25,
-    "robots": 11,
-    "broken": 12
+    "works": 334,
+    "needs_key": 42,
+    "blocked_by_site": 58,
+    "robots": 22,
+    "broken": 36
   },
   "adapters": {
-    "acalog": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "accela-citizen-access": {
-      "status": "blocked_by_site",
-      "checkedAt": "2026-12-25"
-    },
-    "aem": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
     "aftership-tracking-page": {
       "status": "broken",
-      "checkedAt": "2026-12-25"
-    },
-    "agenda-portal-pack": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "airnow": {
-      "status": "needs_key",
-      "checkedAt": "2026-12-25"
-    },
-    "algolia": {
-      "status": "blocked_by_site",
-      "checkedAt": "2026-12-25"
-    },
-    "american-legal-publishing": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "ansible-puppet-forge": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "ap-news": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "api-docs-portals": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "apis-guru": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
+      "status": "blocked_by_site",
+      "checkedAt": "2026-12-27"
     },
     "appfolio-listings": {
       "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "apple-app-store": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "arc-xp": {
       "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "arcgis": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "arcgis-hub": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "artifact-hub": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "arxiv": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "association-ams-pack": {
       "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "atlassian-statuspage": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "auto-dealer-inventory": {
       "status": "works",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "auto-parts-fitment": {
       "status": "blocked_by_site",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "back-market-swappa": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "bamboohr-breezy-recruitee": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
+      "status": "robots",
+      "checkedAt": "2026-12-27"
     },
     "bandcamp": {
       "status": "works",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "batavus": {
       "status": "works",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "bazaarvoice": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
+      "status": "needs_key",
+      "checkedAt": "2026-12-27"
     },
     "bbb": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "bea": {
-      "status": "needs_key",
-      "checkedAt": "2026-12-25"
+      "status": "blocked_by_site",
+      "checkedAt": "2026-12-27"
     },
     "bentobox": {
       "status": "works",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "bestbuy": {
-      "status": "needs_key",
-      "checkedAt": "2026-12-25"
-    },
-    "bgp-asn": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
+      "status": "blocked_by_site",
+      "checkedAt": "2026-12-27"
     },
     "bicycle-blue-book": {
       "status": "blocked_by_site",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "bicycle-brake-docs": {
       "status": "works",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "bicycle-tire-specs": {
       "status": "works",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "bicycleretailer": {
       "status": "works",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "big-cartel": {
       "status": "works",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "bigcommerce-store": {
       "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "bike-index": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "bikereg-usacycling": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "biorxiv-medrxiv": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "bis-entity-list": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "bitbucket-cloud": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "blackboard-wcm": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
+      "status": "robots",
+      "checkedAt": "2026-12-27"
     },
     "bloomreach-discovery": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "bls": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
+      "status": "needs_key",
+      "checkedAt": "2026-12-27"
     },
     "bluesky-thread": {
       "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "boarddocs": {
-      "status": "broken",
-      "checkedAt": "2026-12-25"
-    },
-    "bosch-ebike-help": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "branded-tracking-pack": {
       "status": "broken",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "brightcove": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
+      "status": "needs_key",
+      "checkedAt": "2026-12-27"
     },
     "brightspot": {
       "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "browser-addons-amo-cws": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "bts-transtats": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "bugzilla": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "bullhorn-career-portal": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "bumm-de": {
       "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "bundlephobia-packagephobia": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "canvas-public-courses": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "cargo-ebike-oems": {
       "status": "works",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "carrier-tracking-official": {
       "status": "needs_key",
-      "checkedAt": "2026-12-25"
-    },
-    "cbo": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "cbp-cross-rulings": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "cdc-wonder-healthdata": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "census": {
-      "status": "needs_key",
-      "checkedAt": "2026-12-25"
-    },
-    "census-foreign-trade": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "certificate-transparency": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "cfpb-complaints": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "chairish-1stdibs": {
       "status": "works",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "chambermaster-growthzone": {
-      "status": "broken",
-      "checkedAt": "2026-12-25"
-    },
-    "changelog-roadmap-pack": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "chronicling-america": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "cisa-advisories-ics": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "cisa-kev": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "civicclerk": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "civicplus": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "ckan": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
+      "status": "blocked_by_site",
+      "checkedAt": "2026-12-27"
     },
     "classic-forum-pack": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "clinicaltrials": {
       "status": "blocked_by_site",
-      "checkedAt": "2026-12-25"
-    },
-    "cms-data": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "cms-price-transparency": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "college-scorecard": {
-      "status": "needs_key",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "company-newsrooms": {
       "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "confluence-public": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "congress-gov": {
-      "status": "needs_key",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "constructor-io": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "copyright-office": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "core-ac": {
       "status": "needs_key",
-      "checkedAt": "2026-12-25"
-    },
-    "cornell-lii": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "costco-sams-club": {
       "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "county-assessor": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "coursedog": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "courseleaf": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "courtlistener": {
-      "status": "needs_key",
-      "checkedAt": "2026-12-25"
-    },
-    "coveo": {
-      "status": "blocked_by_site",
-      "checkedAt": "2026-12-25"
-    },
-    "cpsc-ebike-battery": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "cpsc-ebike-incidents": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "cpsc-recalls": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "crates-io": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "creator-digital-stores": {
       "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "cve-org": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "dailymed": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "datacite": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "dblp": {
-      "status": "robots",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "dealer-locator-pack": {
       "status": "robots",
-      "checkedAt": "2026-12-25"
-    },
-    "deps-dev": {
-      "status": "robots",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "dev-to": {
       "status": "works",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "dining-reservations": {
       "status": "broken",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "discogs": {
-      "status": "blocked_by_site",
-      "checkedAt": "2026-12-25"
+      "status": "needs_key",
+      "checkedAt": "2026-12-27"
     },
     "discourse-topic": {
       "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "dkan": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "docker-hub": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "docs-rs": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "doe-osti": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "doi-crossref": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "dol-enforcement": {
-      "status": "needs_key",
-      "checkedAt": "2026-12-25"
-    },
-    "dpla": {
-      "status": "needs_key",
-      "checkedAt": "2026-12-25"
-    },
-    "e-bike-state-laws": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "ebay": {
       "status": "blocked_by_site",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "ebike-drive-systems": {
       "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "ebike-state-laws": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "ecfr": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "ecode360-general-code": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "ecwid": {
       "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "edge-cloud-changelogs": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "edlio-thrillshare": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "edu-job-boards": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "edx-coursera": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "eeoc-litigation": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "eia": {
-      "status": "needs_key",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "electronics-retail-specs": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "endoflife-date": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "energy-star": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "enterprise-ats": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "enterprise-ats-full": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "epa-envirofacts-echo": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "epa-fueleconomy": {
-      "status": "robots",
-      "checkedAt": "2026-12-25"
+      "status": "blocked_by_site",
+      "checkedAt": "2026-12-27"
     },
     "etsy": {
       "status": "blocked_by_site",
-      "checkedAt": "2026-12-25"
-    },
-    "eur-lex": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "eventbrite": {
       "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "everycrsreport": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "exploit-db": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "faa-registry": {
-      "status": "blocked_by_site",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "farcaster-hub": {
       "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "fcc-ecfs": {
-      "status": "needs_key",
-      "checkedAt": "2026-12-25"
-    },
-    "fcc-id": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "fcc-test-report": {
-      "status": "blocked_by_site",
-      "checkedAt": "2026-12-25"
-    },
-    "fcc-uls": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "fdic-bankfind": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "fec": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "fed-h15-datadownload": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "federal-register": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "fediverse-pack": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "fema-openfema": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "ferc-nrc-dockets": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "ffiec-cdr": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "finalsite": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "financial-regulators-enforcement": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "finra-brokercheck": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "first-epss": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "fmcsa-safer": {
-      "status": "needs_key",
-      "checkedAt": "2026-12-25"
+      "status": "broken",
+      "checkedAt": "2026-12-27"
     },
     "foursquare-places": {
       "status": "needs_key",
-      "checkedAt": "2026-12-25"
-    },
-    "fox-ridefox": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "fpds-sam-contract-awards": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "fred": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "freshdesk-portal": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "ftc-cases": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "gannett-usatoday-network": {
-      "status": "blocked_by_site",
-      "checkedAt": "2026-12-25"
-    },
-    "gao-reports": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "gem-ats": {
-      "status": "robots",
-      "checkedAt": "2026-12-25"
+      "status": "broken",
+      "checkedAt": "2026-12-27"
     },
     "genius-lyrics": {
       "status": "works",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "geometrygeeks-99spokes": {
       "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "gerrit": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "giant-liv-bikes": {
       "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "github-gist": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "github-repo": {
-      "status": "works",
-      "checkedAt": "2026-12-26"
-    },
-    "gitlab-forgejo": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "goodreads": {
       "status": "works",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "google-my-maps-kml": {
       "status": "works",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "google-places": {
-      "status": "needs_key",
-      "checkedAt": "2026-12-25"
-    },
-    "google-play": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
+      "status": "blocked_by_site",
+      "checkedAt": "2026-12-27"
     },
     "google-shopping-feed": {
       "status": "works",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "gorgias-reamaze": {
       "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "gov-wordpress-newsrooms": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "granicus-govdelivery": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "grants-gov": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "greenhouse-lever-boards": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "gs1-us-datahub": {
       "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "gsa-site-scanning": {
-      "status": "needs_key",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "hackernews": {
       "status": "works",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "hardware-farm-specs": {
       "status": "blocked_by_site",
-      "checkedAt": "2026-12-25"
-    },
-    "hathitrust": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "hcl-websphere-commerce": {
       "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "headless-cms-delivery": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "headless-commerce": {
       "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "healthcare-careers": {
-      "status": "broken",
-      "checkedAt": "2026-12-25"
-    },
-    "healthcare-gov-marketplace": {
-      "status": "needs_key",
-      "checkedAt": "2026-12-25"
-    },
-    "helpscout-docs": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "hex-pm": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "home-depot-lowes": {
       "status": "blocked_by_site",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "home-goods-jsonld": {
       "status": "blocked_by_site",
-      "checkedAt": "2026-12-25"
-    },
-    "homebrew-formulae": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "hourly-smb-ats": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "hrsa-samhsa-locator": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "hubspot-cms": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "hud-fhfa": {
-      "status": "needs_key",
-      "checkedAt": "2026-12-25"
-    },
-    "huggingface": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "icims": {
-      "status": "broken",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "idx-broker-showcase": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "ietf-rfc": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "ifixit": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
+      "status": "broken",
+      "checkedAt": "2026-12-27"
     },
     "igdb": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
+      "status": "blocked_by_site",
+      "checkedAt": "2026-12-27"
     },
     "imdb-datasets": {
       "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "import-alerts-aphis-fda": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "intercom-help": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "internet-archive": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "ir-portal-pack": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "irs-teos": {
-      "status": "blocked_by_site",
-      "checkedAt": "2026-12-25"
-    },
-    "javadoc-dokka": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "jazzhr": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "jira-public": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "job-boards-jsonld-pack": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "jsr-io": {
-      "status": "broken",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "judge-me": {
       "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "junar-tyler-data": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "jwplayer": {
       "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "kaggle": {
-      "status": "needs_key",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "kalkhoff-bikes": {
       "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "kb-platform-pack": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "khoros-lithium": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "klaviyo-attentive-forms": {
       "status": "works",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "klevu": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
+      "status": "needs_key",
+      "checkedAt": "2026-12-27"
     },
     "kroger": {
       "status": "needs_key",
-      "checkedAt": "2026-12-25"
-    },
-    "lang-registry-pack": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "laserfiche-weblink": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "legacy-cart": {
       "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "legislation-gov-uk": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "legistar": {
-      "status": "blocked_by_site",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "lemmy": {
       "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "libraries-io": {
-      "status": "needs_key",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "lightspeed-ecom": {
       "status": "works",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "litespeed": {
       "status": "works",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "lobsters": {
       "status": "robots",
-      "checkedAt": "2026-12-25"
-    },
-    "loc-gov": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "local-classifieds-marketplaces": {
       "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "market-quotes-pack": {
-      "status": "needs_key",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "mastodon-status": {
       "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "maven-central": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "mcp-directories": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "mcp-registry": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "mediawiki": {
       "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "medicaid-nadac": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "medium": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "medlineplus": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
+      "status": "blocked_by_site",
+      "checkedAt": "2026-12-27"
     },
     "medusa": {
       "status": "works",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "meetup-luma": {
       "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "midmarket-career-portals": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "mitre-attack": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "mitre-cwe-capec": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "mlb-statsapi": {
       "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "model-hub-pack": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "modern-community-pack": {
       "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "msrb-emma": {
-      "status": "blocked_by_site",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "mtb-geometry-brands": {
       "status": "works",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "multifamily-portals": {
       "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "municipal-cms-pack": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "municode": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "musicbrainz-coverart": {
       "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "nasa-ads": {
-      "status": "needs_key",
-      "checkedAt": "2026-12-25"
-    },
-    "nasa-apis": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "nasdaq-data-link": {
-      "status": "needs_key",
-      "checkedAt": "2026-12-25"
-    },
-    "national-archives": {
-      "status": "needs_key",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "ncaa-espn": {
       "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "nces-ipeds": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "ncua-credit-unions": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "neogov": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "newsletter-archives": {
       "status": "works",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "newswire-pack": {
       "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "nfpa": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "nhl-api": {
       "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "nhtsa-vpic-recalls": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "nih-reporter": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "nist-nvd": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "nlrb-cases": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "noaa-ncei-cdo": {
-      "status": "needs_key",
-      "checkedAt": "2026-12-25"
-    },
-    "noaa-tides-currents": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "nostr-relays": {
       "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "notion-public-site": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "npm-registry": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "nppes-npi": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "npr-pbs": {
       "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "nps": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "nsf-awards": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "nuget-gallery": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "nyt-api": {
       "status": "needs_key",
-      "checkedAt": "2026-12-25"
-    },
-    "ofac-sdn": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "okendo": {
       "status": "works",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "open-icecat": {
       "status": "works",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "open-product-wikidata-gtin": {
       "status": "robots",
-      "checkedAt": "2026-12-25"
-    },
-    "openalex": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "opencorporates": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "opendatasoft": {
-      "status": "broken",
-      "checkedAt": "2026-12-25"
-    },
-    "openfda": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "openfoodfacts": {
       "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "opengov-portals": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "openrouter": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "openstreetmap": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "oracle-commerce": {
       "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "orcid": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "os-package-pack": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "osha-establishment": {
-      "status": "blocked_by_site",
-      "checkedAt": "2026-12-25"
-    },
-    "osv-ghsa": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "outdoor-retail-specs": {
       "status": "blocked_by_site",
-      "checkedAt": "2026-12-25"
-    },
-    "oversight-gov": {
-      "status": "blocked_by_site",
-      "checkedAt": "2026-12-25"
-    },
-    "pacer-case-locator": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "packagist": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "paradox-olivia": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "park-tool": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "patreon-public": {
       "status": "works",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "peer-resale-fashion": {
       "status": "works",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "peertube": {
       "status": "works",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "pinkbike-buysell": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "pinpoint": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "pkg-go-dev": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
+      "status": "blocked_by_site",
+      "checkedAt": "2026-12-27"
     },
     "pm-listing-widgets": {
       "status": "works",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "podcast-index": {
       "status": "needs_key",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "podcasts-apple-lookup": {
       "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "polymarket": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "popmenu": {
-      "status": "broken",
-      "checkedAt": "2026-12-25"
+      "status": "blocked_by_site",
+      "checkedAt": "2026-12-27"
     },
     "powerreviews": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
+      "status": "needs_key",
+      "checkedAt": "2026-12-27"
     },
     "prestashop": {
       "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "primegov": {
-      "status": "robots",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "product-feed-discovery": {
       "status": "works",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "product-hunt": {
       "status": "needs_key",
-      "checkedAt": "2026-12-25"
-    },
-    "prop65-warnings": {
-      "status": "blocked_by_site",
-      "checkedAt": "2026-12-25"
-    },
-    "propublica-nonprofits": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "pubchem": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "public-bid-portals": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "public-booking": {
       "status": "works",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "public-forms": {
       "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "public-job-feeds": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "public-share-links": {
       "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "pubmed-pmc": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "pypi-project": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "q4-ir": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "qbp-frame-brands": {
       "status": "works",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "race-results-pack": {
       "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "rdap": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "readthedocs-sphinx": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "rebuy-searchanise": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
+      "status": "needs_key",
+      "checkedAt": "2026-12-27"
     },
     "recharge-bold-subscriptions": {
       "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "recreation-gov-ridb": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "reddit-thread": {
       "status": "robots",
-      "checkedAt": "2026-12-25"
-    },
-    "regulations-gov": {
-      "status": "needs_key",
-      "checkedAt": "2026-12-25"
-    },
-    "repology": {
-      "status": "robots",
-      "checkedAt": "2026-12-25"
-    },
-    "research-repo-pack": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "reverb": {
       "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "rippling": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "ror": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "rubygems": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "rumble-odysee": {
       "status": "works",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "runsignup": {
       "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "rxnorm-rxnav": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "saleor": {
       "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "salesforce-knowledge": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "sam-gov": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "sap-commerce-occ": {
       "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "sap-rmk-jibe": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "sba-dsbs-loans": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "schema-course": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "schema-dataset": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "schema-event": {
       "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "schema-faq-howto": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "schema-localbusiness": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "schema-medical": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
+      "status": "broken",
+      "checkedAt": "2026-12-27"
     },
     "schema-menu": {
       "status": "works",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "schema-recipe": {
       "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "schema-software-app": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "schema-vehicle": {
       "status": "works",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "searchspring": {
       "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "sec-edgar": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "sec-xbrl-frames": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "security-txt": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "semantic-scholar": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "senate-lda": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "servicenow-kb": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "setlist-lastfm": {
       "status": "blocked_by_site",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "sfcc-demandware": {
       "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "sheldon-brown": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "shopify": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "shopify-filter-apps": {
       "status": "blocked_by_site",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "shopify-hydrogen": {
       "status": "works",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "shopify-storefront-graphql": {
       "status": "works",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
+    },
+    "shopify": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
     },
     "shopware-magento": {
       "status": "works",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "slide-decks": {
       "status": "works",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "small-search": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
+      "status": "needs_key",
+      "checkedAt": "2026-12-27"
     },
     "smartetailing": {
       "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "smb-ats-full": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "smithsonian-open-access": {
-      "status": "needs_key",
-      "checkedAt": "2026-12-25"
-    },
-    "socrata": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "sourceforge-launchpad": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "specialized": {
       "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "specialized-turbo-support": {
-      "status": "broken",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "spotify-web-api": {
       "status": "works",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "spree-solidus": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
+      "status": "blocked_by_site",
+      "checkedAt": "2026-12-27"
     },
     "square-online": {
       "status": "works",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "square-toast-menu": {
       "status": "works",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "squarespace-commerce": {
       "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "sram-docs": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "sram-models": {
       "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "ssrn-nber": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "stackexchange-qa": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "staffing-ats-pack": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "stamped-loox-junip": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "state-court-portals": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "state-legislatures": {
       "status": "needs_key",
-      "checkedAt": "2026-12-25"
-    },
-    "state-sos-business": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "state-workforce-boards": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "status-page-pack": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "steam-store": {
       "status": "works",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "stockist": {
       "status": "works",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "storemapper": {
       "status": "works",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "storerocket": {
       "status": "works",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "strava-segments": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
+      "status": "needs_key",
+      "checkedAt": "2026-12-27"
     },
     "substack-notes-beehiiv": {
       "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "supremecourt-gov": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "suspension-cockpit-compat": {
       "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "taleo-full": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "target": {
       "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "teamtailor": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "tech-job-boards-jsonld": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "terraform-registry": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "threads-api": {
-      "status": "needs_key",
-      "checkedAt": "2026-12-25"
+      "status": "robots",
+      "checkedAt": "2026-12-27"
     },
     "ticketmaster-discovery": {
       "status": "needs_key",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "tmdb": {
       "status": "works",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "townnews-blox": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
+      "status": "broken",
+      "checkedAt": "2026-12-27"
     },
     "tq-ebike": {
       "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "trade-gov-csl": {
-      "status": "needs_key",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "trailforks-mtb-project": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "transitland-gtfs": {
-      "status": "needs_key",
-      "checkedAt": "2026-12-25"
-    },
-    "treasury-fiscal-data": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
+      "status": "blocked_by_site",
+      "checkedAt": "2026-12-27"
     },
     "trustpilot": {
       "status": "robots",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "tumblr": {
       "status": "works",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "tvmaze": {
       "status": "works",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "twitch-kick": {
       "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "tyler-energov": {
-      "status": "broken",
-      "checkedAt": "2026-12-25"
-    },
-    "ukg-paylocity-dover": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "ul-product-iq": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "unpaywall": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "upcitemdb-barcodelookup": {
       "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "us-cfr-govinfo": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "us-ebike-oems": {
       "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "usajobs": {
-      "status": "needs_key",
-      "checkedAt": "2026-12-25"
-    },
-    "usaspending": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "uscode-house": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "usda-nass-fdc": {
-      "status": "needs_key",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "used-bikes-shopify": {
       "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "usfs-blm-trails": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "usgs-earthquakes": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "usgs-water": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "usitc-hts": {
-      "status": "blocked_by_site",
-      "checkedAt": "2026-12-25"
-    },
-    "usps-addresses": {
-      "status": "needs_key",
-      "checkedAt": "2026-12-25"
-    },
-    "uspto-patentsview": {
-      "status": "needs_key",
-      "checkedAt": "2026-12-25"
-    },
-    "uspto-ppubs": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "uspto-tsdr": {
-      "status": "needs_key",
-      "checkedAt": "2026-12-25"
-    },
-    "ustr-301": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "va-lighthouse-facilities": {
-      "status": "needs_key",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "vanilla-forums": {
       "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "vendor-csaf": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "vimeo": {
       "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "vscode-open-vsx": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "vtex": {
       "status": "works",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "walmart": {
       "status": "needs_key",
-      "checkedAt": "2026-12-25"
-    },
-    "weather-gov": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "web-compat-data": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "wheel-hub-specs": {
       "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "wikidata-openlibrary": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "wild-apricot": {
       "status": "works",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "wistia": {
       "status": "works",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "wix-stores": {
       "status": "works",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "woocommerce": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "wordpress-org-plugins": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
+      "status": "broken",
+      "checkedAt": "2026-12-27"
     },
     "wordpress-vip-newspack": {
       "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "workable": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "xenforo-thread": {
       "status": "works",
-      "checkedAt": "2026-12-25"
-    },
-    "ycombinator": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "yelp-fusion": {
-      "status": "needs_key",
-      "checkedAt": "2026-12-25"
+      "status": "robots",
+      "checkedAt": "2026-12-27"
     },
     "yext-locator": {
-      "status": "works",
-      "checkedAt": "2026-12-25"
+      "status": "needs_key",
+      "checkedAt": "2026-12-27"
     },
     "yotpo": {
       "status": "works",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
     },
     "youtube-data-api": {
+      "status": "blocked_by_site",
+      "checkedAt": "2026-12-27"
+    },
+    "aem": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "algolia": {
+      "status": "blocked_by_site",
+      "checkedAt": "2026-12-27"
+    },
+    "ansible-puppet-forge": {
+      "status": "robots",
+      "checkedAt": "2026-12-27"
+    },
+    "api-docs-portals": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "apis-guru": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "apple-app-store": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "artifact-hub": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "atlassian-statuspage": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "bgp-asn": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "bitbucket-cloud": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "bosch-ebike-help": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "browser-addons-amo-cws": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "bugzilla": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "bundlephobia-packagephobia": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "certificate-transparency": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "changelog-roadmap-pack": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "cisa-advisories-ics": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "cisa-kev": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "confluence-public": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "coveo": {
       "status": "needs_key",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
+    },
+    "crates-io": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "cve-org": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "deps-dev": {
+      "status": "robots",
+      "checkedAt": "2026-12-27"
+    },
+    "docker-hub": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "docs-rs": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "edge-cloud-changelogs": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "endoflife-date": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "exploit-db": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "first-epss": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "fox-ridefox": {
+      "status": "robots",
+      "checkedAt": "2026-12-27"
+    },
+    "freshdesk-portal": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "gerrit": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "github-gist": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "github-repo": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "gitlab-forgejo": {
+      "status": "broken",
+      "checkedAt": "2026-12-27"
+    },
+    "google-play": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "headless-cms-delivery": {
+      "status": "needs_key",
+      "checkedAt": "2026-12-27"
+    },
+    "helpscout-docs": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "hex-pm": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "homebrew-formulae": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "hubspot-cms": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "ietf-rfc": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "ifixit": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "intercom-help": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "javadoc-dokka": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "jira-public": {
+      "status": "broken",
+      "checkedAt": "2026-12-27"
+    },
+    "jsr-io": {
+      "status": "blocked_by_site",
+      "checkedAt": "2026-12-27"
+    },
+    "kaggle": {
+      "status": "needs_key",
+      "checkedAt": "2026-12-27"
+    },
+    "kb-platform-pack": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "khoros-lithium": {
+      "status": "blocked_by_site",
+      "checkedAt": "2026-12-27"
+    },
+    "lang-registry-pack": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "libraries-io": {
+      "status": "needs_key",
+      "checkedAt": "2026-12-27"
+    },
+    "maven-central": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "mcp-directories": {
+      "status": "broken",
+      "checkedAt": "2026-12-27"
+    },
+    "mcp-registry": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "mitre-attack": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "mitre-cwe-capec": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "nist-nvd": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "notion-public-site": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "npm-registry": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "nuget-gallery": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "os-package-pack": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "osv-ghsa": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "packagist": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "park-tool": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "pkg-go-dev": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "pypi-project": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "rdap": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "readthedocs-sphinx": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "repology": {
+      "status": "robots",
+      "checkedAt": "2026-12-27"
+    },
+    "rubygems": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "salesforce-knowledge": {
+      "status": "broken",
+      "checkedAt": "2026-12-27"
+    },
+    "schema-software-app": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "security-txt": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "servicenow-kb": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "sourceforge-launchpad": {
+      "status": "robots",
+      "checkedAt": "2026-12-27"
+    },
+    "specialized-turbo-support": {
+      "status": "broken",
+      "checkedAt": "2026-12-27"
+    },
+    "sram-docs": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "stackexchange-qa": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "status-page-pack": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "terraform-registry": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "vendor-csaf": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "vscode-open-vsx": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "web-compat-data": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "wordpress-org-plugins": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
     },
     "zendesk-hc": {
       "status": "works",
-      "checkedAt": "2026-12-25"
+      "checkedAt": "2026-12-27"
+    },
+    "bea": {
+      "status": "needs_key",
+      "checkedAt": "2026-12-27"
+    },
+    "cfpb-complaints": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "fdic-bankfind": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "fed-h15-datadownload": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "ffiec-cdr": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "financial-regulators-enforcement": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "finra-brokercheck": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "fred": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "ir-portal-pack": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "market-quotes-pack": {
+      "status": "needs_key",
+      "checkedAt": "2026-12-27"
+    },
+    "msrb-emma": {
+      "status": "blocked_by_site",
+      "checkedAt": "2026-12-27"
+    },
+    "nasdaq-data-link": {
+      "status": "robots",
+      "checkedAt": "2026-12-27"
+    },
+    "ncua-credit-unions": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "polymarket": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "q4-ir": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "sba-dsbs-loans": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "sec-edgar": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "sec-xbrl-frames": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "treasury-fiscal-data": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "ycombinator": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "huggingface": {
+      "status": "broken",
+      "checkedAt": "2026-12-27"
+    },
+    "internet-archive": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "model-hub-pack": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "openrouter": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "bamboohr-breezy-recruitee": {
+      "status": "broken",
+      "checkedAt": "2026-12-27"
+    },
+    "bullhorn-career-portal": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "edu-job-boards": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "enterprise-ats-full": {
+      "status": "broken",
+      "checkedAt": "2026-12-27"
+    },
+    "enterprise-ats": {
+      "status": "broken",
+      "checkedAt": "2026-12-27"
+    },
+    "gem-ats": {
+      "status": "robots",
+      "checkedAt": "2026-12-27"
+    },
+    "greenhouse-lever-boards": {
+      "status": "broken",
+      "checkedAt": "2026-12-27"
+    },
+    "healthcare-careers": {
+      "status": "broken",
+      "checkedAt": "2026-12-27"
+    },
+    "hourly-smb-ats": {
+      "status": "broken",
+      "checkedAt": "2026-12-27"
+    },
+    "icims": {
+      "status": "broken",
+      "checkedAt": "2026-12-27"
+    },
+    "jazzhr": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "job-boards-jsonld-pack": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "midmarket-career-portals": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "neogov": {
+      "status": "broken",
+      "checkedAt": "2026-12-27"
+    },
+    "paradox-olivia": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "pinpoint": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "public-job-feeds": {
+      "status": "broken",
+      "checkedAt": "2026-12-27"
+    },
+    "rippling": {
+      "status": "broken",
+      "checkedAt": "2026-12-27"
+    },
+    "sap-rmk-jibe": {
+      "status": "blocked_by_site",
+      "checkedAt": "2026-12-27"
+    },
+    "smb-ats-full": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "staffing-ats-pack": {
+      "status": "broken",
+      "checkedAt": "2026-12-27"
+    },
+    "state-workforce-boards": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "taleo-full": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "teamtailor": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "tech-job-boards-jsonld": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "ukg-paylocity-dover": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "usajobs": {
+      "status": "robots",
+      "checkedAt": "2026-12-27"
+    },
+    "workable": {
+      "status": "broken",
+      "checkedAt": "2026-12-27"
+    },
+    "acalog": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "accela-citizen-access": {
+      "status": "blocked_by_site",
+      "checkedAt": "2026-12-27"
+    },
+    "agenda-portal-pack": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "american-legal-publishing": {
+      "status": "blocked_by_site",
+      "checkedAt": "2026-12-27"
+    },
+    "arcgis-hub": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "arcgis": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "bike-index": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "bis-entity-list": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "blackboard-wcm": {
+      "status": "broken",
+      "checkedAt": "2026-12-27"
+    },
+    "bls": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "boarddocs": {
+      "status": "broken",
+      "checkedAt": "2026-12-27"
+    },
+    "bts-transtats": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "canvas-public-courses": {
+      "status": "broken",
+      "checkedAt": "2026-12-27"
+    },
+    "cbo": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "cbp-cross-rulings": {
+      "status": "blocked_by_site",
+      "checkedAt": "2026-12-27"
+    },
+    "census-foreign-trade": {
+      "status": "broken",
+      "checkedAt": "2026-12-27"
+    },
+    "census": {
+      "status": "needs_key",
+      "checkedAt": "2026-12-27"
+    },
+    "chronicling-america": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "civicclerk": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "civicplus": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "ckan": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "college-scorecard": {
+      "status": "blocked_by_site",
+      "checkedAt": "2026-12-27"
+    },
+    "congress-gov": {
+      "status": "blocked_by_site",
+      "checkedAt": "2026-12-27"
+    },
+    "copyright-office": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "cornell-lii": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "county-assessor": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "coursedog": {
+      "status": "needs_key",
+      "checkedAt": "2026-12-27"
+    },
+    "courseleaf": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "courtlistener": {
+      "status": "needs_key",
+      "checkedAt": "2026-12-27"
+    },
+    "cpsc-ebike-battery": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "cpsc-ebike-incidents": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "cpsc-recalls": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "dkan": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "dol-enforcement": {
+      "status": "needs_key",
+      "checkedAt": "2026-12-27"
+    },
+    "dpla": {
+      "status": "blocked_by_site",
+      "checkedAt": "2026-12-27"
+    },
+    "e-bike-state-laws": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "ebike-state-laws": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "ecfr": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "ecode360-general-code": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "edlio-thrillshare": {
+      "status": "broken",
+      "checkedAt": "2026-12-27"
+    },
+    "edx-coursera": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "eeoc-litigation": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "eia": {
+      "status": "blocked_by_site",
+      "checkedAt": "2026-12-27"
+    },
+    "energy-star": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "epa-fueleconomy": {
+      "status": "robots",
+      "checkedAt": "2026-12-27"
+    },
+    "eur-lex": {
+      "status": "blocked_by_site",
+      "checkedAt": "2026-12-27"
+    },
+    "everycrsreport": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "faa-registry": {
+      "status": "blocked_by_site",
+      "checkedAt": "2026-12-27"
+    },
+    "fcc-ecfs": {
+      "status": "blocked_by_site",
+      "checkedAt": "2026-12-27"
+    },
+    "fcc-id": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "fcc-test-report": {
+      "status": "blocked_by_site",
+      "checkedAt": "2026-12-27"
+    },
+    "fcc-uls": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "fec": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "federal-register": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "fema-openfema": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "ferc-nrc-dockets": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "finalsite": {
+      "status": "broken",
+      "checkedAt": "2026-12-27"
+    },
+    "fmcsa-safer": {
+      "status": "needs_key",
+      "checkedAt": "2026-12-27"
+    },
+    "fpds-sam-contract-awards": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "ftc-cases": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "gao-reports": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "gov-wordpress-newsrooms": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "granicus-govdelivery": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "grants-gov": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "gsa-site-scanning": {
+      "status": "blocked_by_site",
+      "checkedAt": "2026-12-27"
+    },
+    "hathitrust": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "hud-fhfa": {
+      "status": "needs_key",
+      "checkedAt": "2026-12-27"
+    },
+    "import-alerts-aphis-fda": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "irs-teos": {
+      "status": "blocked_by_site",
+      "checkedAt": "2026-12-27"
+    },
+    "junar-tyler-data": {
+      "status": "robots",
+      "checkedAt": "2026-12-27"
+    },
+    "laserfiche-weblink": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "legislation-gov-uk": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "legistar": {
+      "status": "blocked_by_site",
+      "checkedAt": "2026-12-27"
+    },
+    "loc-gov": {
+      "status": "blocked_by_site",
+      "checkedAt": "2026-12-27"
+    },
+    "municipal-cms-pack": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "municode": {
+      "status": "blocked_by_site",
+      "checkedAt": "2026-12-27"
+    },
+    "national-archives": {
+      "status": "robots",
+      "checkedAt": "2026-12-27"
+    },
+    "nces-ipeds": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "nfpa": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "nhtsa-vpic-recalls": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "nlrb-cases": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "nps": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "ofac-sdn": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "opencorporates": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "opendatasoft": {
+      "status": "broken",
+      "checkedAt": "2026-12-27"
+    },
+    "opengov-portals": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "openstreetmap": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "osha-establishment": {
+      "status": "blocked_by_site",
+      "checkedAt": "2026-12-27"
+    },
+    "oversight-gov": {
+      "status": "blocked_by_site",
+      "checkedAt": "2026-12-27"
+    },
+    "pacer-case-locator": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "primegov": {
+      "status": "robots",
+      "checkedAt": "2026-12-27"
+    },
+    "prop65-warnings": {
+      "status": "blocked_by_site",
+      "checkedAt": "2026-12-27"
+    },
+    "propublica-nonprofits": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "public-bid-portals": {
+      "status": "blocked_by_site",
+      "checkedAt": "2026-12-27"
+    },
+    "recreation-gov-ridb": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "regulations-gov": {
+      "status": "blocked_by_site",
+      "checkedAt": "2026-12-27"
+    },
+    "sam-gov": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "schema-course": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "schema-faq-howto": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "senate-lda": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "smithsonian-open-access": {
+      "status": "blocked_by_site",
+      "checkedAt": "2026-12-27"
+    },
+    "socrata": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "state-court-portals": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "state-legislatures": {
+      "status": "blocked_by_site",
+      "checkedAt": "2026-12-27"
+    },
+    "state-sos-business": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "supremecourt-gov": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "trade-gov-csl": {
+      "status": "needs_key",
+      "checkedAt": "2026-12-27"
+    },
+    "transitland-gtfs": {
+      "status": "needs_key",
+      "checkedAt": "2026-12-27"
+    },
+    "tyler-energov": {
+      "status": "broken",
+      "checkedAt": "2026-12-27"
+    },
+    "ul-product-iq": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "us-cfr-govinfo": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "usaspending": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "uscode-house": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "usfs-blm-trails": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "usitc-hts": {
+      "status": "blocked_by_site",
+      "checkedAt": "2026-12-27"
+    },
+    "usps-addresses": {
+      "status": "needs_key",
+      "checkedAt": "2026-12-27"
+    },
+    "uspto-patentsview": {
+      "status": "needs_key",
+      "checkedAt": "2026-12-27"
+    },
+    "uspto-ppubs": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "uspto-tsdr": {
+      "status": "needs_key",
+      "checkedAt": "2026-12-27"
+    },
+    "ustr-301": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "airnow": {
+      "status": "needs_key",
+      "checkedAt": "2026-12-27"
+    },
+    "arxiv": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "biorxiv-medrxiv": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "cdc-wonder-healthdata": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "clinicaltrials": {
+      "status": "blocked_by_site",
+      "checkedAt": "2026-12-27"
+    },
+    "cms-data": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "cms-price-transparency": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "core-ac": {
+      "status": "blocked_by_site",
+      "checkedAt": "2026-12-27"
+    },
+    "dailymed": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "datacite": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "dblp": {
+      "status": "robots",
+      "checkedAt": "2026-12-27"
+    },
+    "doe-osti": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "doi-crossref": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "epa-envirofacts-echo": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "healthcare-gov-marketplace": {
+      "status": "needs_key",
+      "checkedAt": "2026-12-27"
+    },
+    "hrsa-samhsa-locator": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "medicaid-nadac": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "medlineplus": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "nasa-ads": {
+      "status": "needs_key",
+      "checkedAt": "2026-12-27"
+    },
+    "nasa-apis": {
+      "status": "blocked_by_site",
+      "checkedAt": "2026-12-27"
+    },
+    "nih-reporter": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "noaa-ncei-cdo": {
+      "status": "needs_key",
+      "checkedAt": "2026-12-27"
+    },
+    "noaa-tides-currents": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "nppes-npi": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "nsf-awards": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "openalex": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "openfda": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "orcid": {
+      "status": "blocked_by_site",
+      "checkedAt": "2026-12-27"
+    },
+    "pubchem": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "pubmed-pmc": {
+      "status": "broken",
+      "checkedAt": "2026-12-27"
+    },
+    "research-repo-pack": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "ror": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "rxnorm-rxnav": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "schema-dataset": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "schema-medical": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "semantic-scholar": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "sheldon-brown": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "ssrn-nber": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "unpaywall": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "usda-nass-fdc": {
+      "status": "blocked_by_site",
+      "checkedAt": "2026-12-27"
+    },
+    "usgs-earthquakes": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "usgs-water": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "va-lighthouse-facilities": {
+      "status": "needs_key",
+      "checkedAt": "2026-12-27"
+    },
+    "weather-gov": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
+    },
+    "wikidata-openlibrary": {
+      "status": "works",
+      "checkedAt": "2026-12-27"
     }
   }
 }

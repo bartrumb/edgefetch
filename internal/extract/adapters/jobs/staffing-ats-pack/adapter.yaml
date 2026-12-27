@@ -1369,7 +1369,7 @@ htmlRoutes:
         vTok:
           regexExtract:
             source: markup
-            pattern: (crelate\.com|jobdiva\.com|ceipal\.com)
+            pattern: (?i)(?:src|href|content|action|data-[a-z-]+)=["'][^"']*(?:crelate\.com|jobdiva\.com|ceipal\.com)
         vendor:
           coalesceVars:
             - vHost

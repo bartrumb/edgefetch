@@ -121,7 +121,7 @@ func (c *Crawler) checkRobotsDetailed(ctx context.Context, hs *politeness.HostSt
 	if entry.Distressed {
 		msg := entry.Reason
 		if msg == "" {
-			msg = "robots_unreachable: robots.txt unreachable (disallow assumed per RFC 9309)"
+			msg = "robots_unreachable: robots.txt unreachable (disallow assumed)"
 		} else if !strings.HasPrefix(msg, "robots_unreachable: ") {
 			msg = "robots_unreachable: " + msg
 		}
@@ -152,7 +152,7 @@ func robotsOriginURL(u *url.URL) string {
 }
 
 // robotsCacheHit answers an explicit `/robots.txt` request from the robots response the crawler already holds for the
-// host (fetched for its own RFC 9309 check). Only plain, unconditional GETs of exactly `/robots.txt` with no custom
+// host (fetched for its own robots.txt check). Only plain, unconditional GETs of exactly `/robots.txt` with no custom
 // headers, formats, or render/interact options qualify; anything else falls through to a normal (paced) fetch.
 func robotsCacheHit(r Request, cur *url.URL, entry *politeness.RobotsEntry, opts Options, elapsed time.Duration) (Result, bool) {
 	if entry == nil || entry.Distressed || entry.RawFromURL == "" || entry.RawStatus == 0 {
@@ -318,7 +318,7 @@ func (c *Crawler) fetchRobotsWithUA(ctx context.Context, target *url.URL, userAg
 				}
 			}
 			if hop == MaxRedirects {
-				// RFC 9309 §2.3.1.2: > 5 consecutive valid redirects -> treat /robots.txt as unavailable (allow all).
+				// More than five consecutive valid redirects -> treat /robots.txt as unavailable (allow all).
 				return &politeness.RobotsEntry{ExpiresAt: now.Add(politeness.RobotsCacheTTL)}, 0
 			}
 			curURL = nextURL

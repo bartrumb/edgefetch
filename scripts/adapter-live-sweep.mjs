@@ -1,18 +1,21 @@
 #!/usr/bin/env node
 /**
- * Deterministic live probe runner for declarative adapters.
+ * Deterministic strict live probe runner for declarative adapters.
  *
  * Probes each adapter's first exampleUrl through a running EdgeFetch Hub (or local `edgefetch scrape --json`)
- * with robots.txt enabled and zero API keys, classifying each result as:
+ * with robots.txt enabled and zero API keys (default keyless configuration), classifying each result as:
  *   works | needs_key | blocked_by_site | robots | broken
  *
  * Usage:
- *   EDGEFETCH_URL=http://127.0.0.1:8787 CALLER_TOKEN=... node scripts/adapter-live-sweep.mjs [--out docs/adapters/live-status.json] [--limit 10]
- *   node scripts/adapter-live-sweep.mjs --cli ./edgefetch [--out /tmp/live-status.json]
+ *   EDGEFETCH_URL=http://127.0.0.1:8787 CALLER_TOKEN=... node scripts/adapter-live-sweep.mjs [--out docs/adapters/live-status.json] [--limit 10] [--concurrency 8]
+ *   node scripts/adapter-live-sweep.mjs --cli ./edgefetch [--out docs/adapters/live-status.json] [--concurrency 8]
  */
-import { execFileSync } from 'node:child_process';
+import { execFile } from 'node:child_process';
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { promisify } from 'node:util';
+
+const execFileAsync = promisify(execFile);
 
 const args = process.argv.slice(2);
 const flag = (name) => {
@@ -23,6 +26,7 @@ const flag = (name) => {
 const outPath = resolve(flag('--out') || 'docs/adapters/live-status.json');
 const cliBin = flag('--cli');
 const limit = Number(flag('--limit') || '0');
+const concurrency = Math.max(1, Math.min(16, Number(flag('--concurrency') || '8')));
 const hubUrl = (process.env.EDGEFETCH_URL || '').replace(/\/+$/, '');
 const token = process.env.CALLER_TOKEN || '';
 
@@ -46,18 +50,35 @@ yamlFiles.sort();
 function parseHeader(txt) {
   const id = (/^id:\s*(\S+)/m.exec(txt) || [])[1] || '';
   const authMode = (/^auth_mode:\s*(\S+)/m.exec(txt) || [])[1] || '';
+  const requiresPageKeyOptIn = /^requires_page_key_opt_in:\s*true/m.test(txt);
   const mEx = /^exampleUrls:\s*\n((?:\s+-\s+.*\n?)+)/m.exec(txt);
   const exampleUrls = mEx
     ? [...mEx[1].matchAll(/^\s+-\s*["']?([^"'\n]+?)["']?\s*$/gm)].map((m) => m[1].trim()).filter((u) => u.startsWith('https://'))
     : [];
   const hasHtmlRoutes = /^htmlRoutes:/m.test(txt);
-  return { id, authMode, exampleUrls, hasHtmlRoutes };
+  return { id, authMode, requiresPageKeyOptIn, exampleUrls, hasHtmlRoutes };
+}
+
+function hasPlaceholderKey(rawUrl) {
+  return /YOUR_[A-Z0-9_]+|<[A-Z0-9_-]+>/i.test(rawUrl || '');
+}
+
+function isApiErrorOutput(md) {
+  const trimmed = (md || '').trim();
+  if (!trimmed || trimmed.length > 600) return false;
+  return /passkey provided is invalid|invalid\s+(?:api[_\s-]?key|auth[_\s-]?key|passkey|token|credentials)|authentication\s+required|missing\s+api[_\s-]?key|\bunauthorized\b/i.test(
+    trimmed,
+  );
 }
 
 async function probe(url) {
   if (cliBin) {
     try {
-      const stdout = execFileSync(cliBin, ['scrape', '--json', url], { encoding: 'utf8', timeout: 30_000 });
+      const { stdout } = await execFileAsync(cliBin, ['scrape', '--json', url], {
+        encoding: 'utf8',
+        timeout: 30_000,
+        maxBuffer: 8 * 1024 * 1024,
+      });
       return JSON.parse(stdout);
     } catch (err) {
       try {
@@ -69,16 +90,20 @@ async function probe(url) {
   }
   const headers = { 'content-type': 'application/json' };
   if (token) headers.authorization = `Bearer ${token}`;
-  const res = await fetch(`${hubUrl}/v1/scrape`, {
-    method: 'POST',
-    headers,
-    body: JSON.stringify({ url, respectRobots: true }),
-    signal: AbortSignal.timeout(30_000),
-  });
-  return res.json();
+  try {
+    const res = await fetch(`${hubUrl}/v1/scrape`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ url, respectRobots: true }),
+      signal: AbortSignal.timeout(30_000),
+    });
+    return await res.json();
+  } catch (err) {
+    return { ok: false, outcome: 'error', problem: String(err.message || err) };
+  }
 }
 
-function classify(meta, body) {
+export function classify(meta, body, exampleUrl = '') {
   if (!body || body.blockedReason === 'robots' || body.outcome === 'robots' || /robots_disallowed|robots\.txt/i.test(body.problem || '')) {
     return 'robots';
   }
@@ -86,32 +111,71 @@ function classify(meta, body) {
   if (body.waf || body.cfMitigated || status === 403 || status === 429 || body.outcome === 'blocked' || /challenge|captcha|anti-bot/i.test(body.problem || '')) {
     return 'blocked_by_site';
   }
-  if (body.ok && status >= 200 && status < 300 && ((body.markdown || '').trim().length >= 80 || body.extractorId === meta.id)) {
+  const isOk = body.ok === true || body.outcome === 'ok';
+  const md = (body.markdown || '').trim();
+  if (
+    isOk &&
+    status >= 200 &&
+    status < 300 &&
+    body.extractorId === meta.id &&
+    md.length >= 80 &&
+    !isApiErrorOutput(md)
+  ) {
     return 'works';
   }
-  if (meta.authMode === 'key' && !meta.hasHtmlRoutes) {
+  if (
+    meta.authMode === 'key' ||
+    meta.authMode === 'page-key' ||
+    meta.requiresPageKeyOptIn ||
+    hasPlaceholderKey(exampleUrl) ||
+    status === 401
+  ) {
     return 'needs_key';
   }
-  return meta.authMode === 'key' ? 'needs_key' : 'broken';
+  return 'broken';
 }
 
 const today = new Date().toISOString().slice(0, 10);
 const list = limit > 0 ? yamlFiles.slice(0, limit) : yamlFiles;
+const metas = list.map((file) => parseHeader(readFileSync(file, 'utf8'))).filter((m) => m.id);
+
+const results = new Array(metas.length);
+let cursor = 0;
+
+async function worker() {
+  while (true) {
+    const idx = cursor++;
+    if (idx >= metas.length) return;
+    const meta = metas[idx];
+    let status = 'broken';
+    if (meta.exampleUrls.length === 0) {
+      status = meta.authMode === 'key' || meta.authMode === 'page-key' || meta.requiresPageKeyOptIn ? 'needs_key' : 'broken';
+    } else {
+      const exampleUrl = meta.exampleUrls[0];
+      const res = await probe(exampleUrl);
+      status = classify(meta, res, exampleUrl);
+      if (status === 'broken') {
+        await new Promise((r) => setTimeout(r, 3000));
+        const retry = await probe(exampleUrl);
+        status = classify(meta, retry, exampleUrl);
+      }
+    }
+    results[idx] = { id: meta.id, status };
+  }
+}
+
+await Promise.all(Array.from({ length: Math.min(concurrency, metas.length) }, () => worker()));
+
 const summary = { works: 0, needs_key: 0, blocked_by_site: 0, robots: 0, broken: 0 };
 const adapters = {};
-
-for (const file of list) {
-  const meta = parseHeader(readFileSync(file, 'utf8'));
-  if (!meta.id) continue;
-  let status = 'broken';
-  if (meta.exampleUrls.length === 0) {
-    status = meta.authMode === 'key' ? 'needs_key' : 'broken';
-  } else {
-    const res = await probe(meta.exampleUrls[0]);
-    status = classify(meta, res);
-  }
+let keyedDeclared = 0;
+let pageKeyDeclared = 0;
+for (let i = 0; i < metas.length; i++) {
+  if (metas[i].authMode === 'key') keyedDeclared++;
+  if (metas[i].authMode === 'page-key' || metas[i].requiresPageKeyOptIn) pageKeyDeclared++;
+  const { id, status } = results[i];
   summary[status]++;
-  adapters[meta.id] = { status, checkedAt: today };
+  adapters[id] = { status, checkedAt: today };
 }
 
 const out = {
@@ -120,15 +184,15 @@ const out = {
   methodology: {
     runner: 'scripts/adapter-live-sweep.mjs',
     passCriteria:
-      "Each adapter is probed against its exampleUrls through EdgeFetch with robots.txt enabled and no API keys. " +
-      "'works' means HTTP 2xx with matching extractorId or clean structured output; " +
-      "'needs_key' means an API key is required with no working keyless HTML fallback; " +
+      "Each adapter is probed against its first exampleUrl through EdgeFetch with robots.txt enabled and default keyless settings (no API keys, page-key opt-in off). " +
+      "'works' requires HTTP 2xx, body.extractorId === adapter.id, >= 80 chars of Markdown, and no API auth error payload; " +
+      "'needs_key' means an API key, placeholder key, or opt-in page-key setting is required and no keyless adapter route fired; " +
       "'blocked_by_site' means the origin returned a WAF/anti-bot challenge or 403/429; " +
       "'robots' means disallowed by robots.txt; " +
-      "'broken' means empty demo output or route awaiting update.",
+      "'broken' means the adapter did not match or failed on a keyless public target.",
     authModeReconciliation:
-      '69 adapters declare top-level auth_mode: key, while 46 report needs_key in the live sweep because ' +
-      '23 keyed adapters fall back to keyless HTML routes when no API key is configured.',
+      `${keyedDeclared} adapters declare auth_mode: key and ${pageKeyDeclared} declare opt-in page-key behavior; ` +
+      `${summary.needs_key} report needs_key in the strict keyless sweep (some keyed adapters expose keyless HTML routes that fire directly, while placeholder-key and 401 endpoints classify as needs_key).`,
   },
   summary,
   adapters,

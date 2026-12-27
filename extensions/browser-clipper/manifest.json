@@ -12,6 +12,9 @@
     "http://127.0.0.1/*",
     "http://localhost/*"
   ],
+  "optional_host_permissions": [
+    "https://*/*"
+  ],
   "action": {
     "default_title": "EdgeFetch Tab Clipper",
     "default_popup": "popup.html"

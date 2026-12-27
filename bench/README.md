@@ -9,5 +9,4 @@
 The real-page table is updated with each release. Results change a little between runs, because sites do: PyPI, for
 example, sometimes answers with a bot check.
 
-`bench/compare` has no published table. The terms of some of the services restrict publishing comparisons, so run it with your
-own keys.
+`bench/compare` keeps raw per-query outputs untracked locally (the terms of some services restrict republishing raw responses); summary methodology and caveats are on `edgefetch.dev/concepts/search/`.

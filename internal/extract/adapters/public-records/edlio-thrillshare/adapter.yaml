@@ -218,12 +218,12 @@ htmlRoutes:
         isEdlio:
           regexExtract:
             source: markup
-            pattern: (?i)(powered by edlio|edliocdn|\.edlio\.com|class="edlio|school_news_app)
+            pattern: (?i)(?:powered by edlio|(?:src|href|content|data-[a-z-]+)=["'][^"']*(?:edliocdn|\.edlio\.com)|class=["'][^"']*edlio|id=["']school_news_app)
             group: 1
         isApptegy:
           regexExtract:
             source: markup
-            pattern: (?i)(\.apptegy\.|\.thrillshare\.com)
+            pattern: (?i)(?:src|href|content|data-[a-z-]+)=["'][^"']*(?:\.apptegy\.|\.thrillshare\.com)
             group: 1
         _prefilter:
           coalesceVars:

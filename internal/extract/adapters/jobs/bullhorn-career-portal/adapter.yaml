@@ -1627,7 +1627,7 @@ htmlRoutes:
         vTok:
           regexExtract:
             source: markup
-            pattern: (bullhornstaffing\.|bullhorn-career|bh-career)
+            pattern: (?i)(?:(?:src|href|content|action|data-[a-z-]+)=["'][^"']*bullhornstaffing\.|class=["'][^"']*(?:bullhorn-career|bh-career))
         vendor:
           coalesceVars:
             - vHost

@@ -1,4 +1,4 @@
-// Package crawl fetches batches of URLs over HTTP/2 while enforcing host pacing, `robots.txt`,
+// Package crawl fetches batches of URLs over HTTP/1.1 by default (with opt-in HTTP/2) while enforcing host pacing, `robots.txt`,
 // redirect checks, and body size limits.
 //
 // Batches are grouped by host and run sequentially per host across up to four hosts at once.

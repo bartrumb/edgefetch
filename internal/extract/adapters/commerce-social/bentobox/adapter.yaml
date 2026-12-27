@@ -56,7 +56,6 @@ htmlRoutes:
               types:
                 - FoodEstablishment
                 - Restaurant
-                - Organization
               maxNodes: 32
           selectAll:
             menuItems:
@@ -102,7 +101,7 @@ htmlRoutes:
         _mB1:
           regexExtract:
             source: markup
-            pattern: (?i)(getbento\.com|powered by bentobox|bento-analytics|bento-menu)
+            pattern: (?i)(?:(?:src|href|content|data-[a-z-]+)=["'][^"']*getbento\.com|class=["'][^"']*bento-(?:menu|analytics)|powered by bentobox)
             group: 1
         _mBSec:
           regexExtract:
@@ -183,7 +182,7 @@ htmlRoutes:
         _isGetBento:
           regexExtract:
             source: markup
-            pattern: (?i)(getbento\.com)
+            pattern: (?i)(?:src|href|content|data-[a-z-]+)=["'][^"']*getbento\.com
             group: 1
         mainFallback:
           whenVars:

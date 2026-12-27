@@ -9,7 +9,7 @@
 //     `penaltyUntil` tracks site-requested waits from `Retry-After` or HTTP `429`. A `429`
 //     slows traffic down without tripping the circuit breaker; five consecutive transport or
 //     5xx errors within a minute open the circuit for 30 seconds.
-//   - Linear `robots.txt` matching: evaluates RFC 9309 `*` and `$` patterns and
+//   - Linear `robots.txt` matching: evaluates `*` and `$` path patterns and
 //     `Content-Signal: ai-input=no` in linear time without regular expressions, checking both
 //     raw and normalized paths inside a 4 MiB scan cap.
 //   - Dial-time address check: [RejectNonPublicPeer] inspects the resolved `netip.Addr` inside

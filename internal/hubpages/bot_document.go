@@ -23,9 +23,9 @@ type BotParams struct {
 // BotDocument tells site owners who this crawler is and which rules it keeps. It is served at
 // /.well-known/edgefetch-bot.json.
 func BotDocument(p BotParams) map[string]any {
-	robots := "strict-rfc9309"
+	robots := "enforced"
 	if p.ExemptsHosts {
-		robots = "rfc9309-except-hosts-exempted-by-operator"
+		robots = "enforced-except-hosts-exempted-by-operator"
 	}
 	keyIDs := p.KeyIDs
 	if keyIDs == nil {
@@ -73,9 +73,9 @@ func BotPageHTML(p BotParams) string {
 	origin := strings.TrimRight(strings.TrimSpace(p.Origin), "/")
 	dirURL := origin + "/.well-known/http-message-signatures-directory"
 	jsonURL := origin + "/.well-known/edgefetch-bot.json"
-	robotsPolicy := "Enforces robots.txt (RFC 9309), Crawl-delay, Content-Signal (ai-input), and Retry-After."
+	robotsPolicy := "Enforces robots.txt, Crawl-delay, Content-Signal (ai-input), and Retry-After."
 	if p.ExemptsHosts {
-		robotsPolicy = "Enforces robots.txt (RFC 9309), Crawl-delay, Content-Signal (ai-input), and Retry-After, except on hosts explicitly exempted by this hub operator."
+		robotsPolicy = "Enforces robots.txt, Crawl-delay, Content-Signal (ai-input), and Retry-After, except on hosts explicitly exempted by this hub operator."
 	}
 	authStatus := "Supported (no signing key configured on this hub)"
 	kidsHTML := "none configured"

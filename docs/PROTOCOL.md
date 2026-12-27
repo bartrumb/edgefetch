@@ -37,7 +37,7 @@ sequenceDiagram
     Worker->>DO: POST /dispatch (FetchCall + capabilities filter)
     DO->>Agent: WebSocket JSON {"type":"dispatch","jobId":"...","jobNonce":"...","artifacts":{"mode":"r2"},...}
 
-    Agent->>Agent: Check /robots.txt + SSRF net.Dialer.Control + HTTP/2 or Chromium CDP
+    Agent->>Agent: Check /robots.txt + SSRF net.Dialer.Control + HTTP/1.1 (opt-in HTTP/2) or Chromium CDP
 
     opt artifacts.mode == "r2" and body present
         Agent->>Worker: PUT /agent/artifacts/:blobSha256 (gzip, X-Job-Id, X-Job-Nonce)

@@ -5,7 +5,7 @@
     "title": "EdgeFetch Hub API",
     "summary": "Self-hosted web scraping, search, browser automation, and MCP coordinator for AI agents.",
     "version": "2.9.24",
-    "description": "EdgeFetch Hub coordinates polite outbound-only Go worker nodes (HTTP/1.1 origin default, Headless Chromium, Poppler PDF/OCR, and built-in keyless site adapters) with strict RFC 9309 robots.txt and Content-Signal compliance, D1 FTS5 hybrid search, R2 content-addressed artifacts, self-hosted OAuth 2.1 PKCE, and Streamable HTTP Model Context Protocol (`POST /mcp`).",
+    "description": "EdgeFetch Hub coordinates polite outbound-only Go worker nodes (HTTP/1.1 origin default, Headless Chromium, Poppler PDF/OCR, and built-in keyless site adapters) with robots.txt and Content-Signal enforcement, D1 FTS5 hybrid search, R2 content-addressed artifacts, self-hosted OAuth 2.1 PKCE, and Streamable HTTP Model Context Protocol (`POST /mcp`).",
     "contact": {
       "name": "EdgeFetch",
       "url": "https://edgefetch.dev"
@@ -122,7 +122,7 @@
         ],
         "operationId": "getBotManifest",
         "summary": "Get machine-readable bot transparency manifest",
-        "description": "Declares EdgeFetch User-Agent, strict RFC 9309 robots.txt and Content-Signal (`ai-input`) policies, anti-bot challenge halt guarantee, and RFC 9421 Web Bot Auth key directory link.",
+        "description": "Declares EdgeFetch User-Agent, robots.txt and Content-Signal (`ai-input`) policies, anti-bot challenge halt guarantee, and RFC 9421 Web Bot Auth key directory link.",
         "security": [],
         "responses": {
           "200": {

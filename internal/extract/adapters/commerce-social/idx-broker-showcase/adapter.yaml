@@ -54,7 +54,6 @@ htmlRoutes:
             ldAgents:
               types:
                 - RealEstateAgent
-                - Organization
               maxNodes: 40
             ldListings:
               types:
@@ -109,7 +108,7 @@ htmlRoutes:
         _bIdx:
           regexExtract:
             source: raw
-            pattern: (?i)(showcaseidx|idxbroker|idx-results|idx-details|idx-listing|idx-main|id="idx-|id='idx-|sidx-|data-mls|\.idx-)
+            pattern: (?i)(?:(?:src|href|content|data-[a-z-]+)=["'][^"']*(?:showcaseidx|idxbroker)|class=["'][^"']*(?:idx-results|idx-details|idx-listing|idx-main|sidx-)|id=["']idx-|data-mls=)
             group: 1
         _okIdx:
           coalesceVars:

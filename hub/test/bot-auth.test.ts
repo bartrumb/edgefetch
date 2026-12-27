@@ -105,7 +105,7 @@ test('the bot document names the crawler, its contact and its rules', async () =
     userAgent: 'CustomUA/1.0',
     operatorContact: 'https://contact.example.com',
     policies: {
-      robotsTxt: 'strict-rfc9309',
+      robotsTxt: 'enforced',
       contentSignals: 'honored (ai-input)',
       crawlDelay: 'honored',
       retryAfter: 'honored',
@@ -115,7 +115,7 @@ test('the bot document names the crawler, its contact and its rules', async () =
     webBotAuth: { rfc9421Supported: true, directorySelfSigned: true, directoryUrl: DIRECTORY, activeKeyIds: [key.kid] },
   });
   const exempting = (await (await ask(DOCUMENT, {}, undefined, ['docs.example.com'])).json()) as { policies: { robotsTxt: string } };
-  assert.equal(exempting.policies.robotsTxt, 'rfc9309-except-hosts-exempted-by-operator');
+  assert.equal(exempting.policies.robotsTxt, 'enforced-except-hosts-exempted-by-operator');
 });
 
 test('only GET and HEAD are answered', async () => {

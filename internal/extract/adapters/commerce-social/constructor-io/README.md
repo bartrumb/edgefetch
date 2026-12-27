@@ -12,7 +12,7 @@ Opt-in page-key adapter for Constructor.io search JSON endpoints; defaults OFF a
 
 ## Example URLs
 
-- `https://ac.cnstrc.com/search/shirt?key=key_kUTI6qLxMCLBIaN9&num_results_per_page=10`
+- `https://ac.cnstrc.com/search/shirt?key=key_YOUR_API_KEY&num_results_per_page=10`
 
 ## Routes
 
@@ -27,5 +27,5 @@ Opt-in page-key adapter for Constructor.io search JSON endpoints; defaults OFF a
 
 ```bash
 npm --prefix hub run adapter:test -- constructor-io
-./edgefetch adapter-where https://ac.cnstrc.com/search/shirt?key=key_kUTI6qLxMCLBIaN9&num_results_per_page=10
+./edgefetch adapter-where https://ac.cnstrc.com/search/shirt?key=key_YOUR_API_KEY&num_results_per_page=10
 ```

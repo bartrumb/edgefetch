@@ -34,7 +34,7 @@ Examples of unacceptable behavior include:
 * Publishing others' private information, such as a physical or email address,
   without their explicit permission
 * Contributing code designed to bypass CAPTCHAs, defeat access controls, or
-  violate RFC 9309 `robots.txt` directives
+  violate `robots.txt` directives
 * Other conduct which could reasonably be considered inappropriate in a
   professional setting
 

@@ -251,6 +251,11 @@ htmlRoutes:
               - main
               - article
               - body
+          _topicOk:
+            template: "{title} {requestUrl}"
+            steps:
+              - op: regex
+                pattern: (?i)(?:price|pricing|transparency|chargemaster|standard[-_ ]?charges|shoppable|cms-hpt|machine[-_ ]?readable|billing|hospital|health|medical|coverage)
           # A page that publishes prices links to its file. News and guides only write the words below.
           _file:
             regexExtract:
@@ -293,6 +298,7 @@ htmlRoutes:
           genericTitles:
             - search
           requireVars:
+            - _topicOk
             - _file
             - title
             - body

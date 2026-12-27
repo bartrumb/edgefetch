@@ -62,7 +62,7 @@ edgefetch doctor                                               # Check Chrome, a
 
 EdgeFetch is a single static Go binary (`edgefetch scrape` and local `edgefetch mcp`) that checks official site APIs first via declarative YAML adapters, falls back to polite HTTP/1.1 extraction or local Chrome when needed, and enforces `robots.txt` plus post-DNS IP checks on every hop.
 
-**1. API-first with live-verified adapters.** In the 2026-12-25 live sweep ([`docs/adapters/live-status.json`](docs/adapters/live-status.json)), **398 of 492** declarative YAML adapters worked keyless out of the box (**46** required a user-supplied API key, **25** were refused by site anti-bot checks, **11** were disallowed by `robots.txt` and are not bypassed, and **12** had no public demo output or awaited route updates). Adapters are data manifests (no user-supplied scripts; a few built-in Go parsers handle complex binary/feed formats). Try them live in the [browser WASM playground](https://edgefetch.dev/adapters/playground/).
+**1. API-first with live-verified adapters.** In the 2026-12-27 strict live sweep ([`docs/adapters/live-status.json`](docs/adapters/live-status.json)), **334 of 492** declarative YAML adapters fired directly keyless out of the box (`extractorId === adapter.id`, HTTP 2xx, non-error output; **42** required an API key or opt-in page-key setting, **58** were refused by site anti-bot checks, **22** were disallowed by `robots.txt` and are not bypassed, and **36** did not match or failed on their public demo URL). A weekly automated workflow ([`.github/workflows/adapter-rot-monitor.yml`](.github/workflows/adapter-rot-monitor.yml)) re-probes every adapter and updates a rolling health issue when upstream sites change. Adapters are data manifests (no user-supplied scripts; a few built-in Go parsers handle complex binary/feed formats). Try them live in the [browser WASM playground](https://edgefetch.dev/adapters/playground/).
 
 | You ask for | EdgeFetch reads |
 |---|---|
@@ -75,7 +75,7 @@ EdgeFetch is a single static Go binary (`edgefetch scrape` and local `edgefetch 
 
 When no adapter matches, EdgeFetch fetches over HTTP/1.1 by default (opt in to HTTP/2 with `EDGEFETCH_ORIGIN_HTTP2=1`), strips boilerplate into clean Markdown, and invokes your local Chrome/Chromium only when a thin JS shell needs rendering.
 
-**2. Polite by default.** Every request and redirect checks `robots.txt` and `Content-Signal`, honors `Crawl-delay` and `Retry-After`, tries site-specific adapters first then `llms.txt` / companion or negotiated Markdown when offered, and stops cleanly at logins, CAPTCHAs, or WAF challenges instead of rotating IPs or solving challenges. Callers cannot turn off `robots.txt`; operators running a hub or node can exempt specific domains (or `*` for external public domains, including adapters marked `strict_robots`) via `ROBOTS_BYPASS_HOSTS` / `EDGEFETCH_ROBOTS_BYPASS_HOSTS`, and every bypass is logged per request.
+**2. Polite by default.** Every request and redirect checks `robots.txt` and `Content-Signal`, honors `Crawl-delay` and `Retry-After`, tries site-specific adapters first then `llms.txt` / companion or negotiated Markdown when offered, and stops cleanly at logins, CAPTCHAs, or WAF challenges instead of rotating IPs or solving challenges. Callers cannot turn off `robots.txt`; operators running a hub or node can exempt specific external domains via `ROBOTS_BYPASS_HOSTS` / `EDGEFETCH_ROBOTS_BYPASS_HOSTS`, and every bypass is logged per request.
 
 **3. Treats URLs and page bodies as hostile.** Destinations are checked after DNS resolution at `connect()` time (blocking loopback, RFC 1918, CGNAT/Tailscale, and cloud metadata IPs across redirects and Chromium sub-requests; when using an operator-configured `socks5h://` proxy, DNS resolves on the proxy, so the proxy must enforce its own egress rules). Hidden text, zero-width characters, and unsafe link schemes are stripped before Markdown reaches your model, and suspected prompt injections are flagged.
 
@@ -86,7 +86,7 @@ When no adapter matches, EdgeFetch fetches over HTTP/1.1 by default (opt in to H
 | Tool | Best fit | Trade-off vs. EdgeFetch |
 |---|---|---|
 | **`curl` + Readability / Trafilatura** | You already have HTML or want a library inside your app | No `robots.txt` pacing, post-DNS IP guard, site API adapters, PDF text, or browser fallback |
-| **Jina Reader** | You want a hosted URL-to-Markdown API with zero local install | Sends URLs through a third-party service and bills per token/request |
+| **Jina Reader** | You want a hosted URL-to-Markdown API with zero local install | Sends URLs through a third-party service; free tier is rate-limited, paid usage bills per token |
 | **Crawl4AI** | You write Python and want to script complex browser crawls | Python + Playwright footprint; browser-first rather than API-first |
 | **Playwright** | You need full scripted browser testing or interactive web apps | Heavy runtime to maintain yourself; no built-in site API adapters or Markdown sanitizer |
 | **Firecrawl** | You want a managed SaaS scraper/crawler with anti-bot handling | Hosted service or multi-container stack; EdgeFetch stops at bot walls instead of bypassing them |
@@ -97,7 +97,7 @@ When no adapter matches, EdgeFetch fetches over HTTP/1.1 by default (opt in to H
 
 EdgeFetch exposes two MCP surfaces — choose the one that fits your setup:
 
-- **Local stdio (`edgefetch mcp` — 8 tools, zero config):** `scrape`, `extract`, `fetch_url`, `map`, `find_extractors`, `read_artifact`, `search_artifact`, `fetch_batch` (bounded 16 MiB in-memory artifact store). Register automatically with:
+- **Local stdio (`edgefetch mcp` — 8 tools, zero config):** `scrape`, `extract`, `fetch_url`, `fetch_batch`, `map`, `read_artifact`, `search_artifact`, `doctor` (bounded 16 MiB in-memory artifact store). Register automatically with:
 
   ```bash
   edgefetch init --dry-run    # Preview config changes

@@ -1,7 +1,7 @@
 /** robots.txt for the requests the hub makes itself (APIs that need the owner's key). Nodes have their own check in Go. */
 import { callCoreWasm, callCoreWasmRaw } from './wasm-bridge';
 
-const MAX_BYTES = 1024 * 1024; // what internal/politeness reads; RFC 9309 asks for at least 500 KiB
+const MAX_BYTES = 1024 * 1024; // matches internal/politeness max robots.txt read cap
 const TIMEOUT_MS = 10_000;
 const RETRY_DELAY_MS = 250;
 

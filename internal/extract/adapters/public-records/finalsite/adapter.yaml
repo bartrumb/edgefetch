@@ -186,7 +186,7 @@ htmlRoutes:
         _prefilter:
           regexExtract:
             source: markup
-            pattern: (?i)(\.finalsite\.|/fs/pages/|/fs/resource-manager/|/fs/elements/|"fselement| fselement|"fscalendar| fscalendar|"fsresource| fsresource|"fsnews| fsnews|"fspage| fspage)
+            pattern: (?i)(?:(?:src|href|content|data-[a-z-]+)=["'][^"']*(?:\.finalsite\.|/fs/pages/|/fs/resource-manager/|/fs/elements/)|class=["'][^"']*(?:fselement|fscalendar|fsresource|fsnews|fspage))
             group: 1
         ldOrgName:
           paths:

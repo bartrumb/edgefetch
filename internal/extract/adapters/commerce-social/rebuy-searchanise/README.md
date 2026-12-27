@@ -12,7 +12,7 @@ Page-key adapter for Rebuy recommendation APIs and Searchanise searchserverapi.c
 
 ## Example URLs
 
-- `https://www.searchserverapi.com/getresults?apiKey=YOUR_API_KEY&q=&output=json&maxResults=3`
+- `https://www.searchserverapi.com/getresults?apiKey=1Q7P8A7s4h&q=&output=json&maxResults=3`
 
 ## Routes
 
@@ -29,5 +29,5 @@ Page-key adapter for Rebuy recommendation APIs and Searchanise searchserverapi.c
 
 ```bash
 npm --prefix hub run adapter:test -- rebuy-searchanise
-./edgefetch adapter-where https://www.searchserverapi.com/getresults?apiKey=YOUR_API_KEY&q=&output=json&maxResults=3
+./edgefetch adapter-where https://www.searchserverapi.com/getresults?apiKey=1Q7P8A7s4h&q=&output=json&maxResults=3
 ```

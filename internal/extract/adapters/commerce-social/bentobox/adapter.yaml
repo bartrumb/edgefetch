@@ -101,7 +101,7 @@ htmlRoutes:
         _mB1:
           regexExtract:
             source: markup
-            pattern: (?i)(?:(?:src|href|content|data-[a-z-]+)=["'][^"']*getbento\.com|class=["'][^"']*bento-(?:menu|analytics)|powered by bentobox)
+            pattern: (?i)(<(?:script|link|img|iframe|meta)\b[^>]{0,300}\b(?:src|href|content)=["'][^"']*getbento\.com|class=["'][^"']*bento-(?:menu|analytics)|powered by bentobox)
             group: 1
         _mBSec:
           regexExtract:
@@ -182,7 +182,7 @@ htmlRoutes:
         _isGetBento:
           regexExtract:
             source: markup
-            pattern: (?i)(?:src|href|content|data-[a-z-]+)=["'][^"']*getbento\.com
+            pattern: (?i)(<(?:script|link|img|iframe|meta)\b[^>]{0,300}\b(?:src|href|content)=["'][^"']*getbento\.com)
             group: 1
         mainFallback:
           whenVars:

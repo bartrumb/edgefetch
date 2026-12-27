@@ -108,7 +108,7 @@ htmlRoutes:
         _bIdx:
           regexExtract:
             source: raw
-            pattern: (?i)(?:(?:src|href|content|data-[a-z-]+)=["'][^"']*(?:showcaseidx|idxbroker)|class=["'][^"']*(?:idx-results|idx-details|idx-listing|idx-main|sidx-)|id=["']idx-|data-mls=)
+            pattern: (?i)((?:src|href|content|data-[a-z-]+)=["'][^"']*(?:showcaseidx|idxbroker)|class=["'][^"']*(?:idx-results|idx-details|idx-listing|idx-main|sidx-)|id=["']idx-|data-mls=)
             group: 1
         _okIdx:
           coalesceVars:

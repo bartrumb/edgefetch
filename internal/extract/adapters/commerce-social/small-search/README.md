@@ -12,7 +12,7 @@ Opt-in page-key adapter pack for Searchanise, Doofinder, Findify, and Nosto sear
 
 ## Example URLs
 
-- `https://searchserverapi1.com/getresults?apiKey=YOUR_API_KEY&q=brew&output=json&maxResults=10`
+- `https://searchserverapi1.com/getresults?apiKey=3O4A8B9F4q&q=brew&output=json&maxResults=10`
 
 ## Routes
 
@@ -37,5 +37,5 @@ Opt-in page-key adapter pack for Searchanise, Doofinder, Findify, and Nosto sear
 
 ```bash
 npm --prefix hub run adapter:test -- small-search
-./edgefetch adapter-where https://searchserverapi1.com/getresults?apiKey=YOUR_API_KEY&q=brew&output=json&maxResults=10
+./edgefetch adapter-where https://searchserverapi1.com/getresults?apiKey=3O4A8B9F4q&q=brew&output=json&maxResults=10
 ```

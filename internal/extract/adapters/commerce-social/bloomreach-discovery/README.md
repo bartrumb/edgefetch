@@ -12,7 +12,7 @@ Opt-in page-key adapter for Bloomreach Discovery core search JSON endpoints; def
 
 ## Example URLs
 
-- `https://core.dxpapi.com/api/v1/core/?account_id=6276&auth_key=YOUR_AUTH_KEY&domain_key=example_com&request_type=search&search_type=keyword&q=shoes&fl=pid,title,price,url&rows=10&start=0&url=https://www.example.com/search`
+- `https://core.dxpapi.com/api/v1/core/?account_id=6276&auth_key=jazzhands&domain_key=example_com&request_type=search&search_type=keyword&q=shoes&fl=pid,title,price,url&rows=10&start=0&url=https://www.example.com/search`
 
 ## Routes
 
@@ -27,5 +27,5 @@ Opt-in page-key adapter for Bloomreach Discovery core search JSON endpoints; def
 
 ```bash
 npm --prefix hub run adapter:test -- bloomreach-discovery
-./edgefetch adapter-where https://core.dxpapi.com/api/v1/core/?account_id=6276&auth_key=YOUR_AUTH_KEY&domain_key=example_com&request_type=search&search_type=keyword&q=shoes&fl=pid,title,price,url&rows=10&start=0&url=https://www.example.com/search
+./edgefetch adapter-where https://core.dxpapi.com/api/v1/core/?account_id=6276&auth_key=jazzhands&domain_key=example_com&request_type=search&search_type=keyword&q=shoes&fl=pid,title,price,url&rows=10&start=0&url=https://www.example.com/search
 ```

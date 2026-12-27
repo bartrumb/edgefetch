@@ -11,8 +11,8 @@ Extracts refurbished electronics Product/AggregateOffer JSON-LD and specificatio
 
 ## Example URLs
 
-- `https://www.backmarket.com/en-us/p/iphone-13-512gb-red-locked-verizon/f600a6e0-4627-4b38-b17d-efa60fed7568`
 - `https://swappa.com/buy/apple-iphone-14`
+- `https://www.backmarket.com/en-us/p/iphone-13-512gb-red-locked-verizon/f600a6e0-4627-4b38-b17d-efa60fed7568`
 
 ## Routes
 
@@ -26,5 +26,5 @@ Extracts refurbished electronics Product/AggregateOffer JSON-LD and specificatio
 
 ```bash
 npm --prefix hub run adapter:test -- back-market-swappa
-./edgefetch adapter-where https://www.backmarket.com/en-us/p/iphone-13-512gb-red-locked-verizon/f600a6e0-4627-4b38-b17d-efa60fed7568
+./edgefetch adapter-where https://swappa.com/buy/apple-iphone-14
 ```

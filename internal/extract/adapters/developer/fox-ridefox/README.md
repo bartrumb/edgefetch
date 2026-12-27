@@ -11,8 +11,8 @@ Extracts FOX fork and shock specifications, service intervals, 4-char Tune ID co
 
 ## Example URLs
 
-- `https://tech.ridefox.com/bike/search/code/DKC6`
 - `https://ridefox.com/pages/bike`
+- `https://tech.ridefox.com/bike/search/code/DKC6`
 
 ## Routes
 
@@ -26,5 +26,5 @@ Extracts FOX fork and shock specifications, service intervals, 4-char Tune ID co
 
 ```bash
 npm --prefix hub run adapter:test -- fox-ridefox
-./edgefetch adapter-where https://tech.ridefox.com/bike/search/code/DKC6
+./edgefetch adapter-where https://ridefox.com/pages/bike
 ```

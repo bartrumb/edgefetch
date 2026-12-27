@@ -12,8 +12,8 @@ Formats Jibe /api/jobs JSON feeds and SAP SuccessFactors Recruiting Marketing (R
 
 ## Example URLs
 
-- `https://careers.rivian.com/api/jobs?page=1&limit=25`
 - `https://jobs.eastman.com/sitemap.xml`
+- `https://careers.rivian.com/api/jobs?page=1&limit=25`
 
 ## Routes
 
@@ -29,5 +29,5 @@ Formats Jibe /api/jobs JSON feeds and SAP SuccessFactors Recruiting Marketing (R
 
 ```bash
 npm --prefix hub run adapter:test -- sap-rmk-jibe
-./edgefetch adapter-where https://careers.rivian.com/api/jobs?page=1&limit=25
+./edgefetch adapter-where https://jobs.eastman.com/sitemap.xml
 ```

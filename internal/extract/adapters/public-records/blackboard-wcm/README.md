@@ -12,8 +12,8 @@ Extracts Blackboard Web Community Manager (Schoolwires) and SchoolMessenger Pres
 
 ## Example URLs
 
-- `https://www.neshaminy.org/our_district/neshaminy_newsroom`
 - `https://www.bhusd.org/media/filter/news`
+- `https://www.neshaminy.org/our_district/neshaminy_newsroom`
 
 ## Routes
 
@@ -27,5 +27,5 @@ Extracts Blackboard Web Community Manager (Schoolwires) and SchoolMessenger Pres
 
 ```bash
 npm --prefix hub run adapter:test -- blackboard-wcm
-./edgefetch adapter-where https://www.neshaminy.org/our_district/neshaminy_newsroom
+./edgefetch adapter-where https://www.bhusd.org/media/filter/news
 ```

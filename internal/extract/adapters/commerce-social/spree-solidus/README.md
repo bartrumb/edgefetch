@@ -12,8 +12,8 @@ Extracts Spree/Solidus JSON:API /api/v2/storefront/products twins and post-HTML 
 
 ## Example URLs
 
-- `https://demo.spreecommerce.org/us/en/products/espresso-barista-kit`
 - `https://demo.solidus.io/products/solidus-hoodie`
+- `https://demo.spreecommerce.org/us/en/products/espresso-barista-kit`
 
 ## Routes
 
@@ -32,5 +32,5 @@ Extracts Spree/Solidus JSON:API /api/v2/storefront/products twins and post-HTML 
 
 ```bash
 npm --prefix hub run adapter:test -- spree-solidus
-./edgefetch adapter-where https://demo.spreecommerce.org/us/en/products/espresso-barista-kit
+./edgefetch adapter-where https://demo.solidus.io/products/solidus-hoodie
 ```

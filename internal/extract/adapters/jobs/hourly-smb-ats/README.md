@@ -12,8 +12,8 @@ Extracts JobPosting JSON-LD, Next.js SSR boards, and structured HTML job posting
 
 ## Example URLs
 
-- `https://careers.hireology.com/hireology2/2908935/description`
 - `https://harri.com/Kitchen-Putters-Cw`
+- `https://careers.hireology.com/hireology2/2908935/description`
 
 ## Routes
 
@@ -27,5 +27,5 @@ Extracts JobPosting JSON-LD, Next.js SSR boards, and structured HTML job posting
 
 ```bash
 npm --prefix hub run adapter:test -- hourly-smb-ats
-./edgefetch adapter-where https://careers.hireology.com/hireology2/2908935/description
+./edgefetch adapter-where https://harri.com/Kitchen-Putters-Cw
 ```

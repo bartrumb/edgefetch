@@ -11,8 +11,8 @@ Extracts BikeReg event search JSON (/api/search with ASP.NET /Date()/ timestamps
 
 ## Example URLs
 
-- `https://www.bikereg.com/api/search?name=Hush%20Money`
 - `https://usacycling.sport80.com/pub/e_locator/events/find?from_date=today`
+- `https://www.bikereg.com/api/search?name=Hush%20Money`
 - `https://usacycling.sport80.com/pub/results`
 
 ## Routes
@@ -30,5 +30,5 @@ Extracts BikeReg event search JSON (/api/search with ASP.NET /Date()/ timestamps
 
 ```bash
 npm --prefix hub run adapter:test -- bikereg-usacycling
-./edgefetch adapter-where https://www.bikereg.com/api/search?name=Hush%20Money
+./edgefetch adapter-where https://usacycling.sport80.com/pub/e_locator/events/find?from_date=today
 ```

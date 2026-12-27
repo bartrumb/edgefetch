@@ -12,8 +12,8 @@ Universal Schema.org LocalBusiness JSON-LD extractor (Restaurant, Store, AutoDea
 
 ## Example URLs
 
-- `https://locations.chipotle.com/co/boulder/1650-28th-st`
 - `https://www.apple.com/retail/fifthavenue/`
+- `https://locations.chipotle.com/co/boulder/1650-28th-st`
 
 ## Routes
 
@@ -27,5 +27,5 @@ Universal Schema.org LocalBusiness JSON-LD extractor (Restaurant, Store, AutoDea
 
 ```bash
 npm --prefix hub run adapter:test -- schema-localbusiness
-./edgefetch adapter-where https://locations.chipotle.com/co/boulder/1650-28th-st
+./edgefetch adapter-where https://www.apple.com/retail/fifthavenue/
 ```

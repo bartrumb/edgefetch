@@ -12,9 +12,9 @@ Extracts Junar /dataviews/ HTML and /api/v2/datastreams/ JSON plus Tyler Data & 
 
 ## Example URLs
 
+- `https://data.paloalto.gov/home`
 - `https://data.tylertech.com/api/catalog/v1`
 - `https://data.tylertech.com/api/catalog/v1?limit=5`
-- `https://data.paloalto.gov/home`
 
 ## Routes
 
@@ -37,5 +37,5 @@ Extracts Junar /dataviews/ HTML and /api/v2/datastreams/ JSON plus Tyler Data & 
 
 ```bash
 npm --prefix hub run adapter:test -- junar-tyler-data
-./edgefetch adapter-where https://data.tylertech.com/api/catalog/v1
+./edgefetch adapter-where https://data.paloalto.gov/home
 ```

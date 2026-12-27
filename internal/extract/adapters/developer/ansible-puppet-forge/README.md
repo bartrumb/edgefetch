@@ -11,8 +11,8 @@ Extracts Ansible collection metadata from galaxy.ansible.com v3 JSON API and Pup
 
 ## Example URLs
 
-- `https://galaxy.ansible.com/api/v3/plugin/ansible/content/published/collections/index/community/general/`
 - `https://forge.puppet.com/modules/puppetlabs/stdlib`
+- `https://galaxy.ansible.com/api/v3/plugin/ansible/content/published/collections/index/community/general/`
 
 ## Routes
 
@@ -32,5 +32,5 @@ Extracts Ansible collection metadata from galaxy.ansible.com v3 JSON API and Pup
 
 ```bash
 npm --prefix hub run adapter:test -- ansible-puppet-forge
-./edgefetch adapter-where https://galaxy.ansible.com/api/v3/plugin/ansible/content/published/collections/index/community/general/
+./edgefetch adapter-where https://forge.puppet.com/modules/puppetlabs/stdlib
 ```

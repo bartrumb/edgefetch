@@ -54,12 +54,13 @@ function formatDetailLine(id, details) {
   return parts.length > 0 ? `- \`${id}\` — ${parts.join(', ')}` : `- \`${id}\``;
 }
 
-export function renderMarkdownReport(diff, runUrl = '') {
+export function renderMarkdownReport(diff, runUrl = '', mode = 'cli') {
   const s = diff.summary || {};
+  const viaLabel = mode === 'hub' ? 'via EdgeFetch Hub (residential nodes)' : 'via local CLI';
   const lines = [
     `## Weekly Automated Adapter Live Health Report (${diff.checkedAt})`,
     '',
-    `Probed **${diff.total}** declarative adapters under default keyless settings (\`extractorId === adapter.id\` required).`,
+    `Probed **${diff.total}** declarative adapters ${viaLabel} under default keyless settings (\`extractorId === adapter.id\` required).`,
     '',
     '| Status | Count |',
     '|---|---:|',
@@ -137,6 +138,7 @@ const currentPath = flag('--current');
 const outMd = flag('--out-md');
 const outJson = flag('--out-json');
 const runUrl = flag('--run-url') || '';
+const mode = flag('--mode') === 'hub' ? 'hub' : 'cli';
 
 if (!currentPath || !outMd || !outJson) {
   console.error('Required: --current <file> --out-md <file> --out-json <file>');
@@ -146,7 +148,7 @@ if (!currentPath || !outMd || !outJson) {
 const baseline = JSON.parse(readFileSync(baselinePath, 'utf8'));
 const current = JSON.parse(readFileSync(currentPath, 'utf8'));
 const diff = computeRotDiff(baseline, current);
-writeFileSync(outMd, renderMarkdownReport(diff, runUrl));
+writeFileSync(outMd, renderMarkdownReport(diff, runUrl, mode));
 writeFileSync(
   outJson,
   `${JSON.stringify(

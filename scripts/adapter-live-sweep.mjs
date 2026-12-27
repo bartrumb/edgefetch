@@ -61,7 +61,7 @@ export function classify(meta, body, exampleUrl = '') {
   if (/robots_unreachable/i.test(body?.problem || '')) {
     return 'blocked_by_site';
   }
-  if (!body || body.blockedReason === 'robots' || body.outcome === 'robots' || /robots_disallowed|robots\.txt/i.test(body.problem || '')) {
+  if (!body || body.blockedReason === 'robots' || body.blocked?.reason === 'robots' || body.error === 'robots' || body.outcome === 'robots' || /robots_disallowed|robots\.txt/i.test(body.problem || '')) {
     return 'robots';
   }
   if (
@@ -72,6 +72,10 @@ export function classify(meta, body, exampleUrl = '') {
     body.outcome === 'blocked' ||
     body.outcome === 'challenge' ||
     body.outcome === 'rate_limited' ||
+    body.blocked?.reason === 'challenge' ||
+    body.blocked?.reason === 'rate_limited' ||
+    body.error === 'challenge' ||
+    body.error === 'rate_limited' ||
     /challenge|captcha|anti-bot/i.test(body.problem || '')
   ) {
     return 'blocked_by_site';
@@ -90,6 +94,9 @@ if (args.includes('--self-test')) {
   assert.equal(classify({ ...base, authMode: 'key' }, { ok: false, status: 401 }), 'needs_key');
   assert.equal(classify(base, { ok: false, outcome: 'robots', problem: 'robots_disallowed' }), 'robots');
   assert.equal(classify(base, { ok: false, outcome: 'stop', problem: 'robots_unreachable: /robots.txt returned HTTP 609' }), 'blocked_by_site');
+  assert.equal(classify(base, { ok: false, error: 'robots', blocked: { reason: 'robots' } }), 'robots');
+  assert.equal(classify(base, { ok: false, error: 'challenge', blocked: { reason: 'challenge' } }), 'blocked_by_site');
+  assert.equal(classify(base, { ok: false, error: 'rate_limited', blocked: { reason: 'rate_limited' } }), 'blocked_by_site');
   assert.equal(classify(base, { ok: false, outcome: 'challenge', status: 0, problem: 'Cloudflare challenge' }), 'blocked_by_site');
   assert.equal(classify(base, { ok: false, outcome: 'rate_limited', status: 0 }), 'blocked_by_site');
   assert.equal(classify(base, { ok: false, status: 403 }), 'blocked_by_site');
@@ -220,13 +227,71 @@ async function probe(url) {
     const res = await fetch(`${hubUrl}/v1/scrape`, {
       method: 'POST',
       headers,
-      body: JSON.stringify({ url, respectRobots: true }),
+      body: JSON.stringify({ url, respectRobots: true, noCache: true }),
       signal: AbortSignal.timeout(30_000),
     });
-    return await res.json();
+    let json = {};
+    try {
+      json = await res.json();
+    } catch {
+      json = {};
+    }
+    if (res.status === 401 && json?.originStatus == null) {
+      throw new Error('Hub authentication failed (HTTP 401)');
+    }
+    if (res.status === 503) {
+      return {
+        ok: false,
+        outcome: 'relay_busy',
+        status: 503,
+        problem: clip(json?.error || json?.problem || 'HTTP 503', 140),
+      };
+    }
+    return json;
   } catch (err) {
+    if (err instanceof Error && err.message === 'Hub authentication failed (HTTP 401)') {
+      throw err;
+    }
     return { ok: false, outcome: 'error', problem: String(err.message || err) };
   }
+}
+
+async function preflightHub() {
+  const headers = {};
+  if (token) headers.authorization = `Bearer ${token}`;
+  const res = await fetch(`${hubUrl}/agents`, {
+    headers,
+    signal: AbortSignal.timeout(15_000),
+  });
+  if (res.status === 401) {
+    console.error('Hub authentication failed on GET /agents (HTTP 401)');
+    process.exit(1);
+  }
+  if (res.status === 200) {
+    const data = await res.json();
+    const connected = Number(data?.connected || 0);
+    if (connected < 1) {
+      console.error('Hub preflight failed: 0 worker nodes connected');
+      process.exit(1);
+    }
+    console.log(`Hub preflight OK: ${connected} node(s) connected`);
+    return;
+  }
+  if (res.status === 403) {
+    const health = await fetch(`${hubUrl}/health`, { signal: AbortSignal.timeout(15_000) });
+    if (health.status !== 200) {
+      console.error(`Hub preflight failed on GET /health (HTTP ${health.status})`);
+      process.exit(1);
+    }
+    console.log('Hub preflight OK (/health; token lacks admin-read for /agents)');
+    return;
+  }
+  console.error(`Hub preflight failed on GET /agents (HTTP ${res.status})`);
+  process.exit(1);
+}
+
+if (!cliBin) {
+  await preflightHub();
 }
 
 const today = new Date().toISOString().slice(0, 10);
@@ -252,7 +317,7 @@ async function worker() {
       const exampleUrl = meta.exampleUrls[0];
       let res = await probe(exampleUrl);
       status = classify(meta, res, exampleUrl);
-      if (status === 'broken') {
+      if (status === 'broken' || res?.outcome === 'relay_busy') {
         await new Promise((r) => setTimeout(r, 3000));
         res = await probe(exampleUrl);
         status = classify(meta, res, exampleUrl);

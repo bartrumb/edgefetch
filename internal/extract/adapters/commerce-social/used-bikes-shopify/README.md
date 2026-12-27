@@ -11,9 +11,9 @@ Extracts certified pre-owned bicycle and e-bike listings from The Pro's Closet (
 
 ## Example URLs
 
+- `https://upway.co/products/lane-lane-express-uaa01`
 - `https://www.theproscloset.com/products/10226226168000-cervelo-p-series-red-axs-time-trial-bike-2022-58cm`
 - `https://www.theproscloset.com/products.json?limit=5&page=1`
-- `https://upway.co/products/lane-lane-express-uaa01`
 
 ## Routes
 
@@ -33,5 +33,5 @@ Extracts certified pre-owned bicycle and e-bike listings from The Pro's Closet (
 
 ```bash
 npm --prefix hub run adapter:test -- used-bikes-shopify
-./edgefetch adapter-where https://www.theproscloset.com/products/10226226168000-cervelo-p-series-red-axs-time-trial-bike-2022-58cm
+./edgefetch adapter-where https://upway.co/products/lane-lane-express-uaa01
 ```

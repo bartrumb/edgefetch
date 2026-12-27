@@ -36,7 +36,23 @@ jobs:
         run: go build -o ./edgefetch ./cmd/edgefetch
 
       - name: Run strict keyless live sweep
-        run: node scripts/adapter-live-sweep.mjs --cli ./edgefetch --concurrency 8 --out /tmp/live-status.json
+        run: node scripts/adapter-live-sweep.mjs --cli ./edgefetch --concurrency 8 --include-diagnostics --out /tmp/live-status.json
+
+      - name: Print non-works adapter diagnostics
+        run: |
+          node -e '
+            const fs = require("node:fs");
+            const data = JSON.parse(fs.readFileSync("/tmp/live-status.json", "utf8"));
+            for (const bucket of ["broken", "robots", "blocked_by_site"]) {
+              const items = Object.entries(data.adapters || {})
+                .filter(([, v]) => v.status === bucket)
+                .sort(([a], [b]) => a.localeCompare(b));
+              console.log(`=== ${bucket} (${items.length}) ===`);
+              for (const [id, v] of items) {
+                console.log(`${id}: ${JSON.stringify(v.detail || {})}`);
+              }
+            }
+          '
 
       - name: Diff against committed baseline and write report
         env:

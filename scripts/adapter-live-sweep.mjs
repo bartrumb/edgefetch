@@ -10,6 +10,7 @@
  *   EDGEFETCH_URL=http://127.0.0.1:8787 CALLER_TOKEN=... node scripts/adapter-live-sweep.mjs [--out docs/adapters/live-status.json] [--limit 10] [--concurrency 8]
  *   node scripts/adapter-live-sweep.mjs --cli ./edgefetch [--out docs/adapters/live-status.json] [--concurrency 8]
  */
+import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -17,7 +18,98 @@ import { promisify } from 'node:util';
 
 const execFileAsync = promisify(execFile);
 
+const BOT_BLOCK_SHELL_RE = /\b(?:access denied|request blocked|attention required|verify you are human|enable javascript and cookies|request for access|please complete the security check|too many requests|pardon our interruption)\b/i;
+
+function clip(val, max = 140) {
+  return String(val ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
+}
+
+export function buildDetail(body) {
+  return {
+    outcome: clip(body?.outcome, 40),
+    status: Number(body?.originStatus ?? body?.status ?? 0),
+    extractorId: clip(body?.extractorId, 64),
+    title: clip(body?.title, 100),
+    problem: clip(body?.problem || body?.blockedReason, 140),
+  };
+}
+
+export function classify(meta, body, exampleUrl = '') {
+  const isOk = body && (body.ok === true || body.outcome === 'ok');
+  const status = Number(body?.originStatus ?? body?.status ?? 0);
+  const md = (body?.markdown || '').trim();
+  const validIds = meta.validIds instanceof Set ? meta.validIds : new Set(meta.id ? [meta.id] : []);
+  if (
+    isOk &&
+    status >= 200 &&
+    status < 300 &&
+    validIds.has(body.extractorId) &&
+    md.length >= 80 &&
+    !isApiErrorOutput(md)
+  ) {
+    return 'works';
+  }
+  if (
+    meta.authMode === 'key' ||
+    meta.authMode === 'page-key' ||
+    meta.requiresPageKeyOptIn ||
+    hasPlaceholderKey(exampleUrl) ||
+    status === 401
+  ) {
+    return 'needs_key';
+  }
+  if (!body || body.blockedReason === 'robots' || body.outcome === 'robots' || /robots_disallowed|robots\.txt/i.test(body.problem || '')) {
+    return 'robots';
+  }
+  if (
+    body.waf ||
+    body.cfMitigated ||
+    status === 403 ||
+    status === 429 ||
+    body.outcome === 'blocked' ||
+    body.outcome === 'challenge' ||
+    body.outcome === 'rate_limited' ||
+    /challenge|captcha|anti-bot/i.test(body.problem || '')
+  ) {
+    return 'blocked_by_site';
+  }
+  if (!validIds.has(body.extractorId) && BOT_BLOCK_SHELL_RE.test(`${body.title || ''}\n${md.slice(0, 1000)}`)) {
+    return 'blocked_by_site';
+  }
+  return 'broken';
+}
+
 const args = process.argv.slice(2);
+if (args.includes('--self-test')) {
+  const base = { id: 'demo', validIds: new Set(['demo']), authMode: 'pub', requiresPageKeyOptIn: false };
+  const okMd = 'Valid extracted content '.repeat(6);
+  assert.equal(classify(base, { ok: true, status: 200, extractorId: 'demo', markdown: okMd }), 'works');
+  assert.equal(classify({ ...base, authMode: 'key' }, { ok: false, status: 401 }), 'needs_key');
+  assert.equal(classify(base, { ok: false, outcome: 'robots', problem: 'robots_disallowed' }), 'robots');
+  assert.equal(classify(base, { ok: false, outcome: 'challenge', status: 0, problem: 'Cloudflare challenge' }), 'blocked_by_site');
+  assert.equal(classify(base, { ok: false, outcome: 'rate_limited', status: 0 }), 'blocked_by_site');
+  assert.equal(classify(base, { ok: false, status: 403 }), 'blocked_by_site');
+  assert.equal(classify(base, { ok: false, status: 429 }), 'blocked_by_site');
+  assert.equal(
+    classify(base, {
+      ok: true,
+      status: 200,
+      extractorId: '',
+      title: 'AZLyrics - request for access',
+      markdown: 'Access denied from this network.',
+    }),
+    'blocked_by_site',
+  );
+  assert.equal(
+    classify(base, { ok: true, status: 200, extractorId: 'generic', title: 'Some Page', markdown: okMd }),
+    'broken',
+  );
+  const det = buildDetail({ outcome: 'challenge', status: 403, extractorId: '', title: 'Attention  Required', problem: 'cf-mitigated' });
+  assert.deepEqual(det, { outcome: 'challenge', status: 403, extractorId: '', title: 'Attention Required', problem: 'cf-mitigated' });
+  console.log('adapter-live-sweep self-test passed');
+  process.exit(0);
+}
+
 const flag = (name) => {
   const i = args.indexOf(name);
   return i >= 0 && i + 1 < args.length ? args[i + 1] : '';
@@ -26,6 +118,7 @@ const flag = (name) => {
 const outPath = resolve(flag('--out') || 'docs/adapters/live-status.json');
 const cliBin = flag('--cli');
 const limit = Number(flag('--limit') || '0');
+const includeDiagnostics = args.includes('--include-diagnostics');
 const concurrency = Math.max(1, Math.min(16, Number(flag('--concurrency') || '8')));
 const hubUrl = (process.env.EDGEFETCH_URL || '').replace(/\/+$/, '');
 const token = process.env.CALLER_TOKEN || '';
@@ -117,39 +210,6 @@ async function probe(url) {
   }
 }
 
-export function classify(meta, body, exampleUrl = '') {
-  const isOk = body && (body.ok === true || body.outcome === 'ok');
-  const status = Number(body?.originStatus ?? body?.status ?? 0);
-  const md = (body?.markdown || '').trim();
-  const validIds = meta.validIds instanceof Set ? meta.validIds : new Set(meta.id ? [meta.id] : []);
-  if (
-    isOk &&
-    status >= 200 &&
-    status < 300 &&
-    validIds.has(body.extractorId) &&
-    md.length >= 80 &&
-    !isApiErrorOutput(md)
-  ) {
-    return 'works';
-  }
-  if (
-    meta.authMode === 'key' ||
-    meta.authMode === 'page-key' ||
-    meta.requiresPageKeyOptIn ||
-    hasPlaceholderKey(exampleUrl) ||
-    status === 401
-  ) {
-    return 'needs_key';
-  }
-  if (!body || body.blockedReason === 'robots' || body.outcome === 'robots' || /robots_disallowed|robots\.txt/i.test(body.problem || '')) {
-    return 'robots';
-  }
-  if (body.waf || body.cfMitigated || status === 403 || status === 429 || body.outcome === 'blocked' || /challenge|captcha|anti-bot/i.test(body.problem || '')) {
-    return 'blocked_by_site';
-  }
-  return 'broken';
-}
-
 const today = new Date().toISOString().slice(0, 10);
 const list = limit > 0 ? yamlFiles.slice(0, limit) : yamlFiles;
 const metas = list.map((file) => parseHeader(readFileSync(file, 'utf8'))).filter((m) => m.id);
@@ -163,19 +223,26 @@ async function worker() {
     if (idx >= metas.length) return;
     const meta = metas[idx];
     let status = 'broken';
+    let detail = null;
     if (meta.exampleUrls.length === 0) {
       status = meta.authMode === 'key' || meta.authMode === 'page-key' || meta.requiresPageKeyOptIn ? 'needs_key' : 'broken';
+      if (includeDiagnostics && status !== 'works') {
+        detail = buildDetail({ outcome: 'no_example_url', status: 0, extractorId: '', title: '', problem: 'no exampleUrl' });
+      }
     } else {
       const exampleUrl = meta.exampleUrls[0];
-      const res = await probe(exampleUrl);
+      let res = await probe(exampleUrl);
       status = classify(meta, res, exampleUrl);
       if (status === 'broken') {
         await new Promise((r) => setTimeout(r, 3000));
-        const retry = await probe(exampleUrl);
-        status = classify(meta, retry, exampleUrl);
+        res = await probe(exampleUrl);
+        status = classify(meta, res, exampleUrl);
+      }
+      if (includeDiagnostics && status !== 'works') {
+        detail = buildDetail(res);
       }
     }
-    results[idx] = { id: meta.id, status };
+    results[idx] = { id: meta.id, status, detail };
   }
 }
 
@@ -188,9 +255,11 @@ let pageKeyDeclared = 0;
 for (let i = 0; i < metas.length; i++) {
   if (metas[i].authMode === 'key') keyedDeclared++;
   if (metas[i].authMode === 'page-key' || metas[i].requiresPageKeyOptIn) pageKeyDeclared++;
-  const { id, status } = results[i];
+  const { id, status, detail } = results[i];
   summary[status]++;
-  adapters[id] = { status, checkedAt: today, liveTested: status === 'works' };
+  const entry = { status, checkedAt: today, liveTested: status === 'works' };
+  if (includeDiagnostics && detail) entry.detail = detail;
+  adapters[id] = entry;
 }
 
 const out = {

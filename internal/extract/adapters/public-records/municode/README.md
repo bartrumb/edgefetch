@@ -11,8 +11,8 @@ Municode API JSON and municipal code library HTML adapter for city and county or
 
 ## Example URLs
 
-- `https://library.municode.com/tx/austin/codes/code_of_ordinances`
 - `https://api.municode.com/States`
+- `https://library.municode.com/tx/austin/codes/code_of_ordinances`
 
 ## Routes
 
@@ -33,5 +33,5 @@ Municode API JSON and municipal code library HTML adapter for city and county or
 
 ```bash
 npm --prefix hub run adapter:test -- municode
-./edgefetch adapter-where https://library.municode.com/tx/austin/codes/code_of_ordinances
+./edgefetch adapter-where https://api.municode.com/States
 ```

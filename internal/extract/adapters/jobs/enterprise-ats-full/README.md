@@ -12,8 +12,8 @@ Upgrades Eightfold /careers & /careers/job/<id> to robots-allowed /api/pcsx/sear
 
 ## Example URLs
 
-- `https://nvidia.eightfold.ai/careers/job/893391708161`
 - `https://cornerstone.csod.com/ux/ats/careersite/2/home/requisition/11818?c=cornerstone`
+- `https://nvidia.eightfold.ai/careers/job/893391708161`
 - `https://bloomberg.avature.net/careers/JobDetail/Senior-Software-Engineer-Electronic-Trading/46354`
 
 ## Routes
@@ -53,5 +53,5 @@ Upgrades Eightfold /careers & /careers/job/<id> to robots-allowed /api/pcsx/sear
 
 ```bash
 npm --prefix hub run adapter:test -- enterprise-ats-full
-./edgefetch adapter-where https://nvidia.eightfold.ai/careers/job/893391708161
+./edgefetch adapter-where https://cornerstone.csod.com/ux/ats/careersite/2/home/requisition/11818?c=cornerstone
 ```

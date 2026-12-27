@@ -11,8 +11,8 @@ Extracts community MCP directory listings from Smithery Registry API and public 
 
 ## Example URLs
 
-- `https://registry.smithery.ai/servers?pageSize=5`
 - `https://www.pulsemcp.com/servers?q=github`
+- `https://registry.smithery.ai/servers?pageSize=5`
 - `https://glama.ai/mcp/servers?query=github`
 
 ## Routes
@@ -38,5 +38,5 @@ Extracts community MCP directory listings from Smithery Registry API and public 
 
 ```bash
 npm --prefix hub run adapter:test -- mcp-directories
-./edgefetch adapter-where https://registry.smithery.ai/servers?pageSize=5
+./edgefetch adapter-where https://www.pulsemcp.com/servers?q=github
 ```

@@ -12,9 +12,9 @@ Universal Jira Server/DC/Cloud extractor supporting direct /rest/api/2|3/issue/ 
 
 ## Example URLs
 
+- `https://jira.atlassian.com/rest/api/2/issue/JRASERVER-71500`
 - `https://jira.mariadb.org/rest/api/2/issue/MDEV-30000`
 - `https://jira.mariadb.org/browse/MDEV-30000`
-- `https://jira.atlassian.com/rest/api/2/issue/JRASERVER-71500`
 
 ## Routes
 
@@ -31,5 +31,5 @@ Universal Jira Server/DC/Cloud extractor supporting direct /rest/api/2|3/issue/ 
 
 ```bash
 npm --prefix hub run adapter:test -- jira-public
-./edgefetch adapter-where https://jira.mariadb.org/rest/api/2/issue/MDEV-30000
+./edgefetch adapter-where https://jira.atlassian.com/rest/api/2/issue/JRASERVER-71500
 ```

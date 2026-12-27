@@ -12,8 +12,8 @@ Extracts structured posts, authors, timestamps, and quote blocks from Invision C
 
 ## Example URLs
 
-- `https://gtaforums.com/topic/1007946-gtao-event-12th-nov-2026-as-the-trip-to-leonida-approaches-go-back-to-the-basics-w-bonuses-on-all-contact-missions-free-mode-challenges-stunt-race-series-more/`
 - `https://forum.doom9.org/showthread.php?t=187224`
+- `https://gtaforums.com/topic/1007946-gtao-event-12th-nov-2026-as-the-trip-to-leonida-approaches-go-back-to-the-basics-w-bonuses-on-all-contact-missions-free-mode-challenges-stunt-race-series-more/`
 - `https://forum.image-line.com/viewtopic.php?t=343634`
 
 ## Routes
@@ -30,5 +30,5 @@ Extracts structured posts, authors, timestamps, and quote blocks from Invision C
 
 ```bash
 npm --prefix hub run adapter:test -- classic-forum-pack
-./edgefetch adapter-where https://gtaforums.com/topic/1007946-gtao-event-12th-nov-2026-as-the-trip-to-leonida-approaches-go-back-to-the-basics-w-bonuses-on-all-contact-missions-free-mode-challenges-stunt-race-series-more/
+./edgefetch adapter-where https://forum.doom9.org/showthread.php?t=187224
 ```

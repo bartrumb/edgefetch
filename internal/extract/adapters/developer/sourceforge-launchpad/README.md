@@ -11,8 +11,8 @@ Extracts open-source project metadata, categories, licenses, and release details
 
 ## Example URLs
 
-- `https://sourceforge.net/rest/p/sevenzip`
 - `https://sourceforge.net/projects/sevenzip/`
+- `https://sourceforge.net/rest/p/sevenzip`
 - `https://api.launchpad.net/1.0/ubuntu`
 - `https://launchpad.net/ubuntu`
 
@@ -35,5 +35,5 @@ Extracts open-source project metadata, categories, licenses, and release details
 
 ```bash
 npm --prefix hub run adapter:test -- sourceforge-launchpad
-./edgefetch adapter-where https://sourceforge.net/rest/p/sevenzip
+./edgefetch adapter-where https://sourceforge.net/projects/sevenzip/
 ```

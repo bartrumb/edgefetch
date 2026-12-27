@@ -2,6 +2,14 @@
 
 All notable changes to EdgeFetch are documented in this file. This project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.9.28] - 2026-12-27
+
+### Changed
+- **Real-pages benchmark stamped on `v2.9.28` (`bench/REAL-PAGES.md`).** Re-runs all 22 live pages on `2.9.28`.
+
+### Fixed
+- **Release and add-on workflow `CPU_BUDGET_TESTS` sync (`.github/workflows/release.yml`, `.github/workflows/addon-ghcr.yml`).** Removes `TestJobsParadoxOliviaLatency` and updates the expected pass count from `41` to `40` to match `.github/workflows/ci.yml` after `paradox-olivia` was removed in `#742`, so release gate checks pass cleanly.
+
 ## [2.9.27] - 2026-12-27
 
 ### Added

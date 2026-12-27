@@ -190,7 +190,7 @@ for (let i = 0; i < metas.length; i++) {
   if (metas[i].authMode === 'page-key' || metas[i].requiresPageKeyOptIn) pageKeyDeclared++;
   const { id, status } = results[i];
   summary[status]++;
-  adapters[id] = { status, checkedAt: today };
+  adapters[id] = { status, checkedAt: today, liveTested: status === 'works' };
 }
 
 const out = {
@@ -201,13 +201,13 @@ const out = {
     passCriteria:
       "Each adapter is probed against its first exampleUrl through EdgeFetch with robots.txt enabled and default keyless settings (no API keys, page-key opt-in off). " +
       "'works' requires HTTP 2xx, body.extractorId matching adapter.id or one of its declared route IDs, >= 80 chars of Markdown, and no API auth error or filter-sidebar-only output; " +
-      "'needs_key' is checked next and means auth_mode: key/page-key, requires_page_key_opt_in, a placeholder key, or HTTP 401 without a keyless route firing; " +
+      "'needs_key' is checked next and means auth_mode: key/page-key, requires_page_key_opt_in, a placeholder key, or HTTP 401 without a keyless route firing (these are fixture-tested in CI and not live-tested against upstream APIs without a user-supplied key or opt-in page key); " +
       "'blocked_by_site' means the origin returned a WAF/anti-bot challenge or 403/429; " +
       "'robots' means disallowed by robots.txt; " +
       "'broken' means the adapter did not match or failed on a keyless public target.",
     authModeReconciliation:
-      `${keyedDeclared} adapters declare auth_mode: key and ${pageKeyDeclared} declare opt-in page-key behavior; ` +
-      `${summary.needs_key} report needs_key in the strict keyless sweep (some keyed adapters expose keyless HTML routes that fire directly, while placeholder-key and 401 endpoints classify as needs_key).`,
+      `${keyedDeclared} adapters declare auth_mode: key and ${pageKeyDeclared} declare page-key behavior; ` +
+      `${summary.needs_key} report needs_key in the strict keyless sweep (fixture-tested only, not live-tested against upstream APIs without a user-supplied key or opt-in page key; ${keyedDeclared + pageKeyDeclared - summary.needs_key} keyed/page-key adapters also expose keyless public routes that passed live as works).`,
   },
   summary,
   adapters,

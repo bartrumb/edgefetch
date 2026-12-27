@@ -6,7 +6,7 @@
 
 <p align="center">
   <strong>Turn any public URL into clean Markdown or JSON for AI agents.</strong><br>
-  Single static Go binary · 1 external Go dependency · 374/442 site adapters verified keyless · Local CLI &amp; stdio MCP (MIT).
+  Single static Go binary · 1 external Go dependency · 375/442 site adapters verified keyless · Local CLI &amp; stdio MCP (MIT).
 </p>
 
 <p align="center">
@@ -62,7 +62,7 @@ edgefetch doctor                                               # Check Chrome, a
 
 EdgeFetch is a single static Go binary (`edgefetch scrape` and local `edgefetch mcp`) that checks official site APIs first via declarative YAML adapters, falls back to polite HTTP/1.1 extraction or local Chrome when needed, and enforces `robots.txt` plus post-DNS IP checks on every hop.
 
-**1. API-first with live-verified adapters.** In the 2026-12-27 strict live sweep ([`docs/adapters/live-status.json`](docs/adapters/live-status.json)), **374 of 442** declarative YAML adapters fired directly keyless out of the box (`extractorId` matching `adapter.id` or a declared route ID, HTTP 2xx, non-error output; **68** required a user-supplied API key or opt-in page-key setting, **0** were refused by site anti-bot checks, **0** were disallowed by `robots.txt` and are not bypassed, and **0** failed on their public demo URL). Previously removed `robots.txt`-disallowed, anti-bot-blocked, and broken adapters are tracked in [`docs/adapters/removed-adapters.json`](docs/adapters/removed-adapters.json) so they are not re-added. A weekly automated workflow ([`.github/workflows/adapter-rot-monitor.yml`](.github/workflows/adapter-rot-monitor.yml)) re-probes every adapter and updates a rolling health issue when upstream sites change. Adapters are data manifests (no user-supplied scripts; a few built-in Go parsers handle complex binary/feed formats). Try them live in the [browser WASM playground](https://edgefetch.dev/adapters/playground/).
+**1. API-first with live-verified adapters.** In the 2026-12-27 strict live sweep ([`docs/adapters/live-status.json`](docs/adapters/live-status.json)), **375 of 442** declarative YAML adapters fired directly keyless out of the box (`extractorId` matching `adapter.id` or a declared route ID, HTTP 2xx, non-error output; **67** required a user-supplied API key or opt-in page-key setting and are fixture-tested only, not live-tested against upstream APIs, **0** were refused by site anti-bot checks, **0** were disallowed by `robots.txt` and are not bypassed, and **0** failed on their public demo URL). Previously removed `robots.txt`-disallowed, anti-bot-blocked, and broken adapters are tracked in [`docs/adapters/removed-adapters.json`](docs/adapters/removed-adapters.json) so they are not re-added. A weekly automated workflow ([`.github/workflows/adapter-rot-monitor.yml`](.github/workflows/adapter-rot-monitor.yml)) re-probes every adapter and updates a rolling health issue when upstream sites change. Adapters are data manifests (no user-supplied scripts; a few built-in Go parsers handle complex binary/feed formats). Try them live in the [browser WASM playground](https://edgefetch.dev/adapters/playground/).
 
 | You ask for | EdgeFetch reads |
 |---|---|

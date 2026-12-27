@@ -10,7 +10,7 @@ domains:
   - apid.juniphq.com
   - storefront-api.loox.io
 universalEngine: true
-auth_mode: pub
+auth_mode: key
 exampleUrls:
   - https://stamped.io/api/widget/reviews?sId=291293&apiKey=YOUR_API_KEY&productId=8317758832957&page=1&take=10
 dsl: 2

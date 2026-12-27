@@ -8,7 +8,7 @@ domains:
   - api.discogs.com
   - www.discogs.com
   - discogs.com
-auth_mode: pub
+auth_mode: key
 min_interval_ms: 1000
 exampleUrls:
   - https://api.discogs.com/releases/249504

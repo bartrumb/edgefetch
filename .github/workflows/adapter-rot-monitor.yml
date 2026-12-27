@@ -23,7 +23,23 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Detect sweep mode (Hub + residential nodes when configured)
+        id: mode
+        env:
+          HAS_HUB_URL: ${{ secrets.EDGEFETCH_URL != '' }}
+        run: |
+          if [ "$HAS_HUB_URL" = "true" ]; then
+            echo "use_hub=true" >> "$GITHUB_OUTPUT"
+            echo "report_mode=hub" >> "$GITHUB_OUTPUT"
+            echo "Using configured EdgeFetch Hub (residential nodes)"
+          else
+            echo "use_hub=false" >> "$GITHUB_OUTPUT"
+            echo "report_mode=cli" >> "$GITHUB_OUTPUT"
+            echo "EDGEFETCH_URL secret not set; falling back to local CLI"
+          fi
+
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        if: steps.mode.outputs.use_hub != 'true'
         with:
           go-version-file: go.mod
           cache: true
@@ -33,9 +49,18 @@ jobs:
           node-version: "22"
 
       - name: Build edgefetch CLI
+        if: steps.mode.outputs.use_hub != 'true'
         run: go build -o ./edgefetch ./cmd/edgefetch
 
-      - name: Run strict keyless live sweep
+      - name: Run strict keyless live sweep (via EdgeFetch Hub)
+        if: steps.mode.outputs.use_hub == 'true'
+        env:
+          EDGEFETCH_URL: ${{ secrets.EDGEFETCH_URL }}
+          CALLER_TOKEN: ${{ secrets.EDGEFETCH_CALLER_TOKEN }}
+        run: node scripts/adapter-live-sweep.mjs --concurrency 4 --include-diagnostics --out /tmp/live-status.json
+
+      - name: Run strict keyless live sweep (via local CLI fallback)
+        if: steps.mode.outputs.use_hub != 'true'
         run: node scripts/adapter-live-sweep.mjs --cli ./edgefetch --concurrency 8 --include-diagnostics --out /tmp/live-status.json
 
       - name: Print non-works adapter diagnostics
@@ -57,12 +82,14 @@ jobs:
       - name: Diff against committed baseline and write report
         env:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          REPORT_MODE: ${{ steps.mode.outputs.report_mode }}
         run: |
           node scripts/adapter-rot-report.mjs \
             --baseline docs/adapters/live-status.json \
             --current /tmp/live-status.json \
             --out-md /tmp/adapter-rot-report.md \
             --out-json /tmp/adapter-rot-summary.json \
+            --mode "$REPORT_MODE" \
             --run-url "$RUN_URL"
           cat /tmp/adapter-rot-report.md >> "$GITHUB_STEP_SUMMARY"
 

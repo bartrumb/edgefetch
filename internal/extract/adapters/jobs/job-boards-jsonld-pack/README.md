@@ -12,9 +12,6 @@ Extracts JobPosting JSON-LD from CareerArc, Nexxt, Reed.co.uk, and Alljobs posti
 ## Example URLs
 
 - `https://www.alljobs.co.il/Search/UploadSingle.aspx?JobID=8822511`
-- `https://www.careerarc.com/job-listing/state-of-vermont-jobs-trooper-probationary-53326582`
-- `https://www.nexxt.com/jobs/registered-nurse-rn-lebanon-oh-3496987559-job.html`
-- `https://www.reed.co.uk/jobs/nurse-wca/57553089`
 
 ## Routes
 

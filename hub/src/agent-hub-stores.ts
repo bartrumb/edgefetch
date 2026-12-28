@@ -121,11 +121,21 @@ export function createSqliteHostWindowStore(sql: SqlStorage, clock: () => number
   };
 }
 
+/** Canonical host key for sticky node affinity: lowercase, trailing dot stripped, leading `www.` stripped when a dot remains. */
+export function canonicalAffinityHost(host: string): string {
+  const h = host.trim().toLowerCase().replace(/\.+$/, '');
+  if (h.startsWith('www.')) {
+    const rest = h.slice(4);
+    if (rest.includes('.')) return rest;
+  }
+  return h;
+}
+
 /** Which node a host sticks to. */
 export function createSqliteAffinityStore(sql: SqlStorage, clock: () => number = Date.now): AffinityStore {
   return {
     getStickySite: (host, now) => {
-      const key = host.toLowerCase();
+      const key = canonicalAffinityHost(host);
       const row = sql
         .exec<{ site_id: string; expires_at: number }>('SELECT site_id, expires_at FROM host_affinities WHERE host = ?', key)
         .toArray()[0];
@@ -137,7 +147,7 @@ export function createSqliteAffinityStore(sql: SqlStorage, clock: () => number =
       return row.site_id;
     },
     setStickyHost: (host, siteId, expiresAt) => {
-      const key = host.toLowerCase();
+      const key = canonicalAffinityHost(host);
       sql.exec('DELETE FROM host_affinities WHERE expires_at <= ?', clock());
       sql.exec(
         'INSERT OR REPLACE INTO host_affinities (host, site_id, expires_at) VALUES (?, ?, ?)',
@@ -152,7 +162,7 @@ export function createSqliteAffinityStore(sql: SqlStorage, clock: () => number =
       );
     },
     deleteStickyHost: (host) => {
-      sql.exec('DELETE FROM host_affinities WHERE host = ?', host.toLowerCase());
+      sql.exec('DELETE FROM host_affinities WHERE host = ?', canonicalAffinityHost(host));
     },
     clearSite: (siteId) => {
       sql.exec('DELETE FROM host_affinities WHERE site_id = ?', siteId.toLowerCase());

@@ -49,18 +49,26 @@ func (h *RouteHandler) twinAnswer(ctx context.Context, r scrapeRun) *scrapeAnswe
 		return rep, via, err
 	}
 	doc, ok := resolvePreFetchTwin(ctx, r.u, r.opts.pageKeyTwins, h.allowURL, fetch, h.deps.OtelExporter)
+	if !ok && doc == nil {
+		if prefHost, learned := h.learnedShopifyPreferredHost(r.u); learned {
+			doc, ok = resolveLearnedShopifyPreFetchTwin(ctx, r.u, prefHost, h.allowURL, fetch, h.deps.OtelExporter)
+		}
+	}
 	if !ok {
 		if doc != nil && doc.SourceFailed {
 			return h.failedTwinAnswer(r, doc)
 		}
-		if doc == nil || (doc.Result.Outcome != classify.OutcomeChallenge && doc.Result.Outcome != classify.OutcomeNotFound) {
+		if doc == nil || (doc.Result.Outcome != classify.OutcomeChallenge && doc.Result.Outcome != classify.OutcomeNotFound && doc.Result.Outcome != classify.OutcomeRateLimited) {
 			return nil
 		}
-		body, _ := originErrorResponse(r.u, doc.Result, decodeReplyBodyString(doc.Result), h.now())
+		body, status := originErrorResponse(r.u, doc.Result, decodeReplyBodyString(doc.Result), h.now())
 		body["via"], body["extractorId"] = doc.Via, doc.AdapterID
-		outcome, status := fmt.Sprint(body["outcome"]), http.StatusForbidden
-		if outcome == string(classify.OutcomeNotFound) {
+		outcome := fmt.Sprint(body["outcome"])
+		switch outcome {
+		case string(classify.OutcomeNotFound):
 			status = http.StatusUnprocessableEntity
+		case string(classify.OutcomeChallenge):
+			status = http.StatusForbidden
 		}
 		return &scrapeAnswer{body: body, via: doc.Via, status: status, problem: outcome, outcome: outcome}
 	}

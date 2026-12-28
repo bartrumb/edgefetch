@@ -469,6 +469,9 @@ func validateTwinRedirect(twinID, initialFetchURL, finalURL, selfHost string, do
 	if id == "" {
 		return false, errorPage
 	}
+	if (id == "shopify" || id == "shopify-catalog-page") && sameCustomShopHost(initHost, finalHost) {
+		return true, errorPage
+	}
 	if id == "workday-job" || id == "workday-board" {
 		initM := reWorkdayHostTenant.FindStringSubmatch(initHost)
 		finalM := reWorkdayHostTenant.FindStringSubmatch(finalHost)

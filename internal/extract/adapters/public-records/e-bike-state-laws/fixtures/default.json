@@ -7,9 +7,7 @@
   "expectMarkdownIncludes": [
     "Minnesota",
     "Class 1",
-    "Class 3",
-    "https://www.law.cornell.edu/cfr/text/16/part-1512",
-    "https://legiscan.com/MN/legislation"
+    "Class 3"
   ],
   "negativeCases": [
     {

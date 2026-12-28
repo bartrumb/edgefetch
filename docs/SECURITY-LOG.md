@@ -78,6 +78,11 @@ Work after the initial nine rounds focused on parser bounds, hub isolation, and 
 - **Mid-stream `/robots.txt` truncations:** Truncated 2xx `/robots.txt` transfers drop any incomplete trailing line, apply the complete lines already received, and re-check after 60 seconds instead of caching for 24 hours.
 - **Browser extension scope reduction:** Remote browser-node WebSocket mode was removed from `extensions/browser-clipper`; it now operates strictly as a user-initiated Tab Clipper over HTTPS or loopback HTTP.
 
+## Retracted versions and rotated benchmark keys
+
+- **`v2.8.34` benchmark `.env` leak:** Tag `v2.8.34` accidentally included `bench/compare/.env` containing benchmark API keys (a Hub test token plus Tavily, Firecrawl, and TinyFish benchmark keys). All exposed keys were rotated immediately, `.env*` ignore rules were tightened across subdirectories, and CI enforces both a tracked-env-file guard and `gitleaks` scanning on every commit. `v2.8.34` is retracted in `go.mod`.
+- **`v2.9.0`–`v2.9.1` reverted evasion experiment:** On 2026-12-16, tags `v2.9.0` and `v2.9.1` briefly shipped an anti-bot evasion feature. It was removed ~15 hours later in `v2.9.2`. Bypassing anti-bot challenges, spoofing fingerprints, or solving CAPTCHAs is permanently against project policy; both versions are retracted in `go.mod`.
+
 ## Where the tests are
 
 [`internal/browser/security_audit_test.go`](../internal/browser/security_audit_test.go),

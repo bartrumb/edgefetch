@@ -5,11 +5,13 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"io"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/bartrumb/edgefetch/v2/internal/browser"
 	"github.com/bartrumb/edgefetch/v2/internal/classify"
@@ -19,19 +21,18 @@ import (
 )
 
 func TestSECUserAgentAndArtifactContracts(t *testing.T) {
-	// 1. SEC EDGAR User-Agent must not contain parenthesized (+https://...) URL while preserving contact.
+	// 1. SEC EDGAR User-Agent must not contain parenthesized (+https://...) URL while preserving contact,
+	//    and non-SEC companyAPI calls must use the standard EdgeFetch User-Agent through DispatchFetch (robots.txt enforced).
 	var gotSECUa, gotOtherUA string
-	h := NewRouteHandler(RouteDeps{
-		AllowURL:             func(*url.URL) error { return nil },
-		HasBrowserCapability: func() bool { return true },
-		Getenv: func(k string) string {
-			if k == "SEC_CONTACT" {
-				return "bot@edgefetch.dev"
-			}
-			return ""
-		},
-	})
-	h.pubCli = &http.Client{Transport: roundTripFunc(func(req *http.Request) (*http.Response, error) {
+	rt := roundTripFunc(func(req *http.Request) (*http.Response, error) {
+		if req.URL.Path == "/robots.txt" {
+			return &http.Response{
+				StatusCode: http.StatusOK,
+				Header:     http.Header{"Content-Type": []string{"text/plain"}},
+				Body:       io.NopCloser(strings.NewReader("User-agent: *\nAllow: /\n")),
+				Request:    req,
+			}, nil
+		}
 		if strings.HasSuffix(req.URL.Hostname(), "sec.gov") {
 			gotSECUa = req.Header.Get("User-Agent")
 		} else {
@@ -41,19 +42,35 @@ func TestSECUserAgentAndArtifactContracts(t *testing.T) {
 			StatusCode: http.StatusOK,
 			Header:     http.Header{"Content-Type": []string{"application/json"}},
 			Body:       io.NopCloser(strings.NewReader(`{"ok":true}`)),
+			Request:    req,
 		}, nil
-	})}
+	})
+	crawler := crawl.NewCrawler(rt, func(*url.URL) error { return nil }, crawl.DefaultUserAgent, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	crawler.Sleep = func(context.Context, time.Duration) error { return nil }
+	h := NewRouteHandler(RouteDeps{
+		AllowURL:             func(*url.URL) error { return nil },
+		HasBrowserCapability: func() bool { return true },
+		DispatchFetch: func(ctx context.Context, call crawl.FetchCall, _, _ string, _ http.Header) (crawl.FetchReply, string, int, error) {
+			return crawl.ExecuteCallWithTrace(ctx, crawler, call, nil, slog.New(slog.NewTextHandler(io.Discard, nil)), nil), "local", http.StatusOK, nil
+		},
+		Getenv: func(k string) string {
+			if k == "SEC_CONTACT" {
+				return "bot@edgefetch.dev"
+			}
+			return ""
+		},
+	})
 	if body := h.companyAPI(context.Background(), "https://data.sec.gov/submissions/CIK0001477333.json"); body == "" {
 		t.Fatalf("expected SEC companyAPI response")
 	}
-	if gotSECUa != "EdgeFetch bot@edgefetch.dev" || strings.Contains(gotSECUa, "(+https://") {
+	if gotSECUa != extract.AllowlistedUserAgentProfiles["sec-edgar"] || strings.Contains(gotSECUa, "(+https://") {
 		t.Fatalf("unexpected SEC EDGAR User-Agent: %q", gotSECUa)
 	}
 	if body := h.companyAPI(context.Background(), "https://api.github.com/orgs/cloudflare"); body == "" {
 		t.Fatalf("expected GitHub companyAPI response")
 	}
-	if !strings.Contains(gotOtherUA, "EdgeFetch-Company-Profile") || !strings.Contains(gotOtherUA, "bot@edgefetch.dev") {
-		t.Fatalf("unexpected non-SEC User-Agent: %q", gotOtherUA)
+	if gotOtherUA != extract.DefaultPolicyUserAgent || strings.Contains(gotOtherUA, "EdgeFetch-Company-Profile") {
+		t.Fatalf("unexpected non-SEC User-Agent: %q, want %q", gotOtherUA, extract.DefaultPolicyUserAgent)
 	}
 
 	// 2. summarizeHiring filters workplace mode labels like "Hybrid" / "Remote" out of hiring.locations.

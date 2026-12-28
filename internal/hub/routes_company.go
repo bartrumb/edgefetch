@@ -13,7 +13,10 @@ import (
 	"strings"
 	"time"
 
+	"github.com/bartrumb/edgefetch/v2/internal/classify"
 	"github.com/bartrumb/edgefetch/v2/internal/company"
+	"github.com/bartrumb/edgefetch/v2/internal/crawl"
+	"github.com/bartrumb/edgefetch/v2/internal/extract"
 	"github.com/bartrumb/edgefetch/v2/internal/jobs"
 	"github.com/bartrumb/edgefetch/v2/internal/otel"
 )
@@ -143,34 +146,50 @@ func (h *RouteHandler) companyPage(ctx context.Context, pageURL string, hdr http
 	}
 }
 
-// companyAPI reads one of the public JSON APIs the company plan names.
+// companyAPI reads one of the public JSON APIs the company plan names through the standard
+// robots.txt-enforced crawler (DispatchFetch), using EdgeFetch's default User-Agent everywhere
+// except SEC EDGAR where an operator-configured contact is formatted per SEC Fair Access rules.
 func (h *RouteHandler) companyAPI(ctx context.Context, apiURL string) string {
+	if h == nil || h.deps.DispatchFetch == nil {
+		return ""
+	}
 	u, err := url.Parse(apiURL)
 	if err != nil || h.allowURL(u) != nil {
 		return ""
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, apiURL, nil)
-	if err != nil {
+	req := crawl.Request{
+		ID:     "company-api-1",
+		URL:    apiURL,
+		Kind:   classify.KindJSON,
+		Accept: "application/json",
+	}
+	// SEC EDGAR asks every client to name a contact and its Akamai WAF rejects parenthesized URL tokens like `(+https://...)`.
+	host := strings.ToLower(u.Hostname())
+	if host == "sec.gov" || strings.HasSuffix(host, ".sec.gov") {
+		req.UserAgentProfile = "sec-edgar"
+	}
+	rep, _, _, err := h.deps.DispatchFetch(ctx, crawl.FetchCall{
+		MaxSeconds: 20,
+		Options: crawl.Options{
+			Concurrency:   1,
+			IncludeBody:   true,
+			MaxBytes:      maxCompanyJSONBytes,
+			RespectRobots: crawl.Bool(true),
+		},
+		Requests: []crawl.Request{req},
+	}, "", "", nil)
+	if err != nil || len(rep.Results) == 0 {
 		return ""
 	}
-	agentName := "EdgeFetch-Company-Profile (+https://github.com/bartrumb/edgefetch)"
-	// SEC EDGAR asks every client to name a contact and its Akamai WAF rejects parenthesized URL tokens like `(+https://...)`.
-	c, _ := relayCallerOf(ctx)
-	contact := strings.Join(strings.Fields(firstNonEmpty(c.SECContact, h.getenv("SEC_CONTACT"))), " ")
-	host := strings.ToLower(u.Hostname())
-	isSEC := host == "sec.gov" || strings.HasSuffix(host, ".sec.gov")
-	if isSEC {
-		if contact != "" {
-			agentName = "EdgeFetch " + contact[:min(len(contact), 200)]
-		} else {
-			agentName = "EdgeFetch"
-		}
-	} else if contact != "" {
-		agentName += " " + contact[:min(len(contact), 200)]
+	res := rep.Results[0]
+	if res.Status != http.StatusOK || res.Outcome != classify.OutcomeOK {
+		return ""
 	}
-	req.Header.Set("User-Agent", agentName)
-	req.Header.Set("Accept", "application/json")
-	return readAPIBody(h.pubCli, req, maxCompanyJSONBytes)
+	body := decodeReplyBodyString(res)
+	if int64(len(body)) > maxCompanyJSONBytes {
+		return ""
+	}
+	return body
 }
 
 // searchPlaces runs a Google Places text search with the operator's own key.
@@ -182,6 +201,7 @@ func (h *RouteHandler) searchPlaces(ctx context.Context, key, query string) stri
 	if err != nil {
 		return ""
 	}
+	req.Header.Set("User-Agent", extract.DefaultPolicyUserAgent)
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("X-Goog-Api-Key", key)
 	req.Header.Set("X-Goog-FieldMask", search.FieldMask)

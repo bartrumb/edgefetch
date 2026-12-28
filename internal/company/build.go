@@ -83,6 +83,9 @@ func Build(ctx context.Context, req Request, fetch Fetchers) (BuiltProfile, erro
 	if wikidataSearch != "" {
 		next = fetch.wikidataEntity(ctx, &in, wikidataSearch)
 	}
+	if in.WikidataID == "" {
+		next = fetch.wikidataEntityFromAllowedPages(ctx, &in, plan)
+	}
 
 	out := BuiltProfile{GoogleMaps: "not_connected"}
 	placesQuery := ""
@@ -100,7 +103,12 @@ func Build(ctx context.Context, req Request, fetch Fetchers) (BuiltProfile, erro
 	parallel(
 		func() { in.SECSubmissionsJSON = fetch.json(ctx, secSubURL) },
 		func() { in.SECCompanyFactsJSON = fetch.json(ctx, secFactsURL) },
-		func() { in.WikidataLabelsJSON = fetch.json(ctx, next.LabelsURL) },
+		func() {
+			in.WikidataLabelsJSON = fetch.json(ctx, next.LabelsURL)
+			if in.WikidataLabelsJSON == "" && len(next.LabelIDs) > 0 {
+				in.WikidataLabelsJSON = fetch.wikidataEntityBatch(ctx, next.LabelIDs, 6)
+			}
+		},
 		func() {
 			if in.GitHubOrgJSON == "" {
 				in.GitHubOrgJSON = fetch.json(ctx, next.GitHubOrgURL)
@@ -130,8 +138,15 @@ func Build(ctx context.Context, req Request, fetch Fetchers) (BuiltProfile, erro
 
 // wikidataEntity picks the Wikidata entry that belongs to the company, records it in in, and returns what it links to.
 func (f Fetchers) wikidataEntity(ctx context.Context, in *MergeInput, searchJSON string) EntityFollowups {
-	batchURL := Followups(FollowupsInput{WikidataSearchJSON: searchJSON, Domain: in.Domain, Name: in.Name}).WikidataBatchURL
-	entities := f.json(ctx, batchURL)
+	follow := Followups(FollowupsInput{WikidataSearchJSON: searchJSON, Domain: in.Domain, Name: in.Name})
+	entities := f.json(ctx, follow.WikidataBatchURL)
+	if entities == "" && len(follow.Candidates) > 0 {
+		ids := make([]string, 0, len(follow.Candidates))
+		for _, c := range follow.Candidates {
+			ids = append(ids, c.ID)
+		}
+		entities = f.wikidataEntityBatch(ctx, ids, maxSearchCandidates)
+	}
 	if entities == "" {
 		return EntityFollowups{}
 	}
@@ -146,6 +161,78 @@ func (f Fetchers) wikidataEntity(ctx context.Context, in *MergeInput, searchJSON
 		return EntityFollowups{}
 	}
 	return *pick.Followups
+}
+
+// wikidataEntityFromAllowedPages discovers candidate Wikidata QIDs from the company's own pages or
+// robots.txt-allowed English Wikipedia articles, then fetches Special:EntityData/<QID>.json (explicitly
+// allowed by www.wikidata.org/robots.txt) when /w/api.php is disallowed.
+func (f Fetchers) wikidataEntityFromAllowedPages(ctx context.Context, in *MergeInput, plan PlanOutput) EntityFollowups {
+	var qids []string
+	seen := map[string]bool{}
+	addHTML := func(html string) {
+		for _, q := range ExtractWikidataQIDsFromHTML(html) {
+			if !seen[q] && len(qids) < maxSearchCandidates {
+				seen[q] = true
+				qids = append(qids, q)
+			}
+		}
+	}
+	if in.Homepage != nil {
+		addHTML(in.Homepage.HTML)
+	}
+	if in.About != nil {
+		addHTML(in.About.HTML)
+	}
+	if len(qids) == 0 {
+		wikiURLs := WikipediaCandidateURLs(plan.Name, plan.Domain)
+		pages := make([]*HomepageInput, len(wikiURLs))
+		fns := make([]func(), len(wikiURLs))
+		for i, wu := range wikiURLs {
+			i, wu := i, wu
+			fns[i] = func() { pages[i] = f.page(ctx, wu) }
+		}
+		parallel(fns...)
+		for _, p := range pages {
+			if p != nil {
+				addHTML(p.HTML)
+			}
+		}
+	}
+	if len(qids) == 0 {
+		return EntityFollowups{}
+	}
+	entities := f.wikidataEntityBatch(ctx, qids, maxSearchCandidates)
+	if entities == "" {
+		return EntityFollowups{}
+	}
+	pick := PickWikidataEntity(PickInput{
+		EntityJSONs: []string{entities}, Domain: in.Domain, Name: in.Name,
+	})
+	if !pick.OK || pick.QID == "" {
+		return EntityFollowups{}
+	}
+	in.WikidataID, in.WikidataEntityJSON = pick.QID, entities
+	if pick.Followups == nil {
+		return EntityFollowups{}
+	}
+	return *pick.Followups
+}
+
+func (f Fetchers) wikidataEntityBatch(ctx context.Context, qids []string, limit int) string {
+	if limit <= 0 || len(qids) == 0 {
+		return ""
+	}
+	if len(qids) > limit {
+		qids = qids[:limit]
+	}
+	bodies := make([]string, len(qids))
+	fns := make([]func(), len(qids))
+	for i, q := range qids {
+		i, u := i, WikidataEntityURL(q)
+		fns[i] = func() { bodies[i] = f.json(ctx, u) }
+	}
+	parallel(fns...)
+	return MergeWikidataEntityBodies(bodies)
 }
 
 func (f Fetchers) page(ctx context.Context, url string) *HomepageInput {

@@ -129,33 +129,6 @@ func Build(ctx context.Context, req Request, fetch Fetchers) (BuiltProfile, erro
 	return out, nil
 }
 
-// wikidataEntity picks the Wikidata entry that belongs to the company, records it in in, and returns what it links to.
-func (f Fetchers) wikidataEntity(ctx context.Context, in *MergeInput, searchJSON string) EntityFollowups {
-	follow := Followups(FollowupsInput{WikidataSearchJSON: searchJSON, Domain: in.Domain, Name: in.Name})
-	entities := f.json(ctx, follow.WikidataBatchURL)
-	if entities == "" && len(follow.Candidates) > 0 {
-		ids := make([]string, 0, len(follow.Candidates))
-		for _, c := range follow.Candidates {
-			ids = append(ids, c.ID)
-		}
-		entities = f.wikidataEntityBatch(ctx, ids, maxSearchCandidates)
-	}
-	if entities == "" {
-		return EntityFollowups{}
-	}
-	pick := PickWikidataEntity(PickInput{
-		WikidataSearchJSON: searchJSON, EntityJSONs: []string{entities}, Domain: in.Domain, Name: in.Name,
-	})
-	if !pick.OK || pick.QID == "" {
-		return EntityFollowups{}
-	}
-	in.WikidataID, in.WikidataEntityJSON = pick.QID, entities
-	if pick.Followups == nil {
-		return EntityFollowups{}
-	}
-	return *pick.Followups
-}
-
 // wikidataEntityFromAllowedPages discovers candidate Wikidata QIDs from the company's own pages or
 // robots.txt-allowed English Wikipedia articles, then fetches Special:EntityData/<QID>.json (explicitly
 // allowed by www.wikidata.org/robots.txt) when /w/api.php is disallowed.

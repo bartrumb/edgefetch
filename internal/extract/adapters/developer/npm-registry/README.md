@@ -7,7 +7,7 @@ Upgrades npmjs.com package pages to registry.npmjs.org metadata: version, descri
 - **Category:** `developer`
 - **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
-- **Domains:** `npmjs.com`, `www.npmjs.com`, `registry.npmjs.org`
+- **Domains:** `npmjs.com`, `www.npmjs.com`
 
 ## Example URLs
 
@@ -19,9 +19,9 @@ Upgrades npmjs.com package pages to registry.npmjs.org metadata: version, descri
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
 | `twin` | `npm-registry#twin-0` | prefix: `/package/@`, `/package/{scopeNoAt}/{pkg}/v/{requestedVer}` | Pure Data (`DSL v1`, `json` twin) | - |
-| `twin` | `npm-registry#twin-1` | prefix: `/package/@`, `/package/{scopeNoAt}/{pkg}` \| hosts: `registry.npmjs.org`, `/{scopeNoAt}/{pkg}` | Pure Data (`DSL v1`, `json` twin) | - |
+| `twin` | `npm-registry#twin-1` | prefix: `/package/@`, `/package/{scopeNoAt}/{pkg}` | Pure Data (`DSL v1`, `json` twin) | - |
 | `twin` | `npm-registry#twin-2` | `/package/{pkg}/v/{requestedVer}` | Pure Data (`DSL v1`, `json` twin) | - |
-| `twin` | `npm-registry#twin-3` | `/package/{pkg}` \| hosts: `registry.npmjs.org`, `/{pkg}` | Pure Data (`DSL v1`, `json` twin) | - |
+| `twin` | `npm-registry#twin-3` | `/package/{pkg}` | Pure Data (`DSL v1`, `json` twin) | - |
 
 ## Fixtures & Testing
 

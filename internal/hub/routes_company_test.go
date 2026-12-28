@@ -71,8 +71,6 @@ func attachCompanyAPIReplies(t *testing.T, h *RouteHandler, apis *fakeAPIs) {
 	}
 }
 
-const wikidataAPI = "https://www.wikidata.org/w/api.php?action="
-
 func TestExecuteCompanyMergesItsSources(t *testing.T) {
 	var calls [][]crawl.Request
 	h := mapTestSite{

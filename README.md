@@ -6,7 +6,7 @@
 
 <p align="center">
   <strong>Turn any public URL into clean Markdown or JSON for AI agents.</strong><br>
-  Single static Go binary · 1 external Go dependency · 375/442 site adapters verified keyless · Local CLI &amp; stdio MCP (MIT).
+  Single static Go binary · 1 external Go dependency · 375/442 site adapters verified keyless (~360–375 in live weekly runs) · Local CLI &amp; stdio MCP (MIT).
 </p>
 
 <p align="center">
@@ -14,7 +14,7 @@
   <a href="https://github.com/bartrumb/edgefetch/releases/latest"><img src="https://img.shields.io/github/v/release/bartrumb/edgefetch" alt="Release"></a>
   <a href="https://edgefetch.dev"><img src="https://img.shields.io/badge/docs-edgefetch.dev-0ea5e9" alt="Docs"></a>
   <a href="https://pkg.go.dev/github.com/bartrumb/edgefetch/v2"><img src="https://pkg.go.dev/badge/github.com/bartrumb/edgefetch/v2.svg" alt="Go Reference"></a>
-  <a href="https://registry.modelcontextprotocol.io"><img src="https://img.shields.io/badge/MCP_Registry-io.github.bartrumb%2Fedgefetch-10b981" alt="Official MCP Registry"></a>
+  <a href="https://registry.modelcontextprotocol.io/v0.1/servers/io.github.bartrumb%2Fedgefetch/versions/latest"><img src="https://img.shields.io/badge/MCP_Registry-io.github.bartrumb%2Fedgefetch-10b981" alt="Official MCP Registry"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT License"></a>
   <a href="https://github.com/bartrumb/edgefetch/stargazers"><img src="https://img.shields.io/github/stars/bartrumb/edgefetch?style=flat" alt="GitHub Stars"></a>
 </p>
@@ -48,7 +48,7 @@ brew install bartrumb/tap/edgefetch                                  # macOS & L
 go install github.com/bartrumb/edgefetch/v2/cmd/edgefetch@latest     # Go 1.26+
 ```
 
-Signed binaries for Linux, macOS, Windows, and FreeBSD (amd64, arm64, armv7, mipsle) are on [GitHub Releases](https://github.com/bartrumb/edgefetch/releases/latest) with Ed25519 checksum signatures and SLSA build attestations.
+Signed binaries for Linux, macOS, Windows, and FreeBSD (amd64, arm64, armv7, mipsle) are on [GitHub Releases](https://github.com/bartrumb/edgefetch/releases/latest) with Ed25519 checksum signatures and [SLSA build attestations](https://github.com/bartrumb/edgefetch/attestations).
 
 ```bash
 edgefetch scrape https://go.dev/doc/effective_go               # Clean Markdown
@@ -62,7 +62,7 @@ edgefetch doctor                                               # Check Chrome, a
 
 EdgeFetch is a single static Go binary (`edgefetch scrape` and local `edgefetch mcp`) that checks official site APIs first via declarative YAML adapters, falls back to polite HTTP/1.1 extraction or local Chrome when needed, and enforces `robots.txt` plus post-DNS IP checks on every hop.
 
-**1. API-first with live-verified adapters.** In the 2026-12-27 strict live sweep ([`docs/adapters/live-status.json`](docs/adapters/live-status.json)), **375 of 442** declarative YAML adapters fired directly keyless out of the box (`extractorId` matching `adapter.id` or a declared route ID, HTTP 2xx, non-error output; **67** required a user-supplied API key or opt-in page-key setting and are fixture-tested only, not live-tested against upstream APIs, **0** were refused by site anti-bot checks, **0** were disallowed by `robots.txt` and are not bypassed, and **0** failed on their public demo URL). Previously removed `robots.txt`-disallowed, anti-bot-blocked, and broken adapters are tracked in [`docs/adapters/removed-adapters.json`](docs/adapters/removed-adapters.json) so they are not re-added. A weekly automated workflow ([`.github/workflows/adapter-rot-monitor.yml`](.github/workflows/adapter-rot-monitor.yml)) re-probes every adapter and updates a rolling health issue when upstream sites change. Adapters are data manifests (no user-supplied scripts; a few built-in Go parsers handle complex binary/feed formats). Try them live in the [browser WASM playground](https://edgefetch.dev/adapters/playground/).
+**1. API-first with live-verified adapters.** In the 2026-12-27 baseline sweep ([`docs/adapters/live-status.json`](docs/adapters/live-status.json)), **375 of 442** declarative YAML adapters fired directly keyless out of the box (`extractorId` matching `adapter.id` or a declared route ID, HTTP 2xx, non-error output; **67** required a user-supplied API key or opt-in page-key setting and are fixture-tested only, not live-tested against upstream APIs). Across live runs, **~360–375** adapters typically succeed keyless while **~10–15** Cloudflare/WAF-fronted sites intermittently return anti-bot challenges (tracked openly in the [weekly `adapter-health` issue](https://github.com/bartrumb/edgefetch/issues?q=label%3Aadapter-health)). The sweep probes each adapter's primary `exampleUrl` (plus its first HTML `exampleUrl` when `exampleUrls[0]` is a raw API or feed endpoint). Previously removed `robots.txt`-disallowed, anti-bot-blocked, and broken adapters are tracked in [`docs/adapters/removed-adapters.json`](docs/adapters/removed-adapters.json) so they are not re-added. A weekly automated workflow ([`.github/workflows/adapter-rot-monitor.yml`](.github/workflows/adapter-rot-monitor.yml)) re-probes every adapter and updates the rolling health issue when upstream sites change. Adapters are data manifests (no user-supplied scripts; a few built-in Go parsers handle complex binary/feed formats). Try them live in the [browser WASM playground](https://edgefetch.dev/adapters/playground/).
 
 | You ask for | EdgeFetch reads |
 |---|---|
@@ -128,7 +128,7 @@ You do not need a hub, Docker, or Cloudflare to use EdgeFetch locally. If you wa
 - **Self-hosted Go Hub (`edgefetch --mode=hub`)** — single-binary HTTP API, OAuth 2.1 `/mcp`, `/admin` console, BM25 collections, and multi-node fleet over outbound WebSockets.
 - **Cloudflare Worker Hub (`hub/`)** — runs the same Go engine compiled to WASI WebAssembly on Cloudflare Workers + D1/R2/Durable Objects, dispatching fetches out to your nodes.
 
-Start the local Docker stack (Go Hub + 2 sandboxed worker nodes, bound strictly to `127.0.0.1:8787`):
+Start the local Docker stack (Go Hub + 2 confined worker nodes, bound strictly to `127.0.0.1:8787`; see `SECURITY.md` for OS user-namespace sandbox vs container MAC + loopback-proxy confinement on Ubuntu 24.04+):
 
 ```bash
 git clone https://github.com/bartrumb/edgefetch.git && cd edgefetch

@@ -2,8 +2,8 @@
   "adapterId": "small-search",
   "mode": "twin",
   "allowPageKeyTwins": true,
-  "inputUrl": "https://searchserverapi1.com/getresults?apiKey=3O4A8B9F4q&q=brew&output=json&maxResults=10",
-  "expectedFetchUrl": "https://searchserverapi1.com/getresults?apiKey=3O4A8B9F4q&q=brew&output=json&maxResults=10",
+  "inputUrl": "https://searchserverapi1.com/getresults?apiKey=YOUR_API_KEY&q=brew&output=json&maxResults=10",
+  "expectedFetchUrl": "https://searchserverapi1.com/getresults?apiKey=YOUR_API_KEY&q=brew&output=json&maxResults=10",
   "mockPayload": "{\"totalItems\":2,\"hasItems\":true,\"startIndex\":0,\"itemsPerPage\":10,\"currentItemCount\":2,\"items\":[{\"product_id\":\"101\",\"title\":\"AeroPress Coffee Maker\",\"product_code\":\"AP-101\",\"price\":\"39.95\",\"link\":\"https://searchanise-demo.mybigcommerce.com/aeropress-coffee-maker/\"},{\"product_id\":\"102\",\"title\":\"Cold Brew Carafe\",\"product_code\":\"CB-102\",\"price\":\"29.00\",\"link\":\"https://searchanise-demo.mybigcommerce.com/cold-brew-carafe/\"}]}",
   "expectTitleIncludes": "brew",
   "expectMarkdownIncludes": [

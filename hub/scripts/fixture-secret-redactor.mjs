@@ -66,6 +66,11 @@ export const SECRET_PATTERNS = [
       return `${padToLength('eyJREDACTED', h.length)}.${padToLength('eyJREDACTED', p.length)}.${padToLength('REDACTED', s.length)}`;
     },
   },
+  {
+    name: 'searchanise_api_key',
+    regex: /(\bsearchserverapi\d*\.com\/[^\s"']*?[?&]apiKey=)(?!YOUR_API_KEY|REDACTED)[0-9A-Za-z]{8,16}\b/g,
+    redact: (m) => m.replace(/([?&]apiKey=)[0-9A-Za-z]{8,16}$/, '$1YOUR_API_KEY'),
+  },
 ];
 
 export function redactFixtureSecrets(inputText) {

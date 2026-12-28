@@ -105,15 +105,16 @@ jobs:
           gh label create "$LABEL" --repo "$REPO" --color "d93f0b" --description "Automated weekly live adapter health monitor" --force || true
 
           BROKEN=$(node -e "const s = JSON.parse(require('fs').readFileSync('/tmp/adapter-rot-summary.json','utf8')); console.log(s.brokenCount || 0);")
+          ROBOTS=$(node -e "const s = JSON.parse(require('fs').readFileSync('/tmp/adapter-rot-summary.json','utf8')); console.log(s.robotsCount || 0);")
           REGR=$(node -e "const s = JSON.parse(require('fs').readFileSync('/tmp/adapter-rot-summary.json','utf8')); console.log(s.regressionsCount || 0);")
           ISSUE_NUM=$(gh issue list --repo "$REPO" --state open --label "$LABEL" --json number,title --jq ".[] | select(.title == \"$TITLE\") | .number" | head -n 1 || true)
 
-          if [ "$BROKEN" -gt 0 ] || [ "$REGR" -gt 0 ]; then
+          if [ "$BROKEN" -gt 0 ] || [ "$ROBOTS" -gt 0 ] || [ "$REGR" -gt 0 ]; then
             if [ -n "$ISSUE_NUM" ]; then
               gh issue edit "$ISSUE_NUM" --repo "$REPO" --body-file /tmp/adapter-rot-report.md
               if [ "$REGR" -gt 0 ]; then
                 REGR_LIST=$(node -e "const s = JSON.parse(require('fs').readFileSync('/tmp/adapter-rot-summary.json','utf8')); console.log((s.regressions || []).map(x => '- \`' + x + '\`').join('\n'));")
-                gh issue comment "$ISSUE_NUM" --repo "$REPO" --body "New weekly regressions detected (\`works\` -> \`broken\`):"$'\n\n'"$REGR_LIST"
+                gh issue comment "$ISSUE_NUM" --repo "$REPO" --body "New weekly regressions detected (\`works\` -> non-\`works\`):"$'\n\n'"$REGR_LIST"
               fi
             else
               gh issue create --repo "$REPO" --title "$TITLE" --label "$LABEL" --body-file /tmp/adapter-rot-report.md

@@ -183,15 +183,79 @@ func ResolveHostPolicyDefaults(host string) AdapterPolicy {
 	}
 }
 
-// ResolveEffectiveUserAgent resolves an allowlisted User-Agent profile override for a request/host,
-// never accepting arbitrary unvetted caller User-Agent strings.
-func ResolveEffectiveUserAgent(profile, host, fallback string) string {
-	key := strings.ToLower(strings.TrimSpace(profile))
-	if key == "" && strings.TrimSpace(host) != "" {
-		key = ResolveHostPolicyDefaults(host).UserAgentProfile
+// ExtractSafeContactEmail extracts the first safe ASCII contact email (<= 96 chars, stripping anything
+// after CR/LF) from an operator-configured SEC_CONTACT or EDGEFETCH_USER_AGENT string.
+func ExtractSafeContactEmail(s string) string {
+	if idx := strings.IndexAny(s, "\r\n"); idx >= 0 {
+		s = s[:idx]
 	}
-	if mapped, ok := AllowlistedUserAgentProfiles[key]; ok && IsValidUserAgentHeaderValue(mapped) {
-		return mapped
+	for _, field := range strings.Fields(s) {
+		cand := strings.Trim(field, "()<>[]{},;\"'")
+		cand = strings.TrimPrefix(cand, "mailto:")
+		if len(cand) < 6 || len(cand) > 96 {
+			continue
+		}
+		at := strings.IndexByte(cand, '@')
+		if at <= 0 || at >= len(cand)-3 || strings.IndexByte(cand[at+1:], '@') >= 0 {
+			continue
+		}
+		localPart, domainPart := cand[:at], cand[at+1:]
+		dot := strings.LastIndexByte(domainPart, '.')
+		if dot <= 0 || dot >= len(domainPart)-2 {
+			continue
+		}
+		valid := true
+		for i := 0; i < len(localPart); i++ {
+			c := localPart[i]
+			if !((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '.' || c == '_' || c == '%' || c == '+' || c == '-') {
+				valid = false
+				break
+			}
+		}
+		for i := 0; valid && i < len(domainPart); i++ {
+			c := domainPart[i]
+			if !((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '.' || c == '-') {
+				valid = false
+				break
+			}
+		}
+		if valid {
+			return cand
+		}
+	}
+	return ""
+}
+
+// ResolveEffectiveUserAgent resolves an allowlisted User-Agent profile override for a request/host,
+// never accepting arbitrary unvetted caller User-Agent strings, while honoring operator-configured
+// contact emails (via `profile:email` or operator `fallback` User-Agent).
+func ResolveEffectiveUserAgent(profile, host, fallback string) string {
+	trimmedProfile := strings.TrimSpace(profile)
+	baseKey, rawSuffix, hasSuffix := strings.Cut(trimmedProfile, ":")
+	baseKey = strings.ToLower(strings.TrimSpace(baseKey))
+	contactEmail := ""
+	if hasSuffix {
+		contactEmail = ExtractSafeContactEmail(rawSuffix)
+	}
+	if contactEmail == "" {
+		contactEmail = ExtractSafeContactEmail(fallback)
+	}
+	fromHostDefault := false
+	if baseKey == "" && strings.TrimSpace(host) != "" {
+		baseKey = ResolveHostPolicyDefaults(host).UserAgentProfile
+		fromHostDefault = baseKey != ""
+	}
+	if mapped, ok := AllowlistedUserAgentProfiles[baseKey]; ok {
+		if contactEmail != "" && !strings.EqualFold(contactEmail, "bot@edgefetch.dev") {
+			mapped = strings.Replace(mapped, "bot@edgefetch.dev", contactEmail, 1)
+		} else if fromHostDefault {
+			if fb := strings.TrimSpace(fallback); fb != "" && fb != DefaultPolicyUserAgent && IsValidUserAgentHeaderValue(fb) {
+				return fb
+			}
+		}
+		if IsValidUserAgentHeaderValue(mapped) {
+			return mapped
+		}
 	}
 	if IsValidUserAgentHeaderValue(fallback) {
 		return strings.TrimSpace(fallback)

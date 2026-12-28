@@ -457,6 +457,22 @@ func autoColumnsPlain(v any, maxChars int) string {
 	return s
 }
 
+// autoColumnsCellPlain renders one Markdown table cell as single-line plain text, appending an ellipsis when
+// maxChars actually truncates the cell so statute or data values are never cut silently.
+func autoColumnsCellPlain(v any, maxChars int) string {
+	s := ScalarToString(v)
+	if s == "" {
+		return ""
+	}
+	s = stripTagsInlineLinear(s)
+	if maxChars > 0 {
+		if cut := sliceUTF16UnitsMax(s, maxChars); len(cut) < len(s) {
+			return strings.TrimSpace(sliceUTF16UnitsMax(s, max(1, maxChars-1))) + "…"
+		}
+	}
+	return s
+}
+
 // autoColumnsSourceKeyOrder returns row's keys in source order for `order: document`: the `singleObjectPath` object,
 // or the `arrayPath` element that is row itself (map identity, so a filtered or sorted row still traces; a rebuilt
 // row does not). orderedKeys reads the raw body (kvTable key order) and falls back to sorted keys. nil when the
@@ -661,7 +677,7 @@ func (t autoColumnsTable) cells(ac *AutoColumnsSpec, row map[string]any) (out []
 	}
 	out = make([]string, len(t.keys))
 	for i, k := range t.keys {
-		if v := autoColumnsPlain(row[k], cellMax); v != "" {
+		if v := autoColumnsCellPlain(row[k], cellMax); v != "" {
 			out[i] = escapeMarkdownBrackets(v)
 			nonEmpty = true
 		} else {

@@ -130,7 +130,7 @@ func TestBatchKeepsRefusedPagesInPlace(t *testing.T) {
 func TestOptions(t *testing.T) {
 	p := planURL(map[string]any{"url": "https://example.com/", "pauseMs": 0.0, "pauseJitterMs": 99999.0, "maxBytes": 1e9, "respectRobots": false, "ifNoneMatch": `"v1"`})
 	o := p.Options
-	if !o.IncludeBody || o.RespectRobots || *o.PauseMs != 0 || *o.PauseJitterMs != 15_000 || o.MaxBytes != maxNodeBytes || o.Concurrency != 0 {
+	if !o.IncludeBody || o.RespectRobots || *o.PauseMs != minPauseMs || *o.PauseJitterMs != 15_000 || o.MaxBytes != maxNodeBytes || o.Concurrency != 0 {
 		t.Errorf("%+v", o)
 	}
 	if p.Notes["effectivePauseMs"] != minPauseMs || p.Notes["politenessFloorNote"] == nil || p.Requests[0].IfNoneMatch != `"v1"` {

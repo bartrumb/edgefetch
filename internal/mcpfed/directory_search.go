@@ -36,6 +36,7 @@ type directory struct {
 
 type directoryPage struct {
 	url, queryParam, limitParam string
+	extraParams                 map[string]string
 	// alwaysQuery sends the query parameter even when the query is empty.
 	alwaysQuery bool
 	html        bool
@@ -51,7 +52,12 @@ func jsonDirectory(parse func(json.RawMessage, string) ([]NormalizedMCPRegistryE
 var directories = []directory{
 	{
 		source: "officialRegistry", label: "Official MCP Registry",
-		pages: []directoryPage{{url: OfficialMCPRegistryURL, queryParam: "search", limitParam: "limit"}},
+		pages: []directoryPage{{
+			url:         OfficialMCPRegistryURL,
+			queryParam:  "search",
+			limitParam:  "limit",
+			extraParams: map[string]string{"version": "latest"},
+		}},
 		parse: jsonDirectory(ParseOfficialRegistryPayload),
 	},
 	{
@@ -191,6 +197,9 @@ func (s DirectorySearch) Requests() []DirectoryRequest {
 			if page.limitParam != "" {
 				query.Set(page.limitParam, strconv.Itoa(s.upstreamLimit()))
 			}
+			for k, v := range page.extraParams {
+				query.Set(k, v)
+			}
 			address := page.url
 			if len(query) > 0 {
 				address += "?" + query.Encode()
@@ -202,7 +211,7 @@ func (s DirectorySearch) Requests() []DirectoryRequest {
 		}
 		requests = append(requests, DirectoryRequest{
 			Source: d.source, URLs: urls,
-			Headers: map[string]string{"accept": accept, "user-agent": "EdgeFetch-MCP-Registry (+https://edgefetch.dev)"},
+			Headers: map[string]string{"accept": accept, "user-agent": "EdgeFetch (bot@edgefetch.dev)"},
 		})
 	}
 	return requests

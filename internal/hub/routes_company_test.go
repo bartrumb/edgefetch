@@ -71,8 +71,6 @@ func attachCompanyAPIReplies(t *testing.T, h *RouteHandler, apis *fakeAPIs) {
 	}
 }
 
-const wikidataAPI = "https://www.wikidata.org/w/api.php?action="
-
 func TestExecuteCompanyMergesItsSources(t *testing.T) {
 	var calls [][]crawl.Request
 	h := mapTestSite{
@@ -86,11 +84,13 @@ func TestExecuteCompanyMergesItsSources(t *testing.T) {
 		"https://boards-api.greenhouse.io/v1/boards/examplecorp/jobs/7?content=true": {
 			Body: `{"id":7,"title":"Staff Engineer","absolute_url":"https://boards.greenhouse.io/examplecorp/jobs/7","location":{"name":"Remote"},"content":"Build things."}`,
 		},
+		"https://en.wikipedia.org/wiki/Examplecorp": {
+			ContentType: "text/html",
+			Body:        `<html><head><title>Examplecorp - Wikipedia</title><script>RLCONF={"wgWikibaseItemId":"Q2"};</script></head><body><h1>Examplecorp</h1></body></html>`,
+		},
 	}.handler(t, &calls)
 	apis := &fakeAPIs{replies: map[string]string{
-		wikidataAPI + "wbsearchentities": `{"search":[{"id":"Q1","label":"Examplecorp","description":"comic book"},{"id":"Q2","label":"Examplecorp","description":"American company"}]}`,
-		wikidataAPI + "wbgetentities": `{"entities":{"Q1":{"id":"Q1","labels":{"en":{"value":"Examplecorp"}},"claims":{}},` +
-			`"Q2":{"id":"Q2","labels":{"en":{"value":"Examplecorp"}},"claims":{"P856":[{"rank":"normal","mainsnak":{"snaktype":"value","datavalue":{"type":"string","value":"https://www.examplecorp.com/"}}}]}}}}`,
+		"https://www.wikidata.org/wiki/Special:EntityData/Q2.json": `{"entities":{"Q2":{"id":"Q2","labels":{"en":{"value":"Examplecorp"}},"claims":{"P856":[{"rank":"normal","mainsnak":{"snaktype":"value","datavalue":{"type":"string","value":"https://www.examplecorp.com/"}}}]}}}}`,
 	}}
 	attachCompanyAPIReplies(t, h, apis)
 	h.pubCli = &http.Client{Transport: apis}
@@ -115,8 +115,8 @@ func TestExecuteCompanyMergesItsSources(t *testing.T) {
 		if strings.ContainsAny(ua, "\r\n") || strings.Contains(ua, "EdgeFetch-Company-Profile") {
 			t.Errorf("unexpected User-Agent for %s = %q", r.URL, ua)
 		}
-		if strings.HasSuffix(r.URL.Hostname(), "sec.gov") && ua != extract.AllowlistedUserAgentProfiles["sec-edgar"] {
-			t.Errorf("SEC User-Agent = %q, want %q", ua, extract.AllowlistedUserAgentProfiles["sec-edgar"])
+		if strings.HasSuffix(r.URL.Hostname(), "sec.gov") && ua != "EdgeFetch (ops@example.com; sec-edgar-client)" {
+			t.Errorf("SEC User-Agent = %q, want %q", ua, "EdgeFetch (ops@example.com; sec-edgar-client)")
 		}
 	}
 }
@@ -250,10 +250,13 @@ func TestExecuteCompanyReportsSECSkippedWithoutContact(t *testing.T) {
 	var calls [][]crawl.Request
 	h := mapTestSite{
 		"https://examplecorp.com/": {ContentType: "text/html", Body: `<html><head><title>Examplecorp</title></head><body><h1>Examplecorp</h1></body></html>`},
+		"https://en.wikipedia.org/wiki/Examplecorp": {
+			ContentType: "text/html",
+			Body:        `<html><head><title>Examplecorp - Wikipedia</title><script>RLCONF={"wgWikibaseItemId":"Q2"};</script></head><body><h1>Examplecorp</h1></body></html>`,
+		},
 	}.handler(t, &calls)
 	apis := &fakeAPIs{replies: map[string]string{
-		wikidataAPI + "wbsearchentities": `{"search":[{"id":"Q2","label":"Examplecorp","description":"American company"}]}`,
-		wikidataAPI + "wbgetentities": `{"entities":{"Q2":{"id":"Q2","labels":{"en":{"value":"Examplecorp"}},"claims":{` +
+		"https://www.wikidata.org/wiki/Special:EntityData/Q2.json": `{"entities":{"Q2":{"id":"Q2","labels":{"en":{"value":"Examplecorp"}},"claims":{` +
 			`"P856":[{"rank":"normal","mainsnak":{"snaktype":"value","datavalue":{"type":"string","value":"https://examplecorp.com/"}}}],` +
 			`"P5531":[{"rank":"normal","mainsnak":{"snaktype":"value","datavalue":{"type":"string","value":"0001477333"}}}]}}}}`,
 	}}

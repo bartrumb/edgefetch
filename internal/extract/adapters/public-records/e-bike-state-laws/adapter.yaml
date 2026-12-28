@@ -4,7 +4,7 @@ id: e-bike-state-laws
 name: "E-Bike State Laws & Legislative Citations (NCSL & State Statutes)"
 category: public-records
 dsl: 2
-description: "Extracts electric-bicycle state legislation and statutory definitions from NCSL and state statute portals with markdown citations to Cornell LII and LegiScan (disjoint from ebike-state-laws)."
+description: "Extracts electric-bicycle state legislation, class definitions, and statutory provisions from NCSL and state statute portals (disjoint from ebike-state-laws)."
 domains:
   - ncsl.org
   - www.ncsl.org
@@ -471,7 +471,7 @@ htmlRoutes:
               defaultFirstHeader: Metric
               maxCols: 8
               headerMaxChars: 64
-              cellMaxChars: 120
+              cellMaxChars: 1000
               emptyValue: ""
               skipEmptyRows: true
               headerFallback: Col {n}
@@ -484,7 +484,7 @@ htmlRoutes:
               defaultFirstHeader: Metric
               maxCols: 8
               headerMaxChars: 64
-              cellMaxChars: 120
+              cellMaxChars: 1000
               emptyValue: ""
               skipEmptyRows: true
               headerFallback: Col {n}
@@ -497,7 +497,7 @@ htmlRoutes:
               defaultFirstHeader: Metric
               maxCols: 8
               headerMaxChars: 64
-              cellMaxChars: 120
+              cellMaxChars: 1000
               emptyValue: ""
               skipEmptyRows: true
               headerFallback: Col {n}

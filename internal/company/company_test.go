@@ -239,19 +239,6 @@ func TestURLBuilders(t *testing.T) {
 	}
 }
 
-func TestFollowups(t *testing.T) {
-	f := Followups(FollowupsInput{WikidataSearchJSON: searchAcme})
-	if len(f.Candidates) != 3 || len(f.WikidataEntityURLs) != 3 || f.Candidates[1].ID != "Q900002" {
-		t.Fatalf("followups %+v", f)
-	}
-	if !strings.Contains(f.WikidataBatchURL, "ids=Q900001%7CQ900002%7CQ900003") {
-		t.Errorf("batch %q", f.WikidataBatchURL)
-	}
-	if e := Followups(FollowupsInput{WikidataSearchJSON: "not json"}); len(e.Candidates) != 0 || e.WikidataEntityURLs == nil {
-		t.Errorf("bad json %+v", e)
-	}
-}
-
 func TestPickWikidataEntity(t *testing.T) {
 	batch := wdEntities(decoyEntity(), acmeEntity())
 	cases := []struct {

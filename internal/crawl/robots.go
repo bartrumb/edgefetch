@@ -351,8 +351,18 @@ func (c *Crawler) fetchRobotsWithUA(ctx context.Context, target *url.URL, userAg
 		}
 		raw, readErr := io.ReadAll(io.LimitReader(resp.Body, politeness.RobotsMaxBytes+1))
 		_ = resp.Body.Close()
-		if len(raw) > politeness.RobotsMaxBytes || readErr != nil {
-			// The last line may be cut by the size cap, a mid-stream cutoff, or the 5 s tarpit deadline, so only whole lines count.
+		isTarpitDeadline := readErr != nil &&
+			(errors.Is(readErr, context.DeadlineExceeded) || errors.Is(robotsCtx.Err(), context.DeadlineExceeded)) &&
+			ctx.Err() == nil
+		if readErr != nil && !isTarpitDeadline {
+			return &politeness.RobotsEntry{
+				Distressed: true,
+				Reason:     "robots_unreachable: mid-stream read error",
+				ExpiresAt:  now.Add(politeness.RobotsDistressTTL),
+			}, politeness.DefaultThrottlePause
+		}
+		if len(raw) > politeness.RobotsMaxBytes || isTarpitDeadline {
+			// The last line may be cut by the size cap or the 5 s tarpit deadline, so only whole lines count.
 			raw = raw[:min(len(raw), politeness.RobotsMaxBytes)]
 			if nl := strings.LastIndexAny(string(raw), "\r\n\u0085\u2028\u2029"); nl >= 0 {
 				raw = raw[:nl]
@@ -366,7 +376,7 @@ func (c *Crawler) fetchRobotsWithUA(ctx context.Context, target *url.URL, userAg
 		if slash := strings.IndexByte(uaProduct, '/'); slash > 0 {
 			uaProduct = uaProduct[:slash]
 		}
-		if readErr != nil {
+		if isTarpitDeadline {
 			return politeness.ParseRobotsTxt(string(raw), uaProduct, now.Add(politeness.RobotsDistressTTL)), 0
 		}
 		entry := politeness.ParseRobotsTxt(string(raw), uaProduct, now.Add(ttl))

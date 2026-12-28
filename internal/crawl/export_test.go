@@ -15,8 +15,8 @@ import (
 //   - 2xx: parse rules and cache for Cache-Control max-age clamped to [60s, RobotsCacheTTL (24h)].
 //   - 4xx except 429 (e.g. 404, 403, 410): "unavailable" -> allow all for clamped Cache-Control max-age / RobotsCacheTTL (24h).
 //   - NXDOMAIN (`IsNotFound` / `"no such host"` without timeout): `DNSNotFound: true` -> `"dns_not_found"` (never `robots_unreachable`).
-//   - 429, 5xx or a redirect to a forbidden address: "unreachable" -> disallow all for RobotsDistressTTL (60s).
-//   - No answer (timeout, network error): allow all for RobotsDistressTTL. A file cut off midway counts up to its last whole line.
+//   - 429, 5xx, mid-stream body read error, or redirect to a forbidden address: "unreachable" -> disallow all for RobotsDistressTTL (60s).
+//   - No answer before headers (timeout, network error): allow all for RobotsDistressTTL. A 5 s tarpit timeout on the body counts up to its last whole line.
 func (c *Crawler) fetchRobots(ctx context.Context, target *url.URL) (*politeness.RobotsEntry, time.Duration) {
 	return c.fetchRobotsWithUA(ctx, target, c.userAgent)
 }

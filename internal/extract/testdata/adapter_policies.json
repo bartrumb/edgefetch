@@ -2113,7 +2113,7 @@
  {
   "name": "searchserverapi1.com/getresults",
   "args": {
-   "url": "https://searchserverapi1.com/getresults?apiKey=3O4A8B9F4q&q=brew&output=json&maxResults=10"
+   "url": "https://searchserverapi1.com/getresults?apiKey=YOUR_API_KEY&q=brew&output=json&maxResults=10"
   },
   "want": {
    "adapterId": "small-search"
@@ -3156,7 +3156,7 @@
  {
   "name": "www.searchserverapi.com/getresults",
   "args": {
-   "url": "https://www.searchserverapi.com/getresults?apiKey=1Q7P8A7s4h&q=&output=json&maxResults=3"
+   "url": "https://www.searchserverapi.com/getresults?apiKey=YOUR_API_KEY&q=&output=json&maxResults=3"
   },
   "want": {
    "adapterId": "rebuy-searchanise"

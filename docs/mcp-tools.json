@@ -1012,7 +1012,7 @@
   },
   {
     "name": "interact",
-    "description": "Opens a page in a sandboxed headless browser and executes interactive steps (observe, click, fill, type, press, select, hover, scroll, wait, navigate, screenshot), returning rendered Markdown, per-action URL/DOM change telemetry in `actions`, warnings when clicks have no effect, optional screenshots, and a sessionId when keepSession is true.",
+    "description": "Opens a page in an isolated headless browser (confined via OS sandbox or container MAC + loopback proxy) and executes interactive steps (observe, click, fill, type, press, select, hover, scroll, wait, navigate, screenshot), returning rendered Markdown, per-action URL/DOM change telemetry in `actions`, warnings when clicks have no effect, optional screenshots, and a sessionId when keepSession is true.",
     "annotations": {
       "title": "Interact with Page in Sandboxed Headless Browser",
       "readOnlyHint": false,

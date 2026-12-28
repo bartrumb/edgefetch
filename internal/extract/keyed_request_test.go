@@ -30,6 +30,23 @@ func TestRulesForKeyedRequest(t *testing.T) {
 	if mb.UserAgent != wantMusicBrainzUA || !mb.OneAtATime || mb.PauseMs < 1100 {
 		t.Errorf("musicbrainz rules = %+v, want UA=%q OneAtATime=true PauseMs>=1100", mb, wantMusicBrainzUA)
 	}
+	if got := ResolveEffectiveUserAgent("", "api.weather.gov", "ExampleOrg-EdgeFetch (ops@example.com)"); got != "EdgeFetch (ops@example.com; weather-gov-client)" {
+		t.Errorf("weather.gov custom operator contact = %q", got)
+	}
+	if got := ResolveEffectiveUserAgent("", "nominatim.openstreetmap.org", "ExampleOrg-EdgeFetch (ops@example.com)"); got != "EdgeFetch (ops@example.com; osm-polite-client)" {
+		t.Errorf("osm custom operator contact = %q", got)
+	}
+	if got := ResolveEffectiveUserAgent("sec-edgar:ops@example.com", "data.sec.gov", ""); got != "EdgeFetch (ops@example.com; sec-edgar-client)" {
+		t.Errorf("sec-edgar explicit operator contact = %q", got)
+	}
+	if got := ResolveEffectiveUserAgent("sec-edgar:ops@example.com\r\nX-Evil: 1", "data.sec.gov", ""); got != "EdgeFetch (ops@example.com; sec-edgar-client)" {
+		t.Errorf("sec-edgar CRLF sanitized contact = %q", got)
+	}
+	// Playground HTML containing bare adapter catalog strings (*.memberclicks.net, *.site-ym.com) must not trigger association-ams-pack.
+	playgroundHTML := `<html><head><title>Adapter Playground</title></head><body><h1>Adapter Playground</h1><select><option>Association AMS Pack (Novi AMS, MemberClicks, YourMembership)</option></select><script>const adapters=[{"id":"association-ams-pack","domains":["*.memberclicks.net","*.site-ym.com"]}];</script></body></html>`
+	if doc, ok := ApplyDeclarativeHTMLExtractorLazy(playgroundHTML, "https://edgefetch.dev/adapters/playground/?adapter=crates-io", "", nil, false, nil); ok && doc != nil && doc.ExtractorID == "association-ams-pack" {
+		t.Fatalf("association-ams-pack falsely matched playground dropdown: %+v", doc)
+	}
 }
 
 // testdata/adapter_policies.json holds the rules for the sites of several hundred adapters.

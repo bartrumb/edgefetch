@@ -2,6 +2,18 @@
 
 All notable changes to EdgeFetch are documented in this file. This project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.9.30] - 2026-12-28
+
+### Fixed
+- **Mid-stream `/robots.txt` read errors fail closed (`internal/crawl/robots.go`, `hub/src/robots.ts`).** Distinguishes genuine mid-stream body I/O errors (such as `io.ErrUnexpectedEOF` / TCP reset) from the 5 s tarpit deadline, discarding partial reads and caching `robots_unreachable` (`Distressed: true`) for 60 s instead of failing open.
+- **Per-host pacing floor enforcement (`internal/fetchtool/plan.go`, `internal/hub/node_dispatch.go`, `internal/hub/map_sources.go`, `cmd/edgefetch/cli.go`).** Fixes `fetchtool.pacing()` returning `&asked` instead of clamped `&used`, applies `nodecall.EffectivePauseMs` (`>= 1000 ms`) on local Go Hub fallback dispatches, and raises `map` and CLI `crawl` pauses to `1000 ms` with jitter.
+- **`/v1/company` skips disallowed `/w/api.php` hops, honors `SEC_CONTACT`, and clarifies name-only misses (`internal/company/build.go`, `internal/hub/routes_company.go`, `internal/extract/policy.go`).** Resolves Wikidata entities and labels directly through `robots.txt`-allowed Wikipedia articles and `Special:EntityData/<QID>.json`, passes sanitized operator contact emails (`SEC_CONTACT` and `EDGEFETCH_USER_AGENT`) into `sec-edgar`, `weather-gov`, `openstreetmap`, `usajobs`, and `musicbrainz` profiles, and returns a non-retryable `422 company_domain_required` hint when a name-only lookup cannot be disambiguated.
+- **`discover_mcps` `version=latest` / `isLatest` filtering, unified User-Agent & `robots.txt` check (`internal/mcpfed/`, `internal/hub/routes_agent_mcp.go`, `hub/src/mcp-registry.ts`, `hub/src/google-places.ts`).** Queries the Official MCP Registry with `version=latest` and drops `isLatest: false` entries so multi-version servers return their current release, aligns outbound headers to `EdgeFetch (bot@edgefetch.dev)`, and checks `robots.txt` before scraping `www.pulsemcp.com/servers`.
+- **Adapter fidelity, `association-ams-pack` false-positive fix & cache/budget safety (`socrata`, `shopify`, `npm-registry`, `e-bike-state-laws`, `association-ams-pack`, `job-boards-jsonld-pack`, `auto_columns.go`, `records_budget.go`, `json_twin_sections.go`, `scrape_options.go`).** Tightens `association-ams-pack` probes to structural markers, raises `e-bike-state-laws` table `cellMaxChars` to `1000` and appends `…` whenever `autoColumns` truncates a cell, converts Socrata descriptions via `html_to_md`, stops Markdown `\_` escapes from leaking into Shopify JSON `records`, adds `registry.npmjs.org` matching to `npm-registry`, includes `spaFallback` in the scrape cache key, protects URL fields from ellipsis truncation in `BudgetRecordsForMaxChars`, reports deep-reply truncation in `countComments`, and redacts Searchanise fixture `apiKey=` values.
+
+### Changed
+- **Stricter adapter rot-monitor, full retraction disclosures & benchmark fairness (`go.mod`, `docs/SECURITY-LOG.md`, `scripts/adapter-rot-report.mjs`, `scripts/adapter-live-sweep.mjs`, `.github/workflows/adapter-rot-monitor.yml`, `bench/real-pages.mjs`, `docs/mcp-tools.json`, `docs/openapi.json`).** Retracts the full `[v2.8.34, v2.8.39]` `.env` tag range in `go.mod` and updates `SECURITY-LOG.md` / `CHANGELOG.md` disclosures, flags any `works` -> non-`works` transition as a regression and lists blocked adapter IDs, classifies Radware/ShieldSquare HTTP 200 challenges as `blocked_by_site`, stops mapping `401` on `auth_mode: pub` to `needs_key`, probes user-facing HTML `exampleUrls` alongside API `exampleUrls[0]`, includes Readability `title` + `byline` and renders empty HTML parses (`crates-serde`) as `0/2 (0)`, and aligns `interact` tool descriptions with documented container confinement.
+
 ## [2.9.29] - 2026-12-28
 
 ### Added
@@ -816,10 +828,10 @@ All notable changes to EdgeFetch are documented in this file. This project adher
 ### Removed
 - **Removed the opt-in anti-bot evasion feature.** The `EDGEFETCH_EVASION` settings, stealth scripts, identity and
   TLS-fingerprint rotation, egress proxy rotation, CAPTCHA solving, the add-on's `evasion` options and the Control
-  Center toggle are gone. In testing it made fetches fail more often, not less. EdgeFetch again stops at the first
+  Center toggle are gone. Bypassing anti-bot challenges, spoofing fingerprints, rotating proxies, or solving CAPTCHAs is permanently against project policy (and in testing it also made fetches fail more often). EdgeFetch again stops at the first
   CAPTCHA or bot challenge (`outcome: "challenge"`) and depends only on `github.com/coder/websocket`.
 
-## [2.9.1] - 2026-12-17
+## [2.9.1] - 2026-12-17 [RETRACTED]
 
 ### Added
 - **Ask a question about a stored artifact.** Pass `artifactId` (including `set:` IDs) to the `agent` tool or `POST /v1/agent`, and a model in the hub searches and reads that one artifact and returns a short answer with `citations` (`quote`, `offset`, `line`). The caller never takes in the file. The hub checks every quote against the artifact, corrects wrong positions, and drops and counts quotes that are not there. The run has no web, MCP or other artifact access, follows `read_artifact`'s access rules, and has limits on steps, artifact text and output tokens. Runs without `artifactId` are unchanged. See "Ask About an Artifact" in `docs/USAGE.md`.
@@ -829,7 +841,7 @@ All notable changes to EdgeFetch are documented in this file. This project adher
   to the hub's in-process rendering and persists across restarts. Still strictly opt-in and off by default;
   never weakens `robots.txt`, `Content-Signal`, HTTP 402, or SSRF target validation.
 
-## [2.9.0] - 2026-12-17
+## [2.9.0] - 2026-12-17 [RETRACTED]
 
 ### Added
 - Add opt-in browser rendering hardening and identity-aware retry behind `EDGEFETCH_EVASION=1` (off by default).
@@ -1613,7 +1625,7 @@ All notable changes to EdgeFetch are documented in this file. This project adher
 - The hub's 16 MiB body ceiling no longer cuts disk-streamed PDFs short (#199).
 - llms.txt discovery probes skip the between-requests pause on a host's first visit (#197).
 
-## [2.8.39] - 2026-11-30
+## [2.8.39] - 2026-11-30 [RETRACTED]
 
 ### Added
 - Node processing, off by default. With `NODE_PROCESSING=on`, the hub hands an owner-level `POST /v1/scrape` that needs nothing hub-only to a connected node on 2.8.37 or later, which answers it with its built-in Go hub, instead of turning the page into Markdown on the hub itself. Replies arrive on a new `/agent/relay-reply` route and are accepted only from the node the job was sent to, with that job's nonce. Member callers, connected MCP servers, collections, private visibility, and every request while no eligible node is connected stay on the hub. This is the first step of `docs/HUB-NODE-PROCESSING-PLAN.md` (#193).
@@ -1625,13 +1637,13 @@ All notable changes to EdgeFetch are documented in this file. This project adher
 ### Fixed
 - HTML extraction no longer slows down quadratically on long tags with many quoted values (for example 100 KB of unterminated `<div class="x"` tags): the tag scanner remembers where the next `>` and quotes are instead of rescanning the page for every quoted value. Two checks that could not match on such pages (empty root-div shells, AZLyrics comments) no longer run their regexes over the whole page. On that input, the slowest HTML modes run 5-8x faster under WASM, which fixes an intermittent CI budget failure (#194).
 
-## [2.8.38] - 2026-11-30
+## [2.8.38] - 2026-11-30 [RETRACTED]
 
 ### Added
 - scoped caller keys on /fetch, usage, events and legacy-token tracking (#190)
 - named caller keys, one per caller, revocable on their own (#189)
 
-## [2.8.38] - 2026-11-30
+## [2.8.38] - 2026-11-30 [RETRACTED]
 
 ### Added
 - Named caller keys. Each app, script or teammate that calls a hub can have its own key instead of sharing `CALLER_TOKEN`, so you can see who is calling and revoke one caller without rotating the token for everyone. Create keys in the admin Access tab. A key (`ef_<prefix>_<secret>`) is shown once; the hub stores only its SHA-256 and finds it by its public prefix with a constant-time compare (#189, #190).
@@ -1641,7 +1653,7 @@ All notable changes to EdgeFetch are documented in this file. This project adher
 ### Changed
 - A full caller key is never logged, listed or put in traces or audit events; only its public prefix is (#190).
 
-## [2.8.37] - 2026-11-30
+## [2.8.37] - 2026-11-30 [RETRACTED]
 
 ### Added
 - A relay hub for the Cloudflare Workers free plan. `npm run deploy:relay` deploys a 4 KB Worker that authenticates callers and forwards each API and MCP request to one of your worker nodes, which answers it with the full Go hub running inside the node. Nothing is processed on Cloudflare, so it fits the free plan's 3 MB and CPU limits. It needs at least one node on 2.8.37 or later. See `docs/RELAY.md` (#185, #186).
@@ -1658,7 +1670,7 @@ All notable changes to EdgeFetch are documented in this file. This project adher
 ### Removed
 - The "Deploy Hub on Cloudflare" button in the hub's own `/admin` page (#187).
 
-## [2.8.36] - 2026-11-30
+## [2.8.36] - 2026-11-30 [RETRACTED]
 
 ### Added
 - The standalone `edgefetch scrape` command and the local stdio `edgefetch mcp` server now use the site adapters, as a hub does. A page with an adapter is read from the site's official API or feed, through the same robots.txt checks and pacing, so `edgefetch scrape https://crates.io/crates/serde` returns the crate's record instead of empty Markdown. `--render` still fetches the page itself (#177).
@@ -1677,7 +1689,7 @@ All notable changes to EdgeFetch are documented in this file. This project adher
 - The Go hub now retries an adapter's fallback URL when the primary twin fetch fails, as the Cloudflare hub already did (#177).
 - Three intermittent CI failures on unchanged code. A live Chromium session test waited a fixed time per step and now waits for the page's own signal, three hub adapter suites with 75 ms budgets run one at a time, and 14 Go tests with wall-clock budgets now run in the uninstrumented `-race` step their budgets were set for. No budget or assertion changed (#180).
 
-## [2.8.35] - 2026-11-29
+## [2.8.35] - 2026-11-29 [RETRACTED]
 
 ### Added
 - Search results carry prompt-injection flags. Every result's title, snippet and fetched page text goes through the Go detector (via WASM). A flagged result carries `promptInjection.triggers` and the response reports `promptInjection.flagged`. Set `checkPromptInjection: true` to drop flagged results instead, as `scrape` does. The option is in the MCP `search` schema and `docs/openapi.json` (#166).
@@ -1692,7 +1704,7 @@ All notable changes to EdgeFetch are documented in this file. This project adher
 ### Fixed
 - npm package pages for large packages such as `react`, `typescript` and `next` resolve again. The `npm-registry` twin fetched the full packument, which for these packages is 7–32 MB and over the 2 MiB JSON twin limit, so the scrape fell back to npmjs.com's bot challenge and returned 403. The twin now reads the per-version document (`/{pkg}/latest`, or `/{pkg}/{version}` for `/v/<version>` URLs), which is a few KB for any package. These documents have no README, so package pages no longer include the README text (#163).
 
-## [2.8.34] - 2026-11-29
+## [2.8.34] - 2026-11-29 [RETRACTED]
 
 ### Fixed
 - Small MCP crawls (`limit` of 5 or fewer) now wait up to 25 seconds and return the crawled pages directly, as the `crawl` tool has documented since 2.7.1. They used to return `{ status: "queued", crawlId }` straight away. Set `async: true` to get the crawl ID right away. A crawl still running after 25 seconds returns the queued response as before (#160).

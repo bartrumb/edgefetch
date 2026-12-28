@@ -77,13 +77,25 @@ test('the official and Glama registries are merged, filtered and may fail one by
     servers: Array<{
       server: {
         name?: string;
+        version?: string;
         remotes?: Array<Record<string, unknown>>;
+      };
+      _meta?: {
+        'io.modelcontextprotocol.registry/official'?: {
+          isLatest?: boolean;
+        };
       };
     }>;
   };
   for (const entry of capturedOfficialRegistry.servers) {
-    if (entry.server.name === 'academy.apexai/apex-ai-academy' && Array.isArray(entry.server.remotes)) {
-      entry.server.remotes.push(HOSTILE_SSRF_METADATA_REMOTE);
+    if (entry.server.name === 'academy.apexai/apex-ai-academy') {
+      if (Array.isArray(entry.server.remotes)) {
+        entry.server.remotes.push(HOSTILE_SSRF_METADATA_REMOTE);
+      }
+      // The captured un-filtered page ends mid-series at 1.0.1; mark 1.0.1 latest in memory while keeping 1.0.0 isLatest=false.
+      if (entry.server.version === '1.0.1' && entry._meta?.['io.modelcontextprotocol.registry/official']) {
+        entry._meta['io.modelcontextprotocol.registry/official'].isLatest = true;
+      }
     }
   }
   capturedOfficialRegistry.servers.push(HOSTILE_INJECTED_STDIO_MANIFEST_ENTRY);
@@ -92,6 +104,7 @@ test('the official and Glama registries are merged, filtered and may fail one by
   const mcpRegistryFusionWireProtocolFetch: typeof fetch = async (input, init) => {
     const u = String(input);
     if (u.startsWith('https://registry.modelcontextprotocol.io/v0/servers')) {
+      assert.match(u, /[?&]version=latest(?:&|$)/);
       return Response.json(capturedOfficialRegistry);
     }
     if (u.startsWith('https://glama.ai/api/mcp/v1/servers')) {

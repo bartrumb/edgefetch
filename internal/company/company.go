@@ -1,6 +1,6 @@
 // Package company builds a public company profile from raw bodies the caller has already fetched
 // (homepage HTML, Wikidata, SEC EDGAR, GitHub, ATS summary, Google Maps places). It performs no network
-// I/O: Plan / Followups / PickWikidataEntity / EntityFollowupsFor tell the caller what to fetch next,
+// I/O: Plan / PickWikidataEntity / EntityFollowupsFor tell the caller what to fetch next,
 // and Merge folds the fetched bodies into a sanitized Profile with per-field source attribution.
 package company
 

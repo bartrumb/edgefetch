@@ -19,7 +19,7 @@ func TestDirectoryRequestsAskEachDirectoryInItsOwnWords(t *testing.T) {
 		}
 	}
 	for host, want := range map[string]string{
-		"registry.modelcontextprotocol.io": "limit=60&search=maps",
+		"registry.modelcontextprotocol.io": "limit=60&search=maps&version=latest",
 		"glama.ai":                         "first=60&query=maps",
 		"registry.smithery.ai":             "pageSize=60&search=maps",
 		"api.pulsemcp.com":                 "count_per_page=60&query=maps",
@@ -116,5 +116,19 @@ func TestLooseDirectoryResultsAreFiltered(t *testing.T) {
 	}
 	if got := count(list("a", "b", "c", "d", "e", "f", "g", "h", "i", "j")); got != 0 {
 		t.Errorf("want a full page without matches dropped, got %d", got)
+	}
+}
+
+func TestOfficialRegistryFiltersIsLatestFalse(t *testing.T) {
+	raw := `{"servers":[` +
+		`{"server":{"name":"io.github.bartrumb/edgefetch","version":"2.6.3","title":"EdgeFetch"},"_meta":{"io.modelcontextprotocol.registry/official":{"isLatest":false}}},` +
+		`{"server":{"name":"io.github.bartrumb/edgefetch","version":"2.9.30","title":"EdgeFetch"},"_meta":{"io.modelcontextprotocol.registry/official":{"isLatest":true}}}` +
+		`]}`
+	entries, err := ParseOfficialRegistryPayload([]byte(raw), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 1 || entries[0].Version != "2.9.30" {
+		t.Fatalf("expected only isLatest=true version 2.9.30, got %+v", entries)
 	}
 }

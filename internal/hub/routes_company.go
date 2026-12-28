@@ -59,11 +59,16 @@ func (h *RouteHandler) ExecuteCompany(ctx context.Context, payload map[string]an
 	status := http.StatusOK
 	defer func() { span.End(status < 400, "") }()
 
+	c, relayed := relayCallerOf(ctx)
+	rawSECContact := strings.TrimSpace(firstNonEmpty(c.SECContact, h.getenv("SEC_CONTACT")))
+	secEmail := extract.ExtractSafeContactEmail(rawSECContact)
 	fetch := company.Fetchers{
 		Page: func(ctx context.Context, pageURL string) *company.HomepageInput {
 			return h.companyPage(ctx, pageURL, hdr, ownerID)
 		},
-		JSON: h.companyAPI,
+		JSON: func(ctx context.Context, apiURL string) string {
+			return h.companyAPI(ctx, apiURL, secEmail)
+		},
 		Hiring: func(ctx context.Context, name, domain string) *company.ATSSummary {
 			args := map[string]any{"company": name, "limit": 50}
 			if domain != "" {
@@ -76,16 +81,15 @@ func (h *RouteHandler) ExecuteCompany(ctx context.Context, payload map[string]an
 			return summarizeHiring(out)
 		},
 	}
-	if c, relayed := relayCallerOf(ctx); relayed {
+	if relayed {
 		if c.MapsPlaces != nil {
 			fetch.Places = func(context.Context, string) string { return *c.MapsPlaces }
 		}
 	} else if key := strings.TrimSpace(h.getenv("GOOGLE_MAPS_API_KEY")); key != "" {
 		fetch.Places = func(ctx context.Context, query string) string { return h.searchPlaces(ctx, key, query) }
 	}
-	c, _ := relayCallerOf(ctx)
 	secDisabledReason := ""
-	if strings.TrimSpace(firstNonEmpty(c.SECContact, h.getenv("SEC_CONTACT"))) == "" {
+	if rawSECContact == "" {
 		secDisabledReason = "sec_contact_not_configured"
 	}
 	profile, err := company.Build(ctx, company.Request{
@@ -102,6 +106,15 @@ func (h *RouteHandler) ExecuteCompany(ctx context.Context, payload map[string]an
 		return map[string]any{"ok": false, "error": code, "message": msg}, status
 	}
 	if !slices.ContainsFunc(profile.Sources, func(s string) bool { return s != "" && s != company.SourceInput }) {
+		if strings.TrimSpace(strField(payload["domain"])) == "" {
+			status = http.StatusUnprocessableEntity
+			return map[string]any{
+				"ok":        false,
+				"error":     "company_domain_required",
+				"message":   "Ambiguous or unresolved company name; pass `domain` (for example `stripe.com`).",
+				"retryable": false,
+			}, status
+		}
 		status = http.StatusBadGateway
 		return map[string]any{
 			"ok":        false,
@@ -148,8 +161,8 @@ func (h *RouteHandler) companyPage(ctx context.Context, pageURL string, hdr http
 
 // companyAPI reads one of the public JSON APIs the company plan names through the standard
 // robots.txt-enforced crawler (DispatchFetch), using EdgeFetch's default User-Agent everywhere
-// except SEC EDGAR where an operator-configured contact is formatted per SEC Fair Access rules.
-func (h *RouteHandler) companyAPI(ctx context.Context, apiURL string) string {
+// except SEC EDGAR where an operator-configured contact email is formatted per SEC Fair Access rules.
+func (h *RouteHandler) companyAPI(ctx context.Context, apiURL, secEmail string) string {
 	if h == nil || h.deps.DispatchFetch == nil {
 		return ""
 	}
@@ -166,7 +179,11 @@ func (h *RouteHandler) companyAPI(ctx context.Context, apiURL string) string {
 	// SEC EDGAR asks every client to name a contact and its Akamai WAF rejects parenthesized URL tokens like `(+https://...)`.
 	host := strings.ToLower(u.Hostname())
 	if host == "sec.gov" || strings.HasSuffix(host, ".sec.gov") {
-		req.UserAgentProfile = "sec-edgar"
+		if secEmail != "" {
+			req.UserAgentProfile = "sec-edgar:" + secEmail
+		} else {
+			req.UserAgentProfile = "sec-edgar"
+		}
 	}
 	rep, _, _, err := h.deps.DispatchFetch(ctx, crawl.FetchCall{
 		MaxSeconds: 20,

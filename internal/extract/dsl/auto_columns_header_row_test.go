@@ -34,7 +34,7 @@ func TestAutoColumnsHeaderRow(t *testing.T) {
 		{
 			name: "every header column, cells truncated",
 			ac:   `{"from": "headerRow", "cellMaxChars": 2, "skipEmptyRows": true}`,
-			want: "## Rows (3 of 4)\n\n| Name | col1 | Score \\[pts\\] | Extra |\n| --- | --- | --- | --- |\n| An | x | 10 | - |\n| Bo | - | 7 | sp |\n| Cy | z | 3 | - |",
+			want: "## Rows (3 of 4)\n\n| Name | col1 | Score \\[pts\\] | Extra |\n| --- | --- | --- | --- |\n| A… | x | 10 | - |\n| B… | - | 7 | s… |\n| Cy | z | 3 | - |",
 		},
 	}
 	for _, tc := range cases {

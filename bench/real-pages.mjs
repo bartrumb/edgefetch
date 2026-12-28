@@ -66,7 +66,10 @@ function runReadability(url, html, contentType) {
       // Ignore if read-only in this DOM implementation.
     }
     const article = new Readability(document).parse();
-    return (article?.textContent ?? '').trim();
+    return [article?.title, article?.byline, article?.textContent]
+      .map((s) => (s ?? '').trim())
+      .filter(Boolean)
+      .join('\n\n');
   } catch {
     return null;
   }

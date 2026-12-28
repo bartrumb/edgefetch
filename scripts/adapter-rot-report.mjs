@@ -17,6 +17,7 @@ export function computeRotDiff(baseline, current) {
   const recoveries = [];
   const broken = [];
   const robots = [];
+  const blocked = [];
   const details = {};
 
   for (const id of Object.keys(curMap).sort()) {
@@ -24,9 +25,10 @@ export function computeRotDiff(baseline, current) {
     const next = curMap[id]?.status || 'unknown';
     if (next === 'broken') broken.push(id);
     if (next === 'robots') robots.push(id);
+    if (next === 'blocked_by_site') blocked.push(id);
     if (prev === 'works' && next !== 'works') regressions.push(id);
     if (prev === 'broken' && next === 'works') recoveries.push(id);
-    if (next === 'broken' || next === 'robots' || (prev === 'works' && next !== 'works')) {
+    if (next === 'broken' || next === 'robots' || next === 'blocked_by_site' || (prev === 'works' && next !== 'works')) {
       details[id] = { ...(curMap[id]?.detail || {}), from: prev, to: next };
     }
   }
@@ -38,6 +40,7 @@ export function computeRotDiff(baseline, current) {
     recoveries,
     broken,
     robots,
+    blocked,
     details,
   };
 }
@@ -89,6 +92,11 @@ export function renderMarkdownReport(diff, runUrl = '', mode = 'cli') {
     for (const id of diff.robots) lines.push(formatDetailLine(id, diff.details));
     lines.push('');
   }
+  if (diff.blocked?.length > 0) {
+    lines.push(`### Blocked by Site (${diff.blocked.length})`, '');
+    for (const id of diff.blocked) lines.push(formatDetailLine(id, diff.details));
+    lines.push('');
+  }
   if (diff.broken.length > 0) {
     lines.push(`### Currently Broken (${diff.broken.length})`, '');
     for (const id of diff.broken) lines.push(formatDetailLine(id, diff.details));
@@ -121,9 +129,11 @@ if (args.includes('--self-test')) {
   assert.deepEqual(d.recoveries, ['b']);
   assert.deepEqual(d.broken, ['a']);
   assert.deepEqual(d.robots, ['r']);
+  assert.deepEqual(d.blocked, ['w']);
   const md = renderMarkdownReport(d, 'https://example.invalid/run/1');
   assert.ok(md.includes('`a` — to=broken, outcome=ok, status=200, extractorId=generic, title="Bad"'));
   assert.ok(md.includes('`w` — to=blocked_by_site, outcome=challenge, status=403, problem="Cloudflare challenge"'));
+  assert.ok(md.includes('### Blocked by Site (1)'));
   assert.ok(md.includes('### Disallowed by robots.txt (1)'));
   assert.ok(md.includes('`r` — to=robots, outcome=robots, problem="robots_disallowed"'));
   assert.ok(md.includes('`b`') && md.includes('2026-12-26'));
@@ -163,9 +173,11 @@ writeFileSync(
       recoveriesCount: diff.recoveries.length,
       brokenCount: diff.broken.length,
       robotsCount: diff.robots.length,
+      blockedCount: diff.blocked.length,
       regressions: diff.regressions,
       broken: diff.broken,
       robots: diff.robots,
+      blocked: diff.blocked,
       details: diff.details,
     },
     null,

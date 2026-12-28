@@ -74,7 +74,7 @@
     "ok": true,
     "doc": {
       "title": "CMS Provider Data Query",
-      "markdown": "# CMS Provider Data Query\n\n- **Rows**: 3 returned of 5384\n\n## Records\n\n| city | facility_id | facility_name | state | address | county_name |\n| --- | --- | --- | --- | --- | --- |\n| Dothan | 010001 | Southeast Health Medical Center | AL | - | - |\n| Boaz | 010005 | Marshall Medical Centers | AL | 2505 U S Highway 431 North | Marshall |\n| Florence | 010006 | North Alabama Medical Center | AL | 1701 Veterans Drive, North Alabama Medical Center Campus, Outpatient Rehabilitation Building, Second | Lauderdale |",
+      "markdown": "# CMS Provider Data Query\n\n- **Rows**: 3 returned of 5384\n\n## Records\n\n| city | facility_id | facility_name | state | address | county_name |\n| --- | --- | --- | --- | --- | --- |\n| Dothan | 010001 | Southeast Health Medical Center | AL | - | - |\n| Boaz | 010005 | Marshall Medical Centers | AL | 2505 U S Highway 431 North | Marshall |\n| Florence | 010006 | North Alabama Medical Center | AL | 1701 Veterans Drive, North Alabama Medical Center Campus, Outpatient Rehabilitation Building, Secon… | Lauderdale |",
       "records": [
         {
           "city": "Dothan",
@@ -114,7 +114,7 @@
       "truncated": true,
       "nextCursor": "3"
     },
-    "damaged": "886f5cc31d421002"
+    "damaged": "365c874a790058e7"
   },
   {
     "fixture": "datastore-query.json",

@@ -60,13 +60,19 @@ func TestSECUserAgentAndArtifactContracts(t *testing.T) {
 			return ""
 		},
 	})
-	if body := h.companyAPI(context.Background(), "https://data.sec.gov/submissions/CIK0001477333.json"); body == "" {
+	if body := h.companyAPI(context.Background(), "https://data.sec.gov/submissions/CIK0001477333.json", ""); body == "" {
 		t.Fatalf("expected SEC companyAPI response")
 	}
 	if gotSECUa != extract.AllowlistedUserAgentProfiles["sec-edgar"] || strings.Contains(gotSECUa, "(+https://") {
 		t.Fatalf("unexpected SEC EDGAR User-Agent: %q", gotSECUa)
 	}
-	if body := h.companyAPI(context.Background(), "https://api.github.com/orgs/cloudflare"); body == "" {
+	if body := h.companyAPI(context.Background(), "https://data.sec.gov/submissions/CIK0001477333.json", "ops@example.com"); body == "" {
+		t.Fatalf("expected SEC companyAPI response with operator contact")
+	}
+	if gotSECUa != "EdgeFetch (ops@example.com; sec-edgar-client)" {
+		t.Fatalf("unexpected SEC EDGAR operator User-Agent: %q", gotSECUa)
+	}
+	if body := h.companyAPI(context.Background(), "https://api.github.com/orgs/cloudflare", ""); body == "" {
 		t.Fatalf("expected GitHub companyAPI response")
 	}
 	if gotOtherUA != extract.DefaultPolicyUserAgent || strings.Contains(gotOtherUA, "EdgeFetch-Company-Profile") {

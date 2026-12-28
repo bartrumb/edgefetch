@@ -471,7 +471,7 @@ htmlRoutes:
               defaultFirstHeader: Metric
               maxCols: 8
               headerMaxChars: 64
-              cellMaxChars: 120
+              cellMaxChars: 1000
               emptyValue: ""
               skipEmptyRows: true
               headerFallback: Col {n}
@@ -484,7 +484,7 @@ htmlRoutes:
               defaultFirstHeader: Metric
               maxCols: 8
               headerMaxChars: 64
-              cellMaxChars: 120
+              cellMaxChars: 1000
               emptyValue: ""
               skipEmptyRows: true
               headerFallback: Col {n}
@@ -497,7 +497,7 @@ htmlRoutes:
               defaultFirstHeader: Metric
               maxCols: 8
               headerMaxChars: 64
-              cellMaxChars: 120
+              cellMaxChars: 1000
               emptyValue: ""
               skipEmptyRows: true
               headerFallback: Col {n}

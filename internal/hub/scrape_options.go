@@ -320,6 +320,8 @@ func (req ScrapeRequest) cacheURLWith(u string, o scrapeOptions, noLlms bool) st
 	add("query", strings.TrimSpace(req.Query) != "", strings.TrimSpace(req.Query))
 	add("jsonFilter", o.jsonFilter != "", o.jsonFilter)
 	add("renderMode", mode != "" && mode != "auto", mode)
+	spaPref, spaExplicit := parseSpaFallbackPref(req.SpaFallback)
+	add("spaFallback", spaExplicit && spaPref != "auto", spaPref)
 	add("mobile", req.Mobile, true)
 	add("trackers", req.BlockTrackers != nil && !*req.BlockTrackers, true)
 	add("languages", o.acceptLanguage != "", o.acceptLanguage)

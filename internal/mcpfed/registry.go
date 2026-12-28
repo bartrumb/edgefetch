@@ -381,6 +381,15 @@ func ParseOfficialRegistryPayload(rawJSON json.RawMessage, selfHost string) ([]N
 		if !isObj {
 			continue
 		}
+		if meta, ok := wrapper.GetObject("_meta"); ok {
+			if off, ok := meta.GetObject("io.modelcontextprotocol.registry/official"); ok {
+				if rawLatest, has := off.Get("isLatest"); has {
+					if b, isBool := rawLatest.(bool); isBool && !b {
+						continue
+					}
+				}
+			}
+		}
 		srv := wrapper
 		if inner, ok := wrapper.GetObject("server"); ok {
 			srv = inner

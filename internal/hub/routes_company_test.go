@@ -117,8 +117,8 @@ func TestExecuteCompanyMergesItsSources(t *testing.T) {
 		if strings.ContainsAny(ua, "\r\n") || strings.Contains(ua, "EdgeFetch-Company-Profile") {
 			t.Errorf("unexpected User-Agent for %s = %q", r.URL, ua)
 		}
-		if strings.HasSuffix(r.URL.Hostname(), "sec.gov") && ua != extract.AllowlistedUserAgentProfiles["sec-edgar"] {
-			t.Errorf("SEC User-Agent = %q, want %q", ua, extract.AllowlistedUserAgentProfiles["sec-edgar"])
+		if strings.HasSuffix(r.URL.Hostname(), "sec.gov") && ua != "EdgeFetch (ops@example.com; sec-edgar-client)" {
+			t.Errorf("SEC User-Agent = %q, want %q", ua, "EdgeFetch (ops@example.com; sec-edgar-client)")
 		}
 	}
 }

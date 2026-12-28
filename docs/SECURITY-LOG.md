@@ -75,13 +75,13 @@ Work after the initial nine rounds focused on parser bounds, hub isolation, and 
 - **Home Assistant `/data` lockdown:** Secret options files under `/data` are locked before dropping privileges to UID `65532`, without changing unrelated directory ownership when running outside Home Assistant.
 - **Bounded relay queue and `robots.txt` cache:** Waiting hub-to-node dispatches are capped with immediate `503 relay_node_busy` overflow responses, and the parsed `robots.txt` cache enforces a total memory budget.
 - **Hub-managed request signing:** Optional RFC 9421 Web Bot Auth signing keys stay on the hub and are pushed to connected nodes in memory over `/agent/ws` rather than stored on nodes or run locally.
-- **Mid-stream `/robots.txt` truncations:** Truncated 2xx `/robots.txt` transfers drop any incomplete trailing line, apply the complete lines already received, and re-check after 60 seconds instead of caching for 24 hours.
+- **Mid-stream `/robots.txt` read errors and tarpits:** Non-timeout mid-stream I/O errors on 2xx `/robots.txt` transfers discard partial reads and disallow fetches for 60 seconds (`robots_unreachable`). A 5-second tarpit deadline drops any incomplete trailing line, applies complete lines already received, and re-checks after 60 seconds.
 - **Browser extension scope reduction:** Remote browser-node WebSocket mode was removed from `extensions/browser-clipper`; it now operates strictly as a user-initiated Tab Clipper over HTTPS or loopback HTTP.
 
 ## Retracted versions and rotated benchmark keys
 
-- **`v2.8.34` benchmark `.env` leak:** Tag `v2.8.34` accidentally included `bench/compare/.env` containing benchmark API keys (a Hub test token plus Tavily, Firecrawl, and TinyFish benchmark keys). All exposed keys were rotated immediately, `.env*` ignore rules were tightened across subdirectories, and CI enforces both a tracked-env-file guard and `gitleaks` scanning on every commit. `v2.8.34` is retracted in `go.mod`.
-- **`v2.9.0`–`v2.9.1` reverted evasion experiment:** On 2026-12-16, tags `v2.9.0` and `v2.9.1` briefly shipped an anti-bot evasion feature. It was removed ~15 hours later in `v2.9.2`. Bypassing anti-bot challenges, spoofing fingerprints, or solving CAPTCHAs is permanently against project policy; both versions are retracted in `go.mod`.
+- **`v2.8.34`–`v2.8.39` benchmark `.env` leak:** Tags `v2.8.34` through `v2.8.39` (~21 hours, until removed in `v2.8.40` / commit `76512df2`) accidentally included `bench/compare/.env` containing benchmark API keys (a Hub test token plus Tavily, Firecrawl, and TinyFish benchmark keys). All four exposed keys were rotated/revoked immediately, `.env*` ignore rules were tightened across subdirectories, and CI enforces both a tracked-env-file guard and `gitleaks` scanning on every commit. `[v2.8.34, v2.8.39]` is retracted in `go.mod`.
+- **`v2.9.0`–`v2.9.1` reverted evasion experiment:** On 2026-12-16, tags `v2.9.0` and `v2.9.1` briefly shipped an opt-in anti-bot evasion experiment (TLS fingerprint rotation, browser stealth scripts, proxy rotation, and CAPTCHA solving). It was removed ~19 hours later in `v2.9.2` because bypassing anti-bot challenges, spoofing fingerprints, rotating proxies, or solving CAPTCHAs is permanently against project policy; `[v2.9.0, v2.9.1]` is retracted in `go.mod`.
 
 ## Where the tests are
 

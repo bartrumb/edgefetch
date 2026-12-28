@@ -36,20 +36,19 @@ htmlRoutes:
         extraNotFoundSubstrings:
           - forbidden
         requireAnyProbe:
-          - noviams
+          - noviams.com/
           - novi-file-uploads
           - novi-core-assets
           - novi-content-wrapper
           - novicon-
           - personifycorp
-          - personify.com
           - personifycloud
           - personify_orig
-          - memberclicks
+          - memberclicks.net/
           - /external/wcpages/
           - wc-eventcalendar
-          - site-ym
-          - yourmembership
+          - .site-ym.com/
+          - yourmembership.com/
           - ym-event
           - ym-directory
         requireVars:
@@ -364,15 +363,15 @@ htmlRoutes:
         _pNoviRaw:
           regexExtract:
             source: markup
-            pattern: (?i)(noviams\.|novi-file-uploads|novi-core-assets|novi-content-wrapper|novicon-)
+            pattern: (?i)(noviams\.com/|novi-file-uploads|novi-core-assets|novi-content-wrapper|novicon-)
         _pMCRaw:
           regexExtract:
             source: markup
-            pattern: (?i)(personifycorp|personify\.com|personifycloud|personify_orig|memberclicks\.|/external/wcpages/|wc-eventcalendar)
+            pattern: (?i)(personifycorp|personifycloud|personify_orig|memberclicks\.net/|/external/wcpages/|wc-eventcalendar)
         _pYMRaw:
           regexExtract:
             source: markup
-            pattern: (?i)(site-ym|yourmembership\.|ym-event|ym-directory)
+            pattern: (?i)(\.site-ym\.com/|yourmembership\.com/|ym-event|ym-directory)
         _pNovi:
           literal: Novi AMS
           whenVars:

@@ -155,6 +155,9 @@ func (p *pageReading) readShop() *pageSource {
 	if !p.doc.SkipOverlayEnrichment {
 		switch {
 		case !strings.HasSuffix(hostOfURL(p.finalURL), ".myshopify.com") && catalog.IsShopifyHTMLOrHeaders(p.raw, headers):
+			if p.h != nil {
+				p.h.rememberShopifyURL(p.finalURL)
+			}
 			return p.readShopify()
 		case catalog.IsWooCommerceHTMLOrHeaders(p.raw, headers):
 			return p.readWooCommerce()

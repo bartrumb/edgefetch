@@ -276,10 +276,15 @@ func (r *catalogRun) fetch(ctx context.Context, u string, kind classify.Kind, ac
 // probeShop looks up what the product pages left out: the currency of a Shopify shop, and whether robots.txt names an
 // endpoint for shopping agents.
 func (r *catalogRun) probeShop(ctx context.Context) {
-	if r.sum.Platform == "shopify" && missesCurrency(r.records) {
-		if cur := r.shopCurrency(ctx); cur != "" {
-			catalog.ApplyShopifyCurrencyBackfill(r.records, cur)
-			r.currency = firstNonEmpty(r.currency, cur)
+	if r.sum.Platform == "shopify" {
+		if r.h != nil {
+			r.h.rememberShopifyURL(r.plan.Origin)
+		}
+		if missesCurrency(r.records) {
+			if cur := r.shopCurrency(ctx); cur != "" {
+				catalog.ApplyShopifyCurrencyBackfill(r.records, cur)
+				r.currency = firstNonEmpty(r.currency, cur)
+			}
 		}
 	}
 	if res, ok := r.fetch(ctx, r.plan.Origin+"/robots.txt", classify.KindText, "text/plain", 0, 4*time.Second); ok && res.Status == http.StatusOK {

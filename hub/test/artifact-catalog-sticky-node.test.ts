@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 
 import { type HubSocketLike } from '../src/agent-hub';
+import { canonicalAffinityHost } from '../src/agent-hub-stores';
 import { readArtifactPage } from '../src/artifact-read';
 import { encodeBodyForWire } from '../src/bytes';
 import { executeCatalogCall, resetCatalogStateForTests } from '../src/catalog';
@@ -225,13 +226,19 @@ test('AgentHubEngine stickyHost pins consecutive scrapes to warm node and rewrit
     robotsBypassHosts: async () => [],
   });
 
-  const r1 = await askNode({ path: '/v1/scrape', payload: { url: 'https://docs.example.com/a' }, userId: 'owner', source: 'test' });
+  const r1 = await askNode({ path: '/v1/scrape', payload: { url: 'https://www.docs.example.com/a' }, userId: 'owner', source: 'test' });
   assert.equal(r1.status, 200);
   const firstSite = sentTo[0]!;
   now += 1000;
   const r2 = await askNode({ path: '/v1/scrape', payload: { url: 'https://docs.example.com/b' }, userId: 'owner', source: 'test' });
   assert.equal(r2.status, 200);
-  assert.equal(sentTo[1], firstSite, 'second scrape to same host must stick to warm node');
+  assert.equal(sentTo[1], firstSite, 'apex scrape must stick to the same warm node as www. scrape');
+  now += 1000;
+  const r3 = await askNode({ path: '/v1/catalog', payload: { url: 'https://www.docs.example.com/' }, userId: 'owner', source: 'test' });
+  assert.equal(r3.status, 200);
+  assert.equal(sentTo[2], firstSite, '/v1/catalog must share sticky host affinity with scrapes');
+  assert.equal(canonicalAffinityHost('WWW.HenryRose.com.'), 'henryrose.com');
+  assert.equal(canonicalAffinityHost('www.com'), 'www.com');
   const results = r1.body.results as Array<Record<string, unknown>>;
   assert.equal(results[0]!.via, `agent:${firstSite}`, 'results[i].via must not stay local-hub');
 });

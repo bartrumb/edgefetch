@@ -291,3 +291,28 @@ func TestReadMultiURLScrapePlan(t *testing.T) {
 		t.Fatalf("expected ShapeReply to backfill url and strip unrequested records on /v1/interact, got %+v", intResumed)
 	}
 }
+
+func TestCanonicalStickyHostAcrossEndpoints(t *testing.T) {
+	cases := []struct {
+		name    string
+		path    string
+		payload string
+		want    string
+	}{
+		{"scrape www strips prefix", "/v1/scrape", `{"url":"https://WWW.HenryRose.com./products/x"}`, "henryrose.com"},
+		{"scrape multi-url mixes www and apex", "/v1/scrape", `{"urls":["https://www.henryrose.com/a","https://henryrose.com/b"]}`, "henryrose.com"},
+		{"scrape multi-url distinct hosts clears sticky", "/v1/scrape", `{"urls":["https://www.henryrose.com/a","https://tentree.com/b"]}`, ""},
+		{"scrape www.com kept intact", "/v1/scrape", `{"url":"https://www.com/x"}`, "www.com"},
+		{"extract www strips prefix", "/v1/extract", `{"urls":["https://www.henryrose.com/a","https://henryrose.com/b"]}`, "henryrose.com"},
+		{"catalog sets canonical sticky host", "/v1/catalog", `{"url":"https://www.henryrose.com/"}`, "henryrose.com"},
+		{"map sets canonical sticky host", "/v1/map", `{"url":"https://www.henryrose.com/"}`, "henryrose.com"},
+		{"crawl sets canonical sticky host", "/v1/crawl", `{"url":"https://www.henryrose.com/"}`, "henryrose.com"},
+		{"explicit site suppresses sticky host", "/v1/catalog", `{"url":"https://www.henryrose.com/","site":"node-a"}`, ""},
+	}
+	for _, tc := range cases {
+		p := read(t, tc.payload, Caller{Path: tc.path})
+		if p.StickyHost != tc.want {
+			t.Errorf("%s: StickyHost=%q, want %q", tc.name, p.StickyHost, tc.want)
+		}
+	}
+}

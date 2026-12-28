@@ -70,40 +70,44 @@ type twinCandidate struct {
 	format func(rawBody, finalURL string, headers map[string]string) (*extract.DeclarativeFormattedDoc, bool)
 }
 
+func twinCandidateFromMatch(twin *extract.DeclarativeTwinMatch, pageKeyTwins *bool) twinCandidate {
+	return twinCandidate{
+		pageKeyTwins:   pageKeyTwins,
+		allowPrefix:    twin.AllowTruncatedStream(),
+		notFoundText:   twin.NotFoundText(),
+		needsKey:       twin.AuthMode == "key",
+		trustsFinalURL: twin.ValidateRedirectTarget,
+		id:             firstNonEmpty(twin.ID, twin.AdapterID),
+		fetchURL:       twin.FetchURL,
+		fallbackURL:    twin.FallbackFetchURL,
+		accept:         twin.Accept,
+		request: crawl.Request{
+			Method:           twin.Method,
+			RequestBody:      twin.RequestBody,
+			ContentType:      twin.ContentType,
+			Headers:          cloneStringMap(twin.Headers),
+			UserAgentProfile: twin.UserAgentProfile,
+			MinIntervalMs:    twin.MinIntervalMs,
+		},
+
+		companionURL:      twin.CompanionURL,
+		companionField:    twin.CompanionField,
+		companionAccept:   twin.CompanionAccept,
+		companionMaxBytes: twin.CompanionMaxBytes,
+		kind:              twin.Kind,
+		format: func(rawBody, finalURL string, headers map[string]string) (*extract.DeclarativeFormattedDoc, bool) {
+			if !twin.ValidateRedirectTarget(finalURL) {
+				return nil, false
+			}
+			doc, ok := twin.WithResponseHeaders(headers).Format(rawBody)
+			return doc, ok && doc != nil && strings.TrimSpace(doc.Markdown) != ""
+		},
+	}
+}
+
 func resolveTwinCandidate(u string, pageKeyTwins *bool) (twinCandidate, bool) {
 	if twin, ok := extract.ResolveDeclarativeTwinWithOptions(u, extract.DeclarativeResolveOptions{AllowPageKeyTwins: pageKeyTwins}); ok {
-		return twinCandidate{
-			pageKeyTwins:   pageKeyTwins,
-			allowPrefix:    twin.AllowTruncatedStream(),
-			notFoundText:   twin.NotFoundText(),
-			needsKey:       twin.AuthMode == "key",
-			trustsFinalURL: twin.ValidateRedirectTarget,
-			id:             firstNonEmpty(twin.ID, twin.AdapterID),
-			fetchURL:       twin.FetchURL,
-			fallbackURL:    twin.FallbackFetchURL,
-			accept:         twin.Accept,
-			request: crawl.Request{
-				Method:           twin.Method,
-				RequestBody:      twin.RequestBody,
-				ContentType:      twin.ContentType,
-				Headers:          cloneStringMap(twin.Headers),
-				UserAgentProfile: twin.UserAgentProfile,
-				MinIntervalMs:    twin.MinIntervalMs,
-			},
-
-			companionURL:      twin.CompanionURL,
-			companionField:    twin.CompanionField,
-			companionAccept:   twin.CompanionAccept,
-			companionMaxBytes: twin.CompanionMaxBytes,
-			kind:              twin.Kind,
-			format: func(rawBody, finalURL string, headers map[string]string) (*extract.DeclarativeFormattedDoc, bool) {
-				if !twin.ValidateRedirectTarget(finalURL) {
-					return nil, false
-				}
-				doc, ok := twin.WithResponseHeaders(headers).Format(rawBody)
-				return doc, ok && doc != nil && strings.TrimSpace(doc.Markdown) != ""
-			},
-		}, true
+		return twinCandidateFromMatch(twin, pageKeyTwins), true
 	}
 	if wiki := extract.ParseWikipediaArticleURL(u); wiki != nil {
 		return twinCandidate{
@@ -144,18 +148,12 @@ func ResolvePreFetchTwin(ctx context.Context, u string, allow func(*url.URL) err
 	return resolvePreFetchTwin(ctx, u, nil, allow, fetch, exp)
 }
 
-// resolvePreFetchTwin is ResolvePreFetchTwin with pageKeyTwins false to leave out adapters that use the key a site puts
-// in its public pages.
-func resolvePreFetchTwin(ctx context.Context, u string, pageKeyTwins *bool, allow func(*url.URL) error, fetch TwinFetch, exp *otel.Exporter) (*PreFetchTwinDoc, bool) {
-	if fetch == nil {
+func resolveTwinCandidateLoop(ctx context.Context, u string, cand twinCandidate, allow func(*url.URL) error, fetch TwinFetch, exp *otel.Exporter) (*PreFetchTwinDoc, bool) {
+	if fetch == nil || cand.id == "" || cand.fetchURL == "" {
 		return nil, false
 	}
 	if allow == nil {
 		allow = crawl.PublicHTTPS
-	}
-	cand, ok := resolveTwinCandidate(u, pageKeyTwins)
-	if !ok || cand.id == "" || cand.fetchURL == "" {
-		return nil, false
 	}
 	var failed *PreFetchTwinDoc // an attempt that says why the adapter has no answer
 	for _, fetchURL := range []string{cand.fetchURL, cand.fallbackURL} {
@@ -175,14 +173,42 @@ func resolvePreFetchTwin(ctx context.Context, u string, pageKeyTwins *bool, allo
 			failed = doc
 		}
 	}
+	return failed, false
+}
+
+// resolvePreFetchTwin is ResolvePreFetchTwin with pageKeyTwins false to leave out adapters that use the key a site puts
+// in its public pages.
+func resolvePreFetchTwin(ctx context.Context, u string, pageKeyTwins *bool, allow func(*url.URL) error, fetch TwinFetch, exp *otel.Exporter) (*PreFetchTwinDoc, bool) {
+	if fetch == nil {
+		return nil, false
+	}
+	if allow == nil {
+		allow = crawl.PublicHTTPS
+	}
+	cand, ok := resolveTwinCandidate(u, pageKeyTwins)
+	if !ok || cand.id == "" || cand.fetchURL == "" {
+		return nil, false
+	}
+	doc, ok := resolveTwinCandidateLoop(ctx, u, cand, allow, fetch, exp)
+	if ok || (doc != nil && !doc.SourceFailed) {
+		return doc, ok
+	}
 	if summary := govInfoSummaryURL(u); cand.id == govInfoAdapterID && summary != "" {
 		if short, ok := resolveTwinCandidate(summary, pageKeyTwins); ok {
-			if doc, ok := fetchTwinURL(ctx, short, summary, short.fetchURL, allow, fetch, exp); ok {
-				return doc, true
+			if sdoc, sok := fetchTwinURL(ctx, short, summary, short.fetchURL, allow, fetch, exp); sok {
+				return sdoc, true
 			}
 		}
 	}
-	return failed, false
+	return doc, false
+}
+
+func resolveLearnedShopifyPreFetchTwin(ctx context.Context, u, preferredHost string, allow func(*url.URL) error, fetch TwinFetch, exp *otel.Exporter) (*PreFetchTwinDoc, bool) {
+	twin, ok := extract.ResolveLearnedShopifyTwin(u, preferredHost)
+	if !ok || twin == nil {
+		return nil, false
+	}
+	return resolveTwinCandidateLoop(ctx, u, twinCandidateFromMatch(twin, nil), allow, fetch, exp)
 }
 
 func fetchTwinURL(ctx context.Context, cand twinCandidate, pageURL, fetchURL string, allow func(*url.URL) error, fetch TwinFetch, exp *otel.Exporter) (*PreFetchTwinDoc, bool) {
@@ -222,9 +248,9 @@ func fetchTwinURL(ctx context.Context, cand twinCandidate, pageURL, fetchURL str
 	tRes := rep.Results[0]
 	finalURL := firstNonEmpty(tRes.FinalURL, fetchURL)
 	untrusted := cand.trustsFinalURL != nil && !cand.trustsFinalURL(finalURL)
-	if tRes.Outcome == classify.OutcomeChallenge {
+	if tRes.Outcome == classify.OutcomeChallenge || tRes.Outcome == classify.OutcomeRateLimited {
 		twinSpan.SetAttribute("edgefetch.twin.hit", false)
-		twinSpan.End(false, "twin_challenge")
+		twinSpan.End(false, "twin_"+string(tRes.Outcome))
 		return &PreFetchTwinDoc{AdapterID: cand.id, FetchURL: fetchURL, FinalURL: finalURL, Via: via, Result: tRes}, false
 	}
 	if extract.IsTwinNotFoundAnswer(tRes.Status, decodeReplyBodyString(tRes), cand.notFoundText) {

@@ -296,6 +296,7 @@ type RouteHandler struct {
 
 	jobPages  *jobs.PageCache
 	jobBoards *jobs.MemoryBoardStore
+	shopHosts *shopifyHostCache
 }
 
 func newPublicEgressClient() *http.Client {
@@ -334,7 +335,7 @@ func NewRouteHandler(deps RouteDeps) *RouteHandler {
 	}
 	h := &RouteHandler{
 		deps: deps, mem: NewMemoryRouteStore(), catSt: catSt, opCli: opCli, pubCli: pubCli, salaries: salaries, jobs: newBackgroundJobs(),
-		jobPages: jobs.NewPageCache(), jobBoards: jobs.NewMemoryBoardStore(),
+		jobPages: jobs.NewPageCache(), jobBoards: jobs.NewMemoryBoardStore(), shopHosts: newShopifyHostCache(),
 	}
 	h.deps.DispatchFetch = h.withSafeAddresses(deps.DispatchFetch)
 	return h

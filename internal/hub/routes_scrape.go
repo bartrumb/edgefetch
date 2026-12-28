@@ -1054,6 +1054,9 @@ func (h *RouteHandler) buildExtractedScrapeOutput(
 	if !isPDF {
 		if site := detectedSite(siteToDetect(finalURL, rawBody, res), extractorID, false); site != nil {
 			out["detected"] = site
+			if res.Status >= http.StatusOK && res.Status < http.StatusMultipleChoices && strField(site["platform"]) == "shopify" {
+				h.rememberShopifyURL(finalURL)
+			}
 		}
 	}
 	addScreenshot(out, res)

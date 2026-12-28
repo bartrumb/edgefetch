@@ -62,7 +62,8 @@ type Plan struct {
 	Private bool           `json:"private"`
 	// Site is the node the request must go to, or "".
 	Site string `json:"site"`
-	// StickyHost is the single target hostname for /v1/scrape or /v1/extract when Site is empty, so consecutive reads prefer the warm node.
+	// StickyHost is the canonical target hostname for /v1/scrape, /v1/extract, /v1/catalog, /v1/map, or /v1/crawl when
+	// Site is empty, with a leading "www." stripped when a dot remains, so consecutive reads prefer the warm node.
 	StickyHost string `json:"stickyHost,omitempty"`
 	// KeepsSession is set when the request goes on in a browser session of that node.
 	KeepsSession bool `json:"keepsSession"`
@@ -104,6 +105,16 @@ var notForNodes = []string{"site", "target", "auth", "preferMcp", "useConnectedM
 // keyHeaders carry keys for the hub, not for the site.
 var keyHeaders = []string{"x-edgefetch-api-keys", "x-data-gov-api-key"}
 
+// canonicalStickyHost normalizes a hostname for sticky node affinity so apex and "www." variants
+// of the same storefront (for example henryrose.com and www.henryrose.com) reuse the same warm node.
+func canonicalStickyHost(rawHost string) string {
+	h := strings.TrimRight(strings.ToLower(strings.TrimSpace(rawHost)), ".")
+	if rest, ok := strings.CutPrefix(h, "www."); ok && strings.Contains(rest, ".") {
+		return rest
+	}
+	return h
+}
+
 // Read splits a request. A request it refuses has only the refusal.
 func Read(payload map[string]any, caller Caller) Plan {
 	p := Plan{ForNode: map[string]any{}, Private: callerinput.IsPrivate(payload, caller.UserID)}
@@ -144,28 +155,37 @@ func Read(payload map[string]any, caller Caller) Plan {
 	}
 
 	p.Site = strings.ToLower(callerinput.Text(payload["site"]))
-	if p.Site == "" && p.ReadsPages && len(p.PageURLs) > 0 {
-		commonHost := ""
-		for _, raw := range p.PageURLs {
-			text, _ := raw.(string)
-			u, ok := weburl.Parse(text, "")
-			if !ok || u == nil {
-				commonHost = ""
-				break
+	if p.Site == "" {
+		switch {
+		case p.ReadsPages && len(p.PageURLs) > 0:
+			commonHost := ""
+			for _, raw := range p.PageURLs {
+				text, _ := raw.(string)
+				u, ok := weburl.Parse(text, "")
+				if !ok || u == nil {
+					commonHost = ""
+					break
+				}
+				h := canonicalStickyHost(u.Hostname())
+				if h == "" {
+					commonHost = ""
+					break
+				}
+				if commonHost == "" {
+					commonHost = h
+				} else if commonHost != h {
+					commonHost = ""
+					break
+				}
 			}
-			h := strings.TrimRight(strings.ToLower(u.Hostname()), ".")
-			if h == "" {
-				commonHost = ""
-				break
-			}
-			if commonHost == "" {
-				commonHost = h
-			} else if commonHost != h {
-				commonHost = ""
-				break
+			p.StickyHost = commonHost
+		case caller.Path == "/v1/catalog" || caller.Path == "/v1/map" || caller.Path == "/v1/crawl":
+			if text, ok := payload["url"].(string); ok {
+				if u, ok := weburl.Parse(text, ""); ok && u != nil {
+					p.StickyHost = canonicalStickyHost(u.Hostname())
+				}
 			}
 		}
-		p.StickyHost = commonHost
 	}
 	p.NeedsBrowser = needsBrowser(payload)
 	p.TakesCached = takesCached(payload)

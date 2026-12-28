@@ -9,10 +9,10 @@ domains:
   - www.henryrose.com
 universalEngine: true
 auth_mode: pub
-min_interval_ms: 1000
+min_interval_ms: 2000
 exampleUrls:
-  - https://henryrose.com/api/2025-07/graphql.json?handle=the-layering-collection
   - https://www.tentree.com/api/2025-07/graphql.json?handle=e-gift-code
+  - https://henryrose.com/api/2025-07/graphql.json?handle=the-layering-collection
 dsl: 2
 dslV2:
   defaults:

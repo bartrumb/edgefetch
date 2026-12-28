@@ -4,7 +4,7 @@
   "info": {
     "title": "EdgeFetch Hub API",
     "summary": "Self-hosted web scraping, search, browser automation, and MCP coordinator for AI agents.",
-    "version": "2.9.28",
+    "version": "2.9.29",
     "description": "EdgeFetch Hub coordinates polite outbound-only Go worker nodes (HTTP/1.1 origin default, Headless Chromium, Poppler PDF/OCR, and built-in keyless site adapters) with robots.txt and Content-Signal enforcement, D1 FTS5 hybrid search, R2 content-addressed artifacts, self-hosted OAuth 2.1 PKCE, and Streamable HTTP Model Context Protocol (`POST /mcp`).",
     "contact": {
       "name": "EdgeFetch",
@@ -1519,8 +1519,8 @@
           "Browser Automation"
         ],
         "operationId": "interactBrowser",
-        "summary": "Drive a sandboxed Headless Chromium session",
-        "description": "Executes browser actions (`click`, `fill`, `type`, `press`, `wait`, `scroll`, `select`, `navigate`) inside an incognito Chromium context on a `browser-v1` worker node with dial-time SSRF isolation and automatic halt on anti-bot challenges.",
+        "summary": "Drive an isolated Headless Chromium session",
+        "description": "Executes browser actions (`click`, `fill`, `type`, `press`, `wait`, `scroll`, `select`, `navigate`) inside an incognito Chromium context on a `browser-v1` worker node (OS user-namespace/seccomp sandbox when supported, or container MAC/AppArmor + privilege-dropped UID 65532 when opted in) with loopback CONNECT proxy post-DNS SSRF isolation and automatic halt on anti-bot challenges.",
         "security": [
           {
             "bearerAuth": []

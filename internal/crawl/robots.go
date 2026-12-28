@@ -11,6 +11,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/bartrumb/edgefetch/v2/internal/botauth"
 	"github.com/bartrumb/edgefetch/v2/internal/classify"
 	"github.com/bartrumb/edgefetch/v2/internal/politeness"
 )
@@ -250,6 +251,7 @@ func (c *Crawler) fetchRobotsWithUA(ctx context.Context, target *url.URL, userAg
 
 			resp, err = c.client.Do(req)
 			if err == nil {
+				botauth.NoteResponse(resp)
 				break
 			}
 			isTimeout := errors.Is(err, context.DeadlineExceeded) || strings.Contains(strings.ToLower(err.Error()), "timeout")

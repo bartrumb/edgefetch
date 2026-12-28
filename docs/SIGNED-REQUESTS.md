@@ -112,6 +112,34 @@ If your bot is already verified under another method, edit the existing entry un
 bots** instead of opening a duplicate submission. Cloudflare decides on each request, and the dashboard layout may
 change over time.
 
+### 5. Register with Shopify
+
+Shopify gives signed bots higher rate limits on the stores it hosts, but only for a key directory registered with
+Shopify itself; BotBase does not count. You need a Shopify store or organization account with the **Register and manage
+web bots** permission. EdgeFetch recognizes Shopify stores by their responses and signs requests to them in the form
+Shopify reads, which differs from the form Cloudflare reads.
+
+1. In the Shopify admin, open **Settings > Users > Security** and choose **Add web bot** under **Web Bot Auth**.
+2. Enter a bot name, your key directory URL, and the category that fits (such as **Feed fetcher**).
+3. Copy the **Challenge** and sign it with your private key within an hour. This reads the key without showing it and
+   prints only the signature (Node.js 22 or later):
+
+   ```bash
+   read -rp 'Challenge: ' CHALLENGE; read -rsp 'BOT_SIGNING_PRIVATE_KEY: ' KEY; echo
+   CHALLENGE="$CHALLENGE" KEY="$KEY" node -e '
+     const { createPrivateKey, sign } = require("node:crypto");
+     const seed = Buffer.from(process.env.KEY.trim(), "base64url").subarray(0, 32);
+     const der = Buffer.concat([Buffer.from("302e020100300506032b657004220420", "hex"), seed]);
+     const key = createPrivateKey({ key: der, format: "der", type: "pkcs8" });
+     console.log(sign(null, Buffer.from(process.env.CHALLENGE), key).toString("base64"));'
+   unset KEY
+   ```
+
+4. Paste the result into **Signature** and save. The status should become **Active**.
+
+Shopify may still limit a verified bot. See
+[Identify bots with Web Bot Auth](https://shopify.dev/docs/api/usage/web-bot-auth).
+
 ### Other lists
 
 - [Known Agents](https://knownagents.com) keeps a public list of crawlers and agents that site owners consult.

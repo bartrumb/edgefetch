@@ -12,8 +12,8 @@ Formats /products.json and /collections/<h>/products.json store inventories, upg
 
 ## Example URLs
 
-- `https://www.henryrose.com/products/the-layering-collection`
-- `https://www.henryrose.com/products.json?limit=30&page=1`
+- `https://henryrose.com/products/the-layering-collection`
+- `https://henryrose.com/products.json?limit=30&page=1`
 
 ## Routes
 
@@ -46,5 +46,5 @@ Formats /products.json and /collections/<h>/products.json store inventories, upg
 
 ```bash
 npm --prefix hub run adapter:test -- shopify
-./edgefetch adapter-where https://www.henryrose.com/products/the-layering-collection
+./edgefetch adapter-where https://henryrose.com/products/the-layering-collection
 ```

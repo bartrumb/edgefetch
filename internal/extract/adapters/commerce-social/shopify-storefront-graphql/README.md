@@ -12,8 +12,8 @@ Queries any Shopify store's public Storefront API (/api/<version>/graphql.json) 
 
 ## Example URLs
 
-- `https://henryrose.com/api/2025-07/graphql.json?handle=the-layering-collection`
 - `https://www.tentree.com/api/2025-07/graphql.json?handle=e-gift-code`
+- `https://henryrose.com/api/2025-07/graphql.json?handle=the-layering-collection`
 
 ## Routes
 
@@ -28,5 +28,5 @@ Queries any Shopify store's public Storefront API (/api/<version>/graphql.json) 
 
 ```bash
 npm --prefix hub run adapter:test -- shopify-storefront-graphql
-./edgefetch adapter-where https://henryrose.com/api/2025-07/graphql.json?handle=the-layering-collection
+./edgefetch adapter-where https://www.tentree.com/api/2025-07/graphql.json?handle=e-gift-code
 ```

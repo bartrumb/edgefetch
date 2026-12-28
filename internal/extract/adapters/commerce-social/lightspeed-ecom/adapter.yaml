@@ -10,8 +10,8 @@ universalEngine: true
 auth_mode: pub
 min_interval_ms: 2000
 exampleUrls:
-  - https://www.kayasieraden.nl/nl/feestdagen-actie-gratis-armband.html
-  - https://www.kayasieraden.nl/nl/feestdagen-actie-gratis-armband.html?format=json
+  - https://www.kayasieraden.nl/en/birthstone-and-birth-flower-necklace-stainless.html
+  - https://www.kayasieraden.nl/en/birthstone-and-birth-flower-necklace-stainless.html?format=json
 dsl: 2
 dslV2:
   defaults:

@@ -12,8 +12,8 @@ Extracts Lightspeed eCom C-Series ?format=json product and collection twins plus
 
 ## Example URLs
 
-- `https://www.kayasieraden.nl/nl/feestdagen-actie-gratis-armband.html`
-- `https://www.kayasieraden.nl/nl/feestdagen-actie-gratis-armband.html?format=json`
+- `https://www.kayasieraden.nl/en/birthstone-and-birth-flower-necklace-stainless.html`
+- `https://www.kayasieraden.nl/en/birthstone-and-birth-flower-necklace-stainless.html?format=json`
 
 ## Routes
 
@@ -30,5 +30,5 @@ Extracts Lightspeed eCom C-Series ?format=json product and collection twins plus
 
 ```bash
 npm --prefix hub run adapter:test -- lightspeed-ecom
-./edgefetch adapter-where https://www.kayasieraden.nl/nl/feestdagen-actie-gratis-armband.html
+./edgefetch adapter-where https://www.kayasieraden.nl/en/birthstone-and-birth-flower-necklace-stainless.html
 ```

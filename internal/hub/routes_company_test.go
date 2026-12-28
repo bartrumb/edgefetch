@@ -3,12 +3,17 @@ package hub
 import (
 	"context"
 	"io"
+	"log/slog"
 	"net/http"
+	"net/url"
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
+	"github.com/bartrumb/edgefetch/v2/internal/classify"
 	"github.com/bartrumb/edgefetch/v2/internal/crawl"
+	"github.com/bartrumb/edgefetch/v2/internal/extract"
 	"github.com/bartrumb/edgefetch/v2/internal/jobs"
 )
 
@@ -32,6 +37,40 @@ func (f *fakeAPIs) RoundTrip(r *http.Request) (*http.Response, error) {
 	return &http.Response{StatusCode: status, Header: http.Header{}, Body: io.NopCloser(strings.NewReader(body)), Request: r}, nil
 }
 
+// attachCompanyAPIReplies wraps h.deps.DispatchFetch so JSON API URLs matching replies by prefix
+// are answered through DispatchFetch while verifying RespectRobots is enabled on every API call.
+func attachCompanyAPIReplies(t *testing.T, h *RouteHandler, apis *fakeAPIs) {
+	t.Helper()
+	base := h.deps.DispatchFetch
+	h.deps.DispatchFetch = func(ctx context.Context, call crawl.FetchCall, target, site string, hdr http.Header) (crawl.FetchReply, string, int, error) {
+		if len(call.Requests) == 1 && call.Requests[0].ID == "company-api-1" {
+			rq := call.Requests[0]
+			if call.Options.RespectRobots == nil || !*call.Options.RespectRobots {
+				t.Errorf("companyAPI fetch %s must enforce RespectRobots=true", rq.URL)
+			}
+			req, _ := http.NewRequestWithContext(ctx, http.MethodGet, rq.URL, nil)
+			req.Header.Set("User-Agent", crawl.ResolveEffectiveUserAgent(rq.UserAgentProfile, req.URL.Hostname(), crawl.DefaultUserAgent))
+			for k, v := range rq.Headers {
+				req.Header.Set(k, v)
+			}
+			resp, err := apis.RoundTrip(req)
+			if err != nil {
+				return crawl.FetchReply{}, "agent:test", http.StatusBadGateway, err
+			}
+			defer func() { _ = resp.Body.Close() }()
+			raw, _ := io.ReadAll(resp.Body)
+			outcome := classify.OutcomeOK
+			if resp.StatusCode != http.StatusOK {
+				outcome = classify.OutcomeSkip
+			}
+			return crawl.FetchReply{Results: []crawl.Result{{
+				ID: rq.ID, URL: rq.URL, Status: resp.StatusCode, Outcome: outcome, Body: string(raw),
+			}}}, "agent:test", http.StatusOK, nil
+		}
+		return base(ctx, call, target, site, hdr)
+	}
+}
+
 const wikidataAPI = "https://www.wikidata.org/w/api.php?action="
 
 func TestExecuteCompanyMergesItsSources(t *testing.T) {
@@ -53,6 +92,7 @@ func TestExecuteCompanyMergesItsSources(t *testing.T) {
 		wikidataAPI + "wbgetentities": `{"entities":{"Q1":{"id":"Q1","labels":{"en":{"value":"Examplecorp"}},"claims":{}},` +
 			`"Q2":{"id":"Q2","labels":{"en":{"value":"Examplecorp"}},"claims":{"P856":[{"rank":"normal","mainsnak":{"snaktype":"value","datavalue":{"type":"string","value":"https://www.examplecorp.com/"}}}]}}}}`,
 	}}
+	attachCompanyAPIReplies(t, h, apis)
 	h.pubCli = &http.Client{Transport: apis}
 	h.deps.Getenv = func(k string) string { return map[string]string{"SEC_CONTACT": "ops@example.com\r\nX-Evil: 1"}[k] }
 
@@ -71,8 +111,12 @@ func TestExecuteCompanyMergesItsSources(t *testing.T) {
 		t.Errorf("hiring = %v", hiring)
 	}
 	for _, r := range apis.asked {
-		if ua := r.Header.Get("User-Agent"); strings.ContainsAny(ua, "\r\n") || !strings.Contains(ua, "ops@example.com") {
-			t.Errorf("User-Agent = %q", ua)
+		ua := r.Header.Get("User-Agent")
+		if strings.ContainsAny(ua, "\r\n") || strings.Contains(ua, "EdgeFetch-Company-Profile") {
+			t.Errorf("unexpected User-Agent for %s = %q", r.URL, ua)
+		}
+		if strings.HasSuffix(r.URL.Hostname(), "sec.gov") && ua != extract.AllowlistedUserAgentProfiles["sec-edgar"] {
+			t.Errorf("SEC User-Agent = %q, want %q", ua, extract.AllowlistedUserAgentProfiles["sec-edgar"])
 		}
 	}
 }
@@ -117,6 +161,7 @@ func TestRelayedCompanyUsesTheHubsMapsAnswer(t *testing.T) {
 			"https://examplecorp.com/": {ContentType: "text/html", Body: `<html><head><title>Examplecorp</title></head><body><h1>Examplecorp</h1></body></html>`},
 		}.handler(t, &calls)
 		apis := &fakeAPIs{}
+		attachCompanyAPIReplies(t, h, apis)
 		h.pubCli = &http.Client{Transport: apis}
 		h.deps.Getenv = func(k string) string { return map[string]string{"GOOGLE_MAPS_API_KEY": "node-key"}[k] }
 		ctx := WithRelayCaller(context.Background(), RelayCaller{UserID: "gh_7", MapsPlaces: places, SECContact: "ops@example.com"})
@@ -129,7 +174,10 @@ func TestRelayedCompanyUsesTheHubsMapsAnswer(t *testing.T) {
 			t.Errorf("includePlaces=false (maps=%s): status=%d googleMaps=%v, want skipped", want, skippedStatus, skippedOut["googleMaps"])
 		}
 		for _, r := range apis.asked {
-			if r.URL.Host == "places.googleapis.com" || !strings.Contains(r.Header.Get("User-Agent"), "ops@example.com") {
+			if r.URL.Host == "places.googleapis.com" {
+				t.Errorf("asked %s with node key", r.URL.Host)
+			}
+			if strings.HasSuffix(r.URL.Hostname(), "sec.gov") && r.Header.Get("User-Agent") != extract.AllowlistedUserAgentProfiles["sec-edgar"] {
 				t.Errorf("asked %s as %q", r.URL.Host, r.Header.Get("User-Agent"))
 			}
 		}
@@ -209,6 +257,7 @@ func TestExecuteCompanyReportsSECSkippedWithoutContact(t *testing.T) {
 			`"P856":[{"rank":"normal","mainsnak":{"snaktype":"value","datavalue":{"type":"string","value":"https://examplecorp.com/"}}}],` +
 			`"P5531":[{"rank":"normal","mainsnak":{"snaktype":"value","datavalue":{"type":"string","value":"0001477333"}}}]}}}}`,
 	}}
+	attachCompanyAPIReplies(t, h, apis)
 	h.pubCli = &http.Client{Transport: apis}
 	h.deps.Getenv = func(string) string { return "" }
 
@@ -228,5 +277,90 @@ func TestExecuteCompanyReportsSECSkippedWithoutContact(t *testing.T) {
 	entry, _ := skipped[0].(map[string]any)
 	if entry["source"] != "sec_edgar" || entry["reason"] != "sec_contact_not_configured" {
 		t.Fatalf("unexpected skippedSource entry: %#v", entry)
+	}
+}
+
+func TestExecuteCompanyHonorsRobotsTxtAndFallsBackToEntityData(t *testing.T) {
+	var mu sync.Mutex
+	var requested []string
+	var seenUAs []string
+
+	rt := roundTripFunc(func(req *http.Request) (*http.Response, error) {
+		mu.Lock()
+		requested = append(requested, req.URL.String())
+		seenUAs = append(seenUAs, req.Header.Get("User-Agent"))
+		mu.Unlock()
+		switch req.URL.String() {
+		case "https://www.wikidata.org/robots.txt":
+			return &http.Response{
+				StatusCode: http.StatusOK,
+				Header:     http.Header{"Content-Type": []string{"text/plain"}},
+				Body:       io.NopCloser(strings.NewReader("User-agent: *\nDisallow: /w/\nAllow: /wiki/Special:EntityData/\n")),
+				Request:    req,
+			}, nil
+		case "https://en.wikipedia.org/robots.txt", "https://examplecorp.com/robots.txt", "https://api.github.com/robots.txt":
+			return &http.Response{
+				StatusCode: http.StatusOK,
+				Header:     http.Header{"Content-Type": []string{"text/plain"}},
+				Body:       io.NopCloser(strings.NewReader("User-agent: *\nAllow: /\n")),
+				Request:    req,
+			}, nil
+		case "https://examplecorp.com/":
+			return &http.Response{
+				StatusCode: http.StatusOK,
+				Header:     http.Header{"Content-Type": []string{"text/html; charset=utf-8"}},
+				Body:       io.NopCloser(strings.NewReader(`<html><head><title>Examplecorp</title></head><body><h1>Examplecorp</h1></body></html>`)),
+				Request:    req,
+			}, nil
+		case "https://en.wikipedia.org/wiki/Examplecorp":
+			return &http.Response{
+				StatusCode: http.StatusOK,
+				Header:     http.Header{"Content-Type": []string{"text/html; charset=utf-8"}},
+				Body:       io.NopCloser(strings.NewReader(`<html><head><title>Examplecorp - Wikipedia</title><script>RLCONF={"wgWikibaseItemId":"Q2"};</script></head><body><h1>Examplecorp</h1><p>Examplecorp is a software company.</p></body></html>`)),
+				Request:    req,
+			}, nil
+		case "https://www.wikidata.org/wiki/Special:EntityData/Q2.json":
+			return &http.Response{
+				StatusCode: http.StatusOK,
+				Header:     http.Header{"Content-Type": []string{"application/json"}},
+				Body: io.NopCloser(strings.NewReader(`{"entities":{"Q2":{"id":"Q2","labels":{"en":{"value":"Examplecorp"}},"descriptions":{"en":{"value":"American software company"}},"claims":{` +
+					`"P856":[{"rank":"normal","mainsnak":{"snaktype":"value","datavalue":{"type":"string","value":"https://www.examplecorp.com/"}}}]}}}}`)),
+				Request: req,
+			}, nil
+		default:
+			return &http.Response{
+				StatusCode: http.StatusNotFound,
+				Header:     http.Header{"Content-Type": []string{"text/plain"}},
+				Body:       io.NopCloser(strings.NewReader("not found")),
+				Request:    req,
+			}, nil
+		}
+	})
+
+	crawler := crawl.NewCrawler(rt, func(*url.URL) error { return nil }, crawl.DefaultUserAgent, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	crawler.Sleep = func(context.Context, time.Duration) error { return nil }
+	h := NewRouteHandler(RouteDeps{
+		AllowURL: func(*url.URL) error { return nil },
+		DispatchFetch: func(ctx context.Context, call crawl.FetchCall, _, _ string, _ http.Header) (crawl.FetchReply, string, int, error) {
+			return crawl.ExecuteCallWithTrace(ctx, crawler, call, nil, slog.New(slog.NewTextHandler(io.Discard, nil)), nil), "local", http.StatusOK, nil
+		},
+	})
+
+	out, status := h.ExecuteCompany(context.Background(), map[string]any{"name": "Examplecorp", "domain": "examplecorp.com", "includeHiring": false, "includePlaces": false}, http.Header{}, "owner")
+	if status != http.StatusOK || out["ok"] != true {
+		t.Fatalf("status=%d out=%+v", status, out)
+	}
+	if out["wikidataId"] != "Q2" {
+		t.Fatalf("expected wikidataId=Q2 via robots-allowed Wikipedia + Special:EntityData, got %+v", out)
+	}
+	for _, u := range requested {
+		if strings.Contains(u, "wikidata.org/w/api.php") {
+			t.Fatalf("company tool dialed robots-disallowed path %s", u)
+		}
+	}
+	for _, ua := range seenUAs {
+		if ua != extract.DefaultPolicyUserAgent {
+			t.Fatalf("expected standard User-Agent %q on all company fetches, got %q", extract.DefaultPolicyUserAgent, ua)
+		}
 	}
 }

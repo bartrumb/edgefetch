@@ -30,6 +30,10 @@ try {
   parseHTML = null;
 }
 const argv = process.argv.slice(2);
+if (argv.includes('--write') && (!Readability || !parseHTML)) {
+  console.error('Install @mozilla/readability and linkedom in READABILITY_DIR (/tmp/readability-bench) before --write.');
+  process.exit(2);
+}
 const bin = argv.includes('--bin') ? argv[argv.indexOf('--bin') + 1] : 'edgefetch';
 const pages = JSON.parse(readFileSync(join(here, 'compare/fetch/urls.json'), 'utf8'));
 const version = (await run(bin, ['--version'])).stdout.split(' (')[0].trim();
@@ -197,7 +201,7 @@ ${renderTable(tableB, true)}
 
 **Methodology & limitations:**
 - Single home connection, internal 22-page set, no retries. Individual timings vary with cold DNS/TLS/edge latency (for example, \`go.dev/doc/effective_go\` took ~5.5 s on a cold run and ~0.4 s on an immediate repeat).
-- Sizes are approximate tokens (4 characters per token). \`n/a\` means the site refused a plain HTTP client or returned a PDF/non-HTML document.
+- Sizes are approximate tokens (4 characters per token). \`n/a\` in **HTML / Visible text** means the site refused a plain HTTP GET (non-2xx) or returned a PDF/non-HTML document; \`n/a\` in **Readability** means no plain HTML body was available for \`@mozilla/readability\`.
 - **Readability** column runs \`@mozilla/readability\` (via \`linkedom\`) on the same plain HTTP GET HTML response as a minimal \`curl\` + Readability baseline.
 - **Key Phrases Matched** only checks whether 1–3 phrases chosen from the page source appear in the output. It does not prove that nothing was missed or that no extra boilerplate remained.
 - Markdown can exceed visible text because it preserves link URLs, code formatting, or API fields.

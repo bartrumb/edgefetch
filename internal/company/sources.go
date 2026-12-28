@@ -737,6 +737,24 @@ func PickWikidataEntity(in PickInput) PickResult {
 			}
 		}
 	}
+	if pick == "" && len(cands) == 0 {
+		for _, id := range order {
+			e := entities[id]
+			if e != nil && looksLikeOrganization(e.description()) && name != "" && asciiLower(e.label()) == name {
+				pick = id
+				break
+			}
+		}
+		if pick == "" {
+			for _, id := range order {
+				e := entities[id]
+				if e != nil && looksLikeOrganization(e.description()) {
+					pick = id
+					break
+				}
+			}
+		}
+	}
 	if pick == "" {
 		return PickResult{Reason: "no_organization_candidate"}
 	}

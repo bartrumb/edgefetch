@@ -163,7 +163,7 @@ cmd/
   edgefetch/          Single binary CLI, stdio MCP server, Go Hub, and worker node
   edgefetch-wasm/     WASI WebAssembly build of the Go engine used by hub/
 internal/
-  extract/            492 YAML adapters, DSL v2 engine, HTML-to-Markdown, sanitizer
+  extract/            442 YAML adapters, DSL v2 engine, HTML-to-Markdown, sanitizer
   crawl/              HTTP/1.1 origin crawler, robots.txt, llms.txt, post-DNS SSRF dialer
   browser/            Headless Chrome/Chromium renderer, seccomp & loopback proxy
   hub/                Self-hosted pure-Go Hub (/mcp, /v1/*, /admin, OAuth 2.1, BM25)

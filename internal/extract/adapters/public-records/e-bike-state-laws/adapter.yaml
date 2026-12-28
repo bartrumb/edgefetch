@@ -358,16 +358,6 @@ htmlRoutes:
                 wisconsin: WI
                 wyoming: WY
               default: ""
-        cornellRef:
-          literal: https://www.law.cornell.edu/cfr/text/16/part-1512
-        legiscanState:
-          whenVars:
-            - stateCode
-          template: https://legiscan.com/{stateCode}/legislation
-        legiscanRef:
-          coalesceVars:
-            - legiscanState
-          default: https://legiscan.com/
         _scanText:
           template: |-
             {docTitle}
@@ -418,9 +408,6 @@ htmlRoutes:
                 
             - op: join
               sep: ", "
-        crossRefBullet:
-          template: "[Cornell LII 16 CFR Part 1512]({cornellRef}) · [LegiScan State Legislation]({legiscanRef})"
-          markdownFormatted: true
         proseLinks:
           paths:
             - pLinks
@@ -449,8 +436,6 @@ htmlRoutes:
         titleTemplate: "{docTitle}"
         descriptionVar: desc
         linksVars:
-          - cornellRef
-          - legiscanRef
           - proseLinks
         bullets:
           - label: Jurisdiction
@@ -462,8 +447,6 @@ htmlRoutes:
           - label: E-Bike Classes Referenced
             template: "{classDisp}"
             whenVar: classDisp
-          - label: Federal & Statutory Cross-References
-            template: "{crossRefBullet}"
         recordFields:
           title: "{docTitle}"
           jurisdiction: "{stateName}"

@@ -2613,3 +2613,47 @@ func TestCrawlerRobotsBypassWildcardAllAndStrictRobots(t *testing.T) {
 		t.Fatal("expected /robots.txt to be fetched when respectRobots=true")
 	}
 }
+
+type failingRobotsBody struct {
+	prefix []byte
+	sent   bool
+	err    error
+}
+
+func (b *failingRobotsBody) Read(p []byte) (int, error) {
+	if !b.sent {
+		b.sent = true
+		n := copy(p, b.prefix)
+		return n, nil
+	}
+	return 0, b.err
+}
+
+func (b *failingRobotsBody) Close() error { return nil }
+
+func TestRobotsMidStreamReadErrorFailsClosed(t *testing.T) {
+	rt := roundTripFunc(func(req *http.Request) (*http.Response, error) {
+		if req.URL.Path == "/robots.txt" {
+			return &http.Response{
+				StatusCode: http.StatusOK,
+				Header:     http.Header{"Content-Type": []string{"text/plain"}},
+				Body:       &failingRobotsBody{prefix: []byte("User-agent: *\n"), err: io.ErrUnexpectedEOF},
+				Request:    req,
+			}, nil
+		}
+		return &http.Response{
+			StatusCode: http.StatusOK,
+			Header:     http.Header{"Content-Type": []string{"text/html"}},
+			Body:       io.NopCloser(strings.NewReader("<html><body>should not be fetched</body></html>")),
+			Request:    req,
+		}, nil
+	})
+	c := NewCrawler(rt, func(*url.URL) error { return nil }, DefaultUserAgent, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	c.Sleep = func(context.Context, time.Duration) error { return nil }
+	res := c.Run(context.Background(), []Request{
+		{ID: "mid-err", URL: "https://midstream-rst.test/page", Kind: classify.KindPage},
+	}, Options{PauseMs: 1, RespectRobots: Bool(true)})
+	if len(res) != 1 || res[0].Outcome != classify.OutcomeStop || !strings.HasPrefix(res[0].Problem, "robots_unreachable: mid-stream read error") {
+		t.Fatalf("expected mid-stream /robots.txt I/O error to fail closed with robots_unreachable, got %+v", res)
+	}
+}

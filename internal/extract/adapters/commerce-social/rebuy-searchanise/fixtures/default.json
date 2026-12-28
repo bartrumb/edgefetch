@@ -2,8 +2,8 @@
   "adapterId": "rebuy-searchanise",
   "mode": "twin",
   "allowPageKeyTwins": true,
-  "inputUrl": "https://www.searchserverapi.com/getresults?apiKey=1Q7P8A7s4h&q=&output=json&maxResults=3",
-  "expectedFetchUrl": "https://www.searchserverapi.com/getresults?apiKey=1Q7P8A7s4h&q=&output=json&maxResults=3",
+  "inputUrl": "https://www.searchserverapi.com/getresults?apiKey=YOUR_API_KEY&q=&output=json&maxResults=3",
+  "expectedFetchUrl": "https://www.searchserverapi.com/getresults?apiKey=YOUR_API_KEY&q=&output=json&maxResults=3",
   "mockPayload": "{\"totalItems\":318,\"items\":[{\"product_id\":\"901\",\"title\":\"Liquid Chlorophyll Drops\",\"product_code\":\"MR-CHL-01\",\"price\":\"24.95\",\"vendor\":\"MaryRuth Organics\",\"link\":\"https://www.maryruthorganics.com/products/chlorophyll\"},{\"product_id\":\"902\",\"title\":\"Liquid Morning Multivitamin\",\"product_code\":\"MR-MLT-02\",\"price\":\"39.95\",\"vendor\":\"MaryRuth Organics\",\"link\":\"https://www.maryruthorganics.com/products/multivitamin\"}]}",
   "expectTitleIncludes": "Searchanise Product Search",
   "expectMarkdownIncludes": [

@@ -2,6 +2,18 @@
 
 All notable changes to EdgeFetch are documented in this file. This project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.9.30] - 2026-12-28
+
+### Fixed
+- **Mid-stream `/robots.txt` read errors fail closed (`internal/crawl/robots.go`, `hub/src/robots.ts`).** Distinguishes genuine mid-stream body I/O errors (such as `io.ErrUnexpectedEOF` / TCP reset) from the 5 s tarpit deadline, discarding partial reads and caching `robots_unreachable` (`Distressed: true`) for 60 s instead of failing open.
+- **Per-host pacing floor enforcement (`internal/fetchtool/plan.go`, `internal/hub/node_dispatch.go`, `internal/hub/map_sources.go`, `cmd/edgefetch/cli.go`).** Fixes `fetchtool.pacing()` returning `&asked` instead of clamped `&used`, applies `nodecall.EffectivePauseMs` (`>= 1000 ms`) on local Go Hub fallback dispatches, and raises `map` and CLI `crawl` pauses to `1000 ms` with jitter.
+- **`/v1/company` skips disallowed `/w/api.php` hops (`internal/company/build.go`).** Resolves Wikidata entities and labels directly through `robots.txt`-allowed Wikipedia articles and `Special:EntityData/<QID>.json`, eliminating wasted `/w/api.php` round-trips.
+- **Unified `EdgeFetch (bot@edgefetch.dev)` User-Agent & `robots.txt` check on `discover_mcps` HTML fallback (`internal/mcpfed/`, `internal/hub/routes_agent_mcp.go`, `hub/src/mcp-registry.ts`, `hub/src/google-places.ts`).** Aligns outbound headers on `discover_mcps`, `query_mcp`, and Google Places to `EdgeFetch (bot@edgefetch.dev)` and checks `robots.txt` before scraping `www.pulsemcp.com/servers`.
+- **Adapter fidelity & record-budget preservation (`socrata`, `shopify`, `npm-registry`, `e-bike-state-laws`, `records_budget.go`, `json_twin_sections.go`).** Converts Socrata descriptions via `html_to_md`, stops Markdown `\_` escapes from leaking into Shopify JSON `records`, adds `registry.npmjs.org` matching to `npm-registry`, protects URL fields from ellipsis truncation in `BudgetRecordsForMaxChars`, reports deep-reply truncation in `countComments`, and redacts Searchanise fixture `apiKey=` values.
+
+### Changed
+- **Stricter adapter rot-monitor & benchmark reporting (`scripts/adapter-rot-report.mjs`, `scripts/adapter-live-sweep.mjs`, `.github/workflows/adapter-rot-monitor.yml`, `bench/real-pages.mjs`).** Flags any `works` -> non-`works` transition as a regression, classifies Radware/ShieldSquare HTTP 200 challenge pages as `blocked_by_site`, stops mapping `401` on `auth_mode: pub` adapters to `needs_key`, probes user-facing HTML `exampleUrls` alongside API `exampleUrls[0]`, renders empty Readability parses (`crates-serde`) as `0/2 (0)` instead of `n/a`, and marks retracted historical changelog headings `[RETRACTED]`.
+
 ## [2.9.29] - 2026-12-28
 
 ### Added
@@ -819,7 +831,7 @@ All notable changes to EdgeFetch are documented in this file. This project adher
   Center toggle are gone. In testing it made fetches fail more often, not less. EdgeFetch again stops at the first
   CAPTCHA or bot challenge (`outcome: "challenge"`) and depends only on `github.com/coder/websocket`.
 
-## [2.9.1] - 2026-12-17
+## [2.9.1] - 2026-12-17 [RETRACTED]
 
 ### Added
 - **Ask a question about a stored artifact.** Pass `artifactId` (including `set:` IDs) to the `agent` tool or `POST /v1/agent`, and a model in the hub searches and reads that one artifact and returns a short answer with `citations` (`quote`, `offset`, `line`). The caller never takes in the file. The hub checks every quote against the artifact, corrects wrong positions, and drops and counts quotes that are not there. The run has no web, MCP or other artifact access, follows `read_artifact`'s access rules, and has limits on steps, artifact text and output tokens. Runs without `artifactId` are unchanged. See "Ask About an Artifact" in `docs/USAGE.md`.
@@ -829,7 +841,7 @@ All notable changes to EdgeFetch are documented in this file. This project adher
   to the hub's in-process rendering and persists across restarts. Still strictly opt-in and off by default;
   never weakens `robots.txt`, `Content-Signal`, HTTP 402, or SSRF target validation.
 
-## [2.9.0] - 2026-12-17
+## [2.9.0] - 2026-12-17 [RETRACTED]
 
 ### Added
 - Add opt-in browser rendering hardening and identity-aware retry behind `EDGEFETCH_EVASION=1` (off by default).
@@ -1692,7 +1704,7 @@ All notable changes to EdgeFetch are documented in this file. This project adher
 ### Fixed
 - npm package pages for large packages such as `react`, `typescript` and `next` resolve again. The `npm-registry` twin fetched the full packument, which for these packages is 7–32 MB and over the 2 MiB JSON twin limit, so the scrape fell back to npmjs.com's bot challenge and returned 403. The twin now reads the per-version document (`/{pkg}/latest`, or `/{pkg}/{version}` for `/v/<version>` URLs), which is a few KB for any package. These documents have no README, so package pages no longer include the README text (#163).
 
-## [2.8.34] - 2026-11-29
+## [2.8.34] - 2026-11-29 [RETRACTED]
 
 ### Fixed
 - Small MCP crawls (`limit` of 5 or fewer) now wait up to 25 seconds and return the crawled pages directly, as the `crawl` tool has documented since 2.7.1. They used to return `{ status: "queued", crawlId }` straight away. Set `async: true` to get the crawl ID right away. A crawl still running after 25 seconds returns the queued response as before (#160).

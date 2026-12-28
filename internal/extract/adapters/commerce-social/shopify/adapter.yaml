@@ -477,7 +477,6 @@ dslV2:
                       - bool
                     steps:
                       - op: plainField
-                        mode: escapeMarkdown
                         maxChars: 120
                   join: |+
                     
@@ -488,7 +487,6 @@ dslV2:
                     - string
                   steps:
                     - op: plainField
-                      mode: escapeMarkdown
                       maxChars: 16000
                     - op: split
                       sep: ","
@@ -1005,7 +1003,6 @@ dslV2:
                         - string
                       steps:
                         - op: plainField
-                          mode: escapeMarkdown
                           maxChars: 120
                     optVals:
                       paths:
@@ -1021,7 +1018,6 @@ dslV2:
                           - bool
                         steps:
                           - op: plainField
-                            mode: escapeMarkdown
                             maxChars: 120
                           - op: when
                             when:
@@ -1616,7 +1612,6 @@ dslV2:
               - bool
             steps:
               - op: plainField
-                mode: escapeMarkdown
                 maxChars: 120
           join: |+
             
@@ -1627,7 +1622,6 @@ dslV2:
             - string
           steps:
             - op: plainField
-              mode: escapeMarkdown
               maxChars: 16000
             - op: split
               sep: ","
@@ -1666,6 +1660,9 @@ dslV2:
               from: |+
                 
               to: ", "
+            - op: plainField
+              mode: escapeMarkdown
+              maxChars: 16000
           markdownFormatted: true
         pImgsJoined:
           paths:
@@ -2132,7 +2129,6 @@ dslV2:
                   - string
                 steps:
                   - op: plainField
-                    mode: escapeMarkdown
                     maxChars: 120
               optVals:
                 paths:
@@ -2148,7 +2144,6 @@ dslV2:
                     - bool
                   steps:
                     - op: plainField
-                      mode: escapeMarkdown
                       maxChars: 120
                     - op: when
                       when:
@@ -2772,14 +2767,14 @@ htmlRoutes:
         tagRows:
           paths: [ 'prod[0].tags' ]
           pathTypes: [ array ]
-          each: { paths: [ _value ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, mode: escapeMarkdown, maxChars: 120 } ] }
+          each: { paths: [ _value ], pathTypes: [ string, number, bool ], steps: [ { op: plainField, maxChars: 120 } ] }
           join: "\n"
         tagText:
           paths: [ 'prod[0].tags' ]
           pathTypes: [ string ]
-          steps: [ { op: plainField, mode: escapeMarkdown, maxChars: 16000 }, { op: split, sep: ',' }, { op: join, sep: "\n" } ]
+          steps: [ { op: plainField, maxChars: 16000 }, { op: split, sep: ',' }, { op: join, sep: "\n" } ]
         tags: { coalesceVars: [ tagRows, tagText ] }
-        tagLine: { whenVars: [ tags ], template: '{tags}', steps: [ { op: replaceLiteral, from: "\n", to: ', ' } ], markdownFormatted: true }
+        tagLine: { whenVars: [ tags ], template: '{tags}', steps: [ { op: replaceLiteral, from: "\n", to: ', ' }, { op: plainField, mode: escapeMarkdown, maxChars: 16000 } ], markdownFormatted: true }
         productId: { paths: [ 'prod[0].id' ], pathTypes: [ string, number ] }
         handle: { paths: [ 'prod[0].handle' ], pathTypes: [ string ], trim: true }
         handlePath: { template: '{handle}', steps: [ { op: urlEncode, mode: component } ] }
@@ -2938,7 +2933,7 @@ htmlRoutes:
             defaultEmpty: true
             whenVar: keep
             itemVars:
-              oname: { paths: [ name, _value ], pathTypes: [ string ], steps: [ { op: plainField, mode: escapeMarkdown, maxChars: 120 } ] }
+              oname: { paths: [ name, _value ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 120 } ] }
               ovalues:
                 paths: [ values ]
                 pathTypes: [ array ]
@@ -2946,7 +2941,7 @@ htmlRoutes:
                   paths: [ _value ]
                   pathTypes: [ string, number, bool ]
                   steps:
-                    - { op: plainField, mode: escapeMarkdown, maxChars: 120 }
+                    - { op: plainField, maxChars: 120 }
                     - { op: when, when: { op: matches, value: '(?i)^default title$', not: true } }
                 join: "\n"
               unnamed:

@@ -289,7 +289,7 @@ func pacing(args map[string]any) (pauseMs *int, notes map[string]any) {
 		notes["politenessFloorNote"] = fmt.Sprintf("Requested pauseMs (%dms) was clamped to the per-host politeness floor "+
 			"(%dms; edge nodes may also apply their configured site floor).", asked, used)
 	}
-	return &asked, notes
+	return &used, notes
 }
 
 func (c Call) options(pauseMs *int) Options {

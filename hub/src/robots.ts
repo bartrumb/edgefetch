@@ -30,9 +30,11 @@ export async function checkRobotsTxt(
   if (timeoutMs <= 0) return { allowed: true };
   const controller = new AbortController();
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let timedOut = false;
   // Also ends the wait when fetchFn ignores the signal.
   const deadline = new Promise<never>((_, reject) => {
     timer = setTimeout(() => {
+      timedOut = true;
       const err = new Error(`robots.txt timed out after ${timeoutMs}ms`);
       controller.abort(err);
       reject(err);
@@ -46,6 +48,9 @@ export async function checkRobotsTxt(
     if (progress.redirects === 0) {
       const { reason } = callCoreWasm<{ reason: string }>('fetch_dns_not_found', { problem: e instanceof Error ? e.message : String(e) });
       if (reason) return { allowed: false, reason, dnsNotFound: true };
+    }
+    if (progress.received !== undefined && !timedOut) {
+      return { allowed: false, reason: 'robots_unreachable: mid-stream read error' };
     }
     const text = progress.received?.() ?? '';
     return checkRules(page, userAgent, text, true);

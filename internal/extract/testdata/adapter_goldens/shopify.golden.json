@@ -77,7 +77,7 @@
         "hasMore": false
       }
     },
-    "damaged": "4fddbf2c6abdc5d7"
+    "damaged": "5627b7002c060f19"
   },
   {
     "fixture": "collection.json",
@@ -396,7 +396,7 @@
         }
       ]
     },
-    "damaged": "9902a128dd7836bd"
+    "damaged": "f3dce14db345ba93"
   },
   {
     "fixture": "product-json.json",
@@ -1741,7 +1741,7 @@
           "productType": "Lamps",
           "publishedAt": "2025-01-02T03:04:05-05:00",
           "tags": [
-            "desk\\_lamps",
+            "desk_lamps",
             "new"
           ],
           "title": "Lumo Desk Lamp \u0026 Dimmer",
@@ -1800,7 +1800,7 @@
         }
       ]
     },
-    "damaged": "97f1eb816bf9d90f"
+    "damaged": "1b15bc6ad4a4b2be"
   },
   {
     "fixture": "product-page-theme-json.json",

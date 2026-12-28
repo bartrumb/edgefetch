@@ -17,6 +17,7 @@ auth_mode: pub
 domains:
   - npmjs.com
   - www.npmjs.com
+  - registry.npmjs.org
 exampleUrls:
   - "https://www.npmjs.com/package/@cfworker/json-schema"
   - "https://www.npmjs.com/package/react"
@@ -209,13 +210,22 @@ routes:
           whenVar: repoClean
       bodyVar: readme
 
-  # Route 2: scoped package /package/@<scopeNoAt>/<pkg>
+  # Route 2: scoped package /package/@<scopeNoAt>/<pkg> (or registry.npmjs.org/@<scopeNoAt>/<pkg>)
   - match:
       anyOf:
         - pathPrefix: "/package/@"
           exactSegments: false
           pathSegments:
             - package
+            - param: scopeNoAt
+              stripPrefix: "@"
+              charset: npm_pkg
+            - param: pkg
+              charset: npm_pkg
+        - hosts:
+            - registry.npmjs.org
+          exactSegments: true
+          pathSegments:
             - param: scopeNoAt
               stripPrefix: "@"
               charset: npm_pkg
@@ -576,12 +586,18 @@ routes:
           whenVar: repoClean
       bodyVar: readme
 
-  # Route 4: unscoped package /package/<pkg>
+  # Route 4: unscoped package /package/<pkg> (or registry.npmjs.org/<pkg>)
   - match:
       anyOf:
         - exactSegments: false
           pathSegments:
             - package
+            - param: pkg
+              charset: npm_pkg
+        - hosts:
+            - registry.npmjs.org
+          exactSegments: true
+          pathSegments:
             - param: pkg
               charset: npm_pkg
     twin:

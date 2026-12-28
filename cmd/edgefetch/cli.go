@@ -1105,7 +1105,7 @@ func runCrawlCLI(ctx context.Context, args []string, stdout, stderr io.Writer, d
 			}
 			call := crawl.FetchCall{
 				MaxSeconds: 60,
-				Options:    crawl.Options{Concurrency: 2, RespectRobots: crawl.Bool(true), PauseMs: 800, PauseJitterMs: 200},
+				Options:    crawl.Options{Concurrency: 2, RespectRobots: crawl.Bool(true), PauseMs: 1000, PauseJitterMs: 200},
 				Requests:   reqs,
 			}
 			if code, msg, ok := crawl.ValidateCallWithCrawler(crawler, call, deps.allow); !ok {

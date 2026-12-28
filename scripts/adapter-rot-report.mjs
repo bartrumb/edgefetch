@@ -24,10 +24,10 @@ export function computeRotDiff(baseline, current) {
     const next = curMap[id]?.status || 'unknown';
     if (next === 'broken') broken.push(id);
     if (next === 'robots') robots.push(id);
-    if (prev === 'works' && next === 'broken') regressions.push(id);
+    if (prev === 'works' && next !== 'works') regressions.push(id);
     if (prev === 'broken' && next === 'works') recoveries.push(id);
-    if (curMap[id]?.detail && (next === 'broken' || next === 'robots' || (prev === 'works' && next === 'broken'))) {
-      details[id] = curMap[id].detail;
+    if (next === 'broken' || next === 'robots' || (prev === 'works' && next !== 'works')) {
+      details[id] = { ...(curMap[id]?.detail || {}), from: prev, to: next };
     }
   }
   return {
@@ -46,6 +46,7 @@ function formatDetailLine(id, details) {
   const d = details?.[id];
   if (!d) return `- \`${id}\``;
   const parts = [];
+  if (d.to) parts.push(`to=${d.to}`);
   if (d.outcome) parts.push(`outcome=${d.outcome}`);
   if (d.status) parts.push(`status=${d.status}`);
   if (d.extractorId) parts.push(`extractorId=${d.extractorId}`);
@@ -72,7 +73,7 @@ export function renderMarkdownReport(diff, runUrl = '', mode = 'cli') {
     '',
   ];
   if (diff.regressions.length > 0) {
-    lines.push(`### New Regressions (\`works\` -> \`broken\`, ${diff.regressions.length})`, '');
+    lines.push(`### New Regressions (\`works\` -> non-\`works\`, ${diff.regressions.length})`, '');
     for (const id of diff.regressions) lines.push(formatDetailLine(id, diff.details));
     lines.push('');
   } else {
@@ -102,27 +103,29 @@ export function renderMarkdownReport(diff, runUrl = '', mode = 'cli') {
 const args = process.argv.slice(2);
 if (args.includes('--self-test')) {
   const d = computeRotDiff(
-    { adapters: { a: { status: 'works' }, b: { status: 'broken' }, c: { status: 'works' }, r: { status: 'works' } } },
+    { adapters: { a: { status: 'works' }, b: { status: 'broken' }, c: { status: 'works' }, r: { status: 'works' }, w: { status: 'works' } } },
     {
       checkedAt: '2026-12-26',
-      total: 4,
-      summary: { works: 2, needs_key: 0, blocked_by_site: 0, robots: 1, broken: 1 },
+      total: 5,
+      summary: { works: 2, needs_key: 0, blocked_by_site: 1, robots: 1, broken: 1 },
       adapters: {
         a: { status: 'broken', detail: { outcome: 'ok', status: 200, extractorId: 'generic', title: 'Bad', problem: '' } },
         b: { status: 'works' },
         c: { status: 'works' },
         r: { status: 'robots', detail: { outcome: 'robots', status: 0, extractorId: '', title: '', problem: 'robots_disallowed' } },
+        w: { status: 'blocked_by_site', detail: { outcome: 'challenge', status: 403, extractorId: '', title: '', problem: 'Cloudflare challenge' } },
       },
     },
   );
-  assert.deepEqual(d.regressions, ['a']);
+  assert.deepEqual(d.regressions, ['a', 'r', 'w']);
   assert.deepEqual(d.recoveries, ['b']);
   assert.deepEqual(d.broken, ['a']);
   assert.deepEqual(d.robots, ['r']);
   const md = renderMarkdownReport(d, 'https://example.invalid/run/1');
-  assert.ok(md.includes('`a` — outcome=ok, status=200, extractorId=generic, title="Bad"'));
+  assert.ok(md.includes('`a` — to=broken, outcome=ok, status=200, extractorId=generic, title="Bad"'));
+  assert.ok(md.includes('`w` — to=blocked_by_site, outcome=challenge, status=403, problem="Cloudflare challenge"'));
   assert.ok(md.includes('### Disallowed by robots.txt (1)'));
-  assert.ok(md.includes('`r` — outcome=robots, problem="robots_disallowed"'));
+  assert.ok(md.includes('`r` — to=robots, outcome=robots, problem="robots_disallowed"'));
   assert.ok(md.includes('`b`') && md.includes('2026-12-26'));
   console.log('adapter-rot-report self-test passed');
   process.exit(0);

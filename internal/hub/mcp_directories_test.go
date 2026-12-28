@@ -1,11 +1,15 @@
 package hub
 
 import (
+	"context"
 	"io"
 	"net/http"
 	"strings"
 	"sync"
 	"testing"
+
+	"github.com/bartrumb/edgefetch/v2/internal/classify"
+	"github.com/bartrumb/edgefetch/v2/internal/crawl"
 )
 
 func textResponse(r *http.Request, status int, body string) *http.Response {
@@ -34,6 +38,19 @@ func TestMCPRegistryReportsDirectoriesThatFail(t *testing.T) {
 		}
 		return textResponse(r, http.StatusOK, `<html><body><a href="/servers/pulse-docs">Pulse docs</a></body></html>`), nil
 	})}
+
+	rte.handler.deps.DispatchFetch = func(_ context.Context, call crawl.FetchCall, _, _ string, _ http.Header) (crawl.FetchReply, string, int, error) {
+		if !call.Options.RobotsEnabled() {
+			t.Errorf("PulseMCP HTML fallback must enforce robots.txt")
+		}
+		return crawl.FetchReply{Results: []crawl.Result{{
+			ID:      call.Requests[0].ID,
+			URL:     call.Requests[0].URL,
+			Outcome: classify.OutcomeOK,
+			Status:  http.StatusOK,
+			Body:    `<html><body><a href="/servers/pulse-docs">Pulse docs</a></body></html>`,
+		}}}, "local", http.StatusOK, nil
+	}
 
 	rec, body := doJSONReq(t, rte.handler, "GET", "/v1/mcp/registry?q=docs", nil, nil, nil)
 	if rec.Code != http.StatusOK || body["count"] != 2.0 || body["partial"] != true {

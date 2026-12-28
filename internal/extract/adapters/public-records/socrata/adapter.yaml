@@ -62,10 +62,12 @@ extract:
     desc:
       paths:
         - description
+      format: html_to_md
       trim: true
     descShort:
       paths:
         - description
+      format: strip_tags
       trim: true
       sliceMax: 260
     attribution:

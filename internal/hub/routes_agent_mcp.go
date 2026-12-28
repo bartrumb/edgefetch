@@ -17,6 +17,8 @@ import (
 
 	"github.com/bartrumb/edgefetch/v2/internal/agentloop"
 	"github.com/bartrumb/edgefetch/v2/internal/callerinput"
+	"github.com/bartrumb/edgefetch/v2/internal/classify"
+	"github.com/bartrumb/edgefetch/v2/internal/crawl"
 	"github.com/bartrumb/edgefetch/v2/internal/hostgaps"
 	"github.com/bartrumb/edgefetch/v2/internal/hub/hubstore"
 	"github.com/bartrumb/edgefetch/v2/internal/mcpfed"
@@ -361,6 +363,40 @@ func (h *RouteHandler) askMCPDirectory(ctx context.Context, search mcpfed.Direct
 const maxMCPDirectoryBytes = 2 << 20
 
 func (h *RouteHandler) getMCPDirectory(ctx context.Context, address string, headers map[string]string) (body string, status int, err error) {
+	if strings.HasPrefix(address, mcpfed.PulseMCPWebDirectoryURL) && h.deps.DispatchFetch != nil {
+		rep, _, _, err := h.deps.DispatchFetch(ctx, crawl.FetchCall{
+			MaxSeconds: 10,
+			Options: crawl.Options{
+				Concurrency:   1,
+				IncludeBody:   true,
+				MaxBytes:      maxMCPDirectoryBytes,
+				RespectRobots: crawl.Bool(true),
+			},
+			Requests: []crawl.Request{{
+				ID:     "mcp-dir-html",
+				URL:    address,
+				Kind:   classify.KindPage,
+				Accept: "text/html",
+			}},
+		}, "", "", nil)
+		if err != nil {
+			return "", 0, err
+		}
+		if len(rep.Results) == 0 {
+			return "", http.StatusBadGateway, nil
+		}
+		res := rep.Results[0]
+		if res.Outcome != classify.OutcomeOK {
+			if res.Problem != "" {
+				return "", res.Status, errors.New(res.Problem)
+			}
+			return "", res.Status, errors.New(string(res.Outcome))
+		}
+		if res.Status != http.StatusOK {
+			return "", res.Status, nil
+		}
+		return decodeReplyBodyString(res), http.StatusOK, nil
+	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, address, nil)
 	if err != nil {
 		return "", 0, err

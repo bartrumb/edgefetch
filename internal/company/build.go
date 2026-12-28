@@ -69,23 +69,17 @@ func Build(ctx context.Context, req Request, fetch Fetchers) (BuiltProfile, erro
 		}()
 	}
 
-	var wikidataSearch string
 	firstCtx, cancelFirst := context.WithTimeout(ctx, firstFetchBudget)
 	parallel(
 		func() { in.Homepage = fetch.page(firstCtx, urls["homepage"]) },
 		func() { in.About = fetch.page(firstCtx, urls["about"]) },
-		func() { wikidataSearch = fetch.json(firstCtx, urls["wikidata_search"]) },
 		func() { in.GitHubOrgJSON = fetch.json(firstCtx, urls["github_org"]) },
 	)
 	cancelFirst()
 
-	var next EntityFollowups
-	if wikidataSearch != "" {
-		next = fetch.wikidataEntity(ctx, &in, wikidataSearch)
-	}
-	if in.WikidataID == "" {
-		next = fetch.wikidataEntityFromAllowedPages(ctx, &in, plan)
-	}
+	// Wikidata's robots.txt disallows /w/api.php; resolve the entity directly via robots-allowed
+	// Wikipedia articles and Special:EntityData/<QID>.json.
+	next := fetch.wikidataEntityFromAllowedPages(ctx, &in, plan)
 
 	out := BuiltProfile{GoogleMaps: "not_connected"}
 	placesQuery := ""
@@ -104,8 +98,7 @@ func Build(ctx context.Context, req Request, fetch Fetchers) (BuiltProfile, erro
 		func() { in.SECSubmissionsJSON = fetch.json(ctx, secSubURL) },
 		func() { in.SECCompanyFactsJSON = fetch.json(ctx, secFactsURL) },
 		func() {
-			in.WikidataLabelsJSON = fetch.json(ctx, next.LabelsURL)
-			if in.WikidataLabelsJSON == "" && len(next.LabelIDs) > 0 {
+			if len(next.LabelIDs) > 0 {
 				in.WikidataLabelsJSON = fetch.wikidataEntityBatch(ctx, next.LabelIDs, 6)
 			}
 		},

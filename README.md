@@ -14,7 +14,7 @@
   <a href="https://github.com/bartrumb/edgefetch/releases/latest"><img src="https://img.shields.io/github/v/release/bartrumb/edgefetch" alt="Release"></a>
   <a href="https://edgefetch.dev"><img src="https://img.shields.io/badge/docs-edgefetch.dev-0ea5e9" alt="Docs"></a>
   <a href="https://pkg.go.dev/github.com/bartrumb/edgefetch/v2"><img src="https://pkg.go.dev/badge/github.com/bartrumb/edgefetch/v2.svg" alt="Go Reference"></a>
-  <a href="https://registry.modelcontextprotocol.io"><img src="https://img.shields.io/badge/MCP_Registry-io.github.bartrumb%2Fedgefetch-10b981" alt="Official MCP Registry"></a>
+  <a href="https://registry.modelcontextprotocol.io/v0.1/servers/io.github.bartrumb%2Fedgefetch/versions/latest"><img src="https://img.shields.io/badge/MCP_Registry-io.github.bartrumb%2Fedgefetch-10b981" alt="Official MCP Registry"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT License"></a>
   <a href="https://github.com/bartrumb/edgefetch/stargazers"><img src="https://img.shields.io/github/stars/bartrumb/edgefetch?style=flat" alt="GitHub Stars"></a>
 </p>
@@ -48,7 +48,7 @@ brew install bartrumb/tap/edgefetch                                  # macOS & L
 go install github.com/bartrumb/edgefetch/v2/cmd/edgefetch@latest     # Go 1.26+
 ```
 
-Signed binaries for Linux, macOS, Windows, and FreeBSD (amd64, arm64, armv7, mipsle) are on [GitHub Releases](https://github.com/bartrumb/edgefetch/releases/latest) with Ed25519 checksum signatures and SLSA build attestations.
+Signed binaries for Linux, macOS, Windows, and FreeBSD (amd64, arm64, armv7, mipsle) are on [GitHub Releases](https://github.com/bartrumb/edgefetch/releases/latest) with Ed25519 checksum signatures and [SLSA build attestations](https://github.com/bartrumb/edgefetch/attestations).
 
 ```bash
 edgefetch scrape https://go.dev/doc/effective_go               # Clean Markdown
@@ -128,7 +128,7 @@ You do not need a hub, Docker, or Cloudflare to use EdgeFetch locally. If you wa
 - **Self-hosted Go Hub (`edgefetch --mode=hub`)** — single-binary HTTP API, OAuth 2.1 `/mcp`, `/admin` console, BM25 collections, and multi-node fleet over outbound WebSockets.
 - **Cloudflare Worker Hub (`hub/`)** — runs the same Go engine compiled to WASI WebAssembly on Cloudflare Workers + D1/R2/Durable Objects, dispatching fetches out to your nodes.
 
-Start the local Docker stack (Go Hub + 2 sandboxed worker nodes, bound strictly to `127.0.0.1:8787`):
+Start the local Docker stack (Go Hub + 2 confined worker nodes, bound strictly to `127.0.0.1:8787`; see `SECURITY.md` for OS user-namespace sandbox vs container MAC + loopback-proxy confinement on Ubuntu 24.04+):
 
 ```bash
 git clone https://github.com/bartrumb/edgefetch.git && cd edgefetch

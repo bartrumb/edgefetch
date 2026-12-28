@@ -18,7 +18,19 @@ import { promisify } from 'node:util';
 
 const execFileAsync = promisify(execFile);
 
-const BOT_BLOCK_SHELL_RE = /\b(?:access denied|request blocked|attention required|verify you are human|enable javascript and cookies|request for access|please complete the security check|too many requests|pardon our interruption)\b/i;
+const BOT_BLOCK_SHELL_RE = /\b(?:access denied|request blocked|attention required|verify you are human|enable javascript and cookies|request for access|please complete the security check|too many requests|pardon our interruption|radware page|shieldsquare|captcha-delivery|datadome)\b/i;
+
+const RAW_API_URL_RE = /(?:\/api\/|\.(?:json|xml|rss|atom|csv)(?:$|[?#])|^https?:\/\/(?:api\.|raw\.githubusercontent\.com\/))/i;
+
+export function pickProbeUrls(exampleUrls = []) {
+  if (!Array.isArray(exampleUrls) || exampleUrls.length === 0) return [];
+  const urls = [exampleUrls[0]];
+  if (exampleUrls.length > 1 && RAW_API_URL_RE.test(exampleUrls[0])) {
+    const htmlCandidate = exampleUrls.slice(1).find((u) => !RAW_API_URL_RE.test(u));
+    if (htmlCandidate) urls.push(htmlCandidate);
+  }
+  return urls;
+}
 
 function clip(val, max = 140) {
   return String(val ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
@@ -53,8 +65,7 @@ export function classify(meta, body, exampleUrl = '') {
     meta.authMode === 'key' ||
     meta.authMode === 'page-key' ||
     meta.requiresPageKeyOptIn ||
-    hasPlaceholderKey(exampleUrl) ||
-    status === 401
+    hasPlaceholderKey(exampleUrl)
   ) {
     return 'needs_key';
   }
@@ -92,6 +103,13 @@ if (args.includes('--self-test')) {
   const okMd = 'Valid extracted content '.repeat(6);
   assert.equal(classify(base, { ok: true, status: 200, extractorId: 'demo', markdown: okMd }), 'works');
   assert.equal(classify({ ...base, authMode: 'key' }, { ok: false, status: 401 }), 'needs_key');
+  assert.equal(classify(base, { ok: false, status: 401 }), 'broken');
+  assert.equal(classify(base, { ok: true, status: 200, extractorId: '', title: 'Radware Page', markdown: 'Blocked' }), 'blocked_by_site');
+  assert.deepEqual(pickProbeUrls(['https://api.example.com/v1/items.json', 'https://example.com/items/1']), [
+    'https://api.example.com/v1/items.json',
+    'https://example.com/items/1',
+  ]);
+  assert.deepEqual(pickProbeUrls(['https://example.com/items/1', 'https://example.com/items/2']), ['https://example.com/items/1']);
   assert.equal(classify(base, { ok: false, outcome: 'robots', problem: 'robots_disallowed' }), 'robots');
   assert.equal(classify(base, { ok: false, outcome: 'stop', problem: 'robots_unreachable: /robots.txt returned HTTP 609' }), 'blocked_by_site');
   assert.equal(classify(base, { ok: false, error: 'robots', blocked: { reason: 'robots' } }), 'robots');
@@ -314,16 +332,21 @@ async function worker() {
         detail = buildDetail({ outcome: 'no_example_url', status: 0, extractorId: '', title: '', problem: 'no exampleUrl' });
       }
     } else {
-      const exampleUrl = meta.exampleUrls[0];
-      let res = await probe(exampleUrl);
-      status = classify(meta, res, exampleUrl);
-      if (status === 'broken' || res?.outcome === 'relay_busy') {
-        await new Promise((r) => setTimeout(r, 3000));
-        res = await probe(exampleUrl);
-        status = classify(meta, res, exampleUrl);
-      }
-      if (includeDiagnostics && status !== 'works') {
-        detail = buildDetail(res);
+      const probeUrls = pickProbeUrls(meta.exampleUrls);
+      status = 'works';
+      for (const exampleUrl of probeUrls) {
+        let res = await probe(exampleUrl);
+        let curStatus = classify(meta, res, exampleUrl);
+        if (curStatus === 'broken' || res?.outcome === 'relay_busy') {
+          await new Promise((r) => setTimeout(r, 3000));
+          res = await probe(exampleUrl);
+          curStatus = classify(meta, res, exampleUrl);
+        }
+        if (curStatus !== 'works') {
+          status = curStatus;
+          if (includeDiagnostics) detail = buildDetail(res);
+          break;
+        }
       }
     }
     results[idx] = { id: meta.id, status, detail };
@@ -352,9 +375,9 @@ const out = {
   methodology: {
     runner: 'scripts/adapter-live-sweep.mjs',
     passCriteria:
-      "Each adapter is probed against its first exampleUrl through EdgeFetch with robots.txt enabled and default keyless settings (no API keys, page-key opt-in off). " +
-      "'works' requires HTTP 2xx, body.extractorId matching adapter.id or one of its declared route IDs, >= 80 chars of Markdown, and no API auth error or filter-sidebar-only output; " +
-      "'needs_key' is checked next and means auth_mode: key/page-key, requires_page_key_opt_in, a placeholder key, or HTTP 401 without a keyless route firing (these are fixture-tested in CI and not live-tested against upstream APIs without a user-supplied key or opt-in page key); " +
+      "Each adapter is probed against its first exampleUrl (plus its first user-facing HTML exampleUrl when exampleUrls[0] is a raw API/feed endpoint) through EdgeFetch with robots.txt enabled and default keyless settings (no API keys, page-key opt-in off). " +
+      "'works' requires HTTP 2xx, body.extractorId matching adapter.id or one of its declared route IDs, >= 80 chars of Markdown, and no API auth error or filter-sidebar-only output across all probed URLs; " +
+      "'needs_key' is checked next and means auth_mode: key/page-key, requires_page_key_opt_in, or a placeholder key (these are fixture-tested in CI and not live-tested against upstream APIs without a user-supplied key or opt-in page key); " +
       "'blocked_by_site' means the origin returned a WAF/anti-bot challenge or 403/429; " +
       "'robots' means disallowed by robots.txt; " +
       "'broken' means the adapter did not match or failed on a keyless public target.",

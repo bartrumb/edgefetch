@@ -202,7 +202,7 @@ func (s DirectorySearch) Requests() []DirectoryRequest {
 		}
 		requests = append(requests, DirectoryRequest{
 			Source: d.source, URLs: urls,
-			Headers: map[string]string{"accept": accept, "user-agent": "EdgeFetch-MCP-Registry (+https://edgefetch.dev)"},
+			Headers: map[string]string{"accept": accept, "user-agent": "EdgeFetch (bot@edgefetch.dev)"},
 		})
 	}
 	return requests

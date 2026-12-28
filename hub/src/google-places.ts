@@ -55,7 +55,7 @@ async function askMapsServer(query: string, server: string, ask: NonNullable<Pla
 async function askPlacesApi({ url, fieldMask, body }: PlacesRequest, apiKey: string, fetchFn: typeof fetch): Promise<string> {
   const response = await fetchFn(url, {
     method: 'POST',
-    headers: { 'content-type': 'application/json', 'x-goog-api-key': apiKey, 'x-goog-fieldmask': fieldMask },
+    headers: { 'content-type': 'application/json', 'user-agent': 'EdgeFetch (bot@edgefetch.dev)', 'x-goog-api-key': apiKey, 'x-goog-fieldmask': fieldMask },
     body,
     signal: AbortSignal.timeout(PLACES_TIMEOUT_MS),
   });

@@ -551,14 +551,14 @@ func BuildPinnedOutboundHeaders(secret *VaultSecretPayload, targetOrigin, sessio
 	if isSSE {
 		headers = OrderedObject{
 			{Key: "accept", Value: "text/event-stream"},
-			{Key: "user-agent", Value: "EdgeFetch-MCP-Federation"},
+			{Key: "user-agent", Value: "EdgeFetch (bot@edgefetch.dev)"},
 			{Key: "mcp-protocol-version", Value: MCPProtocolVersion},
 		}
 	} else {
 		headers = OrderedObject{
 			{Key: "content-type", Value: "application/json"},
 			{Key: "accept", Value: "application/json, text/event-stream"},
-			{Key: "user-agent", Value: "EdgeFetch-MCP-Federation"},
+			{Key: "user-agent", Value: "EdgeFetch (bot@edgefetch.dev)"},
 			{Key: "mcp-protocol-version", Value: MCPProtocolVersion},
 		}
 	}

@@ -6,6 +6,7 @@
 import { readTextCapped } from './bytes';
 import type { VendorDirectoryEntry } from './mcp-catalog';
 import { getActiveRequestTracer, type ActiveSpanHandle, type RequestTracer } from './otel';
+import { checkRobotsTxt } from './robots';
 import { SizeCappedCache } from './size-capped-cache';
 import { callCoreWasm, callCoreWasmRaw } from './wasm-bridge';
 
@@ -206,6 +207,19 @@ async function askDirectory(search: DirectorySearch, request: DirectoryRequest, 
   let answer: DirectoryAnswer = { source };
   for (const address of request.urls) {
     try {
+      if (address.startsWith('https://www.pulsemcp.com/')) {
+        const verdict = await checkRobotsTxt(
+          new URL(address),
+          headers['user-agent'] ?? 'EdgeFetch (bot@edgefetch.dev)',
+          fetchFn,
+          Date.now() + REGISTRY_TIMEOUT_MS,
+          search.selfHost,
+        );
+        if (!verdict.allowed) {
+          answer = { source, error: verdict.reason || 'robots_disallowed' };
+          continue;
+        }
+      }
       const reply = await fetchFn(address, { headers, redirect: 'manual', signal: AbortSignal.timeout(REGISTRY_TIMEOUT_MS) });
       answer = { source, status: reply.status };
       if (reply.ok) {

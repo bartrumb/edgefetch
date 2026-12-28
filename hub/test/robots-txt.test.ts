@@ -147,3 +147,25 @@ test('a file over 1 MiB counts up to its last whole line', async () => {
   assert.equal((await check(endless)).verdict.allowed, true);
   assert.ok(pulled < 30, `read ${pulled} parts`);
 });
+
+test('a mid-stream read error on a 200 robots.txt fails closed', async () => {
+  const brokenStream = () => {
+    let sent = false;
+    return new Response(
+      new ReadableStream({
+        pull(c) {
+          if (!sent) {
+            sent = true;
+            c.enqueue(new TextEncoder().encode('User-agent: *\n'));
+            return;
+          }
+          c.error(new Error('TCP RST'));
+        },
+      }),
+      { status: 200 },
+    );
+  };
+  const { verdict } = await check(brokenStream);
+  assert.equal(verdict.allowed, false);
+  assert.match(verdict.reason, UNREACHABLE);
+});

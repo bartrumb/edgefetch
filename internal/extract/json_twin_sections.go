@@ -58,7 +58,7 @@ func (p *jsonTwinPage) renderComments(sec *DeclarativeSectionSpec) {
 	}
 	lines := appendComments(nil, tree, threads, 0, maxDepth, maxItems)
 	if len(lines) > 0 {
-		total := countComments(tree, threads, 0, maxDepth)
+		total := countComments(tree, threads, 0, max(maxDepth, 64))
 		body := strings.Join(lines, "\n")
 		if len(lines) < total {
 			body += "\n\n_Showing " + strconv.Itoa(len(lines)) + " of " + strconv.Itoa(total) + " comments (truncated by adapter limit)._"

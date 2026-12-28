@@ -118,7 +118,9 @@ func (d *nodeDispatch) run(target string, hdr http.Header) (crawl.FetchReply, st
 		if owner := d.s.setOwnerFor(ctx, d.call); owner != "" {
 			ctx = crawl.WithSetStore(ctx, localSetStore{store: d.s.store, ownerID: owner})
 		}
-		reply := crawl.ExecuteCallWithTrace(ctx, local, d.partFor(indices), hdr, crawl.CallLogger(d.s.log, hdr), nil)
+		localCall := d.partFor(indices)
+		localCall.Options.PauseMs = int(nodecall.EffectivePauseMs(localCall.Options.PauseMs))
+		reply := crawl.ExecuteCallWithTrace(ctx, local, localCall, hdr, crawl.CallLogger(d.s.log, hdr), nil)
 		judged, retry := d.takeBatch(indices, reply, nil, "local-hub")
 		d.s.rememberVerdicts(nil, d.requests, indices, judged)
 		ran := make(map[int]bool, len(indices))

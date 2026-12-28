@@ -115,7 +115,7 @@ func (m *siteMap) fetchSeeds(ctx context.Context) (via string, status int, ok bo
 func (m *siteMap) dispatchSeeds(ctx context.Context, reqs []crawl.Request) (via string, status int, ok bool) {
 	call := crawl.FetchCall{
 		MaxSeconds: 30,
-		Options:    crawl.Options{IncludeBody: true, RespectRobots: crawl.Bool(m.opts.respectRobots), PauseMs: 250},
+		Options:    crawl.Options{IncludeBody: true, RespectRobots: crawl.Bool(m.opts.respectRobots), PauseMs: 1000, PauseJitterMs: 200},
 		Requests:   reqs,
 	}
 	if m.opts.fast {
@@ -391,7 +391,7 @@ func (m *siteMap) readChildSitemaps(ctx context.Context) {
 	}
 	rep, _, status, err := m.h.deps.DispatchFetch(ctx, crawl.FetchCall{
 		MaxSeconds: 25,
-		Options:    crawl.Options{IncludeBody: true, RespectRobots: crawl.Bool(true), PauseMs: 200},
+		Options:    crawl.Options{IncludeBody: true, RespectRobots: crawl.Bool(true), PauseMs: 1000, PauseJitterMs: 200},
 		Requests:   reqs,
 	}, m.opts.target, m.opts.site, m.hdr)
 	if err != nil || (status != 0 && status != http.StatusOK) {

@@ -114,3 +114,27 @@ func TestJSONUTF16LenMatchesJavaScript(t *testing.T) {
 		t.Fatalf("jsonUTF16Len = %d, want 5", n)
 	}
 }
+
+func TestBudgetRecordsPreservesURLFields(t *testing.T) {
+	longURL := "https://www.active.com/running/races/annual-spring-half-marathon-and-10k-championship-2026"
+	prose := strings.Repeat("Long event description text with lots of details. ", 40)
+	rec := `{"title":"Spring Half Marathon","url":"` + longURL + `","canonicalUrl":"` + longURL + `/register","description":"` + prose + `"}`
+	const budget = 320
+	res := BudgetRecordsForMaxChars(rawRecords(t, rec), budget, 0)
+	if len(res.Records) != 1 || !res.FirstRecordTrimmed {
+		t.Fatalf("want trimmed first record, got %+v", res)
+	}
+	var m map[string]any
+	if err := json.Unmarshal(res.Records[0], &m); err != nil {
+		t.Fatalf("invalid JSON: %v", err)
+	}
+	if m["url"] != longURL {
+		t.Fatalf("url was truncated or modified: got %q, want %q", m["url"], longURL)
+	}
+	if m["canonicalUrl"] != longURL+"/register" {
+		t.Fatalf("canonicalUrl was truncated or modified: got %q", m["canonicalUrl"])
+	}
+	if d, _ := m["description"].(string); !strings.HasSuffix(d, recordsBudgetEllipsis) {
+		t.Fatalf("expected prose description to be trimmed, got %q", d)
+	}
+}

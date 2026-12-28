@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"strings"
 	"unicode/utf8"
 )
 
@@ -108,11 +109,24 @@ func trimRecordToBudget(rec json.RawMessage, target int) (json.RawMessage, bool)
 	return best, true
 }
 
-// longestJSONStringRunes returns the rune length of the longest string value (object keys excluded) in raw.
+// isProtectedURLField reports whether key+value is an HTTP(S) URL field that must never be ellipsis-chopped
+// into a broken link when trimming a record to fit maxChars.
+func isProtectedURLField(key, val string) bool {
+	if key != "url" && !strings.HasSuffix(key, "Url") && !strings.HasSuffix(key, "URL") {
+		return false
+	}
+	if !strings.HasPrefix(val, "https://") && !strings.HasPrefix(val, "http://") {
+		return false
+	}
+	return utf8.RuneCountInString(val) <= 2048
+}
+
+// longestJSONStringRunes returns the rune length of the longest trimmable string value (object keys and
+// protected URL fields excluded) in raw.
 func longestJSONStringRunes(raw json.RawMessage) (int, error) {
 	longest := 0
-	err := walkJSONTokens(raw, func(tok json.Token, isKey bool) (json.Token, error) {
-		if s, ok := tok.(string); ok && !isKey {
+	err := walkJSONTokens(raw, func(tok json.Token, isKey bool, currentKey string) (json.Token, error) {
+		if s, ok := tok.(string); ok && !isKey && !isProtectedURLField(currentKey, s) {
 			if n := utf8.RuneCountInString(s); n > longest {
 				longest = n
 			}
@@ -122,12 +136,12 @@ func longestJSONStringRunes(raw json.RawMessage) (int, error) {
 	return longest, err
 }
 
-// capJSONStrings re-serializes raw with every string value longer than maxRunes cut to maxRunes runes plus an
-// ellipsis. Object keys, key order and number text are unchanged.
+// capJSONStrings re-serializes raw with every trimmable string value longer than maxRunes cut to maxRunes runes
+// plus an ellipsis. Object keys, key order, protected URL fields and number text are unchanged.
 func capJSONStrings(raw json.RawMessage, maxRunes int) (json.RawMessage, error) {
 	var out bytes.Buffer
-	err := walkJSONTokens(raw, func(tok json.Token, isKey bool) (json.Token, error) {
-		if s, ok := tok.(string); ok && !isKey && utf8.RuneCountInString(s) > maxRunes {
+	err := walkJSONTokens(raw, func(tok json.Token, isKey bool, currentKey string) (json.Token, error) {
+		if s, ok := tok.(string); ok && !isKey && !isProtectedURLField(currentKey, s) && utf8.RuneCountInString(s) > maxRunes {
 			r := []rune(s)
 			return string(r[:maxRunes]) + recordsBudgetEllipsis, nil
 		}
@@ -140,12 +154,15 @@ func capJSONStrings(raw json.RawMessage, maxRunes int) (json.RawMessage, error) 
 }
 
 // walkJSONTokens streams the tokens of raw through fn and, when out is non-nil, writes the (possibly replaced)
-// tokens back as compact JSON. fn learns whether a string token is an object key.
-func walkJSONTokens(raw json.RawMessage, fn func(tok json.Token, isKey bool) (json.Token, error), out *bytes.Buffer) error {
+// tokens back as compact JSON. fn learns whether a string token is an object key and its enclosing object key.
+func walkJSONTokens(raw json.RawMessage, fn func(tok json.Token, isKey bool, currentKey string) (json.Token, error), out *bytes.Buffer) error {
 	dec := json.NewDecoder(bytes.NewReader(raw))
 	dec.UseNumber()
-	// Per open container: is it an object, and is the next token in it a key?
-	type frame struct{ object, expectKey, first bool }
+	// Per open container: is it an object, is the next token in it a key, and what was the last key read?
+	type frame struct {
+		object, expectKey, first bool
+		lastKey                  string
+	}
 	var stack []frame
 	for {
 		tok, err := dec.Token()
@@ -156,6 +173,7 @@ func walkJSONTokens(raw json.RawMessage, fn func(tok json.Token, isKey bool) (js
 			return err
 		}
 		isKey := false
+		currentKey := ""
 		if n := len(stack); n > 0 {
 			top := &stack[n-1]
 			if d, ok := tok.(json.Delim); !ok || (d != '}' && d != ']') {
@@ -165,11 +183,16 @@ func walkJSONTokens(raw json.RawMessage, fn func(tok json.Token, isKey bool) (js
 				top.first = false
 				if top.object {
 					isKey = top.expectKey
+					if isKey {
+						top.lastKey, _ = tok.(string)
+					} else {
+						currentKey = top.lastKey
+					}
 					top.expectKey = !top.expectKey
 				}
 			}
 		}
-		if tok, err = fn(tok, isKey); err != nil {
+		if tok, err = fn(tok, isKey, currentKey); err != nil {
 			return err
 		}
 		switch t := tok.(type) {

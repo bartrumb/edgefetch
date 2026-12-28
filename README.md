@@ -119,7 +119,7 @@ EdgeFetch exposes two MCP surfaces — choose the one that fits your setup:
 
 ## Optional: Scale to multiple machines
 
-You do not need a hub, Docker, or Cloudflare to use EdgeFetch locally. If you want shared search, persistent artifacts, OAuth 2.1 remote MCP, or fetching from home/office IPs with **zero open inbound ports**, run a hub and connect outbound worker nodes:
+You do not need a hub, Docker, or Cloudflare to use EdgeFetch locally. If you want shared search, persistent artifacts, OAuth 2.1 remote MCP, or running worker nodes on your own machines with **zero open inbound ports** (no third-party proxy pools or IP rotation), run a hub and connect outbound worker nodes:
 
 <p align="center">
   <img src="docs/assets/architecture.svg" alt="EdgeFetch architecture diagram showing AI MCP clients, optional hub, outbound-only worker nodes, and API adapters plus sandboxed Chromium fallback" width="880">

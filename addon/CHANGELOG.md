@@ -2,6 +2,21 @@
 
 All notable changes to EdgeFetch are documented in this file. This project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.9.29] - 2026-12-28
+
+### Added
+- **Learned custom-domain Shopify 1-hop twins (`internal/extract`, `internal/hub`, `#756`).** Warm nodes and hubs remember confirmed custom-domain Shopify storefronts (bounded 2,048-host cache, 24h TTL) and resolve subsequent `/products/<handle>` and `/collections/<handle>` scrapes directly to `.js`/`.json` twins while stopping immediately on same-host HTTP 429s without fallback retries.
+
+### Changed
+- **Canonical `www.` sticky node affinity & Shopify pacing (`internal/noderequest`, `hub/`, `#756`).** Strips leading `www.` when deriving sticky host affinity across `/v1/scrape`, `/v1/extract`, `/v1/catalog`, `/v1/map`, and `/v1/crawl`, raises Shopify adapter pacing (`min_interval_ms` and `catalog.pauseMs`) to `2000 ms`, and separates `shopify` and `shopify-storefront-graphql` `exampleUrls` to prevent sweep collisions.
+- **Real-pages benchmark stamped on `v2.9.29` with `@mozilla/readability` baseline (`bench/REAL-PAGES.md`, `bench/real-pages.mjs`, `#758`).** Populates side-by-side Readability recall and token counts across all HTML pages, strengthens multi-word phrase checks, and clarifies `n/a` methodology notes.
+- **Module retractions & security-log disclosures (`go.mod`, `docs/SECURITY-LOG.md`, `#758`).** Retracts `v2.8.34` and `[v2.9.0, v2.9.1]` in `go.mod` and documents both historical events in `docs/SECURITY-LOG.md`.
+
+### Fixed
+- **Shopify Web Bot Auth `Signature-Agent` format (`internal/botauth`, `internal/crawl`, `docs/SIGNED-REQUESTS.md`, `#754`).** Signs requests to hosts identified by `Powered-By: Shopify` or `X-ShopId` headers using Shopify's dictionary `Signature-Agent` format (`sig1="https://<hub>/.well-known/http-message-signatures-directory"`) while keeping Cloudflare's string format on all other hosts.
+- **`/v1/company` `robots.txt` enforcement & standard User-Agent (`internal/hub/routes_company.go`, `internal/company/`, `#758`).** Routes all public company API calls through `DispatchFetch` with `robots.txt` enforced under the standard `EdgeFetch (bot@edgefetch.dev)` User-Agent (and allowlisted `sec-edgar` profile on `*.sec.gov`), adding a `robots.txt`-compliant Wikipedia + Wikidata `Special:EntityData` fallback when `/w/api.php` is disallowed.
+- **Adapter provenance & evergreen example URL (`e-bike-state-laws`, `lightspeed-ecom`, `#753`, `#758`).** Removes hard-coded external Cornell/LegiScan links from `e-bike-state-laws` and replaces the expired holiday `exampleUrl` on `lightspeed-ecom`.
+
 ## [2.9.28] - 2026-12-27
 
 ### Changed

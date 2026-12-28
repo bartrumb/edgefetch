@@ -256,7 +256,8 @@ func (s *Signer) SignDirectoryResponse(hdr http.Header, req *http.Request, body 
 }
 
 // SignRequest attaches RFC 9421 `Signature-Input`, `Signature`, and (when DirectoryURL is set) `Signature-Agent` headers.
-// `Signature-Agent` is the sf-string form Cloudflare verifies (draft directory-03), not the later dictionary form.
+// `Signature-Agent` is the sf-string form Cloudflare verifies (draft directory-03), except to Shopify stores, which
+// need the later dictionary form (shopify.go).
 func (s *Signer) SignRequest(req *http.Request, now time.Time) error {
 	if s == nil || req == nil || req.URL == nil {
 		return nil
@@ -286,10 +287,14 @@ func (s *Signer) SignRequest(req *http.Request, now time.Time) error {
 	)
 
 	if s.agent != "" {
-		sigAgentVal := fmt.Sprintf(`"%s"`, s.agent)
-		req.Header.Set("Signature-Agent", sigAgentVal)
-		comps = append(comps, `"signature-agent"`)
-		baseLines = append(baseLines, fmt.Sprintf(`"signature-agent": %s`, sigAgentVal))
+		comp, member, header := `"signature-agent"`, `"`+s.agent+`"`, `"`+s.agent+`"`
+		if isShopifyHost(req.URL.Hostname()) {
+			member = `"` + fullDirectoryURL(s.directoryURL) + `"`
+			comp, header = `"signature-agent";key="sig1"`, "sig1="+member
+		}
+		req.Header.Set("Signature-Agent", header)
+		comps = append(comps, comp)
+		baseLines = append(baseLines, comp+": "+member)
 	}
 
 	sigParams := fmt.Sprintf(

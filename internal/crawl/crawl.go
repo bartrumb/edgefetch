@@ -1651,6 +1651,7 @@ func (c *Crawler) onceWithPDFStreamTimed(ctx context.Context, r Request, accept 
 		return 0, nil, nil, false, opts.MaxBytes, nil, tm, botSigned, err
 	}
 	defer resp.Body.Close()
+	botauth.NoteResponse(resp)
 	tm.Proto = resp.Proto
 
 	// Stream PDFs up to 256 MiB directly to an ephemeral `/tmp` file when extracting Markdown/text (`KindScrape` / `KindPDF`),

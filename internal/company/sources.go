@@ -346,33 +346,6 @@ func ParseWikidataSearch(body string) []WikidataCandidate {
 	return out
 }
 
-// FollowupsInput is the `company_followups` request.
-type FollowupsInput struct {
-	WikidataSearchJSON string `json:"wikidataSearchJson"`
-	Domain             string `json:"domain,omitempty"`
-	Name               string `json:"name,omitempty"`
-}
-
-// FollowupsOutput is the `company_followups` response.
-type FollowupsOutput struct {
-	Candidates         []WikidataCandidate `json:"candidates"`
-	WikidataEntityURLs []string            `json:"wikidataEntityUrls"`
-	WikidataBatchURL   string              `json:"wikidataBatchUrl,omitempty"`
-}
-
-// Followups turns a Wikidata search body into entity fetch URLs (per-QID EntityData and one batched wbgetentities).
-func Followups(in FollowupsInput) FollowupsOutput {
-	c := ParseWikidataSearch(in.WikidataSearchJSON)
-	out := FollowupsOutput{Candidates: c, WikidataEntityURLs: []string{}}
-	ids := make([]string, 0, len(c))
-	for _, cand := range c {
-		out.WikidataEntityURLs = append(out.WikidataEntityURLs, WikidataEntityURL(cand.ID))
-		ids = append(ids, cand.ID)
-	}
-	out.WikidataBatchURL = WikidataEntitiesURL(ids, false)
-	return out
-}
-
 // ---- Wikidata entities ----
 
 type wdText struct {

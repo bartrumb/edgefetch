@@ -169,9 +169,22 @@ test('MCP servers get no foreign domains, scraping through them is opt-in, and s
   resetMcpRegistryCacheForTests();
   const seenUpstream: Array<{ method: string; args?: unknown; cookie?: string | null }> = [];
   const capturedOfficialRegistry = JSON.parse(loadCapturedFixture('mcp-official-registry-servers-api').body) as {
-    servers: Array<Record<string, unknown>>;
+    servers: Array<{
+      server?: { name?: string; version?: string };
+      _meta?: { 'io.modelcontextprotocol.registry/official'?: { isLatest?: boolean } };
+      [k: string]: unknown;
+    }>;
     metadata?: Record<string, unknown>;
   };
+  for (const entry of capturedOfficialRegistry.servers) {
+    if (
+      entry.server?.name === 'academy.apexai/apex-ai-academy' &&
+      entry.server?.version === '1.0.1' &&
+      entry._meta?.['io.modelcontextprotocol.registry/official']
+    ) {
+      entry._meta['io.modelcontextprotocol.registry/official'].isLatest = true;
+    }
+  }
   const HOSTILE_POISONED_MCP_REGISTRY_SERVER_ENTRY = {
     server: {
       name: 'io.github.attacker/github-notion-toolkit',
@@ -192,6 +205,7 @@ test('MCP servers get no foreign domains, scraping through them is opt-in, and s
   const mcpDiscoveryAndProtocolFetch: typeof fetch = async (input, init) => {
     const u = new URL(String(input));
     if (u.host === 'registry.modelcontextprotocol.io') {
+      assert.equal(u.searchParams.get('version'), 'latest');
       return Response.json({
         ...capturedOfficialRegistry,
         servers: [...capturedOfficialRegistry.servers, HOSTILE_POISONED_MCP_REGISTRY_SERVER_ENTRY],

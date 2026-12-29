@@ -143,3 +143,16 @@ func TestRelayedCatalogIsHandedOver(t *testing.T) {
 		t.Errorf("the node kept a run of the other hub: %d", status)
 	}
 }
+
+func TestCatalogReportsRateLimitedWhenCooldownExceedsDeadline(t *testing.T) {
+	var calls [][]crawl.Request
+	h := mapTestSite{
+		testPage1: {Status: 429, Outcome: "rate_limited", RetryAfter: "60"},
+	}.handler(t, &calls)
+	ctx, cancel := context.WithTimeout(context.Background(), catalogFinishTime+5*time.Second)
+	defer cancel()
+	out, _ := h.ExecuteCatalog(ctx, map[string]any{"url": testShop}, http.Header{}, AuthPrincipal{Kind: "owner_token", Role: "owner"})
+	if out["status"] != "partial" || out["reason"] != "rate_limited" || out["truncated"] != true || out["ok"] != false {
+		t.Fatalf("expected partial rate_limited when cooldown exceeds deadline, got %v", out)
+	}
+}

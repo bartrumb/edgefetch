@@ -26,6 +26,7 @@ Bureau of Transportation Statistics (data.bts.gov Socrata views/resource/catalog
 ## Fixtures & Testing
 
 - [`fixtures/catalog-v1.json`](./fixtures/catalog-v1.json)
+- [`fixtures/d-view-ellipsis.json`](./fixtures/d-view-ellipsis.json)
 - [`fixtures/d-view-route.json`](./fixtures/d-view-route.json)
 - [`fixtures/default.json`](./fixtures/default.json)
 - [`fixtures/html-page.json`](./fixtures/html-page.json)

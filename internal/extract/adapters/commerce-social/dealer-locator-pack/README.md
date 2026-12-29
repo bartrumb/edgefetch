@@ -12,7 +12,7 @@ Opt-in page-key adapter pack for Bullseye, Storepoint, MetaLocator, and Where2Ge
 
 ## Example URLs
 
-- `https://api.storepoint.co/v1/169bd80d34b6b7/locations?all=true`
+- `https://ws.bullseyelocations.com/RestSearch.svc/DoSearch2?ClientId=1001&ApiKey=YOUR_API_KEY`
 
 ## Routes
 
@@ -23,11 +23,12 @@ Opt-in page-key adapter pack for Bullseye, Storepoint, MetaLocator, and Where2Ge
 
 ## Fixtures & Testing
 
+- [`fixtures/bullseye-example.json`](./fixtures/bullseye-example.json)
 - [`fixtures/default.json`](./fixtures/default.json)
 - [`fixtures/metalocator-root-array.json`](./fixtures/metalocator-root-array.json)
 - [`fixtures/storepoint-data-locations.json`](./fixtures/storepoint-data-locations.json)
 
 ```bash
 npm --prefix hub run adapter:test -- dealer-locator-pack
-./edgefetch adapter-where https://api.storepoint.co/v1/169bd80d34b6b7/locations?all=true
+./edgefetch adapter-where https://ws.bullseyelocations.com/RestSearch.svc/DoSearch2?ClientId=1001&ApiKey=YOUR_API_KEY
 ```

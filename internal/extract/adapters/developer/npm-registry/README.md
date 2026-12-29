@@ -18,14 +18,15 @@ Upgrades npmjs.com package pages to registry.npmjs.org metadata: version, descri
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `npm-registry#twin-0` | prefix: `/package/@`, `/package/{scopeNoAt}/{pkg}/v/{requestedVer}` | Pure Data (`DSL v1`, `json` twin) | - |
-| `twin` | `npm-registry#twin-1` | prefix: `/package/@`, `/package/{scopeNoAt}/{pkg}` \| hosts: `registry.npmjs.org`, `/{scopeNoAt}/{pkg}` | Pure Data (`DSL v1`, `json` twin) | - |
-| `twin` | `npm-registry#twin-2` | `/package/{pkg}/v/{requestedVer}` | Pure Data (`DSL v1`, `json` twin) | - |
+| `twin` | `npm-registry#twin-0` | prefix: `/package/@`, `/package/{scopeNoAt}/{pkg}/v/{requestedVer}` \| hosts: `registry.npmjs.org`, prefix: `/@`, `/{scopeNoAt}/{pkg}/{requestedVer}` | Pure Data (`DSL v1`, `json` twin) | - |
+| `twin` | `npm-registry#twin-1` | prefix: `/package/@`, `/package/{scopeNoAt}/{pkg}` \| hosts: `registry.npmjs.org`, prefix: `/@`, `/{scopeNoAt}/{pkg}` | Pure Data (`DSL v1`, `json` twin) | - |
+| `twin` | `npm-registry#twin-2` | `/package/{pkg}/v/{requestedVer}` \| hosts: `registry.npmjs.org`, `/{pkg}/{requestedVer}` | Pure Data (`DSL v1`, `json` twin) | - |
 | `twin` | `npm-registry#twin-3` | `/package/{pkg}` \| hosts: `registry.npmjs.org`, `/{pkg}` | Pure Data (`DSL v1`, `json` twin) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/registry-unscoped-version.json`](./fixtures/registry-unscoped-version.json)
 - [`fixtures/unscoped-version.json`](./fixtures/unscoped-version.json)
 
 ```bash

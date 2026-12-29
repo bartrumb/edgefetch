@@ -30,6 +30,7 @@ Centers for Medicare & Medicaid Services (CMS) DKAN metastore, datastore query, 
 - [`fixtures/datastore-query.json`](./fixtures/datastore-query.json)
 - [`fixtures/default.json`](./fixtures/default.json)
 - [`fixtures/html-page.json`](./fixtures/html-page.json)
+- [`fixtures/long-description-ellipsis.json`](./fixtures/long-description-ellipsis.json)
 
 ```bash
 npm --prefix hub run adapter:test -- cms-data

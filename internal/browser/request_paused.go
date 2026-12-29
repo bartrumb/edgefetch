@@ -224,8 +224,8 @@ func (s *retainedSession) handleRequestPaused(cdp *cdpConn, rawParams json.RawMe
 	s.mu.Unlock()
 
 	go func() {
-		if req.isMainDoc && req.isDoc {
-			if err := s.checkPausedDocumentRequest(req.Request.URL); err != nil {
+		if req.isDoc {
+			if err := s.checkPausedDocumentRequest(req.Request.URL, req.isMainDoc); err != nil {
 				replyToPausedRequest(cdp, cdpSID, "Fetch.failRequest", map[string]any{
 					"requestId":   req.RequestID,
 					"errorReason": "BlockedByClient",

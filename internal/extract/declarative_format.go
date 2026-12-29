@@ -1111,6 +1111,26 @@ func extractGitlabBlobPlainSource(raw any) string {
 	return plain
 }
 
+// isSECodePrecedingLine reports whether a line allows an immediately following 4-space/tab
+// indented line to open a Stack Exchange code block (blank line, HTML comment like
+// `<!-- language: lang-c++ -->`, or a standalone closing/void HTML block tag).
+func isSECodePrecedingLine(line string) bool {
+	tr := strings.TrimSpace(line)
+	if tr == "" {
+		return true
+	}
+	if strings.HasPrefix(tr, "<!--") && strings.HasSuffix(tr, "-->") {
+		return true
+	}
+	low := strings.ToLower(tr)
+	switch low {
+	case "<br>", "<br/>", "<br />", "<hr>", "<hr/>", "<hr />",
+		"</p>", "</div>", "</blockquote>", "</ul>", "</ol>", "</table>", "</pre>", "</details>", "</summary>":
+		return true
+	}
+	return false
+}
+
 func cleanStackExchangeMarkdown(raw any) string {
 	s, isS := raw.(string)
 	if !isS || strings.TrimSpace(s) == "" {
@@ -1121,7 +1141,7 @@ func cleanStackExchangeMarkdown(raw any) string {
 	out := make([]string, 0, len(lines)+8)
 	inFence := false
 	inIndented := false
-	prevBlank := true
+	canStartIndented := true
 	closeIndented := func() {
 		if !inIndented {
 			return
@@ -1144,12 +1164,12 @@ func cleanStackExchangeMarkdown(raw any) string {
 		if !inIndented && (strings.HasPrefix(tr, "```") || strings.HasPrefix(tr, "~~~")) {
 			inFence = !inFence
 			out = append(out, line)
-			prevBlank = false
+			canStartIndented = false
 			continue
 		}
 		if inFence {
 			out = append(out, line)
-			prevBlank = isBlank
+			canStartIndented = isSECodePrecedingLine(line)
 			continue
 		}
 		isIndented := strings.HasPrefix(line, "    ") || strings.HasPrefix(line, "\t")
@@ -1160,16 +1180,16 @@ func cleanStackExchangeMarkdown(raw any) string {
 				} else {
 					out = append(out, line[1:])
 				}
-				prevBlank = false
+				canStartIndented = false
 				continue
 			}
 			if isBlank {
 				out = append(out, "")
-				prevBlank = true
+				canStartIndented = true
 				continue
 			}
 			closeIndented()
-		} else if isIndented && prevBlank {
+		} else if isIndented && canStartIndented {
 			inIndented = true
 			out = append(out, "```")
 			if strings.HasPrefix(line, "    ") {
@@ -1177,14 +1197,14 @@ func cleanStackExchangeMarkdown(raw any) string {
 			} else {
 				out = append(out, line[1:])
 			}
-			prevBlank = false
+			canStartIndented = false
 			continue
 		}
 		for _, tag := range []string{"<sub>", "</sub>", "<sup>", "</sup>", "<kbd>", "</kbd>"} {
 			line = strings.ReplaceAll(line, tag, "")
 		}
 		out = append(out, line)
-		prevBlank = isBlank
+		canStartIndented = isSECodePrecedingLine(line)
 	}
 	closeIndented()
 	return strings.TrimSpace(strings.Join(out, "\n"))

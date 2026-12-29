@@ -3,7 +3,8 @@
 id: maven-central
 name: Maven Central
 category: developer
-description: "Upgrades central.sonatype.com/artifact/<group>/<artifact>[/<version>] pages to the keyless Maven Central Solr JSON API (central.sonatype.com for versioned artifacts, search.maven.org for artifact summaries) with Maven/Gradle coordinates and artifact metadata."
+dsl: 2
+description: "Upgrades central.sonatype.com/artifact/<group>/<artifact>[/<version>] pages to the keyless central.sonatype.com Maven Central Solr JSON API (selecting the latest stable release when unversioned) with Maven/Gradle coordinates and artifact metadata."
 auth_mode: pub
 domains:
   - central.sonatype.com
@@ -36,65 +37,79 @@ routes:
           minLen: 1
           maxLen: 80
     twin:
-      # search.maven.org's Solr index stopped receiving new releases; the same
-      # Solr API on central.sonatype.com (this adapter's own host) is current.
       fetchUrl: "https://central.sonatype.com/solrsearch/select?q=g:{g}+AND+a:{a}+AND+v:{v}&core=gav&rows=20&wt=json"
       kind: json
       accept: application/json
       maxBytes: 4194304
-    extract:
-      rootPath: response.docs.0
-      requireFields:
-        - id
-        - g
-        - a
+    dslV2:
+      source:
+        kind: json
+      guard:
+        rejectJsonError: true
+        requireVars:
+          - docId
+          - groupId
+          - artifactId
       vars:
+        docId:
+          paths:
+            - response.docs.0.id
         groupId:
           paths:
-            - g
+            - response.docs.0.g
         artifactId:
           paths:
-            - a
+            - response.docs.0.a
         ver:
           paths:
-            - v
-            - latestVersion
+            - response.docs.0.v
+            - response.docs.0.latestVersion
         packaging:
           paths:
-            - p
+            - response.docs.0.p
         published:
           paths:
-            - timestamp
-          format: epoch_ms_date
+            - response.docs.0.timestamp
+          steps:
+            - op: formatDate
+              date:
+                layouts:
+                  - epochMillis
+                output: isoDate
         artifacts:
           paths:
-            - ec
+            - response.docs.0.ec
           itemWrap: "`"
           join: ", "
           limit: 12
         centralUrl:
           template: "https://central.sonatype.com/artifact/{groupId}/{artifactId}/{ver}"
-          requireHttps: true
-      titleTemplate: "{groupId}:{artifactId}:{ver} (Maven Central)"
-      publishedTimeVar: published
-      bullets:
-        - label: Maven Coordinate
-          template: "`{groupId}:{artifactId}:{ver}`"
-        - label: Gradle
-          template: "`implementation(\"{groupId}:{artifactId}:{ver}\")`"
-        - label: Packaging
-          template: "{packaging}"
-          whenVar: packaging
-        - label: Published
-          template: "{published}"
-          whenVar: published
-        - label: Classifiers / Files
-          template: "{artifacts}"
-          whenVar: artifacts
-      linksVars:
-        - centralUrl
+          steps:
+            - op: resolveUrl
+      emit:
+        titleTemplate: "{groupId}:{artifactId}:{ver} (Maven Central)"
+        publishedTimeVar: published
+        bullets:
+          - label: Maven Coordinate
+            template: "`{groupId}:{artifactId}:{ver}`"
+          - label: Gradle
+            template: "`implementation(\"{groupId}:{artifactId}:{ver}\")`"
+          - label: Packaging
+            template: "{packaging}"
+            whenVar: packaging
+          - label: Published
+            template: "{published}"
+            whenVar: published
+          - label: Classifiers / Files
+            template: "{artifacts}"
+            whenVar: artifacts
+        linksVars:
+          - centralUrl
 
   # Route 2: Unversioned Maven artifact /artifact/<g>/<a>
+  # Requests semver-sorted descending versions from central.sonatype.com and prefers the newest
+  # stable release over pre-release qualifiers (alpha, beta, rc, milestone, snapshot, etc.),
+  # falling back to the top doc when an artifact has only pre-releases.
   - match:
       exactSegments: true
       pathSegments:
@@ -108,69 +123,110 @@ routes:
           minLen: 1
           maxLen: 160
     twin:
-      fetchUrl: "https://central.sonatype.com/solrsearch/select?q=g:{g}+AND+a:{a}&rows=20&wt=json"
+      fetchUrl: "https://central.sonatype.com/solrsearch/select?q=g:{g}+AND+a:{a}&rows=50&wt=json&sort=v+desc"
       kind: json
       accept: application/json
       maxBytes: 4194304
-    extract:
-      rootPath: response.docs.0
-      requireFields:
-        - id
-        - g
-        - a
+    dslV2:
+      source:
+        kind: json
+      guard:
+        rejectJsonError: true
+        requireVars:
+          - docId
+          - groupId
+          - artifactId
+      collections:
+        allDocs:
+          arrayPath: response.docs
+          limit: 50
+        stableDocs:
+          arrayPath: response.docs
+          filter:
+            all:
+              - field: v
+                not: true
+                op: matches
+                value: "(?i)[.-](?:alpha|beta|rc|m|cr|ea|preview|snapshot|dev)(?:[.-]?\\d+)?$"
+          limit: 50
       vars:
+        docId:
+          paths:
+            - "stableDocs[0].id"
+            - "allDocs[0].id"
         groupId:
           paths:
-            - g
+            - "stableDocs[0].g"
+            - "allDocs[0].g"
         artifactId:
           paths:
-            - a
+            - "stableDocs[0].a"
+            - "allDocs[0].a"
         ver:
           paths:
-            - latestVersion
-            - v
+            - "stableDocs[0].latestVersion"
+            - "stableDocs[0].v"
+            - "allDocs[0].latestVersion"
+            - "allDocs[0].v"
         packaging:
           paths:
-            - p
+            - "stableDocs[0].p"
+            - "allDocs[0].p"
         versionCount:
           paths:
-            - versionCount
-          format: int_comma
+            - response.numFound
+            - "stableDocs[0].versionCount"
+            - "allDocs[0].versionCount"
+          pathTypes:
+            - number
+          steps:
+            - op: formatNumber
+              number:
+                thousandsSep: ","
         published:
           paths:
-            - timestamp
-          format: epoch_ms_date
+            - "stableDocs[0].timestamp"
+            - "allDocs[0].timestamp"
+          steps:
+            - op: formatDate
+              date:
+                layouts:
+                  - epochMillis
+                output: isoDate
         artifacts:
           paths:
-            - ec
+            - "stableDocs[0].ec"
+            - "allDocs[0].ec"
           itemWrap: "`"
           join: ", "
           limit: 12
         centralUrl:
           template: "https://central.sonatype.com/artifact/{groupId}/{artifactId}"
-          requireHttps: true
-      titleTemplate: "{groupId}:{artifactId}:{ver} (Maven Central)"
-      titleWhenVar: ver
-      titleFallbackTemplate: "{groupId}:{artifactId} (Maven Central)"
-      publishedTimeVar: published
-      bullets:
-        - label: Maven Coordinate
-          template: "`{groupId}:{artifactId}:{ver}`"
-          whenVar: ver
-        - label: Gradle
-          template: "`implementation(\"{groupId}:{artifactId}:{ver}\")`"
-          whenVar: ver
-        - label: Packaging
-          template: "{packaging}"
-          whenVar: packaging
-        - label: Published
-          template: "{published}"
-          whenVar: published
-        - label: Versions
-          template: "{versionCount}"
-          whenVar: versionCount
-        - label: Classifiers / Files
-          template: "{artifacts}"
-          whenVar: artifacts
-      linksVars:
-        - centralUrl
+          steps:
+            - op: resolveUrl
+      emit:
+        titleTemplate: "{groupId}:{artifactId}:{ver} (Maven Central)"
+        titleWhenVar: ver
+        titleFallbackTemplate: "{groupId}:{artifactId} (Maven Central)"
+        publishedTimeVar: published
+        bullets:
+          - label: Maven Coordinate
+            template: "`{groupId}:{artifactId}:{ver}`"
+            whenVar: ver
+          - label: Gradle
+            template: "`implementation(\"{groupId}:{artifactId}:{ver}\")`"
+            whenVar: ver
+          - label: Packaging
+            template: "{packaging}"
+            whenVar: packaging
+          - label: Published
+            template: "{published}"
+            whenVar: published
+          - label: Versions
+            template: "{versionCount}"
+            whenVar: versionCount
+          - label: Classifiers / Files
+            template: "{artifacts}"
+            whenVar: artifacts
+        linksVars:
+          - centralUrl

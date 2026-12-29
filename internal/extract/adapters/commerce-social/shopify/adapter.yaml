@@ -2748,22 +2748,34 @@ htmlRoutes:
         variantRows: { arrayPath: rowsByVariant, join: { fromCollection: offerRows, keyField: sku, foreignField: sku, intoField: _offer } }
       vars:
         ownTitle: { paths: [ 'prod[0].title' ], pathTypes: [ string ], steps: [ { op: plainField, mode: escapeMarkdown, maxChars: 400 } ] }
+        ownTitleRec: { paths: [ 'prod[0].title' ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 400 } ] }
         # `var meta` names its variants "Title - Option" and has no title.
         firstName:
           paths: [ 'prod[0].variants[0].name' ]
           pathTypes: [ string ]
           steps: [ { op: plainField, mode: escapeMarkdown, maxChars: 400 } ]
+        firstNameRec:
+          paths: [ 'prod[0].variants[0].name' ]
+          pathTypes: [ string ]
+          steps: [ { op: plainField, maxChars: 400 } ]
         firstOption:
           paths: [ 'prod[0].variants[0].public_title' ]
           pathTypes: [ string ]
           steps: [ { op: plainField, mode: escapeMarkdown, maxChars: 400 } ]
         cutName: { whenVars: [ firstOption ], template: '{firstName}', steps: [ { op: regex, mode: capture, pattern: '^(.+) - ', group: 1 } ] }
+        cutNameRec: { whenVars: [ firstOption ], template: '{firstNameRec}', steps: [ { op: regex, mode: capture, pattern: '^(.+) - ', group: 1 } ] }
         title: { coalesceVars: [ ownTitle, cutName, firstName ] }
+        titleRec: { coalesceVars: [ ownTitleRec, cutNameRec, firstNameRec ] }
         vendor: { paths: [ 'prod[0].vendor' ], pathTypes: [ string ], steps: [ { op: plainField, mode: escapeMarkdown, maxChars: 200 } ] }
+        vendorRec: { paths: [ 'prod[0].vendor' ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 200 } ] }
         productType:
           paths: [ 'prod[0].product_type', 'prod[0].type' ]
           pathTypes: [ string ]
           steps: [ { op: plainField, mode: escapeMarkdown, maxChars: 200 } ]
+        productTypeRec:
+          paths: [ 'prod[0].product_type', 'prod[0].type' ]
+          pathTypes: [ string ]
+          steps: [ { op: plainField, maxChars: 200 } ]
         tagRows:
           paths: [ 'prod[0].tags' ]
           pathTypes: [ array ]
@@ -2848,7 +2860,7 @@ htmlRoutes:
                 paths: [ title, public_title ]
                 pathTypes: [ string ]
                 steps:
-                  - { op: plainField, mode: escapeMarkdown, maxChars: 240 }
+                  - { op: plainField, maxChars: 240 }
                   - { op: when, when: { op: matches, value: '(?i)^default(?:\s+title)?$', not: true } }
               vname: { coalesceVars: [ vtitle, title ] }
               vsku:
@@ -2918,9 +2930,9 @@ htmlRoutes:
           productId: { type: string, defaultEmpty: true, template: '{productId}' }
           handle: { type: string, defaultEmpty: true, template: '{recordHandle}' }
           url: { type: string, defaultEmpty: true, template: '{url}' }
-          title: { type: string, defaultEmpty: true, template: '{title}' }
-          vendor: { type: string, keepEmpty: true, template: '{vendor}' }
-          productType: { type: string, keepEmpty: true, template: '{productType}' }
+          title: { type: string, defaultEmpty: true, template: '{titleRec}' }
+          vendor: { type: string, keepEmpty: true, template: '{vendorRec}' }
+          productType: { type: string, keepEmpty: true, template: '{productTypeRec}' }
           tags: { type: array, template: '{tags}', sep: "\n", defaultEmpty: true }
           descriptionText: { type: string, defaultEmpty: true, template: '{bodyText}' }
           publishedAt: { type: string, keepEmpty: true, template: '{published}' }
@@ -2963,7 +2975,7 @@ htmlRoutes:
                 paths: [ title, public_title ]
                 pathTypes: [ string ]
                 steps:
-                  - { op: plainField, mode: escapeMarkdown, maxChars: 240 }
+                  - { op: plainField, maxChars: 240 }
                   - { op: when, when: { op: matches, value: '(?i)^default(?:\s+title)?$', not: true } }
               vsku:
                 paths: [ sku ]
@@ -3011,7 +3023,7 @@ htmlRoutes:
                   paths: [ _value ]
                   pathTypes: [ string, number, bool ]
                   steps:
-                    - { op: plainField, mode: escapeMarkdown, maxChars: 120 }
+                    - { op: plainField, maxChars: 120 }
                     - { op: when, when: { op: matches, value: '(?i)^default title$', not: true } }
                 join: "\n"
               threeOptions:
@@ -3020,7 +3032,7 @@ htmlRoutes:
                   paths: [ _value ]
                   pathTypes: [ string ]
                   steps:
-                    - { op: plainField, mode: escapeMarkdown, maxChars: 120 }
+                    - { op: plainField, maxChars: 120 }
                     - { op: when, when: { op: matches, value: '(?i)^default title$', not: true } }
                 join: "\n"
               voptions: { coalesceVars: [ ownOptions, threeOptions ] }
@@ -3076,12 +3088,24 @@ htmlRoutes:
             paths: [ 'products[0].name', 'products[0].name[0]' ]
             pathTypes: [ string, number ]
             steps: [ { op: plainField, mode: escapeMarkdown, maxChars: 400 } ]
+          titleRec:
+            paths: [ 'products[0].name', 'products[0].name[0]' ]
+            pathTypes: [ string, number ]
+            steps: [ { op: plainField, maxChars: 400 } ]
           brand:
             paths: [ 'products[0].brand', 'products[0].Brand' ]
             each:
               paths: [ _value, name, 'name[0]' ]
               pathTypes: [ string, number ]
               steps: [ { op: plainField, mode: escapeMarkdown, maxChars: 200 } ]
+            limit: 5
+            join: ', '
+          brandRec:
+            paths: [ 'products[0].brand', 'products[0].Brand' ]
+            each:
+              paths: [ _value, name, 'name[0]' ]
+              pathTypes: [ string, number ]
+              steps: [ { op: plainField, maxChars: 200 } ]
             limit: 5
             join: ', '
           sku:
@@ -3092,6 +3116,11 @@ htmlRoutes:
           category:
             paths: [ 'products[0].category' ]
             each: { paths: [ _value, name ], pathTypes: [ string ], steps: [ { op: plainField, mode: escapeMarkdown, maxChars: 200 } ] }
+            limit: 5
+            join: ', '
+          categoryRec:
+            paths: [ 'products[0].category' ]
+            each: { paths: [ _value, name ], pathTypes: [ string ], steps: [ { op: plainField, maxChars: 200 } ] }
             limit: 5
             join: ', '
           productCode: { paths: [ 'products[0].productID' ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 120 } ] }
@@ -3106,6 +3135,7 @@ htmlRoutes:
           descPlain: { coalesceVars: [ descRaw ], steps: [ { op: plainField, mode: escapeMarkdown, maxChars: 4000 } ] }
           desc: { coalesceVars: [ descRich, descPlain ] }
           descText: { coalesceVars: [ descRaw ], steps: [ { op: stripTags }, { op: plainField, mode: escapeMarkdown, maxChars: 1200 } ] }
+          descTextRec: { coalesceVars: [ descRaw ], steps: [ { op: stripTags }, { op: plainField, maxChars: 1200 } ] }
           descCard: { coalesceVars: [ descText ], steps: [ { op: truncate, maxChars: 260 } ] }
           images:
             paths: [ 'products[0].image' ]
@@ -3198,11 +3228,11 @@ htmlRoutes:
             productId: { type: string, defaultEmpty: true, template: '{productId}' }
             handle: { type: string, defaultEmpty: true, template: '{handleUrl}' }
             url: { type: string, defaultEmpty: true, template: '{requestUrl}' }
-            title: { type: string, defaultEmpty: true, template: '{title}' }
-            vendor: { type: string, keepEmpty: true, template: '{brand}' }
-            productType: { type: string, keepEmpty: true, template: '{category}' }
+            title: { type: string, defaultEmpty: true, template: '{titleRec}' }
+            vendor: { type: string, keepEmpty: true, template: '{brandRec}' }
+            productType: { type: string, keepEmpty: true, template: '{categoryRec}' }
             tags: { type: array, defaultEmpty: true }
-            descriptionText: { type: string, defaultEmpty: true, template: '{descText}' }
+            descriptionText: { type: string, defaultEmpty: true, template: '{descTextRec}' }
             publishedAt: { type: string, keepEmpty: true, template: '{published}' }
             updatedAt: { type: string, keepEmpty: true, template: '{updated}' }
             images: { type: array, template: '{images}', sep: "\n", defaultEmpty: true }
@@ -3217,9 +3247,9 @@ htmlRoutes:
                   paths: [ name ]
                   pathTypes: [ string ]
                   steps:
-                    - { op: plainField, mode: escapeMarkdown, maxChars: 240 }
+                    - { op: plainField, maxChars: 240 }
                     - { op: when, when: { op: matches, value: '(?i)^default(?:\s+title)?$', not: true } }
-                    - { op: when, when: { op: notEquals, valueVar: title } }
+                    - { op: when, when: { op: notEquals, valueVar: titleRec } }
                 vsku:
                   paths: [ sku, offers.sku, 'offers[0].sku' ]
                   pathTypes: [ string, number ]

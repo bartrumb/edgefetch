@@ -24,6 +24,7 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/mcpfed"
 	"github.com/bartrumb/edgefetch/v2/internal/otel"
 	"github.com/bartrumb/edgefetch/v2/internal/politeness"
+	"github.com/bartrumb/edgefetch/v2/internal/publichost"
 	"github.com/bartrumb/edgefetch/v2/internal/tenant"
 	"github.com/bartrumb/edgefetch/v2/internal/websearch"
 )
@@ -363,7 +364,100 @@ func (h *RouteHandler) askMCPDirectory(ctx context.Context, search mcpfed.Direct
 
 const maxMCPDirectoryBytes = 2 << 20
 
-const maxOutboundRobotsBytes = 1 << 20
+const (
+	maxOutboundRobotsBytes        = 1 << 20
+	maxOutboundRobotsCacheEntries = 512
+	outboundRobotsMaxRedirects    = 5
+	outboundRobotsRuleTTL         = time.Hour
+	outboundRobotsMissingTTL      = 24 * time.Hour
+	outboundRobotsDistressTTL     = 60 * time.Second
+)
+
+type outboundRobotsEntry struct {
+	body             string
+	truncated        bool
+	allowAll         bool
+	distressedReason string
+	expiresAt        time.Time
+}
+
+func outboundRobotsCacheKey(u *url.URL) string {
+	return strings.ToLower(u.Scheme) + "://" + strings.ToLower(u.Host)
+}
+
+func (h *RouteHandler) getCachedOutboundRobots(key string, now time.Time) (outboundRobotsEntry, bool) {
+	h.robotsMu.Lock()
+	defer h.robotsMu.Unlock()
+	if h.robotsCache == nil {
+		return outboundRobotsEntry{}, false
+	}
+	e, ok := h.robotsCache[key]
+	if !ok || now.After(e.expiresAt) {
+		if ok {
+			delete(h.robotsCache, key)
+		}
+		return outboundRobotsEntry{}, false
+	}
+	return e, true
+}
+
+func (h *RouteHandler) putCachedOutboundRobots(key string, entry outboundRobotsEntry, now time.Time) {
+	h.robotsMu.Lock()
+	defer h.robotsMu.Unlock()
+	if h.robotsCache == nil {
+		h.robotsCache = make(map[string]outboundRobotsEntry)
+	}
+	if len(h.robotsCache) >= maxOutboundRobotsCacheEntries {
+		for k, v := range h.robotsCache {
+			if now.After(v.expiresAt) {
+				delete(h.robotsCache, k)
+			}
+		}
+		if len(h.robotsCache) >= maxOutboundRobotsCacheEntries {
+			clear(h.robotsCache)
+		}
+	}
+	h.robotsCache[key] = entry
+}
+
+func evalOutboundRobotsEntry(e outboundRobotsEntry, ua string, target *url.URL) error {
+	if e.distressedReason != "" {
+		return errors.New(e.distressedReason)
+	}
+	if e.allowAll {
+		return nil
+	}
+	verdict := politeness.CheckRobotsTxt(e.body, ua, target.RequestURI(), target.Path, e.truncated)
+	if !verdict.Allowed {
+		if verdict.Reason != "" {
+			return errors.New(verdict.Reason)
+		}
+		return fmt.Errorf("robots.txt disallowed %s", target.Path)
+	}
+	return nil
+}
+
+func noRedirectClient(base *http.Client) *http.Client {
+	cp := *base
+	cp.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	return &cp
+}
+
+func (h *RouteHandler) validateOutboundRobotsRedirect(nextURL *url.URL, targetIsLoopback bool) error {
+	if targetIsLoopback && isLoopbackHostnameOnly(nextURL.Hostname()) {
+		return nil
+	}
+	if isLoopbackHostnameOnly(nextURL.Hostname()) {
+		return errors.New("loopback redirect target disallowed")
+	}
+	if h.deps.AllowURL != nil {
+		return h.deps.AllowURL(nextURL)
+	}
+	if reason, msg := publichost.CheckURL(nextURL, ""); reason != "" {
+		return errors.New(msg)
+	}
+	return nil
+}
 
 func (h *RouteHandler) checkOutboundRobots(ctx context.Context, target *url.URL, userAgent string) error {
 	if target == nil || target.Host == "" {
@@ -373,40 +467,126 @@ func (h *RouteHandler) checkOutboundRobots(ctx context.Context, target *url.URL,
 	if ua == "" {
 		ua = "EdgeFetch (bot@edgefetch.dev)"
 	}
+	now := time.Now()
+	cacheKey := outboundRobotsCacheKey(target)
+	if cached, ok := h.getCachedOutboundRobots(cacheKey, now); ok {
+		return evalOutboundRobotsEntry(cached, ua, target)
+	}
+
 	rctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
-	robotsURL := &url.URL{Scheme: target.Scheme, Host: target.Host, Path: "/robots.txt"}
-	req, err := http.NewRequestWithContext(rctx, http.MethodGet, robotsURL.String(), nil)
-	if err != nil {
-		return nil
-	}
-	req.Header.Set("User-Agent", ua)
-	req.Header.Set("Accept", "text/plain,*/*;q=0.8")
-	resp, err := h.safeOutboundClientFor(robotsURL).Do(req)
-	if err != nil {
-		return nil
-	}
-	defer func() { _ = resp.Body.Close() }()
-	if resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode >= 500 {
-		return fmt.Errorf("robots_unreachable: /robots.txt returned HTTP %d", resp.StatusCode)
-	}
-	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return nil
-	}
-	raw, readErr := io.ReadAll(io.LimitReader(resp.Body, maxOutboundRobotsBytes+1))
-	if readErr != nil && !errors.Is(readErr, context.DeadlineExceeded) && !errors.Is(rctx.Err(), context.DeadlineExceeded) {
-		return fmt.Errorf("robots_unreachable: mid-stream read error")
-	}
-	truncated := len(raw) > maxOutboundRobotsBytes || readErr != nil
-	if len(raw) > maxOutboundRobotsBytes {
-		raw = raw[:maxOutboundRobotsBytes]
-	}
-	verdict := politeness.CheckRobotsTxt(string(raw), ua, target.RequestURI(), target.Path, truncated)
-	if !verdict.Allowed {
-		if verdict.Reason != "" {
-			return errors.New(verdict.Reason)
+	targetIsLoopback := isLoopbackHostnameOnly(target.Hostname()) && h.deps.OperatorClient != nil
+	curURL := &url.URL{Scheme: target.Scheme, Host: target.Host, Path: "/robots.txt"}
+
+	for hop := 0; hop <= outboundRobotsMaxRedirects; hop++ {
+		req, err := http.NewRequestWithContext(rctx, http.MethodGet, curURL.String(), nil)
+		if err != nil {
+			return nil
 		}
-		return fmt.Errorf("robots.txt disallowed %s", target.Path)
+		req.Header.Set("User-Agent", ua)
+		req.Header.Set("Accept", "text/plain,*/*;q=0.8")
+		cli := h.pubCli
+		if targetIsLoopback && isLoopbackHostnameOnly(curURL.Hostname()) {
+			cli = h.opCli
+		}
+		resp, err := noRedirectClient(cli).Do(req)
+		if err != nil {
+			if strings.Contains(strings.ToLower(err.Error()), "non-public") {
+				entry := outboundRobotsEntry{
+					distressedReason: "robots_unreachable: blocked by SSRF policy",
+					expiresAt:        now.Add(outboundRobotsDistressTTL),
+				}
+				h.putCachedOutboundRobots(cacheKey, entry, now)
+				return evalOutboundRobotsEntry(entry, ua, target)
+			}
+			h.putCachedOutboundRobots(cacheKey, outboundRobotsEntry{
+				allowAll:  true,
+				expiresAt: now.Add(outboundRobotsDistressTTL),
+			}, now)
+			return nil
+		}
+
+		if resp.StatusCode == http.StatusMovedPermanently ||
+			resp.StatusCode == http.StatusFound ||
+			resp.StatusCode == http.StatusSeeOther ||
+			resp.StatusCode == http.StatusTemporaryRedirect ||
+			resp.StatusCode == http.StatusPermanentRedirect {
+			loc := strings.TrimSpace(resp.Header.Get("Location"))
+			_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
+			_ = resp.Body.Close()
+			if loc == "" {
+				entry := outboundRobotsEntry{allowAll: true, expiresAt: now.Add(outboundRobotsMissingTTL)}
+				h.putCachedOutboundRobots(cacheKey, entry, now)
+				return nil
+			}
+			nextURL, parseErr := curURL.Parse(loc)
+			if parseErr != nil || (nextURL.Scheme != "http" && nextURL.Scheme != "https") || nextURL.Host == "" {
+				entry := outboundRobotsEntry{
+					distressedReason: "robots_unreachable: invalid robots.txt redirect target",
+					expiresAt:        now.Add(outboundRobotsDistressTTL),
+				}
+				h.putCachedOutboundRobots(cacheKey, entry, now)
+				return evalOutboundRobotsEntry(entry, ua, target)
+			}
+			if aErr := h.validateOutboundRobotsRedirect(nextURL, targetIsLoopback); aErr != nil {
+				entry := outboundRobotsEntry{
+					distressedReason: "robots_unreachable: robots.txt redirect target disallowed",
+					expiresAt:        now.Add(outboundRobotsDistressTTL),
+				}
+				h.putCachedOutboundRobots(cacheKey, entry, now)
+				return evalOutboundRobotsEntry(entry, ua, target)
+			}
+			if hop == outboundRobotsMaxRedirects {
+				entry := outboundRobotsEntry{allowAll: true, expiresAt: now.Add(outboundRobotsMissingTTL)}
+				h.putCachedOutboundRobots(cacheKey, entry, now)
+				return nil
+			}
+			curURL = nextURL
+			continue
+		}
+
+		if resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode >= 500 {
+			_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
+			_ = resp.Body.Close()
+			entry := outboundRobotsEntry{
+				distressedReason: fmt.Sprintf("robots_unreachable: /robots.txt returned HTTP %d", resp.StatusCode),
+				expiresAt:        now.Add(outboundRobotsDistressTTL),
+			}
+			h.putCachedOutboundRobots(cacheKey, entry, now)
+			return evalOutboundRobotsEntry(entry, ua, target)
+		}
+		if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+			_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
+			_ = resp.Body.Close()
+			entry := outboundRobotsEntry{allowAll: true, expiresAt: now.Add(outboundRobotsMissingTTL)}
+			h.putCachedOutboundRobots(cacheKey, entry, now)
+			return nil
+		}
+		raw, readErr := io.ReadAll(io.LimitReader(resp.Body, maxOutboundRobotsBytes+1))
+		_ = resp.Body.Close()
+		if readErr != nil && !errors.Is(readErr, context.DeadlineExceeded) && !errors.Is(rctx.Err(), context.DeadlineExceeded) {
+			entry := outboundRobotsEntry{
+				distressedReason: "robots_unreachable: mid-stream read error",
+				expiresAt:        now.Add(outboundRobotsDistressTTL),
+			}
+			h.putCachedOutboundRobots(cacheKey, entry, now)
+			return evalOutboundRobotsEntry(entry, ua, target)
+		}
+		truncated := len(raw) > maxOutboundRobotsBytes || readErr != nil
+		if len(raw) > maxOutboundRobotsBytes {
+			raw = raw[:maxOutboundRobotsBytes]
+		}
+		ttl := outboundRobotsRuleTTL
+		if readErr != nil {
+			ttl = outboundRobotsDistressTTL
+		}
+		entry := outboundRobotsEntry{
+			body:      string(raw),
+			truncated: truncated,
+			expiresAt: now.Add(ttl),
+		}
+		h.putCachedOutboundRobots(cacheKey, entry, now)
+		return evalOutboundRobotsEntry(entry, ua, target)
 	}
 	return nil
 }

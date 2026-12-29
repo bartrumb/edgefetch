@@ -207,8 +207,8 @@ func computeEffectiveCatalogPauseMs(platform string, specPauseMs int, reqPause *
 		req = *reqPause
 	}
 	floor := specPauseMs
-	// Shopify storefront products.json floor: 1 s between pages, matching the hub's per-origin spacing and the
-	// worker nodes' default pause_ms (Retry-After / 429 cooldowns still apply on top).
+	// Safety floor beneath StoreConfig's 2000 ms default: never drop below 1000 ms even when a custom
+	// specPauseMs is lower (Retry-After / 429 cooldowns still apply on top).
 	if platform == "shopify" && floor < 1000 {
 		floor = 1000
 	}

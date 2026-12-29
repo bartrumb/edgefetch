@@ -2,6 +2,7 @@ package mcpfed
 
 import (
 	"encoding/json"
+	"strings"
 	"testing"
 )
 
@@ -249,6 +250,35 @@ func TestPulseMCPAPIv0JSONAndHTMLFallbackEdgeCases(t *testing.T) {
 	if len(htmlEntries) != 1 || htmlEntries[0].Slug != "acme-db" || htmlEntries[0].Title != "Acme & DB" ||
 		htmlEntries[0].TrustTier != "community" || !htmlEntries[0].Untrusted {
 		t.Fatalf("unexpected HTML fallback entries: %+v", htmlEntries)
+	}
+}
+
+func TestParsePulseMCPHTMLStripsStimulusArrowAttributesAndTruncatesCleanly(t *testing.T) {
+	longDesc := strings.Repeat("Browser automation testing ", 8)
+	htmlBody := `<html><body>
+		<a data-action="keydown.enter->search#submit keydown.esc->search#clear" class="" href="/servers/microsoft-playwright">
+			<div data-action="keydown.enter->card#open keydown.esc->card#close" class="">
+				<span>Playwright MCP</span>
+			</div>
+		</a>
+		<a href="/servers/long-tool"><span>Long Tool — ` + longDesc + `</span></a>
+		<a href="/servers/score-lt"><span>Score < 10</span></a>
+	</body></html>`
+	entries, err := ParsePulseMCPRegistryPayload(htmlBody, "hub.edgefetch.dev")
+	if err != nil {
+		t.Fatalf("ParsePulseMCPRegistryPayload: %v", err)
+	}
+	if len(entries) != 3 {
+		t.Fatalf("expected 3 entries, got %d: %+v", len(entries), entries)
+	}
+	if entries[0].Title != "Playwright MCP" {
+		t.Fatalf("StimulusJS data-action arrow leaked into title: %q", entries[0].Title)
+	}
+	if !strings.HasSuffix(entries[1].Title, "…") || len([]rune(entries[1].Title)) > 140 {
+		t.Fatalf("long PulseMCP title must truncate cleanly with ellipsis <= 140 runes, got %q (len=%d)", entries[1].Title, len([]rune(entries[1].Title)))
+	}
+	if entries[2].Title != "Score < 10" {
+		t.Fatalf("unescaped < in anchor text corrupted title: %q", entries[2].Title)
 	}
 }
 

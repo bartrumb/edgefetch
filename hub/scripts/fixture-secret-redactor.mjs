@@ -78,9 +78,15 @@ export const SECRET_PATTERNS = [
   },
   {
     name: 'newrelic_browser_license_key',
-    regex: /(\\?"licenseKey\\?"\s*:\s*\\?")(?!REDACTED)[0-9A-Za-z]{8,24}(\\?")/g,
+    regex: /(\\?"licenseKey\\?"\s*:\s*\\?")(?!REDACTED)[0-9A-Za-z_-]{8,32}(\\?")/g,
     redact: (m) =>
       m.replace(/(\\?"licenseKey\\?"\s*:\s*\\?")([^"\\]+)(\\?")/, (_, pre, key, post) => `${pre}${padToLength('REDACTED', key.length)}${post}`),
+  },
+  {
+    name: 'sentry_public_dsn',
+    regex: /(https?:\/\/)(?!REDACTED)[0-9a-fA-F]{16,64}(@(?:[a-z0-9-]+\.)*ingest(?:\.[a-z]{2})?\.sentry\.io\/\d+)/g,
+    redact: (m) =>
+      m.replace(/(https?:\/\/)([0-9a-fA-F]{16,64})(@)/, (_, pre, key, at) => `${pre}${padToLength('REDACTED', key.length)}${at}`),
   },
   {
     name: 'affirm_public_api_key',

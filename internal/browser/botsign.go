@@ -76,10 +76,11 @@ func (s *retainedSession) continueSignedDocumentRequest(cdp *cdpConn, rawParams 
 	cdpSID := s.cdpSessionID
 	isChildFrame := paused.FrameID != "" && (s.childFrames[paused.FrameID] != "" || (s.mainFrameID != "" && paused.FrameID != s.mainFrameID))
 	s.mu.Unlock()
-	isMainDoc := strings.EqualFold(paused.ResourceType, "Document") && !isChildFrame
+	isDoc := strings.EqualFold(paused.ResourceType, "Document")
+	isMainDoc := isDoc && !isChildFrame
 	go func() {
-		if isMainDoc {
-			if err := s.checkPausedDocumentRequest(paused.Request.URL); err != nil {
+		if isDoc {
+			if err := s.checkPausedDocumentRequest(paused.Request.URL, isMainDoc); err != nil {
 				replyToPausedRequest(cdp, cdpSID, "Fetch.failRequest", map[string]any{
 					"requestId":   paused.RequestID,
 					"errorReason": "BlockedByClient",

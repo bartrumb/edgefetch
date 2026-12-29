@@ -26,6 +26,7 @@ jobs:
       adapters: ${{ steps.detect.outputs.adapters }}
       hub: ${{ steps.detect.outputs.hub }}
       docker: ${{ steps.detect.outputs.docker }}
+      browser: ${{ steps.detect.outputs.browser }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -54,7 +55,7 @@ jobs:
               print(f"{k}={v}")
 
           if event == "pull_request" and head_ref.startswith("chore/regen-"):
-              for k, v in [("regen_only", "true"), ("docs_only", "false"), ("go_code", "false"), ("adapters", "true"), ("hub", "false"), ("docker", "false")]:
+              for k, v in [("regen_only", "true"), ("docs_only", "false"), ("go_code", "false"), ("adapters", "true"), ("hub", "false"), ("docker", "false"), ("browser", "false")]:
                   write(k, v)
               raise SystemExit(0)
 
@@ -69,7 +70,7 @@ jobs:
               rng = [before, after] if ok else None
 
           if rng is None:
-              for k, v in [("regen_only", "false"), ("docs_only", "false"), ("go_code", "true"), ("adapters", "true"), ("hub", "true"), ("docker", "true")]:
+              for k, v in [("regen_only", "false"), ("docs_only", "false"), ("go_code", "true"), ("adapters", "true"), ("hub", "true"), ("docker", "true"), ("browser", "true")]:
                   write(k, v)
               raise SystemExit(0)
 
@@ -81,7 +82,7 @@ jobs:
 
           # Any change to ci.yml itself exercises the full pipeline.
           if any(f == ".github/workflows/ci.yml" for f in files):
-              for k, v in [("regen_only", "false"), ("docs_only", "false"), ("go_code", "true"), ("adapters", "true"), ("hub", "true"), ("docker", "true")]:
+              for k, v in [("regen_only", "false"), ("docs_only", "false"), ("go_code", "true"), ("adapters", "true"), ("hub", "true"), ("docker", "true"), ("browser", "true")]:
                   write(k, v)
               raise SystemExit(0)
 
@@ -94,12 +95,16 @@ jobs:
           docs_only = bool(files) and all(doc_re.match(f) for f in files)
           go_code = any(re.match(r"^(cmd/|internal/|go\.mod$|go\.sum$|Makefile$|scripts/)", f) for f in files)
           adapters = any(re.match(r"^(internal/extract/adapters/|internal/websearch/providers/|internal/adaptercompile/|hub/scripts/compile-adapters\.mjs$|scripts/generate\.sh$)", f) for f in files)
-          hub = any(re.match(r"^(hub/|docs/openapi\.json$|docs/mcp-tools\.json$|server\.json$|addon/config\.yaml$|CHANGELOG\.md$|addon/CHANGELOG\.md$|telemetry/|sdk/|test/|internal/|cmd/edgefetch/)", f) for f in files)
-          docker = any(re.match(r"^(deploy/|addon/|cmd/|internal/|go\.mod$|go\.sum$|scripts/all-in-one-entrypoint\.sh$)", f) for f in files)
+          hub = any(re.match(r"^(hub/|docs/openapi\.json$|docs/mcp-tools\.json$|server\.json$|addon/config\.yaml$|telemetry/|sdk/|test/|internal/|cmd/edgefetch/)", f) for f in files)
+          if event == "pull_request":
+              docker = any(re.match(r"^(deploy/|addon/|cmd/|internal/priv/|internal/fallbackroots/|internal/browser/|go\.mod$|go\.sum$|Makefile$|scripts/all-in-one-entrypoint\.sh$)", f) for f in files)
+          else:
+              docker = any(re.match(r"^(deploy/|addon/|cmd/|internal/|go\.mod$|go\.sum$|scripts/all-in-one-entrypoint\.sh$)", f) for f in files)
+          browser = event != "pull_request" or any(re.match(r"^(internal/browser/|internal/crawl/|cmd/edgefetch/|go\.mod$|go\.sum$)", f) for f in files)
 
           # Always run full checks if file list is unexpectedly empty.
           if not files:
-              docs_only, go_code, adapters, hub, docker = False, True, True, True, True
+              docs_only, go_code, adapters, hub, docker, browser = False, True, True, True, True, True
 
           write("regen_only", "false")
           write("docs_only", "true" if docs_only else "false")
@@ -107,6 +112,7 @@ jobs:
           write("adapters", "true" if adapters else "false")
           write("hub", "true" if hub else "false")
           write("docker", "true" if docker else "false")
+          write("browser", "true" if browser else "false")
           PY
 
   private-names:
@@ -221,7 +227,7 @@ jobs:
         # A fresh runner's first Chrome start does one-time per-user setup (fontconfig cache, NSS db, profile/crash dirs).
         # When the live-Chromium tests cold-start four browsers at once, all four sat in that setup together and hit their
         # 30-35 s render deadlines, while every later launch in the same run took 3-10 s. Pay the cost once, timed, here.
-        if: needs.changes.outputs.regen_only != 'true' && needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.go_code == 'true'
+        if: needs.changes.outputs.regen_only != 'true' && needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.go_code == 'true' && needs.changes.outputs.browser == 'true'
         run: |
           for pass in cold warm; do
             start=$(date +%s%N)
@@ -309,7 +315,7 @@ jobs:
         if: needs.changes.outputs.regen_only != 'true' && needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.go_code == 'true'
         env:
           CPU_BUDGET_TESTS: '^(TestAdversarial2MiB10000ElementJSONCollectionPipeline|TestAdversarialDeeplyNestedAndOversizedParseJSON|TestAdversarial2MiB50000UnclosedHTMLTagsAndTables|TestAdversarial2MiBCSVStreamingCap|TestAdversarialScalarExpansionCappedAt64KiB|TestSelectAllReadersAreLinear|TestDSLJSLiteralCostIsLinear|TestJSObjectsScriptTagIsLinear|TestAdversarial240KBPerformanceBudget|TestRedactEmbeddedURLsLinear1MiBUnder15ms|TestRedactEmbeddedURLs90DiverseLeakVectorsAndLinear1MiB|TestLinearCPUBudgetsUnder40ms|TestCommunityNegativeShellsAndPerfBudget|TestCyclingComponentsPerfBudget|TestCyclingOEMsAdversarialUnclosedDiv100KLatencyAndCPSCQueryTerm|TestCyclingOEMsRegressionsAndPerfBudget|TestDevInfraHTMLAndCWSScan|TestDevInfraStreamingAndLatencyFixes|TestEduCanvasFalsePositiveAndEdlioLatency|TestFinanceSECCompanyFactsStreamingLatency|TestGovPreemptionsAndLatency|TestResaleRegressionsAndPerfBudget|TestSecurityIntelHTMLExtractorsAndFixtures|TestSocialCreatorFixturesGoldenAndNegativeShells|TestStoreAddonsPreemptionAnd2MBPerfBudget|TestMultiPassEntitySanitizeMarkdownAndPerf|TestAmpChainAndCommentHardening|TestRobotsCanonicalPathBOMTruncationAndSub25msComplexity|TestYAMLAndSanitizerHardening|TestCyclingComponentsETRTOAndAllNineHTMLExtractors|TestCyclingOEMsFixturesGoldenAndNegative|TestDevInfraJSONAndTextFormatters|TestMediaLyricsFixturesGoldenAndNegativeShells|TestResaleFixturesGoldenAndNegativeShells|TestScholarlyHTMLExtractorsAndNegativeGuards|TestSecStreamingAndLatencyFixes|TestSecurityIntelJSONAndTextFormatters|TestStoreAddonsNegativeShellsAndLatencyBudget|TestTradeHTMLExtractorsAndGuardrails|TestTradeJSONAndXMLFormatters)$'
-          SINGLE_THREADED_TESTS: '^Test(AdaptersPassOnNothingHostile|AdaptersTakeTimeInLineWithThePage|AllPureDataRoutesV1ToV2ByteIdentical|ReplyStaysUnderTheInlineCap|AdapterGoldens|EveryAdapterCompiles|SchemaAndCompilerAgree|QuadraticPatternsStopWithACursor|DeclarativeManifestsCatalogIntegrity|HealthTransportManifestsAndCollisionGuards|IpArchivesManifestsParseAndRoutingGuards|LocalManifestSchemasValidationAndRouting|MoneyManifestsAndSamFpdsSeparation|RegulatorsHealthManifestsAndRoutingPrecedence|AllManifestsParseAndClaimDistinctPages|SocialCreatorManifestsAndRouting|ValidateDeclarativeManifestsOverlapHostingCatalogAndRedirects|EmbeddedCompiledBundleStrictDecode|CompiledManifestMatchOrderUnchanged|PageScreenAgreesWithExecute|HostlessExtractorsDoNotClaimProse|WhereAdapterNamesTheAdapterOfAURL)$'
+          SINGLE_THREADED_TESTS: '^Test(AdaptersPassOnNothingHostile|AdaptersTakeTimeInLineWithThePage|AllPureDataRoutesV1ToV2ByteIdentical|ReplyStaysUnderTheInlineCap|AdapterGoldens|EveryAdapterCompiles|SchemaAndCompilerAgree|QuadraticPatternsStopWithACursor|DeclarativeManifestsCatalogIntegrity|HealthTransportManifestsAndCollisionGuards|IpArchivesManifestsParseAndRoutingGuards|LocalManifestSchemasValidationAndRouting|MoneyManifestsAndSamFpdsSeparation|RegulatorsHealthManifestsAndRoutingPrecedence|AllManifestsParseAndClaimDistinctPages|SocialCreatorManifestsAndRouting|ValidateDeclarativeManifestsOverlapHostingCatalogAndRedirects|EmbeddedCompiledBundleStrictDecode|CompiledManifestMatchOrderUnchanged|PageScreenAgreesWithExecute|HostlessExtractorsDoNotClaimProse|WhereAdapterNamesTheAdapterOfAURL|ScrapeReadsEveryAdaptersRecordedPage)$'
         run: go test -race -count=1 -timeout 20m -skip "$CPU_BUDGET_TESTS|$SINGLE_THREADED_TESTS" ./...
 
       - name: Run CPU-budget tests with -race (no coverage instrumentation)
@@ -377,6 +383,10 @@ jobs:
           go test -v -p 1 -count=1 -timeout 12m -run "$SINGLE_THREADED_TESTS" ./internal/adaptercompile ./internal/artifactsearch ./internal/extract | tee sweeps.log | grep -E '^(--- |ok|FAIL|panic)'
           test "$(grep -c '^--- PASS: ' sweeps.log)" -eq 22
 
+      - name: Run full-scrape recorded adapter fixture sweep (parallel, non-race)
+        if: needs.changes.outputs.regen_only != 'true' && needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.go_code == 'true'
+        run: go test -count=1 -timeout 10m -run '^TestScrapeReadsEveryAdaptersRecordedPage$' ./internal/hub
+
       - name: Vet the 32-bit release targets
         # GoReleaser also ships linux/arm (v7) and linux/mipsle; untyped constants and int conversions that are fine on
         # 64-bit fail to compile there (v2.8.29's release build broke on a 10_000_000_000 int constant).
@@ -443,7 +453,7 @@ jobs:
         # A fresh runner's first Chrome start does one-time per-user setup (fontconfig cache, NSS db, profile/crash dirs).
         # When the live-Chromium tests cold-start four browsers at once, all four sat in that setup together and hit their
         # 30-35 s render deadlines, while every later launch in the same run took 3-10 s. Pay the cost once, timed, here.
-        if: needs.changes.outputs.regen_only != 'true' && needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.hub == 'true'
+        if: needs.changes.outputs.regen_only != 'true' && needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.hub == 'true' && needs.changes.outputs.browser == 'true'
         working-directory: .
         run: |
           for pass in cold warm; do
@@ -498,11 +508,14 @@ jobs:
         if: needs.changes.outputs.regen_only != 'true' && needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.hub == 'true'
         working-directory: .
         run: node --test telemetry/test/collector.test.ts
-      - if: needs.changes.outputs.regen_only != 'true' && needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.hub == 'true'
-        run: npm run type-check
+      - name: Type-check Cloudflare Hub (reusing compiled adapters & WASM)
+        if: needs.changes.outputs.regen_only != 'true' && needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.hub == 'true'
+        run: npx tsc --noEmit -p tsconfig.json
       - name: Bundle dry-run & Worker gzip upload budget (warn > 9.50 MiB, fail > 9.90 MiB)
         # Cloudflare refuses a paid-plan Worker over 10 MiB gzip, and the Go WASM engine is most of the upload.
         if: needs.changes.outputs.regen_only != 'true' && needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.hub == 'true'
+        env:
+          EDGEFETCH_SKIP_WASM_BUILD: '1'
         run: |
           set -o pipefail
           npm run deploy:dry 2>&1 | tee "$RUNNER_TEMP/deploy-dry.log"
@@ -587,14 +600,12 @@ jobs:
         if: needs.changes.outputs.regen_only != 'true' && needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.hub == 'true'
         working-directory: sdk/py
         run: python3 test_edgefetch_client.py
-      - name: Run Cross-Process Full-Stack OTLP & RFC 9421 E2E
+      - name: Run Cross-Process OTLP/RFC 9421 & Full-Stack Hub/Node/Container E2E (parallel)
         if: needs.changes.outputs.regen_only != 'true' && needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.hub == 'true'
         working-directory: .
-        run: node --test --test-force-exit test/fullstack-otel.e2e.mjs
-      - name: Run hub, node, SDK and container tests (test/e2e.test.mjs)
-        if: needs.changes.outputs.regen_only != 'true' && needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.hub == 'true'
-        working-directory: .
-        run: node --test --test-force-exit test/e2e.test.mjs
+        env:
+          EDGEFETCH_SKIP_WASM_BUILD: '1'
+        run: node --test --test-concurrency=2 --test-force-exit test/fullstack-otel.e2e.mjs test/e2e.test.mjs
 
   docker-multiarch:
     name: Verify Multi-Arch Distroless Builds (amd64 & arm64)

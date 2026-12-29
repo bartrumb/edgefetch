@@ -45,6 +45,31 @@
     "ok": false
   },
   {
+    "fixture": "home-mariadb-ellipsis.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "[MDEV-30001] Checkpoint flush stalls under heavy write load",
+      "description": "When concurrent write transactions saturate the InnoDB redo log during backup checkpointing, background page flushing lags behind the checkpoint watermark and stalls foreground writers for several seconds until dirty buffer pool pages are drained and persiste…",
+      "author": "QA Engineer",
+      "publishedTime": "2026-12-28",
+      "markdown": "# \\[MDEV-30001\\] Checkpoint flush stalls under heavy write load\n\n- **Issue Key**: `MDEV-30001`\n- **Project**: MariaDB Server\n- **Type**: Bug\n- **Status**: Open\n- **Priority**: Major\n- **Reporter**: QA Engineer\n- **Created**: 2026-12-01\n- **Updated**: 2026-12-28\n\n## Description\n\nWhen concurrent write transactions saturate the InnoDB redo log during backup checkpointing, background page flushing lags behind the checkpoint watermark and stalls foreground writers for several seconds until dirty buffer pool pages are drained and persisted cleanly to disk across multiple tablespaces without losing durability guarantees.",
+      "links": [
+        "https://home.jira.mariadb.org/rest/api/2/issue/MDEV-30001"
+      ],
+      "records": [
+        {
+          "key": "MDEV-30001",
+          "project": "MariaDB Server",
+          "status": "Open",
+          "summary": "Checkpoint flush stalls under heavy write load",
+          "type": "Bug"
+        }
+      ]
+    },
+    "damaged": "6e5eb974d66f17e3"
+  },
+  {
     "fixture": "jira-browse-html.json",
     "case": "positive",
     "ok": true,

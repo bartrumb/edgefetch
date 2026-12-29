@@ -1,0 +1,13 @@
+{
+  "adapterId": "dealer-locator-pack",
+  "mode": "twin",
+  "allowPageKeyTwins": true,
+  "inputUrl": "https://ws.bullseyelocations.com/RestSearch.svc/DoSearch2?ClientId=1001&ApiKey=YOUR_API_KEY",
+  "expectedFetchUrl": "https://ws.bullseyelocations.com/RestSearch.svc/DoSearch2?ClientId=1001&ApiKey=YOUR_API_KEY",
+  "mockPayload": "{\"TotalResults\":1,\"ResultList\":[{\"Id\":502,\"Name\":\"Summit Cycle Supply\",\"Address1\":\"120 Pine St\",\"City\":\"Boulder\",\"State\":\"CO\",\"PostCode\":\"80302\",\"Country\":\"US\",\"Latitude\":40.015,\"Longitude\":-105.2705,\"PhoneNumber\":\"303-555-0144\",\"URL\":\"https://summitcycle.example\"}]}",
+  "expectTitleIncludes": "Summit Cycle Supply",
+  "expectMarkdownIncludes": [
+    "120 Pine St",
+    "40.01500, -105.27050"
+  ]
+}

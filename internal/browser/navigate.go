@@ -103,12 +103,21 @@ func navigateAndWait(
 
 	loadWait := time.NewTimer(navLoadTimeout)
 	defer loadWait.Stop()
+	guardTick := time.NewTicker(50 * time.Millisecond)
+	defer guardTick.Stop()
 	loaded := false
 	for !loaded {
 		select {
 		case ev := <-events:
 			if handleNetEvent(ev) {
 				loaded = true
+			}
+		case <-guardTick.C:
+			if rErr := sess.robotsBlockedError(); rErr != nil {
+				return 0, nil, rErr
+			}
+			if sess.blockedByChallenge() != nil {
+				return 0, nil, ErrChallengeDetected
 			}
 		case <-cdp.closeCh:
 			return 0, nil, cdp.crashError("during Page.navigate")
@@ -117,6 +126,9 @@ func navigateAndWait(
 		case <-ctx.Done():
 			return 0, nil, ctx.Err()
 		}
+	}
+	if rErr := sess.robotsBlockedError(); rErr != nil {
+		return 0, nil, rErr
 	}
 
 	if waitSelector != "" {
@@ -181,6 +193,10 @@ func navigateAndWait(
 				idleSince = time.Time{}
 			}
 		case <-pollTick.C:
+			if rErr := sess.robotsBlockedError(); rErr != nil {
+				pollTick.Stop()
+				return 0, nil, rErr
+			}
 		case <-cdp.closeCh:
 			pollTick.Stop()
 			return 0, nil, cdp.crashError("during SPA network-idle wait")
@@ -196,6 +212,9 @@ func navigateAndWait(
 		_ = waitForSPADOMQuiescence(ctx, cdp, sessionID)
 	}
 
+	if rErr := sess.robotsBlockedError(); rErr != nil {
+		return 0, nil, rErr
+	}
 	if status == 0 && navOut.LoaderID != "" {
 		status = navigationTimingStatus(ctx, cdp, sessionID)
 	}

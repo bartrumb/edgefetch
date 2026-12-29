@@ -131,6 +131,9 @@ func (r *Renderer) runTask(ctx context.Context, cdp *cdpConn, sess *retainedSess
 		}
 		out.ActionResults = append(out.ActionResults, ar)
 	}
+	if rErr := sess.robotsBlockedError(); rErr != nil {
+		return failed(), rErr
+	}
 
 	htmlStr, finalURL, err := readDocumentHTML(ctx, cdp, sess.cdpSessionID)
 	if err != nil {
@@ -179,10 +182,14 @@ func (r *Renderer) loadTaskURL(ctx context.Context, cdp *cdpConn, sess *retained
 	if err := r.checkNavigationTarget(ctx, u); err != nil {
 		return Output{}, err
 	}
+	sess.clearRobotsBlocked()
 	sess.setLastCheckedURL(u.String())
 	status, hdrs, err := navigateAndWait(ctx, cdp, sess, events, task.URL, task.WaitForMs, task.WaitSelector)
 	if err != nil {
 		return Output{}, err
+	}
+	if rErr := sess.robotsBlockedError(); rErr != nil {
+		return Output{}, rErr
 	}
 	sess.setResponseMeta(status, hdrs)
 	if preHTML, preURL, rErr := readDocumentHTML(ctx, cdp, sess.cdpSessionID); rErr == nil {

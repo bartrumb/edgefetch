@@ -131,6 +131,7 @@ type Renderer struct {
 	userDataDir      string
 	cdp              *cdpConn
 	sessions         map[string]*retainedSession
+	activeByTarget   map[string]*retainedSession
 	activeRuns       int
 	taintedByHeaders bool
 	sandboxFallback  bool
@@ -173,6 +174,7 @@ func NewRenderer(chromeBin string, allow func(*url.URL) error, userAgent string,
 		allowNoSandbox: isNoSandboxAllowedByEnv(),
 		consentDismiss: consentModeFromEnv(),
 		sessions:       make(map[string]*retainedSession),
+		activeByTarget: make(map[string]*retainedSession),
 		sandboxState:   initialSandbox,
 	}
 	return r

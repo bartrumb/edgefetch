@@ -240,6 +240,56 @@
     "ok": false
   },
   {
+    "fixture": "html-bracketed-record.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "\\[Pro\\] Trail \\*Kit\\*",
+      "author": "Acme \\[Labs\\]",
+      "publishedTime": "2026-01-10T00:00:00Z",
+      "markdown": "# \\[Pro\\] Trail \\*Kit\\*\n\n- **Brand / Vendor**: Acme \\[Labs\\]\n- **Product Type**: Bikes \u0026 Gear\n\n## Variants \u0026 Pricing\n\n| Variant | SKU | Price | Compare At | Availability |\n| --- | --- | --- | --- | --- |\n| \\[Small\\] / Blue | `TK-S` | 129.95 | - | Available |",
+      "links": [
+        "https://gear.example.com/products/trail-kit"
+      ],
+      "records": [
+        {
+          "descriptionText": "",
+          "handle": "trail-kit",
+          "images": [],
+          "options": [],
+          "origin": "https://gear.example.com",
+          "platform": "shopify",
+          "productId": "42",
+          "productType": "Bikes \u0026 Gear",
+          "publishedAt": "2026-01-10T00:00:00Z",
+          "tags": [],
+          "title": "[Pro] Trail *Kit*",
+          "updatedAt": null,
+          "url": "https://gear.example.com/products/trail-kit",
+          "variants": [
+            {
+              "available": true,
+              "compareAt": null,
+              "currency": null,
+              "grams": null,
+              "image": null,
+              "options": [
+                "[Small]",
+                "Blue"
+              ],
+              "price": 129.95,
+              "sku": "TK-S",
+              "title": "[Small] / Blue",
+              "variantId": "99"
+            }
+          ],
+          "vendor": "Acme [Labs]"
+        }
+      ]
+    },
+    "damaged": "ec733630779b2d78"
+  },
+  {
     "fixture": "product-js.json",
     "case": "positive",
     "ok": true,
@@ -433,7 +483,7 @@
       "markdown": "# Lumo Aggregate\n\n- **SKU**: `AG 1`\n\n## Pricing \u0026 Availability\n\n| Variant | SKU | Price | Status |\n| --- | --- | --- | --- |\n| Lumo Aggregate | `a` | EUR 5.00 | - |\n| Lumo Aggregate | `b` | EUR 6.00 | - |\n| Lumo Aggregate | - | - | Limited Availability |\n\n## Description\n\nPlain \\# text",
       "records": [
         {
-          "descriptionText": "Plain \\# text",
+          "descriptionText": "Plain # text",
           "handle": "lumo-aggregate",
           "images": [
             "https://cdn.shopify.com/s/files/1/0001/ag.jpg",
@@ -443,7 +493,7 @@
           "origin": "https://shop.example.com",
           "platform": "shopify",
           "productId": "AG 1",
-          "productType": "Lamps \u0026 \u0026lt;i\u0026gt;more\u0026lt;/i\u0026gt;, Desk",
+          "productType": "Lamps \u0026 more, Desk",
           "publishedAt": null,
           "tags": [],
           "title": "Lumo Aggregate",
@@ -491,7 +541,7 @@
         }
       ]
     },
-    "damaged": "14eb77eb93e73105"
+    "damaged": "62c8bd9cf173d393"
   },
   {
     "fixture": "product-page-aggregate-offer.json",
@@ -915,7 +965,7 @@
         }
       ]
     },
-    "damaged": "795158726a3e12a8"
+    "damaged": "34947d60b6c2d8db"
   },
   {
     "fixture": "product-page-microdata.json",
@@ -951,7 +1001,7 @@
           "productType": null,
           "publishedAt": null,
           "tags": [],
-          "title": "Lumo \u0026lt;i\u0026gt;Spellings\u0026lt;/i\u0026gt;",
+          "title": "Lumo Spellings",
           "updatedAt": null,
           "url": "https://shop.example.com/products/lumo-spellings",
           "variants": [
@@ -1131,11 +1181,11 @@
               "grams": null,
               "image": null,
               "options": [
-                "\u0026lt;b\u0026gt;Lumo \u0026 Co\u0026lt;/b\u0026gt;"
+                "Lumo \u0026 Co"
               ],
               "price": 12,
               "sku": "S11_x",
-              "title": "\u0026lt;b\u0026gt;Lumo \u0026 Co\u0026lt;/b\u0026gt;",
+              "title": "Lumo \u0026 Co",
               "variantId": "S11_x"
             }
           ],
@@ -1143,7 +1193,7 @@
         }
       ]
     },
-    "damaged": "0e1f9b8f8e06e76c"
+    "damaged": "53aa60db0ff5ab6f"
   },
   {
     "fixture": "product-page-offer-spellings.json",
@@ -1248,7 +1298,7 @@
         }
       ]
     },
-    "damaged": "8d210cc97d0dbae7"
+    "damaged": "dee87f9326a7418d"
   },
   {
     "fixture": "product-page-schema-offers.json",

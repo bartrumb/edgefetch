@@ -1,0 +1,12 @@
+{
+  "adapterId": "e-bike-state-laws",
+  "mode": "html",
+  "inputUrl": "https://leg.colorado.gov/content/electric-bicycles",
+  "mockPayload": "<!doctype html><html><head><title>Electric Bicycles | Colorado General Assembly</title></head><body><main><h1>Electric Bicycles</h1><p>Under C.R.S. § 42-1-102, Colorado defines three classes of electrical assisted bicycles.</p><table><tbody><tr><td>Class 1</td><td>An electric bicycle that only provides assistance when the rider is pedaling and ceases to provide assistance when the bicycle reaches 20 mph.</td></tr><tr><td>Class 2</td><td>An electric bicycle equipped with a motor that may be used exclusively to propel the bicycle and is not capable of providing assistance when the bicycle reaches 20 mph.</td></tr><tr><td>Class 3</td><td>An electric bicycle that only provides assistance when the rider is pedaling and ceases to provide assistance when the bicycle reaches 28 mph.</td></tr></tbody></table></main></body></html>",
+  "expectTitleIncludes": "Electric Bicycles",
+  "expectMarkdownIncludes": [
+    "Jurisdiction**: Colorado",
+    "**Class 1**: An electric bicycle that only provides assistance when the rider is pedaling and ceases to provide assistance when the bicycle reaches 20 mph.",
+    "**Class 3**: An electric bicycle that only provides assistance when the rider is pedaling and ceases to provide assistance when the bicycle reaches 28 mph."
+  ]
+}

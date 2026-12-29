@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/bartrumb/edgefetch/v2/internal/classify"
@@ -46,20 +47,28 @@ func fetchPatterns(withRequests, signDocs bool) []map[string]any {
 	return []map[string]any{doc}
 }
 
-// ensureChallengeGuard pauses Document responses on sessions that do not already intercept requests.
+// ensureChallengeGuard pauses Document responses (and Document requests when robots checks or signing are active)
+// on sessions that do not already intercept all requests.
 func (s *retainedSession) ensureChallengeGuard(ctx context.Context, cdp *cdpConn) error {
 	s.startEventObserver(cdp)
 	s.mu.Lock()
 	on := s.fetchEnabled || s.challengeGuardOn
 	s.challengeGuardOn = true
 	cdpSID := s.cdpSessionID
+	pauseDocReqs := s.renderer != nil && (s.renderer.signsDocuments() || s.renderer.CheckRobots != nil)
+	if pauseDocReqs {
+		s.docRequestGuardOn = true
+	}
 	s.mu.Unlock()
 	if on {
 		return nil
 	}
-	if err := cdp.call(ctx, cdpSID, "Fetch.enable", map[string]any{"patterns": fetchPatterns(false, s.renderer.signsDocuments())}, nil); err != nil {
+	if err := cdp.call(ctx, cdpSID, "Fetch.enable", map[string]any{"patterns": fetchPatterns(false, pauseDocReqs)}, nil); err != nil {
 		s.mu.Lock()
 		s.challengeGuardOn = false
+		if pauseDocReqs {
+			s.docRequestGuardOn = false
+		}
 		s.mu.Unlock()
 		return fmt.Errorf("enable CDP challenge guard: %w", err)
 	}
@@ -119,8 +128,9 @@ func (s *retainedSession) robotsBlockedError() error {
 	return s.robotsBlockedErr
 }
 
-// checkPausedDocumentRequest enforces SSRF and robots.txt before a paused top-level Document request leaves Chromium.
-func (s *retainedSession) checkPausedDocumentRequest(rawURL string) error {
+// checkPausedDocumentRequest enforces SSRF and robots.txt before a paused Document request leaves Chromium.
+// When isMainDoc is true, any refusal is also recorded on the session so the enclosing render or action returns it.
+func (s *retainedSession) checkPausedDocumentRequest(rawURL string, isMainDoc bool) error {
 	if s == nil || s.renderer == nil {
 		return nil
 	}
@@ -135,22 +145,237 @@ func (s *retainedSession) checkPausedDocumentRequest(rawURL string) error {
 	if s.renderer.allow != nil {
 		if aErr := s.renderer.allow(u); aErr != nil {
 			wrapped := fmt.Errorf("rendered final URL blocked by SSRF policy (%s): %w", politeness.SanitizeURL(u.String()), aErr)
-			s.setRobotsBlocked(wrapped)
+			if isMainDoc {
+				s.setRobotsBlocked(wrapped)
+			}
 			return wrapped
 		}
 	}
-	if s.renderer.CheckRobots != nil && u.String() != s.getLastCheckedURL() {
+	if s.renderer.CheckRobots != nil && (!isMainDoc || u.String() != s.getLastCheckedURL()) {
 		checkCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		rErr := s.renderer.CheckRobots(checkCtx, u.String())
 		cancel()
 		if rErr != nil {
 			wrapped := fmt.Errorf("rendered final URL disallowed by robots.txt: %w", rErr)
-			s.setRobotsBlocked(wrapped)
+			if isMainDoc {
+				s.setRobotsBlocked(wrapped)
+			}
 			return wrapped
 		}
-		s.setLastCheckedURL(u.String())
+		if isMainDoc {
+			s.setLastCheckedURL(u.String())
+		}
 	}
 	return nil
+}
+
+// checkStandaloneDocumentRequest enforces SSRF and robots.txt on a browser-level Document request that does not
+// correspond to a main-frame tab (such as a cross-origin OOPIF iframe or a popup target).
+func (r *Renderer) checkStandaloneDocumentRequest(rawURL string) error {
+	if r == nil {
+		return nil
+	}
+	cand := strings.TrimSpace(rawURL)
+	if cand == "" || strings.EqualFold(cand, "about:blank") || strings.HasPrefix(strings.ToLower(cand), "chrome-error://") {
+		return nil
+	}
+	u, err := url.Parse(cand)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") {
+		return nil
+	}
+	if r.allow != nil {
+		if aErr := r.allow(u); aErr != nil {
+			return fmt.Errorf("rendered final URL blocked by SSRF policy (%s): %w", politeness.SanitizeURL(u.String()), aErr)
+		}
+	}
+	if r.CheckRobots != nil {
+		checkCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		rErr := r.CheckRobots(checkCtx, u.String())
+		cancel()
+		if rErr != nil {
+			return fmt.Errorf("rendered final URL disallowed by robots.txt: %w", rErr)
+		}
+	}
+	return nil
+}
+
+func (r *Renderer) sessionByTarget(targetID string) *retainedSession {
+	if r == nil || targetID == "" {
+		return nil
+	}
+	r.mu.Lock()
+	sess := r.activeByTarget[targetID]
+	r.mu.Unlock()
+	return sess
+}
+
+// enableBrowserDocumentGuardLocked installs browser-level CDP target discovery and Document request interception
+// on a freshly launched Chromium process. It blocks unsolicited popup targets (e.g. target="_blank" links) before
+// they can send network requests and checks cross-origin iframe (OOPIF) Document requests against SSRF and robots.txt.
+func (r *Renderer) enableBrowserDocumentGuardLocked(ctx context.Context, cdp *cdpConn) {
+	if r == nil || cdp == nil {
+		return
+	}
+	events, unsub := cdp.subscribe()
+	gctx, gcancel := context.WithTimeout(ctx, 2*time.Second)
+	defer gcancel()
+	_ = cdp.call(gctx, "", "Target.setDiscoverTargets", map[string]any{"discover": true}, nil)
+	_ = cdp.call(gctx, "", "Fetch.enable", map[string]any{
+		"patterns": []map[string]any{
+			{"urlPattern": "*", "resourceType": "Document", "requestStage": "Request"},
+		},
+	}, nil)
+	go r.runBrowserDocumentGuard(cdp, events, unsub)
+}
+
+func (r *Renderer) runBrowserDocumentGuard(cdp *cdpConn, events <-chan cdpEvent, unsub func()) {
+	defer unsub()
+
+	var mu sync.Mutex
+	popupOpeners := make(map[string]string)
+	recentBlockErr := make(map[string]error)
+
+	for {
+		select {
+		case <-cdp.closeCh:
+			return
+		case ev := <-events:
+			if ev.SessionID != "" {
+				continue
+			}
+			switch ev.Method {
+			case "Target.targetCreated":
+				var tc struct {
+					TargetInfo struct {
+						TargetID string `json:"targetId"`
+						Type     string `json:"type"`
+						URL      string `json:"url"`
+						OpenerID string `json:"openerId"`
+					} `json:"targetInfo"`
+				}
+				if json.Unmarshal(ev.Params, &tc) != nil || tc.TargetInfo.TargetID == "" {
+					continue
+				}
+				if tc.TargetInfo.Type != "page" || tc.TargetInfo.OpenerID == "" {
+					continue
+				}
+				mu.Lock()
+				if len(popupOpeners) >= 256 {
+					clear(popupOpeners)
+				}
+				popupOpeners[tc.TargetInfo.TargetID] = tc.TargetInfo.OpenerID
+				prevErr, hasPrevErr := recentBlockErr[tc.TargetInfo.TargetID]
+				if hasPrevErr {
+					delete(recentBlockErr, tc.TargetInfo.TargetID)
+				}
+				mu.Unlock()
+
+				openerSess := r.sessionByTarget(tc.TargetInfo.OpenerID)
+				if hasPrevErr {
+					if openerSess != nil {
+						openerSess.setRobotsBlocked(prevErr)
+					}
+				} else if tc.TargetInfo.URL != "" && openerSess != nil {
+					popupURL := tc.TargetInfo.URL
+					go func() {
+						if err := r.checkStandaloneDocumentRequest(popupURL); err != nil {
+							openerSess.setRobotsBlocked(err)
+						}
+					}()
+				}
+				targetID := tc.TargetInfo.TargetID
+				go func() {
+					cctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+					defer cancel()
+					_ = cdp.call(cctx, "", "Target.closeTarget", map[string]any{"targetId": targetID}, nil)
+				}()
+
+			case "Target.targetDestroyed":
+				var td struct {
+					TargetID string `json:"targetId"`
+				}
+				if json.Unmarshal(ev.Params, &td) == nil && td.TargetID != "" {
+					mu.Lock()
+					delete(popupOpeners, td.TargetID)
+					delete(recentBlockErr, td.TargetID)
+					mu.Unlock()
+				}
+
+			case "Fetch.requestPaused":
+				var paused struct {
+					RequestID           string `json:"requestId"`
+					FrameID             string `json:"frameId"`
+					ResourceType        string `json:"resourceType"`
+					ResponseStatusCode  int    `json:"responseStatusCode"`
+					ResponseErrorReason string `json:"responseErrorReason"`
+					Request             struct {
+						URL string `json:"url"`
+					} `json:"request"`
+				}
+				if json.Unmarshal(ev.Params, &paused) != nil || paused.RequestID == "" {
+					continue
+				}
+				if paused.ResponseStatusCode != 0 || paused.ResponseErrorReason != "" {
+					go replyToPausedRequest(cdp, "", "Fetch.continueRequest", map[string]any{"requestId": paused.RequestID})
+					continue
+				}
+				mu.Lock()
+				openerID, isPopup := popupOpeners[paused.FrameID]
+				mu.Unlock()
+				mainSess := r.sessionByTarget(paused.FrameID)
+				go func(reqID, frameID, reqURL, opener string, popup bool, sess *retainedSession) {
+					if popup {
+						if err := r.checkStandaloneDocumentRequest(reqURL); err != nil {
+							if osess := r.sessionByTarget(opener); osess != nil {
+								osess.setRobotsBlocked(err)
+							}
+						}
+						replyToPausedRequest(cdp, "", "Fetch.failRequest", map[string]any{
+							"requestId":   reqID,
+							"errorReason": "BlockedByClient",
+						})
+						cctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+						defer cancel()
+						_ = cdp.call(cctx, "", "Target.closeTarget", map[string]any{"targetId": frameID}, nil)
+						return
+					}
+					if sess != nil {
+						if err := sess.checkPausedDocumentRequest(reqURL, true); err != nil {
+							replyToPausedRequest(cdp, "", "Fetch.failRequest", map[string]any{
+								"requestId":   reqID,
+								"errorReason": "BlockedByClient",
+							})
+							return
+						}
+						replyToPausedRequest(cdp, "", "Fetch.continueRequest", map[string]any{"requestId": reqID})
+						return
+					}
+					// Child iframe, OOPIF, or a popup whose Target.targetCreated has not yet been processed.
+					if err := r.checkStandaloneDocumentRequest(reqURL); err != nil {
+						mu.Lock()
+						if len(recentBlockErr) >= 256 {
+							clear(recentBlockErr)
+						}
+						if lateOpener, ok := popupOpeners[frameID]; ok {
+							mu.Unlock()
+							if osess := r.sessionByTarget(lateOpener); osess != nil {
+								osess.setRobotsBlocked(err)
+							}
+						} else {
+							recentBlockErr[frameID] = err
+							mu.Unlock()
+						}
+						replyToPausedRequest(cdp, "", "Fetch.failRequest", map[string]any{
+							"requestId":   reqID,
+							"errorReason": "BlockedByClient",
+						})
+						return
+					}
+					replyToPausedRequest(cdp, "", "Fetch.continueRequest", map[string]any{"requestId": reqID})
+				}(paused.RequestID, paused.FrameID, paused.Request.URL, openerID, isPopup, mainSess)
+			}
+		}
+	}
 }
 
 // handleResponsePaused handles a Fetch.requestPaused event raised at the response stage and reports whether ev was one.

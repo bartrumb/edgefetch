@@ -126,5 +126,10 @@
       "markdown": "# Release runbook\n\n- **Space**: Operations\n\nRun the checks in this order.\n\n| Step | Owner |\n| --- | --- |\n| Build | Tam Reed |"
     },
     "damaged": "b82d91d3207c4098"
+  },
+  {
+    "fixture": "server-page.json",
+    "case": "negative:jira-browse-not-confluence",
+    "ok": false
   }
 ]

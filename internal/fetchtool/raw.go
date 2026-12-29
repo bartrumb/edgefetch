@@ -4,12 +4,14 @@ import (
 	"encoding/json"
 	"fmt"
 	"maps"
+	"math"
 	"slices"
 	"strings"
 	"time"
 
 	"github.com/bartrumb/edgefetch/v2/internal/callerinput"
 	"github.com/bartrumb/edgefetch/v2/internal/hubrules"
+	"github.com/bartrumb/edgefetch/v2/internal/nodecall"
 )
 
 // RawAsk is a request to POST /fetch or /fetch/batch, which take a fetch call as a node gets it. Its parameters are the
@@ -118,6 +120,9 @@ func callForURLs(payload map[string]any, urls []any) string {
 	options := map[string]any{"includeBody": true, "respectRobots": true, "concurrency": 4}
 	if given, ok := payload["options"].(map[string]any); ok {
 		maps.Copy(options, given)
+	}
+	if pause, ok := options["pauseMs"].(float64); ok && !math.IsNaN(pause) && !math.IsInf(pause, 0) {
+		options["pauseMs"] = nodecall.EffectivePauseMs(int(min(max(pause, 0), nodecall.MaxPauseMs)))
 	}
 	requests := make([]map[string]any, len(urls))
 	for i, address := range urls {

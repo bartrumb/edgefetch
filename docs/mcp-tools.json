@@ -1700,7 +1700,7 @@
         },
         "pauseMs": {
           "type": "integer",
-          "minimum": 500,
+          "minimum": 2000,
           "maximum": 30000,
           "description": "Polite pause between sequential pages in milliseconds."
         },

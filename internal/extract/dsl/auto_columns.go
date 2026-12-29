@@ -442,21 +442,6 @@ func resolveAutoColumnKeysWithTuple(src AutoColumnsKeySource, rows []map[string]
 	return ordered
 }
 
-// autoColumnsPlain renders one data value as single-line plain text: objects and arrays are empty, HTML tags
-// are stripped, entities decoded, invisible characters dropped and whitespace collapsed. Longer values are cut
-// to maxChars UTF-16 units.
-func autoColumnsPlain(v any, maxChars int) string {
-	s := ScalarToString(v)
-	if s == "" {
-		return ""
-	}
-	s = stripTagsInlineLinear(s)
-	if maxChars > 0 && len(s) > maxChars {
-		s = strings.TrimSpace(sliceUTF16UnitsMax(s, maxChars))
-	}
-	return s
-}
-
 // autoColumnsCellPlain renders one Markdown table cell as single-line plain text, appending an ellipsis when
 // maxChars actually truncates the cell so statute or data values are never cut silently.
 func autoColumnsCellPlain(v any, maxChars int) string {
@@ -747,7 +732,7 @@ func (t autoColumnsTable) addRecordFields(ac *AutoColumnsSpec, row map[string]an
 			break
 		}
 		rawVal, hasKey := row[k]
-		v := autoColumnsPlain(rawVal, maxChars)
+		v := autoColumnsCellPlain(rawVal, maxChars)
 		if v != "" || (r.KeepEmptyValues && hasKey) {
 			rec[k] = v
 			added++

@@ -11,6 +11,17 @@
     "damaged": "24766960ac91ee4f"
   },
   {
+    "fixture": "registry-unscoped-version.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "react@19.0.0",
+      "description": "React is a JavaScript library for building user interfaces.",
+      "markdown": "# react@19.0.0\n\nReact is a JavaScript library for building user interfaces.\n\n- **Install**: `npm install react`\n- **Latest Version**: `19.0.0`\n- **License**: MIT\n- **Runtime Dependencies**: 0 (zero dependencies)\n- **Homepage**: https://react.dev/\n- **Repository**: https://github.com/facebook/react\n\nA JavaScript library for building user interfaces."
+    },
+    "damaged": "818a5d2acd39cc58"
+  },
+  {
     "fixture": "unscoped-version.json",
     "case": "positive",
     "ok": true,

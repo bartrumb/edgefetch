@@ -300,6 +300,7 @@ class FetchDispatch {
       // `turn.at` was read inside the lock, so a later holder's pause never counts as this call's wait.
       hostWaitMs += Math.max(0, turn.at - nodeFreeAt);
       if (turn.blockedMs !== undefined) return { hostWaitMs, nodeWaitMs, blockedMs: turn.blockedMs };
+      if (turn.timedOut) throw new Error('Timed out waiting for host turn');
       if (turn.sent) return { reply: await turn.sent, hostWaitMs, nodeWaitMs: nodeWaitMs + turn.slotWaitMs };
     }
   }
@@ -312,12 +313,13 @@ class FetchDispatch {
   private async takeTurn(
     batch: NodeBatch,
     sendAnyway: boolean,
-  ): Promise<{ at: number; blockedMs?: number; sent?: Promise<JobReply>; slotWaitMs: number }> {
+  ): Promise<{ at: number; blockedMs?: number; timedOut?: boolean; sent?: Promise<JobReply>; slotWaitMs: number }> {
     const { engine } = this;
     const now = engine.now();
     const waitMs = Math.max(0, ...batch.hosts.map((h) => engine.hostNextAllowed(h) - now));
     if (waitMs > 0) {
       if (now + waitMs > this.deadlineAt) return { at: now, blockedMs: waitMs, slotWaitMs: 0 };
+      if (now + waitMs > this.queueDeadlineAt) return { at: now, timedOut: true, slotWaitMs: 0 };
       await engine.sleep(waitMs);
     }
     const askedAt = engine.now();
@@ -354,10 +356,19 @@ class FetchDispatch {
       remainingMs: this.deadlineAt - now,
       ...(this.opts.timeoutMs !== undefined ? { overrideTimeoutMs: this.opts.timeoutMs } : {}),
     });
+    const rawOpts =
+      this.call.raw.options && typeof this.call.raw.options === 'object' && !Array.isArray(this.call.raw.options)
+        ? (this.call.raw.options as Record<string, unknown>)
+        : {};
     return this.engine.sendAndAwaitJob({
       ws,
       siteId: att.siteId,
-      call: { ...this.call.raw, maxSeconds, requests: indices.map((i) => this.call.raw.requests[i]) },
+      call: {
+        ...this.call.raw,
+        maxSeconds,
+        options: { ...rawOpts, pauseMs: this.facts.pauseMs },
+        requests: indices.map((i) => this.call.raw.requests[i]),
+      },
       trace: this.trace,
       timeoutMs,
       requestIds: new Set(indices.flatMap((i) => this.facts.requests[i]!.id ?? [])),

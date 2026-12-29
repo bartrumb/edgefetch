@@ -78,7 +78,7 @@ dslV2:
           dsId: { paths: [ identifier ], steps: [ { op: stripTags } ], trim: true, sliceMax: 80 }
           dsIdPath: { template: "{dsId}", steps: [ { op: urlEncode, mode: path } ] }
           desc: { paths: [ description ], steps: [ { op: stripTags } ], trim: true, sliceMax: 1500 }
-          descShort: { template: "{desc}", trim: true, sliceMax: 260 }
+          descShort: { template: "{desc}", steps: [ { op: plainField, maxChars: 260 } ] }
           modified:
             paths: [ modified ]
             steps:

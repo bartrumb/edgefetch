@@ -596,6 +596,36 @@ func TestPermanentSSRFErrorNotRetriedAndBackoffHasQuarterFloor(t *testing.T) {
 	}
 }
 
+func TestAuthenticatedHandlerFloorsPauseMs(t *testing.T) {
+	c, sleeps := newTestCrawler(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/robots.txt" {
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
+		w.Header().Set("Content-Type", "text/html")
+		_, _ = w.Write([]byte("<html><body><main>ok</main></body></html>"))
+	}))
+	c.Jitter = func(time.Duration) time.Duration { return 0 }
+	h := NewAuthenticatedHandler(c, func(*url.URL) error { return nil }, "")
+	body := `{"options":{"pauseMs":1},"requests":[{"id":"1","url":"http://pace.test/a","kind":"page"},{"id":"2","url":"http://pace.test/b","kind":"page"}]}`
+	req := httptest.NewRequest(http.MethodPost, "http://127.0.0.1/fetch", strings.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("POST /fetch status = %d, want 200 (body=%s)", rec.Code, rec.Body.String())
+	}
+	var maxSleep time.Duration
+	for _, d := range sleeps.all {
+		if d > maxSleep {
+			maxSleep = d
+		}
+	}
+	if maxSleep < 900*time.Millisecond {
+		t.Fatalf("POST /fetch with pauseMs:1 must enforce >= 1000ms pacing floor, got sleeps=%v", sleeps.all)
+	}
+}
+
 func TestScrapeLlmsTxtCompanionMarkdownAndRobotsGuard(t *testing.T) {
 	c, _ := newTestCrawler(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {

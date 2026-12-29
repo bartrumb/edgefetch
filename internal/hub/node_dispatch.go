@@ -72,6 +72,7 @@ type roundPlan struct {
 }
 
 func newNodeDispatch(ctx context.Context, s *Server, call crawl.FetchCall, site string, trace map[string]string, usePeers bool) *nodeDispatch {
+	call.Options.PauseMs = int(nodecall.EffectivePauseMs(call.Options.PauseMs))
 	now := s.clock()
 	seconds := call.MaxSeconds
 	if seconds <= 0 {
@@ -436,6 +437,7 @@ func (d *nodeDispatch) waitForLocalHosts(indices []int) (time.Time, string) {
 // partFor is the call with the given request indices and the time that is left.
 func (d *nodeDispatch) partFor(indices []int) crawl.FetchCall {
 	call := d.call
+	call.Options.PauseMs = int(nodecall.EffectivePauseMs(call.Options.PauseMs))
 	call.Requests = make([]crawl.Request, len(indices))
 	for n, i := range indices {
 		call.Requests[n] = d.call.Requests[i]

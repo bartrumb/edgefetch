@@ -65,11 +65,22 @@ async function plainFetch(url) {
   }
 }
 
+function stripNonContentBlocks(html) {
+  return html
+    .replace(/<(script|style|noscript|template|svg)\b[\s\S]*?<\/\1>/gi, ' ')
+    .replace(/<!--[\s\S]*?-->/g, ' ');
+}
+
 function runReadability(url, html, contentType) {
   if (!Readability || !parseHTML || !html || !/html/i.test(contentType)) return null;
   try {
-    const { document } = parseHTML(html);
+    // Strip Declarative Shadow DOM <template><style> and script/svg blocks before linkedom
+    // parsing so hidden CSS inside shadow templates cannot inflate Readability textContent.
+    const { document } = parseHTML(stripNonContentBlocks(html));
     if (!document?.documentElement) return null;
+    for (const el of document.querySelectorAll('script, style, noscript, template, svg')) {
+      el.remove();
+    }
     try {
       Object.defineProperty(document, 'baseURI', { value: url, configurable: true });
     } catch {
@@ -86,9 +97,7 @@ function runReadability(url, html, contentType) {
 }
 
 const visibleText = (html) =>
-  html
-    .replace(/<(script|style|noscript|template|svg)\b[\s\S]*?<\/\1>/gi, ' ')
-    .replace(/<!--[\s\S]*?-->/g, ' ')
+  stripNonContentBlocks(html)
     .replace(/<[^>]+>/g, ' ')
     .replace(/\s+/g, ' ');
 
@@ -135,6 +144,11 @@ for (const page of pages) {
     seconds,
   };
   rows.push(row);
+  if (row.readabilityTokens !== null && row.textTokens !== null && row.readabilityTokens > Math.ceil(row.textTokens * 1.05) + 32) {
+    throw new Error(
+      `Readability token inflation on ${page.id}: readabilityTokens=${row.readabilityTokens} exceeds visible textTokens=${row.textTokens}`,
+    );
+  }
   console.error(
     `${page.id.padEnd(22)} ${String(row.outcome).padEnd(10)} ${isTwin ? 'twin' : 'page'} recall=${recall.toFixed(2)} ${row.tokens}t ${seconds.toFixed(1)}s`,
   );

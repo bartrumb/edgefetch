@@ -651,4 +651,20 @@ func TestEffectivePauseMsFloorsAtDefault(t *testing.T) {
 			t.Errorf("EffectivePauseMs(%d) = %d, want %d", tc.in, got, tc.want)
 		}
 	}
+	for _, tc := range []struct {
+		body string
+		want int64
+	}{
+		{`{"options":{"pauseMs":1},"requests":[{"url":"https://a.example/"}]}`, DefaultPauseMs},
+		{`{"options":{"pauseMs":50},"requests":[{"url":"https://a.example/"}]}`, DefaultPauseMs},
+		{`{"options":{"pauseMs":2500},"requests":[{"url":"https://a.example/"}]}`, 2500},
+	} {
+		call, refusal := Read(tc.body)
+		if refusal != nil {
+			t.Fatalf("Read(%s) refused: %+v", tc.body, refusal)
+		}
+		if call.PauseMs != tc.want {
+			t.Errorf("Read(%s).PauseMs = %d, want %d", tc.body, call.PauseMs, tc.want)
+		}
+	}
 }

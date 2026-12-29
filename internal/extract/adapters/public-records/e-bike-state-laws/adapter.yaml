@@ -112,6 +112,19 @@ htmlRoutes:
                 value: add to compare
                 ignoreCase: true
                 not: true
+        cleanTblHeadered:
+          arrayPath: cleanTbl
+          filter:
+            all:
+              - field: col0
+                op: exists
+                not: true
+        cleanTblHeaderless:
+          arrayPath: cleanTbl
+          filter:
+            all:
+              - field: col0
+                op: exists
         cleanTbl2:
           arrayPath: tbl2
           filter:
@@ -126,6 +139,19 @@ htmlRoutes:
                 value: add to compare
                 ignoreCase: true
                 not: true
+        cleanTbl2Headered:
+          arrayPath: cleanTbl2
+          filter:
+            all:
+              - field: col0
+                op: exists
+                not: true
+        cleanTbl2Headerless:
+          arrayPath: cleanTbl2
+          filter:
+            all:
+              - field: col0
+                op: exists
         cleanTbl3:
           arrayPath: tbl3
           filter:
@@ -140,6 +166,19 @@ htmlRoutes:
                 value: add to compare
                 ignoreCase: true
                 not: true
+        cleanTbl3Headered:
+          arrayPath: cleanTbl3
+          filter:
+            all:
+              - field: col0
+                op: exists
+                not: true
+        cleanTbl3Headerless:
+          arrayPath: cleanTbl3
+          filter:
+            all:
+              - field: col0
+                op: exists
       vars:
         _uBad:
           template: "{requestUrl}"
@@ -473,7 +512,31 @@ htmlRoutes:
         sections:
           - heading: State Statute & Legislative Table
             whenVar: _tblCnt
-            arrayPath: cleanTbl
+            arrayPath: cleanTblHeadered
+            limit: 25
+            autoColumns:
+              from: firstRowKeys
+              maxCols: 8
+              headerMaxChars: 160
+              cellMaxChars: 1000
+              emptyValue: ""
+              skipEmptyRows: true
+          - heading: State Statute & Legislative Table
+            whenVar: _tblCnt
+            arrayPath: cleanTblHeaderless
+            limit: 25
+            requireItemVar: c0
+            itemVars:
+              c0: { paths: [ col0 ], steps: [ { op: plainField, maxChars: 1000 } ] }
+              c1: { paths: [ col1 ], steps: [ { op: plainField, maxChars: 1000 } ] }
+              c2: { paths: [ col2 ], steps: [ { op: plainField, maxChars: 1000 } ] }
+              pair01: { whenVars: [ c0, c1 ], template: "**{c0}**: {c1}" }
+              triple: { whenVars: [ pair01, c2 ], template: "{pair01} — {c2}" }
+              line: { coalesceVars: [ triple, pair01, c0 ] }
+            itemBlockTemplate: "- {line}"
+          - heading: Legislative Table 2
+            whenVar: _tblCnt
+            arrayPath: cleanTbl2Headered
             limit: 25
             autoColumns:
               from: firstRowKeys
@@ -484,7 +547,20 @@ htmlRoutes:
               skipEmptyRows: true
           - heading: Legislative Table 2
             whenVar: _tblCnt
-            arrayPath: cleanTbl2
+            arrayPath: cleanTbl2Headerless
+            limit: 25
+            requireItemVar: c0
+            itemVars:
+              c0: { paths: [ col0 ], steps: [ { op: plainField, maxChars: 1000 } ] }
+              c1: { paths: [ col1 ], steps: [ { op: plainField, maxChars: 1000 } ] }
+              c2: { paths: [ col2 ], steps: [ { op: plainField, maxChars: 1000 } ] }
+              pair01: { whenVars: [ c0, c1 ], template: "**{c0}**: {c1}" }
+              triple: { whenVars: [ pair01, c2 ], template: "{pair01} — {c2}" }
+              line: { coalesceVars: [ triple, pair01, c0 ] }
+            itemBlockTemplate: "- {line}"
+          - heading: Legislative Table 3
+            whenVar: _tblCnt
+            arrayPath: cleanTbl3Headered
             limit: 25
             autoColumns:
               from: firstRowKeys
@@ -495,14 +571,16 @@ htmlRoutes:
               skipEmptyRows: true
           - heading: Legislative Table 3
             whenVar: _tblCnt
-            arrayPath: cleanTbl3
+            arrayPath: cleanTbl3Headerless
             limit: 25
-            autoColumns:
-              from: firstRowKeys
-              maxCols: 8
-              headerMaxChars: 160
-              cellMaxChars: 1000
-              emptyValue: ""
-              skipEmptyRows: true
+            requireItemVar: c0
+            itemVars:
+              c0: { paths: [ col0 ], steps: [ { op: plainField, maxChars: 1000 } ] }
+              c1: { paths: [ col1 ], steps: [ { op: plainField, maxChars: 1000 } ] }
+              c2: { paths: [ col2 ], steps: [ { op: plainField, maxChars: 1000 } ] }
+              pair01: { whenVars: [ c0, c1 ], template: "**{c0}**: {c1}" }
+              triple: { whenVars: [ pair01, c2 ], template: "{pair01} — {c2}" }
+              line: { coalesceVars: [ triple, pair01, c0 ] }
+            itemBlockTemplate: "- {line}"
           - heading: Statutory & Legislative Text
             textVar: prose

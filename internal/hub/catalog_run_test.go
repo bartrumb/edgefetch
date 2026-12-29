@@ -156,3 +156,63 @@ func TestCatalogReportsRateLimitedWhenCooldownExceedsDeadline(t *testing.T) {
 		t.Fatalf("expected partial rate_limited when cooldown exceeds deadline, got %v", out)
 	}
 }
+
+func TestCatalogPartialRunDoesNotTriggerShrinkWarning(t *testing.T) {
+	var calls [][]crawl.Request
+	h := mapTestSite{}.handler(t, &calls)
+	owner := AuthPrincipal{Kind: "owner_token", Role: "owner"}
+
+	// Seed a prior completed run with 50 products.
+	seedRecords := make([]catalog.CatalogRecord, 50)
+	for i := range seedRecords {
+		seedRecords[i] = catalog.CatalogRecord{Platform: "shopify", Origin: testShop, ProductID: "p", Title: "Item"}
+	}
+	seedHashes := catalog.BuildSnapshotHashBundle(seedRecords)
+	h.catSt.remember(storedCatalogRun{
+		UserID: owner.EffectiveOwnerID(),
+		Summary: catalog.CatalogStatusSummary{
+			OK:       true,
+			Status:   catalog.StatusComplete,
+			Platform: "shopify",
+			Origin:   testShop,
+			Products: 50,
+		},
+		Hashes:  &seedHashes,
+		Records: seedRecords,
+	})
+
+	// A partial/aborted run (HTTP 500 on page 2 after 1 product on page 1) must NOT set warning="shrink".
+	h.deps.DispatchFetch = func(_ context.Context, call crawl.FetchCall, _, _ string, _ http.Header) (crawl.FetchReply, string, int, error) {
+		res := crawl.Result{Status: 404, Outcome: classify.OutcomeSkip}
+		switch call.Requests[0].URL {
+		case testPage1:
+			res = crawl.Result{Status: 200, Outcome: classify.OutcomeOK, Body: testMug}
+		case testPage2:
+			res = crawl.Result{Status: 500, Outcome: classify.OutcomeError}
+		}
+		return crawl.FetchReply{Results: []crawl.Result{res}}, "", 200, nil
+	}
+	partialOut, _ := h.ExecuteCatalog(context.Background(), map[string]any{"url": testShop}, http.Header{}, owner)
+	if partialOut["status"] != "partial" {
+		t.Fatalf("expected partial status, got %v", partialOut)
+	}
+	if partialOut["warning"] != nil || partialOut["previousProducts"] != nil {
+		t.Fatalf("partial catalog run must not trigger shrink warning, got %v", partialOut)
+	}
+
+	// A completed run that genuinely shrinks from 50 -> 1 product MUST still set warning="shrink".
+	h.deps.DispatchFetch = func(_ context.Context, call crawl.FetchCall, _, _ string, _ http.Header) (crawl.FetchReply, string, int, error) {
+		res := crawl.Result{Status: 404, Outcome: classify.OutcomeSkip}
+		switch call.Requests[0].URL {
+		case testPage1:
+			res = crawl.Result{Status: 200, Outcome: classify.OutcomeOK, Body: testMug}
+		case testPage2:
+			res = crawl.Result{Status: 200, Outcome: classify.OutcomeOK, Body: testEnd}
+		}
+		return crawl.FetchReply{Results: []crawl.Result{res}}, "", 200, nil
+	}
+	completeOut, _ := h.ExecuteCatalog(context.Background(), map[string]any{"url": testShop}, http.Header{}, owner)
+	if completeOut["status"] != "complete" || completeOut["warning"] != "shrink" || completeOut["previousProducts"] != float64(50) {
+		t.Fatalf("completed shrunken catalog run must emit warning=shrink and previousProducts=50, got %v", completeOut)
+	}
+}

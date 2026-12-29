@@ -388,7 +388,9 @@ dslV2:
           descShort:
             coalesceVars:
               - desc
-            sliceMax: 260
+            steps:
+              - op: plainField
+                maxChars: 260
           attr:
             paths:
               - attribution

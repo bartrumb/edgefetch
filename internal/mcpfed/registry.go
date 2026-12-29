@@ -5,6 +5,10 @@ import (
 	stdhtml "html"
 	"sort"
 	"strings"
+	"unicode"
+	"unicode/utf8"
+
+	"github.com/bartrumb/edgefetch/v2/internal/htmlquote"
 )
 
 const (
@@ -23,8 +27,7 @@ const (
 var (
 	envVarNameStrictRe      = newLazyRegexp(`^[A-Za-z0-9_]{1,80}$`)
 	secretEnvVarHeuristicRe = newLazyRegexp(`(?i)KEY|TOKEN|SECRET|PASSWORD|AUTH|PAT`)
-	pulsemcpAnchorRe        = newLazyRegexp(`(?is)<a\b[^>]*\bhref\s*=\s*["'](?:https?://(?:www\.)?pulsemcp\.com)?/servers/([a-zA-Z0-9][a-zA-Z0-9._-]{0,119})(?:[?#][^"']*)?["'][^>]*>(.*?)</a>`)
-	htmlTagStripRe          = newLazyRegexp(`<[^>]+>`)
+	pulsemcpHrefSlugRe      = newLazyRegexp(`(?i)\bhref\s*=\s*(?:"(?:https?://(?:www\.)?pulsemcp\.com)?/servers/([a-zA-Z0-9][a-zA-Z0-9._-]{0,119})(?:[?#][^"]*)?"|'(?:https?://(?:www\.)?pulsemcp\.com)?/servers/([a-zA-Z0-9][a-zA-Z0-9._-]{0,119})(?:[?#][^']*)?')`)
 )
 
 var forbiddenManifestHeaderNames = map[string]bool{
@@ -787,14 +790,11 @@ func ParsePulseMCPRegistryPayload(rawBody string, selfHost string) ([]Normalized
 	}
 
 	// HTML directory fallback (`https://www.pulsemcp.com/servers`)
-	matches := pulsemcpAnchorRe.FindAllStringSubmatch(trimmed, 250)
-	entries := make([]NormalizedMCPRegistryEntry, 0, min(len(matches), 100))
+	anchors := extractPulseMCPAnchors(trimmed, 250)
+	entries := make([]NormalizedMCPRegistryEntry, 0, min(len(anchors), 100))
 	seenSlugs := make(map[string]bool, 64)
-	for _, m := range matches {
-		if len(m) < 3 {
-			continue
-		}
-		rawSlug := strings.TrimSpace(m[1])
+	for _, m := range anchors {
+		rawSlug := strings.TrimSpace(m[0])
 		lowSlug := strings.ToLower(rawSlug)
 		if rawSlug == "" || lowSlug == "new" || lowSlug == "submit" || lowSlug == "categories" || lowSlug == "tags" {
 			continue
@@ -803,10 +803,10 @@ func ParsePulseMCPRegistryPayload(rawBody string, selfHost string) ([]Normalized
 		if slug == "" || seenSlugs[slug] {
 			continue
 		}
-		inner := htmlTagStripRe.ReplaceAllString(m[2], " ")
+		inner := stripHTMLTagsQuoteAware(m[1])
 		inner = stdhtml.UnescapeString(inner)
 		inner = cleanPulseMCPCardText(inner)
-		title := SanitizeManifestString(inner, 140)
+		title := truncatePulseTitle(SanitizeManifestString(inner, 280), 140)
 		if title == "" {
 			title = rawSlug
 		}
@@ -839,6 +839,167 @@ var pulseStimulusTokenRe = newLazyRegexp(`(?i)\b[a-z0-9_-]+(?:->[a-z0-9_-]+)?#[a
 func cleanPulseMCPCardText(raw string) string {
 	cleaned := pulseStimulusTokenRe.ReplaceAllString(raw, " ")
 	return strings.Join(strings.Fields(cleaned), " ")
+}
+
+// findTagEnd returns the index of the closing '>' of an HTML tag starting at openIdx, respecting quoted
+// attribute values via htmlquote.OpensValue so '->' inside StimulusJS data-action attributes never ends the tag early.
+func findTagEnd(src string, openIdx int) int {
+	var quote byte
+	for i := openIdx + 1; i < len(src); i++ {
+		c := src[i]
+		if quote != 0 {
+			if c == quote {
+				quote = 0
+			}
+			continue
+		}
+		if (c == '"' || c == '\'') && htmlquote.OpensValue(src, i) {
+			quote = c
+			continue
+		}
+		if c == '>' {
+			return i
+		}
+	}
+	return -1
+}
+
+// stripHTMLTagsQuoteAware removes HTML tags in linear time while respecting quoted attribute values.
+func stripHTMLTagsQuoteAware(src string) string {
+	if !strings.ContainsRune(src, '<') {
+		return src
+	}
+	var b strings.Builder
+	b.Grow(len(src))
+	i := 0
+	for i < len(src) {
+		lt := strings.IndexByte(src[i:], '<')
+		if lt < 0 {
+			b.WriteString(src[i:])
+			break
+		}
+		b.WriteString(src[i : i+lt])
+		tagStart := i + lt
+		if tagStart+1 >= len(src) {
+			b.WriteByte('<')
+			break
+		}
+		next := src[tagStart+1]
+		if !((next >= 'a' && next <= 'z') || (next >= 'A' && next <= 'Z') || next == '/' || next == '!' || next == '?') {
+			b.WriteByte('<')
+			i = tagStart + 1
+			continue
+		}
+		end := findTagEnd(src, tagStart)
+		if end < 0 {
+			break
+		}
+		b.WriteByte(' ')
+		i = end + 1
+	}
+	return b.String()
+}
+
+// extractPulseMCPAnchors scans HTML in linear time for `<a ... href=".../servers/<slug>">...</a>` anchors,
+// honoring quoted attributes in the opening `<a>` tag so `->` inside `data-action="..."` never corrupts the inner body.
+func extractPulseMCPAnchors(src string, limit int) [][2]string {
+	var out [][2]string
+	i := 0
+	for i < len(src) && len(out) < limit {
+		lt := strings.IndexByte(src[i:], '<')
+		if lt < 0 {
+			break
+		}
+		tagStart := i + lt
+		if tagStart+2 >= len(src) {
+			break
+		}
+		c1 := src[tagStart+1]
+		c2 := src[tagStart+2]
+		if (c1 != 'a' && c1 != 'A') || (c2 != ' ' && c2 != '\t' && c2 != '\n' && c2 != '\r' && c2 != '\f' && c2 != '>') {
+			i = tagStart + 1
+			continue
+		}
+		tagEnd := findTagEnd(src, tagStart)
+		if tagEnd < 0 {
+			break
+		}
+		openTag := src[tagStart : tagEnd+1]
+		i = tagEnd + 1
+		m := pulsemcpHrefSlugRe.FindStringSubmatch(openTag)
+		if len(m) < 3 {
+			continue
+		}
+		slug := m[1]
+		if slug == "" {
+			slug = m[2]
+		}
+		// Scan for the closing `</a>` tag while skipping over any nested tags (quote-aware).
+		bodyStart := i
+		closePos := -1
+		for scan := bodyStart; scan < len(src); {
+			nlt := strings.IndexByte(src[scan:], '<')
+			if nlt < 0 {
+				break
+			}
+			pos := scan + nlt
+			if pos+3 < len(src) && src[pos+1] == '/' && (src[pos+2] == 'a' || src[pos+2] == 'A') {
+				after := src[pos+3]
+				if after == '>' || after == ' ' || after == '\t' || after == '\n' || after == '\r' {
+					closeEnd := findTagEnd(src, pos)
+					closePos = pos
+					if closeEnd >= 0 {
+						i = closeEnd + 1
+					} else {
+						i = pos + 4
+					}
+					break
+				}
+			}
+			if pos+1 >= len(src) {
+				break
+			}
+			next := src[pos+1]
+			if !((next >= 'a' && next <= 'z') || (next >= 'A' && next <= 'Z') || next == '/' || next == '!' || next == '?') {
+				scan = pos + 1
+				continue
+			}
+			nextEnd := findTagEnd(src, pos)
+			if nextEnd < 0 {
+				break
+			}
+			scan = nextEnd + 1
+		}
+		if closePos < 0 {
+			continue
+		}
+		out = append(out, [2]string{slug, src[bodyStart:closePos]})
+	}
+	return out
+}
+
+// truncatePulseTitle caps s to maxRunes with a clean word-boundary ellipsis when truncated.
+func truncatePulseTitle(s string, maxRunes int) string {
+	s = strings.TrimSpace(s)
+	if maxRunes <= 1 || utf8.RuneCountInString(s) <= maxRunes {
+		return s
+	}
+	runes := []rune(s)
+	cut := runes[:maxRunes-1]
+	minWord := (maxRunes * 3) / 5
+	for j := len(cut) - 1; j >= minWord; j-- {
+		if unicode.IsSpace(cut[j]) {
+			cut = cut[:j]
+			break
+		}
+	}
+	trimmed := strings.TrimRightFunc(string(cut), func(r rune) bool {
+		return unicode.IsSpace(r) || r == ',' || r == ';' || r == ':' || r == '-'
+	})
+	if trimmed == "" {
+		trimmed = strings.TrimSpace(string(runes[:maxRunes-1]))
+	}
+	return trimmed + "…"
 }
 
 func hasRemoteURL(remotes []MCPRemoteEndpointSpec, target string) bool {

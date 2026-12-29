@@ -1256,3 +1256,162 @@ func TestAll15TaintAndOriginProofScenariosMockAndLive(t *testing.T) {
 		}
 	}
 }
+
+func TestChromiumUserAgentAppliesToCrossOriginIframeAndPopupBlockedLive(t *testing.T) {
+	bin := FindChromeBinary()
+	if bin == "" {
+		t.Skip("no headless Chromium/Chrome binary installed; skipping live UA/popup test")
+	}
+	acquireLiveChromeSlot(t)
+
+	const wantUA = "EdgeFetch-LiveUA/2.9.32 (bot@edgefetch.dev)"
+	var (
+		mu             sync.Mutex
+		seenUAs        = make(map[string][]string)
+		disallowedHits []string
+	)
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		key := r.Host + r.URL.Path
+		seenUAs[key] = append(seenUAs[key], r.UserAgent())
+		if strings.HasPrefix(r.URL.Path, "/disallowed-") {
+			disallowedHits = append(disallowedHits, key)
+		}
+		mu.Unlock()
+		switch r.URL.Path {
+		case "/start":
+			w.Header().Set("Content-Type", "text/html; charset=utf-8")
+			_, _ = w.Write([]byte(`<!doctype html><html><body>
+<main><h1>Start</h1></main>
+<iframe src="https://embed.other.example/frame"></iframe>
+<iframe src="https://embed.other.example/disallowed-iframe"></iframe>
+<a id="pop" target="_blank" href="https://main.example.com/disallowed-popup">Open popup</a>
+</body></html>`))
+		case "/frame":
+			w.Header().Set("Content-Type", "text/html; charset=utf-8")
+			_, _ = w.Write([]byte(`<!doctype html><html><body><img src="/sub.gif"></body></html>`))
+		default:
+			w.Header().Set("Content-Type", "image/gif")
+			_, _ = w.Write([]byte("GIF89a\x01\x00\x01\x00\x80\x00\x00\x00\x00\x00\xff\xff\xff!\xf9\x04\x01\x00\x00\x00\x00,\x00\x00\x00\x00\x01\x00\x01\x00\x00\x02\x02D\x01\x00;"))
+		}
+	}))
+	defer srv.Close()
+
+	srvAddr := srv.Listener.Addr().String()
+	r := NewRenderer(bin, func(*url.URL) error { return nil }, wantUA, 1, nil)
+	enableNoSandboxOnRestrictedLinuxHost(r)
+	r.extraFlags = []string{"--ignore-certificate-errors"}
+	r.proxyDial = func(ctx context.Context, network, _ string) (net.Conn, error) {
+		return (&net.Dialer{}).DialContext(ctx, network, srvAddr)
+	}
+	r.CheckRobots = func(_ context.Context, rawURL string) error {
+		if strings.Contains(rawURL, "/disallowed-") {
+			return fmt.Errorf("disallowed by robots.txt: %s", rawURL)
+		}
+		return nil
+	}
+	defer r.Close()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	_, err := r.Execute(ctx, Task{
+		URL:       "https://main.example.com/start",
+		WaitForMs: 400,
+		Actions: []InteractAction{
+			{Type: "click", Selector: "#pop"},
+		},
+	})
+	if err != nil && !strings.Contains(strings.ToLower(err.Error()), "robots.txt") {
+		t.Fatalf("expected target=_blank popup to be blocked by --block-new-web-contents or refused by robots.txt, got err=%v", err)
+	}
+
+	mu.Lock()
+	defer mu.Unlock()
+	if len(disallowedHits) > 0 {
+		t.Fatalf("disallowed iframe or popup hit the server: %+v", disallowedHits)
+	}
+	if len(seenUAs["embed.other.example/sub.gif"]) == 0 {
+		t.Fatalf("expected cross-origin iframe subresource to load, saw keys=%+v", seenUAs)
+	}
+	for reqKey, uas := range seenUAs {
+		isTestOrigin := strings.HasPrefix(reqKey, "main.example.com/") || strings.HasPrefix(reqKey, "embed.other.example/")
+		for _, got := range uas {
+			if isTestOrigin {
+				if got != wantUA {
+					t.Fatalf("request %s sent unexpected User-Agent %q (want %q)", reqKey, got, wantUA)
+				}
+			} else if !strings.HasPrefix(got, wantUA) || strings.Contains(got, "HeadlessChrome") {
+				t.Fatalf("background request %s sent unexpected User-Agent %q (want prefix %q without HeadlessChrome)", reqKey, got, wantUA)
+			}
+		}
+	}
+}
+
+func TestInitialLoadScriptRedirectChecksRobotsWithoutTrackerListLive(t *testing.T) {
+	bin := FindChromeBinary()
+	if bin == "" {
+		t.Skip("no headless Chromium/Chrome binary installed; skipping live initial-load redirect test")
+	}
+	acquireLiveChromeSlot(t)
+
+	var secretHits atomic.Int32
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		switch r.URL.Path {
+		case "/start":
+			_, _ = w.Write([]byte(`<!doctype html><html><body><script>window.location.replace("/secret-target");</script></body></html>`))
+		case "/ok-page":
+			_, _ = w.Write([]byte(`<!doctype html><html><body><h1>Allowed Start Page</h1></body></html>`))
+		case "/secret-target":
+			secretHits.Add(1)
+			_, _ = w.Write([]byte(`<!doctype html><html><body>SECRET</body></html>`))
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	defer srv.Close()
+
+	srvAddr := srv.Listener.Addr().String()
+	r := NewRenderer(bin, func(*url.URL) error { return nil }, "EdgeFetch-LiveRedir/2.9.32", 1, nil)
+	enableNoSandboxOnRestrictedLinuxHost(r)
+	r.extraFlags = []string{"--ignore-certificate-errors"}
+	r.proxyDial = func(ctx context.Context, network, _ string) (net.Conn, error) {
+		return (&net.Dialer{}).DialContext(ctx, network, srvAddr)
+	}
+	r.CheckRobots = func(_ context.Context, rawURL string) error {
+		if strings.Contains(rawURL, "/secret-target") {
+			return fmt.Errorf("disallowed by robots.txt: %s", rawURL)
+		}
+		return nil
+	}
+	defer r.Close()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	_, err := r.Execute(ctx, Task{
+		URL:       "https://redir.example.com/start",
+		WaitForMs: 500,
+	})
+	if err == nil || !strings.Contains(strings.ToLower(err.Error()), "robots.txt") {
+		t.Fatalf("expected initial-load JS redirect to be blocked by robots.txt, got err=%v", err)
+	}
+	if n := secretHits.Load(); n != 0 {
+		t.Fatalf("disallowed JS redirect target received %d HTTP requests, want 0", n)
+	}
+
+	// Also verify a last-action executeJavascript navigation to a disallowed path surfaces robots.txt refusal
+	// instead of returning nil with the prior allowed page HTML.
+	_, err = r.Execute(ctx, Task{
+		URL:       "https://redir.example.com/ok-page",
+		WaitForMs: 200,
+		Actions: []InteractAction{
+			{Type: "executeJavascript", Script: `window.location.href = "/secret-target"; "ok"`},
+		},
+	})
+	if err == nil || !strings.Contains(strings.ToLower(err.Error()), "robots.txt") {
+		t.Fatalf("expected last-action JS navigation to /secret-target to be refused by robots.txt, got err=%v", err)
+	}
+	if n := secretHits.Load(); n != 0 {
+		t.Fatalf("disallowed last-action JS target received %d HTTP requests, want 0", n)
+	}
+}

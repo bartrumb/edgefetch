@@ -602,6 +602,7 @@ export function mountMcpDirectoryProtocolHarnesses(router, overrides = {}) {
   router.json({ host: 'registry.smithery.ai', prefix: '/servers' }, smithery);
   router.json({ host: 'smithery.ai', prefix: '/api/' }, smithery);
   router.json({ host: 'api.pulsemcp.com', prefix: '/v0/servers' }, pulsemcp);
+  router.json({ host: 'www.pulsemcp.com', prefix: '/servers' }, pulsemcp);
   router.json({ host: 'www.pulsemcp.com', prefix: '/api/' }, pulsemcp);
   return router;
 }

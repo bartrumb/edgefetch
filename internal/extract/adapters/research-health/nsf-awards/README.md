@@ -13,7 +13,6 @@ Extracts NSF grant awards, PIs, institutions, obligated amounts, and abstracts f
 
 - `https://api.nsf.gov/services/v1/awards/2535346.json`
 - `https://api.nsf.gov/services/v1/awards.json?keyword=quantum&rpp=2`
-- `https://www.nsf.gov/awardsearch/show-award?AWD_ID=2535346`
 
 ## Routes
 

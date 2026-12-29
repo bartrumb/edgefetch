@@ -89,9 +89,9 @@ func TestMavenCentralVersionedRouteUsesSonatypeSolr(t *testing.T) {
 		t.Fatalf("expected no Versions / empty Classifiers bullets from gav docs, got:\n%s", doc.Markdown)
 	}
 
-	// The unversioned artifact-summary route is unchanged.
+	// The unversioned artifact-summary route also uses central.sonatype.com.
 	summary, ok := ResolveDeclarativeTwin("https://central.sonatype.com/artifact/com.fasterxml.jackson.core/jackson-databind")
-	if !ok || summary.FetchURL != "https://search.maven.org/solrsearch/select?q=g:com.fasterxml.jackson.core+AND+a:jackson-databind&rows=20&wt=json" {
+	if !ok || summary.FetchURL != "https://central.sonatype.com/solrsearch/select?q=g:com.fasterxml.jackson.core+AND+a:jackson-databind&rows=20&wt=json" {
 		t.Fatalf("unexpected unversioned maven-central twin: ok=%v twin=%+v", ok, summary)
 	}
 }

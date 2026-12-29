@@ -417,6 +417,12 @@ func ParseOfficialRegistryPayload(rawJSON json.RawMessage, selfHost string) ([]N
 		rawPkgs, _ := srv.Get("packages")
 		packages := parsePackagesArray(rawPkgs)
 
+		trustTier := "registry"
+		untrusted := true
+		if MatchesOfficialVendorRemote(remotes) {
+			trustTier = "official"
+			untrusted = false
+		}
 		entries = append(entries, NormalizedMCPRegistryEntry{
 			ID:            name,
 			Slug:          SlugifyMCPServerName(name),
@@ -427,8 +433,8 @@ func ParseOfficialRegistryPayload(rawJSON json.RawMessage, selfHost string) ([]N
 			WebsiteURL:    websiteURL,
 			RepositoryURL: repoURL,
 			Sources:       []string{"official-registry"},
-			TrustTier:     "official",
-			Untrusted:     false,
+			TrustTier:     trustTier,
+			Untrusted:     untrusted,
 			HasRemote:     len(remotes) > 0,
 			Remotes:       remotes,
 			Packages:      packages,
@@ -799,7 +805,7 @@ func ParsePulseMCPRegistryPayload(rawBody string, selfHost string) ([]Normalized
 		}
 		inner := htmlTagStripRe.ReplaceAllString(m[2], " ")
 		inner = stdhtml.UnescapeString(inner)
-		inner = strings.Join(strings.Fields(inner), " ")
+		inner = cleanPulseMCPCardText(inner)
 		title := SanitizeManifestString(inner, 140)
 		if title == "" {
 			title = rawSlug
@@ -825,6 +831,14 @@ func ParsePulseMCPRegistryPayload(rawBody string, selfHost string) ([]Normalized
 		}
 	}
 	return entries, nil
+}
+
+var pulseStimulusTokenRe = newLazyRegexp(`(?i)\b[a-z0-9_-]+(?:->[a-z0-9_-]+)?#[a-z][a-z0-9_]*\b`)
+
+// cleanPulseMCPCardText strips leaked StimulusJS action descriptors (e.g. `info-box#pointerEnter`) and collapses spaces.
+func cleanPulseMCPCardText(raw string) string {
+	cleaned := pulseStimulusTokenRe.ReplaceAllString(raw, " ")
+	return strings.Join(strings.Fields(cleaned), " ")
 }
 
 func hasRemoteURL(remotes []MCPRemoteEndpointSpec, target string) bool {
@@ -883,8 +897,13 @@ func FuseRegistryEntries(officialEntries, glamaEntries, smitheryEntries, pulsemc
 			cloned.Packages = append([]MCPPackageSpec{}, entry.Packages...)
 			cloned.Domains = append([]string{}, entry.Domains...)
 			if registryContainsString(cloned.Sources, "official-registry") {
-				cloned.TrustTier = "official"
-				cloned.Untrusted = false
+				if MatchesOfficialVendorRemote(cloned.Remotes) {
+					cloned.TrustTier = "official"
+					cloned.Untrusted = false
+				} else {
+					cloned.TrustTier = "registry"
+					cloned.Untrusted = true
+				}
 			} else {
 				cloned.TrustTier = "community"
 				cloned.Untrusted = true
@@ -903,8 +922,13 @@ func FuseRegistryEntries(officialEntries, glamaEntries, smitheryEntries, pulsemc
 			}
 		}
 		if registryContainsString(target.Sources, "official-registry") {
-			target.TrustTier = "official"
-			target.Untrusted = false
+			if MatchesOfficialVendorRemote(target.Remotes) || MatchesOfficialVendorRemote(entry.Remotes) {
+				target.TrustTier = "official"
+				target.Untrusted = false
+			} else {
+				target.TrustTier = "registry"
+				target.Untrusted = true
+			}
 		} else {
 			target.TrustTier = "community"
 			target.Untrusted = true

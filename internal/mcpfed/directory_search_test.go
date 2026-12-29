@@ -22,7 +22,6 @@ func TestDirectoryRequestsAskEachDirectoryInItsOwnWords(t *testing.T) {
 		"registry.modelcontextprotocol.io": "limit=60&search=maps&version=latest",
 		"glama.ai":                         "first=60&query=maps",
 		"registry.smithery.ai":             "pageSize=60&search=maps",
-		"api.pulsemcp.com":                 "count_per_page=60&query=maps",
 		"www.pulsemcp.com":                 "q=maps",
 	} {
 		if got := params[host].Encode(); got != want {
@@ -34,7 +33,7 @@ func TestDirectoryRequestsAskEachDirectoryInItsOwnWords(t *testing.T) {
 		if r.Source == GlamaSource {
 			t.Error("Glama must not be asked without a key")
 		}
-		if strings.Contains(r.URLs[0], "search=") || !strings.Contains(r.URLs[0], "=100") {
+		if strings.Contains(r.URLs[0], "search=") || (r.Source != "pulsemcp" && !strings.Contains(r.URLs[0], "=100")) {
 			t.Errorf("want no empty search and at most 100 entries, got %s", r.URLs[0])
 		}
 	}

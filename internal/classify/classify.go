@@ -125,6 +125,12 @@ func Classify(kind Kind, status int, header map[string][]string, body []byte) (O
 		return OutcomeOK, ""
 
 	case KindJSON:
+		switch status {
+		case 404:
+			return OutcomeNotFound, fmt.Sprintf("HTTP %d", status)
+		case 410:
+			return OutcomeGone, fmt.Sprintf("HTTP %d", status)
+		}
 		if !ok {
 			return OutcomeError, fmt.Sprintf("HTTP %d", status)
 		}

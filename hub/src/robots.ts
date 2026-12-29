@@ -2,8 +2,12 @@
 import { callCoreWasm, callCoreWasmRaw } from './wasm-bridge';
 
 const MAX_BYTES = 1024 * 1024; // matches internal/politeness max robots.txt read cap
-const TIMEOUT_MS = 10_000;
+const TIMEOUT_MS = 5_000;
 const RETRY_DELAY_MS = 250;
+const CACHE_TTL_RULES_MS = 3_600_000; // 1 hour for 2xx robots.txt
+const CACHE_TTL_MISSING_MS = 86_400_000; // 24 hours for 4xx (non-429) or >5 redirects
+const CACHE_TTL_DISTRESSED_MS = 60_000; // 60 seconds for 429, 5xx, mid-stream error, or timeout
+const MAX_CACHE_ENTRIES = 512;
 
 export type RobotsVerdict = { allowed: true } | { allowed: false; reason: string; dnsNotFound?: true };
 
@@ -15,9 +19,40 @@ interface RobotsStep {
   refusal?: string;
 }
 
+type CachedRobots =
+  | { kind: 'rules'; text: string; truncated: boolean; expiresAt: number }
+  | { kind: 'verdict'; verdict: RobotsVerdict; expiresAt: number };
+
+interface FetchRobotsState {
+  cache: Map<string, CachedRobots>;
+  inFlight: Map<string, Promise<CachedRobots>>;
+}
+
+const stateByFetch = new WeakMap<typeof fetch, FetchRobotsState>();
+
+function getRobotsState(fetchFn: typeof fetch): FetchRobotsState {
+  let st = stateByFetch.get(fetchFn);
+  if (!st) {
+    st = { cache: new Map(), inFlight: new Map() };
+    stateByFetch.set(fetchFn, st);
+  }
+  return st;
+}
+
+/** Clears cached robots.txt entries for a given fetch function (or global fetch). */
+export function resetRobotsCacheForTests(fetchFn: typeof fetch = fetch): void {
+  stateByFetch.delete(fetchFn);
+}
+
+function evaluateCached(entry: CachedRobots, page: URL, userAgent: string): RobotsVerdict {
+  if (entry.kind === 'verdict') return entry.verdict;
+  return checkRules(page, userAgent, entry.text, entry.truncated);
+}
+
 /**
- * Says whether robots.txt lets `userAgent` request `page`. A file that is missing (4xx) or does not arrive allows it, and
- * so do more than five redirects. Of a file that stops halfway, the whole lines that arrived count.
+ * Says whether robots.txt lets `userAgent` request `page`. Explicit 429, 5xx, and mid-stream read errors disallow for
+ * 60 seconds; a 5-second tarpit timeout applies complete lines already received for 60 seconds; missing (4xx other than
+ * 429) or >5 redirects proceed and cache for 24 hours.
  */
 export async function checkRobotsTxt(
   page: URL,
@@ -26,8 +61,49 @@ export async function checkRobotsTxt(
   deadlineAt: number,
   selfHost = '',
 ): Promise<RobotsVerdict> {
-  const timeoutMs = Math.min(TIMEOUT_MS, deadlineAt - Date.now());
+  const now = Date.now();
+  const state = getRobotsState(fetchFn);
+  const cacheKey = page.origin.toLowerCase();
+  const cached = state.cache.get(cacheKey);
+  if (cached && now < cached.expiresAt) {
+    return evaluateCached(cached, page, userAgent);
+  }
+  if (cached) {
+    state.cache.delete(cacheKey);
+  }
+  const timeoutMs = Math.min(TIMEOUT_MS, deadlineAt - now);
   if (timeoutMs <= 0) return { allowed: true };
+
+  let pending = state.inFlight.get(cacheKey);
+  if (!pending) {
+    pending = fetchRobotsForOrigin(page, userAgent, fetchFn, deadlineAt, selfHost, timeoutMs)
+      .then((entry) => {
+        if (state.cache.size >= MAX_CACHE_ENTRIES && !state.cache.has(cacheKey)) {
+          const oldest = state.cache.keys().next().value;
+          if (oldest !== undefined) state.cache.delete(oldest);
+        }
+        state.cache.set(cacheKey, entry);
+        return entry;
+      })
+      .finally(() => {
+        if (state.inFlight.get(cacheKey) === pending) {
+          state.inFlight.delete(cacheKey);
+        }
+      });
+    state.inFlight.set(cacheKey, pending);
+  }
+  const entry = await pending;
+  return evaluateCached(entry, page, userAgent);
+}
+
+async function fetchRobotsForOrigin(
+  page: URL,
+  userAgent: string,
+  fetchFn: typeof fetch,
+  deadlineAt: number,
+  selfHost: string,
+  timeoutMs: number,
+): Promise<CachedRobots> {
   const controller = new AbortController();
   let timer: ReturnType<typeof setTimeout> | undefined;
   let timedOut = false;
@@ -42,18 +118,24 @@ export async function checkRobotsTxt(
   });
   const progress: Progress = { redirects: 0 };
   try {
-    return await Promise.race([readAndCheck(page, userAgent, fetchFn, deadlineAt, selfHost, controller.signal, progress), deadline]);
+    return await Promise.race([readRobotsEntry(page, userAgent, fetchFn, deadlineAt, selfHost, controller.signal, progress), deadline]);
   } catch (e) {
     // Only the site's own missing DNS name means the site is gone; a redirect to a dead host does not.
     if (progress.redirects === 0) {
       const { reason } = callCoreWasm<{ reason: string }>('fetch_dns_not_found', { problem: e instanceof Error ? e.message : String(e) });
-      if (reason) return { allowed: false, reason, dnsNotFound: true };
+      if (reason) {
+        return { kind: 'verdict', verdict: { allowed: false, reason, dnsNotFound: true }, expiresAt: Date.now() + CACHE_TTL_DISTRESSED_MS };
+      }
     }
     if (progress.received !== undefined && !timedOut) {
-      return { allowed: false, reason: 'robots_unreachable: mid-stream read error' };
+      return {
+        kind: 'verdict',
+        verdict: { allowed: false, reason: 'robots_unreachable: mid-stream read error' },
+        expiresAt: Date.now() + CACHE_TTL_DISTRESSED_MS,
+      };
     }
     const text = progress.received?.() ?? '';
-    return checkRules(page, userAgent, text, true);
+    return { kind: 'rules', text, truncated: true, expiresAt: Date.now() + CACHE_TTL_DISTRESSED_MS };
   } finally {
     clearTimeout(timer);
   }
@@ -71,7 +153,7 @@ function checkRules(page: URL, userAgent: string, text: string, truncated = fals
   return verdict.allowed === true ? { allowed: true } : { allowed: false, reason: verdict.reason ?? '' };
 }
 
-async function readAndCheck(
+async function readRobotsEntry(
   page: URL,
   userAgent: string,
   fetchFn: typeof fetch,
@@ -79,14 +161,16 @@ async function readAndCheck(
   selfHost: string,
   signal: AbortSignal,
   progress: Progress,
-): Promise<RobotsVerdict> {
+): Promise<CachedRobots> {
   let url = new URL('/robots.txt', page.origin).href;
   let retried = false;
   /** What to do next, decided in Go (`politeness.RobotsAnswer`). */
   const step = (status: number, next: string) =>
     callCoreWasm<RobotsStep>('robots_step', { status, next, redirects: progress.redirects, retried, remainingMs: deadlineAt - Date.now(), selfHost });
   for (let todo = step(0, url); ; ) {
-    if (todo.refusal) return { allowed: false, reason: todo.refusal };
+    if (todo.refusal) {
+      return { kind: 'verdict', verdict: { allowed: false, reason: todo.refusal }, expiresAt: Date.now() + CACHE_TTL_DISTRESSED_MS };
+    }
     const resp = await fetchFn(url, {
       method: 'GET',
       headers: { 'user-agent': userAgent, accept: 'text/plain,*/*;q=0.8' },
@@ -96,9 +180,14 @@ async function readAndCheck(
     const location = resp.headers.get('location')?.trim();
     const next = location ? (URL.parse(location, url)?.href ?? '') : '';
     todo = step(resp.status, next);
-    if (todo.read) return checkRules(page, userAgent, await readText(resp.body, signal, progress));
+    if (todo.read) {
+      const text = await readText(resp.body, signal, progress);
+      return { kind: 'rules', text, truncated: false, expiresAt: Date.now() + CACHE_TTL_RULES_MS };
+    }
     await resp.body?.cancel().catch(() => undefined);
-    if (todo.allowed) return { allowed: true };
+    if (todo.allowed) {
+      return { kind: 'verdict', verdict: { allowed: true }, expiresAt: Date.now() + CACHE_TTL_MISSING_MS };
+    }
     if (todo.again) {
       retried = true;
       await new Promise((resolve) => setTimeout(resolve, RETRY_DELAY_MS));

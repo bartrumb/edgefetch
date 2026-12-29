@@ -91,7 +91,7 @@ func TestAutoColumnsFallbackAndHeaders(t *testing.T) {
 		t.Fatalf("fallback not used:\n%s", doc.Markdown)
 	}
 	doc = runAutoColumns(t, autoColumnsSpec(t, ac, ""), body)
-	if !strings.Contains(doc.Markdown, `| \[X\] & m |`) || strings.Contains(doc.Markdown, "unlabelled") {
+	if !strings.Contains(doc.Markdown, `| \[X\] &… |`) || strings.Contains(doc.Markdown, "unlabelled") {
 		t.Fatalf("label header not plain/truncated/escaped:\n%s", doc.Markdown)
 	}
 	if strings.Contains(doc.Markdown, "](https://evil.example/)") {

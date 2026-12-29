@@ -101,7 +101,7 @@
         },
         {
           "recommendationId": "171234568",
-          "review": "Too short Too short Too short Too short Too short Too short Too short Too short Too short Too short Too short Too short Too short Too short Too short Too short Too short Too short Too short Too short Too short Too short",
+          "review": "Too short Too short Too short Too short Too short Too short Too short Too short Too short Too short Too short Too short Too short Too short Too short Too short Too short Too short Too short Too short Too short Too short…",
           "votedUp": false
         },
         {
@@ -116,7 +116,7 @@
         }
       ]
     },
-    "damaged": "1c591ceaa261062b"
+    "damaged": "38fcb76d126530a4"
   },
   {
     "fixture": "appreviews.json",

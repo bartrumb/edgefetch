@@ -602,7 +602,7 @@ func resolveAutoColumnsWithTuple(ac *AutoColumnsSpec, rows []map[string]any, roo
 					lv = GetByDotPath(lm, ac.LabelField)
 				}
 			}
-			h = autoColumnsPlain(lv, headerMax)
+			h = autoColumnsCellPlain(lv, headerMax)
 		}
 		if h == "" {
 			h = strings.TrimSpace(stripInvisibleSmugglingChars(k))
@@ -648,7 +648,7 @@ func resolveAutoColumnsHeaderRow(ac *AutoColumnsSpec, header map[string]any) aut
 	headers := make([]string, len(keys))
 	rawHeaders := make([]string, len(keys))
 	for i, k := range keys {
-		h := autoColumnsPlain(header[k], headerMax)
+		h := autoColumnsCellPlain(header[k], headerMax)
 		if h == "" {
 			if i == 0 && ac.DefaultFirstHeader != "" {
 				h = strings.TrimSpace(stripInvisibleSmugglingChars(ac.DefaultFirstHeader))
@@ -720,7 +720,7 @@ func (t autoColumnsTable) addRecordFields(ac *AutoColumnsSpec, row map[string]an
 				continue
 			}
 			rawVal, hasKey := row[k]
-			v := autoColumnsPlain(rawVal, maxChars)
+			v := autoColumnsCellPlain(rawVal, maxChars)
 			if v != "" || (r.KeepEmptyValues && hasKey) {
 				rec[recKey] = v
 			}
@@ -730,7 +730,7 @@ func (t autoColumnsTable) addRecordFields(ac *AutoColumnsSpec, row map[string]an
 	if r.Keys != "row" {
 		for _, k := range t.keys {
 			rawVal, hasKey := row[k]
-			v := autoColumnsPlain(rawVal, maxChars)
+			v := autoColumnsCellPlain(rawVal, maxChars)
 			if v != "" || (r.KeepEmptyValues && hasKey) {
 				rec[k] = v
 			}

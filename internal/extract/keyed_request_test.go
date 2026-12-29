@@ -9,24 +9,27 @@ import (
 
 func TestRulesForKeyedRequest(t *testing.T) {
 	usajobs := "https://data.usajobs.gov/api/search?Keyword=software"
-	r := RulesForKeyedRequest(usajobs, " me@example.com ", 0, 0)
+	r := RulesForKeyedRequest(usajobs, " me@example.com ", "", 0, 0)
 	if r.Host != "data.usajobs.gov" || r.UserAgent != "me@example.com" || r.TimeoutMs != 15_000 || r.MaxBytes != 2<<20 {
 		t.Errorf("%+v", r)
 	}
-	if r = RulesForKeyedRequest(usajobs, "a\nb", 1, 1e12); r.UserAgent != AllowlistedUserAgentProfiles["usajobs"] || r.TimeoutMs != 500 || r.MaxBytes != 8<<20 {
+	if r = RulesForKeyedRequest(usajobs, "a\nb", "", 1, 1e12); r.UserAgent != AllowlistedUserAgentProfiles["usajobs"] || r.TimeoutMs != 500 || r.MaxBytes != 8<<20 {
 		t.Errorf("%+v", r)
 	}
-	if r = RulesForKeyedRequest("https://api.data.gov/x", "me@example.com", 0, 0); r.UserAgent != DefaultPolicyUserAgent || r.OneAtATime {
-		t.Errorf("another API must not learn the key owner's address: %+v", r)
+	if r = RulesForKeyedRequest("https://api.data.gov/x", "me@example.com", "", 0, 0); r.UserAgent != DefaultPolicyUserAgent || r.PauseMs != DefaultKeyedPauseMs || !r.OneAtATime {
+		t.Errorf("another API must not learn the key owner's address and must enforce 1000ms pacing + serialization: %+v", r)
 	}
-	if r = RulesForKeyedRequest("https://nominatim.openstreetmap.org/search", "", 0, 0); r.PauseMs != 1000 || !r.OneAtATime {
+	if r = RulesForKeyedRequest("https://api.yelp.com/v3/businesses/search", "", "CustomBot/1.0 (ops@example.com)", 0, 0); r.UserAgent != "CustomBot/1.0 (ops@example.com)" || r.PauseMs != DefaultKeyedPauseMs || !r.OneAtATime {
+		t.Errorf("expected operator fallback UA and 1000ms serialized pacing, got %+v", r)
+	}
+	if r = RulesForKeyedRequest("https://nominatim.openstreetmap.org/search", "", "", 0, 0); r.PauseMs != 1000 || !r.OneAtATime {
 		t.Errorf("%+v", r)
 	}
 	const wantMusicBrainzUA = "EdgeFetch (bot@edgefetch.dev; musicbrainz-client)"
 	if ua := ResolveEffectiveUserAgent("musicbrainz", "musicbrainz.org", ""); ua != wantMusicBrainzUA {
 		t.Errorf("musicbrainz UA = %q, want %q", ua, wantMusicBrainzUA)
 	}
-	mb := RulesForKeyedRequest("https://musicbrainz.org/ws/2/artist/5b11f4ce-a62d-471e-81fc-a69a8278c7da?fmt=json", "", 0, 0)
+	mb := RulesForKeyedRequest("https://musicbrainz.org/ws/2/artist/5b11f4ce-a62d-471e-81fc-a69a8278c7da?fmt=json", "", "", 0, 0)
 	if mb.UserAgent != wantMusicBrainzUA || !mb.OneAtATime || mb.PauseMs < 1100 {
 		t.Errorf("musicbrainz rules = %+v, want UA=%q OneAtATime=true PauseMs>=1100", mb, wantMusicBrainzUA)
 	}

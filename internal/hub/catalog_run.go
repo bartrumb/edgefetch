@@ -2,6 +2,7 @@ package hub
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"time"
 
@@ -162,7 +163,14 @@ func (r *catalogRun) readPage(ctx context.Context, pageURL string, triedWoo, fel
 		case "parsed", "fallback_wc":
 			return page, true
 		case "cooldown":
-			if strikes > maxCatalogStrikes {
+			waitDur := time.Duration(page.WaitMs) * time.Millisecond
+			if r.slept+waitDur > catalog.MaxCatalogTotalSleepMs*time.Millisecond {
+				return none, r.stop("sleep_budget_exceeded")
+			}
+			if strikes > maxCatalogStrikes || page.WaitMs > 30_000 || !time.Now().Add(waitDur+5*time.Second).Before(r.deadline) {
+				if b := jobs.BuildBlockedInfo(pageURL, "rate_limited", fmt.Sprintf("HTTP %d", res.Status), res.Status, nil, ""); b != nil {
+					r.sum.Blocked = b
+				}
 				return none, r.stop("rate_limited")
 			}
 			if !r.coolDown(ctx, page.WaitMs) {

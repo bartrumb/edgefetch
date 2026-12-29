@@ -23,7 +23,9 @@ type retainedSession struct {
 	cdpSessionID                string
 	mainFrameID                 string
 	challengeGuardOn            bool              // Document responses are paused even though requests are not
+	docRequestGuardOn           bool              // Document requests are paused for pre-flight robots.txt checks
 	challenge                   *blockedChallenge // set once a top-level document was refused as a bot challenge
+	robotsBlockedErr            error             // set when a paused top-level Document request was refused by robots.txt/SSRF
 	viewportWidth               int
 	viewportHeight              int
 	deviceScaleFactor           float64

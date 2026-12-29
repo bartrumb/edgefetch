@@ -46,8 +46,8 @@ test('directory servers are marked untrusted, and no credential can be stored fo
   assert.equal(disc.ok, true);
   const official = disc.servers.find((s) => s.sources.includes('official-registry'));
   assert.ok(official);
-  assert.equal(official.trustTier, 'official');
-  assert.equal(official.untrusted, false);
+  assert.equal(official.trustTier, 'registry');
+  assert.equal(official.untrusted, true);
 
   const community = disc.servers.find((s) => s.trustTier === 'community');
   assert.ok(community, 'Expected community directory MCP entry from Smithery/PulseMCP');

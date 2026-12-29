@@ -56,7 +56,7 @@
       "returned": 1,
       "truncated": false
     },
-    "damaged": "6264f5c3ffe7a456"
+    "damaged": "b328e29145a1dee9"
   },
   {
     "fixture": "default.json",
@@ -101,7 +101,7 @@
       "returned": 1,
       "truncated": false
     },
-    "damaged": "e70d8299708420d2"
+    "damaged": "7ab59943c23ac66c"
   },
   {
     "fixture": "service-notice-banner.json",
@@ -146,7 +146,7 @@
       "returned": 1,
       "truncated": false
     },
-    "damaged": "688e7cb5ed6e6d20"
+    "damaged": "286b8d0dfd761d43"
   },
   {
     "fixture": "temporary-site-section.json",

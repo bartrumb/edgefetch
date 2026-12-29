@@ -149,7 +149,7 @@
       "returned": 1,
       "truncated": false
     },
-    "damaged": "3dfc1ab75d35af87"
+    "damaged": "0ecb87aa95373cc1"
   },
   {
     "fixture": "html-fallback.json",
@@ -200,7 +200,7 @@
       "returned": 2,
       "truncated": false
     },
-    "damaged": "8e03fd961b6eba8e"
+    "damaged": "819ad3871495c866"
   },
   {
     "fixture": "schedule-week.json",

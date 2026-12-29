@@ -96,10 +96,10 @@ back a single row to an older ciphertext captured under the same key.
 **robots.txt** is a courtesy, not a security boundary, but people ask. Callers cannot switch it off. Hub and node
 operators can exempt external public domains (explicit names or `*.domain`; IP literals and internal/LAN hosts remain
 blocked) via `ROBOTS_BYPASS_HOSTS` / `EDGEFETCH_ROBOTS_BYPASS_HOSTS` or `/admin` Settings, and each bypassed fetch is
-recorded. Explicit `429` and `5xx` responses on `/robots.txt` hold requests for 60 seconds (`robots_unreachable`), while
-missing (`4xx`), unreachable/timed-out `/robots.txt` requests, or chains exceeding five redirects proceed so an
-unresponsive `/robots.txt` does not block user-requested reads (on mid-stream cutoffs, complete lines already received
-apply and `/robots.txt` is re-checked after 60 seconds). The browser extension in
+recorded. Explicit `429`, `5xx`, and non-timeout mid-stream read errors on `/robots.txt` discard partial rules and hold
+requests for 60 seconds (`robots_unreachable`). A 5-second response-body tarpit timeout applies complete lines already
+received for 60 seconds, pre-header connect or DNS timeouts proceed and re-check after 60 seconds, and missing (`4xx`
+other than `429`) or chains exceeding five redirects proceed and cache for up to 24 hours. The browser extension in
 `extensions/browser-clipper` is a user-initiated tab clipper only; remote browser-node mode has been removed.
 
 ## What is left to you

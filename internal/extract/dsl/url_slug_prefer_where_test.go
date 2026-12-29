@@ -19,7 +19,7 @@ func TestEvalURLSlugTitle(t *testing.T) {
 		{"skips short or digit-only segments", "https://api.example.org/v2/ab/12/9999", StepSpec{Op: "urlSlugTitle"}, "api.example.org"},
 		{"extra stop words in values", "https://api.eia.gov/v2/electricity/rto/data.json", StepSpec{Op: "urlSlugTitle", Values: []string{"DATA", "rto"}}, "electricity"},
 		{"percent-decoded UTF-8 with uppercase HTML ext", "https://news.example.org/2026/%C4%B0stanbul-Transit-Plan.HTML", StepSpec{Op: "urlSlugTitle"}, "İstanbul Transit Plan"},
-		{"custom maxChars cap", "https://example.org/very-long-article-slug-title", StepSpec{Op: "urlSlugTitle", MaxChars: 9}, "very long"},
+		{"custom maxChars cap", "https://example.org/very-long-article-slug-title", StepSpec{Op: "urlSlugTitle", MaxChars: 9}, "very lon…"},
 		{"trailing dot stripped on hostname fallback", "https://Example.COM./api/v3/all", StepSpec{Op: "urlSlugTitle"}, "example.com"},
 		{"oversized input rejected cleanly", "https://example.com/" + strings.Repeat("a", MaxURLSlugInputBytes+10), StepSpec{Op: "urlSlugTitle"}, ""},
 		{"empty input", "   ", StepSpec{Op: "urlSlugTitle"}, ""},

@@ -75,7 +75,6 @@ var directories = []directory{
 	{
 		source: "pulsemcp", label: "PulseMCP Directory",
 		pages: []directoryPage{
-			{url: PulseMCPAPIRegistryURL, queryParam: "query", limitParam: "count_per_page", html: true},
 			{url: PulseMCPWebDirectoryURL, queryParam: "q", html: true},
 		},
 		parse: ParsePulseMCPRegistryPayload,

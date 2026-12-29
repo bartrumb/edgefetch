@@ -31,6 +31,8 @@ export interface KeyedRequest {
   selfHost?: string;
   /** The address of whoever the key belongs to. Only an API that wants it gets it. */
   keyOwner?: string;
+  /** Optional operator-configured fallback User-Agent. */
+  userAgent?: string;
   maxBytes?: number;
   timeoutMs?: number;
 }
@@ -50,14 +52,18 @@ export async function fetchWithOfficialApiKey(params: KeyedRequest): Promise<Key
   if (!target.ok) return refuse(400, 'invalid_url', scrubSecretFromText(target.reason, secrets));
   const { url } = target;
   const rules = callCoreWasm<KeyedRules>('official_api_rules', {
-    url: url.toString(), keyOwner: params.keyOwner, timeoutMs: params.timeoutMs, maxBytes: params.maxBytes,
+    url: url.toString(),
+    keyOwner: params.keyOwner,
+    userAgent: params.userAgent,
+    timeoutMs: params.timeoutMs,
+    maxBytes: params.maxBytes,
   });
   const { timeoutMs } = rules;
 
-  const release = rules.oneAtATime ? await lockHost(rules.host) : undefined;
+  const release = await lockHost(rules.host);
   try {
     const fetchFn = params.fetchFn ?? fetch;
-    const robots = await checkRobotsTxt(url, rules.userAgent, fetchFn, Date.now() + Math.min(timeoutMs, 10_000), params.selfHost ?? '');
+    const robots = await checkRobotsTxt(url, rules.userAgent, fetchFn, Date.now() + Math.min(timeoutMs, 5_000), params.selfHost ?? '');
     if (!robots.allowed) {
       return refuse(422, robots.dnsNotFound ? 'dns_not_found' : 'robots_disallowed', scrubSecretFromText(robots.reason, secrets));
     }
@@ -72,10 +78,10 @@ export async function fetchWithOfficialApiKey(params: KeyedRequest): Promise<Key
     } catch (e) {
       return refuse(502, 'upstream_fetch_failed', scrubSecretFromText(e instanceof Error ? e.message : String(e), secrets));
     } finally {
-      if (rules.pauseMs > 0) recordKeyedFetch(rules.host, Date.now());
+      recordKeyedFetch(rules.host, Date.now());
     }
   } finally {
-    release?.();
+    release();
   }
 }
 
@@ -185,8 +191,9 @@ async function lockHost(host: string): Promise<() => void> {
 
 async function waitForTurn(rules: KeyedRules, sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))): Promise<void> {
   const last = lastKeyedFetchAt.get(rules.host);
-  if (rules.pauseMs === 0 || last === undefined) return;
-  const waitMs = last + rules.pauseMs - Date.now();
+  const pauseMs = Math.max(1000, rules.pauseMs);
+  if (last === undefined) return;
+  const waitMs = last + pauseMs - Date.now();
   if (waitMs > 0) await sleep(waitMs);
 }
 

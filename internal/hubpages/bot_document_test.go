@@ -20,15 +20,17 @@ func TestBotDocument(t *testing.T) {
 		`"antiBotChallenges":"halt-immediately-never-bypass"`,
 		`"contentSignals":"honored (ai-input)"`,
 		`"directorySelfSigned":false`,
-		`"directoryUrl":"https://hub.example.com/.well-known/http-message-signatures-directory"`,
 		`"activeKeyIds":[]`,
 	} {
 		if !strings.Contains(string(plain), want) {
 			t.Errorf("missing %s in %s", want, plain)
 		}
 	}
-	set, _ := json.Marshal(BotDocument(BotParams{UserAgent: "Own/1", Contact: "https://c.example.com", KeyIDs: []string{"k1"}, SelfSigned: true, ExemptsHosts: true}))
-	for _, want := range []string{`"userAgent":"Own/1"`, `"operatorContact":"https://c.example.com"`, `"activeKeyIds":["k1"]`, `"directorySelfSigned":true`, `"robotsTxt":"enforced-except-hosts-exempted-by-operator"`} {
+	if strings.Contains(string(plain), `"directoryUrl"`) {
+		t.Errorf("expected directoryUrl omitted when no keys are active, got %s", plain)
+	}
+	set, _ := json.Marshal(BotDocument(BotParams{UserAgent: "Own/1", Contact: "https://c.example.com", Origin: "https://hub.example.com", KeyIDs: []string{"k1"}, SelfSigned: true, ExemptsHosts: true}))
+	for _, want := range []string{`"userAgent":"Own/1"`, `"robotsToken":"Own"`, `"operatorContact":"https://c.example.com"`, `"directoryUrl":"https://hub.example.com/.well-known/http-message-signatures-directory"`, `"activeKeyIds":["k1"]`, `"directorySelfSigned":true`, `"robotsTxt":"enforced-except-hosts-exempted-by-operator"`} {
 		if !strings.Contains(string(set), want) {
 			t.Errorf("missing %s in %s", want, set)
 		}

@@ -61,6 +61,7 @@ func (r *Renderer) botSignatureHeaders(method, rawURL string) map[string]string 
 func (s *retainedSession) continueSignedDocumentRequest(cdp *cdpConn, rawParams json.RawMessage) {
 	var paused struct {
 		RequestID    string `json:"requestId"`
+		FrameID      string `json:"frameId"`
 		ResourceType string `json:"resourceType"`
 		Request      struct {
 			URL     string         `json:"url"`
@@ -73,12 +74,25 @@ func (s *retainedSession) continueSignedDocumentRequest(cdp *cdpConn, rawParams 
 	}
 	s.mu.Lock()
 	cdpSID := s.cdpSessionID
+	isChildFrame := paused.FrameID != "" && (s.childFrames[paused.FrameID] != "" || (s.mainFrameID != "" && paused.FrameID != s.mainFrameID))
 	s.mu.Unlock()
-	params := map[string]any{"requestId": paused.RequestID}
-	if strings.EqualFold(paused.ResourceType, "Document") {
-		if sig := s.renderer.botSignatureHeaders(paused.Request.Method, paused.Request.URL); len(sig) > 0 {
-			params["headers"] = mergeCDPRequestHeaders(paused.Request.Headers, sig)
+	isMainDoc := strings.EqualFold(paused.ResourceType, "Document") && !isChildFrame
+	go func() {
+		if isMainDoc {
+			if err := s.checkPausedDocumentRequest(paused.Request.URL); err != nil {
+				replyToPausedRequest(cdp, cdpSID, "Fetch.failRequest", map[string]any{
+					"requestId":   paused.RequestID,
+					"errorReason": "BlockedByClient",
+				})
+				return
+			}
 		}
-	}
-	go replyToPausedRequest(cdp, cdpSID, "Fetch.continueRequest", params)
+		params := map[string]any{"requestId": paused.RequestID}
+		if strings.EqualFold(paused.ResourceType, "Document") {
+			if sig := s.renderer.botSignatureHeaders(paused.Request.Method, paused.Request.URL); len(sig) > 0 {
+				params["headers"] = mergeCDPRequestHeaders(paused.Request.Headers, sig)
+			}
+		}
+		replyToPausedRequest(cdp, cdpSID, "Fetch.continueRequest", params)
+	}()
 }

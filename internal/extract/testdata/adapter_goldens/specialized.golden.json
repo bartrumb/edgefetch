@@ -44,7 +44,7 @@
       "returned": 4,
       "truncated": false
     },
-    "damaged": "96db29b40a8e3f0a"
+    "damaged": "290ef8fe8ed9fe84"
   },
   {
     "fixture": "default.json",
@@ -216,7 +216,7 @@
       "returned": 4,
       "truncated": false
     },
-    "damaged": "ed03e451388bb4f8"
+    "damaged": "c81d264d3c13d005"
   },
   {
     "fixture": "product-schema-price-and-groups.json",

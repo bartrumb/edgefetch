@@ -184,7 +184,7 @@
       "returned": 2,
       "truncated": false
     },
-    "damaged": "d74adbb7c01f40e4"
+    "damaged": "41c33134812d4d79"
   },
   {
     "fixture": "jotform-html.json",
@@ -406,7 +406,7 @@
           "platform": "typeform",
           "required": false,
           "source": "public-forms",
-          "title": "Looooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo",
+          "title": "Loooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooooo…",
           "type": "long_text"
         },
         {
@@ -559,6 +559,6 @@
       "truncated": true,
       "nextCursor": "25"
     },
-    "damaged": "e0f21f0fb8b32dd5"
+    "damaged": "28805c489af05264"
   }
 ]

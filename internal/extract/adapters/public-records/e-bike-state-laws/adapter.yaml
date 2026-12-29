@@ -70,20 +70,17 @@ htmlRoutes:
           tables:
             tbl:
               css: table
-              hasHeader: false
               maxRows: 26
               maxCols: 8
               minRows: 2
             tbl2:
               css: table
-              hasHeader: false
               maxRows: 26
               maxCols: 8
               minRows: 2
               nth: 2
             tbl3:
               css: table
-              hasHeader: false
               maxRows: 26
               maxCols: 8
               minRows: 2
@@ -227,6 +224,11 @@ htmlRoutes:
               maxChars: 500
         prose:
           cssHtmlToMd:
+            - "#contentWrapper"
+            - "#rcwContent"
+            - .rcw-content
+            - "#main-content"
+            - "#block-system-main"
             - main
             - article
             - "[role='main']"
@@ -236,6 +238,13 @@ htmlRoutes:
           cssHtmlToMdNoImages: true
           cssHtmlToMdExclude:
             - h1
+            - nav
+            - header
+            - footer
+            - aside
+            - .menu
+            - "#nav"
+            - "[role='navigation']"
           markdownFormatted: true
         _tblCnt:
           lenOf: cleanTbl
@@ -467,39 +476,33 @@ htmlRoutes:
             arrayPath: cleanTbl
             limit: 25
             autoColumns:
-              from: headerRow
-              defaultFirstHeader: Metric
+              from: firstRowKeys
               maxCols: 8
-              headerMaxChars: 64
+              headerMaxChars: 160
               cellMaxChars: 1000
               emptyValue: ""
               skipEmptyRows: true
-              headerFallback: Col {n}
           - heading: Legislative Table 2
             whenVar: _tblCnt
             arrayPath: cleanTbl2
             limit: 25
             autoColumns:
-              from: headerRow
-              defaultFirstHeader: Metric
+              from: firstRowKeys
               maxCols: 8
-              headerMaxChars: 64
+              headerMaxChars: 160
               cellMaxChars: 1000
               emptyValue: ""
               skipEmptyRows: true
-              headerFallback: Col {n}
           - heading: Legislative Table 3
             whenVar: _tblCnt
             arrayPath: cleanTbl3
             limit: 25
             autoColumns:
-              from: headerRow
-              defaultFirstHeader: Metric
+              from: firstRowKeys
               maxCols: 8
-              headerMaxChars: 64
+              headerMaxChars: 160
               cellMaxChars: 1000
               emptyValue: ""
               skipEmptyRows: true
-              headerFallback: Col {n}
           - heading: Statutory & Legislative Text
             textVar: prose

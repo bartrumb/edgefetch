@@ -170,16 +170,9 @@ func buildChromiumLaunchArgsWithSandbox(proxyAddr, userDir string, useSandbox bo
 	)
 	// Pipe transport without TCP: use inherited OS pipes (FD 3 / FD 4) on Linux, macOS, and Windows so neither Go nor
 	// Chromium ever opens a listening TCP DevTools socket (eliminating loopback /json/version and bridge races).
-	args = append(args, "--remote-debugging-pipe")
-	if runtime.GOOS == "linux" {
-		args = append(args,
-			"--use-gl=angle",
-			"--use-angle=swiftshader",
-			"--enable-unsafe-swiftshader",
-			"--ignore-gpu-blocklist",
-		)
-	} else {
-		args = append(args, "--disable-gpu")
+	args = append(args, "--remote-debugging-pipe", "--disable-gpu")
+	if !useSandbox {
+		args = append(args, "--disable-software-rasterizer", "--disable-webgl")
 	}
 	args = append(args, "about:blank")
 	return args

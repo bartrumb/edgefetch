@@ -108,7 +108,7 @@ routes:
           minLen: 1
           maxLen: 160
     twin:
-      fetchUrl: "https://search.maven.org/solrsearch/select?q=g:{g}+AND+a:{a}&rows=20&wt=json"
+      fetchUrl: "https://central.sonatype.com/solrsearch/select?q=g:{g}+AND+a:{a}&rows=20&wt=json"
       kind: json
       accept: application/json
       maxBytes: 4194304

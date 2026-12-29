@@ -139,10 +139,10 @@ func ValidRelayReplyStatus(isObject bool, status any) bool {
 	return ok && !math.IsNaN(n) && !math.IsInf(n, 0)
 }
 
-// EffectivePauseMs returns pauseMs clamped to [1, MaxPauseMs], or DefaultPauseMs when unset.
+// EffectivePauseMs returns pauseMs clamped to [DefaultPauseMs, MaxPauseMs], or DefaultPauseMs when unset.
 func EffectivePauseMs(pauseMs int) int64 {
 	if pauseMs >= 1 {
-		return int64(min(pauseMs, MaxPauseMs))
+		return int64(min(max(pauseMs, DefaultPauseMs), MaxPauseMs))
 	}
 	return DefaultPauseMs
 }

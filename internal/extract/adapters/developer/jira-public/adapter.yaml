@@ -345,7 +345,6 @@ htmlRoutes:
           - issue does not exist
           - you can't view this issue
           - id="login-form"
-          - log in to jira
         requireVars:
           - rawTitle
           - hasContent

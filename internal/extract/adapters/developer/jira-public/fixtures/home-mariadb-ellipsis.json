@@ -1,0 +1,13 @@
+{
+  "adapterId": "jira-public",
+  "mode": "twin",
+  "inputUrl": "https://home.jira.mariadb.org/rest/api/2/issue/MDEV-30001",
+  "expectedFetchUrl": "https://home.jira.mariadb.org/rest/api/2/issue/MDEV-30001",
+  "mockPayload": "{\"key\":\"MDEV-30001\",\"fields\":{\"summary\":\"Checkpoint flush stalls under heavy write load\",\"issuetype\":{\"name\":\"Bug\"},\"status\":{\"name\":\"Open\"},\"priority\":{\"name\":\"Major\"},\"project\":{\"key\":\"MDEV\",\"name\":\"MariaDB Server\"},\"reporter\":{\"displayName\":\"QA Engineer\"},\"created\":\"2026-12-01T10:00:00.000+0000\",\"updated\":\"2026-12-28T15:30:00.000+0000\",\"description\":\"When concurrent write transactions saturate the InnoDB redo log during backup checkpointing, background page flushing lags behind the checkpoint watermark and stalls foreground writers for several seconds until dirty buffer pool pages are drained and persisted cleanly to disk across multiple tablespaces without losing durability guarantees.\"}}",
+  "expectTitleIncludes": "[MDEV-30001] Checkpoint flush stalls under heavy write load",
+  "expectMarkdownIncludes": [
+    "`MDEV-30001`",
+    "MariaDB Server",
+    "background page flushing lags"
+  ]
+}

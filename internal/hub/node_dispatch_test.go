@@ -1255,3 +1255,19 @@ func TestTargetAgentWaitsForBusyNodeWhenFallbackCrawlerConfigured(t *testing.T) 
 		t.Fatalf("target=auto with busy nodes and FallbackCrawler: status=%d via=%q fallbackHits=%d err=%v reply=%+v", statusAuto, viaAuto, fallbackHits.Load(), errAuto, replyAuto)
 	}
 }
+
+func TestNodeDispatchFloorsPauseMsAtDefault(t *testing.T) {
+	srv := &Server{}
+	d := newNodeDispatch(context.Background(), srv, crawl.FetchCall{
+		MaxSeconds: 10,
+		Options:    crawl.Options{IncludeBody: true, PauseMs: 1},
+		Requests:   []crawl.Request{{ID: "0", URL: "https://shop.example.com/a", Kind: classify.KindPage}},
+	}, "", nil, false)
+	if d.call.Options.PauseMs != int(nodecall.DefaultPauseMs) {
+		t.Fatalf("newNodeDispatch PauseMs = %d, want %d", d.call.Options.PauseMs, nodecall.DefaultPauseMs)
+	}
+	part := d.partFor([]int{0})
+	if part.Options.PauseMs != int(nodecall.DefaultPauseMs) {
+		t.Fatalf("partFor PauseMs = %d, want %d", part.Options.PauseMs, nodecall.DefaultPauseMs)
+	}
+}

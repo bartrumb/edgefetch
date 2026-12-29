@@ -1,0 +1,12 @@
+{
+  "adapterId": "bts-transtats",
+  "mode": "twin",
+  "inputUrl": "https://data.bts.gov/d/crem-w557",
+  "expectedFetchUrl": "https://data.bts.gov/api/views/crem-w557.json",
+  "mockPayload": "{\"id\":\"crem-w557\",\"name\":\"Monthly Transportation Statistics\",\"attribution\":\"Bureau of Transportation Statistics\",\"category\":\"Transportation\",\"description\":\"<p>Monthly Transportation Statistics provides comprehensive multimodal indicators covering freight tonnage, passenger air travel, highway vehicle miles traveled, transit ridership, maritime port throughput, rail carloads, and transportation price indexes published monthly by the Bureau of Transportation Statistics for federal policy analysis.</p>\",\"rowsUpdatedAt\":1700000000,\"columns\":[{\"fieldName\":\"date\",\"name\":\"Date\",\"dataTypeName\":\"calendar_date\"},{\"fieldName\":\"freight_tsi\",\"name\":\"Freight TSI\",\"dataTypeName\":\"number\"}]}",
+  "expectTitleIncludes": "Monthly Transportation Statistics",
+  "expectMarkdownIncludes": [
+    "crem-w557",
+    "freight_tsi"
+  ]
+}

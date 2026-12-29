@@ -29,6 +29,7 @@ const (
 	DefaultMaxSeconds        = 600
 	MaxMaxSeconds            = 1800
 	MaxConcurrentServerCalls = 4
+	MinServerPauseMs         = 1000
 )
 
 // FetchCall is the wire payload accepted by `POST /fetch` and WebSocket `dispatch`.
@@ -396,6 +397,9 @@ func NewAuthenticatedHandler(c *Crawler, allow func(*url.URL) error, bearerToken
 		if code, msg, ok := ValidateCallWithCrawler(c, call, allow); !ok {
 			writeHTTPError(w, http.StatusBadRequest, code, msg)
 			return
+		}
+		if call.Options.PauseMs > 0 && call.Options.PauseMs < MinServerPauseMs {
+			call.Options.PauseMs = MinServerPauseMs
 		}
 		reply := ExecuteCallWithTrace(r.Context(), c, call, r.Header, CallLogger(c.Logger(), r.Header), nil)
 		writeJSON(w, http.StatusOK, reply)

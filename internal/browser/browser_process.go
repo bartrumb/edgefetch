@@ -163,6 +163,7 @@ func buildChromiumLaunchArgsWithSandbox(proxyAddr, userDir string, useSandbox bo
 		"--no-first-run",
 		"--no-default-browser-check",
 		"--hide-scrollbars",
+		"--block-new-web-contents",
 		proxyFlag,
 		"--proxy-bypass-list=<-loopback>",
 		"--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1",
@@ -421,10 +422,19 @@ func (r *Renderer) launchAndDialLocked(ctx context.Context, proxyAddr string, us
 	}
 
 	args := buildChromiumLaunchArgsWithSandbox(proxyAddr, userDir, useSandbox)
+	var tailFlags []string
+	if ua := strings.TrimSpace(r.userAgent); ua != "" {
+		// Set the process-wide default User-Agent before Chromium creates any target so popups,
+		// cross-origin iframes (OOPIFs), and favicons identify as EdgeFetch from byte 0.
+		tailFlags = append(tailFlags, "--user-agent="+ua)
+	}
 	if len(r.extraFlags) > 0 {
-		// Insert test-only flags before the trailing "about:blank" positional argument.
+		tailFlags = append(tailFlags, r.extraFlags...)
+	}
+	if len(tailFlags) > 0 {
+		// Insert extra flags before the trailing "about:blank" positional argument.
 		tail := args[len(args)-1]
-		args = append(append([]string(nil), args[:len(args)-1]...), r.extraFlags...)
+		args = append(append([]string(nil), args[:len(args)-1]...), tailFlags...)
 		args = append(args, tail)
 	}
 	return r.launchAndDialPipeLocked(ctx, userDir, args, startupWait)
@@ -568,6 +578,7 @@ func (r *Renderer) ensureBrowser(ctx context.Context) (*cdpConn, error) {
 	r.userDataDir = userDir
 	r.cdp = conn
 	r.lastUsedAt = time.Now()
+	r.enableBrowserDocumentGuardLocked(ctx, conn)
 	if r.log != nil {
 		r.log.Info("browser_started",
 			slog.String("bin", r.chromeBin),
@@ -600,6 +611,7 @@ func (r *Renderer) idleReaperLoop(target *cdpConn) {
 					s.stopFetch()
 					expired = append(expired, s)
 					delete(r.sessions, id)
+					delete(r.activeByTarget, s.targetID)
 				}
 			}
 			r.mu.Unlock()
@@ -632,6 +644,7 @@ func (r *Renderer) shutdownLocked() {
 		s.stopFetch()
 	}
 	r.sessions = make(map[string]*retainedSession)
+	r.activeByTarget = make(map[string]*retainedSession)
 	r.taintedByHeaders = false
 	if r.cdp != nil {
 		_ = r.cdp.close()

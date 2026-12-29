@@ -7,5 +7,12 @@
   "expectMarkdownIncludes": [
     "Run the checks in this order.",
     "Tam Reed"
+  ],
+  "formatterOnlyNegativeCases": [
+    {
+      "name": "jira-browse-not-confluence",
+      "inputUrl": "https://tracker.lumo-lamps.example/browse/OPS-42",
+      "payload": "<!doctype html><html lang=\"en\"><head><title>[OPS-42] Release checklist - Tracker</title><meta name=\"confluence-base-url\" content=\"https://tracker.lumo-lamps.example\"></head><body><div id=\"main-content\" class=\"wiki-content\"><p>Issue summary text that must be rejected by _notJiraBrowse even when Confluence markers are present.</p></div></body></html>"
+    }
   ]
 }

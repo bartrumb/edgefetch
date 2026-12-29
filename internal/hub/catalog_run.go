@@ -352,12 +352,14 @@ func (r *catalogRun) finish() {
 			r.sum.ArtifactID = id
 		}
 	}
-	if products, old, ok := r.h.catSt.lastComplete(r.ownerKey, r.sum); ok {
-		if warning, previous, shrunk := catalog.EvaluateShrinkGuard(products, len(r.records)); shrunk {
-			r.sum.Warning, r.sum.PreviousProducts = warning, &previous
-		}
-		if old != nil && r.sum.Status == catalog.StatusComplete {
-			r.sum.Diff = ptr(catalog.ComputeCatalogSnapshotDiff(*old, hashes))
+	if r.sum.Status == catalog.StatusComplete {
+		if products, old, ok := r.h.catSt.lastComplete(r.ownerKey, r.sum); ok {
+			if warning, previous, shrunk := catalog.EvaluateShrinkGuard(products, len(r.records)); shrunk {
+				r.sum.Warning, r.sum.PreviousProducts = warning, &previous
+			}
+			if old != nil {
+				r.sum.Diff = ptr(catalog.ComputeCatalogSnapshotDiff(*old, hashes))
+			}
 		}
 	}
 	r.h.catSt.remember(storedCatalogRun{UserID: r.ownerKey, Summary: r.sum, Hashes: &hashes, Records: r.records, Bytes: r.bytes})

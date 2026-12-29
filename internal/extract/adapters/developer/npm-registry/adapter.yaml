@@ -38,6 +38,18 @@ routes:
             - v
             - param: requestedVer
               charset: url_seg
+        - hosts:
+            - registry.npmjs.org
+          pathPrefix: "/@"
+          exactSegments: true
+          pathSegments:
+            - param: scopeNoAt
+              stripPrefix: "@"
+              charset: npm_pkg
+            - param: pkg
+              charset: npm_pkg
+            - param: requestedVer
+              charset: url_seg
     twin:
       fetchUrl: "https://registry.npmjs.org/@{scopeNoAt}%2F{pkg}"
       # The full packument (README included) when it fits the 4 MiB twin ceiling; the per-version document otherwise.
@@ -224,6 +236,7 @@ routes:
               charset: npm_pkg
         - hosts:
             - registry.npmjs.org
+          pathPrefix: "/@"
           exactSegments: true
           pathSegments:
             - param: scopeNoAt
@@ -412,6 +425,14 @@ routes:
             - param: pkg
               charset: npm_pkg
             - v
+            - param: requestedVer
+              charset: url_seg
+        - hosts:
+            - registry.npmjs.org
+          exactSegments: true
+          pathSegments:
+            - param: pkg
+              charset: npm_pkg
             - param: requestedVer
               charset: url_seg
     twin:

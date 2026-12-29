@@ -1,6 +1,7 @@
 package dsl
 
 import (
+	"strings"
 	"testing"
 )
 
@@ -228,4 +229,36 @@ func FuzzAutoColumnsHeaderRecordsAndRowHref(f *testing.F) {
 			}
 		}
 	})
+}
+
+func TestAutoColumnsRowRecordsTruncateWithEllipsis(t *testing.T) {
+	spec := Spec{
+		DSL:    2,
+		Source: SourceSpec{Kind: "json"},
+		Emit: EmitSpec{
+			TitleTemplate: "Row Records",
+			Sections: []SectionSpec{
+				{
+					Heading:   "Items",
+					ArrayPath: "rows",
+					AutoColumns: &AutoColumnsSpec{
+						From: AutoColumnsFromFirstRowKeys,
+						Records: &AutoColumnsRecordsSpec{
+							Keys:     "row",
+							MaxChars: 24,
+						},
+					},
+				},
+			},
+		},
+	}
+	payload := `{"rows":[{"name":"Alpha","summary":"Giant sequoias grow very tall in the Sierra Nevada mountains"}]}`
+	doc, ok := Execute(spec, Input{Body: payload, URL: "https://example.com/rows"}, ExecuteOptions{})
+	if !ok || doc == nil || len(doc.Records) != 1 {
+		t.Fatalf("Execute failed: ok=%v doc=%+v", ok, doc)
+	}
+	got, _ := doc.Records[0]["summary"].(string)
+	if !strings.HasSuffix(got, "…") {
+		t.Fatalf("expected truncated row record field to end with ellipsis, got %q", got)
+	}
 }

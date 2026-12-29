@@ -1,0 +1,12 @@
+{
+  "adapterId": "cms-data",
+  "mode": "twin",
+  "inputUrl": "https://data.cms.gov/provider-data/api/1/metastore/schemas/dataset/items/mj5m-pzi6",
+  "expectedFetchUrl": "https://data.cms.gov/provider-data/api/1/metastore/schemas/dataset/items/mj5m-pzi6",
+  "mockPayload": "{\"identifier\":\"mj5m-pzi6\",\"title\":\"National Downloadable File\",\"description\":\"The National Downloadable File provides authoritative directory records for physicians, nurse practitioners, physician assistants, and other individual clinicians enrolled in Medicare, including clinical specialty classifications, practice locations, hospital affiliations, group assignments, and telehealth availability across the United States.\",\"modified\":\"2026-11-01\",\"accessLevel\":\"public\",\"publisher\":{\"name\":\"Centers for Medicare & Medicaid Services (CMS)\"},\"distribution\":[{\"format\":\"csv\",\"mediaType\":\"text/csv\",\"downloadURL\":\"https://data.cms.gov/provider-data/sites/default/files/resources/mj5m-pzi6.csv\"}]}",
+  "expectTitleIncludes": "National Downloadable File",
+  "expectMarkdownIncludes": [
+    "mj5m-pzi6",
+    "Centers for Medicare & Medicaid Services"
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "adapterId": "shopify",
+  "mode": "html",
+  "inputUrl": "https://gear.example.com/products/trail-kit",
+  "mockPayload": "<!doctype html><html><head><title>[Pro] Trail Kit — Gear</title><script>window.Shopify = { shop: 'gear.myshopify.com', currency: { active: 'USD' } };</script><script type=\"application/json\" id=\"ProductJson-product\">{\"id\":42,\"title\":\"[Pro] Trail *Kit*\",\"handle\":\"trail-kit\",\"vendor\":\"Acme [Labs]\",\"product_type\":\"Bikes & Gear\",\"published_at\":\"2026-01-10T00:00:00Z\",\"variants\":[{\"id\":99,\"title\":\"[Small] / Blue\",\"sku\":\"TK-S\",\"price\":12995,\"available\":true,\"options\":[\"[Small]\",\"Blue\"]}]}</script></head><body><main><h1>[Pro] Trail *Kit*</h1></main></body></html>",
+  "expectTitleIncludes": "\\[Pro\\] Trail \\*Kit\\*",
+  "expectMarkdownIncludes": [
+    "\\[Pro\\] Trail",
+    "Acme \\[Labs\\]"
+  ]
+}

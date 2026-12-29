@@ -8,11 +8,11 @@
     "url": "https://github.com/bartrumb/edgefetch",
     "source": "github"
   },
-  "version": "2.9.31",
+  "version": "2.9.32",
   "packages": [
     {
       "registryType": "oci",
-      "identifier": "ghcr.io/bartrumb/edgefetch-agent:2.9.31-lite",
+      "identifier": "ghcr.io/bartrumb/edgefetch-agent:2.9.32-lite",
       "runtimeHint": "docker",
       "transport": {
         "type": "stdio"

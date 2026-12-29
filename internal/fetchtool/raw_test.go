@@ -50,7 +50,7 @@ func TestReadRawListOfAddresses(t *testing.T) {
 	}
 	var got, want map[string]any
 	_ = json.Unmarshal([]byte(call.Body), &got)
-	_ = json.Unmarshal([]byte(`{"maxSeconds":9,"options":{"includeBody":true,"respectRobots":true,"concurrency":2,"pauseMs":5},
+	_ = json.Unmarshal([]byte(`{"maxSeconds":9,"options":{"includeBody":true,"respectRobots":true,"concurrency":2,"pauseMs":1000},
 		"requests":[{"id":"b-1","url":"https://a.example/","kind":"page"},{"id":"b-2","url":"https://b.example/","kind":"page"}]}`), &want)
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("%s", call.Body)

@@ -1,5 +1,35 @@
 [
   {
+    "fixture": "bullseye-example.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Summit Cycle Supply",
+      "markdown": "# Summit Cycle Supply\n\n- **Locations**: 1\n\n## Locations\n\n| Name | Address | City / State / Postal | Phone | Coordinates |\n| --- | --- | --- | --- | --- |\n| Summit Cycle Supply | 120 Pine St | Boulder, CO 80302 | 303-555-0144 | 40.01500, -105.27050 |",
+      "links": [
+        "https://summitcycle.example/"
+      ],
+      "records": [
+        {
+          "address": "120 Pine St",
+          "city": "Boulder",
+          "country": "US",
+          "id": "502",
+          "lat": 40.015,
+          "lng": -105.2705,
+          "name": "Summit Cycle Supply",
+          "phone": "303-555-0144",
+          "postalCode": "80302",
+          "state": "CO",
+          "url": "https://summitcycle.example/"
+        }
+      ],
+      "total": 1,
+      "returned": 1
+    },
+    "damaged": "149f8a20e0f58f77"
+  },
+  {
     "fixture": "default.json",
     "case": "positive",
     "ok": true,

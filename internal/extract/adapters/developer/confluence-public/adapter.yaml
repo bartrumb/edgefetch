@@ -145,12 +145,13 @@ htmlRoutes:
     dslV2:
       guard:
         rejectAnyProbe: [ 'id="login-form"' ]
-        requireVars: [ _page, _noError, _noLogin, title, body ]
+        requireVars: [ _page, _notJiraBrowse, _noError, _noLogin, title, body ]
       source: { kind: html }
       vars:
-        _marker: { regexExtract: { source: raw, pattern: '(?i)(ajs-site-title|confluence-base-url|ak-renderer-document|contentLayout2|wiki-content)', group: 1 } }
+        _marker: { regexExtract: { source: raw, pattern: '(?i)(confluence-base-url|ajs-space-key|ajs-page-id|contentLayout2|wiki-content)', group: 1 } }
         _address: { template: '{requestUrl}', steps: [ { op: regex, mode: match, pattern: '(?i)^https?://[^/]*\.atlassian\.net/(?:[^?#]*/)?wiki/' } ] }
         _page: { coalesceVars: [ _address, _marker ] }
+        _notJiraBrowse: { template: '{requestUrl}', steps: [ { op: when, when: { op: matches, value: '(?i)/(?:jira/)?browse/[A-Z][A-Z0-9_]*-\d+(?:[/?#]|$)', not: true } } ] }
         # Only an error text in the article box: the page does not exist or is private.
         _errorText: { cssText: [ '.ak-renderer-document', '.wiki-content', '#main-content', main ], steps: [ { op: plainField, maxChars: 400 }, { op: regex, mode: replace, pattern: '(?i)^\W*(?:(?:we[''\x{2019}]?re sorry|we are sorry|sorry|oops|error|notice|warning)\W+)+', to: '' }, { op: regex, mode: match, pattern: '(?i)^\W*(?:40[34](?:\W*$|\s+(?:page|article))|(?:page|article|discussion|topic|post) (?:was )?not found|not found\W*$|access denied(?:\W*$|[.!])|forbidden\W*$|you (?:don[''\x{2019}]?t|do not) have permission|error 40[34]\W*$|the (?:page|article|discussion|topic|post) you (?:requested|(?:are|were) looking for)|we (?:could|can)(?: ?not|n[''\x{2019}]?t) find|this (?:article|page) (?:is no longer available|does(?: not|n[''\x{2019}]?t) exist|(?:could|can)(?: ?not|[''\x{2019}]?t) be found))' } ] }
         # The title and the first heading of an error page.
@@ -166,7 +167,7 @@ htmlRoutes:
         _noLogin: { literal: '1', steps: [ { op: when, when: { var: _login, op: truthy, not: true } } ] }
         rendered: { cssHtmlToMd: [ '.ak-renderer-document', '.wiki-content' ], cssHtmlToMdExclude: [ 'script, style, noscript' ] }
         # Themes rename the article box; other boxes count only on a page that names itself Confluence.
-        _siteMeta: { metaKeys: [ ajs-site-title, confluence-base-url ], steps: [ { op: plainField, maxChars: 160 } ] }
+        _siteMeta: { metaKeys: [ confluence-base-url, ajs-space-key ], steps: [ { op: plainField, maxChars: 160 } ] }
         _layout: { cssAttr: { selector: '.contentLayout2', attr: class } }
         _confluence: { coalesceVars: [ _address, _siteMeta, _layout ] }
         themed: { whenVars: [ _confluence ], cssHtmlToMd: [ '#main-content', article, main ], cssHtmlToMdExclude: [ 'script, style, noscript' ], steps: [ { op: stripLeadingH1 } ] }

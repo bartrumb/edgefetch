@@ -12,5 +12,19 @@
       ]
     },
     "damaged": "79e6e3595d4c1b51"
+  },
+  {
+    "fixture": "unversioned-log4j-stable.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "org.apache.logging.log4j:log4j-core:2.26.1 (Maven Central)",
+      "publishedTime": "2025-10-09",
+      "markdown": "# org.apache.logging.log4j:log4j-core:2.26.1 (Maven Central)\n\n- **Maven Coordinate**: `org.apache.logging.log4j:log4j-core:2.26.1`\n- **Gradle**: `implementation(\"org.apache.logging.log4j:log4j-core:2.26.1\")`\n- **Packaging**: jar\n- **Published**: 2025-10-09\n- **Versions**: 79\n- **Classifiers / Files**: `.jar`, `-sources.jar`",
+      "links": [
+        "https://central.sonatype.com/artifact/org.apache.logging.log4j/log4j-core"
+      ]
+    },
+    "damaged": "335dfea54cf30638"
   }
 ]

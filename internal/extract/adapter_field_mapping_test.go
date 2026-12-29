@@ -89,10 +89,14 @@ func TestMavenCentralVersionedRouteUsesSonatypeSolr(t *testing.T) {
 		t.Fatalf("expected no Versions / empty Classifiers bullets from gav docs, got:\n%s", doc.Markdown)
 	}
 
-	// The unversioned artifact-summary route also uses central.sonatype.com.
+	// The unversioned artifact-summary route requests descending semver-sorted docs and selects the newest stable release.
 	summary, ok := ResolveDeclarativeTwin("https://central.sonatype.com/artifact/com.fasterxml.jackson.core/jackson-databind")
-	if !ok || summary.FetchURL != "https://central.sonatype.com/solrsearch/select?q=g:com.fasterxml.jackson.core+AND+a:jackson-databind&rows=20&wt=json" {
+	if !ok || summary.FetchURL != "https://central.sonatype.com/solrsearch/select?q=g:com.fasterxml.jackson.core+AND+a:jackson-databind&rows=50&wt=json&sort=v+desc" {
 		t.Fatalf("unexpected unversioned maven-central twin: ok=%v twin=%+v", ok, summary)
+	}
+	sDoc, sOK := summary.Format(`{"response":{"numFound":79,"docs":[{"id":"org.apache.logging.log4j:log4j-core:3.0.0-beta3","g":"org.apache.logging.log4j","a":"log4j-core","v":"3.0.0-beta3","p":"jar","timestamp":1730000000000,"ec":[".jar"]},{"id":"org.apache.logging.log4j:log4j-core:2.26.1","g":"org.apache.logging.log4j","a":"log4j-core","v":"2.26.1","p":"jar","timestamp":1760000000000,"ec":[".jar","-sources.jar"]}]}}`)
+	if !sOK || sDoc == nil || sDoc.Title != "org.apache.logging.log4j:log4j-core:2.26.1 (Maven Central)" || !strings.Contains(sDoc.Markdown, "- **Versions**: 79") {
+		t.Fatalf("expected unversioned maven-central route to pick latest stable 2.26.1 with Versions: 79, got ok=%v doc=%+v", sOK, sDoc)
 	}
 }
 

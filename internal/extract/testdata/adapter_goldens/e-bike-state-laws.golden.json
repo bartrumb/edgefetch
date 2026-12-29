@@ -1,5 +1,29 @@
 [
   {
+    "fixture": "colorado-headerless-table.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Electric Bicycles",
+      "markdown": "# Electric Bicycles\n\n- **Jurisdiction**: Colorado\n- **Statute Citations**: `C.R.S. § 42-1-102`\n- **E-Bike Classes Referenced**: Class 1, Class 2, Class 3\n\n## State Statute \u0026 Legislative Table\n\n- **Class 1**: An electric bicycle that only provides assistance when the rider is pedaling and ceases to provide assistance when the bicycle reaches 20 mph.\n\n- **Class 2**: An electric bicycle equipped with a motor that may be used exclusively to propel the bicycle and is not capable of providing assistance when the bicycle reaches 20 mph.\n\n- **Class 3**: An electric bicycle that only provides assistance when the rider is pedaling and ceases to provide assistance when the bicycle reaches 28 mph.\n\n## Statutory \u0026 Legislative Text\n\nUnder C.R.S. § 42-1-102, Colorado defines three classes of electrical assisted bicycles.\n\n| Class 1 | An electric bicycle that only provides assistance when the rider is pedaling and ceases to provide assistance when the bicycle reaches 20 mph. |\n| --- | --- |\n| Class 2 | An electric bicycle equipped with a motor that may be used exclusively to propel the bicycle and is not capable of providing assistance when the bicycle reaches 20 mph. |\n| Class 3 | An electric bicycle that only provides assistance when the rider is pedaling and ceases to provide assistance when the bicycle reaches 28 mph. |",
+      "records": [
+        {
+          "citations": [
+            "C.R.S. § 42-1-102"
+          ],
+          "ebikeClasses": [
+            "Class 1",
+            "Class 2",
+            "Class 3"
+          ],
+          "jurisdiction": "Colorado",
+          "title": "Electric Bicycles"
+        }
+      ]
+    },
+    "damaged": "b049038c602c3313"
+  },
+  {
     "fixture": "default.json",
     "case": "positive",
     "ok": true,

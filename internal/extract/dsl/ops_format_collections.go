@@ -957,6 +957,23 @@ func extractGitlabBlobPlainSource(raw any) string {
 	return plain
 }
 
+func isSECodePrecedingLine(line string) bool {
+	tr := strings.TrimSpace(line)
+	if tr == "" {
+		return true
+	}
+	if strings.HasPrefix(tr, "<!--") && strings.HasSuffix(tr, "-->") {
+		return true
+	}
+	low := strings.ToLower(tr)
+	switch low {
+	case "<br>", "<br/>", "<br />", "<hr>", "<hr/>", "<hr />",
+		"</p>", "</div>", "</blockquote>", "</ul>", "</ol>", "</table>", "</pre>", "</details>", "</summary>":
+		return true
+	}
+	return false
+}
+
 func cleanStackExchangeMarkdown(raw any) string {
 	s, isS := raw.(string)
 	if !isS || strings.TrimSpace(s) == "" {
@@ -964,22 +981,75 @@ func cleanStackExchangeMarkdown(raw any) string {
 	}
 	decoded := stdhtml.UnescapeString(strings.ReplaceAll(s, "\r\n", "\n"))
 	lines := strings.Split(decoded, "\n")
+	out := make([]string, 0, len(lines)+8)
 	inFence := false
-	for i, line := range lines {
+	inIndented := false
+	canStartIndented := true
+	closeIndented := func() {
+		if !inIndented {
+			return
+		}
+		trailingBlanks := 0
+		for len(out) > 0 && strings.TrimSpace(out[len(out)-1]) == "" {
+			out = out[:len(out)-1]
+			trailingBlanks++
+		}
+		out = append(out, "```")
+		for k := 0; k < trailingBlanks; k++ {
+			out = append(out, "")
+		}
+		inIndented = false
+	}
+	for _, line := range lines {
 		tr := strings.TrimLeft(line, " \t")
-		if strings.HasPrefix(tr, "```") || strings.HasPrefix(tr, "~~~") {
+		isBlank := strings.TrimSpace(line) == ""
+		if !inIndented && (strings.HasPrefix(tr, "```") || strings.HasPrefix(tr, "~~~")) {
 			inFence = !inFence
+			out = append(out, line)
+			canStartIndented = false
 			continue
 		}
-		if inFence || strings.HasPrefix(line, "    ") || strings.HasPrefix(line, "\t") {
+		if inFence {
+			out = append(out, line)
+			canStartIndented = isSECodePrecedingLine(line)
+			continue
+		}
+		isIndented := strings.HasPrefix(line, "    ") || strings.HasPrefix(line, "\t")
+		if inIndented {
+			if isIndented {
+				if strings.HasPrefix(line, "    ") {
+					out = append(out, line[4:])
+				} else {
+					out = append(out, line[1:])
+				}
+				canStartIndented = false
+				continue
+			}
+			if isBlank {
+				out = append(out, "")
+				canStartIndented = true
+				continue
+			}
+			closeIndented()
+		} else if isIndented && canStartIndented {
+			inIndented = true
+			out = append(out, "```")
+			if strings.HasPrefix(line, "    ") {
+				out = append(out, line[4:])
+			} else {
+				out = append(out, line[1:])
+			}
+			canStartIndented = false
 			continue
 		}
 		for _, tag := range []string{"<sub>", "</sub>", "<sup>", "</sup>", "<kbd>", "</kbd>"} {
 			line = strings.ReplaceAll(line, tag, "")
 		}
-		lines[i] = line
+		out = append(out, line)
+		canStartIndented = isSECodePrecedingLine(line)
 	}
-	return strings.TrimSpace(strings.Join(lines, "\n"))
+	closeIndented()
+	return strings.TrimSpace(strings.Join(out, "\n"))
 }
 
 func lookupPubchemTocField(obj map[string]any, targetHeading string, depth int) string {

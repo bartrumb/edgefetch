@@ -109,3 +109,30 @@ test('fixture-secret-redactor: catches and redacts a base64-encoded Google API k
   assert.match(failCheck.stderr, /google_api_key_base64/);
   assert.equal(failCheck.stderr.includes(encoded), false, 'error output must never echo the encoded key');
 });
+
+test('fixture-secret-redactor: redacts hyphenated New Relic license keys and Sentry public DSNs deterministically', () => {
+  const nrKey = ['NRJS', '13df6e2fc0ee7a20d35'].join('-');
+  const sentryKey = ['00001111', '22223333', '44445555', '66667777'].join('');
+  const sentryDsn = `https://${sentryKey}@o4501234.ingest.us.sentry.io/4509876`;
+  const payload = JSON.stringify({
+    nreum: `{"licenseKey":"${nrKey}","applicationID":"556873673"}`,
+    dsn: sentryDsn,
+  });
+
+  const hits = scanTextForSecrets(payload);
+  assert.equal(hits.length, 2);
+  assert.deepEqual(
+    hits.map((h) => h.kind),
+    ['newrelic_browser_license_key', 'sentry_public_dsn'],
+  );
+
+  const res = redactFixtureSecrets(payload);
+  assert.equal(res.counts.newrelic_browser_license_key, 1);
+  assert.equal(res.counts.sentry_public_dsn, 1);
+  assert.equal(res.redacted.length, payload.length);
+  assert.equal(res.redacted.includes(nrKey), false);
+  assert.equal(res.redacted.includes(sentryKey), false);
+  assert.equal(res.redacted.includes('@o4501234.ingest.us.sentry.io/4509876'), true);
+  assert.equal(scanTextForSecrets(res.redacted).length, 0);
+  assert.equal(redactFixtureSecrets(res.redacted).totalRedacted, 0);
+});

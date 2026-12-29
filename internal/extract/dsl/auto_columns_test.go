@@ -113,7 +113,7 @@ func TestAutoColumnsRecords(t *testing.T) {
 		{
 			name: "row keys after exclude, maxFields non-empty",
 			ac:   `{"from": "firstRowKeys", "exclude": {"prefixes": [":@"]}, "maxCols": 1, "records": {"keys": "row", "maxFields": 3, "maxChars": 2}}`,
-			want: map[string]any{"a": "on", "b": "tw", "d": "fo"},
+			want: map[string]any{"a": "o…", "b": "t…", "d": "f…"},
 		},
 	}
 	for _, tc := range cases {

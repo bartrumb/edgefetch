@@ -7,7 +7,9 @@ dsl: 2
 description: Universal Jira Server/DC/Cloud extractor supporting direct /rest/api/2|3/issue/ JSON endpoints and robots-compliant /browse/ SSR HTML extraction.
 domains:
   - jira.mariadb.org
+  - home.jira.mariadb.org
   - jira.atlassian.com
+  - issues.apache.org
 universalEngine: true
 auth_mode: pub
 min_interval_ms: 2000
@@ -15,6 +17,312 @@ exampleUrls:
   - https://jira.atlassian.com/rest/api/2/issue/JRASERVER-71500
   - https://jira.mariadb.org/rest/api/2/issue/MDEV-30000
   - https://jira.mariadb.org/browse/MDEV-30000
+dslV2:
+  source:
+    kind: json
+  guard:
+    rejectJsonError: true
+    rejectWhen:
+      - fields:
+          - error
+          - errors
+          - errorMessages
+          - error_message
+          - errorMessage
+          - errorCode
+          - fault
+          - exception
+        fieldTypes:
+          - string
+        op: matches
+        value: \S
+      - field: error
+        op: equals
+        value: "true"
+        fieldTypes:
+          - bool
+      - field: errorCode
+        op: notEquals
+        value: "0"
+        fieldTypes:
+          - number
+      - field: type
+        op: equals
+        value: error
+        ignoreCase: true
+      - field: status
+        op: matches
+        value: ^(?i)\s*(?:error|err|fail|failed|not_found|permission_denied|unauthenticated|notauthenticated|unauthorized|not_authorized|invalid_argument|forbidden)\s*$
+        fieldTypes:
+          - string
+      - field: code
+        op: matches
+        value: ^(?i)\s*(?:not_found|unauthorized|rest_)
+        fieldTypes:
+          - string
+      - all:
+          - field: .
+            op: lenLte
+            num: 4
+          - any:
+              - fields:
+                  - message
+                  - detail
+                fieldTypes:
+                  - string
+                  - number
+                  - bool
+                op: matches
+                value: (?i)(?:not found|unauthorized|invalid|forbidden|missing authentication|api key|api_key_missing|invalid_token|access token|rate limit|does not exist|no http resource|notauthenticated|login required|authentication|missing)
+    requireWhen:
+      - field: fields
+        op: lenGte
+        num: 1
+        fieldTypes:
+          - object
+    requireVars:
+      - key
+      - summary
+    rejectStrictJsonError: true
+  collections:
+    rawComments:
+      arrayPath: fields.comment.comments
+      limit: 10
+  vars:
+    key:
+      paths:
+        - key
+      pathTypes:
+        - string
+        - number
+        - bool
+      steps:
+        - op: plainField
+          maxChars: 64
+    summary:
+      paths:
+        - fields.summary
+      pathTypes:
+        - string
+        - number
+        - bool
+      steps:
+        - op: plainField
+          maxChars: 240
+    issueType:
+      paths:
+        - fields.issuetype.name
+      pathTypes:
+        - string
+        - number
+        - bool
+      steps:
+        - op: plainField
+          maxChars: 64
+    status:
+      paths:
+        - fields.status.name
+      pathTypes:
+        - string
+        - number
+        - bool
+      steps:
+        - op: plainField
+          maxChars: 64
+    priority:
+      paths:
+        - fields.priority.name
+      pathTypes:
+        - string
+        - number
+        - bool
+      steps:
+        - op: plainField
+          maxChars: 64
+    resolution:
+      paths:
+        - fields.resolution.name
+      pathTypes:
+        - string
+        - number
+        - bool
+      steps:
+        - op: plainField
+          maxChars: 64
+    projName:
+      paths:
+        - fields.project.name
+      pathTypes:
+        - string
+        - number
+        - bool
+      steps:
+        - op: plainField
+          maxChars: 120
+    projKey:
+      paths:
+        - fields.project.key
+      pathTypes:
+        - string
+        - number
+        - bool
+      steps:
+        - op: plainField
+          maxChars: 48
+    project:
+      coalesceVars:
+        - projName
+        - projKey
+    reporter:
+      paths:
+        - fields.reporter.displayName
+      pathTypes:
+        - string
+        - number
+        - bool
+      steps:
+        - op: plainField
+          maxChars: 120
+    assignee:
+      paths:
+        - fields.assignee.displayName
+      pathTypes:
+        - string
+        - number
+        - bool
+      steps:
+        - op: plainField
+          maxChars: 120
+    created:
+      paths:
+        - fields.created
+      pathTypes:
+        - string
+      steps:
+        - op: regex
+          mode: capture
+          pattern: ^((?:19|20)\d{2}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))
+          group: 1
+    updated:
+      paths:
+        - fields.updated
+      pathTypes:
+        - string
+      steps:
+        - op: regex
+          mode: capture
+          pattern: ^((?:19|20)\d{2}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))
+          group: 1
+    desc:
+      paths:
+        - fields.description
+      steps:
+        - op: treeText
+        - op: plainField
+          maxChars: 2500
+    descShort:
+      coalesceVars:
+        - desc
+      steps:
+        - op: plainField
+          maxChars: 260
+    statusWithRes:
+      template: "{status} ({resolution})"
+      whenVars:
+        - status
+        - resolution
+    statusDisplay:
+      coalesceVars:
+        - statusWithRes
+        - status
+    selfLink:
+      template: "{requestUrl}"
+      steps:
+        - op: resolveUrl
+  emit:
+    titleTemplate: "[{key}] {summary}"
+    descriptionVar: descShort
+    authorVar: reporter
+    publishedTimeVar: updated
+    bullets:
+      - label: Issue Key
+        template: "`{key}`"
+      - label: Project
+        template: "{project}"
+        whenVar: project
+      - label: Type
+        template: "{issueType}"
+        whenVar: issueType
+      - label: Status
+        template: "{statusDisplay}"
+        whenVar: status
+      - label: Priority
+        template: "{priority}"
+        whenVar: priority
+      - label: Reporter
+        template: "{reporter}"
+        whenVar: reporter
+      - label: Assignee
+        template: "{assignee}"
+        whenVar: assignee
+      - label: Created
+        template: "{created}"
+        whenVar: created
+      - label: Updated
+        template: "{updated}"
+        whenVar: updated
+    sections:
+      - heading: Description
+        textVar: desc
+        whenVar: desc
+      - heading: Comments
+        arrayPath: rawComments
+        limit: 10
+        requireItemVar: cBody
+        itemVars:
+          cDate:
+            paths:
+              - created
+            pathTypes:
+              - string
+            steps:
+              - op: regex
+                mode: capture
+                pattern: ^((?:19|20)\d{2}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))
+                group: 1
+          cAuth:
+            paths:
+              - author.displayName
+            pathTypes:
+              - string
+              - number
+              - bool
+            steps:
+              - op: plainField
+                maxChars: 80
+          cBody:
+            paths:
+              - body
+            steps:
+              - op: treeText
+              - op: plainField
+                maxChars: 220
+        columns:
+          - header: Date
+            template: "{cDate}"
+          - header: Author
+            template: "{cAuth}"
+          - header: Comment
+            template: "{cBody}"
+    linksVars:
+      - selfLink
+    keepEmptyRecordFields: true
+    recordFields:
+      key: "{key}"
+      summary: "{summary}"
+      type: "{issueType}"
+      status: "{status}"
+      project: "{project}"
 routes:
   - match:
       anyOf:
@@ -27,310 +335,6 @@ routes:
       kind: json
       accept: application/json
       maxBytes: 2097152
-    dslV2:
-      source:
-        kind: json
-      guard:
-        rejectJsonError: true
-        rejectWhen:
-          - fields:
-              - error
-              - errors
-              - errorMessages
-              - error_message
-              - errorMessage
-              - errorCode
-              - fault
-              - exception
-            fieldTypes:
-              - string
-            op: matches
-            value: \S
-          - field: error
-            op: equals
-            value: "true"
-            fieldTypes:
-              - bool
-          - field: errorCode
-            op: notEquals
-            value: "0"
-            fieldTypes:
-              - number
-          - field: type
-            op: equals
-            value: error
-            ignoreCase: true
-          - field: status
-            op: matches
-            value: ^(?i)\s*(?:error|err|fail|failed|not_found|permission_denied|unauthenticated|notauthenticated|unauthorized|not_authorized|invalid_argument|forbidden)\s*$
-            fieldTypes:
-              - string
-          - field: code
-            op: matches
-            value: ^(?i)\s*(?:not_found|unauthorized|rest_)
-            fieldTypes:
-              - string
-          - all:
-              - field: .
-                op: lenLte
-                num: 4
-              - any:
-                  - fields:
-                      - message
-                      - detail
-                    fieldTypes:
-                      - string
-                      - number
-                      - bool
-                    op: matches
-                    value: (?i)(?:not found|unauthorized|invalid|forbidden|missing authentication|api key|api_key_missing|invalid_token|access token|rate limit|does not exist|no http resource|notauthenticated|login required|authentication|missing)
-        requireWhen:
-          - field: fields
-            op: lenGte
-            num: 1
-            fieldTypes:
-              - object
-        requireVars:
-          - key
-          - summary
-        rejectStrictJsonError: true
-      collections:
-        rawComments:
-          arrayPath: fields.comment.comments
-          limit: 10
-      vars:
-        key:
-          paths:
-            - key
-          pathTypes:
-            - string
-            - number
-            - bool
-          steps:
-            - op: plainField
-              maxChars: 64
-        summary:
-          paths:
-            - fields.summary
-          pathTypes:
-            - string
-            - number
-            - bool
-          steps:
-            - op: plainField
-              maxChars: 240
-        issueType:
-          paths:
-            - fields.issuetype.name
-          pathTypes:
-            - string
-            - number
-            - bool
-          steps:
-            - op: plainField
-              maxChars: 64
-        status:
-          paths:
-            - fields.status.name
-          pathTypes:
-            - string
-            - number
-            - bool
-          steps:
-            - op: plainField
-              maxChars: 64
-        priority:
-          paths:
-            - fields.priority.name
-          pathTypes:
-            - string
-            - number
-            - bool
-          steps:
-            - op: plainField
-              maxChars: 64
-        resolution:
-          paths:
-            - fields.resolution.name
-          pathTypes:
-            - string
-            - number
-            - bool
-          steps:
-            - op: plainField
-              maxChars: 64
-        projName:
-          paths:
-            - fields.project.name
-          pathTypes:
-            - string
-            - number
-            - bool
-          steps:
-            - op: plainField
-              maxChars: 120
-        projKey:
-          paths:
-            - fields.project.key
-          pathTypes:
-            - string
-            - number
-            - bool
-          steps:
-            - op: plainField
-              maxChars: 48
-        project:
-          coalesceVars:
-            - projName
-            - projKey
-        reporter:
-          paths:
-            - fields.reporter.displayName
-          pathTypes:
-            - string
-            - number
-            - bool
-          steps:
-            - op: plainField
-              maxChars: 120
-        assignee:
-          paths:
-            - fields.assignee.displayName
-          pathTypes:
-            - string
-            - number
-            - bool
-          steps:
-            - op: plainField
-              maxChars: 120
-        created:
-          paths:
-            - fields.created
-          pathTypes:
-            - string
-          steps:
-            - op: regex
-              mode: capture
-              pattern: ^((?:19|20)\d{2}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))
-              group: 1
-        updated:
-          paths:
-            - fields.updated
-          pathTypes:
-            - string
-          steps:
-            - op: regex
-              mode: capture
-              pattern: ^((?:19|20)\d{2}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))
-              group: 1
-        desc:
-          paths:
-            - fields.description
-          steps:
-            - op: treeText
-            - op: plainField
-              maxChars: 2500
-        descShort:
-          coalesceVars:
-            - desc
-          sliceMax: 260
-        statusWithRes:
-          template: "{status} ({resolution})"
-          whenVars:
-            - status
-            - resolution
-        statusDisplay:
-          coalesceVars:
-            - statusWithRes
-            - status
-        selfLink:
-          template: "{requestUrl}"
-          steps:
-            - op: resolveUrl
-      emit:
-        titleTemplate: "[{key}] {summary}"
-        descriptionVar: descShort
-        authorVar: reporter
-        publishedTimeVar: updated
-        bullets:
-          - label: Issue Key
-            template: "`{key}`"
-          - label: Project
-            template: "{project}"
-            whenVar: project
-          - label: Type
-            template: "{issueType}"
-            whenVar: issueType
-          - label: Status
-            template: "{statusDisplay}"
-            whenVar: status
-          - label: Priority
-            template: "{priority}"
-            whenVar: priority
-          - label: Reporter
-            template: "{reporter}"
-            whenVar: reporter
-          - label: Assignee
-            template: "{assignee}"
-            whenVar: assignee
-          - label: Created
-            template: "{created}"
-            whenVar: created
-          - label: Updated
-            template: "{updated}"
-            whenVar: updated
-        sections:
-          - heading: Description
-            textVar: desc
-            whenVar: desc
-          - heading: Comments
-            arrayPath: rawComments
-            limit: 10
-            requireItemVar: cBody
-            itemVars:
-              cDate:
-                paths:
-                  - created
-                pathTypes:
-                  - string
-                steps:
-                  - op: regex
-                    mode: capture
-                    pattern: ^((?:19|20)\d{2}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01]))
-                    group: 1
-              cAuth:
-                paths:
-                  - author.displayName
-                pathTypes:
-                  - string
-                  - number
-                  - bool
-                steps:
-                  - op: plainField
-                    maxChars: 80
-              cBody:
-                paths:
-                  - body
-                steps:
-                  - op: treeText
-                  - op: plainField
-                    maxChars: 220
-            columns:
-              - header: Date
-                template: "{cDate}"
-              - header: Author
-                template: "{cAuth}"
-              - header: Comment
-                template: "{cBody}"
-        linksVars:
-          - selfLink
-        keepEmptyRecordFields: true
-        recordFields:
-          key: "{key}"
-          summary: "{summary}"
-          type: "{issueType}"
-          status: "{status}"
-          project: "{project}"
 htmlRoutes:
   - id: jira-public
     match:

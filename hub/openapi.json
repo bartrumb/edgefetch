@@ -4,7 +4,7 @@
   "info": {
     "title": "EdgeFetch Hub API",
     "summary": "Self-hosted web scraping, search, browser automation, and MCP coordinator for AI agents.",
-    "version": "2.9.31",
+    "version": "2.9.32",
     "description": "EdgeFetch Hub coordinates polite outbound-only Go worker nodes (HTTP/1.1 origin default, Headless Chromium, Poppler PDF/OCR, and built-in keyless site adapters) with robots.txt and Content-Signal enforcement, D1 FTS5 hybrid search, R2 content-addressed artifacts, self-hosted OAuth 2.1 PKCE, and Streamable HTTP Model Context Protocol (`POST /mcp`).",
     "contact": {
       "name": "EdgeFetch",
@@ -5499,7 +5499,7 @@
           },
           "pauseMs": {
             "type": "integer",
-            "minimum": 500,
+            "minimum": 2000,
             "maximum": 30000,
             "description": "Polite pause between sequential pages in milliseconds."
           },
@@ -9009,7 +9009,7 @@
           },
           "pauseMs": {
             "type": "integer",
-            "minimum": 500,
+            "minimum": 2000,
             "maximum": 30000,
             "description": "Polite pause between sequential pages in milliseconds."
           },

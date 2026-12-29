@@ -110,7 +110,11 @@ content:
 - A caller cannot turn robots off alone. The host must also be on the operator's bypass list (`ROBOTS_BYPASS_HOSTS` or
   `/admin` Settings: domains or `*.domain`), which also overrides `strict_robots` adapter hosts when listed. The bypass
   appears in the trace. See `shouldCheckRobots` in `internal/crawl/crawl.go` and `internal/mcpfed/robots_bypass.go`.
-- Browser renders and `interact` sessions check `robots.txt` on the entry URL (not on in-page script requests or clicks inside Chromium); operators can disable `interact`'s `executeJavascript` action with `EDGEFETCH_DISABLE_INTERACT_JS=1`.
+- Browser renders and `interact` sessions check `robots.txt` before Chromium sends any Document request — covering entry
+  URLs, initial-load script or meta-refresh redirects, click and script navigations, child iframes (including OOPIFs),
+  and blocked popups (`target="_blank"` / `window.open`). Chromium is launched with `--user-agent` set to EdgeFetch and
+  `--block-new-web-contents`; operators can also disable `interact`'s `executeJavascript` action with
+  `EDGEFETCH_DISABLE_INTERACT_JS=1`.
 
 ## Keeping requests on the public internet
 

@@ -22,6 +22,7 @@ func (r *Renderer) CloseSession(ctx context.Context, sessionID string) bool {
 	if ok {
 		sess.closed = true
 		delete(r.sessions, sessionID)
+		delete(r.activeByTarget, sess.targetID)
 	}
 	cdp := r.cdp
 	r.mu.Unlock()
@@ -51,6 +52,7 @@ func (r *Renderer) reapExpiredSessions(ctx context.Context, cdp *cdpConn) {
 			s.closed = true
 			expired = append(expired, s)
 			delete(r.sessions, id)
+			delete(r.activeByTarget, s.targetID)
 		}
 	}
 	r.mu.Unlock()
@@ -73,6 +75,7 @@ func (r *Renderer) evictOldestSessionLocked(cdp *cdpConn) {
 		oldest.closed = true
 		oldest.stopFetch()
 		delete(r.sessions, oldest.id)
+		delete(r.activeByTarget, oldest.targetID)
 		go func(s *retainedSession) {
 			cctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 			closeTab(cctx, cdp, s.targetID, s.browserContextID)
@@ -312,6 +315,13 @@ func (r *Renderer) openSession(ctx context.Context, cdp *cdpConn, task Task) (*r
 		lastHeaders:         make(http.Header),
 	}
 
+	r.mu.Lock()
+	if r.activeByTarget == nil {
+		r.activeByTarget = make(map[string]*retainedSession)
+	}
+	r.activeByTarget[targetID] = sess
+	r.mu.Unlock()
+
 	_ = cdp.call(ctx, cdpSessionID, "Page.enable", nil, nil)
 	_ = cdp.call(ctx, cdpSessionID, "Network.enable", nil, nil)
 	_ = cdp.call(ctx, cdpSessionID, "Runtime.enable", nil, nil)
@@ -336,11 +346,17 @@ func (r *Renderer) openSession(ctx context.Context, cdp *cdpConn, task Task) (*r
 	if len(headers) > 0 {
 		if err := sess.enableOriginScopedHeaders(ctx, cdp, headers); err != nil {
 			sess.stopFetch()
+			r.mu.Lock()
+			delete(r.activeByTarget, targetID)
+			r.mu.Unlock()
 			closeTab(context.Background(), cdp, targetID, contextID)
 			return nil, err
 		}
 	} else if blockTrackers {
 		if err := sess.ensureFetchInterceptionEnabled(ctx, cdp); err != nil {
+			r.mu.Lock()
+			delete(r.activeByTarget, targetID)
+			r.mu.Unlock()
 			closeTab(context.Background(), cdp, targetID, contextID)
 			return nil, err
 		}
@@ -374,6 +390,7 @@ func (r *Renderer) leaveSession(cdp *cdpConn, sess *retainedSession, closeIt boo
 		r.mu.Lock()
 		sess.closed = true
 		delete(r.sessions, sess.id)
+		delete(r.activeByTarget, sess.targetID)
 		r.mu.Unlock()
 		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 		defer cancel()

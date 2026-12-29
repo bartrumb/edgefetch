@@ -238,8 +238,8 @@ func Read(body string) (Call, *Refusal) {
 		call.MaxSeconds = min(seconds, maxCallSeconds)
 	}
 	options, _ := raw["options"].(map[string]any)
-	if pause, _ := options["pauseMs"].(float64); pause >= 1 {
-		call.PauseMs = int64(min(pause, MaxPauseMs))
+	if pause, _ := options["pauseMs"].(float64); !math.IsNaN(pause) && pause >= 1 {
+		call.PauseMs = EffectivePauseMs(int(min(pause, MaxPauseMs)))
 	}
 	for _, item := range requests {
 		fields, _ := item.(map[string]any)

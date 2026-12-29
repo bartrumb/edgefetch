@@ -1,0 +1,13 @@
+{
+  "adapterId": "maven-central",
+  "mode": "twin",
+  "inputUrl": "https://central.sonatype.com/artifact/org.apache.logging.log4j/log4j-core",
+  "expectedFetchUrl": "https://central.sonatype.com/solrsearch/select?q=g:org.apache.logging.log4j+AND+a:log4j-core&rows=50&wt=json&sort=v+desc",
+  "mockPayload": "{\"response\":{\"numFound\":79,\"docs\":[{\"id\":\"org.apache.logging.log4j:log4j-core:3.0.0-beta3\",\"g\":\"org.apache.logging.log4j\",\"a\":\"log4j-core\",\"v\":\"3.0.0-beta3\",\"p\":\"jar\",\"timestamp\":1730000000000,\"ec\":[\".jar\"]},{\"id\":\"org.apache.logging.log4j:log4j-core:3.0.0-alpha1\",\"g\":\"org.apache.logging.log4j\",\"a\":\"log4j-core\",\"v\":\"3.0.0-alpha1\",\"p\":\"jar\",\"timestamp\":1690000000000,\"ec\":[\".jar\"]},{\"id\":\"org.apache.logging.log4j:log4j-core:2.26.1\",\"g\":\"org.apache.logging.log4j\",\"a\":\"log4j-core\",\"v\":\"2.26.1\",\"p\":\"jar\",\"timestamp\":1760000000000,\"ec\":[\".jar\",\"-sources.jar\"]},{\"id\":\"org.apache.logging.log4j:log4j-core:2.0-rc2\",\"g\":\"org.apache.logging.log4j\",\"a\":\"log4j-core\",\"v\":\"2.0-rc2\",\"p\":\"jar\",\"timestamp\":1403400000000,\"ec\":[\".jar\"]}]}}",
+  "expectTitleIncludes": "org.apache.logging.log4j:log4j-core:2.26.1 (Maven Central)",
+  "expectMarkdownIncludes": [
+    "implementation(\"org.apache.logging.log4j:log4j-core:2.26.1\")",
+    "- **Versions**: 79",
+    "-sources.jar"
+  ]
+}

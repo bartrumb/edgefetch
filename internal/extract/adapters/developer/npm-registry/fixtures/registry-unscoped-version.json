@@ -1,0 +1,13 @@
+{
+  "adapterId": "npm-registry",
+  "mode": "twin",
+  "inputUrl": "https://registry.npmjs.org/react/19.0.0",
+  "expectedFetchUrl": "https://registry.npmjs.org/react",
+  "mockPayload": "{\"name\":\"react\",\"dist-tags\":{\"latest\":\"19.1.0\"},\"versions\":{\"19.0.0\":{\"version\":\"19.0.0\",\"description\":\"React is a JavaScript library for building user interfaces.\",\"license\":\"MIT\",\"homepage\":\"https://react.dev/\",\"repository\":{\"url\":\"git+https://github.com/facebook/react.git\"}}},\"readme\":\"# React\\n\\nA JavaScript library for building user interfaces.\"}",
+  "expectTitleIncludes": "react@19.0.0",
+  "expectMarkdownIncludes": [
+    "npm install react",
+    "19.0.0",
+    "A JavaScript library for building user interfaces."
+  ]
+}

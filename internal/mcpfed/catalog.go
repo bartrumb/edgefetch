@@ -38,6 +38,33 @@ type VendorToolPolicyResult struct {
 	MatchedVendor        string `json:"matchedVendor,omitempty"`
 }
 
+// MatchesOfficialVendorRemote reports whether any remote endpoint belongs to EdgeFetch's curated official vendor MCP catalog.
+func MatchesOfficialVendorRemote(remotes []MCPRemoteEndpointSpec) bool {
+	if len(remotes) == 0 {
+		return false
+	}
+	norm := func(raw string) string {
+		return strings.TrimRight(strings.ToLower(strings.TrimSpace(raw)), "/")
+	}
+	for _, r := range remotes {
+		u := norm(r.URL)
+		if u == "" {
+			continue
+		}
+		for _, v := range officialVendorMCPCatalog {
+			if norm(v.Endpoint) == u {
+				return true
+			}
+			for _, sub := range v.SubVendors {
+				if norm(sub.Endpoint) == u {
+					return true
+				}
+			}
+		}
+	}
+	return false
+}
+
 var officialVendorMCPCatalog = []OfficialVendorMCPEntry{
 	{
 		ServerID:      "github",

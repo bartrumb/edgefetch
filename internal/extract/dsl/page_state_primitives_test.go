@@ -195,7 +195,7 @@ func TestPlainFieldStep(t *testing.T) {
 	if got := evalPlainFieldStep("<b>A</b> &amp;   B\u200b", 10, nil); got != "A & B" {
 		t.Fatalf("got %q", got)
 	}
-	if got := evalPlainFieldStep("abcdef", 3, nil); got != "abc" {
+	if got := evalPlainFieldStep("abcdef", 3, nil); got != "ab…" {
 		t.Fatalf("got %q", got)
 	}
 	hooks := &SanitizerHooks{SanitizePlainField: func(s string, n int) string { return strings.ToUpper(s[:n]) }}

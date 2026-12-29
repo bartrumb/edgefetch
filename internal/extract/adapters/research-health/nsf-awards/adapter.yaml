@@ -12,7 +12,6 @@ min_interval_ms: 1000
 exampleUrls:
   - https://api.nsf.gov/services/v1/awards/2535346.json
   - https://api.nsf.gov/services/v1/awards.json?keyword=quantum&rpp=2
-  - https://www.nsf.gov/awardsearch/show-award?AWD_ID=2535346
 dsl: 2
 dslV2:
   variants:

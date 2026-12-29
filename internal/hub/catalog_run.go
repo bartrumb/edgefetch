@@ -166,6 +166,9 @@ func (r *catalogRun) readPage(ctx context.Context, pageURL string, triedWoo, fel
 				return none, r.stop("rate_limited")
 			}
 			if !r.coolDown(ctx, page.WaitMs) {
+				if r.sum.Reason == "time_budget_exceeded" {
+					return none, r.stop("rate_limited")
+				}
 				return none, false
 			}
 		default:

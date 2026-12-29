@@ -6,11 +6,13 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/bartrumb/edgefetch/v2/internal/classify"
+	"github.com/bartrumb/edgefetch/v2/internal/politeness"
 )
 
 const (
@@ -60,6 +62,93 @@ func (s *retainedSession) ensureChallengeGuard(ctx context.Context, cdp *cdpConn
 		s.challengeGuardOn = false
 		s.mu.Unlock()
 		return fmt.Errorf("enable CDP challenge guard: %w", err)
+	}
+	return nil
+}
+
+// ensureActionDocumentRobotsGuard pauses Document requests during interactive actions so click/script navigations
+// are checked against robots.txt and SSRF rules before Chromium sends the request over the wire.
+func (s *retainedSession) ensureActionDocumentRobotsGuard(ctx context.Context, cdp *cdpConn) error {
+	if s == nil || s.renderer == nil || s.renderer.CheckRobots == nil {
+		return nil
+	}
+	s.startEventObserver(cdp)
+	s.mu.Lock()
+	already := s.fetchEnabled || s.docRequestGuardOn || s.renderer.signsDocuments()
+	cdpSID := s.cdpSessionID
+	s.mu.Unlock()
+	if already {
+		return nil
+	}
+	if err := cdp.call(ctx, cdpSID, "Fetch.enable", map[string]any{"patterns": fetchPatterns(false, true)}, nil); err != nil {
+		return fmt.Errorf("enable CDP document robots guard: %w", err)
+	}
+	s.mu.Lock()
+	s.docRequestGuardOn = true
+	s.challengeGuardOn = true
+	s.mu.Unlock()
+	return nil
+}
+
+func (s *retainedSession) clearRobotsBlocked() {
+	if s == nil {
+		return
+	}
+	s.mu.Lock()
+	s.robotsBlockedErr = nil
+	s.mu.Unlock()
+}
+
+func (s *retainedSession) setRobotsBlocked(err error) {
+	if s == nil || err == nil {
+		return
+	}
+	s.mu.Lock()
+	if s.robotsBlockedErr == nil {
+		s.robotsBlockedErr = err
+	}
+	s.mu.Unlock()
+}
+
+func (s *retainedSession) robotsBlockedError() error {
+	if s == nil {
+		return nil
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.robotsBlockedErr
+}
+
+// checkPausedDocumentRequest enforces SSRF and robots.txt before a paused top-level Document request leaves Chromium.
+func (s *retainedSession) checkPausedDocumentRequest(rawURL string) error {
+	if s == nil || s.renderer == nil {
+		return nil
+	}
+	cand := strings.TrimSpace(rawURL)
+	if cand == "" || strings.EqualFold(cand, "about:blank") || strings.HasPrefix(strings.ToLower(cand), "chrome-error://") {
+		return nil
+	}
+	u, err := url.Parse(cand)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") {
+		return nil
+	}
+	if s.renderer.allow != nil {
+		if aErr := s.renderer.allow(u); aErr != nil {
+			wrapped := fmt.Errorf("rendered final URL blocked by SSRF policy (%s): %w", politeness.SanitizeURL(u.String()), aErr)
+			s.setRobotsBlocked(wrapped)
+			return wrapped
+		}
+	}
+	if s.renderer.CheckRobots != nil && u.String() != s.getLastCheckedURL() {
+		checkCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		rErr := s.renderer.CheckRobots(checkCtx, u.String())
+		cancel()
+		if rErr != nil {
+			wrapped := fmt.Errorf("rendered final URL disallowed by robots.txt: %w", rErr)
+			s.setRobotsBlocked(wrapped)
+			return wrapped
+		}
+		s.setLastCheckedURL(u.String())
 	}
 	return nil
 }

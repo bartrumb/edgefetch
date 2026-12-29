@@ -160,6 +160,8 @@ func TestCrawlHelpersNormalizationCapabilitiesAndCheckRobots(t *testing.T) {
 	}
 
 	// Capabilities: bare, with MockRenderer + BotSigner, and with mock pdftotext in PATH.
+	origPath := os.Getenv("PATH")
+	t.Setenv("PATH", t.TempDir())
 	if caps := (&Crawler{}).Capabilities(); len(caps) != 3 || caps[0] != "artifacts-v1" || caps[1] != "site-doc-v1" || caps[2] != "artifact-sets-v1" {
 		t.Fatalf("expected [artifacts-v1 site-doc-v1 artifact-sets-v1], got %v", caps)
 	}
@@ -189,7 +191,7 @@ func TestCrawlHelpersNormalizationCapabilitiesAndCheckRobots(t *testing.T) {
 	if err := os.WriteFile(pdfScript, []byte("#!/bin/sh\necho 'poppler extracted text'\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("PATH", pdfBinDir+string(os.PathListSeparator)+os.Getenv("PATH"))
+	t.Setenv("PATH", pdfBinDir+string(os.PathListSeparator)+origPath)
 	capsStr := strings.Join(cCaps.Capabilities(), ",")
 	if !strings.Contains(capsStr, "artifacts-v1") || !strings.Contains(capsStr, "browser-v1") || !strings.Contains(capsStr, "pdf-v1") || !strings.Contains(capsStr, "bot-auth-v1") {
 		t.Fatalf("expected all 4 capabilities, got %q", capsStr)

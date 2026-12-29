@@ -7,7 +7,7 @@
       "title": "How long does it take to charge the rechargeable battery?",
       "markdown": "# How long does it take to charge the rechargeable battery?\n\n**Charging time for 50% charge and 100% charge respectively:**\n\n- PowerPack 300: 1 hour and 2.5 hours\n- PowerTube 625: 2.1 hours and 4.9 hours\n- DualBattery 1250: 4.2 hours and 9.8 hours\n\nThe charging times apply to the 4 A Standard Charger from Bosch. Charging times can be reduced with the Fast Charger."
     },
-    "damaged": "bc37002718092372"
+    "damaged": "0aad5a224ddca399"
   },
   {
     "fixture": "bosch-ebike-help-breadcrumbs.json",

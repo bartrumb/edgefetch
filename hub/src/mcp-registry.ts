@@ -59,7 +59,7 @@ interface NormalizedMcpRegistryEntry {
   /** Glama listing with an active Boost: label it as a sponsored placement when presenting it. */
   sponsored?: boolean;
   sources: Array<'official-registry' | 'glama' | 'smithery' | 'pulsemcp' | 'first-party'>;
-  trustTier?: 'official' | 'community';
+  trustTier?: 'official' | 'registry' | 'community';
   untrusted?: boolean;
   hasRemote: boolean;
   remotes: McpRemoteEndpointSpec[];
@@ -207,18 +207,16 @@ async function askDirectory(search: DirectorySearch, request: DirectoryRequest, 
   let answer: DirectoryAnswer = { source };
   for (const address of request.urls) {
     try {
-      if (address.startsWith('https://www.pulsemcp.com/')) {
-        const verdict = await checkRobotsTxt(
-          new URL(address),
-          headers['user-agent'] ?? 'EdgeFetch (bot@edgefetch.dev)',
-          fetchFn,
-          Date.now() + REGISTRY_TIMEOUT_MS,
-          search.selfHost,
-        );
-        if (!verdict.allowed) {
-          answer = { source, error: verdict.reason || 'robots_disallowed' };
-          continue;
-        }
+      const verdict = await checkRobotsTxt(
+        new URL(address),
+        headers['user-agent'] ?? 'EdgeFetch (bot@edgefetch.dev)',
+        fetchFn,
+        Date.now() + REGISTRY_TIMEOUT_MS,
+        search.selfHost,
+      );
+      if (!verdict.allowed) {
+        answer = { source, error: verdict.reason || 'robots_disallowed' };
+        continue;
       }
       const reply = await fetchFn(address, { headers, redirect: 'manual', signal: AbortSignal.timeout(REGISTRY_TIMEOUT_MS) });
       answer = { source, status: reply.status };

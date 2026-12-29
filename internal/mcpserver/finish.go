@@ -293,7 +293,12 @@ func (f *finishing) read(status int, raw json.RawMessage) {
 			f.set["error"] = code
 		}
 		if f.body["retryable"] == nil && f.set["retryable"] == nil {
-			retryable := status == 429 || status == 502 || status == 503 || status == 504
+			originStatus := 0
+			if n, ok := f.body["status"].(float64); ok {
+				originStatus = int(n)
+			}
+			retryable := status == 429 || status == 502 || status == 503 || status == 504 ||
+				originStatus == 502 || originStatus == 503 || originStatus == 504
 			if blocked, ok := f.body["blocked"].(map[string]any); ok {
 				if r, ok := blocked["retryable"].(bool); ok {
 					retryable = r

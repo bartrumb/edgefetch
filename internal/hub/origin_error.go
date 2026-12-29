@@ -109,6 +109,8 @@ func originErrorResponse(u string, res crawl.Result, rawBody string, now time.Ti
 	case effOutcome == string(classify.OutcomeTooLarge):
 		status = http.StatusRequestEntityTooLarge
 		body["retryable"] = false
+	case waf == nil && effOutcome != "blocked" && (res.Status == http.StatusBadGateway || res.Status == http.StatusServiceUnavailable || res.Status == http.StatusGatewayTimeout):
+		body["retryable"] = true
 	}
 	return body, status
 }

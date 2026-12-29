@@ -250,10 +250,14 @@ func FinishRun(in FinishRunInput) (FinishRunOutput, error) {
 	if fields != "" && summary["fields"] == nil {
 		summary["fields"] = fields
 	}
-	if in.BeforeProducts != nil {
+	stRunStr, _ := summary["status"].(string)
+	isCompleteRun := stRunStr == string(StatusComplete) || summary["status"] == StatusComplete
+	if in.BeforeProducts != nil && isCompleteRun {
 		nowProducts := 0
 		if n, ok := summary["products"].(float64); ok {
 			nowProducts = int(n)
+		} else if n, ok := summary["products"].(int); ok {
+			nowProducts = n
 		}
 		if warning, prev, shrunk := EvaluateShrinkGuard(*in.BeforeProducts, nowProducts); shrunk {
 			summary["warning"] = warning

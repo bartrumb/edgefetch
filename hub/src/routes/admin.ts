@@ -16,7 +16,7 @@ import { checkHubUpdateStatus, HUB_VERSION } from '../update-check';
 import type { RouteContext } from './context';
 
 export async function handleOAuth(c: RouteContext): Promise<Response | null> {
-  const { request, url, oauthStore, env, sessionSecret, activity } = c;
+  const { request, url, oauthStore, env, sessionSecret, activity, safePublicFetch } = c;
 
   return await handleOAuthRoute(request, url, {
     store: oauthStore,
@@ -28,6 +28,7 @@ export async function handleOAuth(c: RouteContext): Promise<Response | null> {
     serviceName: 'EdgeFetch Hub',
     redirectAllowlist: parseHostAllowlist(env.OAUTH_REDIRECT_ALLOWLIST),
     logRegisterRejections: /^(1|true|yes|on)$/i.test((env.EDGEFETCH_OAUTH_REGISTER_LOG ?? '').trim()),
+    safePublicFetch,
     onEvent: (ev) => activity.recordEvent(ev),
   });
 }

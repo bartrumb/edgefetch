@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"runtime"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -42,6 +43,14 @@ func TestChromiumLaunchFlagsAndSanitizedChildEnv(t *testing.T) {
 	if strings.Contains(joined, "--no-sandbox") || strings.Contains(joined, "--disable-setuid-sandbox") || strings.Contains(joined, "--disable-gpu-sandbox") {
 		t.Fatalf("default buildChromiumLaunchArgs must keep native OS process sandbox enabled: %s", joined)
 	}
+	if runtime.GOOS != "linux" {
+		if strings.Contains(joined, "--enable-unsafe-swiftshader") || strings.Contains(joined, "--use-angle=swiftshader") {
+			t.Fatalf("non-Linux Chromium must not enable unsafe SwiftShader CPU JIT: %s", joined)
+		}
+		if !strings.Contains(joined, "--disable-gpu") || !strings.Contains(joined, "--disable-gpu-compositing") || !strings.Contains(joined, "--disable-webgl") {
+			t.Fatalf("non-Linux Chromium must disable GPU, GPU compositing, and WebGL: %s", joined)
+		}
+	}
 
 	t.Setenv("EDGEFETCH_AGENT_TOKEN", "super-secret-agent-token-0123456789")
 	t.Setenv("OPENAI_API_KEY", "sk-live-secret-should-never-leak")
@@ -62,6 +71,9 @@ func TestBuildChromiumLaunchArgsWithSandboxToggleAndPolicy(t *testing.T) {
 	fallback := strings.Join(buildChromiumLaunchArgsWithSandbox("127.0.0.1:43210", "/tmp/ef-profile", false), " ")
 	if !strings.Contains(fallback, "--no-sandbox") || !strings.Contains(fallback, "--disable-setuid-sandbox") || !strings.Contains(fallback, "--disable-gpu-sandbox") {
 		t.Fatalf("useSandbox=false must include --no-sandbox fallback flags, got: %s", fallback)
+	}
+	if strings.Contains(fallback, "--enable-unsafe-swiftshader") || strings.Contains(fallback, "--use-angle=swiftshader") || !strings.Contains(fallback, "--disable-gpu") || !strings.Contains(fallback, "--disable-webgl") || !strings.Contains(fallback, "--disable-gpu-compositing") {
+		t.Fatalf("useSandbox=false must disable SwiftShader, GPU, WebGL, and GPU compositing, got: %s", fallback)
 	}
 
 	t.Setenv("EDGEFETCH_REQUIRE_BROWSER_SANDBOX", "1")

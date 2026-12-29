@@ -47,10 +47,40 @@ export function buildDetail(body) {
 }
 
 export function classify(meta, body, exampleUrl = '') {
-  const isOk = body && (body.ok === true || body.outcome === 'ok');
-  const status = Number(body?.originStatus ?? body?.status ?? 0);
-  const md = (body?.markdown || '').trim();
+  if (!body) return 'broken';
+  const isOk = body.ok === true || body.outcome === 'ok';
+  const status = Number(body.originStatus ?? body.status ?? 0);
+  const md = (body.markdown || '').trim();
   const validIds = meta.validIds instanceof Set ? meta.validIds : new Set(meta.id ? [meta.id] : []);
+  const probeText = `${body.title || ''}\n${md.slice(0, 1000)}`;
+
+  if (/robots_unreachable/i.test(body.problem || '')) {
+    return 'blocked_by_site';
+  }
+  if (
+    body.blockedReason === 'robots' ||
+    body.blocked?.reason === 'robots' ||
+    body.error === 'robots' ||
+    body.outcome === 'robots' ||
+    /robots_disallowed|robots\.txt/i.test(body.problem || '')
+  ) {
+    return 'robots';
+  }
+  if (
+    body.waf ||
+    body.cfMitigated ||
+    body.outcome === 'blocked' ||
+    body.outcome === 'challenge' ||
+    body.outcome === 'rate_limited' ||
+    body.blocked?.reason === 'challenge' ||
+    body.blocked?.reason === 'rate_limited' ||
+    body.error === 'challenge' ||
+    body.error === 'rate_limited' ||
+    /challenge|captcha|anti-bot/i.test(body.problem || '') ||
+    ((!isOk || md.length < 600) && BOT_BLOCK_SHELL_RE.test(probeText))
+  ) {
+    return 'blocked_by_site';
+  }
   if (
     isOk &&
     status >= 200 &&
@@ -69,29 +99,7 @@ export function classify(meta, body, exampleUrl = '') {
   ) {
     return 'needs_key';
   }
-  if (/robots_unreachable/i.test(body?.problem || '')) {
-    return 'blocked_by_site';
-  }
-  if (!body || body.blockedReason === 'robots' || body.blocked?.reason === 'robots' || body.error === 'robots' || body.outcome === 'robots' || /robots_disallowed|robots\.txt/i.test(body.problem || '')) {
-    return 'robots';
-  }
-  if (
-    body.waf ||
-    body.cfMitigated ||
-    status === 403 ||
-    status === 429 ||
-    body.outcome === 'blocked' ||
-    body.outcome === 'challenge' ||
-    body.outcome === 'rate_limited' ||
-    body.blocked?.reason === 'challenge' ||
-    body.blocked?.reason === 'rate_limited' ||
-    body.error === 'challenge' ||
-    body.error === 'rate_limited' ||
-    /challenge|captcha|anti-bot/i.test(body.problem || '')
-  ) {
-    return 'blocked_by_site';
-  }
-  if (!validIds.has(body.extractorId) && BOT_BLOCK_SHELL_RE.test(`${body.title || ''}\n${md.slice(0, 1000)}`)) {
+  if (status === 403 || status === 429 || BOT_BLOCK_SHELL_RE.test(probeText)) {
     return 'blocked_by_site';
   }
   return 'broken';
@@ -103,6 +111,9 @@ if (args.includes('--self-test')) {
   const okMd = 'Valid extracted content '.repeat(6);
   assert.equal(classify(base, { ok: true, status: 200, extractorId: 'demo', markdown: okMd }), 'works');
   assert.equal(classify({ ...base, authMode: 'key' }, { ok: false, status: 401 }), 'needs_key');
+  assert.equal(classify({ ...base, authMode: 'key' }, { ok: false, status: 403, problem: 'HTTP 403' }), 'needs_key');
+  assert.equal(classify({ ...base, authMode: 'key' }, { ok: false, status: 403, outcome: 'challenge', cfMitigated: true, problem: 'Cloudflare challenge' }), 'blocked_by_site');
+  assert.equal(classify(base, { ok: true, status: 200, extractorId: 'demo', title: 'Attention Required', markdown: 'Please complete the security check to continue. '.repeat(3) }), 'blocked_by_site');
   assert.equal(classify(base, { ok: false, status: 401 }), 'broken');
   assert.equal(classify(base, { ok: true, status: 200, extractorId: '', title: 'Radware Page', markdown: 'Blocked' }), 'blocked_by_site');
   assert.deepEqual(pickProbeUrls(['https://api.example.com/v1/items.json', 'https://example.com/items/1']), [
@@ -241,36 +252,54 @@ async function probe(url) {
   }
   const headers = { 'content-type': 'application/json' };
   if (token) headers.authorization = `Bearer ${token}`;
-  try {
-    const res = await fetch(`${hubUrl}/v1/scrape`, {
-      method: 'POST',
-      headers,
-      body: JSON.stringify({ url, respectRobots: true, noCache: true }),
-      signal: AbortSignal.timeout(30_000),
-    });
-    let json = {};
+  for (let attempt = 0; attempt < 2; attempt++) {
     try {
-      json = await res.json();
-    } catch {
-      json = {};
+      const res = await fetch(`${hubUrl}/v1/scrape`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ url, respectRobots: true, noCache: true }),
+        signal: AbortSignal.timeout(45_000),
+      });
+      let json = {};
+      try {
+        json = await res.json();
+      } catch {
+        json = {};
+      }
+      if (res.status === 401 && json?.originStatus == null) {
+        throw new Error('Hub authentication failed (HTTP 401)');
+      }
+      const originStatus = Number(json?.originStatus ?? json?.status ?? 0);
+      const transient =
+        res.status === 503 ||
+        originStatus === 502 ||
+        originStatus === 503 ||
+        originStatus === 504 ||
+        json?.outcome === 'timeout' ||
+        /timeout|timed out|eof|reset/i.test(json?.problem || '');
+      if (transient && attempt === 0) {
+        await new Promise((r) => setTimeout(r, 2_000));
+        continue;
+      }
+      if (res.status === 503) {
+        return {
+          ok: false,
+          outcome: 'relay_busy',
+          status: 503,
+          problem: clip(json?.error || json?.problem || 'HTTP 503', 140),
+        };
+      }
+      return json;
+    } catch (err) {
+      if (err instanceof Error && err.message === 'Hub authentication failed (HTTP 401)') {
+        throw err;
+      }
+      if (attempt === 0) {
+        await new Promise((r) => setTimeout(r, 2_000));
+        continue;
+      }
+      return { ok: false, outcome: 'error', problem: String(err.message || err) };
     }
-    if (res.status === 401 && json?.originStatus == null) {
-      throw new Error('Hub authentication failed (HTTP 401)');
-    }
-    if (res.status === 503) {
-      return {
-        ok: false,
-        outcome: 'relay_busy',
-        status: 503,
-        problem: clip(json?.error || json?.problem || 'HTTP 503', 140),
-      };
-    }
-    return json;
-  } catch (err) {
-    if (err instanceof Error && err.message === 'Hub authentication failed (HTTP 401)') {
-      throw err;
-    }
-    return { ok: false, outcome: 'error', problem: String(err.message || err) };
   }
 }
 

@@ -226,7 +226,7 @@ func StoreConfig(platform string) DeclarativeCatalogConfig {
 	if platform == "woocommerce" {
 		return DeclarativeCatalogConfig{Platform: platform, PauseMs: 2000, PageCap: 200}
 	}
-	return DeclarativeCatalogConfig{Platform: "shopify", PauseMs: 1000, PageCap: 200}
+	return DeclarativeCatalogConfig{Platform: "shopify", PauseMs: 2000, PageCap: 200}
 }
 
 // InitCatalogPullPlan validates the requested storefront URL and platform and computes the initial pagination plan.

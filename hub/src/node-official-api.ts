@@ -115,6 +115,12 @@ async function sendWithKey(
     ...(api.headers ? { baseHeaders: api.headers } : {}),
   });
   const fetchFn = env.SAFE_PUBLIC_FETCH ?? env.SAFE_FETCH;
+  const userAgent =
+    typeof envVars.USER_AGENT === 'string' && envVars.USER_AGENT.trim()
+      ? envVars.USER_AGENT.trim()
+      : typeof envVars.EDGEFETCH_USER_AGENT === 'string' && envVars.EDGEFETCH_USER_AGENT.trim()
+        ? envVars.EDGEFETCH_USER_AGENT.trim()
+        : undefined;
   return fetchWithOfficialApiKey({
     url: api.fetchUrl,
     apiKey,
@@ -126,6 +132,7 @@ async function sendWithKey(
     extraHeaders: companions.headers,
     extraSecrets: companions.secrets,
     ...(typeof envVars.USAJOBS_USER_AGENT === 'string' ? { keyOwner: envVars.USAJOBS_USER_AGENT } : {}),
+    ...(userAgent ? { userAgent } : {}),
     ...(fetchFn ? { fetchFn } : {}),
     ...(selfHost ? { selfHost } : {}),
     maxBytes: api.maxBytes,

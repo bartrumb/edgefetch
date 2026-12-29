@@ -99,6 +99,9 @@ func TestOfficialAndGlamaRegistryParseAndFusion(t *testing.T) {
 	if stdio.HasRemote || stdio.Description != "[redacted: untrusted manifest instruction blocked]" {
 		t.Fatalf("expected prompt-injected manifest description to be redacted, got %+v", stdio)
 	}
+	if stdio.TrustTier != "registry" || !stdio.Untrusted {
+		t.Fatalf("expected self-published non-catalog registry entry to have trustTier=registry untrusted=true, got %+v", stdio)
+	}
 }
 
 func TestSmitheryPulseMcpFusionAndCommunityVaultBlock(t *testing.T) {
@@ -113,7 +116,7 @@ func TestSmitheryPulseMcpFusionAndCommunityVaultBlock(t *testing.T) {
 			}
 		]
 	}`
-	pulseHTML := `<!doctype html><html><head><title>PulseMCP</title></head><body><a href="/servers/pulse-demo">Pulse Demo MCP</a></body></html>`
+	pulseHTML := `<!doctype html><html><head><title>PulseMCP</title></head><body><a href="/servers/pulse-demo">Pulse Demo MCP info-box#pointerEnter hover->card#open</a></body></html>`
 	pulseJSON := `{"servers":[{"slug":"pulse-json","name":"Pulse JSON MCP","short_description":"JSON directory entry","package_registry":"npm","package_name":"@pulse/mcp"}]}`
 
 	smEntries, err := ParseSmitheryRegistryPayload(json.RawMessage(smitheryRaw), "hub.edgefetch.dev")
@@ -128,7 +131,7 @@ func TestSmitheryPulseMcpFusionAndCommunityVaultBlock(t *testing.T) {
 	if err != nil || len(pmHTMLEntries) != 1 {
 		t.Fatalf("ParsePulseMCPRegistryPayload HTML err=%v len=%d", err, len(pmHTMLEntries))
 	}
-	if pmHTMLEntries[0].Slug != "pulse-demo" || pmHTMLEntries[0].TrustTier != "community" || !pmHTMLEntries[0].Untrusted {
+	if pmHTMLEntries[0].Slug != "pulse-demo" || pmHTMLEntries[0].Title != "Pulse Demo MCP" || pmHTMLEntries[0].TrustTier != "community" || !pmHTMLEntries[0].Untrusted {
 		t.Fatalf("unexpected pulsemcp HTML entry: %+v", pmHTMLEntries[0])
 	}
 

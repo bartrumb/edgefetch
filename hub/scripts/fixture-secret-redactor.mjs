@@ -71,6 +71,29 @@ export const SECRET_PATTERNS = [
     regex: /(\bsearchserverapi\d*\.com\/[^\s"']*?[?&]apiKey=)(?!YOUR_API_KEY|REDACTED)[0-9A-Za-z]{8,16}\b/g,
     redact: (m) => m.replace(/([?&]apiKey=)[0-9A-Za-z]{8,16}$/, '$1YOUR_API_KEY'),
   },
+  {
+    name: 'honeybadger_api_key',
+    regex: /\bhbp_(?!REDACTED)[0-9A-Za-z]{28,48}\b/g,
+    redact: (m) => padToLength('hbp_REDACTED', m.length),
+  },
+  {
+    name: 'newrelic_browser_license_key',
+    regex: /(\\?"licenseKey\\?"\s*:\s*\\?")(?!REDACTED)[0-9A-Za-z]{8,24}(\\?")/g,
+    redact: (m) =>
+      m.replace(/(\\?"licenseKey\\?"\s*:\s*\\?")([^"\\]+)(\\?")/, (_, pre, key, post) => `${pre}${padToLength('REDACTED', key.length)}${post}`),
+  },
+  {
+    name: 'affirm_public_api_key',
+    regex: /((?:\\?["'])?public_api_key(?:\\?["'])?\s*:\s*\\?["'])(?!REDACTED)[0-9A-Z]{16,24}(\\?["'])/g,
+    redact: (m) =>
+      m.replace(/((?:\\?["'])?public_api_key(?:\\?["'])?\s*:\s*\\?["'])([0-9A-Z]{16,24})(\\?["'])/, (_, pre, key, post) => `${pre}${padToLength('REDACTED', key.length)}${post}`),
+  },
+  {
+    name: 'iubenda_api_key',
+    regex: /(_iub\.cons\.init\(\{(?:\s|\\[ntr])*(?:\\?["'])?api_key(?:\\?["'])?\s*:\s*\\?["'])(?!REDACTED)[0-9A-Za-z]{20,48}(\\?["'])/g,
+    redact: (m) =>
+      m.replace(/(_iub\.cons\.init\(\{(?:\s|\\[ntr])*(?:\\?["'])?api_key(?:\\?["'])?\s*:\s*\\?["'])([0-9A-Za-z]{20,48})(\\?["'])/, (_, pre, key, post) => `${pre}${padToLength('REDACTED', key.length)}${post}`),
+  },
 ];
 
 export function redactFixtureSecrets(inputText) {

@@ -98,6 +98,10 @@ func (r *Renderer) runTask(ctx context.Context, cdp *cdpConn, sess *retainedSess
 
 	var out Output
 	if len(task.Actions) > 0 {
+		sess.clearRobotsBlocked()
+		if err := sess.ensureActionDocumentRobotsGuard(ctx, cdp); err != nil {
+			return Output{}, err
+		}
 		out.ActionResults = make([]ActionResult, 0, len(task.Actions))
 	}
 	failed := func() Output {
@@ -106,6 +110,9 @@ func (r *Renderer) runTask(ctx context.Context, cdp *cdpConn, sess *retainedSess
 	for i, act := range task.Actions {
 		if sess.blockedByChallenge() != nil {
 			return failed(), ErrChallengeDetected
+		}
+		if rErr := sess.robotsBlockedError(); rErr != nil {
+			return failed(), rErr
 		}
 		ar, err := r.runActionStep(ctx, cdp, sess, events, i, act, &out.ActionScreenshots, &out.ActionScrapes, &out.JavascriptReturns, &out.PDFBase64)
 		if err != nil {

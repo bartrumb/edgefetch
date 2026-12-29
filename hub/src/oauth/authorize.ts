@@ -73,7 +73,15 @@ async function showConsent(a: AuthorizeContext): Promise<Response> {
   const clientId = (url.searchParams.get('client_id') ?? '').trim();
   const client = clientId
     ? ((await deps.store.getClient(clientId)) ??
-      (clientId.startsWith('https://') ? await resolveCimdClient({ clientId, site, store: deps.store, now }) : null))
+      (clientId.startsWith('https://')
+        ? await resolveCimdClient({
+            clientId,
+            site,
+            store: deps.store,
+            now,
+            ...(deps.safePublicFetch ? { fetchFn: deps.safePublicFetch } : {}),
+          })
+        : null))
     : null;
   if (client) span.setAttribute('oauth.client_id', client.clientId);
   const csrf = randomUrlToken(24);

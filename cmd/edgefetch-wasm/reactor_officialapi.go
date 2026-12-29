@@ -78,13 +78,14 @@ func handleOfficialAPIRPC(op string, payload json.RawMessage) (any, bool, error)
 		var p struct {
 			URL       string  `json:"url"`
 			KeyOwner  string  `json:"keyOwner"`
+			UserAgent string  `json:"userAgent"`
 			TimeoutMs float64 `json:"timeoutMs"`
 			MaxBytes  float64 `json:"maxBytes"`
 		}
 		if err := json.Unmarshal(payload, &p); err != nil {
 			return nil, true, err
 		}
-		return extract.RulesForKeyedRequest(p.URL, p.KeyOwner, p.TimeoutMs, p.MaxBytes), true, nil
+		return extract.RulesForKeyedRequest(p.URL, p.KeyOwner, p.UserAgent, p.TimeoutMs, p.MaxBytes), true, nil
 
 	case "official_api_redirect":
 		var p struct {

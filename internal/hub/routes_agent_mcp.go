@@ -23,6 +23,7 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/hub/hubstore"
 	"github.com/bartrumb/edgefetch/v2/internal/mcpfed"
 	"github.com/bartrumb/edgefetch/v2/internal/otel"
+	"github.com/bartrumb/edgefetch/v2/internal/politeness"
 	"github.com/bartrumb/edgefetch/v2/internal/tenant"
 	"github.com/bartrumb/edgefetch/v2/internal/websearch"
 )
@@ -362,6 +363,54 @@ func (h *RouteHandler) askMCPDirectory(ctx context.Context, search mcpfed.Direct
 
 const maxMCPDirectoryBytes = 2 << 20
 
+const maxOutboundRobotsBytes = 1 << 20
+
+func (h *RouteHandler) checkOutboundRobots(ctx context.Context, target *url.URL, userAgent string) error {
+	if target == nil || target.Host == "" {
+		return nil
+	}
+	ua := strings.TrimSpace(userAgent)
+	if ua == "" {
+		ua = "EdgeFetch (bot@edgefetch.dev)"
+	}
+	rctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	robotsURL := &url.URL{Scheme: target.Scheme, Host: target.Host, Path: "/robots.txt"}
+	req, err := http.NewRequestWithContext(rctx, http.MethodGet, robotsURL.String(), nil)
+	if err != nil {
+		return nil
+	}
+	req.Header.Set("User-Agent", ua)
+	req.Header.Set("Accept", "text/plain,*/*;q=0.8")
+	resp, err := h.safeOutboundClientFor(robotsURL).Do(req)
+	if err != nil {
+		return nil
+	}
+	defer func() { _ = resp.Body.Close() }()
+	if resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode >= 500 {
+		return fmt.Errorf("robots_unreachable: /robots.txt returned HTTP %d", resp.StatusCode)
+	}
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return nil
+	}
+	raw, readErr := io.ReadAll(io.LimitReader(resp.Body, maxOutboundRobotsBytes+1))
+	if readErr != nil && !errors.Is(readErr, context.DeadlineExceeded) && !errors.Is(rctx.Err(), context.DeadlineExceeded) {
+		return fmt.Errorf("robots_unreachable: mid-stream read error")
+	}
+	truncated := len(raw) > maxOutboundRobotsBytes || readErr != nil
+	if len(raw) > maxOutboundRobotsBytes {
+		raw = raw[:maxOutboundRobotsBytes]
+	}
+	verdict := politeness.CheckRobotsTxt(string(raw), ua, target.RequestURI(), target.Path, truncated)
+	if !verdict.Allowed {
+		if verdict.Reason != "" {
+			return errors.New(verdict.Reason)
+		}
+		return fmt.Errorf("robots.txt disallowed %s", target.Path)
+	}
+	return nil
+}
+
 func (h *RouteHandler) getMCPDirectory(ctx context.Context, address string, headers map[string]string) (body string, status int, err error) {
 	if strings.HasPrefix(address, mcpfed.PulseMCPWebDirectoryURL) && h.deps.DispatchFetch != nil {
 		rep, _, _, err := h.deps.DispatchFetch(ctx, crawl.FetchCall{
@@ -403,6 +452,9 @@ func (h *RouteHandler) getMCPDirectory(ctx context.Context, address string, head
 	}
 	for name, value := range headers {
 		req.Header.Set(name, value)
+	}
+	if err := h.checkOutboundRobots(ctx, req.URL, req.Header.Get("User-Agent")); err != nil {
+		return "", 0, err
 	}
 	resp, err := h.safeOutboundClientFor(req.URL).Do(req)
 	if err != nil {

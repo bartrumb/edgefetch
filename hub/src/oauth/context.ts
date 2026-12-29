@@ -16,6 +16,7 @@ export interface OAuthHandlerDeps {
   publicOrigin?: string;
   redirectAllowlist?: readonly string[];
   logRegisterRejections?: boolean;
+  safePublicFetch?: typeof fetch;
   now?: () => number;
   onEvent?: EventSink;
 }

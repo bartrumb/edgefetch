@@ -31,12 +31,21 @@ func BotDocument(p BotParams) map[string]any {
 	if keyIDs == nil {
 		keyIDs = []string{}
 	}
+	ua := cmp.Or(strings.TrimSpace(p.UserAgent), extract.DefaultPolicyUserAgent)
+	webBotAuth := map[string]any{
+		"rfc9421Supported":    true,
+		"directorySelfSigned": p.SelfSigned,
+		"activeKeyIds":        keyIDs,
+	}
+	if (len(keyIDs) > 0 || p.SelfSigned) && strings.TrimSpace(p.Origin) != "" {
+		webBotAuth["directoryUrl"] = strings.TrimRight(strings.TrimSpace(p.Origin), "/") + "/.well-known/http-message-signatures-directory"
+	}
 	return map[string]any{
 		"bot":              "EdgeFetch",
 		"version":          p.Version,
 		"category":         "user-triggered-agent-retrieval",
-		"userAgent":        cmp.Or(strings.TrimSpace(p.UserAgent), extract.DefaultPolicyUserAgent),
-		"robotsToken":      "EdgeFetch",
+		"userAgent":        ua,
+		"robotsToken":      robotsTokenForUserAgent(ua),
 		"operatorContact":  cmp.Or(strings.TrimSpace(p.Contact), sourceURL),
 		"documentation":    "https://edgefetch.dev/site-owners/",
 		"sourceRepository": sourceURL,
@@ -50,13 +59,23 @@ func BotDocument(p BotParams) map[string]any {
 			"antiBotChallenges":    "halt-immediately-never-bypass",
 			"aiModelTraining":      false,
 		},
-		"webBotAuth": map[string]any{
-			"rfc9421Supported":    true,
-			"directorySelfSigned": p.SelfSigned,
-			"directoryUrl":        p.Origin + "/.well-known/http-message-signatures-directory",
-			"activeKeyIds":        keyIDs,
-		},
+		"webBotAuth": webBotAuth,
 	}
+}
+
+func robotsTokenForUserAgent(ua string) string {
+	trimmed := strings.TrimSpace(ua)
+	if trimmed == "" || strings.HasPrefix(trimmed, "EdgeFetch") {
+		return "EdgeFetch"
+	}
+	end := strings.IndexAny(trimmed, "/ (\t")
+	if end <= 0 {
+		if end == 0 {
+			return "EdgeFetch"
+		}
+		return trimmed
+	}
+	return trimmed[:end]
 }
 
 var htmlEscaper = strings.NewReplacer(

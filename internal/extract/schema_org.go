@@ -447,7 +447,11 @@ func SanitizeSchemaPlainField(raw any, maxLen int) string {
 	clean = strings.ReplaceAll(clean, "<", "&lt;")
 	clean = strings.ReplaceAll(clean, ">", "&gt;")
 	if utf16UnitsLenSchema(clean) > maxLen {
-		clean = strings.TrimSpace(sliceRunesMax(clean, maxLen))
+		if maxLen >= 2 {
+			clean = strings.TrimSpace(sliceRunesMax(clean, maxLen-1)) + "…"
+		} else {
+			clean = strings.TrimSpace(sliceRunesMax(clean, maxLen))
+		}
 	}
 	return clean
 }

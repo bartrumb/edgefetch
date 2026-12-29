@@ -103,7 +103,7 @@ test('the bot document names the crawler, its contact and its rules', async () =
     version: '2.4.0',
     category: 'user-triggered-agent-retrieval',
     userAgent: 'CustomUA/1.0',
-    robotsToken: 'EdgeFetch',
+    robotsToken: 'CustomUA',
     operatorContact: 'https://contact.example.com',
     documentation: 'https://edgefetch.dev/site-owners/',
     sourceRepository: 'https://github.com/bartrumb/edgefetch',

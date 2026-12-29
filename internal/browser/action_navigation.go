@@ -196,6 +196,10 @@ func (t *actionNavTracker) handleEvent(ev cdpEvent) {
 }
 
 func (r *Renderer) checkPendingNavURLs(ctx context.Context, cdp *cdpConn, sess *retainedSession, tracker *actionNavTracker, checked *int) error {
+	if rErr := sess.robotsBlockedError(); rErr != nil {
+		_ = cdp.call(ctx, tracker.sessionID, "Page.stopLoading", nil, nil)
+		return rErr
+	}
 	for *checked < len(tracker.requestedDocURLs) {
 		cand := strings.TrimSpace(tracker.requestedDocURLs[*checked])
 		*checked++
@@ -322,6 +326,10 @@ func (r *Renderer) finishActionNavigationIfStarted(
 			case <-loadTimer.C:
 				tracker.loadFired = true
 			case <-guardTick.C:
+				if rErr := sess.robotsBlockedError(); rErr != nil {
+					loadTimer.Stop()
+					return rErr
+				}
 				if sess.blockedByChallenge() != nil {
 					loadTimer.Stop()
 					return ErrChallengeDetected

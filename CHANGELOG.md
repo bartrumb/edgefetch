@@ -2,6 +2,18 @@
 
 All notable changes to EdgeFetch are documented in this file. This project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.9.31] - 2026-12-28
+
+### Fixed
+- **Browser security & pre-request `robots.txt` enforcement (`internal/browser/`).** Drops `--enable-unsafe-swiftshader` / SwiftShader ANGLE flags whenever Chromium runs without its inner OS sandbox (`--no-sandbox` fallback, passing `--disable-gpu`, `--disable-gpu-compositing`, and `--disable-webgl`), and checks top-level Document navigations against SSRF rules and `robots.txt` at CDP `Fetch.requestPaused` before Chromium sends requests during interactive actions.
+- **Per-host pacing floors, keyed-API serialization, Worker `/robots.txt` cache & OAuth CIMD SSRF guard (`internal/nodecall/call.go`, `internal/extract/keyed_request.go`, `hub/src/keyed-fetch.ts`, `hub/src/node-official-api.ts`, `hub/src/robots.ts`, `hub/src/oauth/client-metadata.ts`).** Floors `nodecall.EffectivePauseMs` and keyed official-API pacing at `1000 ms`, serializes keyed API requests per host while honoring operator-configured User-Agent headers, caches and coalesces Worker `/robots.txt` fetches (5 s timeout, 1 h rules / 24 h missing / 60 s distressed TTL), and routes OAuth CIMD metadata fetches through `safePublicFetch` + `isSafePublicHttpsUrl`.
+- **`discover_mcps` trust boundaries, PulseMCP parsing & directory `robots.txt` checks (`internal/mcpfed/`, `internal/hub/routes_agent_mcp.go`, `hub/src/mcp-registry.ts`).** Reserves `trustTier: "official"` / `untrusted: false` for EdgeFetch's curated vendor catalog while marking self-published Official MCP Registry entries `trustTier: "registry"` / `untrusted: true`, removes the dead PulseMCP v0 API URL, strips StimulusJS action tokens from PulseMCP HTML cards, and enforces `robots.txt` on every MCP directory fetch (including Glama).
+- **`catalog` 429 rate-limit reporting, shrink-guard gating, JSON batch 404s, `bot_document.go` & upstream 502 retryability (`internal/catalog/`, `internal/hub/catalog_run.go`, `internal/hub/origin_error.go`, `internal/mcpserver/finish.go`, `internal/classify/classify.go`, `internal/hubpages/bot_document.go`).** Reports catalog runs as `rate_limited` instead of `time_budget_exceeded` when a 429 `Retry-After` cooldown exceeds the remaining wall-clock deadline, gates `warning: "shrink"` to completed runs, raises Shopify's default catalog pause to `2000 ms`, classifies `KindJSON` 404/410 as `not_found`/`gone` so `fetch_batch` does not halt subsequent same-host URLs, marks non-challenge upstream `502`/`503`/`504` responses `retryable: true`, and derives `robotsToken` from custom User-Agent strings.
+- **Extraction fidelity & Issue #761 adapter fixes (`e-bike-state-laws`, `maven-central`, `jira-public`, `nsf-awards`, `ietf-rfc`, `auto_columns.go`, `schema_org.go`, `plain_field.go`, `declarative_format.go`, `readers_html.go`).** Fixes headerless statute tables and Washington RCW content scoping in `e-bike-state-laws`, appends `…` when `plainField` or `autoColumns` truncates text, fences 4-space indented Stack Exchange code blocks before Markdown sanitization, avoids double-escaping/residual `</html>` in `ietf_rfc` Markdown fallback, switches `maven-central` Route 2 to `central.sonatype.com`, removes the navbar login false-positive in `jira-public`, and drops the robots-disallowed `www.nsf.gov/awardsearch/` example URL from `nsf-awards`.
+
+### Changed
+- **Rot-monitor classifier, fixture redactor, benchmark fairness & docs parity (`scripts/adapter-live-sweep.mjs`, `hub/scripts/fixture-secret-redactor.mjs`, `bench/real-pages.mjs`, `bench/REAL-PAGES.md`, `SECURITY.md`, `README.md`, `addon/CHANGELOG.md`).** Checks WAF/challenge and robots signals before both `works` and `needs_key` (catching Cloudflare 403s on key-gated adapters and block pages under adapter IDs), adds Honeybadger/New Relic/Affirm patterns to the fixture redactor, normalizes whitespace in the Readability benchmark and fixes even-length medians, updates `SECURITY.md` to match mid-stream `/robots.txt` fail-closed behavior, and removes a duplicate `2.8.38` entry in `addon/CHANGELOG.md`.
+
 ## [2.9.30] - 2026-12-28
 
 ### Fixed
@@ -1636,12 +1648,6 @@ All notable changes to EdgeFetch are documented in this file. This project adher
 
 ### Fixed
 - HTML extraction no longer slows down quadratically on long tags with many quoted values (for example 100 KB of unterminated `<div class="x"` tags): the tag scanner remembers where the next `>` and quotes are instead of rescanning the page for every quoted value. Two checks that could not match on such pages (empty root-div shells, AZLyrics comments) no longer run their regexes over the whole page. On that input, the slowest HTML modes run 5-8x faster under WASM, which fixes an intermittent CI budget failure (#194).
-
-## [2.8.38] - 2026-11-30 [RETRACTED]
-
-### Added
-- scoped caller keys on /fetch, usage, events and legacy-token tracking (#190)
-- named caller keys, one per caller, revocable on their own (#189)
 
 ## [2.8.38] - 2026-11-30 [RETRACTED]
 

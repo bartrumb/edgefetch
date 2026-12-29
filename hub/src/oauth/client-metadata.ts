@@ -1,4 +1,5 @@
 import { readTextCapped } from '../bytes';
+import { isSafePublicHttpsUrl } from '../mcp-registry';
 import { isClientDocument, type OAuthSite, readClientDocument } from './rules';
 import type { OAuthClientRecord, OAuthStore } from './types';
 
@@ -10,13 +11,22 @@ export async function resolveCimdClient(params: {
   site: OAuthSite;
   store: OAuthStore;
   now: number;
+  fetchFn?: typeof fetch;
 }): Promise<OAuthClientRecord | null> {
-  const { clientId, site, store, now } = params;
+  const { clientId, site, store, now, fetchFn = fetch } = params;
   if (!isClientDocument(site, clientId)) return null;
+  let selfHost = '';
   try {
-    const reply = await fetch(clientId, {
+    selfHost = new URL(site.origin).hostname;
+  } catch {
+    selfHost = '';
+  }
+  const safeUrl = isSafePublicHttpsUrl(clientId, selfHost);
+  if (!safeUrl.ok) return null;
+  try {
+    const reply = await fetchFn(safeUrl.url.toString(), {
       method: 'GET',
-      headers: { accept: 'application/json', 'user-agent': 'EdgeFetch-OAuth-CIMD' },
+      headers: { accept: 'application/json', 'user-agent': 'EdgeFetch (bot@edgefetch.dev)' },
       redirect: 'manual',
       signal: AbortSignal.timeout(5_000),
     });

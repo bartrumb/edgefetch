@@ -3,6 +3,10 @@
 //
 //   node bench/real-pages.mjs [--bin path/to/edgefetch] [--write]
 //
+// For the Mozilla Readability baseline column, install `@mozilla/readability` and `linkedom` in
+// `READABILITY_DIR` (defaults to `/tmp/readability-bench`):
+//   mkdir -p /tmp/readability-bench && npm --prefix /tmp/readability-bench init -y && npm --prefix /tmp/readability-bench install @mozilla/readability linkedom
+//
 // A page passes key-phrase recall when the output holds every phrase listed for it. The phrases come from the page
 // source, not from any tool's output. Nothing is retried, and failed pages stay in the table.
 
@@ -39,12 +43,18 @@ const pages = JSON.parse(readFileSync(join(here, 'compare/fetch/urls.json'), 'ut
 const version = (await run(bin, ['--version'])).stdout.split(' (')[0].trim();
 
 /** The page as a plain HTTP client gets it, for the size comparison. Null when the site refuses or sends no text. */
+const lastPlainFetchByHost = new Map();
 async function plainFetch(url) {
   try {
+    const host = new URL(url).hostname.toLowerCase();
+    const prev = lastPlainFetchByHost.get(host) ?? 0;
+    const waitMs = prev + 1000 - Date.now();
+    if (waitMs > 0) await new Promise((r) => setTimeout(r, waitMs));
+    lastPlainFetchByHost.set(host, Date.now());
     const res = await fetch(url, {
       signal: AbortSignal.timeout(30_000),
       headers: {
-        'user-agent': 'EdgeFetch-Bench/1.0',
+        'user-agent': 'EdgeFetch (bot@edgefetch.dev)',
         accept: 'text/html,text/plain,*/*;q=0.8',
       },
     });
@@ -67,9 +77,9 @@ function runReadability(url, html, contentType) {
     }
     const article = new Readability(document).parse();
     return [article?.title, article?.byline, article?.textContent]
-      .map((s) => (s ?? '').trim())
+      .map((s) => (s ?? '').replace(/\s+/g, ' ').trim())
       .filter(Boolean)
-      .join('\n\n');
+      .join(' ');
   } catch {
     return null;
   }
@@ -135,7 +145,12 @@ const matchedLabel = (r) => {
   if (r.outcome !== 'ok') return `no: ${r.outcome}`;
   return `${r.matched} / ${r.page.gold.length}`;
 };
-const median = (xs) => xs.toSorted((a, b) => a - b)[Math.floor(xs.length / 2)];
+const median = (xs) => {
+  if (xs.length === 0) return 0;
+  const s = xs.toSorted((a, b) => a - b);
+  const mid = Math.floor(s.length / 2);
+  return s.length % 2 === 1 ? s[mid] : (s[mid - 1] + s[mid]) / 2;
+};
 const passed = rows.filter((r) => r.outcome === 'ok' && r.recall === 1);
 const tableA = rows.filter((r) => !r.isTwin);
 const tableB = rows.filter((r) => r.isTwin);
@@ -157,7 +172,7 @@ const readBPass = readB.filter((r) => r.readabilityRecall === 1);
 const readabilitySummary = (subset, passedSubset, label) => {
   if (subset.length === 0) return '';
   const efPass = subset.filter((r) => r.outcome === 'ok' && r.recall === 1).length;
-  return ` On the ${subset.length} ${label} HTML pages a plain HTTP GET downloaded, Mozilla Readability matched all key phrases on **${passedSubset.length}/${subset.length}** (median ${num(median(subset.map((r) => r.readabilityTokens)))} tokens) vs EdgeFetch **${efPass}/${subset.length}** (median ${num(median(subset.map((r) => r.tokens)))} tokens).`;
+  return ` On the ${subset.length} ${label} HTML pages a plain HTTP GET downloaded, Mozilla Readability matched all key phrases on **${passedSubset.length}/${subset.length}** (median ${num(Math.round(median(subset.map((r) => r.readabilityTokens))))} tokens) vs EdgeFetch **${efPass}/${subset.length}** (median ${num(Math.round(median(subset.map((r) => r.tokens))))} tokens).`;
 };
 
 const readabilityCell = (r) => {
@@ -203,7 +218,7 @@ ${renderTable(tableB, true)}
 **Methodology & limitations:**
 - Single home connection, internal 22-page set, no retries. Individual timings vary with cold DNS/TLS/edge latency (for example, \`go.dev/doc/effective_go\` took ~5.5 s on a cold run and ~0.4 s on an immediate repeat).
 - Sizes are approximate tokens (4 characters per token). \`n/a\` in **HTML / Visible text** means the site refused a plain HTTP GET (non-2xx) or returned a PDF/non-HTML document; \`n/a\` in **Readability** means no plain HTML body was available for \`@mozilla/readability\`.
-- **Readability** column runs \`@mozilla/readability\` (via \`linkedom\`) on the same plain HTTP GET HTML response as a minimal \`curl\` + Readability baseline.
+- **Readability** column runs \`@mozilla/readability\` (via \`linkedom\`) on the same plain HTTP GET HTML response with whitespace collapsed identically to **Visible text**. To populate it locally, install both packages in \`READABILITY_DIR\` (defaults to \`/tmp/readability-bench\`): \`mkdir -p /tmp/readability-bench && npm --prefix /tmp/readability-bench init -y && npm --prefix /tmp/readability-bench install @mozilla/readability linkedom\`.
 - **Key Phrases Matched** only checks whether 1–3 phrases chosen from the page source appear in the output. It does not prove that nothing was missed or that no extra boilerplate remained.
 - Markdown can exceed visible text because it preserves link URLs, code formatting, or API fields.
 `;

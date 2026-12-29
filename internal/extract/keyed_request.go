@@ -20,9 +20,13 @@ type KeyedRequestRules struct {
 	MaxBytes   int  `json:"maxBytes"`
 }
 
+// DefaultKeyedPauseMs is the minimum per-host pause enforced on keyed official API calls.
+const DefaultKeyedPauseMs = 1000
+
 // RulesForKeyedRequest returns the rules for a request to rawURL. keyOwner is the address of whoever the key belongs to:
-// USAJOBS wants it as the user agent. timeoutMs and maxBytes are what the caller would like, or 0.
-func RulesForKeyedRequest(rawURL, keyOwner string, timeoutMs, maxBytes float64) KeyedRequestRules {
+// USAJOBS wants it as the user agent. fallbackUA is an optional operator-configured User-Agent. timeoutMs and maxBytes
+// are what the caller would like, or 0.
+func RulesForKeyedRequest(rawURL, keyOwner, fallbackUA string, timeoutMs, maxBytes float64) KeyedRequestRules {
 	policy := ResolveAdapterPolicyForURL(rawURL)
 	within := func(v, fallback, lowest, highest float64) int {
 		if v == 0 {
@@ -30,19 +34,21 @@ func RulesForKeyedRequest(rawURL, keyOwner string, timeoutMs, maxBytes float64) 
 		}
 		return int(min(max(math.Floor(v), lowest), highest))
 	}
-	rules := KeyedRequestRules{
-		UserAgent: ResolveEffectiveUserAgent(policy.UserAgentProfile, "", ""),
-		PauseMs:   max(0, policy.MinIntervalMs),
-		TimeoutMs: within(timeoutMs, 15_000, 500, 30_000),
-		MaxBytes:  within(maxBytes, 2<<20, 1<<10, 8<<20),
-	}
+	host := ""
 	if u, ok := weburl.Parse(rawURL, ""); ok {
-		rules.Host = strings.TrimRight(strings.ToLower(u.Hostname()), ".")
+		host = strings.TrimRight(strings.ToLower(u.Hostname()), ".")
+	}
+	rules := KeyedRequestRules{
+		Host:       host,
+		UserAgent:  ResolveEffectiveUserAgent(policy.UserAgentProfile, host, fallbackUA),
+		PauseMs:    max(DefaultKeyedPauseMs, policy.MinIntervalMs),
+		OneAtATime: true,
+		TimeoutMs:  within(timeoutMs, 15_000, 500, 30_000),
+		MaxBytes:   within(maxBytes, 2<<20, 1<<10, 8<<20),
 	}
 	if (policy.AdapterID == "usajobs" || policy.UserAgentProfile == "usajobs") && IsValidUserAgentHeaderValue(keyOwner) {
 		rules.UserAgent = strings.TrimSpace(keyOwner)
 	}
-	rules.OneAtATime = policy.MaxConcurrent == 1 || rules.PauseMs > 0
 	return rules
 }
 

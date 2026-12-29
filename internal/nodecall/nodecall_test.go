@@ -635,3 +635,20 @@ func TestAttemptBudgetJobFailureRoutedReplyAndHelpers(t *testing.T) {
 		t.Fatalf("ShapeOfReply missing dispatch bounds: %+v", shape)
 	}
 }
+
+func TestEffectivePauseMsFloorsAtDefault(t *testing.T) {
+	for _, tc := range []struct {
+		in   int
+		want int64
+	}{
+		{0, DefaultPauseMs},
+		{1, DefaultPauseMs},
+		{500, DefaultPauseMs},
+		{2500, 2500},
+		{MaxPauseMs + 5000, MaxPauseMs},
+	} {
+		if got := EffectivePauseMs(tc.in); got != tc.want {
+			t.Errorf("EffectivePauseMs(%d) = %d, want %d", tc.in, got, tc.want)
+		}
+	}
+}

@@ -76,6 +76,7 @@ step generated-fresh bash -c 'before=$(git status --porcelain); bash scripts/gen
   if [ "$before" != "$after" ]; then echo "generate.sh changed files; commit them on the release branch:"; diff <(echo "$before") <(echo "$after"); exit 1; fi'
 step version-lockstep node scripts/release-version.mjs check
 step release-version-test node --test scripts/release-version.test.mjs
+step changelog-witness-test node --test scripts/changelog-witness-guard.test.mjs
 step changelog-addon-copy cmp CHANGELOG.md addon/CHANGELOG.md
 step fallback-roots-check node scripts/update-fallback-roots.mjs --check
 step hub-static-checks bash -c 'cd hub && npm run adapter:check && npm run psl:check && npm run wasm:check-budget'

@@ -640,3 +640,33 @@ func TestSearchArtifactAliasesAndNextCall(t *testing.T) {
 		t.Fatalf("expected string-coerced echo in nextCall, got %+v", ncStrArgs)
 	}
 }
+
+func TestFinishMarksUpstream5xxRetryable(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		body string
+		want bool
+	}{
+		{"upstream 502", `{"ok":false,"status":502,"outcome":"error"}`, true},
+		{"upstream 503", `{"ok":false,"status":503,"outcome":"error"}`, true},
+		{"upstream 504", `{"ok":false,"status":504,"outcome":"error"}`, true},
+		{"challenge 503", `{"ok":false,"status":503,"outcome":"challenge","blocked":{"reason":"challenge","retryable":false}}`, false},
+		{"not found 404", `{"ok":false,"status":404,"outcome":"not_found"}`, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var parsed object
+			if err := json.Unmarshal([]byte(tc.body), &parsed); err != nil {
+				t.Fatalf("unmarshal input: %v", err)
+			}
+			ans := Finish(State{Name: "scrape"}, Outcome{Status: 200}, json.RawMessage(tc.body))
+			ans.FillIn(parsed)
+			var out map[string]any
+			if err := json.Unmarshal([]byte(textIn(ans.Reply)), &out); err != nil {
+				t.Fatalf("unmarshal reply: %v (text=%q)", err, textIn(ans.Reply))
+			}
+			if got, ok := out["retryable"].(bool); !ok || got != tc.want {
+				t.Fatalf("retryable = %v (present=%v), want %v (body=%s)", out["retryable"], ok, tc.want, textIn(ans.Reply))
+			}
+		})
+	}
+}

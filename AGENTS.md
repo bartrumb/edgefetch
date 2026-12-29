@@ -26,3 +26,8 @@
 9. **Write for a reader who was not there.** Name files, functions and tests after what they do, not after the batch,
    round or ticket they came from. Comments give reasons, briefly. Rules that span packages go to
    `docs/INTERNALS.md`. Do not commit plans, reports or handoff notes.
+10. **Every changelog claim requires a witness test.** Do not add a `Fixed`, `Added`, or `Changed` bullet to
+    `CHANGELOG.md` from intent alone. Each behavioral claim must be backed by a test or golden in the same pull
+    request that exercises the public behavior claimed (fails without the fix, passes with it) — enforced by
+    `scripts/changelog-witness-guard.mjs` in CI. Before tagging a release, verify every bullet in the new
+    `CHANGELOG.md` section line-by-line against the actual code, constants, and fallback paths it names.

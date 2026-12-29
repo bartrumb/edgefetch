@@ -8,7 +8,7 @@ Universal Jira Server/DC/Cloud extractor supporting direct /rest/api/2|3/issue/ 
 - **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Universal Engine:** `true`
-- **Domains:** `jira.mariadb.org`, `jira.atlassian.com`
+- **Domains:** `jira.mariadb.org`, `home.jira.mariadb.org`, `jira.atlassian.com`, `issues.apache.org`
 
 ## Example URLs
 
@@ -20,12 +20,13 @@ Universal Jira Server/DC/Cloud extractor supporting direct /rest/api/2|3/issue/ 
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `jira-public` | prefix: `/rest/api/2/issue/` \| prefix: `/rest/api/3/issue/` \| prefix: `/jira/rest/api/2/issue/` \| prefix: `/jira/rest/api/3/issue/` | Pure Data (`DSL v2`, `json` twin) | - |
+| `twin` | `jira-public` | prefix: `/rest/api/2/issue/` \| prefix: `/rest/api/3/issue/` \| prefix: `/jira/rest/api/2/issue/` \| prefix: `/jira/rest/api/3/issue/` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
 | `html` | `jira-public` | prefix: `/browse/` \| prefix: `/jira/browse/` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/home-mariadb-ellipsis.json`](./fixtures/home-mariadb-ellipsis.json)
 - [`fixtures/jira-browse-html.json`](./fixtures/jira-browse-html.json)
 - [`fixtures/jira-v3-adf.json`](./fixtures/jira-v3-adf.json)
 

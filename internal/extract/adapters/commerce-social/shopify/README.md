@@ -29,6 +29,7 @@ Formats /products.json and /collections/<h>/products.json store inventories, upg
 
 - [`fixtures/collection.json`](./fixtures/collection.json)
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/html-bracketed-record.json`](./fixtures/html-bracketed-record.json)
 - [`fixtures/product-js.json`](./fixtures/product-js.json)
 - [`fixtures/product-json.json`](./fixtures/product-json.json)
 - [`fixtures/product-page-aggregate-offer.json`](./fixtures/product-page-aggregate-offer.json)

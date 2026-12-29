@@ -24,6 +24,7 @@ Extracts electric-bicycle state legislation, class definitions, and statutory pr
 
 ## Fixtures & Testing
 
+- [`fixtures/colorado-headerless-table.json`](./fixtures/colorado-headerless-table.json)
 - [`fixtures/default.json`](./fixtures/default.json)
 - [`fixtures/national-report-washington-dc.json`](./fixtures/national-report-washington-dc.json)
 

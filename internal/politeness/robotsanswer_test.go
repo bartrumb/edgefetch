@@ -64,3 +64,75 @@ func TestRobotsRemainingMsAndCheckRobotsTxt(t *testing.T) {
 		t.Fatalf("ai-input=%+v", v3)
 	}
 }
+
+func TestTrimToCompleteRobotsLines(t *testing.T) {
+	cases := []struct {
+		in, want string
+	}{
+		{"User-agent: *\nDisallow: /cut", "User-agent: *\n"},
+		{"User-agent: *\r\nDisallow: /a\r\nDisallow: /cut", "User-agent: *\r\nDisallow: /a\r\n"},
+		{"User-agent: *\rDisallow: /cut", "User-agent: *\r"},
+		{"User-agent: *\u0085Disallow: /cut", "User-agent: *\u0085"},
+		{"User-agent: *\u2028Disallow: /cut", "User-agent: *\u2028"},
+		{"User-agent: *\u2029Disallow: /cut", "User-agent: *\u2029"},
+		{"Disallow: /no-newline", ""},
+		{"", ""},
+	}
+	for _, tc := range cases {
+		if got := TrimToCompleteRobotsLines(tc.in); got != tc.want {
+			t.Errorf("TrimToCompleteRobotsLines(%q) = %q, want %q", tc.in, got, tc.want)
+		}
+	}
+	// Truncated CRLF / Unicode separator line must drop the partial trailing directive.
+	v := CheckRobotsTxt("User-agent: *\rDisallow: /secret\rDisallow: /cut", "Bot", "/cut", "/cut", true)
+	if !v.Allowed {
+		t.Fatalf("CR-delimited truncated partial line should be dropped: %+v", v)
+	}
+}
+
+func TestRobotsStepUpgradeDowngradeAndLoop(t *testing.T) {
+	const cur = "https://shop.example.com/robots.txt"
+	// Same-host https -> http on default port upgrades to https.
+	up := (RobotsAnswer{
+		Status:  301,
+		Current: cur,
+		Next:    "http://shop.example.com:80/rules/robots.txt",
+		Visited: []string{cur},
+	}).Step()
+	if !up.Ask || up.UpgradedNext != "https://shop.example.com/rules/robots.txt" {
+		t.Fatalf("expected same-host upgrade to https, got %+v", up)
+	}
+
+	// Same-host https -> http looping back to an already-visited upgraded URL fails closed as downgrade.
+	downgradeLoop := (RobotsAnswer{
+		Status:  301,
+		Current: cur,
+		Next:    "http://shop.example.com/robots.txt",
+		Visited: []string{cur},
+	}).Step()
+	if downgradeLoop.Refusal != "robots_unreachable: robots.txt redirect downgraded HTTPS to HTTP" {
+		t.Fatalf("expected downgrade refusal, got %+v", downgradeLoop)
+	}
+
+	// Cross-host https -> http downgrade fails closed.
+	crossDowngrade := (RobotsAnswer{
+		Status:  302,
+		Current: cur,
+		Next:    "http://cdn.example.net/robots.txt",
+		Visited: []string{cur},
+	}).Step()
+	if crossDowngrade.Refusal != "robots_unreachable: robots.txt redirect downgraded HTTPS to HTTP" {
+		t.Fatalf("expected cross-host downgrade refusal, got %+v", crossDowngrade)
+	}
+
+	// Any redirect to an already-visited URL fails closed as a redirect loop.
+	loop := (RobotsAnswer{
+		Status:  302,
+		Current: "https://shop.example.com/step2",
+		Next:    cur,
+		Visited: []string{cur, "https://shop.example.com/step2"},
+	}).Step()
+	if loop.Refusal != "robots_unreachable: robots.txt redirect loop" {
+		t.Fatalf("expected redirect loop refusal, got %+v", loop)
+	}
+}

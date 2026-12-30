@@ -20,7 +20,7 @@ import {
   verifyClientAuth,
   writeAudit,
 } from './rules';
-import { OAuthQuotaExceededError, type UserRole } from './types';
+import { isOAuthQuotaExceededError, parseOAuthQuotaExceededError, type UserRole } from './types';
 
 function logRejectedToken(c: OAuthEndpointContext, grantType: string, clientId: string, authMethod: string, refusal: ReturnType<typeof oauthRefusal>): void {
   if (!c.deps.logRegisterRejections) return;
@@ -119,10 +119,11 @@ async function exchangeAuthorizationCode(c: OAuthEndpointContext, params: Record
         refreshExpiresAt: now + refreshTokenTtlMs,
       });
     } catch (err) {
-      if (!(err instanceof OAuthQuotaExceededError)) throw err;
-      const quotaErr = quotaRefusal(err.message);
+      if (!isOAuthQuotaExceededError(err)) throw err;
+      const details = parseOAuthQuotaExceededError(err);
+      const quotaErr = quotaRefusal(details.message);
       logRejectedToken(c, 'authorization_code', clientId, authMethod, quotaErr);
-      return oauthRefuse(span, quotaErr, { ...cors, 'retry-after': '2' });
+      return oauthRefuse(span, quotaErr, { ...cors, 'retry-after': String(details.retryAfterSec) });
     }
     await writeAudit(deps.onEvent, 'oauth_token_issued', { grantId, clientId, clientName, userId, scopes });
     span.setAttributes({

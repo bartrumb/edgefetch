@@ -111,4 +111,26 @@ func TestFeedKindXMLAndSSRFDiagnostics(t *testing.T) {
 	if reval.Fields["originStatus"] != 304 || reval.Fields["revalidated"] != true || reval.Fields["etag"] != `"abc123"` {
 		t.Fatalf("expected originStatus=304 revalidated=true etag, got %+v", reval.Fields)
 	}
+
+	// 5. Pre-dispatch non-public URL rejections populate structured blocked.{phase, addressClass} with zero raw IP digits.
+	for _, tc := range []struct {
+		url, self, wantClass string
+	}{
+		{"https://127.0.0.1/secret", "", "loopback"},
+		{"https://10.0.0.5/internal", "", "private"},
+		{"https://169.254.169.254/latest/meta-data/", "", "link_local"},
+		{"https://metadata.google.internal/", "", "link_local"},
+		{"https://100.64.1.2/", "", "cgnat"},
+		{"https://hub.example.com/", "hub.example.com", "self"},
+		{"https://printer.local/", "", "non_public"},
+	} {
+		p := NewPlan(Call{Args: map[string]any{"url": tc.url}, SelfHost: tc.self}, now)
+		if !p.IsError || p.Answer == nil {
+			t.Fatalf("%s: expected error plan, got %+v", tc.url, p)
+		}
+		blk, _ := p.Answer["blocked"].(map[string]any)
+		if blk["phase"] != "target" || blk["addressClass"] != tc.wantClass {
+			t.Errorf("%s: blocked=%+v, want phase=target addressClass=%q", tc.url, blk, tc.wantClass)
+		}
+	}
 }

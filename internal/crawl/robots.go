@@ -21,7 +21,7 @@ const robotsDowngradeReason = "robots_unreachable: robots.txt is only served ove
 // sameHostHTTPSUpgrade returns next over HTTPS when an HTTPS page redirects to plain HTTP on its own host and default
 // port, else nil.
 func sameHostHTTPSUpgrade(cur, next *url.URL) *url.URL {
-	if cur.Scheme != "https" || next.Scheme != "http" || !strings.EqualFold(cur.Hostname(), next.Hostname()) ||
+	if cur.Scheme != "https" || next.Scheme != "http" || next.User != nil || !strings.EqualFold(cur.Hostname(), next.Hostname()) ||
 		(next.Port() != "" && next.Port() != "80") || (cur.Port() != "" && cur.Port() != "443") {
 		return nil
 	}
@@ -89,6 +89,9 @@ func (c *Crawler) checkRobotsDetailed(ctx context.Context, hs *politeness.HostSt
 	if err != nil {
 		return robotsCheckResult{reason: RedactEmbeddedURLs(err.Error())}
 	}
+	if u.Path == "/robots.txt" {
+		return robotsCheckResult{allowed: true}
+	}
 	now := c.Now()
 	entry := hs.CachedRobots(now)
 	fetched := false
@@ -131,9 +134,6 @@ func (c *Crawler) checkRobotsDetailed(ctx context.Context, hs *politeness.HostSt
 			fetched:    fetched,
 			reason:     RedactEmbeddedURLs(msg),
 		}
-	}
-	if u.Path == "/robots.txt" {
-		return robotsCheckResult{allowed: true, fetched: fetched}
 	}
 	if !entry.Allowed(u.RequestURI()) {
 		if entry.ContentSignalBlocked() {
@@ -307,6 +307,26 @@ func (c *Crawler) fetchRobotsWithUA(ctx context.Context, target *url.URL, userAg
 					}, politeness.DefaultThrottlePause
 				}
 				nextURL = upgraded
+			} else if strings.EqualFold(curURL.Scheme, "https") && strings.EqualFold(nextURL.Scheme, "http") {
+				// Never follow an HTTPS->HTTP downgrade in cleartext, even when private targets are allowed (c.allow == nil).
+				reason := robotsDowngradeReason
+				if c.allow != nil && !isSchemeDowngradeRedirect(curURL.String(), 1, nextURL, c.allow) {
+					if err := c.allow(nextURL); err != nil {
+						reason = "robots_unreachable: robots.txt disallowed redirect target: " + RedactEmbeddedURLs(err.Error())
+					}
+				}
+				return &politeness.RobotsEntry{
+					Distressed: true,
+					Reason:     reason,
+					ExpiresAt:  now.Add(politeness.RobotsDistressTTL),
+				}, politeness.DefaultThrottlePause
+			}
+			if visited[nextURL.String()] {
+				return &politeness.RobotsEntry{
+					Distressed: true,
+					Reason:     "robots_unreachable: robots.txt redirect loop",
+					ExpiresAt:  now.Add(politeness.RobotsDistressTTL),
+				}, politeness.DefaultThrottlePause
 			}
 			visited[nextURL.String()] = true
 			if c.allow != nil {
@@ -366,12 +386,7 @@ func (c *Crawler) fetchRobotsWithUA(ctx context.Context, target *url.URL, userAg
 		}
 		if len(raw) > politeness.RobotsMaxBytes || isTarpitDeadline {
 			// The last line may be cut by the size cap or the 5 s tarpit deadline, so only whole lines count.
-			raw = raw[:min(len(raw), politeness.RobotsMaxBytes)]
-			if nl := strings.LastIndexAny(string(raw), "\r\n\u0085\u2028\u2029"); nl >= 0 {
-				raw = raw[:nl]
-			} else {
-				raw = nil
-			}
+			raw = []byte(politeness.TrimToCompleteRobotsLines(string(raw[:min(len(raw), politeness.RobotsMaxBytes)])))
 		}
 
 		ttl := parseRobotsCacheTTL(resp.Header)

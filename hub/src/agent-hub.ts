@@ -327,13 +327,13 @@ function isOpenSocket(ws: HubSocketLike): boolean {
   return typeof ws.readyState !== 'number' || ws.readyState === 1;
 }
 
-function retireSocket(ws: HubSocketLike, reason: string): void {
+function retireSocket(ws: HubSocketLike, reason: string, code = 1000): void {
   const raw = ws.deserializeAttachment();
   if (raw && typeof raw === 'object') {
     ws.serializeAttachment({ ...(raw as AgentAttachment), replaced: true });
   }
   try {
-    ws.close(1000, reason);
+    ws.close(code, reason);
   } catch {
     // already closed
   }
@@ -574,13 +574,13 @@ export class AgentHubEngine {
     }
   }
 
-  /** Closes every live socket of one site (its token was revoked or rotated) and fails its in-flight jobs. */
-  retireSite(siteId: string, reason: string): number {
+  /** Closes every live socket of one site (its token was revoked or rotated) with policy violation code 1008 and fails its in-flight jobs. */
+  retireSite(siteId: string, reason: string, code = 1008): number {
     const normalized = siteId.trim().toLowerCase();
     let closed = 0;
     for (const ws of this.getSockets(`site:${normalized}`)) {
       this.abortJobsForSocket(ws, reason);
-      retireSocket(ws, reason);
+      retireSocket(ws, reason, code);
       closed++;
     }
     return closed;

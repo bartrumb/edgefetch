@@ -8,9 +8,15 @@ import {
   refreshHubTrackerList,
 } from './tracker-list';
 
+const PRUNE_BATCH_LIMIT = 500;
+const MAX_PRUNE_BATCHES = 20;
+
 export async function runScheduled(env: Env): Promise<void> {
   if (env.META) {
-    await pruneExpiredFetchHistory(env.META).catch(() => undefined);
+    for (let batch = 0; batch < MAX_PRUNE_BATCHES; batch++) {
+      const deleted = await pruneExpiredFetchHistory(env.META, undefined, undefined, PRUNE_BATCH_LIMIT).catch(() => 0);
+      if (deleted < PRUNE_BATCH_LIMIT) break;
+    }
   }
   const trackerBucket = env.ARTIFACTS ?? env.TRACKER_BUCKET;
   if (trackerBucket && !isTrackerListDisabled(env)) {

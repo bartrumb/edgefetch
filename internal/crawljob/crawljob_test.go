@@ -426,3 +426,37 @@ func TestCrawlJobHelpersAndBatchFormatting(t *testing.T) {
 		t.Fatalf("stRep=%+v", stRep)
 	}
 }
+
+func TestTargetBlockedInfoAndRefusalBody(t *testing.T) {
+	for _, tc := range []struct {
+		raw, self, wantClass string
+	}{
+		{"https://127.0.0.1/secret", "", "loopback"},
+		{"https://10.0.0.1/", "", "private"},
+		{"https://169.254.169.254/latest/meta-data/", "", "link_local"},
+		{"https://100.64.0.1/", "", "cgnat"},
+		{"https://hub.example.com/", "hub.example.com", "self"},
+		{"https://printer.local/", "", "non_public"},
+	} {
+		_, _, refusal := ReadOptions(map[string]any{"url": tc.raw}, "owner", "crw_1", PublicAddress(tc.self))
+		if refusal == nil {
+			t.Fatalf("%s: expected refusal", tc.raw)
+		}
+		blk := TargetBlockedInfo(tc.raw, tc.self)
+		if blk["phase"] != "target" || blk["addressClass"] != tc.wantClass {
+			t.Errorf("%s: blocked=%+v, want phase=target addressClass=%q", tc.raw, blk, tc.wantClass)
+		}
+	}
+
+	b, refusal := ReadBatch(map[string]any{
+		"urls":              []any{"https://a.example.com/", "https://169.254.169.254/latest/meta-data/"},
+		"ignoreInvalidURLs": true,
+	}, "owner", PublicAddress(""))
+	if refusal != nil || len(b.Invalid) != 1 {
+		t.Fatalf("unexpected batch result: b=%+v refusal=%+v", b, refusal)
+	}
+	blk, _ := b.Invalid[0]["blocked"].(map[string]any)
+	if blk["phase"] != "target" || blk["addressClass"] != "link_local" {
+		t.Fatalf("expected target/link_local on ignored batch SSRF URL, got %+v", b.Invalid[0])
+	}
+}

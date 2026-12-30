@@ -55,6 +55,9 @@ func (w *hubWiring) routeDeps(bypassHosts []string) RouteDeps {
 	}
 	// Web search works with or without a local collection index (a node answering forwarded requests has none).
 	deps.ExecuteWebSearch = w.executeWebSearch
+	if s.searchState != nil {
+		deps.SearchSpend = s.searchState.Spend
+	}
 	if s.authMgr != nil {
 		deps.SaveConnectedMcpTools = s.authMgr.SaveMcpServerTools
 		deps.ListConnectedMcp = s.listConnectedMcp
@@ -237,16 +240,18 @@ func (s *Server) listConnectedMcp(_ context.Context, ownerID string) ([]Connecte
 			_ = json.Unmarshal(b, &toolsCache)
 		}
 		out = append(out, ConnectedMcpConfig{
-			ID:             srv.ID,
-			Slug:           srv.Slug,
-			Name:           srv.Name,
-			EndpointURL:    srv.RemoteURL,
-			Transport:      srv.Transport,
-			AuthType:       srv.AuthType,
-			Enabled:        true,
-			DomainPatterns: srv.Domains,
-			ToolsCache:     toolsCache,
-			PlainHeaders:   hdrs,
+			ID:              srv.ID,
+			UserID:          srv.UserID,
+			Slug:            srv.Slug,
+			Name:            srv.Name,
+			EndpointURL:     srv.RemoteURL,
+			Transport:       srv.Transport,
+			AuthType:        srv.AuthType,
+			Enabled:         true,
+			AutoRouteScrape: srv.AutoRouteScrape,
+			DomainPatterns:  srv.Domains,
+			ToolsCache:      toolsCache,
+			PlainHeaders:    hdrs,
 		})
 	}
 	return out, nil
@@ -275,6 +280,8 @@ func (w *hubWiring) searchConfig() hubstore.SearchConfig {
 		OpenRouterAPIKey:    w.getenv("OPENROUTER_API_KEY"),
 		RerankModel:         w.getenv("SEARCH_RERANK_MODEL"),
 		MonthCaps:           searchMonthCaps(w.getenv),
+		DataDir:             w.dataDir,
+		State:               w.s.searchState,
 	}
 }
 

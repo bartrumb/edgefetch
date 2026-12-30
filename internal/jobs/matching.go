@@ -685,7 +685,8 @@ func FilterAndRankJobs(params FilterAndRankParams) FilterAndRankResult {
 					continue
 				}
 			} else {
-				if reqBasis == "all" && rawJob.Pay.Basis != PayBasisBase {
+				mult := annualMultiplierForPay(rawJob.Pay)
+				if (reqBasis == "all" && rawJob.Pay.Basis != PayBasisBase) || mult != 1.0 {
 					payBasisMismatch = true
 				}
 				rawCompared := 0.0
@@ -702,7 +703,7 @@ func FilterAndRankJobs(params FilterAndRankParams) FilterAndRankResult {
 						rawCompared = *rawJob.Pay.Max
 					}
 				}
-				comparedPay := rawCompared * annualMultiplierForPay(rawJob.Pay)
+				comparedPay := rawCompared * mult
 				if math.IsNaN(comparedPay) || math.IsInf(comparedPay, 0) || comparedPay < *params.MinBase {
 					continue
 				}
@@ -723,6 +724,11 @@ func FilterAndRankJobs(params FilterAndRankParams) FilterAndRankResult {
 				} else {
 					continue
 				}
+			}
+		} else if params.StrictPay {
+			if rawJob.Pay == nil {
+				strictPayDrop = true
+				strictPayDropUnverified = payUnverified[PayVerifyKey(rawJob.URL)]
 			}
 		}
 

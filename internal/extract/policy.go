@@ -226,6 +226,125 @@ func ExtractSafeContactEmail(s string) string {
 	return ""
 }
 
+var (
+	placeholderSECDomains = map[string]bool{
+		"yourdomain.com":   true,
+		"your-domain.com":  true,
+		"yourcompany.com":  true,
+		"your-company.com": true,
+		"placeholder.com":  true,
+		"changeme.com":     true,
+		"localhost":        true,
+		"invalid":          true,
+	}
+	placeholderSECLocals = map[string]bool{
+		"your-email":  true,
+		"youremail":   true,
+		"your_email":  true,
+		"changeme":    true,
+		"change-me":   true,
+		"placeholder": true,
+		"replace-me":  true,
+		"replaceme":   true,
+		"todo":        true,
+		"none":        true,
+		"null":        true,
+	}
+	placeholderSECExact = map[string]bool{
+		"you@example.com":   true,
+		"user@example.com":  true,
+		"email@example.com": true,
+		"name@example.com":  true,
+		"your@example.com":  true,
+		"bot@edgefetch.dev": true,
+	}
+)
+
+func isSafeEmailLocal(s string) bool {
+	if s == "" {
+		return false
+	}
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		if !((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '.' || c == '_' || c == '%' || c == '+' || c == '-') {
+			return false
+		}
+	}
+	return true
+}
+
+func isSafeEmailDomainWithAlphaTLD(domain string) bool {
+	labels := strings.Split(domain, ".")
+	if len(labels) < 2 {
+		return false
+	}
+	for _, label := range labels {
+		if label == "" {
+			return false
+		}
+		for i := 0; i < len(label); i++ {
+			c := label[i]
+			if !((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-') {
+				return false
+			}
+		}
+	}
+	tld := labels[len(labels)-1]
+	if len(tld) < 2 {
+		return false
+	}
+	for i := 0; i < len(tld); i++ {
+		c := tld[i]
+		if !((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')) {
+			return false
+		}
+	}
+	return true
+}
+
+// ResolveValidSECContact validates SEC_CONTACT, requiring a safe single-line non-placeholder
+// contact email address and rejecting CR/LF, placeholder domains/locals, numeric TLDs, and
+// the default EdgeFetch bot address.
+func ResolveValidSECContact(raw string) string {
+	if strings.ContainsAny(raw, "\r\n") {
+		return ""
+	}
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return ""
+	}
+	for _, field := range strings.Fields(trimmed) {
+		cand := strings.Trim(field, "()<>[]{},;\"'")
+		if len(cand) >= 7 && strings.EqualFold(cand[:7], "mailto:") {
+			cand = cand[7:]
+		}
+		if len(cand) < 6 || len(cand) > 96 {
+			continue
+		}
+		at := strings.IndexByte(cand, '@')
+		if at <= 0 || at != strings.LastIndexByte(cand, '@') {
+			continue
+		}
+		localPart, domainPart := cand[:at], cand[at+1:]
+		if !isSafeEmailLocal(localPart) || !isSafeEmailDomainWithAlphaTLD(domainPart) {
+			continue
+		}
+		localLower := strings.ToLower(localPart)
+		domainLower := strings.ToLower(domainPart)
+		if placeholderSECLocals[localLower] {
+			continue
+		}
+		if placeholderSECDomains[domainLower] || strings.HasSuffix(domainLower, ".invalid") || strings.HasSuffix(domainLower, ".localhost") {
+			continue
+		}
+		if placeholderSECExact[localLower+"@"+domainLower] {
+			continue
+		}
+		return cand
+	}
+	return ""
+}
+
 // ResolveEffectiveUserAgent resolves an allowlisted User-Agent profile override for a request/host,
 // never accepting arbitrary unvetted caller User-Agent strings, while honoring operator-configured
 // contact emails (via `profile:email` or operator `fallback` User-Agent).

@@ -24,7 +24,7 @@ func (h *RouteHandler) HandleCompat(w http.ResponseWriter, r *http.Request) bool
 	}
 	if p.Authenticated {
 		request.Scopes = []string{}
-		for _, scope := range []string{"crawl:read", "crawl:fetch"} {
+		for _, scope := range []string{"crawl:read", "crawl:fetch", "mcp:call"} {
 			if p.HasScope(scope) {
 				request.Scopes = append(request.Scopes, scope)
 			}
@@ -108,9 +108,9 @@ func (h *RouteHandler) runCompat(r *http.Request, p AuthPrincipal, plan compat.P
 		if err := json.Unmarshal(b, &req); err != nil {
 			return map[string]any{"ok": false, "error": "bad_request", "message": "A scrape option has the wrong type."}, "", http.StatusBadRequest, 0
 		}
-		ans := h.executeScrapeAnswer(ctx, req, r.Header, owner)
+		ans := h.executeScrapeAnswer(WithPrincipal(ctx, p), req, r.Header, owner)
 		answer, via, status, retryAfterSec = ans.body, ans.via, ans.status, ans.retryAfterSec
-		delete(answer, "_etag")
+		stripInternalFields(answer)
 		if status >= http.StatusBadRequest && strField(answer["error"]) == "" {
 			answer["error"] = firstNonEmpty(strField(answer["problem"]), "scrape_failed")
 		}

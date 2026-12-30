@@ -6,6 +6,7 @@ import test from 'node:test';
 
 import { officialApiCompanions } from '../src/api-keys';
 import { fetchWithOfficialApiKey, redactSecretsInBody, scrubSecretFromText } from '../src/keyed-fetch';
+import { resetRobotsCacheForTests } from '../src/robots';
 import { RequestTracer } from '../src/otel';
 import { nodeReadingCaptured, loadCapturedFixture } from './helpers/captured-fixtures';
 import { createMemoryApiKeyVaultStore } from './support/stores.ts';
@@ -293,4 +294,95 @@ test('a reply that stops halfway is an error, and not a shorter reply', async ()
   });
   assert.equal(out.ok, false);
   assert.equal(out.ok || out.error, 'upstream_fetch_failed');
+});
+
+test('keyed official API returns 504 upstream_timeout when robots.txt exhausts timeoutMs', async () => {
+  const apiHits: string[] = [];
+  const slowRobotsFetch: typeof fetch = async (input) => {
+    const u = reqUrl(input);
+    if (u.pathname === '/robots.txt') {
+      await new Promise((r) => setTimeout(r, 650));
+      return new Response('User-agent: *\nAllow: /\n');
+    }
+    apiHits.push(u.href);
+    return new Response(JSON.stringify({ ok: true }), { headers: { 'content-type': 'application/json' } });
+  };
+  resetRobotsCacheForTests(slowRobotsFetch);
+
+  const reply = await fetchWithOfficialApiKey({
+    url: 'https://slow-robots.example.com/v1/items',
+    apiKey: 'test-api-key-0001',
+    injection: { kind: 'header', name: 'x-api-key' },
+    timeoutMs: 500,
+    fetchFn: slowRobotsFetch,
+  });
+
+  assert.equal(reply.ok, false);
+  if (!reply.ok) {
+    assert.equal(reply.status, 504);
+    assert.equal(reply.error, 'upstream_timeout');
+    assert.match(reply.message, /timed out during robots\.txt check/i);
+  }
+  assert.equal(apiHits.length, 0, 'API must not be called after robots.txt exhausted timeout budget');
+});
+
+test('keyed official API marks robotsPageUrl refusals with robots_page_disallowed and blockedBy robots_page', async () => {
+  const apiHits: string[] = [];
+  const pageBlockedFetch: typeof fetch = async (input) => {
+    const u = reqUrl(input);
+    if (u.hostname === 'www.site.example' && u.pathname === '/robots.txt') {
+      return new Response('User-agent: *\nDisallow: /private\n');
+    }
+    if (u.hostname === 'api.site.example' && u.pathname === '/robots.txt') {
+      return new Response('User-agent: *\nAllow: /\n');
+    }
+    apiHits.push(u.href);
+    return new Response(JSON.stringify({ ok: true }), { headers: { 'content-type': 'application/json' } });
+  };
+  resetRobotsCacheForTests(pageBlockedFetch);
+
+  const reply = await fetchWithOfficialApiKey({
+    url: 'https://api.site.example/v1/private',
+    robotsPageUrl: 'https://www.site.example/private',
+    apiKey: 'test-api-key-0002',
+    injection: { kind: 'header', name: 'x-api-key' },
+    fetchFn: pageBlockedFetch,
+  });
+
+  assert.equal(reply.ok, false);
+  if (!reply.ok) {
+    assert.equal(reply.status, 422);
+    assert.equal(reply.error, 'robots_page_disallowed');
+    assert.equal(reply.blockedBy, 'robots_page');
+  }
+  assert.equal(apiHits.length, 0, 'API must not be called when robotsPageUrl is disallowed');
+});
+
+test('keyed official API keeps robots_disallowed (without robots_page) when only the API host disallows', async () => {
+  const apiBlockedFetch: typeof fetch = async (input) => {
+    const u = reqUrl(input);
+    if (u.hostname === 'www.open-site.example' && u.pathname === '/robots.txt') {
+      return new Response('User-agent: *\nAllow: /\n');
+    }
+    if (u.hostname === 'api.open-site.example' && u.pathname === '/robots.txt') {
+      return new Response('User-agent: *\nDisallow: /v1/\n');
+    }
+    return new Response(JSON.stringify({ ok: true }), { headers: { 'content-type': 'application/json' } });
+  };
+  resetRobotsCacheForTests(apiBlockedFetch);
+
+  const reply = await fetchWithOfficialApiKey({
+    url: 'https://api.open-site.example/v1/item',
+    robotsPageUrl: 'https://www.open-site.example/item',
+    apiKey: 'test-api-key-0003',
+    injection: { kind: 'header', name: 'x-api-key' },
+    fetchFn: apiBlockedFetch,
+  });
+
+  assert.equal(reply.ok, false);
+  if (!reply.ok) {
+    assert.equal(reply.status, 422);
+    assert.equal(reply.error, 'robots_disallowed');
+    assert.equal(reply.blockedBy, undefined);
+  }
 });

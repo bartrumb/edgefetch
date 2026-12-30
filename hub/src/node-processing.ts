@@ -172,11 +172,12 @@ export function createAskNode(deps: NodeDeps): AskNode {
       forNode.visibility = 'private';
     }
 
+    const ephemeral = payload.ephemeral === true || call.keepNothing === true;
     const envelope = relayEnvelope(path, forNode);
     if (!envelope) return tooLarge();
     envelope.userId = userId;
     if (plan.principal) envelope.principal = plan.principal;
-    if (!bucket) envelope.keepNothing = true;
+    if (!bucket || ephemeral) envelope.keepNothing = true;
     if (part) envelope.wantPages = true;
     const search = plan.allowsSearch ? searchForNode(env) : undefined;
     if (search) envelope.search = search;
@@ -240,15 +241,15 @@ export function createAskNode(deps: NodeDeps): AskNode {
         const body = parsed as Record<string, unknown>;
         if (envelope.onlyCached && body.error === 'not_cached') return 'not_cached';
         traceAnswer(reply.trace);
-        if (bucket) {
+        if (bucket && !ephemeral) {
           await storePages(bucket, userId, isPrivate, reply);
-          if (payload.ephemeral !== true) {
-            // What a browser session shows belongs to its caller.
-            await storeNodeScreenshots(body, { bucket, userId, isPrivate: isPrivate || plan.privateScreenshots });
-          }
+          // What a browser session shows belongs to its caller.
+          await storeNodeScreenshots(body, { bucket, userId, isPrivate: isPrivate || plan.privateScreenshots });
         }
         if (part) await addHubPart({ part, payload, body, pages: reply.pages ?? [], env, userId, isPrivate });
-        if (Array.isArray(reply.salaries)) await storeSalaryObservations(env.META, reply.salaries as SalaryObservation[]);
+        if (!ephemeral && !isPrivate && Array.isArray(reply.salaries)) {
+          await storeSalaryObservations(env.META, reply.salaries as SalaryObservation[]);
+        }
         const shaped = callCoreWasm<{
           via: string;
           setBodyVia?: string;

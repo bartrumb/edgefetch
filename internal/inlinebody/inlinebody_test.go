@@ -48,3 +48,32 @@ func TestPlanHydrateFlagsAndPlanStore(t *testing.T) {
 		t.Fatalf("priv=%+v", priv)
 	}
 }
+
+func TestPlanHydrateClampsLeftAndBoundsByRemainingBudget(t *testing.T) {
+	// Existing inline bytes (including base64) exceeding total budget clamp left to 0 and prevent further loads.
+	load, omitted, left := PlanHydrate([]Result{
+		{Bytes: 150, HasBodyBase64: true},
+		{HasArtifactBlob: true, ContentBytes: 10},
+		{HasArtifactBlob: true, ContentBytes: 0},
+	}, 100, 50)
+	if left != 0 {
+		t.Fatalf("left = %d, want 0", left)
+	}
+	if !slices.Equal(omitted, []int{1, 2}) {
+		t.Fatalf("omitted = %v, want [1 2]", omitted)
+	}
+	if !slices.Equal(load, []int{2}) {
+		t.Fatalf("load = %v, want [2] (only 0-byte content fits when left == 0)", load)
+	}
+
+	// Remaining budget (left=40) caps loads even when overall budget is 100.
+	load, _, left = PlanHydrate([]Result{
+		{Bytes: 60},
+		{Missing: true, ContentBytes: 50, Whole: true},
+		{Missing: true, ContentBytes: 35, Whole: true},
+		{Missing: true, ContentBytes: 35, Whole: false},
+	}, 100, 20)
+	if left != 40 || !slices.Equal(load, []int{2}) {
+		t.Fatalf("left=%d load=%v, want left=40 load=[2]", left, load)
+	}
+}

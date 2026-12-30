@@ -42,9 +42,10 @@ export interface KeyedRequest {
 /** `finalUrl` never holds the key. */
 export type KeyedReply =
   | { ok: true; status: number; contentType: string; body: string; finalUrl: string; truncated: boolean }
-  | { ok: false; status: number; error: string; message: string };
+  | { ok: false; status: number; error: string; message: string; blockedBy?: string };
 
-const refuse = (status: number, error: string, message: string): KeyedReply => ({ ok: false, status, error, message });
+const refuse = (status: number, error: string, message: string, blockedBy?: string): KeyedReply =>
+  blockedBy ? { ok: false, status, error, message, blockedBy } : { ok: false, status, error, message };
 
 /** Resolves the operator-configured fallback User-Agent from worker env bindings. */
 export function resolveOperatorUserAgent(env: unknown): string | undefined {
@@ -76,22 +77,32 @@ export async function fetchWithOfficialApiKey(params: KeyedRequest): Promise<Key
   const release = await lockHost(rules.host);
   try {
     const fetchFn = params.fetchFn ?? fetch;
-    const robotsDeadline = Date.now() + Math.min(timeoutMs, 5_000);
+    const startedAt = Date.now();
+    const robotsDeadline = startedAt + Math.min(timeoutMs, 5_000);
     if (params.robotsPageUrl) {
       const pageParsed = isSafePublicHttpsUrl(params.robotsPageUrl, params.selfHost);
       if (!pageParsed.ok) return refuse(400, 'invalid_url', scrubSecretFromText(pageParsed.reason, secrets));
       const pageRobots = await checkRobotsTxt(pageParsed.url, rules.userAgent, fetchFn, robotsDeadline, params.selfHost ?? '');
       if (!pageRobots.allowed) {
-        return refuse(422, pageRobots.dnsNotFound ? 'dns_not_found' : 'robots_disallowed', scrubSecretFromText(pageRobots.reason, secrets));
+        return refuse(
+          422,
+          pageRobots.dnsNotFound ? 'dns_not_found' : 'robots_page_disallowed',
+          scrubSecretFromText(pageRobots.reason, secrets),
+          pageRobots.dnsNotFound ? undefined : 'robots_page',
+        );
       }
     }
     const robots = await checkRobotsTxt(url, rules.userAgent, fetchFn, robotsDeadline, params.selfHost ?? '');
     if (!robots.allowed) {
       return refuse(422, robots.dnsNotFound ? 'dns_not_found' : 'robots_disallowed', scrubSecretFromText(robots.reason, secrets));
     }
+    const remainingMs = timeoutMs - (Date.now() - startedAt);
+    if (remainingMs <= 0) {
+      return refuse(504, 'upstream_timeout', 'Official API request timed out during robots.txt check');
+    }
     await waitForTurn(rules, params.sleepFn);
 
-    const signal = AbortSignal.timeout(timeoutMs);
+    const signal = AbortSignal.timeout(remainingMs);
     try {
       const reply = await send(url, params, rules.userAgent, fetchFn, signal);
       if (!reply) return callCoreWasm<KeyedReply>('official_api_error', { kind: 'origin_pin_mismatch' });

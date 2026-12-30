@@ -14,8 +14,15 @@ func targetURLRefusalBody(rawURL, reason, code, msg string) map[string]any {
 	body := map[string]any{"ok": false, "error": code, "message": msg, "via": "hub"}
 	if reason == publichost.NotPublic {
 		blocked := map[string]any{"reason": "ssrf", "phase": "target", "retryable": false}
-		if cls := classify.SSRFAddressClass(rawURL + " " + msg); cls != "" {
-			blocked["addressClass"] = cls
+		addrClass := ""
+		if u, err := url.Parse(strings.TrimSpace(rawURL)); err == nil && u.Hostname() != "" {
+			addrClass = publichost.AddressClass(u.Hostname(), "")
+		}
+		if addrClass == "" {
+			addrClass = classify.SSRFAddressClass(rawURL + " " + msg)
+		}
+		if addrClass != "" {
+			blocked["addressClass"] = addrClass
 		}
 		body["blocked"] = blocked
 	}

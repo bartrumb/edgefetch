@@ -40,10 +40,14 @@ func TestLeanSKUQueryFieldsRankingAndEmptyReason(t *testing.T) {
 		t.Fatalf("unexpected matchedIn: first=%v second=%v", first.MatchedIn, second.MatchedIn)
 	}
 
-	// queryFields restricts search to specified fields only.
+	// queryFields restricts search to specified fields only, including comma-separated entries.
 	skuOnly := (CatalogRecordFilter{Query: "boot", QueryFields: []string{"sku"}, Fields: "lean"}).PageOf([]CatalogRecord{recTagOnly, recTitleMatch}, run, nil)
 	if skuOnly.MatchedProducts != 1 || skuOnly.Records[0].(LeanCatalogRecord).ProductID != "2" {
 		t.Fatalf("expected queryFields:[sku] to match only product 2, got %+v", skuOnly)
+	}
+	commaFields := (CatalogRecordFilter{Query: "boot", QueryFields: []string{"title, sku"}, Fields: "lean"}).PageOf([]CatalogRecord{recTagOnly, recTitleMatch}, run, nil)
+	if commaFields.MatchedProducts != 1 || commaFields.Records[0].(LeanCatalogRecord).ProductID != "2" {
+		t.Fatalf("expected comma-separated queryFields to match only product 2, got %+v", commaFields)
 	}
 
 	// FinishRun populates emptyReason + note on empty 200 catalog.

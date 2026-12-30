@@ -207,6 +207,9 @@ func TestWhatAResultMeansForTheNextNode(t *testing.T) {
 		{"action does not fit", Request{}, nil, `{"status":0,"outcome":"error","problem":"interact action 2: selector \"#a\" was not found"}`, Verdict{HostWaitMs: 1_000}},
 		{"private address", Request{}, nil, `{"status":0,"outcome":"error","problem":"refusing connection to non-public IP 10.0.0.1"}`, Verdict{HostWaitMs: 1_000}},
 		{"slow source of an adapter", Request{ID: "twin-x"}, nil, `{"status":0,"outcome":"error","problem":"context deadline exceeded"}`, Verdict{HostWaitMs: 1_000}},
+		{"slow ats source", Request{ID: "ats-1"}, nil, `{"status":0,"outcome":"error","problem":"context deadline exceeded"}`, Verdict{HostWaitMs: 1_000}},
+		{"slow generic source", Request{ID: "source-1"}, nil, `{"status":0,"outcome":"error","problem":"context deadline exceeded"}`, Verdict{HostWaitMs: 1_000}},
+		{"slow github source", Request{ID: "github-1"}, nil, `{"status":0,"outcome":"error","problem":"context deadline exceeded"}`, Verdict{HostWaitMs: 1_000}},
 		{"slow page", Request{ID: "scrape-1"}, nil, `{"status":0,"outcome":"error","problem":"context deadline exceeded"}`, Verdict{TryAnother: true, Unpin: true, HostWaitMs: 1_000}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -254,6 +257,12 @@ func TestSourceTimeouts(t *testing.T) {
 		{"twin-a", "context deadline exceeded (no answer within the 30s request timeout)", true},
 		{"twin-a", `Get "https://a.example/": context canceled`, true},
 		{"twin-a", `Get "https://a.example/": net/http: request canceled (Client.Timeout exceeded)`, true},
+		{"ats-board", "context deadline exceeded", true},
+		{"source-feed", "net/http: request canceled (Client.Timeout exceeded)", true},
+		{"github-repo", "context canceled", true},
+		{"ats-board", "connection reset", false},
+		{"source-feed", "connection refused", false},
+		{"github-repo", "EOF", false},
 		{"twin-a", "connection reset", false},
 		{"scrape-1", "context canceled", false},
 		{"scrape-1", "context deadline exceeded", false},

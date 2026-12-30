@@ -83,8 +83,29 @@ func TestDirectoryAnswerThatCannotBeReadIsAnError(t *testing.T) {
 			t.Errorf("want an error for %.20q", body)
 		}
 	}
-	if entries, err := search.ReadAnswer("pulsemcp", "  "); err != nil || len(entries) != 0 {
-		t.Errorf("an empty page has no servers, got %v, %v", entries, err)
+	for _, bad := range []string{
+		"",
+		"  ",
+		"<html><head><title>Just a moment...</title></head><body>cdn-cgi/challenge-platform pulsemcp</body></html>",
+		"<html><head><title>Access Denied</title></head><body>pulsemcp request blocked</body></html>",
+	} {
+		if _, err := search.ReadAnswer("pulsemcp", bad); err == nil {
+			t.Errorf("want an error for empty/challenge pulsemcp body %q", bad)
+		}
+	}
+	for _, bad := range []string{
+		"",
+		"   ",
+		"<!DOCTYPE html><html><title>Just a moment...</title></html>",
+		"<html><body>502 Bad Gateway</body></html>",
+	} {
+		if _, err := search.ReadAnswer("officialRegistry", bad); err == nil {
+			t.Errorf("want an error for empty/HTML officialRegistry body %q", bad)
+		}
+	}
+	// Legitimate PulseMCP HTML with zero matching servers still succeeds cleanly.
+	if entries, err := search.ReadAnswer("pulsemcp", "<!doctype html><html><head><title>PulseMCP</title></head><body>No matching PulseMCP servers.</body></html>"); err != nil || len(entries) != 0 {
+		t.Errorf("valid zero-result PulseMCP HTML should succeed: entries=%v err=%v", entries, err)
 	}
 	if _, err := search.ReadAnswer("elsewhere", "{}"); err == nil {
 		t.Error("want an error for an unknown directory")

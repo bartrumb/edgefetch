@@ -69,7 +69,7 @@ func (h *RouteHandler) executeMultiScrapeAnswer(ctx context.Context, req ScrapeR
 		}
 	}
 
-	private := callerinput.IsPrivate(map[string]any{"visibility": req.Visibility, "headers": req.Headers}, ownerID)
+	private := callerinput.IsPrivate(map[string]any{"visibility": req.Visibility, "headers": req.Headers, "apiKeys": req.APIKeys}, ownerID) || req.APIKeys != nil
 	if private {
 		req.Visibility = "private"
 	}
@@ -113,12 +113,11 @@ func (h *RouteHandler) executeMultiScrapeAnswer(ctx context.Context, req ScrapeR
 			if body == nil {
 				body = map[string]any{"ok": false, "url": sub.URL, "status": ans.status, "error": "scrape_failed"}
 			}
-			delete(body, "_etag")
 			if raw, ok := body["_rawStart"].(string); ok {
 				rawStarts[idx] = raw
 				hasRawStarts[idx] = true
 			}
-			delete(body, "_rawStart")
+			stripInternalFields(body)
 			results[idx] = body
 		}(i, rawURL)
 	}
@@ -225,6 +224,7 @@ func (h *RouteHandler) executeMultiScrapeAnswer(ctx context.Context, req ScrapeR
 
 	inlineUsed := 0
 	for _, item := range results {
+		stripInternalFields(item)
 		if okVal, _ := item["ok"].(bool); okVal {
 			if opts.wants("markdown") {
 				inlineUsed += utf16Len(strField(item["markdown"]))
@@ -242,6 +242,7 @@ func (h *RouteHandler) executeMultiScrapeAnswer(ctx context.Context, req ScrapeR
 		"inlineCharsBudget": totalBudget,
 		"results":           results,
 	}
+	stripInternalFields(outBody)
 	if private {
 		outBody["visibility"] = "private"
 	}

@@ -109,7 +109,30 @@ async function runPlannedRenewal(
     authType: server.authType,
     payload: secret,
   });
-  if (sealed.ok) {
+  if (!sealed.ok) {
+    return {
+      ok: false,
+      error: sealed.error,
+      hardFailure: { status: sealed.status, error: sealed.error, message: sealed.message },
+    };
+  }
+  const expected = server.encryptedCredentials;
+  if (expected) {
+    const swapped = await store.vaultStore.resealServerSecret({
+      id: server.id,
+      userId: server.userId,
+      expectedEncryptedCredentials: expected,
+      encryptedCredentials: sealed.ciphertext,
+      secretVersion: sealed.secretVersion,
+      updatedAt: store.now,
+    });
+    if (swapped) {
+      server.encryptedCredentials = sealed.ciphertext;
+      server.secretVersion = sealed.secretVersion;
+      server.authSummary = authSummary;
+      server.updatedAt = store.now;
+    }
+  } else {
     const latest = (await store.vaultStore.getServer(server.userId, server.id)) ?? server;
     await store.vaultStore.upsertServer({
       ...latest,
@@ -118,6 +141,10 @@ async function runPlannedRenewal(
       authSummary,
       updatedAt: store.now,
     });
+    server.encryptedCredentials = sealed.ciphertext;
+    server.secretVersion = sealed.secretVersion;
+    server.authSummary = authSummary;
+    server.updatedAt = store.now;
   }
   return { ok: true, secret };
 }

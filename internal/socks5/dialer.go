@@ -110,6 +110,9 @@ func (d *Dialer) DialContext(ctx context.Context, network, address string) (net.
 			return nil, fmt.Errorf("%w: refusing zoned IPv6 target %s", politeness.ErrNonPublicPeer, host)
 		}
 		ip = ip.Unmap()
+		if publichost.IsCloudMetadataAddr(ip) {
+			return nil, fmt.Errorf("%w: refusing dial to cloud metadata address", politeness.ErrNonPublicPeer)
+		}
 		if err := d.checkTarget(network, ip, port); err != nil {
 			return nil, err
 		}
@@ -119,6 +122,12 @@ func (d *Dialer) DialContext(ctx context.Context, network, address string) (net.
 	name := strings.TrimSuffix(strings.ToLower(host), ".")
 	if name == "" || len(name) > 253 {
 		return nil, fmt.Errorf("socks5: invalid target hostname length")
+	}
+	if publichost.IsCloudMetadataHost(name) {
+		if d.proxy.remoteDNS {
+			return nil, fmt.Errorf("%w: %w: refusing dial to cloud metadata host", ErrLocalHostname, politeness.ErrNonPublicPeer)
+		}
+		return nil, fmt.Errorf("%w: refusing dial to cloud metadata host", politeness.ErrNonPublicPeer)
 	}
 	if d.proxy.remoteDNS {
 		// The URL rules refuse these names before a connection is tried; the proxy would look them up in its own network.
@@ -155,6 +164,12 @@ func (d *Dialer) dialResolved(ctx context.Context, network, name string, port in
 			continue
 		}
 		a = a.Unmap()
+		if publichost.IsCloudMetadataAddr(a) {
+			if firstReject == nil {
+				firstReject = fmt.Errorf("%w: refusing dial to cloud metadata address", politeness.ErrNonPublicPeer)
+			}
+			continue
+		}
 		if d.isProxyAuthority(a.String(), strconv.Itoa(port)) {
 			if firstReject == nil {
 				firstReject = errors.New("socks5: refusing to tunnel to the proxy's own address")
@@ -193,19 +208,23 @@ func (d *Dialer) checkTarget(network string, ip netip.Addr, port int) error {
 	return d.opts.TargetControl(network, net.JoinHostPort(ip.String(), strconv.Itoa(port)), nil)
 }
 
+func sameNormalizedHost(a, b string) bool {
+	norm := func(h string) string {
+		if ip, ok := publichost.ParseAddrOrLegacy(h); ok {
+			return ip.String()
+		}
+		return publichost.Canonical(h)
+	}
+	na, nb := norm(a), norm(b)
+	return na != "" && na == nb
+}
+
 func (d *Dialer) isProxyAuthority(host, port string) bool {
 	pHost, pPort, err := net.SplitHostPort(d.proxy.addr)
 	if err != nil || port != pPort {
 		return false
 	}
-	norm := func(h string) string {
-		h = strings.TrimSuffix(strings.ToLower(h), ".")
-		if ip, err := netip.ParseAddr(h); err == nil {
-			return ip.Unmap().WithZone("").String()
-		}
-		return h
-	}
-	return norm(host) == norm(pHost)
+	return sameNormalizedHost(host, pHost)
 }
 
 // connect opens a proxy connection and performs the RFC 1928 / RFC 1929 handshake for host (an IP literal or, for
@@ -214,6 +233,12 @@ func (d *Dialer) connect(ctx context.Context, host string, port int) (net.Conn, 
 	conn, err := d.opts.ProxyDial(ctx, "tcp", d.proxy.addr)
 	if err != nil {
 		return nil, &proxyDialError{err}
+	}
+	if conn.RemoteAddr() != nil {
+		if rHost, rPort, splitErr := net.SplitHostPort(conn.RemoteAddr().String()); splitErr == nil && rPort == strconv.Itoa(port) && sameNormalizedHost(host, rHost) {
+			_ = conn.Close()
+			return nil, errors.New("socks5: refusing to tunnel to the proxy's own address")
+		}
 	}
 	deadline := time.Now().Add(d.opts.HandshakeTimeout)
 	if dl, ok := ctx.Deadline(); ok && dl.Before(deadline) {
@@ -257,6 +282,22 @@ func (c *tunnelConn) Write(b []byte) (int, error) {
 	return n, c.hideProxy(err)
 }
 
+func (c *tunnelConn) Close() error {
+	return c.hideProxy(c.Conn.Close())
+}
+
+func (c *tunnelConn) SetDeadline(t time.Time) error {
+	return c.hideProxy(c.Conn.SetDeadline(t))
+}
+
+func (c *tunnelConn) SetReadDeadline(t time.Time) error {
+	return c.hideProxy(c.Conn.SetReadDeadline(t))
+}
+
+func (c *tunnelConn) SetWriteDeadline(t time.Time) error {
+	return c.hideProxy(c.Conn.SetWriteDeadline(t))
+}
+
 // hideProxy replaces both socket addresses in a read or write error with the target.
 func (c *tunnelConn) hideProxy(err error) error {
 	if err == nil || errors.Is(err, io.EOF) {
@@ -272,7 +313,7 @@ func (c *tunnelConn) hideProxy(err error) error {
 // CloseWrite half-closes the connection when the underlying one can.
 func (c *tunnelConn) CloseWrite() error {
 	if hc, ok := c.Conn.(interface{ CloseWrite() error }); ok {
-		return hc.CloseWrite()
+		return c.hideProxy(hc.CloseWrite())
 	}
 	return c.Close()
 }
@@ -288,7 +329,7 @@ type proxyDialError struct{ err error }
 func (e *proxyDialError) Error() string { return "socks5: dial proxy: " + withoutAddr(e.err).Error() }
 func (e *proxyDialError) Unwrap() error { return e.err }
 
-// withoutAddr returns the cause inside a net.OpError or a DNS error, whose own text names the proxy.
+// withoutAddr returns the cause inside a net.OpError, DNS error, or AddrError, whose own text names the proxy.
 func withoutAddr(err error) error {
 	var op *net.OpError
 	if errors.As(err, &op) && op.Err != nil {
@@ -297,6 +338,13 @@ func withoutAddr(err error) error {
 	var dns *net.DNSError
 	if errors.As(err, &dns) {
 		return errors.New("proxy hostname lookup failed")
+	}
+	var ae *net.AddrError
+	if errors.As(err, &ae) {
+		if ae.Err != "" {
+			return errors.New(ae.Err)
+		}
+		return errors.New("invalid proxy address")
 	}
 	return err
 }

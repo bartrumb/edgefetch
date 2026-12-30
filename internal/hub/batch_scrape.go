@@ -35,6 +35,37 @@ func writeJobStart(w http.ResponseWriter, status int, out map[string]any) {
 }
 
 func (h *RouteHandler) HandleBatchScrapeByID(w http.ResponseWriter, r *http.Request, id string) {
+	if r.Method == http.MethodDelete {
+		_, span, _ := otel.StartChildSpan(r.Context(), h.deps.OtelExporter, "edgefetch.batch_scrape", 1, nil)
+		defer span.End(true, "")
+		p, ok := h.requireScope(w, r, "crawl:fetch")
+		if !ok {
+			return
+		}
+		ownerID := p.EffectiveOwnerID()
+		vis, curStatus := "", ""
+		if rec, found := h.getJob(r.Context(), "batch", id, ownerID); found {
+			vis, curStatus = rec.Visibility, rec.Status
+		}
+		okCancel := h.cancelJob(r.Context(), "batch", id, ownerID)
+		reply := crawljob.FormatBatchReply(crawljob.BatchReplyInput{
+			Action:     "cancel",
+			Found:      okCancel,
+			ID:         id,
+			Visibility: vis,
+			Status:     curStatus,
+		})
+		if !okCancel {
+			reply.Body["error"] = "batch_not_found"
+		} else if reply.NextJobStatus != "" {
+			reply.Body["status"] = reply.NextJobStatus
+		}
+		if reply.IsPrivate {
+			w.Header().Set("Cache-Control", "private, no-store")
+		}
+		writeJSON(w, reply.HTTPStatus, reply.Body)
+		return
+	}
 	h.handleAsyncJobByID(w, r, "batch", "edgefetch.batch_scrape", id)
 }
 
@@ -64,7 +95,18 @@ func (h *RouteHandler) ExecuteBatchScrape(ctx context.Context, payload map[strin
 		item.Visibility = "private"
 	}
 
-	rec := AsyncJobRecord{Kind: "batch", ID: "bch_" + randomHex(12), OwnerID: ownerID, Status: jobScraping, Total: len(batch.URLs), Failed: len(batch.Invalid), Errors: batch.Invalid}
+	invalidURLs := make([]string, 0, len(batch.Invalid))
+	for _, entry := range batch.Invalid {
+		if u := strField(entry["url"]); u != "" {
+			invalidURLs = append(invalidURLs, u)
+		}
+	}
+
+	vis := "public"
+	if batch.Private {
+		vis = "private"
+	}
+	rec := AsyncJobRecord{Kind: "batch", ID: "bch_" + randomHex(12), OwnerID: ownerID, Visibility: vis, Status: jobScraping, Total: len(batch.URLs), Failed: len(batch.Invalid), Errors: batch.Invalid}
 	wait := payload["sync"] == true
 	hdr = hdr.Clone()
 	job, refused, st := h.runJob(ctx, rec, wait, func(ctx context.Context, job *liveJob) {
@@ -79,6 +121,9 @@ func (h *RouteHandler) ExecuteBatchScrape(ctx context.Context, payload map[strin
 	out = map[string]any{
 		"ok": true, "id": rec.ID, "status": rec.Status, "total": rec.Total, "completed": rec.Completed,
 		"failed": rec.Failed, "retryable": 0, "url": origin + "/v1/batch/scrape/" + rec.ID,
+	}
+	if len(invalidURLs) > 0 {
+		out["invalidURLs"] = invalidURLs
 	}
 	if !wait {
 		return out, http.StatusAccepted
@@ -102,7 +147,7 @@ func (h *RouteHandler) scrapeBatch(ctx context.Context, job *liveJob, urls []str
 				req := item
 				req.URL = u
 				pages[i], _, codes[i] = h.ExecuteScrape(ctx, req, hdr, ownerID)
-				delete(pages[i], "_etag")
+				stripInternalFields(pages[i])
 			})
 		}
 		wg.Wait()

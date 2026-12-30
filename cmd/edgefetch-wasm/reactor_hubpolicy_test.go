@@ -135,6 +135,40 @@ func TestOAuthRegisterWasmDiagOps(t *testing.T) {
 	}
 }
 
+func TestOfficialAPIDecisionWasmBlockedByNotShadowed(t *testing.T) {
+	dec := callHubPolicyOp(t, "official_api_decision", map[string]any{
+		"phase":     "fetch",
+		"adapterId": "fred",
+		"apiUrl":    "https://api.stlouisfed.org/fred/series?series_id=GDP",
+		"pageUrl":   "https://fred.stlouisfed.org/series/GDP",
+		"status":    422,
+		"error":     "robots_disallowed",
+		"blockedBy": "robots_page",
+		"message":   "robots.txt disallowed /series/GDP",
+	})
+	if dec["refuse"] != true || dec["hasPage"] != true || dec["status"] != float64(422) {
+		t.Fatalf("expected robots_page refusal even when hasPage=true, got %+v", dec)
+	}
+	body, _ := dec["body"].(map[string]any)
+	if body == nil || body["blockedBy"] != "robots_page" || body["error"] != "robots_disallowed" {
+		t.Fatalf("unexpected refusal body: %+v", dec)
+	}
+
+	// Verify non-robots_page DNS error on a page with HTML fallback does NOT get blockedBy=robots_page.
+	dnsDec := callHubPolicyOp(t, "official_api_decision", map[string]any{
+		"phase":     "fetch",
+		"adapterId": "fred",
+		"apiUrl":    "https://api.stlouisfed.org/fred/series?series_id=GDP",
+		"pageUrl":   "https://fred.stlouisfed.org/series/GDP",
+		"status":    422,
+		"error":     "dns_not_found",
+		"message":   "robots_unreachable: domain does not exist (DNS NXDOMAIN)",
+	})
+	if dnsDec["refuse"] != false || dnsDec["hasPage"] != true {
+		t.Fatalf("expected non-robots_page fetch error to fall back when hasPage=true, got %+v", dnsDec)
+	}
+}
+
 func mustJSON(t *testing.T, v any) string {
 	t.Helper()
 	b, err := json.Marshal(v)

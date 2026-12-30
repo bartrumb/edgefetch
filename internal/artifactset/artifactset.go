@@ -241,11 +241,19 @@ type Span struct {
 
 // Covering returns the blocks that hold offsets [off, off+n). Count is 0 past the end.
 func (x *Index) Covering(off, n int, utf16 bool) Span {
+	if off < 0 {
+		off = 0
+	}
 	s := x.From(off, utf16)
-	if off >= x.Total(utf16) || n <= 0 {
+	total := x.Total(utf16)
+	if off >= total || n <= 0 {
 		return s
 	}
-	for at := s.Offset; s.First+s.Count < len(x.Blocks) && at < off+n; s.Count++ {
+	end := total
+	if n < end-off {
+		end = off + n
+	}
+	for at := s.Offset; s.First+s.Count < len(x.Blocks) && at < end; s.Count++ {
 		at += x.Blocks[s.First+s.Count].units(utf16)
 	}
 	return s
@@ -253,6 +261,9 @@ func (x *Index) Covering(off, n int, utf16 bool) Span {
 
 // From returns where the block holding off starts (the last block when off is past the end). Count is 0.
 func (x *Index) From(off int, utf16 bool) Span {
+	if off < 0 {
+		off = 0
+	}
 	s := Span{Line: 1}
 	for s.First < len(x.Blocks)-1 && s.Offset+x.Blocks[s.First].units(utf16) <= off {
 		s.Offset += x.Blocks[s.First].units(utf16)

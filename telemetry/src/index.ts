@@ -405,6 +405,8 @@ async function readBodyCapped8KiB(
 
 // ── Strict Enum / Allowlist Schema Validation (Anti-PII, Zero-Hostname & Anti-Blinding) ────────────────────────────
 
+const MAX_EVENT_STRING_FIELD_LENGTH = 128;
+
 const EVENT_ALLOWED_KEYS = new Set([
   'schemaVersion',
   'version',
@@ -650,13 +652,21 @@ export function validateSingleErrorEvent(
     return { ok: false, error: 'unexpected field "__proto__"' };
   }
   const keys = Object.keys(obj);
+  if (keys.length > EVENT_ALLOWED_KEYS.size) {
+    return { ok: false, error: 'too many event fields' };
+  }
   for (const k of keys) {
     if (!EVENT_ALLOWED_KEYS.has(k)) {
       return { ok: false, error: `unexpected field "${k}"` };
     }
     const v = obj[k];
-    if (typeof v === 'string' && containsForbiddenUrlOrPii(v)) {
-      return { ok: false, error: `forbidden URL or path substring in "${k}"` };
+    if (typeof v === 'string') {
+      if (v.length > MAX_EVENT_STRING_FIELD_LENGTH) {
+        return { ok: false, error: `field "${k}" exceeds max length (${MAX_EVENT_STRING_FIELD_LENGTH})` };
+      }
+      if (containsForbiddenUrlOrPii(v)) {
+        return { ok: false, error: `forbidden URL or path substring in "${k}"` };
+      }
     }
   }
   if (keys.length !== EVENT_ALLOWED_KEYS.size) {
@@ -960,17 +970,23 @@ export default {
       const whereClauses: string[] = [];
       const bindValues: unknown[] = [];
       if (versionFilter) {
-        if (!VERSION_RE.test(versionFilter)) return jsonResponse({ ok: false, error: 'invalid_filter', field: 'version' }, 400);
+        if (versionFilter.length > MAX_EVENT_STRING_FIELD_LENGTH || !VERSION_RE.test(versionFilter)) {
+          return jsonResponse({ ok: false, error: 'invalid_filter', field: 'version' }, 400);
+        }
         whereClauses.push('version = ?');
         bindValues.push(versionFilter);
       }
       if (adapterFilter) {
-        if (!VALID_ADAPTER_IDS.has(adapterFilter)) return jsonResponse({ ok: false, error: 'invalid_filter', field: 'adapterId' }, 400);
+        if (adapterFilter.length > MAX_EVENT_STRING_FIELD_LENGTH || !VALID_ADAPTER_IDS.has(adapterFilter)) {
+          return jsonResponse({ ok: false, error: 'invalid_filter', field: 'adapterId' }, 400);
+        }
         whereClauses.push('adapter_id = ?');
         bindValues.push(adapterFilter);
       }
       if (wafFilter) {
-        if (!VALID_WAF_VENDORS.has(wafFilter)) return jsonResponse({ ok: false, error: 'invalid_filter', field: 'wafVendor' }, 400);
+        if (wafFilter.length > MAX_EVENT_STRING_FIELD_LENGTH || !VALID_WAF_VENDORS.has(wafFilter)) {
+          return jsonResponse({ ok: false, error: 'invalid_filter', field: 'wafVendor' }, 400);
+        }
         whereClauses.push('waf_vendor = ?');
         bindValues.push(wafFilter);
       }

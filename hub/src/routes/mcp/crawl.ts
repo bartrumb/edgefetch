@@ -74,14 +74,17 @@ export function crawlTool(c: RouteContext): NonNullable<McpServerDeps['executeCr
         userId,
       });
       if (done) {
-        const judged = callCoreWasm<{ status: number; isFailure: boolean }>('crawl_mcp_plan', {
+        const judged = callCoreWasm<{ status: number; isFailure: boolean; blocked?: Record<string, unknown> }>('crawl_mcp_plan', {
           action: 'sync_done',
           crawlStatus: String(done.crawl.status ?? ''),
           fetchedCount: Number(done.crawl.fetchedCount) || 0,
           ...(done.errorStatus !== undefined ? { errorStatus: done.errorStatus } : {}),
+          ...(done.blocked ? { blocked: done.blocked } : {}),
         });
-        if (judged.isFailure) return { status: judged.status, body: { ok: false, error: 'crawl_failed', ...done.crawl } };
-        return { status: judged.status, body: done.crawl };
+        const blocked = judged.blocked ?? done.blocked;
+        const payloadBody = { ...done.crawl, ...(blocked && !done.crawl.blocked ? { blocked } : {}) };
+        if (judged.isFailure) return { status: judged.status, body: { ok: false, error: 'crawl_failed', ...payloadBody } };
+        return { status: judged.status, body: payloadBody };
       }
     }
     return callCoreWasm<{ status: number; body: Record<string, unknown> }>('crawl_mcp_plan', {

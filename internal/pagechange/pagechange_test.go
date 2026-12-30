@@ -38,6 +38,9 @@ func TestCompare(t *testing.T) {
 		want Changes
 	}{
 		{"first time", nil, "a\nb", Changes{Status: "new", AddedCount: 2}},
+		{"first time empty", nil, "", Changes{Status: "new", AddedCount: 0}},
+		{"first time whitespace", nil, "  \r\n\t ", Changes{Status: "new", AddedCount: 0}},
+		{"first time trailing newline", nil, "a\nb\n", Changes{Status: "new", AddedCount: 2}},
 		{"same", old("Line 1\r\nLine 2"), "Line 1\nLine 2\n", Changes{Status: "same"}},
 		{"added", old("line1\nline2"), "line1\nline2\nline3\nline3", Changes{Status: "changed", AddedCount: 1, DiffPreview: "+ line3"}},
 		{"replaced", old("a\nb\nc"), "a\nx\nc", Changes{Status: "changed", AddedCount: 1, RemovedCount: 1, DiffPreview: "- b\n+ x"}},

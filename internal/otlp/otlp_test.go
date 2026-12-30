@@ -370,4 +370,9 @@ func TestNativeSpansAndAttributes(t *testing.T) {
 			t.Fatal("edgefetch.dispatch must be skipped from NativeSpans")
 		}
 	}
+	// Zero/negative timestamps in NativeSpanAttributes must clamp cleanly to >= 0.
+	zeroAttrs := NativeSpanAttributes(Span{Name: "zero", StatusOK: true})
+	if zeroAttrs["edgefetch.span.start_ms"] != int64(0) || zeroAttrs["edgefetch.span.duration_ms"] != int64(0) {
+		t.Fatalf("zero timestamps must clamp to 0, got %+v", zeroAttrs)
+	}
 }

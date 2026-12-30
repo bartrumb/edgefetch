@@ -31,7 +31,9 @@ while [ $# -gt 0 ]; do
     --skip-race) race=0 ;;
     --skip-hub) hub=0 ;;
     --skip-e2e) e2e=0 ;;
-    --logs) LOGS="$2"; shift ;;
+    --logs)
+      if [ $# -lt 2 ]; then echo "--logs requires a directory" >&2; exit 2; fi
+      LOGS="$2"; shift ;;
     -h|--help) sed -n '2,20p' "$0"; exit 0 ;;
     *) echo "unknown option: $1" >&2; exit 2 ;;
   esac
@@ -62,7 +64,14 @@ step() {
 }
 
 ci_pin() { # ci_pin <module path>: the @version CI installs, so local tools match CI rather than whatever is on PATH.
-  sed -n "s#.*go install $1@\\(v[0-9][0-9.]*\\).*#\\1#p" .github/workflows/ci.yml | head -n 1
+  local mod="$1"
+  local pin
+  pin="$(grep -F "go install ${mod}@" .github/workflows/ci.yml | sed -n "s#.*go install ${mod}@\\([vV]\\{0,1\\}[0-9][0-9A-Za-z.+-]*\\).*#\\1#p" | head -n 1)"
+  if [ -z "$pin" ]; then
+    echo "error: could not resolve CI pin for ${mod} from .github/workflows/ci.yml" >&2
+    return 1
+  fi
+  printf '%s\n' "$pin"
 }
 
 echo "EdgeFetch release preflight at $(git rev-parse --short HEAD) ($(git describe --tags --always 2>/dev/null)); logs in $LOGS"
@@ -94,11 +103,11 @@ step vet-linux-arm env GOOS=linux GOARCH=arm GOARM=7 go vet ./...
 step gofmt bash -c 'out=$("$(go env GOROOT)/bin/gofmt" -s -l .); [ -z "$out" ] || { echo "$out"; exit 1; }'
 step go-vet go vet ./...
 TOOLS="$LOGS/bin"
-step staticcheck bash -c "GOBIN='$TOOLS' go install honnef.co/go/tools/cmd/staticcheck@$(ci_pin honnef.co/go/tools/cmd/staticcheck) && '$TOOLS/staticcheck' ./..."
-step govulncheck bash -c "GOBIN='$TOOLS' go install golang.org/x/vuln/cmd/govulncheck@$(ci_pin golang.org/x/vuln/cmd/govulncheck) && '$TOOLS/govulncheck' ./..."
+step staticcheck bash -c 'pin="$(grep -F "go install honnef.co/go/tools/cmd/staticcheck@" .github/workflows/ci.yml | sed -n "s#.*go install honnef.co/go/tools/cmd/staticcheck@\([vV]\{0,1\}[0-9][0-9A-Za-z.+-]*\).*#\1#p" | head -n 1)" && [ -n "$pin" ] && GOBIN="'"$TOOLS"'" go install "honnef.co/go/tools/cmd/staticcheck@${pin}" && "'"$TOOLS"'/staticcheck" ./...'
+step govulncheck bash -c 'pin="$(grep -F "go install golang.org/x/vuln/cmd/govulncheck@" .github/workflows/ci.yml | sed -n "s#.*go install golang.org/x/vuln/cmd/govulncheck@\([vV]\{0,1\}[0-9][0-9A-Za-z.+-]*\).*#\1#p" | head -n 1)" && [ -n "$pin" ] && GOBIN="'"$TOOLS"'" go install "golang.org/x/vuln/cmd/govulncheck@${pin}" && "'"$TOOLS"'/govulncheck" ./...'
 if [ "$race" = 1 ]; then
   step go-test-race env CGO_ENABLED=1 go test -race -count=1 -timeout 45m ./...
-elif [ "$quick" = 1 ]; then
+else
   step go-test go test -count=1 -timeout 30m ./...
 fi
 

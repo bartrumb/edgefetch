@@ -161,7 +161,7 @@ func extractPageRequest(payload map[string]any) ScrapeRequest {
 		"jsonFilter", "renderMode", "waitFor", "waitForMs", "waitSelector", "mobile", "location",
 		"blockTrackers", "timeout", "maxPages", "parsers", "ocr", "discoverLlmsTxt", "preferOriginMarkdown",
 		"maxAgeMs", "maxAge", "redactPii", "spaFallback", "noCache", "visibility", "headers", "ephemeral",
-		"waybackFallback", "atsLiteBoard", "allowPageKeyTwins", "checkPromptInjection",
+		"waybackFallback", "atsLiteBoard", "allowPageKeyTwins", "checkPromptInjection", "apiKeys",
 	} {
 		if v, ok := payload[k]; ok {
 			opts[k] = v
@@ -280,7 +280,7 @@ func (o scrapeOptions) nodeFormats() []string {
 
 // mayCache reports whether the answer can be kept for, or read from, the scrape cache.
 func (req ScrapeRequest) mayCache(o scrapeOptions) bool {
-	return len(o.headers) == 0 && !req.CheckPromptInjection && !req.Ephemeral && req.interactSpec == nil && len(req.Actions) == 0 &&
+	return len(o.headers) == 0 && req.APIKeys == nil && !req.CheckPromptInjection && !req.Ephemeral && req.interactSpec == nil && len(req.Actions) == 0 &&
 		!o.pdf.skip && o.pdf.ocr != ocrAlways
 }
 

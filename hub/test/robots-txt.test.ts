@@ -82,12 +82,27 @@ test('redirects are followed to public https addresses, five at most', async () 
   assert.equal(followed.verdict.allowed, false);
   assert.deepEqual(followed.asked, ['https://shop.example.com/robots.txt', 'https://shop.example.com/rules/robots.txt']);
 
-  const endless = await check(redirect('https://shop.example.com/again'));
+  const endless = await check([
+    redirect('https://shop.example.com/again-1'),
+    redirect('https://shop.example.com/again-2'),
+    redirect('https://shop.example.com/again-3'),
+    redirect('https://shop.example.com/again-4'),
+    redirect('https://shop.example.com/again-5'),
+    redirect('https://shop.example.com/again-6'),
+  ]);
   assert.equal(endless.asked.length, 6);
   assert.equal(endless.verdict.allowed, true, 'RFC 9309, 2.3.1.2');
 
+  const loop = await check(redirect('https://shop.example.com/again'));
+  assert.equal(loop.asked.length, 2);
+  assert.ok(!loop.verdict.allowed && UNREACHABLE.test(loop.verdict.reason), 'redirect loop fails closed');
+
+  const sameHostDowngrade = await check(redirect('http://shop.example.com/'));
+  assert.equal(sameHostDowngrade.asked.length, 2);
+  assert.ok(!sameHostDowngrade.verdict.allowed && UNREACHABLE.test(sameHostDowngrade.verdict.reason), 'same-host HTTPS->HTTP upgrade loop fails closed');
+
   for (const nowhere of [undefined, 'http://[bad']) assert.deepEqual((await check(redirect(nowhere))).verdict, { allowed: true });
-  for (const target of ['http://shop.example.com/', 'https://127.0.0.1/', 'https://shop.example.com:8443/', 'https://u:p@shop.example.com/', 'https://hub.example.net/']) {
+  for (const target of ['http://other.example.com/', 'https://127.0.0.1/', 'https://shop.example.com:8443/', 'https://u:p@shop.example.com/', 'https://hub.example.net/']) {
     const { verdict, asked } = await check(redirect(target), { selfHost: 'hub.example.net' });
     assert.ok(!verdict.allowed && UNREACHABLE.test(verdict.reason), String(target));
     assert.equal(asked.length, 1, String(target));

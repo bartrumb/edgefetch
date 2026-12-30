@@ -26,7 +26,7 @@ import {
   quotaRefusal,
   readHostCookie,
 } from './rules';
-import { OAuthQuotaExceededError } from './types';
+import { isOAuthQuotaExceededError, parseOAuthQuotaExceededError } from './types';
 
 interface AuthorizeContext extends OAuthEndpointContext {
   span: OAuthAuditSpan;
@@ -209,9 +209,10 @@ async function answerConsent(a: AuthorizeContext): Promise<Response> {
       expiresAt: checked.expiresAt!,
     });
   } catch (err) {
-    if (!(err instanceof OAuthQuotaExceededError)) throw err;
+    if (!isOAuthQuotaExceededError(err)) throw err;
+    const details = parseOAuthQuotaExceededError(err);
     span.setAttribute('oauth.phase', 'error');
-    return oauthRefuse(span, quotaRefusal(err.message), { ...cors, 'retry-after': oauthLimits().callerLimits.defaultRetryAfterSec });
+    return oauthRefuse(span, quotaRefusal(details.message), { ...cors, 'retry-after': String(details.retryAfterSec) });
   }
   span.setAttributes({
     'oauth.phase': 'code_issued',

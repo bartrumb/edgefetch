@@ -98,7 +98,7 @@ func PlanAgentRun(r AgentRequest) (AgentPlan, *AgentRefusal) {
 	if refusal = plan.chooseLLM(r); refusal != nil {
 		return plan, refusal
 	}
-	keepsNothing := isTrue(payload["zeroDataRetention"])
+	keepsNothing := isTrue(payload["zeroDataRetention"]) || isTrue(payload["ephemeral"])
 	plan.Answer = "wait"
 	switch {
 	case r.WantsStream || payload["stream"] == true:

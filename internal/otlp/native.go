@@ -27,8 +27,13 @@ func NativeSpanAttributes(s Span) map[string]any {
 	if !s.StatusOK {
 		status = "error"
 	}
-	startMs := s.Start.UnixMilli()
-	durationMs := max(int64(0), s.End.UnixMilli()-startMs)
+	start := clampTime(s.Start)
+	end := clampTime(s.End)
+	if end.Before(start) {
+		end = start
+	}
+	startMs := start.UnixMilli()
+	durationMs := max(int64(0), end.UnixMilli()-startMs)
 	out := map[string]any{
 		"edgefetch.span.start_ms":    startMs,
 		"edgefetch.span.duration_ms": durationMs,

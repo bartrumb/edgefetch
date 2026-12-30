@@ -15,9 +15,11 @@ import { D1FtsSearchIndex, isCollectionKey, type SearchIndexOptions } from './se
 import { deriveMarkdownDocument } from './stored-pages';
 import {
   MAX_ARTIFACT_CONTENT_BYTES,
+  R2StreamIoError,
   isValidSha256Hex,
   r2ArtifactKey,
   r2ManifestKey,
+  wrapR2BodyForIoDetection,
   type ArtifactRetention,
   type IngestWorkflowParams,
   type OptionalStorageBindings,
@@ -461,10 +463,72 @@ async function rejectPoisonedArtifact(params: {
 }
 
 /**
+ * Scrubs only false-claimant `fetches`/`pages` rows when the underlying R2 blob and `artifacts` row are preserved
+ * (`!verdict.delete`). Never deletes the R2 object or the valid `artifacts` record.
+ */
+async function scrubFalseClaimantRows(params: {
+  metaDb: D1Database;
+  blobSha256: string;
+  claimedContentSha256: string;
+  recordedContentSha256?: string | null;
+  jobId?: string;
+  problem: string;
+}): Promise<void> {
+  const { metaDb, blobSha256, claimedContentSha256, recordedContentSha256, jobId, problem } = params;
+  const sameHashAsRecorded = Boolean(recordedContentSha256 && recordedContentSha256 === claimedContentSha256);
+  const stmts: D1PreparedStatement[] = [];
+  if (sameHashAsRecorded) {
+    if (jobId) {
+      stmts.push(
+        metaDb
+          .prepare(
+            `UPDATE fetches
+             SET blob_sha256 = NULL,
+                 content_sha256 = NULL,
+                 outcome = 'error',
+                 problem = ?
+             WHERE job_id = ? AND blob_sha256 = ?`,
+          )
+          .bind(problem, jobId, blobSha256),
+      );
+    }
+  } else {
+    stmts.push(
+      metaDb
+        .prepare(
+          `UPDATE fetches
+           SET blob_sha256 = NULL,
+               content_sha256 = NULL,
+               outcome = 'error',
+               problem = ?
+           WHERE blob_sha256 = ? AND content_sha256 = ?`,
+        )
+        .bind(problem, blobSha256, claimedContentSha256),
+    );
+  }
+  stmts.push(
+    metaDb
+      .prepare(
+        `UPDATE pages
+         SET latest_content_sha256 = NULL
+         WHERE latest_content_sha256 = ?
+           AND NOT EXISTS (
+             SELECT 1 FROM artifacts
+             WHERE content_sha256 = ? AND verified_at IS NOT NULL
+           )`,
+      )
+      .bind(claimedContentSha256, claimedContentSha256),
+  );
+  await metaDb.batch(stmts);
+}
+
+/**
  * Streams a `stored` R2 gzip artifact through `DecompressionStream('gzip')` -> bounded byte cap -> `crypto.DigestStream('SHA-256')`
  * in O(chunk) memory without buffering 16 MiB in the Worker isolate.
  *  - Sets `artifacts.verified_at` in `META` D1 when `SHA-256(uncompressed)` and `contentBytes` match the agent's claim.
- *  - Deletes the R2 object and scrubs `META` D1 if decompression exceeds `maxContentBytes`, gzip is corrupt, or hashes mismatch.
+ *  - Deletes the R2 object and scrubs `META` D1 if decompression exceeds `maxContentBytes`, gzip is corrupt, or hashes mismatch,
+ *    unless the blob is already verified (in which case only false-claimant rows are scrubbed and the blob is preserved).
+ *  - Rethrows transient R2 stream I/O errors so callers/workflows retry without deleting the blob.
  *  - Returns `{ status: 'expired', error: 'artifact_expired' }` cleanly if the R2 object is missing/expired.
  */
 export async function verifyStoredArtifact(params: {
@@ -473,6 +537,7 @@ export async function verifyStoredArtifact(params: {
   blobSha256: string;
   expectedContentSha256: string;
   expectedContentBytes?: number;
+  jobId?: string;
   maxContentBytes?: number;
   captureBytesMax?: number;
   now?: number;
@@ -483,6 +548,7 @@ export async function verifyStoredArtifact(params: {
     blobSha256,
     expectedContentSha256,
     expectedContentBytes,
+    jobId,
     maxContentBytes = MAX_ARTIFACT_CONTENT_BYTES,
     captureBytesMax = 0,
     now = Date.now(),
@@ -508,7 +574,17 @@ export async function verifyStoredArtifact(params: {
     );
   const initial = judge();
   if (existingRow && existingRow.verified_at !== null) {
-    if (initial.status === 'rejected') return { status: 'rejected', blobSha256, reason: initial.reason! };
+    if (initial.status === 'rejected') {
+      await scrubFalseClaimantRows({
+        metaDb,
+        blobSha256,
+        claimedContentSha256: expectedContentSha256,
+        recordedContentSha256: existingRow.content_sha256,
+        ...(jobId ? { jobId } : {}),
+        problem: initial.problem!,
+      });
+      return { status: 'rejected', blobSha256, reason: initial.reason! };
+    }
     if (captureBytesMax <= 0) {
       return {
         status: 'verified', blobSha256, contentSha256: existingRow.content_sha256, contentBytes: existingRow.content_bytes, alreadyVerified: true,
@@ -527,7 +603,8 @@ export async function verifyStoredArtifact(params: {
 
   const digestStream = new (crypto as unknown as { DigestStream: typeof DigestStream }).DigestStream('SHA-256');
   const digestWriter = digestStream.getWriter();
-  const decompressed = obj.body.pipeThrough(new DecompressionStream('gzip') as unknown as TransformStream<Uint8Array, Uint8Array>);
+  const io = wrapR2BodyForIoDetection(obj.body);
+  const decompressed = io.stream.pipeThrough(new DecompressionStream('gzip') as unknown as TransformStream<Uint8Array, Uint8Array>);
   const reader = decompressed.getReader();
 
   let totalBytes = 0;
@@ -542,13 +619,24 @@ export async function verifyStoredArtifact(params: {
           await reader.cancel('decompression bomb cap exceeded').catch(() => undefined);
           await digestWriter.abort('decompression bomb cap exceeded').catch(() => undefined);
           const bomb = judge(undefined, 'decompression_limit_exceeded');
-          await rejectPoisonedArtifact({
-            bucket,
-            metaDb,
-            blobSha256,
-            claimedContentSha256: expectedContentSha256,
-            problem: bomb.problem!,
-          });
+          if (bomb.delete) {
+            await rejectPoisonedArtifact({
+              bucket,
+              metaDb,
+              blobSha256,
+              claimedContentSha256: expectedContentSha256,
+              problem: bomb.problem!,
+            });
+          } else {
+            await scrubFalseClaimantRows({
+              metaDb,
+              blobSha256,
+              claimedContentSha256: expectedContentSha256,
+              recordedContentSha256: existingRow?.content_sha256 ?? null,
+              ...(jobId ? { jobId } : {}),
+              problem: bomb.problem!,
+            });
+          }
           return { status: 'rejected', blobSha256, reason: 'decompression_limit_exceeded' };
         }
         if (capturedChunks) {
@@ -562,17 +650,31 @@ export async function verifyStoredArtifact(params: {
       }
     }
     await digestWriter.close();
-  } catch {
-    await reader.cancel('corrupt gzip').catch(() => undefined);
-    await digestWriter.abort('corrupt gzip').catch(() => undefined);
+  } catch (err) {
+    await reader.cancel('stream read failed').catch(() => undefined);
+    await digestWriter.abort('stream read failed').catch(() => undefined);
+    // Transient R2 stream I/O failures must throw/retry and MUST NOT delete the stored R2 blob.
+    if (io.hasIoError()) throw io.getIoError();
+    if (err instanceof R2StreamIoError) throw err.cause;
     const corrupt = judge(undefined, 'corrupt_gzip');
-    await rejectPoisonedArtifact({
-      bucket,
-      metaDb,
-      blobSha256,
-      claimedContentSha256: expectedContentSha256,
-      problem: corrupt.problem!,
-    });
+    if (corrupt.delete) {
+      await rejectPoisonedArtifact({
+        bucket,
+        metaDb,
+        blobSha256,
+        claimedContentSha256: expectedContentSha256,
+        problem: corrupt.problem!,
+      });
+    } else {
+      await scrubFalseClaimantRows({
+        metaDb,
+        blobSha256,
+        claimedContentSha256: expectedContentSha256,
+        recordedContentSha256: existingRow?.content_sha256 ?? null,
+        ...(jobId ? { jobId } : {}),
+        problem: corrupt.problem!,
+      });
+    }
     return { status: 'rejected', blobSha256, reason: 'corrupt_gzip' };
   }
 
@@ -594,6 +696,15 @@ export async function verifyStoredArtifact(params: {
     const reason = verdict.reason!;
     if (verdict.delete) {
       await rejectPoisonedArtifact({ bucket, metaDb, blobSha256, claimedContentSha256: expectedContentSha256, problem: verdict.problem! });
+    } else {
+      await scrubFalseClaimantRows({
+        metaDb,
+        blobSha256,
+        claimedContentSha256: expectedContentSha256,
+        recordedContentSha256: existingRow?.content_sha256 ?? null,
+        ...(jobId ? { jobId } : {}),
+        problem: verdict.problem!,
+      });
     }
     return { status: 'rejected', blobSha256, reason };
   }
@@ -701,6 +812,7 @@ export async function executeIngestPipeline(
           blobSha256: art.blobSha256,
           expectedContentSha256: art.contentSha256,
           expectedContentBytes: art.contentBytes,
+          jobId,
           captureBytesMax: INLINE_DERIVE_CAPTURE_BYTES,
           ...(options.maxContentBytes !== undefined ? { maxContentBytes: options.maxContentBytes } : {}),
           ...(options.now !== undefined ? { now: options.now } : {}),

@@ -539,3 +539,45 @@ test('Collector resists 40-minute 3-address count>=2 pinning attack & stores 200
     close();
   }
 });
+
+test('Collector rejects oversized string field values and oversized summary filter params before regex/DB work', async () => {
+  resetCollectorRateLimiters();
+  const { d1, close } = createInMemoryCollectorD1();
+  const env: CollectorEnv = {
+    DB: d1,
+    TELEMETRY_ADMIN_TOKEN: VALID_ADMIN_TOKEN,
+  };
+  try {
+    const longField = 'a'.repeat(200);
+    const res = await collectorWorker.fetch(
+      new Request('https://telemetry.edgefetch.dev/v1/dev-errors', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'cf-connecting-ip': '203.0.113.77',
+        },
+        body: JSON.stringify(sampleValidEvent({ spanName: longField })),
+      }),
+      env,
+    );
+    assert.equal(res.status, 400);
+    const body = (await res.json()) as { ok: boolean; error: string; detail?: string };
+    assert.equal(body.ok, false);
+    assert.equal(body.error, 'invalid_schema');
+    assert.match(body.detail ?? '', /exceeds max length/i);
+
+    const summaryRes = await collectorWorker.fetch(
+      new Request(`https://telemetry.edgefetch.dev/v1/dev-errors/summary?version=${longField}`, {
+        headers: { authorization: `Bearer ${VALID_ADMIN_TOKEN}` },
+      }),
+      env,
+    );
+    assert.equal(summaryRes.status, 400);
+    const summaryBody = (await summaryRes.json()) as { ok: boolean; error: string; field?: string };
+    assert.equal(summaryBody.ok, false);
+    assert.equal(summaryBody.error, 'invalid_filter');
+    assert.equal(summaryBody.field, 'version');
+  } finally {
+    close();
+  }
+});

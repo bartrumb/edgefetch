@@ -111,6 +111,16 @@ func TestCovering(t *testing.T) {
 	if got := x.Covering(MaxBlockBytes, 1, false); got != (Span{1, 1, MaxBlockBytes, 11}) {
 		t.Errorf("bytes: %+v", got)
 	}
+	// Overflow-safe bounds: huge n or negative off must not wrap int32 addition.
+	if got := x.Covering(0, 2147483647, true); got != (Span{0, 3, 0, 1}) {
+		t.Errorf("Covering(0, MaxInt32) = %+v", got)
+	}
+	if got := x.Covering(2147483640, 100, true); got != (Span{2, 0, c0 + c1, 11}) {
+		t.Errorf("Covering(MaxInt32-7, 100) = %+v", got)
+	}
+	if got := x.Covering(-50, 10, true); got != (Span{0, 1, 0, 1}) {
+		t.Errorf("Covering(-50, 10) = %+v", got)
+	}
 }
 
 func TestSHAFromID(t *testing.T) {

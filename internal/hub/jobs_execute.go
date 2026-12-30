@@ -48,6 +48,10 @@ func (h *RouteHandler) ExecuteJobs(ctx context.Context, payload map[string]any, 
 	defer func() { span.End(status < 400, "") }()
 
 	private := callerinput.IsPrivate(payload, ownerID)
+	ephemeral := boolField(payload["ephemeral"])
+	if ephemeral {
+		ctx = withSuppressHistory(ctx)
+	}
 	if callerinput.HasCookies(payload) {
 		status = http.StatusBadRequest
 		return callerinput.CookiesRefused(private), status
@@ -57,20 +61,28 @@ func (h *RouteHandler) ExecuteJobs(ctx context.Context, payload map[string]any, 
 		visibility = "private"
 	}
 	payload, named := jobsPayload(payload)
-	pages := h.allowedPages(named)
-	if len(named) > 0 && len(pages) == 0 {
+	pages, invalid := h.partitionJobPages(named)
+	if len(invalid) > 0 && (!boolField(payload["ignoreInvalidURLs"]) || len(pages) == 0) {
 		status = http.StatusBadRequest
-		return map[string]any{"ok": false, "error": "bad_url"}, status
+		return map[string]any{"ok": false, "error": "bad_url", "invalidURLs": invalid}, status
 	}
 	if len(pages) > 0 {
 		span.SetAttribute("url.full", pages[0])
 	}
+	var pageCache *jobs.PageCache
+	var boardStore jobs.BoardStore
+	if !ephemeral {
+		pageCache, boardStore = h.jobPages, h.jobBoards
+	}
 	opts := jobs.CallOptions{
-		Payload: payload, Pages: pages, UserID: ownerID, Cache: h.jobPages, Boards: h.jobBoards,
+		Payload: payload, Pages: pages, UserID: ownerID, Cache: pageCache, Boards: boardStore,
 		SearchConfigured: slices.ContainsFunc([]string{
 			"SERPER_API_KEY", "BRAVE_API_KEY", "TAVILY_API_KEY", "SEARXNG_URL", "CERAMIC_API_KEY", "CLOUDFLARE_WEBSEARCH_API_TOKEN",
 		}, func(key string) bool { return h.getenv(key) != "" }),
 		Scrape: func(ctx context.Context, page jobs.PageRequest) (int, map[string]any, error) {
+			if ephemeral {
+				page.Ephemeral = true
+			}
 			return h.scrapeJobsPage(ctx, page, visibility, hdr, ownerID)
 		},
 		Search: func(ctx context.Context, req jobs.WebSearchRequest) (jobs.WebSearchReply, error) {
@@ -94,7 +106,12 @@ func (h *RouteHandler) ExecuteJobs(ctx context.Context, payload map[string]any, 
 		found["edgefetch.adapter_id"] = strings.Join(res.AdapterIDs, ",")
 	}
 	describeAnswer(ctx, span, found)
-	h.recordSalaries(ctx, res.Postings)
+	if !ephemeral && !historySuppressed(ctx) {
+		h.recordSalaries(ctx, res.Postings)
+	}
+	if len(invalid) > 0 && res.Body != nil {
+		res.Body["invalidURLs"] = invalid
+	}
 	return res.Body, status
 }
 
@@ -142,21 +159,22 @@ func jobsPayload(payload map[string]any) (map[string]any, []string) {
 
 const maxJobsPages = 10
 
-func (h *RouteHandler) allowedPages(pages []string) []string {
-	var out []string
+func (h *RouteHandler) partitionJobPages(pages []string) (valid, invalid []string) {
 	for _, p := range pages[:min(len(pages), maxJobsPages)] {
 		if u, err := url.Parse(p); err == nil && u.Host != "" && h.allowURL(u) == nil {
-			out = append(out, p)
+			valid = append(valid, p)
+		} else {
+			invalid = append(invalid, p)
 		}
 	}
-	return out
+	return valid, invalid
 }
 
 func (h *RouteHandler) searchForJobs(ctx context.Context, req jobs.WebSearchRequest, ownerID string) (jobs.WebSearchReply, error) {
 	if h.deps.ExecuteWebSearch == nil {
 		return jobs.WebSearchReply{}, errors.New("no web search on this hub")
 	}
-	search := WebSearchRequest{Query: req.Query, Limit: req.MaxResults, OwnerID: ownerID, Collections: []string{"default"}}
+	search := WebSearchRequest{Query: req.Query, Limit: req.MaxResults, OwnerID: ownerID, Private: historySuppressed(ctx), Collections: []string{"default"}}
 	if req.Mode != "" {
 		search.Payload = map[string]any{"mode": req.Mode}
 	}

@@ -10,12 +10,16 @@ Drop-in compatibility note:
 
 from __future__ import annotations
 
+import datetime
+import email.utils
 import json
+import math
 import re
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
-from typing import Any, Callable, Dict, Iterable, List, Optional, Sequence, Union
+from typing import Any, Callable, Dict, Iterable, List, Optional, Sequence, Tuple, Union
 
 
 _TRACEPARENT_RE = re.compile(r"00-([0-9a-fA-F]{32})-([0-9a-fA-F]{16})-[0-9a-fA-F]{2}")
@@ -62,14 +66,103 @@ def _extract_trace_id_from_traceparent(traceparent: Optional[str]) -> Optional[s
     return trace_id
 
 
+def _parse_retry_after_seconds(header_value: Optional[str], parsed_body: Dict[str, Any]) -> Optional[float]:
+    if header_value:
+        try:
+            num = float(header_value)
+            if math.isfinite(num) and num >= 0:
+                return float(math.ceil(num))
+        except ValueError:
+            pass
+        try:
+            dt = email.utils.parsedate_to_datetime(header_value)
+            if dt is not None:
+                if dt.tzinfo is None:
+                    dt = dt.replace(tzinfo=datetime.timezone.utc)
+                delta = dt.timestamp() - time.time()
+                return float(max(0, math.ceil(delta)))
+        except Exception:
+            pass
+    for key in ("retryAfter", "retryAfterSec", "retryAfterSeconds"):
+        val = parsed_body.get(key)
+        if isinstance(val, (int, float)) and not isinstance(val, bool) and math.isfinite(val) and val >= 0:
+            return float(math.ceil(val))
+        if isinstance(val, str) and val.strip():
+            try:
+                num = float(val)
+                if math.isfinite(num) and num >= 0:
+                    return float(math.ceil(num))
+            except ValueError:
+                pass
+    ms = parsed_body.get("retryAfterMs")
+    if isinstance(ms, (int, float)) and not isinstance(ms, bool) and math.isfinite(ms) and ms >= 0:
+        return float(math.ceil(ms / 1000.0))
+    blocked = parsed_body.get("blocked")
+    if isinstance(blocked, dict):
+        b_sec = blocked.get("retryAfterSeconds")
+        if isinstance(b_sec, (int, float)) and not isinstance(b_sec, bool) and math.isfinite(b_sec) and b_sec >= 0:
+            return float(math.ceil(b_sec))
+    return None
+
+
 class EdgeFetchError(Exception):
     """Typed HTTP error raised when an EdgeFetch Hub returns a non-2xx status."""
 
-    def __init__(self, status: int, code: str, message: str) -> None:
+    def __init__(
+        self,
+        status: int,
+        code: str,
+        message: str,
+        *,
+        retry_after: Optional[float] = None,
+        retryable: Optional[bool] = None,
+        details: Optional[Dict[str, Any]] = None,
+    ) -> None:
         super().__init__(f"[{status} {code}] {message}")
         self.status = status
         self.code = code
         self.message = message
+        self.retry_after = retry_after
+        self.retryable = (
+            retryable if retryable is not None else status in (429, 502, 503, 504)
+        )
+        self.details = details
+
+    @property
+    def retryAfter(self) -> Optional[float]:
+        return self.retry_after
+
+
+class EdgeFetchRateLimitError(EdgeFetchError):
+    """Raised when an EdgeFetch Hub responds with HTTP 429 Too Many Requests."""
+
+    def __init__(
+        self,
+        status: int,
+        code: str,
+        message: str,
+        *,
+        retry_after: Optional[float] = None,
+        retryable: Optional[bool] = True,
+        details: Optional[Dict[str, Any]] = None,
+    ) -> None:
+        super().__init__(status, code, message, retry_after=retry_after, retryable=retryable, details=details)
+
+
+class EdgeFetchAuthError(EdgeFetchError):
+    """Raised when an EdgeFetch Hub responds with HTTP 401 or 403."""
+
+    def __init__(
+        self,
+        status: int,
+        code: str,
+        message: str,
+        *,
+        retry_after: Optional[float] = None,
+        retryable: Optional[bool] = False,
+        details: Optional[Dict[str, Any]] = None,
+    ) -> None:
+        super().__init__(status, code, message, retry_after=retry_after, retryable=retryable, details=details)
 
 
 class _CrossOriginAuthStripRedirectHandler(urllib.request.HTTPRedirectHandler):
@@ -187,11 +280,24 @@ class EdgeFetchClient:
                     parsed = loaded if isinstance(loaded, dict) else {}
                 except Exception:
                     parsed = {}
-                ef_err = EdgeFetchError(
-                    http_err.code,
-                    str(parsed.get("error") or f"http_{http_err.code}"),
-                    str(parsed.get("message") or f"EdgeFetch HTTP {http_err.code}"),
-                )
+                err_headers = getattr(http_err, "headers", None)
+                retry_after = _parse_retry_after_seconds(_extract_header(err_headers, "retry-after"), parsed)
+                retryable = parsed.get("retryable") if isinstance(parsed.get("retryable"), bool) else None
+                details = parsed if parsed else None
+                code_str = str(parsed.get("error") or f"http_{http_err.code}")
+                msg_str = str(parsed.get("message") or f"EdgeFetch HTTP {http_err.code}")
+                if http_err.code == 429:
+                    ef_err: EdgeFetchError = EdgeFetchRateLimitError(
+                        http_err.code, code_str, msg_str, retry_after=retry_after, retryable=retryable if retryable is not None else True, details=details
+                    )
+                elif http_err.code in (401, 403):
+                    ef_err = EdgeFetchAuthError(
+                        http_err.code, code_str, msg_str, retry_after=retry_after, retryable=retryable if retryable is not None else False, details=details
+                    )
+                else:
+                    ef_err = EdgeFetchError(
+                        http_err.code, code_str, msg_str, retry_after=retry_after, retryable=retryable, details=details
+                    )
                 if http_err.code in (502, 503, 504):
                     last_exc = ef_err
                     continue
@@ -337,3 +443,78 @@ class EdgeFetchClient:
         }
         query = urllib.parse.urlencode({k: v for k, v in params.items() if v is not None})
         return self._request_json("GET", f"/v1/artifacts/{sha}/search?{query}", traceparent=traceparent)
+
+    def cancel_crawl(self, crawl_id: str, traceparent: Optional[str] = None) -> Dict[str, Any]:
+        cid = urllib.parse.quote(crawl_id, safe="")
+        return self._request_json("DELETE", f"/v1/crawl/{cid}", traceparent=traceparent)
+
+    def cancel_batch_scrape(self, batch_id: str, traceparent: Optional[str] = None) -> Dict[str, Any]:
+        bid = urllib.parse.quote(batch_id, safe="")
+        return self._request_json("DELETE", f"/v1/batch/scrape/{bid}", traceparent=traceparent)
+
+    def catalog(self, url: str, *, traceparent: Optional[str] = None, **options: Any) -> Dict[str, Any]:
+        return self._request_json("POST", "/v1/catalog", {"url": url, **options}, traceparent=traceparent)
+
+    def get_catalog(self, catalog_id: str, traceparent: Optional[str] = None) -> Dict[str, Any]:
+        cid = urllib.parse.quote(catalog_id, safe="")
+        return self._request_json("GET", f"/v1/catalog/{cid}", traceparent=traceparent)
+
+    def get_catalog_records(
+        self,
+        catalog_id: str,
+        *,
+        offset: Optional[int] = None,
+        limit: Optional[int] = None,
+        cursor: Optional[str] = None,
+        vendor: Optional[Union[str, Sequence[str]]] = None,
+        product_type: Optional[Union[str, Sequence[str]]] = None,
+        tag: Optional[Union[str, Sequence[str]]] = None,
+        available_only: Optional[bool] = None,
+        in_stock_only: Optional[bool] = None,
+        min_price: Optional[float] = None,
+        max_price: Optional[float] = None,
+        query: Optional[str] = None,
+        query_fields: Optional[Union[str, Sequence[str]]] = None,
+        fields: Optional[str] = None,
+        traceparent: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        cid = urllib.parse.quote(catalog_id, safe="")
+        pairs: List[Tuple[str, str]] = []
+
+        def add_multi(key: str, val: Optional[Union[str, Sequence[str]]]) -> None:
+            if val is None:
+                return
+            if isinstance(val, str):
+                if val:
+                    pairs.append((key, val))
+            else:
+                for item in val:
+                    if item:
+                        pairs.append((key, str(item)))
+
+        if offset is not None:
+            pairs.append(("offset", str(offset)))
+        if limit is not None:
+            pairs.append(("limit", str(limit)))
+        if cursor:
+            pairs.append(("cursor", cursor))
+        add_multi("vendor", vendor)
+        add_multi("productType", product_type)
+        add_multi("tag", tag)
+        if available_only is not None:
+            pairs.append(("availableOnly", str(available_only).lower()))
+        if in_stock_only is not None:
+            pairs.append(("inStockOnly", str(in_stock_only).lower()))
+        if min_price is not None and math.isfinite(min_price):
+            pairs.append(("minPrice", str(min_price)))
+        if max_price is not None and math.isfinite(max_price):
+            pairs.append(("maxPrice", str(max_price)))
+        if query:
+            pairs.append(("query", query))
+        add_multi("queryFields", query_fields)
+        if fields:
+            pairs.append(("fields", fields))
+
+        qs = urllib.parse.urlencode(pairs)
+        suffix = f"?{qs}" if qs else ""
+        return self._request_json("GET", f"/v1/catalog/{cid}/records{suffix}", traceparent=traceparent)

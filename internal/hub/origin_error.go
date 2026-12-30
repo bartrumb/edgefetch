@@ -106,6 +106,7 @@ func originErrorResponse(u string, res crawl.Result, rawBody string, now time.Ti
 		status = http.StatusTooManyRequests
 	case effOutcome == "challenge":
 		status = http.StatusForbidden
+		body["retryable"] = false
 	case effOutcome == string(classify.OutcomeTooLarge):
 		status = http.StatusRequestEntityTooLarge
 		body["retryable"] = false

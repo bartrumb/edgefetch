@@ -92,6 +92,27 @@ func PublicAddress(self string) Address {
 	}
 }
 
+// TargetBlockedInfo returns structured SSRF refusal metadata (phase "target" and non-identifying addressClass)
+// when raw is a non-public URL rejected by SSRF policy, or nil otherwise.
+func TargetBlockedInfo(raw any, selfHost string) map[string]any {
+	given := callerinput.Text(raw)
+	if given == "" {
+		return nil
+	}
+	u, ok := weburl.Parse(given, "")
+	if !ok {
+		return nil
+	}
+	if reason, _ := publichost.CheckURL(u, selfHost); reason != publichost.NotPublic {
+		return nil
+	}
+	blocked := map[string]any{"reason": "ssrf", "phase": "target", "retryable": false}
+	if cls := publichost.AddressClass(u.Hostname(), selfHost); cls != "" {
+		blocked["addressClass"] = cls
+	}
+	return blocked
+}
+
 // ReadOptions reads the request of userID for a crawl. crawlID names the collection of a caller who names none;
 // payload["collectionId"] is the key that tenant.ResolveCollection gave, or the name where a hub keeps names.
 func ReadOptions(payload map[string]any, userID, crawlID string, address Address) (*url.URL, Options, *callerinput.Refusal) {

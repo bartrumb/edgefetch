@@ -52,6 +52,10 @@ type SearchConfig struct {
 	RerankModel      string
 	// MonthCaps are the operator's SEARCH_BUDGET_<PROVIDER>_USD_MONTH settings by provider.
 	MonthCaps map[string]string
+	// DataDir persists search spend and provider health under `<DataDir>/state/search_health.json` when non-empty.
+	DataDir string
+	// State overrides the default/DataDir SearchState when explicitly provided.
+	State *SearchState
 }
 
 // SearchParams configures one search. Payload, when set, is the caller's JSON body and wins over the typed fields.
@@ -251,10 +255,19 @@ func ExecuteWebSearch(ctx context.Context, cfg SearchConfig, p SearchParams) (*w
 		client = &http.Client{Timeout: 15 * time.Second}
 	}
 	now := time.Now()
-	search, next := websearch.StartSearch(&providerHealth, websearch.SearchInput{
+	st := cfg.State
+	if st == nil {
+		if strings.TrimSpace(cfg.DataDir) != "" {
+			st = searchStateForDir(cfg.DataDir)
+		} else {
+			st = defaultSearchState
+		}
+	}
+	health := st.Health()
+	search, next := websearch.StartSearch(health, websearch.SearchInput{
 		PlanInput: websearch.PlanInput{
 			NowMs: now.UnixMilli(), Payload: payload, Configured: cfg.configured(), CloudflareEngine: cfg.CloudflareEngine,
-			MonthCaps: cfg.MonthCaps, MonthSpentUSD: spend.month(now), SpendKnown: true, EnvDefaultMode: cfg.EnvDefaultMode,
+			MonthCaps: cfg.MonthCaps, MonthSpentUSD: st.MonthSpend(now), SpendKnown: true, EnvDefaultMode: cfg.EnvDefaultMode,
 			BraveDisabled: cfg.BraveDisabled, DefaultMode: cfg.DefaultMode, HasCollectionSearch: cfg.CollectionIndex != nil,
 		},
 		Collections: p.Collections, CollectionsChosen: p.CollectionsChosen, Private: p.Private, UserID: p.UserID, CacheName: "cache:memory", Vars: cfg.vars(),
@@ -299,7 +312,7 @@ func ExecuteWebSearch(ctx context.Context, cfg SearchConfig, p SearchParams) (*w
 			return nil, err
 		}
 		out.NowMs = time.Now().UnixMilli()
-		next = search.Step(&providerHealth, out)
+		next = search.Step(health, out)
 		if next.Store != nil {
 			cachePut(next.Store.Key, next.Store.Items, time.Duration(next.Store.TTLMs)*time.Millisecond, time.Now())
 		}
@@ -307,7 +320,9 @@ func ExecuteWebSearch(ctx context.Context, cfg SearchConfig, p SearchParams) (*w
 			fusedCachePut(next.StoreFused.Key, next.StoreFused.Snapshot, time.Duration(next.StoreFused.TTLMs)*time.Millisecond, time.Now())
 		}
 	}
-	spend.add(next.Reply.Spend, time.Now())
+	doneAt := time.Now()
+	st.AddSpend(next.Reply.Spend, doneAt)
+	st.RecordReply(next.Reply, doneAt)
 	switch next.Reply.Status {
 	case http.StatusOK:
 		return next.Reply, nil

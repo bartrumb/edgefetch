@@ -55,7 +55,11 @@ func ReadBatch(payload map[string]any, userID string, address Address) (Batch, *
 		if !leaveOut {
 			return b, callerinput.Refuse("invalid_url", problem)
 		}
-		b.Invalid = append(b.Invalid, map[string]any{"url": fmt.Sprint(raw), "error": problem})
+		entry := map[string]any{"url": fmt.Sprint(raw), "error": problem}
+		if blocked := TargetBlockedInfo(raw, ""); blocked != nil {
+			entry["blocked"] = blocked
+		}
+		b.Invalid = append(b.Invalid, entry)
 	}
 	b.Concurrency = callerinput.Int(payload["maxConcurrency"], defaultBatchConcurrency, 1, maxBatchConcurrency)
 	b.Private = callerinput.IsPrivate(payload, userID)

@@ -242,11 +242,24 @@ func Blend(n int, scores []Score, weight float64) (order []int, blended []float6
 		return nil, nil
 	}
 	rel := make([]float64, n)
+	scored := make([]bool, n)
+	posScored := make([]bool, n)
+	scoredCount := 0
 	lo, hi := math.Inf(1), math.Inf(-1)
 	for _, s := range scores {
 		if s.Index >= 0 && s.Index < n {
+			if !scored[s.Index] {
+				scored[s.Index] = true
+				scoredCount++
+			}
+			if s.Relevance > 0 {
+				posScored[s.Index] = true
+			}
 			lo, hi = math.Min(lo, s.Relevance), math.Max(hi, s.Relevance)
 		}
+	}
+	if scoredCount > 0 && scoredCount < n && lo > 0 {
+		lo = 0
 	}
 	for _, s := range scores {
 		if s.Index < 0 || s.Index >= n {
@@ -260,13 +273,29 @@ func Blend(n int, scores []Score, weight float64) (order []int, blended []float6
 	}
 	blended = make([]float64, n)
 	order = make([]int, n)
+	minPosBlended := math.Inf(1)
 	for i := range n {
 		prior := 1.0
 		if n > 1 {
 			prior = 1 - float64(i)/float64(n)
 		}
 		blended[i] = weight*rel[i] + (1-weight)*prior
+		if posScored[i] && blended[i] < minPosBlended {
+			minPosBlended = blended[i]
+		}
 		order[i] = i
+	}
+	if scoredCount > 0 && scoredCount < n && !math.IsInf(minPosBlended, 1) {
+		unscoredScale := min(1-weight, minPosBlended*0.99)
+		for i := range n {
+			if !scored[i] {
+				prior := 1.0
+				if n > 1 {
+					prior = 1 - float64(i)/float64(n)
+				}
+				blended[i] = unscoredScale * prior
+			}
+		}
 	}
 	slices.SortStableFunc(order, func(a, b int) int {
 		switch {

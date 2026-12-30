@@ -35,6 +35,7 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/fallbackroots"
 	"github.com/bartrumb/edgefetch/v2/internal/politeness"
 	"github.com/bartrumb/edgefetch/v2/internal/priv"
+	"github.com/bartrumb/edgefetch/v2/internal/publichost"
 	"github.com/bartrumb/edgefetch/v2/internal/ws"
 )
 
@@ -173,6 +174,9 @@ func allowHTTPAndHTTPSNoUserInfo(u *url.URL) error {
 	if addr, ok := parseCanonicalAddr(host); ok && addr.IsUnspecified() {
 		return fmt.Errorf("unspecified IP host %q not permitted", host)
 	}
+	if publichost.IsCloudMetadataHost(host) {
+		return fmt.Errorf("cloud metadata host %q not permitted", host)
+	}
 	return nil
 }
 
@@ -288,18 +292,11 @@ func (r *blockedHubRule) ensureResolved() ([]netip.Addr, bool) {
 }
 
 // isCloudMetadataAddr reports addresses that hand a machine's own cloud credentials to whoever asks: the link-local range
-// (AWS, Google, Azure and others at 169.254.169.254, ECS and EKS next to it), AWS over IPv6, Alibaba, and Azure's host
-// agent. --allow-private opens a home or office network, never these.
+// (AWS, Google, Azure and others at 169.254.169.254, ECS and EKS next to it), IPv6 transition forms embedding them,
+// AWS/Oracle/link-local IPv6 metadata endpoints, Alibaba, and Azure's host agent. --allow-private opens a home or office
+// network, never these.
 func isCloudMetadataAddr(addr netip.Addr) bool {
-	addr = addr.Unmap().WithZone("")
-	if addr.Is4() && addr.IsLinkLocalUnicast() {
-		return true
-	}
-	switch addr.String() {
-	case "100.100.100.200", "168.63.129.16", "fd00:ec2::254", "fd00:ec2::23", "fd20:ce::254":
-		return true
-	}
-	return false
+	return publichost.IsCloudMetadataAddr(addr)
 }
 
 func newAgentPrivateControl(hubURLs []string) func(network, address string, c syscall.RawConn) error {

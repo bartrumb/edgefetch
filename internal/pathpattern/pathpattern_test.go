@@ -49,3 +49,20 @@ func TestHostilePatternsMatchInLinearTime(t *testing.T) {
 		t.Errorf("took %v", took)
 	}
 }
+
+func TestCompileNeverPanicsAndUTF8SafeSubjectTruncation(t *testing.T) {
+	if _, _, ok := Validate([]any{"(unclosed"}, "includePaths"); ok {
+		t.Fatal("Validate must reject invalid regex instead of panicking")
+	}
+	// Compile must not panic on invalid regex patterns.
+	set := Compile([]string{"(unclosed", "/docs"})
+	if !set.Match("/docs/intro") {
+		t.Fatal("valid prefix should still match")
+	}
+	// UTF-8 multibyte rune straddling maxSubjectBytes must not produce invalid UTF-8 slice.
+	multi := "/" + strings.Repeat("a", maxSubjectBytes-2) + "😀/tail"
+	reSet := Compile([]string{"^/a+"})
+	if !reSet.Match(multi) {
+		t.Fatal("expected UTF-8 safe match")
+	}
+}

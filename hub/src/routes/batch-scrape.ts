@@ -29,7 +29,28 @@ export const handleBatchScrapeStart = callerRoute(
       },
       ...(trackedCtx ? { waitUntil: (work: Promise<unknown>) => trackedCtx.waitUntil(work) } : {}),
     });
-    if (!out.ok) return refusal(out.status, out.error, out.message);
+    if (!out.ok) {
+      if (!out.job) return refusal(out.status, out.error, out.message);
+      const { id, status, total, completed, failed, retryable, visibility, data, errors } = out.job;
+      return {
+        status: out.status,
+        body: {
+          ok: false,
+          error: out.error,
+          message: out.message,
+          id,
+          status,
+          url: `${url.origin}/v1/batch/scrape/${id}`,
+          total,
+          completed,
+          failed,
+          retryable,
+          data,
+          errors,
+        },
+        isPrivate: visibility === 'private',
+      };
+    }
     const { id, status, total, completed, failed, retryable, visibility, data, errors } = out.job;
     const reply = callCoreWasm<{ includeData: boolean; body: Record<string, unknown> }>('batch_reply', {
       action: 'start',

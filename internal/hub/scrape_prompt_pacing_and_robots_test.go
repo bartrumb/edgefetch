@@ -76,14 +76,14 @@ func TestUnkeyedRawOfficialAPIRefusesWith401WithoutScrapingOrigin(t *testing.T) 
 		calledOrigin = true
 		return crawl.FetchReply{}, "agent:n", http.StatusOK, nil
 	}})
-	out, _, _ := h.ExecuteScrape(context.Background(), ScrapeRequest{
+	out, _, code := h.ExecuteScrape(context.Background(), ScrapeRequest{
 		URL: "https://api.yelp.com/v3/businesses/search?term=coffee&location=San+Francisco",
 	}, http.Header{}, "")
 	if calledOrigin {
 		t.Fatal("expected unkeyed raw official API URL to refuse without sending an unauthenticated origin fetch")
 	}
-	if out["ok"] != false || out["status"] != http.StatusUnauthorized {
-		t.Fatalf("expected ok=false status=401 on unkeyed raw official API, got %+v", out)
+	if code != http.StatusUnprocessableEntity || out["ok"] != false || out["error"] != "key_required" {
+		t.Fatalf("expected 422 ok=false key_required on unkeyed raw official API, got code=%d body=%+v", code, out)
 	}
 }
 

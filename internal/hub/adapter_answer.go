@@ -3,6 +3,7 @@ package hub
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -44,6 +45,9 @@ func (h *RouteHandler) twinAnswer(ctx context.Context, r scrapeRun) *scrapeAnswe
 				}
 				return crawl.FetchReply{Results: []crawl.Result{res}}, "hub:official-api", nil
 			}
+		}
+		if h.deps.DispatchFetch == nil {
+			return crawl.FetchReply{}, "", errors.New("dispatch_not_configured")
 		}
 		rep, via, _, err := h.deps.DispatchFetch(fctx, call, r.req.Target, r.req.Site, r.hdr)
 		return rep, via, err
@@ -144,9 +148,13 @@ func (h *RouteHandler) failedTwinAnswer(r scrapeRun, doc *PreFetchTwinDoc) *scra
 		}
 		return &scrapeAnswer{body: out, via: doc.Via, status: httpStatus, outcome: "soft_404", problem: "untrusted_redirect", adapterID: doc.AdapterID}
 	case asksSource && doc.Result.Status >= http.StatusBadRequest:
-		r.failed.reply, r.failed.via = &doc.Result, doc.Via
+		if r.failed != nil {
+			r.failed.reply, r.failed.via = &doc.Result, doc.Via
+		}
 	case !doc.Untrusted:
-		r.failed.adapterID, r.failed.outcome = doc.AdapterID, string(doc.Result.Outcome)
+		if r.failed != nil {
+			r.failed.adapterID, r.failed.outcome = doc.AdapterID, string(doc.Result.Outcome)
+		}
 	}
 	return nil
 }
@@ -203,6 +211,15 @@ func (h *RouteHandler) atsAnswer(ctx context.Context, r scrapeRun) *scrapeAnswer
 		body["via"], body["extractorId"] = via, spec.ID
 		return &scrapeAnswer{body: body, via: via, status: status, problem: fmt.Sprint(body["outcome"]), outcome: fmt.Sprint(body["outcome"])}
 	}
+	if isRobotsBlockedResult(res) {
+		if res.BlockedPhase == "robots_page" || sameSiteHost(spec.FetchURL, r.u) {
+			body, status := originErrorResponse(r.u, res, "", h.now())
+			body["via"], body["extractorId"] = via, spec.ID
+			outcome := fmt.Sprint(body["outcome"])
+			return &scrapeAnswer{body: body, via: via, status: status, problem: outcome, outcome: outcome}
+		}
+		return nil
+	}
 	if mayRetryLiteBoard(res) && !r.opts.atsLiteBoard {
 		if lite := spec.LiteFallbackSpec(); lite != nil {
 			if short, shortVia, ok := h.fetchATS(ctx, r, lite, false); ok && usableATSReply(lite, short) {
@@ -231,6 +248,9 @@ func (h *RouteHandler) fetchATS(ctx context.Context, r scrapeRun, spec *jobs.ATS
 	if formatOnNode { // the records of a formatted document can no longer be filtered
 		req.SiteDoc = &crawl.SiteDocSpec{PageURL: r.u, Source: "ats"}
 	}
+	if h.deps.DispatchFetch == nil {
+		return crawl.Result{}, "", false
+	}
 	reply, via, _, err := h.deps.DispatchFetch(ctx, crawl.FetchCall{
 		MaxSeconds: 45, Options: crawl.Options{Concurrency: 1, IncludeBody: true, MaxBytes: maxBytes, RespectRobots: crawl.Bool(true)},
 		Requests: []crawl.Request{req},
@@ -240,6 +260,20 @@ func (h *RouteHandler) fetchATS(ctx context.Context, r scrapeRun, spec *jobs.ATS
 	}
 	markChallengeResults(&reply)
 	return reply.Results[0], via, true
+}
+
+// isRobotsBlockedResult reports whether a twin/ATS fetch failed due to robots.txt or Content-Signal refusal.
+func isRobotsBlockedResult(res crawl.Result) bool {
+	if res.BlockedPhase == "robots_page" {
+		return true
+	}
+	if res.Outcome == classify.OutcomeOK {
+		return false
+	}
+	if res.BlockedReason == "robots" || res.BlockedReason == "robots_unreachable" || res.BlockedReason == "content_signal" {
+		return true
+	}
+	return strings.Contains(strings.ToLower(string(res.Outcome)+" "+res.Problem), "robots")
 }
 
 // mayRetryLiteBoard reports that a board was too large to send whole, so its list without descriptions is worth a try.

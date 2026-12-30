@@ -272,7 +272,13 @@ func (m *Manager) findClient(ctx context.Context, clientID, origin string) *hubr
 	if err != nil || parsedID.Hostname() == "" {
 		return nil
 	}
-	if public, isAddr := publichost.Address(parsedID.Hostname()); isAddr && !public {
+	selfHost := ""
+	if originURL, oErr := url.Parse(strings.TrimSpace(origin)); oErr == nil && originURL.Hostname() != "" {
+		selfHost = originURL.Hostname()
+	} else if pubURL, pErr := url.Parse(strings.TrimSpace(m.cfg.PublicOrigin)); pErr == nil && pubURL.Hostname() != "" {
+		selfHost = pubURL.Hostname()
+	}
+	if reason, _ := publichost.CheckURL(parsedID, selfHost); reason != "" {
 		return nil
 	}
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)

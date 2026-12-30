@@ -32,20 +32,25 @@ func (r Result) isMissing() bool {
 // PlanHydrate returns the indices to load from R2, all indices currently missing an inline body (which should be marked
 // bodyOmitted: true unless loaded), and the remaining byte budget.
 func PlanHydrate(results []Result, budget, perItem int) (load []int, omitted []int, left int) {
-	load, omitted, left = []int{}, []int{}, budget
+	load, omitted, left = []int{}, []int{}, max(0, budget)
 	for _, r := range results {
-		left -= r.Bytes
+		if r.Bytes > 0 {
+			left -= r.Bytes
+		}
+	}
+	if left < 0 {
+		left = 0
 	}
 	for i, r := range results {
 		missing := r.isMissing()
 		if missing {
 			omitted = append(omitted, i)
 		}
-		limit := budget
+		limit := left
 		if !r.Whole && perItem > 0 {
-			limit = min(budget, perItem)
+			limit = min(limit, perItem)
 		}
-		if missing && (r.Whole || !r.Extracted) && r.ContentBytes <= limit {
+		if missing && (r.Whole || !r.Extracted) && r.ContentBytes >= 0 && r.ContentBytes <= limit {
 			load = append(load, i)
 		}
 	}

@@ -128,6 +128,9 @@ func (h *RouteHandler) ExecuteInteract(ctx context.Context, payload map[string]a
 		}, "hub", statusOut
 	}
 
+	if boolField(payload["ephemeral"]) {
+		ctx = withSuppressHistory(ctx)
+	}
 	principalKey := interactPrincipalKey(ctx, ownerID)
 	sessionID, okSess := h.verifyOrMintInteractSession(rawSess, principalKey)
 	if !okSess {
@@ -316,7 +319,7 @@ func (h *RouteHandler) ExecuteInteract(ctx context.Context, payload map[string]a
 		scOut["sessionId"] = sessionID
 	}
 	scOut["closed"] = closeReq || !sessionAlive
-	delete(scOut, "_etag") // for the scrape cache, not the caller
+	stripInternalFields(scOut)
 	return scOut, via, st
 }
 

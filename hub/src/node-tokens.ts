@@ -121,7 +121,10 @@ export function clearNodeTokenCache(): void {
   lookupCache.clear();
 }
 
-/** Looks up a presented token through the per-isolate cache. Never throws: a store failure counts as "no token". */
+/**
+ * Looks up a presented token through the per-isolate cache. Never throws: on store failure, fails closed for any
+ * named site hint so a transient DO error cannot downgrade a dedicated-token site to the shared token.
+ */
 export async function lookupNodeTokenCached(
   store: NodeTokenStore,
   presented: string,
@@ -141,7 +144,7 @@ export async function lookupNodeTokenCached(
       hintHasToken: raw?.hintHasToken === true,
     };
   } catch {
-    return { matchedSite: null, hintHasToken: false };
+    return { matchedSite: null, hintHasToken: siteHint.trim() !== '' };
   }
   if (lookupCache.size > 1_000) lookupCache.clear();
   const ttl = value.matchedSite || value.hintHasToken ? NODE_TOKEN_CACHE_TTL_MS : NODE_TOKEN_MISS_TTL_MS;

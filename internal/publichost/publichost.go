@@ -17,8 +17,8 @@ import (
 var notPublic = map[string]bool{
 	"arpa": true, "corp": true, "home": true, "internal": true, "intranet": true, "lan": true,
 	"local": true, "localdomain": true, "localhost": true, "onion": true,
-	"metadata.goog": true,
-	"1u.ms":         true, "localtest.me": true, "lvh.me": true, "nip.io": true, "rebind.network": true, "sslip.io": true,
+	"metadata.goog": true, "metadata.tencentyun.com": true,
+	"1u.ms": true, "localtest.me": true, "lvh.me": true, "nip.io": true, "rebind.network": true, "sslip.io": true,
 	"traefik.me": true, "vcap.me": true, "xip.io": true,
 }
 

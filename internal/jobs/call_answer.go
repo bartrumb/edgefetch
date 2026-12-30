@@ -96,9 +96,15 @@ func (c *call) respond() CallResult {
 	}
 	moreMatches := ranked.MatchedTotal > c.in.offset+len(ranked.FinalJobs)
 	if moreMatches {
-		nextResult := strconv.Itoa(c.in.offset + len(ranked.FinalJobs))
-		c.note(fmt.Sprintf("Showing %d of %d matching posting(s); pass `cursor: \"match:%s\"` (or `offset: %s`) for the next page.",
-			len(ranked.FinalJobs), ranked.MatchedTotal, nextResult, nextResult))
+		nextOffset := c.in.offset + len(ranked.FinalJobs)
+		nextMatchCursor := c.matchCursor(nextOffset)
+		if c.in.boardOffset > 0 {
+			c.note(fmt.Sprintf("Showing %d of %d matching posting(s); pass `cursor: \"%s\"` (or `boardOffset: %d, offset: %d`) for the next page.",
+				len(ranked.FinalJobs), ranked.MatchedTotal, nextMatchCursor, c.in.boardOffset, nextOffset))
+		} else {
+			c.note(fmt.Sprintf("Showing %d of %d matching posting(s); pass `cursor: \"%s\"` (or `offset: %d`) for the next page.",
+				len(ranked.FinalJobs), ranked.MatchedTotal, nextMatchCursor, nextOffset))
+		}
 	}
 	c.addLimitNotes()
 
@@ -180,10 +186,10 @@ func (c *call) addSearchDetails(body map[string]any, ranked FilterAndRankResult,
 		if ranked.PayUnknownCount != nil {
 			body["payUnknownCount"] = *ranked.PayUnknownCount
 		}
-	} else if c.in.basis != "" && c.in.strictPay {
+	} else if c.in.strictPay {
 		body["strictPay"] = true
 	}
-	if c.in.strictPay && (c.in.minBase != nil || c.in.basis != "") {
+	if c.in.strictPay {
 		body["payUnknownExcludedCount"] = ranked.PayUnknownExcludedCount
 		if ranked.PayUnverifiedCount > 0 {
 			body["payUnverifiedCount"] = ranked.PayUnverifiedCount
@@ -207,7 +213,7 @@ func (c *call) addSearchDetails(body map[string]any, ranked FilterAndRankResult,
 	if moreMatches {
 		body["complete"] = false
 		body["matchedTotal"] = ranked.MatchedTotal
-		body["nextCursor"] = "match:" + strconv.Itoa(c.in.offset+len(ranked.FinalJobs))
+		body["nextCursor"] = c.matchCursor(c.in.offset + len(ranked.FinalJobs))
 	} else if c.nextCursor != "" {
 		body["nextCursor"] = c.nextCursor
 	}
@@ -220,6 +226,13 @@ func (c *call) addSearchDetails(body map[string]any, ranked FilterAndRankResult,
 	if c.remaining != nil {
 		body["continueCursor"], body["remainingCandidates"] = c.remaining.encode(), c.remaining.size()
 	}
+}
+
+func (c *call) matchCursor(nextMatchOffset int) string {
+	if c.in.boardOffset > 0 {
+		return "board:" + strconv.Itoa(c.in.boardOffset) + ":match:" + strconv.Itoa(nextMatchOffset)
+	}
+	return "match:" + strconv.Itoa(nextMatchOffset)
 }
 
 // addFallbackLeads runs the web search a caller may ask for when no posting could be read. Its hits are leads beside

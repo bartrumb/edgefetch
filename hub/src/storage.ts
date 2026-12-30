@@ -217,16 +217,67 @@ export async function readVerifiedArtifactFromR2(params: {
   return { ok: false, status: 404, error: 'artifact_expired' };
 }
 
+/** Wraps a transient R2 stream read error so callers never misclassify I/O failures as corrupt gzip. */
+export class R2StreamIoError extends Error {
+  override readonly cause: unknown;
+  constructor(cause: unknown) {
+    super(cause instanceof Error ? cause.message : String(cause));
+    this.name = 'R2StreamIoError';
+    this.cause = cause;
+  }
+}
+
+/**
+ * Wraps an R2 object body stream so transient source stream I/O errors are tracked separately from downstream
+ * `DecompressionStream` corruption errors, in O(chunk) memory.
+ */
+export function wrapR2BodyForIoDetection(body: ReadableStream<Uint8Array>): {
+  stream: ReadableStream<Uint8Array>;
+  hasIoError: () => boolean;
+  getIoError: () => unknown;
+} {
+  const sourceReader = body.getReader();
+  let failed = false;
+  let ioError: unknown;
+  const stream = new ReadableStream<Uint8Array>({
+    async pull(controller) {
+      try {
+        const { done, value } = await sourceReader.read();
+        if (done) {
+          controller.close();
+          return;
+        }
+        if (value) controller.enqueue(value);
+      } catch (err) {
+        failed = true;
+        ioError = err;
+        controller.error(new R2StreamIoError(err));
+      }
+    },
+    cancel(reason) {
+      return sourceReader.cancel(reason).catch(() => undefined);
+    },
+  });
+  return {
+    stream,
+    hasIoError: () => failed,
+    getIoError: () => ioError,
+  };
+}
+
 /** Unpacks one stored gzip object within `maxContentBytes` and checks its content hash. */
 export async function readVerifiedObject(
   obj: R2ObjectBody,
   expectedContentSha256: string | undefined,
   maxContentBytes: number,
 ): Promise<{ ok: true; bytes: Uint8Array; contentSha256: string } | Extract<ReadArtifactResult, { ok: false }>> {
+  const io = wrapR2BodyForIoDetection(obj.body);
   let bytes: Uint8Array;
   try {
-    bytes = await readCapped(gunzip(obj.body), maxContentBytes);
+    bytes = await readCapped(gunzip(io.stream), maxContentBytes);
   } catch (err) {
+    if (io.hasIoError()) throw io.getIoError();
+    if (err instanceof R2StreamIoError) throw err.cause;
     return err instanceof TooLarge
       ? { ok: false, status: 413, error: 'decompression_limit_exceeded' }
       : { ok: false, status: 422, error: 'corrupt_gzip' };

@@ -186,7 +186,16 @@ func intArg(v any, def, lo, hi int) int {
 	if math.IsNaN(f) {
 		return def
 	}
-	return int(math.Max(float64(lo), math.Min(float64(hi), math.Floor(f))))
+	loC := max(lo, math.MinInt32)
+	hiC := min(hi, math.MaxInt32)
+	if math.IsInf(f, 1) {
+		return hiC
+	}
+	if math.IsInf(f, -1) {
+		return loC
+	}
+	clamped := math.Max(float64(loC), math.Min(float64(hiC), math.Floor(f)))
+	return int(clamped)
 }
 
 // cursorAt formats the cursor that continues at offset after `before` matches, with optional remaining match skip.
@@ -216,7 +225,7 @@ func (q *Query) applyCursor(c string) bool {
 	off, err1 := strconv.ParseInt(parts[2], 10, 53)
 	beforeStr, skipStr, hasSkip := strings.Cut(parts[3], "+")
 	before, err2 := strconv.ParseInt(beforeStr, 10, 53)
-	if err1 != nil || err2 != nil || off < 0 || before < 0 {
+	if err1 != nil || err2 != nil || off < 0 || before < 0 || off > math.MaxInt32 || before > math.MaxInt32 {
 		return false
 	}
 	skip := int64(0)

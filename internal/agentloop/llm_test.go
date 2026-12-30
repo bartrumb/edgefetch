@@ -368,3 +368,14 @@ func TestBuildExtractJSONMessagesForbidsInventedPlaceholders(t *testing.T) {
 		t.Fatalf("system prompt must instruct model to omit unstated fields and never invent placeholder values: %q", msgs[0].Content)
 	}
 }
+
+func TestParseProviderHTTPResponseRejectsNonJSON200Body(t *testing.T) {
+	for _, prov := range []LLMProvider{ProviderOpenAI, ProviderAnthropic, ProviderGemini, ProviderOllama} {
+		for _, body := range []string{"<html><body>Sign in</body></html>", "plain text error"} {
+			res := ParseProviderHTTPResponse(prov, 200, []byte(body), []string{"scrape_url"})
+			if res.OK || !strings.Contains(res.Error, "non-JSON") {
+				t.Fatalf("provider=%s body=%q: expected non-JSON error, got %+v", prov, body, res)
+			}
+		}
+	}
+}

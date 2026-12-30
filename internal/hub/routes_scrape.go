@@ -22,6 +22,7 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/extract"
 	"github.com/bartrumb/edgefetch/v2/internal/fetchtool"
 	"github.com/bartrumb/edgefetch/v2/internal/jobs"
+	"github.com/bartrumb/edgefetch/v2/internal/mcpfed"
 	"github.com/bartrumb/edgefetch/v2/internal/nodecall"
 	"github.com/bartrumb/edgefetch/v2/internal/noderequest"
 	"github.com/bartrumb/edgefetch/v2/internal/otel"
@@ -68,9 +69,13 @@ type ScrapeRequest struct {
 	OCR                  any    `json:"ocr,omitempty"`
 
 	// Sources other than the page.
-	WaybackFallback   any `json:"waybackFallback,omitempty"`
-	AtsLiteBoard      any `json:"atsLiteBoard,omitempty"`
-	AllowPageKeyTwins any `json:"allowPageKeyTwins,omitempty"`
+	WaybackFallback   any   `json:"waybackFallback,omitempty"`
+	AtsLiteBoard      any   `json:"atsLiteBoard,omitempty"`
+	AllowPageKeyTwins any   `json:"allowPageKeyTwins,omitempty"`
+	APIKeys           any   `json:"apiKeys,omitempty"`
+	UseConnectedMcp   *bool `json:"useConnectedMcp,omitempty"`
+	PreferMcp         bool  `json:"preferMcp,omitempty"`
+	AllowedMcpTools   any   `json:"allowedMcpTools,omitempty"`
 
 	// The page request.
 	Headers              any     `json:"headers,omitempty"`
@@ -129,18 +134,21 @@ func (h *RouteHandler) HandleScrape(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "bad_json"})
 		return
 	}
-	ans := h.executeScrapeAnswer(r.Context(), req, r.Header, p.EffectiveOwnerID())
+	ans := h.executeScrapeAnswer(WithPrincipal(r.Context(), p), req, r.Header, p.EffectiveOwnerID())
 	body, via, status := ans.body, ans.via, ans.status
 	if via != "" {
 		w.Header().Set("X-Crawler-Via", via)
 	}
 	if etag, ok := body["_etag"].(string); ok && etag != "" {
 		w.Header().Set("ETag", etag)
-		delete(body, "_etag")
 	}
+	stripInternalFields(body)
 	if status == http.StatusNotModified {
 		w.WriteHeader(http.StatusNotModified)
 		return
+	}
+	if strField(body["visibility"]) == "private" {
+		w.Header().Set("Cache-Control", "private, no-store")
 	}
 	passOnRetryAfter(w, status, body, ans.retryAfterSec)
 	writeJSON(w, status, body)
@@ -275,7 +283,33 @@ func (h *RouteHandler) scrape(ctx context.Context, u string, req ScrapeRequest, 
 	if r.opts.pageKeyTwins == nil {
 		r.opts.pageKeyTwins = extract.BoolPtr(h.pageKeyTwinsAllowed())
 	}
-	private := callerinput.IsPrivate(map[string]any{"visibility": req.Visibility, "headers": req.Headers}, ownerID)
+	p := PrincipalFromContext(ctx)
+	mayCallServers := p.Authenticated && p.HasScope("mcp:call")
+	mcpCheck := map[string]any{}
+	if req.AllowedMcpTools != nil {
+		mcpCheck["allowedMcpTools"] = req.AllowedMcpTools
+	}
+	if req.PreferMcp {
+		mcpCheck["preferMcp"] = true
+	}
+	if req.UseConnectedMcp != nil {
+		mcpCheck["useConnectedMcp"] = *req.UseConnectedMcp
+	}
+	allowedTools, mcpProblem := mcpfed.CheckScrape(mcpCheck, mayCallServers)
+	if mcpProblem != nil {
+		return &scrapeAnswer{
+			body:    map[string]any{"ok": false, "error": mcpProblem.Code, "message": mcpProblem.Message, "via": "hub"},
+			via:     "hub",
+			status:  mcpProblem.Status,
+			problem: mcpProblem.Code,
+		}
+	}
+	private := callerinput.IsPrivate(map[string]any{
+		"visibility": req.Visibility,
+		"headers":    req.Headers,
+		"apiKeys":    req.APIKeys,
+		"preferMcp":  req.PreferMcp,
+	}, ownerID) || req.PreferMcp || req.APIKeys != nil
 	if private {
 		r.req.Visibility = "private"
 	}
@@ -285,7 +319,30 @@ func (h *RouteHandler) scrape(ctx context.Context, u string, req ScrapeRequest, 
 		if tracking != nil {
 			ctx, compare = h.withComparison(ctx, r, *tracking, private)
 		}
-		ans = h.scrapeAllowed(ctx, r, span)
+		if mayCallServers && (req.UseConnectedMcp == nil || *req.UseConnectedMcp) && r.u != "" && r.interact() == nil {
+			if page, ok := h.tryScrapeViaConnectedMcp(ctx, p, r.u, r.req.Query, req.PreferMcp, nil, allowedTools); ok {
+				body := structToMap(page)
+				if body == nil {
+					body = map[string]any{}
+				}
+				body["visibility"] = "private"
+				if _, hasText := body["text"]; !hasText && strField(body["markdown"]) != "" {
+					body["text"] = body["markdown"]
+				}
+				if r.req.MaxChars > 0 {
+					h.cutToMaxChars(ctx, body, r.req, r.ownerID)
+				}
+				if !r.req.skipFormatProjection {
+					projectScrapeFormats(body, r.opts.formats)
+				}
+				stripInternalFields(body)
+				private = true
+				ans = &scrapeAnswer{body: body, via: page.Via, status: http.StatusOK, outcome: string(classify.OutcomeOK)}
+			}
+		}
+		if ans == nil {
+			ans = h.scrapeAllowed(ctx, r, span)
+		}
 		compare(ans)
 	}
 	if private && ans.body != nil {
@@ -461,11 +518,11 @@ func (h *RouteHandler) scrapeAllowed(ctx context.Context, r scrapeRun, span *ote
 	if r.req.Ephemeral {
 		ctx = withSuppressHistory(ctx)
 	}
-	if h.deps.DispatchFetch == nil {
-		return &scrapeAnswer{body: map[string]any{"ok": false, "error": "hub_unavailable"}, via: "hub", status: http.StatusServiceUnavailable, problem: "dispatch_not_configured"}
-	}
 	ans := h.answerWithoutPage(ctx, r, knownETag)
 	if ans == nil {
+		if h.deps.DispatchFetch == nil {
+			return &scrapeAnswer{body: map[string]any{"ok": false, "error": "hub_unavailable"}, via: "hub", status: http.StatusServiceUnavailable, problem: "dispatch_not_configured"}
+		}
 		ans = h.scrapePage(ctx, r, known, knownETag, span)
 	}
 	if !r.req.skipFormatProjection {
@@ -476,7 +533,7 @@ func (h *RouteHandler) scrapeAllowed(ctx context.Context, r scrapeRun, span *ote
 
 // answerWithoutPage answers from the OCR service or a site's API when one of them can. It returns nil otherwise.
 func (h *RouteHandler) answerWithoutPage(ctx context.Context, r scrapeRun, knownETag string) *scrapeAnswer {
-	if r.opts.pdf.ocr == ocrAlways && r.respectRobots && r.interact() == nil {
+	if h.deps.DispatchFetch != nil && r.opts.pdf.ocr == ocrAlways && r.respectRobots && r.interact() == nil {
 		text, failed := h.readPDFWithOCR(ctx, r.u, ocrAlways, r)
 		if failed != nil {
 			return failed
@@ -488,14 +545,38 @@ func (h *RouteHandler) answerWithoutPage(ctx context.Context, r scrapeRun, known
 	if knownETag != "" {
 		return nil
 	}
-	if jobs.ResolveATSPreFetchSpec(r.u) != nil {
+	if h.deps.DispatchFetch != nil && jobs.ResolveATSPreFetchSpec(r.u) != nil {
 		return h.atsAnswer(ctx, r) // an adapter would ask the same API again
 	}
 	if r.respectRobots && r.kind() == classify.KindScrape && !r.opts.needsPage() {
+		keyedCtx, refusal, usedCallerKey := h.prepareKeyedOfficialAPI(ctx, r)
+		if usedCallerKey {
+			r.req.Visibility = "private"
+		}
+		if refusal != nil {
+			if usedCallerKey && refusal.body != nil {
+				refusal.body["visibility"] = "private"
+			}
+			return refusal
+		}
+		if h.deps.DispatchFetch == nil {
+			if !hasKeyedTwinResult(keyedCtx) {
+				return nil
+			}
+			ans := h.twinAnswer(keyedCtx, r)
+			if usedCallerKey && ans != nil && ans.body != nil {
+				ans.body["visibility"] = "private"
+			}
+			return ans
+		}
 		if ans := h.gitHubAnswer(ctx, r); ans != nil {
 			return ans
 		}
-		return h.twinAnswer(ctx, r)
+		ans := h.twinAnswer(keyedCtx, r)
+		if usedCallerKey && ans != nil && ans.body != nil {
+			ans.body["visibility"] = "private"
+		}
+		return ans
 	}
 	return nil
 }

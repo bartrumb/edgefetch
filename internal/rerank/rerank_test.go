@@ -113,6 +113,14 @@ func TestBlendPromotesRerankerChoiceButKeepsFusedPriorAsTiebreak(t *testing.T) {
 	if order[0] != 1 {
 		t.Fatalf("default weight blend = %v", order)
 	}
+	// When scored < n, unscored items must never outrank positively scored items.
+	order, blended = Blend(4, []Score{{Index: 2, Relevance: 0.9}, {Index: 3, Relevance: 0.05}}, 0.7)
+	if order[0] != 2 || order[1] != 3 {
+		t.Fatalf("positively scored item 3 was outranked by unscored tail/head: order=%v blended=%v", order, blended)
+	}
+	if blended[3] <= blended[0] || blended[3] <= blended[1] {
+		t.Fatalf("expected blended[3] > unscored blended[0],blended[1], got %v", blended)
+	}
 }
 
 func TestVoyageAliasesCanonicalizeToMongoDBSlugs(t *testing.T) {

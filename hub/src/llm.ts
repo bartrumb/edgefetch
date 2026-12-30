@@ -166,14 +166,25 @@ export async function completeLlmTurn(params: {
   const runTurn = async (span?: ActiveSpanHandle): Promise<LlmChatCompletionResult> => {
     if (config.provider === 'workers-ai' && config.workersAi) {
       span?.setAttribute('url.full', 'workers-ai://binding');
+      const timeoutMs = Number.isFinite(reqSpec.timeoutMs) && reqSpec.timeoutMs > 0 ? reqSpec.timeoutMs : 30_000;
+      let timer: ReturnType<typeof setTimeout> | undefined;
       try {
-        const rawOut = await config.workersAi.run(config.model, reqSpec.workersAiInput ?? {});
+        const aiCall = Promise.resolve(config.workersAi.run(config.model, reqSpec.workersAiInput ?? {}));
+        aiCall.catch(() => undefined);
+        const rawOut = await Promise.race([
+          aiCall,
+          new Promise<never>((_, reject) => {
+            timer = setTimeout(() => reject(new Error(`workers-ai request timed out after ${timeoutMs}ms`)), timeoutMs);
+          }),
+        ]);
         return callCoreWasm<LlmChatCompletionResult>('llm_parse_workers_ai', {
           rawOut: rawOut && typeof rawOut === 'object' && !Array.isArray(rawOut) ? rawOut : {},
           allowedToolNames,
         });
       } catch (err) {
         return { ok: false, content: '', toolCalls: [], error: err instanceof Error ? err.message : String(err) };
+      } finally {
+        clearTimeout(timer);
       }
     }
 

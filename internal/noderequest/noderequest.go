@@ -18,6 +18,7 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/inlinebody"
 	"github.com/bartrumb/edgefetch/v2/internal/jobs"
 	"github.com/bartrumb/edgefetch/v2/internal/pagechange"
+	"github.com/bartrumb/edgefetch/v2/internal/publichost"
 	"github.com/bartrumb/edgefetch/v2/internal/storagekeys"
 	"github.com/bartrumb/edgefetch/v2/internal/tenant"
 	"github.com/bartrumb/edgefetch/v2/internal/weburl"
@@ -119,7 +120,21 @@ func canonicalStickyHost(rawHost string) string {
 func Read(payload map[string]any, caller Caller) Plan {
 	p := Plan{ForNode: map[string]any{}, Private: callerinput.IsPrivate(payload, caller.UserID)}
 	if namesHost(payload, caller.SelfHost) {
-		return refuse(400, "invalid_url", "disallowed hostname: "+caller.SelfHost)
+		addrClass := publichost.AddressClass(caller.SelfHost, caller.SelfHost)
+		if addrClass == "" {
+			addrClass = "self"
+		}
+		return Plan{Refusal: &Refusal{Status: 400, Body: map[string]any{
+			"ok":      false,
+			"error":   "invalid_url",
+			"message": "disallowed hostname: " + caller.SelfHost,
+			"blocked": map[string]any{
+				"reason":       "ssrf",
+				"phase":        "target",
+				"addressClass": addrClass,
+				"retryable":    false,
+			},
+		}}}
 	}
 	if callerinput.HasCookies(payload) {
 		return Plan{Refusal: &Refusal{Status: 400, Body: callerinput.CookiesRefused(true)}}

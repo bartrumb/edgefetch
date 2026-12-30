@@ -17,11 +17,18 @@ interface TestFetch {
 export async function testFetch({ request, deps }: AdminSessionContext, span: AdminAuditSpan): Promise<Response> {
   const body = await readAdminJsonObject(request, 65_536);
   if (!body.ok) return refuseAdmin(span, body);
-  const { request: test, problem, callBody } = callCoreWasm<{ request: TestFetch; problem: string; callBody?: string }>('read_test_fetch', {
-    fields: body.value,
-    defaultTarget: deps.defaultTarget,
-    targets: deps.allowedTargets,
-  });
+  let parsedTest: { request: TestFetch; problem: string; callBody?: string };
+  try {
+    parsedTest = callCoreWasm<{ request: TestFetch; problem: string; callBody?: string }>('read_test_fetch', {
+      fields: body.value,
+      defaultTarget: deps.defaultTarget,
+      targets: deps.allowedTargets,
+    });
+  } catch (err) {
+    if (err instanceof WasmInputBudgetExceededError) return refuseAdmin(span, { status: 413, error: 'payload_too_large' });
+    throw err;
+  }
+  const { request: test, problem, callBody } = parsedTest;
   const { url, kind, target, site } = test;
   if (url) span.setAttribute('url.full', url);
   if (problem) return refuseAdmin(span, { status: 400, error: problem });
@@ -51,10 +58,13 @@ function windowOversizedForPreview(bodyText: string): string {
     const parsed = JSON.parse(bodyText) as { results?: unknown[] } | null;
     if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.results)) return bodyText;
     for (const item of parsed.results) {
-      if (item && typeof item === 'object' && typeof (item as { body?: unknown }).body === 'string') {
-        const body = (item as { body: string }).body;
-        if (body.length > PREVIEW_WASM_PRE_SLICE_CHARS) {
-          (item as { body: string }).body = sliceRunes(body, PREVIEW_WASM_PRE_SLICE_CHARS);
+      if (item && typeof item === 'object') {
+        const rec = item as { body?: unknown; bodyBase64?: unknown };
+        if (typeof rec.body === 'string' && rec.body.length > PREVIEW_WASM_PRE_SLICE_CHARS) {
+          rec.body = sliceRunes(rec.body, PREVIEW_WASM_PRE_SLICE_CHARS);
+        }
+        if (typeof rec.bodyBase64 === 'string' && rec.bodyBase64.length > PREVIEW_WASM_PRE_SLICE_CHARS) {
+          rec.bodyBase64 = rec.bodyBase64.slice(0, PREVIEW_WASM_PRE_SLICE_CHARS);
         }
       }
     }
@@ -69,18 +79,25 @@ function previewFallbackOverWasmCap(status: number, via: string, bodyText: strin
     const parsed = JSON.parse(bodyText) as { results?: unknown[] } | null;
     if (parsed && typeof parsed === 'object' && Array.isArray(parsed.results)) {
       for (const item of parsed.results) {
-        if (item && typeof item === 'object' && typeof (item as { body?: unknown }).body === 'string') {
-          const body = (item as { body: string }).body;
-          const sliced = sliceRunes(body, PREVIEW_FALLBACK_RUNES);
-          if (sliced.length < body.length) {
-            (item as { body: string }).body = `${sliced}\n... [truncated in Admin UI preview]`;
+        if (item && typeof item === 'object') {
+          const rec = item as { body?: unknown; bodyBase64?: unknown };
+          if (typeof rec.body === 'string') {
+            const sliced = sliceRunes(rec.body, PREVIEW_FALLBACK_RUNES);
+            if (sliced.length < rec.body.length) {
+              rec.body = `${sliced}\n... [truncated in Admin UI preview]`;
+            }
+          }
+          if (typeof rec.bodyBase64 === 'string' && rec.bodyBase64.length > PREVIEW_FALLBACK_RUNES) {
+            rec.bodyBase64 = `${rec.bodyBase64.slice(0, PREVIEW_FALLBACK_RUNES)}\n... [truncated in Admin UI preview]`;
           }
         }
       }
     }
     return { status, via, reply: parsed };
   } catch {
-    return { status, via, reply: bodyText };
+    const sliced = sliceRunes(bodyText, PREVIEW_FALLBACK_RUNES);
+    const preview = sliced.length < bodyText.length ? `${sliced}\n... [truncated in Admin UI preview]` : bodyText;
+    return { status, via, reply: preview };
   }
 }
 

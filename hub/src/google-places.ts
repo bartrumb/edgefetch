@@ -57,6 +57,7 @@ async function askPlacesApi({ url, fieldMask, body }: PlacesRequest, apiKey: str
     method: 'POST',
     headers: { 'content-type': 'application/json', 'user-agent': 'EdgeFetch (bot@edgefetch.dev)', 'x-goog-api-key': apiKey, 'x-goog-fieldmask': fieldMask },
     body,
+    redirect: 'manual',
     signal: AbortSignal.timeout(PLACES_TIMEOUT_MS),
   });
   if (response.ok) return readTextCapped(response, MAX_PLACES_BYTES);

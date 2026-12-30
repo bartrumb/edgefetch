@@ -81,6 +81,27 @@ els.saveBtn.addEventListener('click', () => {
   saveSettings().catch((err) => showStatus(`Save failed: ${err.message}`));
 });
 
+function validateTabUrl(raw) {
+  const trimmed = typeof raw === 'string' ? raw.trim() : '';
+  if (!trimmed) {
+    return { ok: false, reason: 'Cannot clip an empty browser tab.' };
+  }
+  let parsed;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    return { ok: false, reason: 'Cannot clip this browser tab (invalid URL).' };
+  }
+  const proto = parsed.protocol.toLowerCase();
+  if (proto !== 'http:' && proto !== 'https:') {
+    return {
+      ok: false,
+      reason: `Cannot clip ${proto} tabs — only http:// and https:// pages are supported.`,
+    };
+  }
+  return { ok: true, url: trimmed };
+}
+
 els.clipBtn.addEventListener('click', async () => {
   try {
     const cfg = await saveSettings();
@@ -88,6 +109,11 @@ els.clipBtn.addEventListener('click', async () => {
     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
     if (!tab?.id || !tab.url) {
       showStatus('Cannot clip this browser tab.');
+      return;
+    }
+    const tabCheck = validateTabUrl(tab.url);
+    if (!tabCheck.ok) {
+      showStatus(tabCheck.reason);
       return;
     }
     const [{ result }] = await chrome.scripting.executeScript({
@@ -98,6 +124,11 @@ els.clipBtn.addEventListener('click', async () => {
         html: document.documentElement.outerHTML,
       }),
     });
+    const capturedCheck = validateTabUrl(result?.url);
+    if (!capturedCheck.ok) {
+      showStatus(capturedCheck.reason);
+      return;
+    }
 
     const headers = { 'content-type': 'application/json', 'x-edgefetch-clipper': '1' };
     if (cfg.callerToken) {
@@ -107,6 +138,7 @@ els.clipBtn.addEventListener('click', async () => {
     const res = await fetch(`${cfg.hubUrl}/v1/ingest-tab`, {
       method: 'POST',
       headers,
+      signal: AbortSignal.timeout(15000),
       body: JSON.stringify({
         url: result.url,
         title: result.title,
@@ -125,11 +157,20 @@ els.clipBtn.addEventListener('click', async () => {
       showStatus(`Error (${res.status}): ${out.error || out.message || 'failed'}`);
       return;
     }
+    const capacityBanner =
+      out.warning === 'capacity_reached'
+        ? 'Warning: collection capacity reached — some clips may not be stored.\n\n'
+        : '';
     showStatus(
-      `Clipped "${out.title}" -> collection "${out.collectionId}" (${out.indexedChunks} FTS5 chunks)!\n\n` +
+      capacityBanner +
+        `Clipped "${out.title}" -> collection "${out.collectionId}" (${out.indexedChunks} FTS5 chunks)!\n\n` +
         (out.markdown || '').slice(0, 600),
     );
   } catch (err) {
+    if (err?.name === 'TimeoutError' || err?.name === 'AbortError') {
+      showStatus('Clip failed: request to EdgeFetch Hub timed out after 15s.');
+      return;
+    }
     showStatus(`Clip failed: ${err.message}`);
   }
 });

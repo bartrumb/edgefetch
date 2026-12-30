@@ -36,6 +36,7 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/fetchtool"
 	"github.com/bartrumb/edgefetch/v2/internal/hub"
 	"github.com/bartrumb/edgefetch/v2/internal/otel"
+	"github.com/bartrumb/edgefetch/v2/internal/passages"
 )
 
 // runMCPStdio implements a zero-daemon, zero-port, zero-token Model Context Protocol (MCP) server over stdin/stdout
@@ -460,18 +461,19 @@ func executeMCPStdioToolCallWithArtifacts(
 		if code, msg, ok := crawl.ValidateCallWithCrawler(crawler, call, deps.allow); !ok {
 			isErr = true
 			errMsg = code + ": " + msg
-			return stdioToolResult(id, errMsg, true)
+			return stdioToolResult(id, stdioToolErrorJSON(code, msg), true)
 		}
 		res, twinOK := crawl.Result{}, false
+		var failedTwin *hub.PreFetchTwinDoc
 		if !sp.Render {
-			res, twinOK = standaloneTwinResult(callCtx, "stdio-1", strings.TrimSpace(sp.URL), sp.Query, crawler, deps.allow, otelExp)
+			res, twinOK, failedTwin = tryStandaloneTwinScrape(callCtx, "stdio-1", strings.TrimSpace(sp.URL), sp.Query, crawler, deps.allow, otelExp)
 		}
 		if !twinOK {
 			rep := crawl.ExecuteCallWithTrace(callCtx, crawler, call, traceHdr, silentLog, nil)
 			if len(rep.Results) == 0 {
 				isErr = true
 				errMsg = "empty_reply"
-				return stdioToolResult(id, "empty_reply", true)
+				return stdioToolResult(id, stdioToolErrorJSON("empty_reply", "scrape produced no result"), true)
 			}
 			res = rep.Results[0]
 		}
@@ -480,29 +482,35 @@ func executeMCPStdioToolCallWithArtifacts(
 		}
 		formatStandaloneDataDoc(&res)
 		sanitizeStandaloneCrawlResult(&res)
-		capRunes := localInlineMaxRunes
+		if !twinOK {
+			applyStandaloneAdapterUnavailable(&res, failedTwin)
+		}
+		capBytes := localInlineMaxRunes
 		if sp.MaxChars > 0 {
-			capRunes = sp.MaxChars
+			capBytes = sp.MaxChars
 		}
 		var out map[string]any
-		if rawMD := res.Markdown; rawMD != "" && utf8.RuneCountInString(rawMD) > capRunes {
+		if rawMD := res.Markdown; rawMD != "" && len(rawMD) > capBytes {
 			artID := artifacts.put(rawMD, true)
-			sliced, _ := extract.SliceMarkdown(rawMD, 0, capRunes)
-			res.Markdown = sliced
-			nextOff := len(res.Markdown)
-			rawJSON, _ := json.Marshal(res)
-			_ = json.Unmarshal(rawJSON, &out)
-			if out == nil {
-				out = map[string]any{}
-			}
-			out["truncated"] = true
-			out["totalChars"] = len(rawMD)
-			out["nextOffset"] = nextOff
-			if artID != "" {
-				out["markdownArtifactId"] = artID
-				out["nextCall"] = map[string]any{
-					"tool":      "read_artifact",
-					"arguments": map[string]any{"artifactId": artID, "offset": nextOff},
+			sliced, next := extract.SliceMarkdown(rawMD, 0, capBytes)
+			if next != nil {
+				res.Markdown = sliced
+				nextOff := *next
+				rawJSON, _ := json.Marshal(res)
+				_ = json.Unmarshal(rawJSON, &out)
+				if out == nil {
+					out = map[string]any{}
+				}
+				out["truncated"] = true
+				out["totalChars"] = len(rawMD)
+				out["nextOffset"] = nextOff
+				out["remainingChars"] = max(0, len(rawMD)-nextOff)
+				if artID != "" {
+					out["markdownArtifactId"] = artID
+					out["nextCall"] = map[string]any{
+						"tool":      "read_artifact",
+						"arguments": map[string]any{"artifactId": artID, "offset": nextOff},
+					}
 				}
 			}
 		}
@@ -555,7 +563,7 @@ func executeMCPStdioToolCallWithArtifacts(
 		if err != nil || uParsed.Scheme != "https" || uParsed.Host == "" {
 			isErr = true
 			errMsg = "invalid_url: provide a valid https:// URL"
-			return stdioToolResult(id, errMsg, true)
+			return stdioToolResult(id, stdioToolErrorJSON("invalid_url", "provide a valid https:// URL"), true)
 		}
 		if mp.Limit <= 0 || mp.Limit > 500 {
 			mp.Limit = 100
@@ -576,7 +584,7 @@ func executeMCPStdioToolCallWithArtifacts(
 		if code, msg, ok := crawl.ValidateCallWithCrawler(crawler, call, deps.allow); !ok {
 			isErr = true
 			errMsg = code + ": " + msg
-			return stdioToolResult(id, errMsg, true)
+			return stdioToolResult(id, stdioToolErrorJSON(code, msg), true)
 		}
 		rep := crawl.ExecuteCallWithTrace(callCtx, crawler, call, traceHdr, silentLog, nil)
 		allResults := append([]crawl.Result(nil), rep.Results...)
@@ -714,12 +722,12 @@ func executeMCPStdioToolCallWithArtifacts(
 		if len(ep.URLs) == 0 || len(ep.URLs) > 10 {
 			isErr = true
 			errMsg = "invalid_urls: provide 1 to 10 https:// URLs"
-			return stdioToolResult(id, errMsg, true)
+			return stdioToolResult(id, stdioToolErrorJSON("invalid_urls", "provide 1 to 10 https:// URLs"), true)
 		}
 		if ep.Query == "" {
 			isErr = true
 			errMsg = "invalid_query: query is required"
-			return stdioToolResult(id, errMsg, true)
+			return stdioToolResult(id, stdioToolErrorJSON("invalid_query", "query is required"), true)
 		}
 		if ep.MaxCharsPerSource <= 0 {
 			ep.MaxCharsPerSource = 4000
@@ -751,7 +759,7 @@ func executeMCPStdioToolCallWithArtifacts(
 				failed = append(failed, map[string]any{"url": uStr, "error": code, "message": msg})
 				continue
 			}
-			res, twinOK := standaloneTwinResult(callCtx, fmt.Sprintf("extract-%d", idx+1), uStr, "", crawler, deps.allow, otelExp)
+			res, twinOK, failedTwin := tryStandaloneTwinScrape(callCtx, fmt.Sprintf("extract-%d", idx+1), uStr, "", crawler, deps.allow, otelExp)
 			if !twinOK {
 				rep := crawl.ExecuteCallWithTrace(callCtx, crawler, call, traceHdr, silentLog, nil)
 				if len(rep.Results) == 0 {
@@ -762,6 +770,9 @@ func executeMCPStdioToolCallWithArtifacts(
 			}
 			formatStandaloneDataDoc(&res)
 			sanitizeStandaloneCrawlResult(&res)
+			if !twinOK {
+				applyStandaloneAdapterUnavailable(&res, failedTwin)
+			}
 			isNon2xx := res.Status != 0 && (res.Status < 200 || res.Status >= 300)
 			if res.Outcome != classify.OutcomeOK || isNon2xx || strings.TrimSpace(res.Markdown) == "" {
 				prob := res.Problem
@@ -779,7 +790,7 @@ func executeMCPStdioToolCallWithArtifacts(
 			}
 			fullMD := res.Markdown
 			artID := artifacts.put(fullMD, true)
-			ranked := extract.RerankPassages(fullMD, ep.Query, ep.MaxCharsPerSource)
+			ranked := passages.RerankDocument(fullMD, ep.Query, ep.MaxCharsPerSource)
 			srcURL := res.FinalURL
 			if srcURL == "" {
 				srcURL = res.URL
@@ -842,10 +853,6 @@ func executeMCPStdioToolCallWithArtifacts(
 		for off > 0 && off < total && !utf8.RuneStart(ent.content[off]) {
 			off--
 		}
-		end := min(total, off+rp.Limit)
-		for end < total && end > off && !utf8.RuneStart(ent.content[end]) {
-			end--
-		}
 		fmtOut := "raw"
 		fmtFallback := ""
 		if ent.markdown && rp.Format != "raw" {
@@ -853,16 +860,36 @@ func executeMCPStdioToolCallWithArtifacts(
 		} else if rp.Format == "markdown" && !ent.markdown {
 			fmtFallback = "raw_no_derived_markdown"
 		}
-		hasMore := end < total
+		var pageText string
+		var hasMore bool
 		var nextOff any
-		if hasMore {
-			nextOff = end
+		if fmtOut == "markdown" {
+			var next *int
+			pageText, next = extract.SliceMarkdown(ent.content, off, rp.Limit)
+			if next != nil {
+				hasMore = true
+				nextOff = *next
+			}
+		} else {
+			end := min(total, off+rp.Limit)
+			for end < total && end > off && !utf8.RuneStart(ent.content[end]) {
+				end--
+			}
+			if end == off && off < total {
+				_, size := utf8.DecodeRuneInString(ent.content[off:])
+				end = min(total, off+max(1, size))
+			}
+			pageText = ent.content[off:end]
+			hasMore = end < total
+			if hasMore {
+				nextOff = end
+			}
 		}
 		out := map[string]any{
 			"ok":         true,
 			"artifactId": ent.id,
 			"format":     fmtOut,
-			"text":       ent.content[off:end],
+			"text":       pageText,
 			"offset":     off,
 			"nextOffset": nextOff,
 			"hasMore":    hasMore,
@@ -926,11 +953,11 @@ func executeMCPStdioToolCallWithArtifacts(
 
 	default:
 		isErr = true
-		errMsg = "Unknown tool: " + name
+		errMsg = "Unknown tool: " + name + " (available tools: scrape, fetch_url, fetch_batch, map, extract, read_artifact, search_artifact, doctor)"
 		return map[string]any{
 			"jsonrpc": "2.0",
 			"id":      id,
-			"error":   map[string]any{"code": -32601, "message": errMsg},
+			"error":   map[string]any{"code": -32602, "message": errMsg},
 		}
 	}
 }
@@ -1006,7 +1033,7 @@ func executeStdioFetchTool(
 		return stdioToolResult(id, marshalJSONNoEscapeHTML(out, "  "), true), true, plan.Problem
 	}
 	if plan.Answer != nil {
-		ans := make(map[string]any, len(plan.Answer)+2)
+		ans := make(map[string]any, len(plan.Answer)+4)
 		for k, v := range plan.Answer {
 			ans[k] = v
 		}
@@ -1016,8 +1043,20 @@ func executeStdioFetchTool(
 		if ans["durationMs"] == nil {
 			ans["durationMs"] = time.Since(started).Milliseconds()
 		}
+		isPlanErr := plan.IsError
+		if batch && len(plan.Requests) == 0 && len(plan.Refused) > 0 {
+			isPlanErr = true
+			ans["ok"] = false
+			if ans["error"] == nil {
+				ans["error"] = "all_fetches_refused"
+			}
+			if ans["retryable"] == nil {
+				ans["retryable"] = false
+			}
+		}
 		msg := ""
-		if plan.IsError {
+		if isPlanErr {
+			ans["ok"] = false
 			if e, ok := ans["error"].(string); ok {
 				msg = e
 			}
@@ -1025,7 +1064,7 @@ func executeStdioFetchTool(
 				ans["retryable"] = false
 			}
 		}
-		return stdioToolResult(id, marshalJSONNoEscapeHTML(ans, "  "), plan.IsError), plan.IsError, msg
+		return stdioToolResult(id, marshalJSONNoEscapeHTML(ans, "  "), isPlanErr), isPlanErr, msg
 	}
 
 	call := crawl.FetchCall{MaxSeconds: plan.MaxSeconds}
@@ -1132,6 +1171,32 @@ func stdioConvertJSON(from, to any) {
 	}
 }
 
+func stdioToolErrorJSON(code, message string) string {
+	out := map[string]any{
+		"ok":        false,
+		"error":     code,
+		"retryable": false,
+		"via":       "local",
+	}
+	if strings.TrimSpace(message) != "" {
+		out["message"] = message
+	}
+	return marshalJSONNoEscapeHTML(out, "  ")
+}
+
+func stdioIntValue(v any) (int, bool) {
+	switch n := v.(type) {
+	case int:
+		return n, true
+	case int64:
+		return int(n), true
+	case float64:
+		return int(n), true
+	default:
+		return 0, false
+	}
+}
+
 func applyStdioFetchChanges(result, changes map[string]any, seen int) {
 	for field, value := range changes {
 		if start, ok := value.(string); ok && field == "body" {
@@ -1149,9 +1214,15 @@ func applyStdioFetchChanges(result, changes map[string]any, seen int) {
 		}
 	}
 	body, shown := result["body"].(string)
-	if next, ok := changes["nextOffset"].(int); ok && shown {
+	if next, ok := stdioIntValue(changes["nextOffset"]); ok && shown {
+		origLen := len(body)
 		body = truncateUTF8Bytes(body, next)
 		result["body"], result["nextOffset"] = body, len(body)
+		if len(body) < origLen {
+			result["truncated"] = true
+			result["bodyPreviewTruncated"] = true
+			result["hasMore"] = true
+		}
 		if nc, ok := result["nextCall"].(map[string]any); ok {
 			if ncArgs, ok := nc["arguments"].(map[string]any); ok {
 				ncArgs["offset"] = len(body)
@@ -1161,7 +1232,10 @@ func applyStdioFetchChanges(result, changes map[string]any, seen int) {
 }
 
 func truncateUTF8Bytes(s string, maxBytes int) string {
-	if maxBytes <= 0 || len(s) <= maxBytes {
+	if maxBytes <= 0 {
+		return ""
+	}
+	if len(s) <= maxBytes {
 		return s
 	}
 	cut := maxBytes
@@ -1289,6 +1363,7 @@ func isInteractiveStdinTTY(stdin io.Reader, deps cliDeps) bool {
 }
 
 func runInstallMCPWithDeps(args []string, stdin io.Reader, stdout, stderr io.Writer, deps cliDeps) int {
+	args = joinFlagValues(args, "--agent", "--exe", "--config")
 	if deps.getenv == nil {
 		deps.getenv = os.Getenv
 	}
@@ -1430,6 +1505,7 @@ func runInstallMCPWithDeps(args []string, stdin io.Reader, stdout, stderr io.Wri
 }
 
 func runServeModeWithDeps(ctx context.Context, args []string, stdout, stderr io.Writer, deps cliDeps) int {
+	args = joinFlagValues(args, "--port")
 	if deps.getenv == nil {
 		deps.getenv = os.Getenv
 	}
@@ -1514,6 +1590,7 @@ func runDesktopMode(ctx context.Context, args []string, stdout, stderr io.Writer
 }
 
 func runDesktopModeWithDeps(ctx context.Context, args []string, stdout, stderr io.Writer, deps cliDeps) int {
+	args = joinFlagValues(args, "--port")
 	if deps.getenv == nil {
 		deps.getenv = os.Getenv
 	}
@@ -1612,6 +1689,7 @@ func openBrowserBestEffort(targetURL string) {
 // runInstallService generates (or writes) a user-level background startup service (`launchd` on macOS,
 // `systemd --user` on Linux, or Startup `.cmd` launcher on Windows) running `edgefetch desktop --no-open`.
 func runInstallService(args []string, stdout, stderr io.Writer) int {
+	args = joinFlagValues(args, "--port", "--exe", "--os")
 	dryRun := hasFlag(args, "--dry-run")
 	port := flagValue(args, "--port=")
 	if port == "" {

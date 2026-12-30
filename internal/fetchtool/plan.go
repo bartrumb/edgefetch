@@ -225,7 +225,14 @@ func (c Call) page(entry any, now time.Time) (request Request, refusal map[strin
 		}
 		blocked := map[string]any{"phase": "target", "reason": reason, "retryable": false, "message": message}
 		if reason == publichost.NotPublic {
-			if addrClass := classify.SSRFAddressClass(raw + " " + message); addrClass != "" {
+			addrClass := ""
+			if u, err := url.Parse(raw); err == nil && u.Hostname() != "" {
+				addrClass = publichost.AddressClass(u.Hostname(), c.SelfHost)
+			}
+			if addrClass == "" {
+				addrClass = classify.SSRFAddressClass(raw + " " + message)
+			}
+			if addrClass != "" {
 				blocked["addressClass"] = addrClass
 			}
 		}

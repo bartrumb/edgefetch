@@ -228,3 +228,43 @@ func TestIngestJudgeTiersAndPlanBodiesAndTabIngest(t *testing.T) {
 		t.Fatalf("fin=%+v err=%v", fin, err)
 	}
 }
+
+func TestPlanBodiesDedupsByFullContentTuple(t *testing.T) {
+	bodies, _, _ := PlanBodies([]Item{
+		{URL: "https://a.test/1", Outcome: "ok", Artifact: &Artifact{BlobSHA256: shaA, ContentSHA256: shaA, ContentBytes: 100, Retention: "stored"}},
+		{URL: "https://a.test/2", Outcome: "ok", Artifact: &Artifact{BlobSHA256: shaA, ContentSHA256: shaB, ContentBytes: 100, Retention: "stored"}},
+		{URL: "https://a.test/3", Outcome: "ok", Artifact: &Artifact{BlobSHA256: shaA, ContentSHA256: shaA, ContentBytes: 200, Retention: "stored"}},
+		{URL: "https://a.test/4", Outcome: "ok", Artifact: &Artifact{BlobSHA256: shaA, ContentSHA256: shaA, ContentBytes: 100, Retention: "stored"}},
+	}, 1234)
+	if len(bodies) != 3 {
+		t.Fatalf("expected 3 distinct (blob, content, bytes) claims, got %d: %+v", len(bodies), bodies)
+	}
+	if bodies[0].ContentSHA256 != shaA || bodies[0].ContentBytes != 100 ||
+		bodies[1].ContentSHA256 != shaA || bodies[1].ContentBytes != 200 ||
+		bodies[2].ContentSHA256 != shaB || bodies[2].ContentBytes != 100 {
+		t.Fatalf("unexpected deterministic order: %+v", bodies)
+	}
+}
+
+func TestJudgePreservesAlreadyVerifiedBlobs(t *testing.T) {
+	of := func(sha string, bytes int64) Content { return Content{SHA256: sha, Bytes: &bytes} }
+	verified := &Recorded{Content: of(shaA, 10), Verified: true}
+	unverifiedWrongSize := &Recorded{Content: of(shaA, 99), Verified: false}
+	shaC := strings.Repeat("c", 64)
+	a10, b10, c10, a12 := of(shaA, 10), of(shaB, 10), of(shaC, 10), of(shaA, 12)
+
+	// Already-verified blob must NEVER be deleted or re-stamped when read mismatches a false claim.
+	if v := Judge(b10, verified, &c10); v.Status != "rejected" || v.Delete || v.Stamp {
+		t.Fatalf("already verified hash mismatch: %+v", v)
+	}
+	if v := Judge(b10, verified, &a10); v.Status != "rejected" || v.Delete || v.Stamp {
+		t.Fatalf("already verified false claimant hash: %+v", v)
+	}
+	if v := Judge(a12, verified, &a10); v.Status != "rejected" || v.Delete || v.Stamp {
+		t.Fatalf("already verified false claimant size: %+v", v)
+	}
+	// Unverified recorded row whose recorded bytes disagree with actual bytes must NOT be stamped verified.
+	if v := Judge(b10, unverifiedWrongSize, &a10); v.Status != "rejected" || !v.Delete || v.Stamp {
+		t.Fatalf("unverified recorded size mismatch must delete and not stamp: %+v", v)
+	}
+}

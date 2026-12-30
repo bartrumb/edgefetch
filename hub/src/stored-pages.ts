@@ -2,10 +2,10 @@
  * Pages that were saved earlier, as Markdown: what a raw fetch stored, and what the browser extension clipped. Go does the
  * conversion (internal/docformat). Markdown made from a stored artifact is kept in `ARTIFACTS` under its content hash.
  */
-import { sha256Hex } from './bytes';
+import { readCapped, sha256Hex } from './bytes';
 import { isContentVerifiedInMetaD1 } from './ingest';
-import { readVerifiedArtifactFromR2, SCRAPE_PIPELINE_VERSION } from './storage';
-import { callCoreWasm, callCoreWasmRaw, MAX_WASM_INPUT_BYTES } from './wasm-bridge';
+import { MAX_ARTIFACT_CONTENT_BYTES, readVerifiedArtifactFromR2, SCRAPE_PIPELINE_VERSION } from './storage';
+import { callCoreWasm, callCoreWasmRaw, MAX_WASM_INPUT_BYTES, WasmInputBudgetExceededError } from './wasm-bridge';
 
 export interface StoredPage {
   title?: string;
@@ -16,13 +16,28 @@ export interface StoredPage {
   state: string;
 }
 
-/** Converts a saved page. Returns null when it holds no text or is too large. */
+const utf8Encoder = new TextEncoder();
+
+/** Converts a saved page. Returns null when it holds no text or exceeds the WASM input budget. */
 export function renderStoredPage(
   body: string | Uint8Array,
   page: { contentType: string; url: string; title?: string; wholePage?: boolean },
 ): StoredPage | null {
   if (body.length > MAX_WASM_INPUT_BYTES) return null;
-  return callCoreWasmRaw<{ page: StoredPage | null }>('render_stored_page', page, body).page;
+  const bodyBytes = typeof body === 'string' ? utf8Encoder.encode(body) : body;
+  if (bodyBytes.byteLength > MAX_WASM_INPUT_BYTES) return null;
+  const boundedPage = {
+    contentType: page.contentType.slice(0, 256),
+    url: page.url.slice(0, 8192),
+    ...(page.title !== undefined ? { title: page.title.slice(0, 1024) } : {}),
+    ...(page.wholePage !== undefined ? { wholePage: page.wholePage } : {}),
+  };
+  try {
+    return callCoreWasmRaw<{ page: StoredPage | null }>('render_stored_page', boundedPage, bodyBytes).page;
+  } catch (err) {
+    if (err instanceof WasmInputBudgetExceededError) return null;
+    throw err;
+  }
 }
 
 export type DeriveDocumentResult =
@@ -58,9 +73,12 @@ export async function deriveMarkdownDocument(params: {
 }): Promise<DeriveDocumentResult> {
   const { bucket, metaDb, blobSha256, contentSha256, contentType = 'text/html', baseUrl = '', now = Date.now() } = params;
   const pipelineVersion = SCRAPE_PIPELINE_VERSION;
+  if (typeof blobSha256 !== 'string' || blobSha256.length !== 64 || typeof contentSha256 !== 'string' || contentSha256.length !== 64) {
+    return { status: 'unverified', contentSha256: typeof contentSha256 === 'string' ? contentSha256 : '' };
+  }
   const derivedPlan = callCoreWasm<{ valid: boolean; r2Key?: string; docHashInput?: string }>('storage_derived_plan', {
-    blobSha256: typeof blobSha256 === 'string' ? blobSha256 : '',
-    contentSha256: typeof contentSha256 === 'string' ? contentSha256 : '',
+    blobSha256,
+    contentSha256,
     format: 'markdown',
     version: pipelineVersion,
   });
@@ -77,6 +95,21 @@ export async function deriveMarkdownDocument(params: {
     .first<{ id: string; r2_key: string; bytes: number; title: string | null; language: string | null }>();
   const kept = known && (params.includeMarkdown ? await bucket.get(known.r2_key) : await bucket.head(known.r2_key));
   if (known && kept) {
+    let cachedMarkdown: string | undefined;
+    if (params.includeMarkdown) {
+      const bodyObj = kept as R2ObjectBody;
+      if (bodyObj.body) {
+        try {
+          cachedMarkdown = new TextDecoder().decode(await readCapped(bodyObj.body, MAX_ARTIFACT_CONTENT_BYTES));
+        } catch {
+          return { status: 'unsupported', contentSha256 };
+        }
+      } else {
+        const txt = await bodyObj.text();
+        if (txt.length > MAX_ARTIFACT_CONTENT_BYTES) return { status: 'unsupported', contentSha256 };
+        cachedMarkdown = txt;
+      }
+    }
     return {
       status: 'cached',
       documentId: known.id,
@@ -87,7 +120,7 @@ export async function deriveMarkdownDocument(params: {
       ...(known.title ? { title: known.title } : {}),
       ...(known.language ? { language: known.language } : {}),
       ...(kept.customMetadata?.state ? { state: kept.customMetadata.state } : {}),
-      ...(params.includeMarkdown ? { markdown: await (kept as R2ObjectBody).text() } : {}),
+      ...(cachedMarkdown !== undefined ? { markdown: cachedMarkdown } : {}),
     };
   }
 

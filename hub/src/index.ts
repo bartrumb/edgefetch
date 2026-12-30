@@ -138,6 +138,21 @@ function publicUrl(request: Request, env: Env): URL {
   return url;
 }
 
+/** Ensures CORS responses that allow `Authorization` also allow `X-API-Key` for browser API-key callers. */
+function ensureApiKeyCorsHeader(response: Response): Response {
+  const allowHeaders = response.headers.get('access-control-allow-headers');
+  if (!allowHeaders || /\bx-api-key\b/i.test(allowHeaders) || !/\bauthorization\b/i.test(allowHeaders)) {
+    return response;
+  }
+  const headers = new Headers(response.headers);
+  headers.set('access-control-allow-headers', `${allowHeaders}, X-API-Key`);
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  });
+}
+
 export default {
   async fetch(request: Request, env: Env, ctx?: ExecutionContext): Promise<Response> {
     // Admin-managed provider-key overrides (hub_secrets) win over deployment env for this request. Bootstrap
@@ -199,7 +214,7 @@ export default {
         }
       }
     }
-    return injectTraceHeaders(response, rootTracer);
+    return injectTraceHeaders(ensureApiKeyCorsHeader(response), rootTracer);
   },
 
   async scheduled(_controller: ScheduledController, env: Env, _ctx?: ExecutionContext): Promise<void> {

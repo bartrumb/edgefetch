@@ -8,6 +8,7 @@ import { officialApiCompanions, type ResolvedApiKey, resolveOfficialApiKey } fro
 import { fetchWithOfficialApiKey, resolveOperatorUserAgent } from './keyed-fetch';
 import type { McpVaultStore } from './mcp-vault';
 import type { RelayRequestBody } from './node-relay';
+import { getActiveRequestTracer } from './otel';
 import { validatePublicHttpsTargetUrl } from './public-url';
 import type { OptionalStorageBindings } from './storage';
 import { callCoreWasm } from './wasm-bridge';
@@ -78,11 +79,40 @@ async function findKey(rawUrl: unknown, payload: Record<string, unknown>, caller
   }
 
   const ask = async () => {
-    const answer = await sendWithKey(api, key, payload, env, selfHost, url.normalized);
+    const tracer = getActiveRequestTracer();
+    const runFetch = () => sendWithKey(api, key, payload, env, selfHost, url.normalized);
+    const answer = tracer
+      ? await tracer.withSpan(
+          'edgefetch.official_api',
+          { kind: 3, attributes: { 'edgefetch.adapter_id': api.id, 'url.full': api.fetchUrl } },
+          async (span) => {
+            const out = await runFetch();
+            span.setAttribute('http.response.status_code', out.status);
+            if (!out.ok) {
+              span.setAttribute('edgefetch.official_api.error', out.error);
+              span.setStatus(false, out.error || `official_api_http_${out.status}`);
+            } else {
+              span.setStatus(true);
+            }
+            return out;
+          },
+        )
+      : await runFetch();
     if (answer.ok) {
       const { status, contentType, body, truncated } = answer;
       return { answer: { url: api.fetchUrl, status, contentType, body, ...(truncated ? { truncated: true } : {}) } };
     }
+    if (tracer) {
+      tracer.setAttribute('edgefetch.official_api.adapter_id', api.id);
+      tracer.setAttribute('edgefetch.official_api.status', answer.status);
+      tracer.setAttribute('edgefetch.official_api.error', answer.error);
+    }
+    const blockedBy =
+      answer.error === 'robots_page' ||
+      answer.error === 'robots_page_disallowed' ||
+      (answer as { blockedBy?: unknown }).blockedBy === 'robots_page'
+        ? 'robots_page'
+        : undefined;
     const decided = callCoreWasm<{ refuse: boolean; status?: number; body?: Record<string, unknown> }>('official_api_decision', {
       phase: 'fetch',
       adapterId: api.id,
@@ -92,6 +122,7 @@ async function findKey(rawUrl: unknown, payload: Record<string, unknown>, caller
       status: answer.status,
       error: answer.error,
       message: answer.message,
+      ...(blockedBy ? { blockedBy } : {}),
     });
     return decided.refuse ? { refused: { url: rawUrl, status: decided.status!, body: decided.body! } } : {};
   };

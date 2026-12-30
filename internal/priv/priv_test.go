@@ -308,6 +308,26 @@ func TestDropRootWithOrderingAndFailClosedVerification(t *testing.T) {
 	if err := dropRootWith(d); err == nil || !strings.Contains(err.Error(), "supplementary group 0") {
 		t.Fatalf("expected supplementary group 0 error, got %v", err)
 	}
+
+	// 5. Real UID 0 with non-zero effective UID must still enter the root-drop path (and fail closed if drop fails).
+	d = newBaseDeps(&ops)
+	d.geteuid = func() int { return nonrootUID }
+	d.getuid = func() int { return 0 }
+	d.setgroups = func([]int) error { return syscall.EPERM }
+	if err := dropRootWith(d); err == nil || !strings.Contains(err.Error(), "setgroups") {
+		t.Fatalf("expected real-UID-0 process to attempt root drop and fail closed, got %v", err)
+	}
+
+	// 6. Non-root process fails closed when getgroups returns an error.
+	d = newBaseDeps(&ops)
+	d.geteuid = func() int { return nonrootUID }
+	d.getuid = func() int { return nonrootUID }
+	d.getegid = func() int { return nonrootUID }
+	d.getgid = func() int { return nonrootUID }
+	d.getgroups = func() ([]int, error) { return nil, boom }
+	if err := dropRootWith(d); err == nil || !strings.Contains(err.Error(), "verify supplementary groups") {
+		t.Fatalf("expected non-root getgroups error to fail closed, got %v", err)
+	}
 }
 
 func TestLockDownSecretPathsRefusesHardlinksFIFOsAndSymlinkTOCTOU(t *testing.T) {

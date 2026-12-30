@@ -383,20 +383,41 @@ export async function searchArtifact(
   params: ArtifactLookup & { args: Record<string, unknown>; forAgent?: boolean },
 ): Promise<{ ok: true; result: Record<string, unknown> } | ReadFailure> {
   const { args, forAgent = false, ...lookup } = params;
-  const start = callCoreWasm<
-    | { ok: true; state: unknown; id: string; isSet: boolean; kind: 'body' | 'markdown' | 'set'; sha: string; scope: string; notFound: ReadFailure; notTextRefusal: ReadFailure }
-    | ReadFailure
-  >('artifact_search_start', { args, id: typeof params.blobSha256 === 'string' ? params.blobSha256 : '', format: params.format ?? '' });
-  if (!start.ok) return start;
-  if (start.isSet) {
+  const rawId = typeof params.blobSha256 === 'string' ? params.blobSha256 : '';
+  const asked = readRequest(rawId);
+  if ('ok' in asked) return asked;
+
+  if (asked.kind === 'set') {
+    const start = callCoreWasm<
+      | { ok: true; state: unknown; id: string; isSet: boolean; kind: 'body' | 'markdown' | 'set'; sha: string; scope: string; notFound: ReadFailure; notTextRefusal: ReadFailure }
+      | ReadFailure
+    >('artifact_search_start', { args, id: rawId, format: '' });
+    if (!start.ok) return start;
     const scan = await scanArtifactSet({ ...setLookupOf(lookup, start.sha), args, scope: start.scope });
     if (!scan.ok) return scan;
     return finishSearch({ state: scan.state, artifactId: start.id, format: 'raw', totalChars: scan.totalChars, agent: forAgent });
   }
-  const found = await loadDocument(lookup, { kind: start.kind, sha: start.sha, offset: 0, limit: 0, notFound: start.notFound });
+
+  // Load the document before `artifact_search_start` so cursor scoping uses the actual resolved `doc.format`
+  // (e.g. fallback to `raw` when no derived markdown exists) and binary/missing artifacts fail fast.
+  const found = await loadDocument(lookup, asked);
   if (!found.ok) return found;
   const { doc } = found;
-  if (doc.bodyEncoding === 'base64') return start.notTextRefusal;
+  if (doc.bodyEncoding === 'base64') {
+    return {
+      ok: false,
+      status: 422,
+      via: 'hub',
+      error: 'artifact_not_text',
+      message: 'This artifact is binary; search works on text, Markdown and JSON artifacts.',
+    };
+  }
+
+  const start = callCoreWasm<
+    | { ok: true; state: unknown; id: string; isSet: boolean; kind: 'body' | 'markdown' | 'set'; sha: string; scope: string; notFound: ReadFailure; notTextRefusal: ReadFailure }
+    | ReadFailure
+  >('artifact_search_start', { args, id: doc.blobSha256, format: doc.format });
+  if (!start.ok) return start;
 
   type Fed = { ok: true; state: unknown; done: boolean; windows?: Array<{ offset: number; length: number }> };
   let { state } = start;

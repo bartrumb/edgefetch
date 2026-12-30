@@ -66,3 +66,13 @@ func TestDisabled(t *testing.T) {
 		t.Error("Disabled reads the settings wrongly")
 	}
 }
+
+func TestReadStoredRejectsOversizedBodyAndExcessHosts(t *testing.T) {
+	huge := strings.Repeat("a", MaxBytes+1)
+	if _, err := ReadStored(huge); err == nil || !strings.Contains(err.Error(), "maximum size") {
+		t.Fatalf("expected maximum size error, got %v", err)
+	}
+	if _, err := ReadStored("a.example\nb.example\n"); err == nil {
+		t.Fatal("expected error for host count below MinHosts")
+	}
+}

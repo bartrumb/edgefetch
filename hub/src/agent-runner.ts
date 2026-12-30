@@ -5,7 +5,7 @@
 import type { AccessPolicyStore } from './access-policy';
 import { type AgentMcps, connectAgentMcps, type McpWishes } from './agent-mcp';
 import { finishRun, type RunHost, type StartedRun, startRun } from './agent-run';
-import { type AgentRunRecord, forgetAgentRunStop, formatAgentReply, loadAgentRun, persistAgentRun, stopAgentRun } from './agent-store';
+import { type AgentRunRecord, forgetAgentRunStop, formatAgentReply, isAgentRunStopped, loadAgentRun, persistAgentRun, stopAgentRun } from './agent-store';
 import { resolveOperatorUserAgent } from './keyed-fetch';
 import { bindLlmConfig, type LlmConfigFromGo, type LlmEnvBindings, llmEnvForGo } from './llm';
 import { type McpVaultStore, resolveCallerUserId } from './mcp-vault';
@@ -110,7 +110,7 @@ export async function startOrExecuteAgentCall(params: AgentCallParams): Promise<
     const begun = await beginRun(params, plan, { userId, principal });
     if ('kind' in begun) return begun;
     const { record } = begun.started;
-    await persistAgentRun(record, env.META);
+    if (!begun.host.ephemeral) await persistAgentRun(record, env.META);
     released = true;
     return await deliver(params, plan, (emit) => runAndTell(params, begun, plan.webhook, emit).finally(release), record);
   } finally {
@@ -139,6 +139,13 @@ async function beginRun(params: AgentCallParams, plan: AgentPlan, caller: { user
     llmConfig: plan.llm ? bindLlmConfig(env, plan.llm) : null,
     llmFetchFn: params.llmFetchFn,
     tracer,
+    ephemeral: Boolean(
+      plan.question?.zeroDataRetention ||
+        plan.research?.zeroDataRetention ||
+        params.payload.ephemeral === true ||
+        params.payload.zeroDataRetention === true,
+    ),
+    isPrivate: Boolean(plan.private || params.payload.visibility === 'private'),
     ...caller,
   };
   const common = {
@@ -225,10 +232,17 @@ async function runAndTell(
   };
   if (started.startedWebhook) await notify('agent.started', started.startedWebhook);
   await finishRun(started, host, emit);
+  const stopped = isAgentRunStopped(rec);
   forgetAgentRunStop(rec.id);
+  if (stopped && rec.status !== 'cancelled') {
+    rec.status = 'cancelled';
+    rec.stopReason = 'cancelled';
+  }
   const { out: answer, webhookEvent } = formatAgentReply(rec);
-  await notify(webhookEvent, answer);
-  emit?.('agent.completed', answer);
+  if (rec.status !== 'cancelled') {
+    await notify(webhookEvent, answer);
+  }
+  emit?.(rec.status === 'cancelled' ? 'agent.cancelled' : 'agent.completed', answer);
   return rec;
 }
 

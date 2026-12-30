@@ -14,7 +14,6 @@ import (
 	"strings"
 	"sync"
 	"time"
-	"unicode/utf8"
 
 	"github.com/bartrumb/edgefetch/v2/internal/agentloop"
 	"github.com/bartrumb/edgefetch/v2/internal/callerinput"
@@ -218,6 +217,10 @@ func (h *RouteHandler) ExecuteSearch(ctx context.Context, payload map[string]any
 	}
 	limit := intField(firstNonEmptyAny(payload["limit"], payload["max_results"], payload["maxResults"]), 5, 1, 20)
 	wantScrape := boolField(payload["scrape"])
+	ephemeral := boolField(payload["ephemeral"]) || historySuppressed(ctx)
+	if ephemeral {
+		ctx = withSuppressHistory(ctx)
+	}
 	if callerinput.HasCookies(payload) {
 		statusOut = http.StatusBadRequest
 		return callerinput.CookiesRefused(callerinput.IsPrivate(payload, ownerID)), statusOut
@@ -236,7 +239,7 @@ func (h *RouteHandler) ExecuteSearch(ctx context.Context, payload map[string]any
 		statusOut = http.StatusServiceUnavailable
 		return notConfigured, statusOut
 	}
-	res, err := h.deps.ExecuteWebSearch(ctx, WebSearchRequest{Query: q, Limit: limit, Collections: collections, CollectionsChosen: areChosen, Sources: sources, Scrape: wantScrape, OwnerID: ownerID, Payload: payload})
+	res, err := h.deps.ExecuteWebSearch(ctx, WebSearchRequest{Query: q, Limit: limit, Collections: collections, CollectionsChosen: areChosen, Private: ephemeral, Sources: sources, Scrape: wantScrape, OwnerID: ownerID, Payload: payload})
 	if errors.Is(err, hubstore.ErrSearchNotConfigured) {
 		h.logSearchNotConfigured()
 		statusOut = http.StatusServiceUnavailable
@@ -251,7 +254,7 @@ func (h *RouteHandler) ExecuteSearch(ctx context.Context, payload map[string]any
 	if wantScrape {
 		for i := range hits {
 			if hits[i].Markdown == "" && hits[i].URL != "" {
-				sc, _, st := h.ExecuteScrape(ctx, ScrapeRequest{URL: hits[i].URL, MaxChars: intField(payload["maxChars"], 4000, 256, 65536)}, hdr, ownerID)
+				sc, _, st := h.ExecuteScrape(ctx, ScrapeRequest{URL: hits[i].URL, MaxChars: intField(payload["maxChars"], 4000, 256, 65536), Ephemeral: ephemeral}, hdr, ownerID)
 				if st == http.StatusOK {
 					hits[i].Markdown = strField(sc["markdown"])
 				}
@@ -456,6 +459,9 @@ func noRedirectClient(base *http.Client) *http.Client {
 }
 
 func (h *RouteHandler) validateOutboundRobotsRedirect(nextURL *url.URL, targetIsLoopback bool) error {
+	if nextURL.User != nil {
+		return errors.New("URLs with embedded credentials are not permitted")
+	}
 	if targetIsLoopback && isLoopbackHostnameOnly(nextURL.Hostname()) {
 		return nil
 	}
@@ -499,7 +505,7 @@ func (h *RouteHandler) checkOutboundRobots(ctx context.Context, target *url.URL,
 			case <-waitCh:
 				continue
 			case <-ctx.Done():
-				return ctx.Err()
+				return fmt.Errorf("robots_unreachable: %w", ctx.Err())
 			}
 		}
 		doneCh := make(chan struct{})
@@ -521,8 +527,11 @@ func (h *RouteHandler) checkOutboundRobots(ctx context.Context, target *url.URL,
 	// Isolate the 5s tarpit timer from caller cancellation so an aborted caller never poisons the cache or looks like a tarpit.
 	rctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 	defer cancel()
+	rDeadline, _ := rctx.Deadline()
 	targetIsLoopback := isLoopbackHostnameOnly(target.Hostname()) && h.deps.OperatorClient != nil
 	curURL := &url.URL{Scheme: target.Scheme, Host: target.Host, Path: "/robots.txt"}
+	visited := map[string]bool{curURL.String(): true}
+	retried := false
 
 	for hop := 0; hop <= outboundRobotsMaxRedirects; hop++ {
 		req, err := http.NewRequestWithContext(rctx, http.MethodGet, curURL.String(), nil)
@@ -549,21 +558,15 @@ func (h *RouteHandler) checkOutboundRobots(ctx context.Context, target *url.URL,
 				}
 				h.putCachedOutboundRobots(cacheKey, entry, now)
 				return evalOutboundRobotsEntry(entry, target)
-			case classify.IsDNSNotFound("", err.Error()):
+			case hop == 0 && classify.IsDNSNotFound("", err.Error()):
 				entry := outboundRobotsEntry{
-					distressedReason: "robots_unreachable: DNS lookup failed",
-					expiresAt:        now.Add(outboundRobotsDistressTTL),
-				}
-				h.putCachedOutboundRobots(cacheKey, entry, now)
-				return evalOutboundRobotsEntry(entry, target)
-			case errors.Is(err, context.DeadlineExceeded) || errors.Is(rctx.Err(), context.DeadlineExceeded):
-				entry := outboundRobotsEntry{
-					distressedReason: "robots_unreachable: timeout fetching robots.txt",
+					distressedReason: "robots_unreachable: domain does not exist (DNS NXDOMAIN)",
 					expiresAt:        now.Add(outboundRobotsDistressTTL),
 				}
 				h.putCachedOutboundRobots(cacheKey, entry, now)
 				return evalOutboundRobotsEntry(entry, target)
 			}
+			// Pre-header connect/headers timeouts and other transient transport errors proceed and re-check after 60s.
 			h.putCachedOutboundRobots(cacheKey, outboundRobotsEntry{
 				allowAll:  true,
 				expiresAt: now.Add(outboundRobotsDistressTTL),
@@ -593,6 +596,61 @@ func (h *RouteHandler) checkOutboundRobots(ctx context.Context, target *url.URL,
 				h.putCachedOutboundRobots(cacheKey, entry, now)
 				return evalOutboundRobotsEntry(entry, target)
 			}
+			if strings.EqualFold(curURL.Scheme, "https") && strings.EqualFold(nextURL.Scheme, "http") {
+				sameHostDefaultPort := strings.EqualFold(curURL.Hostname(), nextURL.Hostname()) &&
+					nextURL.User == nil &&
+					(nextURL.Port() == "" || nextURL.Port() == "80") &&
+					(curURL.Port() == "" || curURL.Port() == "443")
+				if sameHostDefaultPort {
+					up := *nextURL
+					up.Scheme = "https"
+					up.Host = curURL.Host
+					if visited[up.String()] {
+						entry := outboundRobotsEntry{
+							distressedReason: "robots_unreachable: robots.txt redirect downgraded HTTPS to HTTP",
+							expiresAt:        now.Add(outboundRobotsDistressTTL),
+						}
+						h.putCachedOutboundRobots(cacheKey, entry, now)
+						return evalOutboundRobotsEntry(entry, target)
+					}
+					nextURL = &up
+				} else {
+					// Check SSRF/target host policy first so a public -> loopback/private HTTP redirect
+					// reports redirect target disallowed rather than only a scheme downgrade.
+					hostCheckURL := *nextURL
+					hostCheckURL.Scheme = "https"
+					if hostCheckURL.Port() == "80" {
+						if host := hostCheckURL.Hostname(); strings.Contains(host, ":") {
+							hostCheckURL.Host = "[" + host + "]"
+						} else {
+							hostCheckURL.Host = host
+						}
+					}
+					if aErr := h.validateOutboundRobotsRedirect(&hostCheckURL, targetIsLoopback); aErr != nil {
+						entry := outboundRobotsEntry{
+							distressedReason: "robots_unreachable: robots.txt redirect target disallowed",
+							expiresAt:        now.Add(outboundRobotsDistressTTL),
+						}
+						h.putCachedOutboundRobots(cacheKey, entry, now)
+						return evalOutboundRobotsEntry(entry, target)
+					}
+					entry := outboundRobotsEntry{
+						distressedReason: "robots_unreachable: robots.txt redirect downgraded HTTPS to HTTP",
+						expiresAt:        now.Add(outboundRobotsDistressTTL),
+					}
+					h.putCachedOutboundRobots(cacheKey, entry, now)
+					return evalOutboundRobotsEntry(entry, target)
+				}
+			}
+			if visited[nextURL.String()] {
+				entry := outboundRobotsEntry{
+					distressedReason: "robots_unreachable: robots.txt redirect loop",
+					expiresAt:        now.Add(outboundRobotsDistressTTL),
+				}
+				h.putCachedOutboundRobots(cacheKey, entry, now)
+				return evalOutboundRobotsEntry(entry, target)
+			}
+			visited[nextURL.String()] = true
 			if aErr := h.validateOutboundRobotsRedirect(nextURL, targetIsLoopback); aErr != nil {
 				entry := outboundRobotsEntry{
 					distressedReason: "robots_unreachable: robots.txt redirect target disallowed",
@@ -610,6 +668,28 @@ func (h *RouteHandler) checkOutboundRobots(ctx context.Context, target *url.URL,
 			continue
 		}
 
+		if resp.StatusCode >= 502 && resp.StatusCode <= 504 && !retried && time.Until(rDeadline) > 400*time.Millisecond {
+			_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
+			_ = resp.Body.Close()
+			retried = true
+			timer := time.NewTimer(250 * time.Millisecond)
+			select {
+			case <-timer.C:
+				hop--
+				continue
+			case <-ctx.Done():
+				timer.Stop()
+				return fmt.Errorf("robots_unreachable: %w", ctx.Err())
+			case <-rctx.Done():
+				timer.Stop()
+				entry := outboundRobotsEntry{
+					distressedReason: politeness.RobotsUnreachable(resp.StatusCode),
+					expiresAt:        now.Add(outboundRobotsDistressTTL),
+				}
+				h.putCachedOutboundRobots(cacheKey, entry, now)
+				return evalOutboundRobotsEntry(entry, target)
+			}
+		}
 		if reason := politeness.RobotsUnreachable(resp.StatusCode); reason != "" {
 			_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
 			_ = resp.Body.Close()
@@ -648,7 +728,7 @@ func (h *RouteHandler) checkOutboundRobots(ctx context.Context, target *url.URL,
 		}
 		text := string(raw)
 		if truncated {
-			text = trimToCompleteLines(text)
+			text = politeness.TrimToCompleteRobotsLines(text)
 		}
 		ttl := outboundRobotsRuleTTL
 		if readErr != nil {
@@ -663,20 +743,6 @@ func (h *RouteHandler) checkOutboundRobots(ctx context.Context, target *url.URL,
 		return evalOutboundRobotsEntry(entry, target)
 	}
 	return nil
-}
-
-// trimToCompleteLines drops a trailing incomplete line across all Unicode line terminators.
-func trimToCompleteLines(s string) string {
-	best := -1
-	for i, r := range s {
-		if r == '\n' || r == '\r' || r == '\u0085' || r == '\u2028' || r == '\u2029' {
-			best = i + utf8.RuneLen(r)
-		}
-	}
-	if best < 0 {
-		return ""
-	}
-	return s[:best]
 }
 
 func (h *RouteHandler) getMCPDirectory(ctx context.Context, address string, headers map[string]string) (body string, status int, err error) {
@@ -766,7 +832,13 @@ func (h *RouteHandler) HandleSearchSpend(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	days := intField(r.URL.Query().Get("days"), 30, 1, 400)
-	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "days": days, "spend": hubstore.SearchSpend(days, time.Now())})
+	var rows []hubstore.SearchSpendDay
+	if h.deps.SearchSpend != nil {
+		rows = h.deps.SearchSpend(days, time.Now())
+	} else {
+		rows = hubstore.SearchSpend(days, time.Now())
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "days": days, "spend": rows})
 }
 
 // logSearchNotConfigured puts the operator hint (which env vars to set) in the server log; the client

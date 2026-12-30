@@ -81,6 +81,8 @@ export interface RunHost {
   principal: string;
   userId: string;
   tracer: RequestTracer | null;
+  ephemeral?: boolean;
+  isPrivate?: boolean;
 }
 
 const agentStep = (payload: Json) => callCoreWasm<RunStep>('agent_step', payload);
@@ -93,12 +95,17 @@ export async function startRun(
   host: RunHost,
 ): Promise<StartedRun | { refusalReply: { status: number; body: Json } }> {
   const { env, userId } = host;
+  const runHost: RunHost = {
+    ...host,
+    ephemeral: Boolean(host.ephemeral || input.zeroDataRetention === true || input.ephemeral === true),
+    isPrivate: Boolean(host.isPrivate || input.private === true || input.visibility === 'private'),
+  };
   const start = { ...input, userId, hasArtifacts: Boolean(env.ARTIFACTS), utf16: true, nowMs: Date.now() };
   let step = agentStep({ start: { [kind]: start } });
   const { startedWebhook } = step;
   while (step.action.check) {
     const replies: RunReply[] = [];
-    for (const c of step.action.calls ?? []) replies.push(await perform(c, host));
+    for (const c of step.action.calls ?? []) replies.push(await perform(c, runHost));
     step = agentStep({ state: step.state, event: { replies, nowMs: Date.now() } });
   }
   if (step.action.refusal && step.refusalReply) return { refusalReply: step.refusalReply };
@@ -108,12 +115,17 @@ export async function startRun(
 /** Runs to the end. The record follows the run, and whoever holds it sees its progress. */
 export async function finishRun(started: StartedRun, host: RunHost, emit?: (event: string, data: Json) => void): Promise<void> {
   const { record } = started;
+  const runHost: RunHost = {
+    ...host,
+    ephemeral: Boolean(host.ephemeral || record.zeroDataRetention),
+    isPrivate: Boolean(host.isPrivate || record.visibility === 'private'),
+  };
   let { state, action } = started;
-  const tracer = () => getActiveRequestTracer() ?? host.tracer;
+  const tracer = () => getActiveRequestTracer() ?? runHost.tracer;
 
   const publish = async () => {
     for (const n of action.notices ?? []) emit?.(n.event, n.data);
-    await Promise.all((action.close ?? []).map((c) => perform(c, host).catch(() => undefined)));
+    await Promise.all((action.close ?? []).map((c) => perform(c, runHost).catch(() => undefined)));
   };
   const step = async (event: Json) => {
     // A run that was cancelled meanwhile must not be stored as running again.
@@ -121,19 +133,19 @@ export async function finishRun(started: StartedRun, host: RunHost, emit?: (even
     ({ state, action } = agentStep({ state, event: { ...event, cancelled, nowMs: Date.now() } }));
     Object.assign(record, recordOf(state));
     await publish();
-    if (!action.calls?.length) await persistAgentRun(record, host.env.META);
+    if (!action.calls?.length && !runHost.ephemeral) await persistAgentRun(record, runHost.env.META);
   };
   // What the calls of a failed round did answer: one of them may have opened a browser session.
   let unread: RunReply[] = [];
   const turn = async (): Promise<Json> => {
     const startedAt = Date.now();
-    if (action.llm) return { startedAt, llm: await askModel(action.llm, record, host, tracer()) };
+    if (action.llm) return { startedAt, llm: await askModel(action.llm, record, runHost, tracer()) };
     if (action.inOrder) {
       const replies: RunReply[] = [];
-      for (const c of action.calls ?? []) replies.push(await answer(c, record, host, tracer()));
+      for (const c of action.calls ?? []) replies.push(await answer(c, record, runHost, tracer()));
       return { startedAt, replies };
     }
-    const settled = await Promise.allSettled((action.calls ?? []).map((c) => answer(c, record, host, tracer())));
+    const settled = await Promise.allSettled((action.calls ?? []).map((c) => answer(c, record, runHost, tracer())));
     const replies = settled.flatMap((s) => (s.status === 'fulfilled' ? [s.value] : []));
     const failed = settled.find((s) => s.status === 'rejected');
     if (failed) {
@@ -219,51 +231,73 @@ async function perform(call: RunCall, host: RunHost): Promise<RunReply> {
   const { op, payload } = call;
   const { env, userId } = host;
   const source = `agent:${host.principal}:${op}`;
+  const ephemeral = Boolean(call.keepNothing || host.ephemeral || payload.ephemeral === true);
+  const isPrivate = Boolean(host.isPrivate || payload.visibility === 'private');
+  const effectivePayload: Json = {
+    ...payload,
+    ...(ephemeral ? { ephemeral: true } : {}),
+    ...(isPrivate ? { visibility: 'private' } : {}),
+  };
   switch (op) {
-    case 'search':
+    case 'search': {
+      const searchEnv = ephemeral ? { ...env, META: undefined, ARTIFACTS: undefined } : env;
+      const searchAskNode: AskNode = (nodeCall) => {
+        const subPayload = {
+          ...(nodeCall.payload as Json),
+          ...(ephemeral ? { ephemeral: true } : {}),
+          ...(isPrivate ? { visibility: 'private' } : {}),
+        };
+        return host.askNode({
+          ...nodeCall,
+          payload: subPayload,
+          keepNothing: Boolean(nodeCall.keepNothing || ephemeral),
+        });
+      };
       return executeSearchCall({
-        payload,
-        env,
-        askNode: host.askNode,
+        payload: effectivePayload,
+        env: searchEnv,
+        askNode: searchAskNode,
         source,
         userId,
         ...(host.tracer ? { tracer: host.tracer } : {}),
       });
+    }
     case 'search_collection':
-      return searchCollection(payload, host);
+      return searchCollection(effectivePayload, host);
     case 'read_artifact':
     case 'search_artifact':
-      return readStored(call, host);
+      return readStored({ ...call, payload: effectivePayload }, host);
     case 'query_mcp':
-      return { status: 200, mcp: await host.mcps!.query(payload) };
+      return { status: 200, mcp: await host.mcps!.query(effectivePayload) };
     case 'scrape': {
-      const mcp = await host.mcps?.scrape(String(payload.url), call.query);
+      const mcp = await host.mcps?.scrape(String(effectivePayload.url), call.query);
       if (mcp) return { status: 200, mcp };
     }
   }
   const reply = await host.askNode({
     path: `/v1/${op}` as NodeCall['path'],
-    payload,
+    payload: effectivePayload,
     userId,
     principal: host.principal,
     source,
-    keepNothing: Boolean(call.keepNothing),
+    keepNothing: ephemeral,
   });
   const { body } = reply;
   // The model reads a long page on from its stored copy.
-  if (op === 'scrape' && reply.status === 200 && !call.keepNothing && !body.markdownArtifactId && !body.artifactId) {
+  if (op === 'scrape' && reply.status === 200 && !ephemeral && !body.markdownArtifactId && !body.artifactId) {
     const markdown = typeof body.markdown === 'string' ? body.markdown : '';
     if (markdown && env.ARTIFACTS) {
-      const privateOnly = body.visibility === 'private' || payload.visibility === 'private';
+      const privateOnly = isPrivate || body.visibility === 'private' || effectivePayload.visibility === 'private';
       body.markdownArtifactId = await storeMarkdown({ bucket: env.ARTIFACTS, userId, privateOnly, markdown }).catch(() => undefined);
     }
   }
   return { status: reply.status, via: reply.via, body };
 }
 
-async function searchCollection(payload: Json, { env, userId, tracer }: RunHost): Promise<RunReply> {
+async function searchCollection(payload: Json, { env, userId, tracer, isPrivate }: RunHost): Promise<RunReply> {
   const requested = String(payload.collectionId);
-  const found = resolveUserCollectionId(requested, userId, payload.visibility === 'private' ? 'private' : 'public');
+  const visibility = isPrivate || payload.visibility === 'private' ? 'private' : 'public';
+  const found = resolveUserCollectionId(requested, userId, visibility);
   if (!found.ok) return { status: found.status, body: { ok: false, error: found.error, message: found.message } };
   const rawHits = await new D1FtsSearchIndex(env.SEARCH!).searchCollection({
     collectionId: found.scopedId,
@@ -271,15 +305,8 @@ async function searchCollection(payload: Json, { env, userId, tracer }: RunHost)
     limit: Number(payload.limit),
     ...(tracer ? { tracer } : {}),
   });
-  const prefix = `private:${userId ?? 'owner'}:`;
-  const hits = rawHits.map((h) => {
-    const rec = h as unknown as Record<string, unknown>;
-    if (typeof rec.collectionId === 'string' && rec.collectionId.startsWith(prefix)) {
-      return { ...rec, collectionId: rec.collectionId.slice(prefix.length) };
-    }
-    return h;
-  });
-  return { status: 200, body: { collectionId: requested, hits } };
+  const hits = rawHits.map((h) => ({ ...h, collectionId: found.displayId }));
+  return { status: 200, body: { collectionId: found.displayId, hits } };
 }
 
 async function readStored({ op, payload }: RunCall, { env, userId }: RunHost): Promise<RunReply> {

@@ -102,9 +102,11 @@ func (m *siteMap) fetchSeeds(ctx context.Context) (via string, status int, ok bo
 			m.seeds[r.ID] = mapItemFromResult(r)
 		}
 	}
-	for _, rq := range reqs {
-		if it := m.seeds[rq.ID]; mapProbeIDs[rq.ID] && it != nil && (it.Status == 404 || it.Status == 410) {
-			mapProbeMisses.set(rq.URL, it.Status, time.Now())
+	if !m.opts.ephemeral {
+		for _, rq := range reqs {
+			if it := m.seeds[rq.ID]; mapProbeIDs[rq.ID] && it != nil && (it.Status == 404 || it.Status == 410) {
+				mapProbeMisses.set(rq.URL, it.Status, time.Now())
+			}
 		}
 	}
 	maps.Copy(m.seeds, missing)
@@ -348,7 +350,7 @@ func (m *siteMap) readWikipediaSitemap() {
 		return
 	}
 	keys, count := m.readSitemap(item, m.wikiSitemapURL())
-	if len(keys) > 0 {
+	if len(keys) > 0 && !m.opts.ephemeral {
 		setCachedWikipediaSitemapURLs(m.host, distinctStrings(keys), time.Now())
 	}
 	m.report("wikipedia-sitemap", m.wikiSitemapURL(), item, count)

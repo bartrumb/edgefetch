@@ -181,22 +181,25 @@ type WebSearchResponse struct {
 }
 
 type ConnectedMcpConfig struct {
-	ID             string            `json:"id"`
-	Slug           string            `json:"slug,omitempty"`
-	Name           string            `json:"name"`
-	EndpointURL    string            `json:"endpointUrl"`
-	Transport      string            `json:"transport"`
-	AuthType       string            `json:"authType"`
-	Enabled        bool              `json:"enabled"`
-	DomainPatterns []string          `json:"domainPatterns,omitempty"`
-	Description    string            `json:"description,omitempty"`
-	ToolsCache     []map[string]any  `json:"toolsCache,omitempty"`
-	SealedAuth     string            `json:"sealedAuth,omitempty"`
-	PlainHeaders   map[string]string `json:"plainHeaders,omitempty"`
-	TrustTier      string            `json:"trustTier,omitempty"`
-	Untrusted      bool              `json:"untrusted,omitempty"`
-	Source         string            `json:"source,omitempty"`
-	UpdatedAtMs    int64             `json:"updatedAtMs,omitempty"`
+	ID               string            `json:"id"`
+	UserID           string            `json:"userId,omitempty"`
+	Slug             string            `json:"slug,omitempty"`
+	Name             string            `json:"name"`
+	EndpointURL      string            `json:"endpointUrl"`
+	Transport        string            `json:"transport"`
+	AuthType         string            `json:"authType"`
+	Enabled          bool              `json:"enabled"`
+	AutoRouteScrape  bool              `json:"autoRouteScrape,omitempty"`
+	DomainPatterns   []string          `json:"domainPatterns,omitempty"`
+	Description      string            `json:"description,omitempty"`
+	ToolsCache       []map[string]any  `json:"toolsCache,omitempty"`
+	SealedAuth       string            `json:"sealedAuth,omitempty"`
+	PlainHeaders     map[string]string `json:"plainHeaders,omitempty"`
+	OAuthAccessToken string            `json:"-"`
+	TrustTier        string            `json:"trustTier,omitempty"`
+	Untrusted        bool              `json:"untrusted,omitempty"`
+	Source           string            `json:"source,omitempty"`
+	UpdatedAtMs      int64             `json:"updatedAtMs,omitempty"`
 }
 
 // RouteDeps decouples `/v1/*`, `/v2/*`, `/compat/*`, and `/mcp` handlers from storage/auth concrete types.
@@ -238,6 +241,7 @@ type RouteDeps struct {
 	IngestCollectionPage func(ctx context.Context, doc CollectionDocInput) (indexedChunks int, err error)
 	SearchCollection     func(ctx context.Context, collectionID, query, ownerID string, limit int) ([]CollectionSearchHit, error)
 	ExecuteWebSearch     func(ctx context.Context, req WebSearchRequest) (*WebSearchResponse, error)
+	SearchSpend          func(days int, now time.Time) []hubstore.SearchSpendDay
 	CatalogStore         *catalogStore
 	// Salaries keeps the pay ranges that jobs searches return. Nil keeps them in memory.
 	Salaries         *hubstore.SalaryLog
@@ -301,6 +305,14 @@ type RouteHandler struct {
 	robotsMu       sync.Mutex
 	robotsCache    map[string]outboundRobotsEntry
 	robotsInFlight map[string]chan struct{}
+
+	mcpCallsMu     sync.Mutex
+	mcpCallsByUser map[string]int
+
+	keyedMu        sync.Mutex
+	keyedHostLocks map[string]*sync.Mutex
+	keyedLastFetch map[string]time.Time
+	keyedSleep     func(context.Context, time.Duration) error
 }
 
 func newPublicEgressClient() *http.Client {
@@ -341,6 +353,7 @@ func NewRouteHandler(deps RouteDeps) *RouteHandler {
 		deps: deps, mem: NewMemoryRouteStore(), catSt: catSt, opCli: opCli, pubCli: pubCli, salaries: salaries, jobs: newBackgroundJobs(),
 		jobPages: jobs.NewPageCache(), jobBoards: jobs.NewMemoryBoardStore(), shopHosts: newShopifyHostCache(),
 		robotsCache: make(map[string]outboundRobotsEntry), robotsInFlight: make(map[string]chan struct{}),
+		mcpCallsByUser: make(map[string]int), keyedHostLocks: make(map[string]*sync.Mutex), keyedLastFetch: make(map[string]time.Time),
 	}
 	h.deps.DispatchFetch = h.withSafeAddresses(deps.DispatchFetch)
 	return h

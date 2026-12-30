@@ -442,8 +442,15 @@ func readWanted(in SearchInput) wanted {
 		LiveFetch: in.AllowLiveFetch, Rerank: p.Rerank, Target: firstNonNil(p.Target, "auto"), Site: p.Site, Chunks: 3,
 		PageText: in.AllowLiveFetch && truthy(firstNonNil(p.RawContentSnake, p.RawContent)), DropFlagged: p.CheckForInjected == true,
 	}
-	if n, ok := firstNonNil(p.ChunksSnake, p.Chunks).(float64); ok {
-		w.Chunks = int(math.Floor(min(10, max(1, n))))
+	if n, ok := firstNonNil(p.ChunksSnake, p.Chunks).(float64); ok && !math.IsNaN(n) && !math.IsInf(n, 0) {
+		f := math.Floor(n)
+		if f < 1 {
+			w.Chunks = 1
+		} else if f > 10 {
+			w.Chunks = 10
+		} else {
+			w.Chunks = int(f)
+		}
 	}
 	return w
 }
@@ -467,6 +474,8 @@ func (s *Search) Step(h *Health, ev SearchEvent) SearchAction {
 		case toCollection:
 			if ev.Failure == "" { // a collection that was never written to can have no tables yet
 				s.Collections[c.Slot].Items = ShapeCollectionHits(ev.Hits, s.Filters)
+			} else if !strings.Contains(strings.ToLower(ev.Failure), "no such table") {
+				s.MapErrors = append(s.MapErrors, ProviderError{s.Collections[c.Slot].Provider, ErrorCode(ev.Failure)})
 			}
 		case toSiteMap:
 			s.siteMapReplied(c, ev)
@@ -897,7 +906,10 @@ func (s *Search) startSiteMaps(act *SearchAction) {
 		if u, err := url.Parse(site); err == nil && u.Hostname() != "" {
 			host = u.Hostname()
 		}
-		payload := s.nodePayload(map[string]any{"url": site, "limit": max(10, s.Plan.MaxResults*2), "fastEdgeMap": s.Plan.HasExternal})
+		payload := s.nodePayload(map[string]any{"url": site, "limit": max(10, s.Plan.MaxResults*2), "fastEdgeMap": s.Plan.HasExternal, "ephemeral": true})
+		if s.Want.Private {
+			payload["visibility"] = "private"
+		}
 		if terms := s.Plan.EdgeMap.FilterTerms; terms != "" {
 			payload["search"] = terms
 		}
@@ -986,7 +998,14 @@ func (s *Search) tryArticle(act *SearchAction) {
 }
 
 func (s *Search) articleReplied(ev SearchEvent) {
-	if ev.Failure != "" || ev.Status != statusOK {
+	if ev.Failure != "" {
+		s.MapErrors = append(s.MapErrors, ProviderError{"wikipedia-direct", ErrorCode(ev.Failure)})
+		return
+	}
+	if ev.Status != statusOK {
+		if ev.Status != 404 {
+			s.MapErrors = append(s.MapErrors, ProviderError{"wikipedia-direct", fmt.Sprintf("http_%d", ev.Status)})
+		}
 		return
 	}
 	article := extract.ParseWikipediaArticleURL(cmp.Or(ev.FinalURL, s.Plan.Wikipedia.GuessURL))

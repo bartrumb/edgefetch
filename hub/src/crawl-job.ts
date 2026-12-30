@@ -70,9 +70,13 @@ const crawlPagesTable = (db: D1Database) =>
          r2_key TEXT,
          markdown_inline TEXT,
          fetched_at INTEGER NOT NULL,
-         warnings_json TEXT
+         warnings_json TEXT,
+         blocked_json TEXT
        )`,
-    columns: [{ column: 'warnings_json', alterSql: 'ALTER TABLE private_crawl_pages ADD COLUMN warnings_json TEXT' }],
+    columns: [
+      { column: 'warnings_json', alterSql: 'ALTER TABLE private_crawl_pages ADD COLUMN warnings_json TEXT' },
+      { column: 'blocked_json', alterSql: 'ALTER TABLE private_crawl_pages ADD COLUMN blocked_json TEXT' },
+    ],
     index: 'CREATE INDEX IF NOT EXISTS private_crawl_pages_idx ON private_crawl_pages(crawl_id, user_id, fetched_at ASC)',
   });
 
@@ -159,6 +163,7 @@ interface CrawlProgress {
   fetched: number;
   failed: number;
   trace: Array<Record<string, unknown>>;
+  blocked?: Record<string, unknown>;
 }
 
 interface CrawlRun {
@@ -175,9 +180,11 @@ interface CrawlRun {
 /** No node could read the next pages now. */
 class CrawlStepFailed extends Error {
   readonly httpStatus?: number;
-  constructor(message: string, httpStatus?: number) {
+  readonly blocked?: Record<string, unknown>;
+  constructor(message: string, httpStatus?: number, blocked?: Record<string, unknown>) {
     super(message);
     this.httpStatus = httpStatus;
+    this.blocked = blocked;
   }
 }
 
@@ -231,17 +238,30 @@ async function crawlStep(run: CrawlRun, progress: CrawlProgress, seconds: number
   const { data, state, ...reply } = answer.body;
   const pages = (data ?? []) as NodeCrawlPage[];
   const { state: _before, ...soFar } = progress;
-  const step = callCoreWasm<{ progress: CrawlProgress; problem: string; mayRetry: boolean }>('crawl_step', {
+  const step = callCoreWasm<{ progress: CrawlProgress; problem: string; mayRetry: boolean; blocked?: Record<string, unknown> }>('crawl_step', {
     progress: soFar,
     answer: { status: answer.status, pages: pages.length, reply },
   });
-  if (step.problem) throw step.mayRetry ? new CrawlStepFailed(step.problem, answer.status) : new NonRetryableError(step.problem);
+  if (step.problem) {
+    const err = step.mayRetry ? new CrawlStepFailed(step.problem, answer.status, step.blocked) : new NonRetryableError(step.problem);
+    if (!step.mayRetry && step.blocked) {
+      (err as unknown as { blocked?: Record<string, unknown> }).blocked = step.blocked;
+    }
+    throw err;
+  }
 
-  const next = { ...step.progress, state };
+  const next: CrawlProgress = { ...step.progress, state };
   for (const page of pages) await storeCrawledPage(run, userId, page);
   const db = env.META!;
-  for (const e of (reply.errors ?? []) as Array<{ url: string; status?: number; outcome?: string; error?: string }>) {
-    await insertCrawlPage(db, { crawlId: run.crawlId, userId, url: e.url, status: e.status ?? 0, outcome: e.outcome || e.error || 'error' });
+  for (const e of (reply.errors ?? []) as Array<{ url: string; status?: number; outcome?: string; error?: string; blocked?: Record<string, unknown> }>) {
+    await insertCrawlPage(db, {
+      crawlId: run.crawlId,
+      userId,
+      url: e.url,
+      status: e.status ?? 0,
+      outcome: e.outcome || e.error || 'error',
+      ...(e.blocked && typeof e.blocked === 'object' && !Array.isArray(e.blocked) ? { blocked: e.blocked } : {}),
+    });
   }
   await db
     .prepare('UPDATE crawls SET discovered_count = ?, fetched_count = ?, failed_count = ?, updated_at = ? WHERE id = ?')
@@ -317,12 +337,24 @@ async function storeCrawledPage(run: CrawlRun, userId: string, page: NodeCrawlPa
 /** A repeated step stores no page twice. */
 async function insertCrawlPage(
   db: D1Database,
-  p: { crawlId: string; userId: string; url: string; status: number; outcome: string; title?: string; sha?: string; r2Key?: string; inline?: string; warnings?: string[] },
+  p: {
+    crawlId: string;
+    userId: string;
+    url: string;
+    status: number;
+    outcome: string;
+    title?: string;
+    sha?: string;
+    r2Key?: string;
+    inline?: string;
+    warnings?: string[];
+    blocked?: Record<string, unknown>;
+  },
 ): Promise<void> {
   await db
     .prepare(
-      `INSERT INTO private_crawl_pages (crawl_id, user_id, url, status, outcome, title, content_sha256, r2_key, markdown_inline, fetched_at, warnings_json)
-       SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+      `INSERT INTO private_crawl_pages (crawl_id, user_id, url, status, outcome, title, content_sha256, r2_key, markdown_inline, fetched_at, warnings_json, blocked_json)
+       SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
        WHERE NOT EXISTS (SELECT 1 FROM private_crawl_pages WHERE crawl_id = ? AND user_id = ? AND url = ?)`,
     )
     .bind(
@@ -337,6 +369,7 @@ async function insertCrawlPage(
       p.inline ?? null,
       Date.now(),
       p.warnings ? JSON.stringify(p.warnings) : null,
+      p.blocked ? JSON.stringify(p.blocked) : null,
       p.crawlId,
       p.userId,
       p.url,
@@ -344,7 +377,13 @@ async function insertCrawlPage(
     .run();
 }
 
-async function finishCrawl(run: CrawlRun, progress: CrawlProgress, problem?: string, httpStatus?: number): Promise<CrawlOutcome> {
+async function finishCrawl(
+  run: CrawlRun,
+  progress: CrawlProgress,
+  problem?: string,
+  httpStatus?: number,
+  blockedOverride?: Record<string, unknown>,
+): Promise<CrawlOutcome> {
   const { options, crawlId, rootUrl } = run;
   const counts = { fetchedCount: progress.fetched, failedCount: progress.failed, discoveredCount: progress.discovered };
   if (await isCancelled(run)) return { status: 'cancelled', ...counts };
@@ -353,18 +392,23 @@ async function finishCrawl(run: CrawlRun, progress: CrawlProgress, problem?: str
   const now = Date.now();
   const traceJson = progress.trace.length > 0 ? JSON.stringify(progress.trace) : null;
   const errStatus = httpStatus ?? null;
+  const blocked = blockedOverride ?? progress.blocked;
+  const blockedJson = blocked && Object.keys(blocked).length > 0 ? JSON.stringify(blocked) : null;
+  const jsonSetArgs: string[] = [];
   const extraBinds: Array<string | number> = [];
-  let optionsExpr = 'options_json';
-  if (traceJson !== null && errStatus !== null) {
-    optionsExpr = `json_set(options_json, '$.trace', json(?), '$.errorStatus', ?)`;
-    extraBinds.push(traceJson, errStatus);
-  } else if (traceJson !== null) {
-    optionsExpr = `json_set(options_json, '$.trace', json(?))`;
+  if (traceJson !== null) {
+    jsonSetArgs.push("'$.trace', json(?)");
     extraBinds.push(traceJson);
-  } else if (errStatus !== null) {
-    optionsExpr = `json_set(options_json, '$.errorStatus', ?)`;
+  }
+  if (errStatus !== null) {
+    jsonSetArgs.push("'$.errorStatus', ?");
     extraBinds.push(errStatus);
   }
+  if (blockedJson !== null) {
+    jsonSetArgs.push("'$.blocked', json(?)");
+    extraBinds.push(blockedJson);
+  }
+  const optionsExpr = jsonSetArgs.length > 0 ? `json_set(options_json, ${jsonSetArgs.join(', ')})` : 'options_json';
   await run.env
     .META!.prepare(
       `UPDATE crawls
@@ -393,6 +437,7 @@ async function finishCrawl(run: CrawlRun, progress: CrawlProgress, problem?: str
     ...(endProblem !== undefined ? { error: endProblem } : {}),
     ...(httpStatus !== undefined ? { httpStatus } : {}),
     ...(progress.trace.length > 0 ? { trace: progress.trace } : {}),
+    ...(blocked && Object.keys(blocked).length > 0 ? { blocked } : {}),
   };
 }
 
@@ -404,6 +449,7 @@ export interface CrawlOutcome {
   error?: string;
   httpStatus?: number;
   trace?: Array<Record<string, unknown>>;
+  blocked?: Record<string, unknown>;
 }
 
 /** Runs a crawl inside one request, for at most `maxRuntimeMs`. A hub with Workflows uses CrawlWorkflow instead. */
@@ -428,7 +474,13 @@ export async function executeCrawlJob(params: CrawlRun & { maxRuntimeMs?: number
     return await finishCrawl(params, progress);
   } catch (err) {
     const httpStatus = err instanceof CrawlStepFailed ? err.httpStatus : undefined;
-    return finishCrawl(params, progress, err instanceof Error ? err.message : String(err), httpStatus);
+    const blocked =
+      err instanceof CrawlStepFailed
+        ? err.blocked
+        : err && typeof err === 'object' && 'blocked' in err
+          ? (err as { blocked?: Record<string, unknown> }).blocked
+          : undefined;
+    return finishCrawl(params, progress, err instanceof Error ? err.message : String(err), httpStatus, blocked);
   }
 }
 
@@ -543,7 +595,7 @@ export async function waitForSmallCrawl(params: {
   waitMs?: number;
   now?: () => number;
   sleep?: (ms: number) => Promise<void>;
-}): Promise<{ crawl: Record<string, unknown>; errorStatus?: number } | null> {
+}): Promise<{ crawl: Record<string, unknown>; errorStatus?: number; blocked?: Record<string, unknown> } | null> {
   const now = params.now ?? Date.now;
   const sleep = params.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
   const startMs = now();
@@ -565,7 +617,11 @@ export async function waitForSmallCrawl(params: {
       remainingMs: startMs + waitLimit - now(),
     });
     if (poll.terminal) {
-      return { crawl: st.crawl, ...(st.errorStatus !== undefined ? { errorStatus: st.errorStatus } : {}) };
+      return {
+        crawl: st.crawl,
+        ...(st.errorStatus !== undefined ? { errorStatus: st.errorStatus } : {}),
+        ...(st.blocked ? { blocked: st.blocked } : {}),
+      };
     }
     if (poll.giveUp) return null;
     await sleep(poll.sleepMs);
@@ -583,7 +639,10 @@ export async function getCrawlJobStatus(params: {
   offsetStr?: string;
   limitStr?: string;
   now?: number;
-}): Promise<{ ok: true; crawl: Record<string, unknown>; errorStatus?: number } | { ok: false; status: number; error: string }> {
+}): Promise<
+  | { ok: true; crawl: Record<string, unknown>; errorStatus?: number; blocked?: Record<string, unknown> }
+  | { ok: false; status: number; error: string }
+> {
   const { crawlId, metaDb, bucket, offset, limit, offsetStr, limitStr, now = Date.now() } = params;
   if (!metaDb) return { ok: false, status: 503, error: 'tracking_not_configured' };
   await crawlsTable(metaDb);
@@ -625,7 +684,7 @@ export async function getCrawlJobStatus(params: {
     .first<{ ok_cnt: number | null; fail_cnt: number | null; last_fetched_at: number | null }>()
     .catch(() => null);
 
-  const { record, ended, reply, isPrivate, allowedKeyPrefix, errorStatus, ...range } = callCoreWasm<CrawlState>('crawl_status', {
+  const { record, ended, reply, isPrivate, allowedKeyPrefix, errorStatus, blocked: crawlBlocked, ...range } = callCoreWasm<CrawlState>('crawl_status', {
     record: {
       id: row.id,
       userId: effectiveUserId,
@@ -661,7 +720,7 @@ export async function getCrawlJobStatus(params: {
     (
       await metaDb
         .prepare(
-          `SELECT url, status, outcome, title, r2_key, markdown_inline, fetched_at, warnings_json
+          `SELECT url, status, outcome, title, r2_key, markdown_inline, fetched_at, warnings_json, blocked_json
            FROM private_crawl_pages
            WHERE crawl_id = ? AND user_id = ?
            ORDER BY fetched_at ASC, id ASC
@@ -677,12 +736,26 @@ export async function getCrawlJobStatus(params: {
           markdown_inline: string | null;
           fetched_at: number;
           warnings_json: string | null;
+          blocked_json: string | null;
         }>()
     ).results ?? [];
+  let firstRowBlocked: Record<string, unknown> | undefined;
   const data = await Promise.all(
     rows.map(async (p) => {
       const stored = bucket && p.r2_key?.startsWith(allowedKeyPrefix) ? await bucket.get(p.r2_key) : null;
       const markdown = stored ? await stored.text() : p.markdown_inline;
+      let parsedBlocked: Record<string, unknown> | undefined;
+      if (p.blocked_json) {
+        try {
+          const b = JSON.parse(p.blocked_json) as unknown;
+          if (b && typeof b === 'object' && !Array.isArray(b)) {
+            parsedBlocked = b as Record<string, unknown>;
+            if (!firstRowBlocked) firstRowBlocked = parsedBlocked;
+          }
+        } catch {
+          // ignore malformed stored JSON
+        }
+      }
       return {
         url: p.url,
         status: p.status,
@@ -691,12 +764,18 @@ export async function getCrawlJobStatus(params: {
         ...(p.title ? { title: p.title } : {}),
         ...(markdown !== null ? { markdown } : {}),
         ...(p.warnings_json ? { warnings: JSON.parse(p.warnings_json) as string[] } : {}),
+        ...(parsedBlocked ? { blocked: parsedBlocked } : {}),
         fetchedAt: p.fetched_at,
       };
     }),
   );
-
-  return { ok: true, crawl: { ...reply, data }, ...(errorStatus !== undefined ? { errorStatus } : {}) };
+  const effectiveBlocked = crawlBlocked ?? firstRowBlocked;
+  return {
+    ok: true,
+    crawl: { ...reply, ...(effectiveBlocked && !reply.blocked ? { blocked: effectiveBlocked } : {}), data },
+    ...(errorStatus !== undefined ? { errorStatus } : {}),
+    ...(effectiveBlocked ? { blocked: effectiveBlocked } : {}),
+  };
 }
 
 /** A crawl as Go describes it (`internal/crawljob`): its record brought up to date, and the reply without the pages. */
@@ -710,6 +789,7 @@ interface CrawlState {
   isPrivate: boolean;
   allowedKeyPrefix: string;
   errorStatus?: number;
+  blocked?: Record<string, unknown>;
 }
 
 export async function cancelCrawlJob(

@@ -9,7 +9,13 @@ from typing import Any, Dict, Optional
 from unittest import mock
 
 import edgefetch_client
-from edgefetch_client import EdgeFetchClient, EdgeFetchError, _CrossOriginAuthStripRedirectHandler
+from edgefetch_client import (
+    EdgeFetchAuthError,
+    EdgeFetchClient,
+    EdgeFetchError,
+    EdgeFetchRateLimitError,
+    _CrossOriginAuthStripRedirectHandler,
+)
 
 
 TRACE_A = "00-0123456789abcdef0123456789abcdef-1111111111111111-01"
@@ -544,6 +550,89 @@ class TestEdgeFetchPythonSDK(unittest.TestCase):
         with self.assertRaises(json.JSONDecodeError):
             client.scrape("https://example.com")
         self.assertEqual(calls, 1)
+
+    def test_catalog_records_filter_path_encoding_and_retry_after_errors(self) -> None:
+        calls = []
+
+        def fake_opener(req: urllib.request.Request, _timeout: float) -> _FakeResp:
+            body_raw = req.data.decode("utf-8") if req.data else None
+            calls.append((req.get_method(), req.full_url, json.loads(body_raw) if body_raw else None))
+            return _FakeResp({"ok": True})
+
+        client = EdgeFetchClient(token="tok", base_url="https://hub.example.com", opener=fake_opener)
+        client.catalog("https://shop.example.com", maxPages=2, sync=True)
+        client.get_catalog("cat/1?x=2")
+        client.get_catalog_records(
+            "cat/1?x=2",
+            cursor="cur_2",
+            tag=["sale", "new"],
+            in_stock_only=True,
+            min_price=10,
+            max_price=99.5,
+            query="shirt",
+            query_fields=["title", "sku"],
+            limit=25,
+        )
+        client.cancel_crawl("crawl/9")
+        client.cancel_batch_scrape("batch/9")
+
+        self.assertEqual(calls[0][0], "POST")
+        self.assertEqual(calls[0][1], "https://hub.example.com/v1/catalog")
+        self.assertEqual(calls[0][2], {"url": "https://shop.example.com", "maxPages": 2, "sync": True})
+        self.assertEqual(calls[1][1], "https://hub.example.com/v1/catalog/cat%2F1%3Fx%3D2")
+        self.assertEqual(
+            calls[2][1],
+            "https://hub.example.com/v1/catalog/cat%2F1%3Fx%3D2/records?"
+            "limit=25&cursor=cur_2&tag=sale&tag=new&inStockOnly=true&minPrice=10&maxPrice=99.5&query=shirt&queryFields=title&queryFields=sku",
+        )
+        self.assertEqual(calls[3], ("DELETE", "https://hub.example.com/v1/crawl/crawl%2F9", None))
+        self.assertEqual(calls[4], ("DELETE", "https://hub.example.com/v1/batch/scrape/batch%2F9", None))
+
+        def rate_limit_opener(req: urllib.request.Request, _timeout: float) -> _FakeResp:
+            raise urllib.error.HTTPError(
+                req.full_url,
+                429,
+                "Too Many Requests",
+                hdrs=_make_http_message("Retry-After: 42\n"),
+                fp=io.BytesIO(b'{"error":"rate_limited","message":"slow down"}'),
+            )
+
+        rl_client = EdgeFetchClient(token="tok", base_url="https://hub.example.com", opener=rate_limit_opener)
+        with self.assertRaises(EdgeFetchRateLimitError) as ctx:
+            rl_client.capabilities()
+        self.assertIsInstance(ctx.exception, EdgeFetchError)
+        self.assertEqual(ctx.exception.status, 429)
+        self.assertEqual(ctx.exception.retry_after, 42.0)
+        self.assertEqual(ctx.exception.retryAfter, 42.0)
+        self.assertTrue(ctx.exception.retryable)
+
+        def auth_opener(req: urllib.request.Request, _timeout: float) -> _FakeResp:
+            raise urllib.error.HTTPError(
+                req.full_url,
+                403,
+                "Forbidden",
+                hdrs=_make_http_message(""),
+                fp=io.BytesIO(b'{"error":"forbidden","message":"denied","retryAfterSec":7}'),
+            )
+
+        auth_client = EdgeFetchClient(token="tok", base_url="https://hub.example.com", opener=auth_opener)
+        with self.assertRaises(EdgeFetchAuthError) as auth_ctx:
+            auth_client.capabilities()
+        self.assertEqual(auth_ctx.exception.status, 403)
+        self.assertEqual(auth_ctx.exception.retry_after, 7.0)
+        self.assertFalse(auth_ctx.exception.retryable)
+
+    def test_retry_after_naive_http_date_treated_as_utc(self) -> None:
+        # RFC 9110 / asctime HTTP-date without timezone info must be interpreted as UTC, not local time.
+        fixed_now = 1_700_000_000.0  # 2023-11-14 22:13:20 UTC
+        with mock.patch("edgefetch_client.time.time", return_value=fixed_now):
+            # 60 seconds after fixed_now in UTC, written in asctime format (naive datetime from parsedate_to_datetime)
+            naive_asctime = "Tue Nov 14 22:14:20 2023"
+            sec = edgefetch_client._parse_retry_after_seconds(naive_asctime, {})
+            self.assertEqual(sec, 60.0)
+            # Also verify standard IMF-fixdate GMT string produces the exact same result.
+            imf_gmt = "Tue, 14 Nov 2023 22:14:20 GMT"
+            self.assertEqual(edgefetch_client._parse_retry_after_seconds(imf_gmt, {}), 60.0)
 
 
 if __name__ == "__main__":

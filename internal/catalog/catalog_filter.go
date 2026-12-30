@@ -151,22 +151,24 @@ func normalizedQueryFields(fields []string) map[string]bool {
 		return nil
 	}
 	out := make(map[string]bool, len(fields))
-	for _, f := range fields {
-		switch strings.ToLower(strings.TrimSpace(f)) {
-		case "title":
-			out["title"] = true
-		case "handle":
-			out["handle"] = true
-		case "sku":
-			out["sku"] = true
-		case "producttype", "product_type", "type":
-			out["productType"] = true
-		case "vendor":
-			out["vendor"] = true
-		case "varianttitle", "variant_title", "variant":
-			out["variantTitle"] = true
-		case "tags", "tag":
-			out["tags"] = true
+	for _, raw := range fields {
+		for _, f := range strings.Split(raw, ",") {
+			switch strings.ToLower(strings.TrimSpace(f)) {
+			case "title":
+				out["title"] = true
+			case "handle":
+				out["handle"] = true
+			case "sku":
+				out["sku"] = true
+			case "producttype", "product_type", "type":
+				out["productType"] = true
+			case "vendor":
+				out["vendor"] = true
+			case "varianttitle", "variant_title", "variant":
+				out["variantTitle"] = true
+			case "tags", "tag":
+				out["tags"] = true
+			}
 		}
 	}
 	if len(out) == 0 {

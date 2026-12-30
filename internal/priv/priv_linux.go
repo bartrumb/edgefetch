@@ -426,15 +426,17 @@ func DropRoot() error {
 }
 
 func dropRootWith(d privDeps) error {
-	if d.geteuid() != 0 {
+	if d.geteuid() != 0 && d.getuid() != 0 {
 		if d.getegid() == 0 || d.getgid() == 0 {
 			return errors.New("refusing to run as non-root UID with root GID/EGID 0")
 		}
-		if groups, gErr := d.getgroups(); gErr == nil {
-			for _, g := range groups {
-				if g == 0 {
-					return errors.New("refusing to run as non-root UID with supplementary group 0")
-				}
+		groups, gErr := d.getgroups()
+		if gErr != nil {
+			return fmt.Errorf("verify supplementary groups: %w", gErr)
+		}
+		for _, g := range groups {
+			if g == 0 {
+				return errors.New("refusing to run as non-root UID with supplementary group 0")
 			}
 		}
 		// Best-effort hardening when started directly as unprivileged UID (e.g. USER 65532 or su-exec 65532:65532);

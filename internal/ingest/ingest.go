@@ -322,13 +322,19 @@ type PageBody struct {
 // PlanBodies returns the stored bodies to verify, the pages sorted by PageID (or URL when PageID is absent), and the
 // pages grouped by contentSha256 so the caller never duplicates sorting or grouping.
 func PlanBodies(items []Item, fetchedAt int64) (bodies []StoredBody, pages []PageBody, pagesByContentSHA map[string][]PageBody) {
-	byBlob, byURL := map[string]StoredBody{}, map[string]PageBody{}
+	type bodyKey struct {
+		blobSHA256    string
+		contentSHA256 string
+		contentBytes  int64
+	}
+	byKey, byURL := map[bodyKey]StoredBody{}, map[string]PageBody{}
 	for _, item := range items {
 		a := item.Artifact
 		if a == nil || a.Retention != "stored" {
 			continue
 		}
-		byBlob[a.BlobSHA256] = StoredBody{a.BlobSHA256, a.ContentSHA256, a.ContentBytes, item.ContentType, item.URL}
+		k := bodyKey{blobSHA256: a.BlobSHA256, contentSHA256: a.ContentSHA256, contentBytes: a.ContentBytes}
+		byKey[k] = StoredBody{a.BlobSHA256, a.ContentSHA256, a.ContentBytes, item.ContentType, item.URL}
 		if item.Outcome == "ok" {
 			byURL[item.URL] = PageBody{
 				PageID:        PageID(item.URLSHA256),
@@ -339,13 +345,27 @@ func PlanBodies(items []Item, fetchedAt int64) (bodies []StoredBody, pages []Pag
 		}
 	}
 	bodies, pages = []StoredBody{}, []PageBody{}
-	for _, b := range byBlob {
+	for _, b := range byKey {
 		bodies = append(bodies, b)
 	}
 	for _, p := range byURL {
 		pages = append(pages, p)
 	}
-	slices.SortFunc(bodies, func(a, b StoredBody) int { return strings.Compare(a.BlobSHA256, b.BlobSHA256) })
+	slices.SortFunc(bodies, func(a, b StoredBody) int {
+		if cmp := strings.Compare(a.BlobSHA256, b.BlobSHA256); cmp != 0 {
+			return cmp
+		}
+		if cmp := strings.Compare(a.ContentSHA256, b.ContentSHA256); cmp != 0 {
+			return cmp
+		}
+		if a.ContentBytes < b.ContentBytes {
+			return -1
+		}
+		if a.ContentBytes > b.ContentBytes {
+			return 1
+		}
+		return 0
+	})
 	slices.SortFunc(pages, func(a, b PageBody) int {
 		if a.PageID != "" || b.PageID != "" {
 			if cmp := strings.Compare(a.PageID, b.PageID); cmp != 0 {
@@ -421,15 +441,19 @@ func Judge(claimed Content, recorded *Recorded, read *Content) Verdict {
 		}
 		return Verdict{Status: "verified", Tiers: tiers}
 	}
-	isAsRecorded := recorded != nil && recorded.SHA256 == read.SHA256
+	alreadyVerified := recorded != nil && recorded.Verified
+	bytesMatchRecorded := recorded != nil && (recorded.Bytes == nil || read.Bytes == nil || *recorded.Bytes == *read.Bytes)
+	isAsRecorded := recorded != nil && recorded.SHA256 == read.SHA256 && bytesMatchRecorded
+	verifiedNow := isAsRecorded && !alreadyVerified
 	if read.SHA256 != claimed.SHA256 {
 		v := rejected("content_hash_mismatch")
-		v.Stamp, v.Delete = isAsRecorded, !isAsRecorded
+		v.Delete = !alreadyVerified && !isAsRecorded
+		v.Stamp = !v.Delete && verifiedNow
 		return v
 	}
 	if wrongSize(*read) {
 		v := rejected("content_bytes_mismatch")
-		v.Delete = !isAsRecorded || recorded.Bytes == nil || *recorded.Bytes != *read.Bytes
+		v.Delete = !alreadyVerified && (!isAsRecorded || recorded.Bytes == nil)
 		return v
 	}
 	return Verdict{Status: "verified", Stamp: true}

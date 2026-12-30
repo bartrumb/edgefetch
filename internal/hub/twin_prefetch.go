@@ -216,7 +216,8 @@ func fetchTwinURL(ctx context.Context, cand twinCandidate, pageURL, fetchURL str
 	if tu, err := url.Parse(fetchURL); err != nil || allow(tu) != nil {
 		return nil, false
 	}
-	if cand.needsKey && fetchURL == cand.fetchURL {
+	keyedRes, hasKeyed := keyedTwinResultOf(ctx, fetchURL)
+	if !hasKeyed && cand.needsKey && fetchURL == cand.fetchURL {
 		if caller, _ := relayCallerOf(ctx); caller.OfficialAPIs[fetchURL].Status == 0 {
 			if !extract.HasPageBesidesAPI(cand.id, fetchURL, pageURL) {
 				return &PreFetchTwinDoc{
@@ -251,10 +252,19 @@ func fetchTwinURL(ctx context.Context, cand twinCandidate, pageURL, fetchURL str
 		req.SiteDoc = &crawl.SiteDocSpec{PageURL: pageURL, AllowPageKeyTwins: cand.pageKeyTwins}
 		req.StoreLarge = true
 	}
-	rep, via, err := fetch(twinCtx, crawl.FetchCall{
-		MaxSeconds: 45, Options: crawl.Options{Concurrency: 1, IncludeBody: true, MaxBytes: 8 << 20, RespectRobots: crawl.Bool(true)},
-		Requests: []crawl.Request{req},
-	})
+	var (
+		rep crawl.FetchReply
+		via string
+		err error
+	)
+	if hasKeyed {
+		rep, via = crawl.FetchReply{Results: []crawl.Result{keyedRes}}, "hub:official-api"
+	} else {
+		rep, via, err = fetch(twinCtx, crawl.FetchCall{
+			MaxSeconds: 45, Options: crawl.Options{Concurrency: 1, IncludeBody: true, MaxBytes: 8 << 20, RespectRobots: crawl.Bool(true)},
+			Requests: []crawl.Request{req},
+		})
+	}
 	if err != nil || len(rep.Results) == 0 {
 		twinSpan.SetAttribute("edgefetch.twin.hit", false)
 		twinSpan.End(false, "twin_fetch_failed")

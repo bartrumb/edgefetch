@@ -18,7 +18,7 @@ Upgrades wikidata.org/wiki/Q* to Special:EntityData/Q*.json (handling labels.en,
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `wikidata-openlibrary#twin-0` | hosts: `www.wikidata.org, wikidata.org`, prefix: `/wiki/Q`, `/wiki/{qidNum}` | Pure Data (`DSL v1`, `json` twin) | - |
+| `twin` | `wikidata-openlibrary#twin-0` | hosts: `www.wikidata.org, wikidata.org`, prefix: `/wiki/Q`, `/wiki/{qidNum}` | Pure Data (`DSL v2`, `json` twin) | - |
 | `twin` | `wikidata-openlibrary#twin-1` | hosts: `openlibrary.org, www.openlibrary.org`, `/isbn/{isbn}` | Pure Data (`DSL v1`, `json` twin) | - |
 
 ## Fixtures & Testing

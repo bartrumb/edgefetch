@@ -12,7 +12,7 @@ Extracts eBay item pricing, condition, MPN, strict GTIN, and search summaries vi
 ## Example URLs
 
 - `https://www.ebay.com/itm/133000133001`
-- `https://api.ebay.com/buy/browse/v1/item/v1|133000133001|0`
+- `https://api.ebay.com/buy/browse/v1/item/v1%7C133000133001%7C0`
 
 ## Routes
 

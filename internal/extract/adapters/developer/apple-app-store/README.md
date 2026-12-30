@@ -17,7 +17,7 @@ Extracts structured iOS/macOS App Store metadata (developer, rating, review coun
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `html` | `apple-app-store` | `*` | Pure Data (DSL v1 `dom`) | - |
+| `html` | `apple-app-store` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 

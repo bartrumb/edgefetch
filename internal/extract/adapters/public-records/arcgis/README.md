@@ -18,7 +18,7 @@ Upgrades public ArcGIS REST FeatureServer/MapServer layer URLs to ?f=json metada
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `arcgis` | `/{restPath...}` | Pure Data (`DSL v1`, `json` twin) | - |
+| `twin` | `arcgis` | `/{restPath...}` | Pure Data (`DSL v2`, `json` twin) | - |
 
 ## Fixtures & Testing
 

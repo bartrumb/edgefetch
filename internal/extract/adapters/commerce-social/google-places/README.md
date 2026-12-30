@@ -19,7 +19,7 @@ Extracts place details and text/nearby search results from the official Google P
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `google-places#twin-0` | equals: `/v1/places:searchText, /v1/places:searchNearby` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `google-places#twin-0` | hosts: `places.googleapis.com`, equals: `/v1/places:searchText`, query: `textQuery` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
 | `twin` | `google-places#twin-1` | hosts: `places.googleapis.com`, prefix: `/v1/places/` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
 
 ## Fixtures & Testing

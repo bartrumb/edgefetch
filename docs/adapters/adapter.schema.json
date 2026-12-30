@@ -594,6 +594,10 @@
         {
           "type": "string",
           "pattern": "^self/[a-z0-9][a-z0-9_.-]{0,95}$"
+        },
+        {
+          "type": "string",
+          "pattern": "^shared/[a-z0-9][a-z0-9_.-]{0,95}$"
         }
       ],
       "description": "Single-source-of-truth Go formatter reference (`shared/<pkg>`, `engines/<pkg>`, `self/<fn>`, or `legacy/<name>`). Mutually exclusive with `extract`, `dslV2`, and HTML `mode`."
@@ -642,6 +646,10 @@
         {
           "type": "string",
           "pattern": "^self/[a-z0-9][a-z0-9_.-]{0,95}$"
+        },
+        {
+          "type": "string",
+          "pattern": "^shared/[a-z0-9][a-z0-9_.-]{0,95}$"
         }
       ]
     },
@@ -685,6 +693,10 @@
         {
           "type": "string",
           "pattern": "^self/[a-z0-9][a-z0-9_.-]{0,95}$"
+        },
+        {
+          "type": "string",
+          "pattern": "^shared/[a-z0-9][a-z0-9_.-]{0,95}$"
         }
       ]
     },

@@ -25,7 +25,7 @@ Universal engine for hospital /cms-hpt.txt discovery files, bounded Range-stream
 | `twin` | `cms-price-transparency#twin-1` | `*` | `legacy/cms_mrf_json` ([formatHospitalPriceJSON](../../../regulators_health.go)) | Held on Go: parses hospital MRF CSV/TXT/JSON price-transparency schemas and streaming byte caps. |
 | `twin` | `cms-price-transparency#twin-2` | `*` | `legacy/cms_mrf_csv` ([formatHospitalPriceCSV](../../../regulators_health.go)) | Held on Go: parses hospital MRF CSV/TXT/JSON price-transparency schemas and streaming byte caps. |
 | `twin` | `cms-price-transparency#twin-3` | hosts: `transparency-in-coverage.uhc.com`, prefix: `/api/v1/uhc/blobs` | `legacy/cms_mrf_json` ([formatHospitalPriceJSON](../../../regulators_health.go)) | Held on Go: parses hospital MRF CSV/TXT/JSON price-transparency schemas and streaming byte caps. |
-| `twin` | `cms-price-transparency#twin-4` | `*` \| `*` \| `*` | `legacy/cms_mrf_json` ([formatHospitalPriceJSON](../../../regulators_health.go)) | Held on Go: parses hospital MRF CSV/TXT/JSON price-transparency schemas and streaming byte caps. |
+| `twin` | `cms-price-transparency#twin-4` | `*` \| `*` \| `*` \| `*` \| `*` \| `*` \| `*` \| `*` \| `*` \| `*` \| `*` \| `*` \| `*` | `legacy/cms_mrf_json` ([formatHospitalPriceJSON](../../../regulators_health.go)) | Held on Go: parses hospital MRF CSV/TXT/JSON price-transparency schemas and streaming byte caps. |
 | `html` | `cms-price-transparency` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing

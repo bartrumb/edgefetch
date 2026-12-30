@@ -18,12 +18,13 @@ Upgrades rubygems.org gem pages (including pinned /gems/<gem>/versions/<ver> URL
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `rubygems#twin-0` | `/gems/{gem}/versions/{ver}` | Pure Data (`DSL v1`, `json` twin) | - |
-| `twin` | `rubygems#twin-1` | `/gems/{gem}` | Pure Data (`DSL v1`, `json` twin) | - |
+| `twin` | `rubygems#twin-0` | `/gems/{gem}/versions/{ver}` | Pure Data (`DSL v2`, `json` twin) | - |
+| `twin` | `rubygems#twin-1` | `/gems/{gem}` | Pure Data (`DSL v2`, `json` twin) | - |
 
 ## Fixtures & Testing
 
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/pinned-version.json`](./fixtures/pinned-version.json)
 
 ```bash
 npm --prefix hub run adapter:test -- rubygems

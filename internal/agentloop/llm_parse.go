@@ -303,7 +303,13 @@ func ParseProviderHTTPResponse(provider LLMProvider, status int, rawBody []byte,
 			} `json:"usage"`
 		}
 		if len(trimmedBody) > 0 && trimmedBody[0] == '{' {
-			_ = json.Unmarshal(trimmedBody, &wire)
+			if err := json.Unmarshal(trimmedBody, &wire); err != nil {
+				return LLMChatCompletionResult{
+					OK:        false,
+					ToolCalls: emptyCalls,
+					Error:     fmt.Sprintf("%s returned malformed JSON body: %v", label, err),
+				}
+			}
 		}
 		var textParts []string
 		toolCalls := make([]LLMToolCall, 0)
@@ -362,7 +368,13 @@ func ParseProviderHTTPResponse(provider LLMProvider, status int, rawBody []byte,
 			} `json:"candidates"`
 		}
 		if len(trimmedBody) > 0 && trimmedBody[0] == '{' {
-			_ = json.Unmarshal(trimmedBody, &wire)
+			if err := json.Unmarshal(trimmedBody, &wire); err != nil {
+				return LLMChatCompletionResult{
+					OK:        false,
+					ToolCalls: emptyCalls,
+					Error:     fmt.Sprintf("%s returned malformed JSON body: %v", label, err),
+				}
+			}
 		}
 		var textParts []string
 		toolCalls := make([]LLMToolCall, 0)
@@ -418,7 +430,13 @@ func ParseProviderHTTPResponse(provider LLMProvider, status int, rawBody []byte,
 			EvalCount       *int `json:"eval_count"`
 		}
 		if len(trimmedBody) > 0 && trimmedBody[0] == '{' {
-			_ = json.Unmarshal(trimmedBody, &wire)
+			if err := json.Unmarshal(trimmedBody, &wire); err != nil {
+				return LLMChatCompletionResult{
+					OK:        false,
+					ToolCalls: emptyCalls,
+					Error:     fmt.Sprintf("%s returned malformed JSON body: %v", label, err),
+				}
+			}
 		}
 		var msg *wireMsg
 		if len(wire.Choices) > 0 && wire.Choices[0].Message != nil {

@@ -279,6 +279,7 @@ async function agent(c: CompatCall): Promise<Answer | Response> {
     principal: c.principal,
     userId: c.userId,
     ...(c.vaultStore ? { vaultStore: c.vaultStore } : {}),
+    ...(c.federationPolicyOpts ? c.federationPolicyOpts() : {}),
     wantSseStream: (c.request.headers.get('accept') ?? '').toLowerCase().includes('text/event-stream'),
     ...(c.waitUntil ? { waitUntil: c.waitUntil } : {}),
     ...(c.tracer ? { tracer: c.tracer } : {}),

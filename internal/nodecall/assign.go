@@ -53,10 +53,20 @@ type Assignment struct {
 // AddressKey is how a node's public address is named next to site IDs.
 func AddressKey(ip string) string { return "ip:" + ip }
 
+// CanonicalStickyHost normalizes a host for sticky node pinning so apex and www. share one node
+// while preserving two-label hosts such as www.com.
+func CanonicalStickyHost(host string) string {
+	h := strings.TrimSuffix(strings.ToLower(strings.TrimSpace(host)), ".")
+	if bare, ok := strings.CutPrefix(h, "www."); ok && strings.Contains(bare, ".") {
+		return bare
+	}
+	return h
+}
+
 // Assign splits the pending requests over the nodes. Requests for one host go to one node while that may take them.
 func Assign(round Round) Assignment {
 	out := Assignment{Batches: []Batch{}, Pins: map[string]string{}, PinMs: PinTTL.Milliseconds()}
-	nodeOf := map[string]string{} // per host
+	nodeOf := map[string]string{} // per canonical host
 	wantSite := strings.ToLower(strings.TrimSpace(round.OnlySite))
 	nodes := make([]fleet.Node, 0, len(round.Nodes))
 	for _, n := range round.Nodes {
@@ -86,9 +96,13 @@ func Assign(round Round) Assignment {
 		if len(able) == 0 {
 			continue
 		}
-		chosen := nodeOf[request.Host]
-		if request.Host == "" || chosen == "" || !slices.ContainsFunc(able, func(n fleet.Node) bool { return n.SiteID == chosen }) {
-			pinned := round.Pins[request.Host]
+		stickyHost := CanonicalStickyHost(request.Host)
+		chosen := nodeOf[stickyHost]
+		if stickyHost == "" || chosen == "" || !slices.ContainsFunc(able, func(n fleet.Node) bool { return n.SiteID == chosen }) {
+			pinned := round.Pins[stickyHost]
+			if pinned == "" && stickyHost != request.Host {
+				pinned = round.Pins[request.Host]
+			}
 			if round.OnlySite != "" {
 				pinned = ""
 			}
@@ -104,10 +118,10 @@ func Assign(round Round) Assignment {
 					nodes[i].LastJobAt = stamp
 				}
 			}
-			if request.Host != "" {
-				nodeOf[request.Host] = chosen
+			if stickyHost != "" {
+				nodeOf[stickyHost] = chosen
 				if round.OnlySite == "" {
-					out.Pins[request.Host] = choice.Pin
+					out.Pins[stickyHost] = choice.Pin
 				}
 			}
 		}
@@ -155,8 +169,11 @@ func (round Round) able(place int, nodes []fleet.Node) []fleet.Node {
 			able = append(able, n)
 		}
 	}
-	if slices.ContainsFunc(round.Requests, func(r Request) bool { return r.MayRender || r.PDF }) {
-		able = preferring(able, fleet.BrowserCapability, "pdf-v1")
+	if request.MayRender {
+		able = preferring(able, fleet.BrowserCapability)
+	}
+	if request.PDF {
+		able = preferring(able, "pdf-v1")
 	}
 	if request.SiteDoc {
 		// A node without it cannot finish a feed over the byte cap.

@@ -264,6 +264,21 @@ func (r *Renderer) BrowserInfo() (version string, sandbox string) {
 	return r.browserVersion, r.sandboxState
 }
 
+// BrowserConfinement returns the runtime-measured host/container confinement summary when Chromium runs without its
+// inner OS sandbox ("off"), and "" otherwise.
+func (r *Renderer) BrowserConfinement() string {
+	if r == nil {
+		return ""
+	}
+	r.mu.Lock()
+	sb := r.sandboxState
+	r.mu.Unlock()
+	if sb != "off" {
+		return ""
+	}
+	return MeasureLinuxBrowserConfinement()
+}
+
 // Close terminates any active Chromium subprocess, loopback SSRF proxy, and temporary profile directory.
 func (r *Renderer) Close() error {
 	if r == nil {

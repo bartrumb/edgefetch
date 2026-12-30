@@ -489,6 +489,8 @@ func (p *page) bodyText() string {
 	text := strings.TrimSpace(p.lookup(name))
 	if text != "" && !p.isComposed(name) && p.isPlainText(name) {
 		text = escapePlainTextPreservingNewlines(text)
+	} else if text != "" {
+		text = convertMarkdownBodyHTML(normalizeBlankLineBeforeFences(text), p.opts.Sanitizer)
 	}
 	if text != "" && !strings.HasPrefix(text, "#") {
 		text = underHeading(p.spec.Emit.BodyFallbackHeading, text)

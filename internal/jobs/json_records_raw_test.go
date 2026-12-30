@@ -2,6 +2,7 @@ package jobs
 
 import (
 	"encoding/json"
+	"strings"
 	"testing"
 )
 
@@ -49,5 +50,32 @@ func TestFilterJSONRecordsRawContainerAndNonRecords(t *testing.T) {
 	}
 	if FilterJSONRecordsRaw("<html></html>", "") != nil || FilterJSONRecordsRaw(`{"a":`, "") != nil {
 		t.Fatalf("non-JSON must return nil")
+	}
+}
+
+func TestFilterJSONRecordsRawAndContainerKeyBounded(t *testing.T) {
+	var sb strings.Builder
+	sb.WriteString(`{"jobs":[`)
+	for i := 0; i <= MaxChunkJSONRecords; i++ {
+		if i > 0 {
+			sb.WriteByte(',')
+		}
+		sb.WriteString(`{"id":"1"}`)
+	}
+	sb.WriteString(`]}`)
+	tooMany := sb.String()
+	if got := RecordContainerKey(tooMany); got != "" {
+		t.Fatalf("RecordContainerKey(>MaxChunkJSONRecords) = %q, want empty", got)
+	}
+	if res := FilterJSONRecordsRaw(tooMany, `id=1`); res == nil || res.FilterApplied || res.JSON != tooMany || res.TotalRecords != 0 {
+		t.Fatalf("FilterJSONRecordsRaw(>MaxChunkJSONRecords) = %+v, want unfiltered original body", res)
+	}
+
+	oversized := `{"jobs":[{"id":"` + strings.Repeat("a", MaxChunkJSONBytes) + `"}]}`
+	if got := RecordContainerKey(oversized); got != "" {
+		t.Fatalf("RecordContainerKey(>MaxChunkJSONBytes) = %q, want empty", got)
+	}
+	if res := FilterJSONRecordsRaw(oversized, `id=1`); res != nil {
+		t.Fatalf("FilterJSONRecordsRaw(>MaxChunkJSONBytes) = %+v, want nil", res)
 	}
 }

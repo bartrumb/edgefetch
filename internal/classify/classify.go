@@ -101,6 +101,12 @@ func Classify(kind Kind, status int, header map[string][]string, body []byte) (O
 		return OutcomeOK, ""
 
 	case KindCatalog:
+		switch status {
+		case 404:
+			return OutcomeNotFound, fmt.Sprintf("HTTP %d", status)
+		case 410:
+			return OutcomeGone, fmt.Sprintf("HTTP %d", status)
+		}
 		if !ok {
 			return OutcomeError, fmt.Sprintf("HTTP %d", status)
 		}
@@ -191,6 +197,12 @@ func Classify(kind Kind, status int, header map[string][]string, body []byte) (O
 	}
 
 	// Default (`KindFeed`): HTTP 2xx JSON object containing a top-level `"products"` array.
+	switch status {
+	case 404:
+		return OutcomeNotFound, fmt.Sprintf("HTTP %d", status)
+	case 410:
+		return OutcomeGone, fmt.Sprintf("HTTP %d", status)
+	}
 	if !ok {
 		return OutcomeError, fmt.Sprintf("HTTP %d", status)
 	}
@@ -358,7 +370,8 @@ func AcceptFor(kind Kind, requested string) (string, error) {
 		}
 		return "application/json", nil
 	case KindPage:
-		if requested == DefaultHTMLFirstAccept || requested == DefaultAgentPageAccept || requested == NegotiatedMarkdownFallbackAccept {
+		if requested == DefaultHTMLFirstAccept || requested == DefaultAgentPageAccept || requested == NegotiatedMarkdownFallbackAccept ||
+			requested == "text/html" || requested == "text/markdown" || requested == "text/x-markdown" {
 			return requested, nil
 		}
 		return DefaultAgentPageAccept, nil

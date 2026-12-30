@@ -38,7 +38,7 @@ The command line and the MCP server make no calls except the ones you ask for, p
 `DO_NOT_TRACK=1` overrides those as well as the `/admin` release check. A running hub downloads a public
 tracker blocklist once a day, which nodes use in the pages a browser opens; `EDGEFETCH_TRACKER_LIST=off` stops it.
 
-## Do nearly 500 adapters not break all the time?
+## Do 442 adapters not break all the time?
 
 Some do. An adapter that finds nothing it recognizes returns nothing, and the page goes through the general converter
 instead. Nearly every adapter has a recorded response and a recorded result that the tests compare, which catches changes in our
@@ -49,7 +49,8 @@ cannot run code.
 ## What protects an agent from a malicious page?
 
 EdgeFetch removes scripts, comments, hidden elements and invisible characters, and escapes raw HTML that would otherwise
-survive into the Markdown. `checkPromptInjection` also flags text that looks like instructions to a model.
+survive into the Markdown. `/v1/scrape` runs passive prompt-injection scanning by default (`promptInjectionSuspected: true`
+when text looks like instructions to a model), and passing `checkPromptInjection: true` blocks the response with HTTP 403.
 
 This lowers the risk. It does not remove it: visible text can still try to mislead a model. Keep a person in the loop for
 anything an agent does that cannot be undone.

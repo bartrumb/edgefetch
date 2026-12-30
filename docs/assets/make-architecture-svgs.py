@@ -17,12 +17,29 @@ Usage:
 from __future__ import annotations
 
 import html
+import json
 import math
 import re
 from pathlib import Path
 from typing import Sequence
 
 OUT_DIR = Path(__file__).resolve().parent / "arch"
+LIVE_STATUS_PATH = Path(__file__).resolve().parents[1] / "adapters" / "live-status.json"
+
+
+def _load_adapter_counts() -> tuple[int, int, int, int, int, int]:
+    data = json.loads(LIVE_STATUS_PATH.read_text(encoding="utf-8"))
+    summary = data.get("summary") or {}
+    total = int(data.get("total") or len(data.get("adapters") or {}))
+    works = int(summary.get("works") or 0)
+    needs_key = int(summary.get("needs_key") or 0)
+    blocked = int(summary.get("blocked_by_site") or 0)
+    robots = int(summary.get("robots") or 0)
+    broken = int(summary.get("broken") or 0)
+    return total, works, needs_key, blocked, robots, broken
+
+
+ADAPTER_TOTAL, ADAPTER_WORKS, ADAPTER_KEY, ADAPTER_BLOCKED, ADAPTER_ROBOTS, ADAPTER_BROKEN = _load_adapter_counts()
 
 # Semantic accent palette (accessible on both dark #0B111A and light #F8FAFC backgrounds)
 AMBER = "#D97706"    # Callers, Entrypoints, Triggers, CLI Modes
@@ -512,7 +529,7 @@ def build_01() -> str:
     d.note(40, 696, 280, "Single static Go binary", AMBER, "check")
 
     d.zone(384, 124, 312, 710, "Shared Go Core (Native+WASI)", CYAN, "cpu")
-    d.card(400, 162, 280, 118, "Extraction & Adapters", ["492 YAML adapters, DSL v2,", "HTML to MD & PDF text."], VIOLET, "file-code", "extract · dsl · pdftext", emphasis=True)
+    d.card(400, 162, 280, 118, "Extraction & Adapters", [f"{ADAPTER_TOTAL} YAML adapters, DSL v2,", "HTML to MD & PDF text."], VIOLET, "file-code", "extract · dsl · pdftext", emphasis=True)
     d.card(400, 296, 280, 118, "Policy & Classification", ["WAF/CAPTCHA/402 checks,", "public IP & IsPrivate rules."], CORAL, "shield", "classify · publichost", emphasis=True)
     d.card(400, 430, 280, 118, "MCP & Artifact Paging", ["20 hub tools, AAD prep,", "cursor-based search."], ROSE, "lock", "mcpfed · mcpserver")
     d.card(400, 564, 280, 118, "Domain Engines", ["agentloop, jobs, company,", "catalog & search fusion."], CYAN, "layers", "agentloop · jobs")
@@ -602,7 +619,7 @@ def build_02() -> str:
     d.card(716, 908, 324, 70, "internal/classify", ["WAF, CAPTCHA, 402 & JS."], CORAL, "stop")
 
     d.zone(24, 1036, 1032, 118, "7 · Adapters, Extractors & Shared Leaves (17 packages)", VIOLET, "file-code")
-    d.card(40, 1060, 240, 80, "extract · dsl · adaptercompile", ["492 YAML & 64-LRU."], VIOLET, "file-code")
+    d.card(40, 1060, 240, 80, "extract · dsl · adaptercompile", [f"{ADAPTER_TOTAL} YAML & 64-LRU."], VIOLET, "file-code")
     d.card(294, 1060, 240, 80, "pdftext · docformat · charset", ["PDF, feeds, OpenAPI."], VIOLET, "archive")
     d.card(548, 1060, 240, 80, "htmlquote · inlinebody · passages · pagechange · ingest", ["Clean, cap & BM25."], VIOLET, "search")
     d.card(802, 1060, 240, 80, "storagekeys · artifact* · priv · release · otel · otlp · errorreport", ["Blobs, UID, OTLP."], ROSE, "database")
@@ -661,7 +678,7 @@ def build_03() -> str:
     d.card(736, 166, 174, 120, "WS Client", ["wss://hub/agent/ws", "1 MiB frames."], EMERALD, "network", "ws/client.go", emphasis=True)
     d.card(736, 326, 174, 120, "Relay Hub", ["Runs tools in Go", "off hub keys."], CYAN, "server", "agent/relay.go", emphasis=True)
     d.card(736, 486, 174, 120, "Batch Runner", ["Up to 4 hosts,", "PUT gzip to R2."], VIOLET, "bot", "agent/agent.go")
-    d.card(736, 646, 174, 108, "Fetch + CDP", ["robots.txt, SSRF,", "492 adapters."], CORAL, "shield", "crawl · browser")
+    d.card(736, 646, 174, 108, "Fetch + CDP", ["robots.txt, SSRF,", f"{ADAPTER_TOTAL} adapters."], CORAL, "shield", "crawl · browser")
 
     d.card(966, 290, 84, 150, "APIs", ["Keyed", "hub", "only."], ROSE, "key")
     d.card(966, 520, 84, 180, "Sites", ["Public", "HTTPS", "only."], CORAL, "globe")
@@ -775,8 +792,8 @@ def build_05() -> str:
         840,
         "05 · Declarative YAML Adapter Pipeline",
         "YAML definitions compiled into compiled.json.gz, lazily decoded via 64-entry LRU",
-        "492 ADAPTERS · 398 LIVE",
-        "Build-time compilation and runtime lazy-decoding pipeline for 492 declarative YAML site adapters executing in the 3-stage DSL v2 engine.",
+        f"{ADAPTER_TOTAL} ADAPTERS · {ADAPTER_WORKS} KEYLESS",
+        f"Build-time compilation and runtime lazy-decoding pipeline for {ADAPTER_TOTAL} declarative YAML site adapters executing in the 3-stage DSL v2 engine.",
         legend=[
             (AMBER, "Build / Regen"),
             (VIOLET, "Lazy Decode"),
@@ -790,15 +807,15 @@ def build_05() -> str:
     d.zone(382, 128, 316, 616, "Match & Lazy Decode", VIOLET, "zap")
     d.zone(740, 128, 316, 616, "3-Stage DSL v2 Engine", CYAN, "layers")
 
-    d.card(40, 174, 284, 130, "492 adapter.yaml", ["Pure data; rejects YAML", "anchors, aliases & tags."], AMBER, "file-code", "adapters/*/*")
+    d.card(40, 174, 284, 130, f"{ADAPTER_TOTAL} adapter.yaml", ["Pure data; rejects YAML", "anchors, aliases & tags."], AMBER, "file-code", "adapters/*/*")
     d.card(40, 344, 284, 130, "Compiler & Validator", ["Schema, route order,", "regex & golden checks."], AMBER, "check", "adaptercompile", emphasis=True)
     d.card(40, 514, 284, 130, "Embedded Bundle", ["Gzipped JSON built into", "Go & WASI binaries."], VIOLET, "archive", "compiled.json.gz", emphasis=True)
-    d.note(40, 678, 284, "398 work · 46 key · 25 WAF", EMERALD, "check")
+    d.note(40, 678, 284, f"{ADAPTER_WORKS} work · {ADAPTER_KEY} key · {ADAPTER_BLOCKED} WAF", EMERALD, "check")
 
     d.card(398, 174, 284, 130, "Host & Path Router", ["Exact sites first; generic", "platforms fallback after."], VIOLET, "radar", "ResolveTwin")
     d.card(398, 344, 284, 130, "64 KiB Probe Screen", ["Checks probeContains", "before full decode."], CORAL, "filter", "lazy_screen.go", emphasis=True)
     d.card(398, 514, 284, 130, "64-Entry Lazy LRU", ["Raw JSON until first hit", "for 128 MiB isolates."], VIOLET, "database", "dsl/lazy.go", emphasis=True)
-    d.note(398, 678, 284, "11 robots · 12 broken", CORAL, "stop")
+    d.note(398, 678, 284, f"{ADAPTER_ROBOTS} robots · {ADAPTER_BROKEN} broken", CORAL, "stop")
 
     d.card(756, 174, 284, 130, "1 · Source Readers", ["JSON, HTML DOM, 512 KiB", "hydration, RSS, CSV."], CYAN, "archive", "readers_*.go")
     d.card(756, 344, 284, 130, "2 · Ops & Variants", ["Transforms, <=2,000 rows,", "variants[].when."], CYAN, "git-branch", "ops_*.go", emphasis=True)

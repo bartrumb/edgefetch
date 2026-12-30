@@ -75,6 +75,25 @@ test('enforces witness test or golden for changed cited adapter IDs', () => {
   assert.equal(missing.ok, false);
   assert.match(missing.errors[0], /my-adapter/);
 
+  const unrelatedExtractTest = evaluateChangelogWitness({
+    changedFiles: ['CHANGELOG.md', 'internal/extract/adapters/gov/my-adapter/adapter.yaml', 'internal/extract/unrelated_test.go'],
+    changelogText: text,
+    addedLineNumbers: new Set([6]),
+    pathExists: alwaysExists,
+    witnessContents: { 'internal/extract/unrelated_test.go': '+func TestSomethingElse(t *testing.T) {}' },
+  });
+  assert.equal(unrelatedExtractTest.ok, false);
+  assert.match(unrelatedExtractTest.errors[0], /my-adapter/);
+
+  const targetedExtractTest = evaluateChangelogWitness({
+    changedFiles: ['CHANGELOG.md', 'internal/extract/adapters/gov/my-adapter/adapter.yaml', 'internal/extract/regression_test.go'],
+    changelogText: text,
+    addedLineNumbers: new Set([6]),
+    pathExists: alwaysExists,
+    witnessContents: { 'internal/extract/regression_test.go': '+// covers my-adapter headerless table' },
+  });
+  assert.equal(targetedExtractTest.ok, true);
+
   const ok = evaluateChangelogWitness({
     changedFiles: [
       'CHANGELOG.md',
@@ -138,7 +157,7 @@ test('parseAddedLineNumbers and extractAddedChangelogBullets match unified zero 
   assert.equal(bullets[0].section, 'added');
 });
 
-test('real v2.9.31 PR #764 range catches the two packages missing witness tests', (t) => {
+test('real v2.9.31 PR #764 range catches packages and adapters missing witness tests', (t) => {
   try {
     execFileSync('git', ['cat-file', '-e', 'a4fe2a71c^{commit}'], { cwd: repoRoot, stdio: 'ignore' });
     execFileSync('git', ['cat-file', '-e', '33662fa3f^{commit}'], { cwd: repoRoot, stdio: 'ignore' });
@@ -148,7 +167,10 @@ test('real v2.9.31 PR #764 range catches the two packages missing witness tests'
   }
   const res = runGuard('a4fe2a71c', '33662fa3f', repoRoot);
   assert.equal(res.ok, false);
-  assert.equal(res.errors.length, 2, res.errors.join('\n'));
+  assert.equal(res.errors.length, 5, res.errors.join('\n'));
   assert.match(res.errors[0], /internal\/nodecall/);
   assert.match(res.errors[1], /internal\/mcpserver/);
+  assert.match(res.errors[2], /jira-public/);
+  assert.match(res.errors[3], /maven-central/);
+  assert.match(res.errors[4], /nsf-awards/);
 });

@@ -62,11 +62,15 @@ func (h *RouteHandler) handleAsyncJobByID(w http.ResponseWriter, r *http.Request
 			return
 		}
 		okCancel := h.cancelJob(r.Context(), kind, id, p.EffectiveOwnerID())
-		st := http.StatusOK
 		if !okCancel {
-			st = http.StatusNotFound
+			writeJSON(w, http.StatusNotFound, map[string]any{"ok": false, "error": kind + "_not_found"})
+			return
 		}
-		writeJSON(w, st, map[string]any{"ok": okCancel, "id": id, "status": "cancelled"})
+		status := jobCancelled
+		if rec, found := h.getJob(r.Context(), kind, id, p.EffectiveOwnerID()); found && rec.Status != "" {
+			status = rec.Status
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "id": id, "status": status})
 		return
 	}
 	writeJSON(w, http.StatusMethodNotAllowed, map[string]any{"ok": false, "error": "method_not_allowed"})

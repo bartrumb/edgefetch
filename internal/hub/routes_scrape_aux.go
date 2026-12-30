@@ -15,6 +15,7 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/callerinput"
 	"github.com/bartrumb/edgefetch/v2/internal/classify"
 	"github.com/bartrumb/edgefetch/v2/internal/crawl"
+	"github.com/bartrumb/edgefetch/v2/internal/docformat"
 	"github.com/bartrumb/edgefetch/v2/internal/extract"
 	"github.com/bartrumb/edgefetch/v2/internal/ingest"
 	"github.com/bartrumb/edgefetch/v2/internal/otel"
@@ -82,9 +83,14 @@ func (h *RouteHandler) ExecuteInteract(ctx context.Context, payload map[string]a
 		return map[string]any{"ok": false, "error": "too_many_actions", "message": fmt.Sprintf("actions exceeds maximum of %d", browser.MaxInteractActions)}, "hub", http.StatusBadRequest
 	}
 	var actions []browser.InteractAction
-	if rawActs, ok := payload["actions"]; ok {
-		b, _ := json.Marshal(rawActs)
-		_ = json.Unmarshal(b, &actions)
+	if rawActs, ok := payload["actions"]; ok && rawActs != nil {
+		b, err := json.Marshal(rawActs)
+		if err != nil {
+			return map[string]any{"ok": false, "error": "invalid_actions", "message": err.Error()}, "hub", http.StatusBadRequest
+		}
+		if err := json.Unmarshal(b, &actions); err != nil {
+			return map[string]any{"ok": false, "error": "invalid_actions", "message": err.Error()}, "hub", http.StatusBadRequest
+		}
 	}
 	if len(actions) > browser.MaxInteractActions {
 		return map[string]any{"ok": false, "error": "too_many_actions", "message": fmt.Sprintf("actions exceeds maximum of %d", browser.MaxInteractActions)}, "hub", http.StatusBadRequest
@@ -401,8 +407,21 @@ func (h *RouteHandler) HandleIngestTab(w http.ResponseWriter, r *http.Request) {
 	}
 	span.SetAttribute("url.full", cleanURL)
 
-	md := strings.TrimSpace(extract.SanitizeScrapedMarkdown(clip.Markdown))
+	md := ""
 	title := strings.TrimSpace(extract.SanitizeScrapedMeta(clip.Title))
+	if strings.TrimSpace(clip.Markdown) != "" {
+		if stored := docformat.RenderStored(docformat.StoredInput{
+			Body:        clip.Markdown,
+			ContentType: "text/markdown; charset=utf-8",
+			URL:         cleanURL,
+			Title:       title,
+		}); stored != nil {
+			md = strings.TrimSpace(stored.Markdown)
+			if title == "" {
+				title = extract.SanitizeScrapedMeta(stored.Title)
+			}
+		}
+	}
 	if md == "" && strings.TrimSpace(clip.HTML) != "" {
 		onlyMain := clip.OnlyMainContent == nil || *clip.OnlyMainContent
 		doc := extract.ExtractHTMLDocumentFull(clip.HTML, extract.FullExtractOptions{BaseURL: cleanURL, OnlyMainContent: onlyMain})

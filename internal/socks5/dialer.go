@@ -148,7 +148,19 @@ func (d *Dialer) dialResolved(ctx context.Context, network, name string, port in
 		attempts    int
 	)
 	for _, a := range addrs {
+		if a.Zone() != "" {
+			if firstReject == nil {
+				firstReject = fmt.Errorf("%w: refusing zoned IPv6 target %s", politeness.ErrNonPublicPeer, a)
+			}
+			continue
+		}
 		a = a.Unmap()
+		if d.isProxyAuthority(a.String(), strconv.Itoa(port)) {
+			if firstReject == nil {
+				firstReject = errors.New("socks5: refusing to tunnel to the proxy's own address")
+			}
+			continue
+		}
 		if err := d.checkTarget(network, a, port); err != nil {
 			if firstReject == nil {
 				firstReject = err
@@ -247,10 +259,14 @@ func (c *tunnelConn) Write(b []byte) (int, error) {
 
 // hideProxy replaces both socket addresses in a read or write error with the target.
 func (c *tunnelConn) hideProxy(err error) error {
-	if op, ok := err.(*net.OpError); ok {
-		return &net.OpError{Op: op.Op, Net: op.Net, Addr: c.target, Err: op.Err}
+	if err == nil || errors.Is(err, io.EOF) {
+		return err
 	}
-	return err
+	var op *net.OpError
+	if errors.As(err, &op) {
+		return &net.OpError{Op: op.Op, Net: op.Net, Addr: c.target, Err: withoutAddr(op.Err)}
+	}
+	return withoutAddr(err)
 }
 
 // CloseWrite half-closes the connection when the underlying one can.
@@ -335,6 +351,9 @@ func (d *Dialer) handshake(conn net.Conn, host string, port int) error {
 		}
 		if _, err := io.ReadFull(conn, reply[:]); err != nil {
 			return fmt.Errorf("read auth status: %w", err)
+		}
+		if reply[0] != userPassVersion {
+			return fmt.Errorf("proxy answered with auth version %d", reply[0])
 		}
 		if reply[1] != 0x00 {
 			// Never echo the credentials.

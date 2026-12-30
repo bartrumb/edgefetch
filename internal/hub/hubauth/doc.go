@@ -22,6 +22,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"net"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -35,6 +36,7 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/hubrules"
 	"github.com/bartrumb/edgefetch/v2/internal/mcpfed"
 	"github.com/bartrumb/edgefetch/v2/internal/otel"
+	"github.com/bartrumb/edgefetch/v2/internal/politeness"
 	"github.com/bartrumb/edgefetch/v2/internal/release"
 )
 
@@ -162,6 +164,7 @@ type Config struct {
 	Getenv                                      func(string) string
 	Logger                                      *slog.Logger
 	HTTPClient                                  *http.Client
+	CIMDHTTPClient                              *http.Client
 	OtelExporter                                *otel.Exporter
 	Now                                         func() time.Time
 	Callbacks                                   Callbacks
@@ -243,6 +246,7 @@ type Manager struct {
 	cfg                                    Config
 	stateFilePath, signingSecret, vaultKey string
 	httpClient                             *http.Client
+	cimdClient                             *http.Client
 
 	mu            sync.Mutex
 	st            persistedState
@@ -295,6 +299,23 @@ func NewManager(cfg Config) (*Manager, error) {
 			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 		}
 	}
+	cimdClient := cfg.CIMDHTTPClient
+	if cimdClient == nil {
+		dialer := &net.Dialer{
+			Timeout: 5 * time.Second,
+			Control: politeness.RejectNonPublicPeer,
+		}
+		cimdClient = &http.Client{
+			Timeout: 5 * time.Second,
+			Transport: &http.Transport{
+				Proxy:                 nil,
+				DialContext:           dialer.DialContext,
+				TLSHandshakeTimeout:   5 * time.Second,
+				ResponseHeaderTimeout: 5 * time.Second,
+			},
+			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+		}
+	}
 	vaultKey, err := resolveVaultKey(cfg)
 	if err != nil {
 		return nil, err
@@ -303,7 +324,7 @@ func NewManager(cfg Config) (*Manager, error) {
 	if err != nil {
 		return nil, err
 	}
-	m := &Manager{cfg: cfg, signingSecret: signingSecret, vaultKey: vaultKey, httpClient: hc, loginFails: make(map[string]loginBucket)}
+	m := &Manager{cfg: cfg, signingSecret: signingSecret, vaultKey: vaultKey, httpClient: hc, cimdClient: cimdClient, loginFails: make(map[string]loginBucket)}
 	ensureStateMaps(&m.st)
 	if d := strings.TrimSpace(cfg.DataDir); d != "" {
 		m.stateFilePath = filepath.Join(d, "state", "oauth_state.json")
@@ -363,6 +384,14 @@ func (m *Manager) loadFromDisk() error {
 	ensureStateMaps(&loaded)
 	m.st = loaded
 	return nil
+}
+
+func (m *Manager) logSaveFailed(op string, err error) {
+	log := m.cfg.Logger
+	if log == nil {
+		log = slog.Default()
+	}
+	log.Error("hubauth_save_failed", slog.String("op", op), slog.String("error", err.Error()))
 }
 
 func (m *Manager) saveLocked() error {

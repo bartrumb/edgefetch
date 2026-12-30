@@ -116,6 +116,6 @@ export async function handleConnectorOAuthCallback(c: AdminSessionContext): Prom
     if ((request.headers.get('accept') ?? '').toLowerCase().includes('application/json')) {
       return Response.json({ ok: true, server }, { headers: withBindCookie(c, '') });
     }
-    return new Response(null, { status: 302, headers: withBindCookie(c, '', { location: '/admin#mcp-connectors' }) });
+    return new Response(null, { status: 302, headers: withBindCookie(c, '', { location: '/admin#connectors' }) });
   });
 }

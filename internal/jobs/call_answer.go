@@ -94,7 +94,7 @@ func (c *call) respond() CallResult {
 			c.note(n)
 		}
 	}
-	moreMatches := !c.boardCut && ranked.MatchedTotal > c.in.offset+len(ranked.FinalJobs)
+	moreMatches := ranked.MatchedTotal > c.in.offset+len(ranked.FinalJobs)
 	if moreMatches {
 		nextResult := strconv.Itoa(c.in.offset + len(ranked.FinalJobs))
 		c.note(fmt.Sprintf("Showing %d of %d matching posting(s); pass `cursor: \"match:%s\"` (or `offset: %s`) for the next page.",
@@ -168,10 +168,8 @@ func (c *call) addSearchDetails(body map[string]any, ranked FilterAndRankResult,
 	}
 	if c.in.offset > 0 {
 		body["offset"] = c.in.offset
-	} else if c.in.boardOffset > 0 {
-		body["offset"] = c.in.boardOffset
 	}
-	if c.in.hasBoardOffset && c.in.boardOffset > 0 {
+	if c.in.boardOffset > 0 {
 		body["boardOffset"] = c.in.boardOffset
 	}
 	if c.in.basis != "" {
@@ -182,29 +180,28 @@ func (c *call) addSearchDetails(body map[string]any, ranked FilterAndRankResult,
 		if ranked.PayUnknownCount != nil {
 			body["payUnknownCount"] = *ranked.PayUnknownCount
 		}
-		if c.in.strictPay && ranked.PayUnknownExcludedCount > 0 {
-			body["payUnknownExcludedCount"] = ranked.PayUnknownExcludedCount
-		}
-		if c.in.strictPay && ranked.PayUnverifiedCount > 0 {
-			body["payUnverifiedCount"] = ranked.PayUnverifiedCount
-		}
-		if c.in.strictPay && ranked.PayCurrencyExcludedCount > 0 {
-			body["payCurrencyExcludedCount"] = ranked.PayCurrencyExcludedCount
-		}
-		if c.in.strictPay && ranked.PayBasisExcludedCount > 0 {
-			body["payBasisExcludedCount"] = ranked.PayBasisExcludedCount
-		}
 	} else if c.in.basis != "" && c.in.strictPay {
 		body["strictPay"] = true
-		if ranked.PayUnknownExcludedCount > 0 {
-			body["payUnknownExcludedCount"] = ranked.PayUnknownExcludedCount
-		}
+	}
+	if c.in.strictPay && (c.in.minBase != nil || c.in.basis != "") {
+		body["payUnknownExcludedCount"] = ranked.PayUnknownExcludedCount
 		if ranked.PayUnverifiedCount > 0 {
 			body["payUnverifiedCount"] = ranked.PayUnverifiedCount
+			body["payEnrichmentIncomplete"] = true
+			body["complete"] = false
+			if body["coverage"] == string(CoverageFull) {
+				body["coverage"] = string(CoveragePartial)
+			}
+		}
+		if ranked.PayCurrencyExcludedCount > 0 {
+			body["payCurrencyExcludedCount"] = ranked.PayCurrencyExcludedCount
+		}
+		if ranked.PayBasisExcludedCount > 0 {
+			body["payBasisExcludedCount"] = ranked.PayBasisExcludedCount
 		}
 	}
-	moreMatches := !c.boardCut && ranked.MatchedTotal > c.in.offset+len(ranked.FinalJobs)
-	if c.boardCut || ranked.MatchedTotal > c.in.offset+len(ranked.FinalJobs) {
+	moreMatches := ranked.MatchedTotal > c.in.offset+len(ranked.FinalJobs)
+	if c.boardCut || moreMatches {
 		body["truncated"] = true
 	}
 	if moreMatches {
@@ -239,7 +236,9 @@ func (c *call) addFallbackLeads(body map[string]any, coverage JobsCoverage) {
 		body["fallbackRan"] = true
 		leads := []UnverifiedLead{}
 		if r := c.webSearch(WebSearchRequest{Query: plan.Query, MaxResults: plan.Limit}); r.backendDown() {
-			warnings = append(warnings, FallbackSearchWarningBackendUnavailable)
+			if !slices.Contains(warnings, FallbackSearchWarningBackendUnavailable) {
+				warnings = append(warnings, FallbackSearchWarningBackendUnavailable)
+			}
 		} else {
 			rep := BuildUnverifiedLeadsReport(r.Hits, plan.Limit, c.in.company, c.in.domains)
 			leads = rep.Leads
@@ -249,6 +248,24 @@ func (c *call) addFallbackLeads(body map[string]any, coverage JobsCoverage) {
 			}
 		}
 		body["unverifiedLeads"] = leads
+	}
+	if coverage == CoverageNone {
+		hasLeads := false
+		if leads, ok := body["unverifiedLeads"].([]UnverifiedLead); ok && len(leads) > 0 {
+			hasLeads = true
+		}
+		if !hasLeads {
+			fallbackAlreadyRan := c.in.fallbackSearch || body["fallbackRan"] == true || body["fallbackSearch"] == true
+			if fallbackAlreadyRan {
+				if dropped, ok := body["leadsDropped"].(int); ok && dropped > 0 {
+					body["suggestion"] = fmt.Sprintf(`No ATS board postings could be read (coverage="none"), and fallback web search found no verified company leads (%d off-topic or redirect hit(s) dropped); pass boardUrl / urls / domains if you know the company's job board.`, dropped)
+				} else {
+					body["suggestion"] = `No ATS board postings or matching web-search career leads were found (coverage="none"); pass boardUrl / urls / domains if you know the company's job board.`
+				}
+			} else {
+				body["suggestion"] = `No ATS board postings could be read (coverage="none"); retry with fallbackSearch:true for web-search career leads, or pass boardUrl / urls / domains if you know the company's job board.`
+			}
+		}
 	}
 	if len(warnings) > 0 {
 		body["warnings"] = warnings

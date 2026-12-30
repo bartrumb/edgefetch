@@ -338,7 +338,7 @@ func BuildAgentTools(strictConstrainToURLs, hasSearchCollection bool, connectedM
 		})
 	}
 
-	if hasSearchCollection {
+	if hasSearchCollection && !strictConstrainToURLs {
 		tools = append(tools, LLMToolDefinition{
 			Name:        "search_collection",
 			Description: "Query previously crawled private FTS5 document collections.",

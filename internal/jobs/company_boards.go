@@ -3,6 +3,8 @@ package jobs
 import (
 	"slices"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 )
 
 // companyScope is what the call knows about the company it is limited to: the names its job boards may go by.
@@ -182,7 +184,11 @@ func titleWords(words []string) string {
 		case "ai", "us", "uk", "hq":
 			out[i] = strings.ToUpper(w)
 		default:
-			out[i] = strings.ToUpper(w[:1]) + w[1:]
+			if r, size := utf8.DecodeRuneInString(w); size > 0 {
+				out[i] = string(unicode.ToUpper(r)) + w[size:]
+			} else {
+				out[i] = w
+			}
 		}
 	}
 	return strings.Join(out, " ")

@@ -47,23 +47,41 @@ minimal environment, so they do not see your tokens.
 | Mode reported by `list_agents` | Chromium inner userns sandbox | UID & isolation notes |
 |---|---|---|
 | `browserSandbox: "on"` | Enabled | Separate browser sandbox processes inside the container or host OS (default when `deploy/seccomp/chromium-sandbox.json` is attached and unprivileged user namespaces are allowed). |
-| `browserSandbox: "off"` (`browserConfinement: "container-mac+loopback-proxy"`) | Disabled (`EDGEFETCH_ALLOW_NO_SANDBOX=1` / `allow_no_sandbox_browser`) | Chromium shares UID `65532` with the Go worker process inside the container; relies on container MAC/AppArmor, unnamed stdio pipe, scrubbed env, ephemeral profile dir, and the loopback CONNECT proxy below. |
+| `browserSandbox: "off"` (`browserConfinement` measured at runtime) | Disabled (`EDGEFETCH_ALLOW_NO_SANDBOX=1` / `allow_no_sandbox_browser`) | One shared Chromium process (up to 2 concurrent tabs by default, capped at 4, and 8 retained `interact` sessions) runs as UID `65532` alongside the Go node process; `browserConfinement` reports the controls actually measured from `/proc/self/attr/apparmor/current` (or `/proc/self/attr/current`) and `/proc/self/status` (`apparmor:<profile>+seccomp+loopback-proxy`, `selinux:<type>+seccomp+loopback-proxy`, `seccomp+loopback-proxy`, `unconfined+loopback-proxy`, or `unverified+loopback-proxy` on older nodes that do not report runtime confinement). See native renderer RCE blast radius below. |
 
 On Ubuntu 24.04+, `kernel.apparmor_restrict_unprivileged_userns=1` blocks Chromium's inner user-namespace sandbox inside
 Docker even when `deploy/seccomp/chromium-sandbox.json` is attached. See
 [docs/USAGE.md](docs/USAGE.md#troubleshooting) for host options.
 
 When a container or Home Assistant OS node runs with Chromium's inner user-namespace sandbox disabled (`browserSandbox: "off"`),
-`list_agents` reports `browserConfinement: "container-mac+loopback-proxy"`. The compensating isolation layers enforced on those
-nodes are:
+`list_agents` reports the node's runtime-measured `browserConfinement` string (for example
+`apparmor:docker-default+seccomp+loopback-proxy` or `unconfined+loopback-proxy`) instead of a hardcoded label. What that
+posture enforces — and where its boundary ends — is:
 
-- **Process & MAC confinement:** the add-on drops from root to an unprivileged user (UID `65532`) before opening network connections, runs
-  under its container MAC / AppArmor profile, and controls Chromium over an unnamed stdio pipe with no remote-debugging TCP port.
+- **Process, UID & parent-memory separation:** the worker/add-on drops from root to unprivileged UID `65532` before opening
+  network connections, runs under whatever container MAC/AppArmor profile and seccomp filter the host loaded (blocking
+  `ptrace` and `process_vm_readv` when present), and controls Chromium over an unnamed stdio pipe with no remote-debugging
+  TCP port. In the all-in-one image, the Hub runs separately as UID `1000` with `/data/hub` `0700`, and on Linux
+  `internal/priv` sets `PR_SET_DUMPABLE=0` and `PR_SET_NO_NEW_PRIVS=1` across all Go OS threads.
 - **Credential isolation:** Chromium starts with a scrubbed minimal environment containing zero Hub, OAuth, vault, or API tokens.
-- **Filesystem & session isolation:** each browser instance uses a fresh ephemeral temporary profile directory (no host cookies
-  or saved logins) that is removed on exit.
-- **Local-network / SSRF isolation:** Chromium has no direct DNS or egress; every navigation, redirect, and subresource request
-  transits the node's loopback proxy, which re-validates post-DNS resolved IPs to allow public `https` on port 443 only.
+- **Browser-context & profile isolation (uncompromised pages):** up to 2 concurrent tabs by default (capped at 4) and 8 retained `interact` sessions share
+  one Chromium process under an ephemeral `/tmp/edgefetch-chrome-*` root directory (deleted on idle shutdown), with each session
+  isolated in its own ephemeral CDP `BrowserContext` so cookies and web storage do not cross sessions during normal page loads.
+- **Loopback-proxy SSRF gating (uncompromised pages only):** `--proxy-server`, `--host-resolver-rules`, `--disable-quic`, and
+  WebRTC UDP restrictions route normal Chromium navigations, redirects, and subresource requests through `internal/browser/proxy.go`,
+  which re-validates post-DNS resolved IPs to allow public `https` on port 443 only. These are user-space browser flags, not
+  kernel network enforcement.
+- **Residual native renderer RCE blast radius (`browserSandbox: "off"`):** without Chromium's inner `userns`/`seccomp` renderer
+  sandbox, `--proxy-server`, `--host-resolver-rules`, and CDP `BrowserContext`s stop binding once native code runs in a
+  compromised renderer. Chromium shares the Go worker's network namespace, and `addon/apparmor.txt` permits `network inet/inet6
+  stream/dgram` so the Go worker and loopback proxy can operate, so a V8/Blink renderer exploit gains direct outbound TCP/UDP
+  egress as UID `65532` (including your LAN, RFC 1918 / RFC 4193 ranges, and link-local `169.254.169.254`) and can inspect
+  concurrent tabs/sessions sharing that Chromium process. Hub secrets (`VAULT_MASTER_KEY`, OAuth grants, `/data/hub` SQLite
+  under UID `1000`) and non-dumpable Go parent memory remain isolated across the UID/`PR_SET_DUMPABLE` boundary. For hostile
+  or untrusted targets, run Chromium with its OS sandbox enabled (`browserSandbox: "on"`, enforced via
+  `EDGEFETCH_REQUIRE_BROWSER_SANDBOX=1`), or place `--no-sandbox` worker containers on an egress-filtered Docker network / VLAN
+  with host firewall rules blocking private subnets (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, `169.254.0.0/16`,
+  `fc00::/7`, `fe80::/10`; see `deploy/docker/compose.agent.yaml` and [What is left to you](#what-is-left-to-you)).
 
 **The local API** (`edgefetch serve`, `desktop`) works without a token on loopback only. It rejects requests with a
 foreign `Host` or `Origin`, so a web page in your browser cannot use it.

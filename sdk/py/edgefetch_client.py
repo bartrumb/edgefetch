@@ -174,7 +174,6 @@ class EdgeFetchClient:
                 with self._opener(req, self.timeout) as resp:
                     self._capture_trace_headers(resp)
                     raw = resp.read().decode("utf-8", errors="replace")
-                    return json.loads(raw) if raw.strip() else {}
             except urllib.error.HTTPError as http_err:
                 self._capture_trace_headers(http_err)
                 raw_err = ""
@@ -200,6 +199,7 @@ class EdgeFetchClient:
             except Exception as net_err:
                 last_exc = net_err
                 continue
+            return json.loads(raw) if raw.strip() else {}
 
         if last_exc is not None:
             raise last_exc

@@ -5,6 +5,8 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+
+	"github.com/bartrumb/edgefetch/v2/internal/extract/dsl"
 )
 
 func (p *jsonTwinPage) addSection(block string) {
@@ -505,6 +507,8 @@ func (r *jsonTwinRow) subsection() string {
 	}
 	if !isDeclarativeVarMarkdownFormatted(r.page.ext.Vars, sec.ItemVars, sec.SubsectionBodyVar, 0) {
 		body = escapeDeclMarkdownBrackets(body)
+	} else {
+		body = ConvertEmbeddedHTMLInMarkdownDoc(dsl.NormalizeBlankLineBeforeFences(body))
 	}
 	return underHeading(heading, body)
 }
@@ -526,7 +530,7 @@ func (r *jsonTwinRow) subkeyBlocks(heading string) string {
 			text = v
 		}
 		if text = strings.TrimSpace(text); text != "" {
-			blocks = append(blocks, "### "+strings.ReplaceAll(key, "_", " ")+"\n\n"+escapeDeclMarkdownBrackets(sliceRunesMax(text, 1200)))
+			blocks = append(blocks, "### "+strings.ReplaceAll(key, "_", " ")+"\n\n"+escapeDeclMarkdownBrackets(truncateProseUTF16WordEllipsis(text, 1200)))
 		}
 	}
 	if len(blocks) < 2 {

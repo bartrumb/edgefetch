@@ -72,6 +72,7 @@ const suiteSpecs = [
   ['test/adapters.test.ts', 'adapters.test.mjs'],
   ['test/agent-advanced.test.ts', 'agent-advanced.test.mjs'],
   ['test/security-audit.test.ts', 'security-audit.test.mjs'],
+  ['test/compat-agent-policy.test.ts', 'compat-agent-policy.test.mjs'],
   ['test/github-auth-multiuser.test.ts', 'github-auth-multiuser.test.mjs'],
   ['test/mcp-federation.test.ts', 'mcp-federation.test.mjs'],
   ['test/stored-markdown.test.ts', 'stored-markdown.test.mjs'],
@@ -281,7 +282,7 @@ try {
     console.log(`[test-runner] merging V8 coverage (rss ${rssMiB()} MiB)`);
     collectAndPrintCoverage({
       hubRoot: resolve('.'),
-      bundles: [...nodeTestFiles, ...perfIsolatedFiles],
+      bundles: [...nodeTestFiles, ...perfIsolatedFiles, ...adapterSuiteFiles],
       covDir,
       jsonOutPath,
       includeSdk,

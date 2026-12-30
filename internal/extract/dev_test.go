@@ -164,7 +164,11 @@ func TestDevJSONFormattersAndRule4(t *testing.T) {
 		t.Fatalf("pubdev dslV2 failed: ok=%v doc=%+v", ok, pDoc)
 	}
 	anaPayload := `{"name":"numpy","latest_version":"2.2.0rc1","versions":["1.26.4","2.1.3","2.2.0rc1"],"owner":{"login":"conda-forge"},"summary":"Array computing","license":"BSD-3-Clause"}`
-	aDoc, ok := formatTwin("lang-registry-pack#2", []byte(anaPayload), nil, "https://anaconda.org/conda-forge/numpy")
+	anaMatch, okAnaM := ResolveDeclarativeTwin("https://anaconda.org/conda-forge/numpy")
+	if !okAnaM || anaMatch == nil {
+		t.Fatalf("expected anaconda twin match")
+	}
+	aDoc, ok := anaMatch.Format(anaPayload)
 	if !ok || aDoc == nil || aDoc.Records[0]["version"] != "2.1.3" {
 		t.Fatalf("lang-registry-pack must prefer newest stable 2.1.3 over 2.2.0rc1: ok=%v doc=%+v", ok, aDoc)
 	}
@@ -191,11 +195,11 @@ func TestDevJSONFormattersAndRule4(t *testing.T) {
 		t.Fatalf("os-package-pack must prefer newest non-preview 0.85.0: ok=%v doc=%+v", ok, wDoc)
 	}
 
-	// mcp_registry_json (official) vs smithery_registry_json (community + untrusted)
+	// mcp_registry_json (registry + untrusted) vs smithery_registry_json (community + untrusted)
 	mcpRegPayload := `{"servers":[{"server":{"name":"io.github.modelcontextprotocol/filesystem","title":"Filesystem MCP","description":"Official FS server","version":"1.0.2","remotes":[{"type":"streamable-http","url":"https://mcp.example.com/fs"}]}}],"metadata":{"count":1}}`
 	mDoc, ok := formatTwin("mcp-registry", []byte(mcpRegPayload), nil, "https://registry.modelcontextprotocol.io/v0/servers")
-	if !ok || mDoc.Records[0]["trustTier"] != "official" || mDoc.Records[0]["untrusted"] != false {
-		t.Fatalf("mcp-registry must set trustTier=official, untrusted=false: ok=%v rec=%+v", ok, mDoc)
+	if !ok || mDoc.Records[0]["trustTier"] != "registry" || mDoc.Records[0]["untrusted"] != true {
+		t.Fatalf("mcp-registry must set trustTier=registry, untrusted=true: ok=%v rec=%+v", ok, mDoc)
 	}
 
 	smPayload := `{"servers":[{"qualifiedName":"smithery-ai/github","displayName":"GitHub MCP","description":"Community server","homepage":"https://smithery.ai/server/smithery-ai/github"}],"pagination":{"totalCount":1}}`

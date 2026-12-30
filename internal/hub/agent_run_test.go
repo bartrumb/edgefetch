@@ -10,6 +10,7 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"github.com/bartrumb/edgefetch/v2/internal/agentloop"
 	"github.com/bartrumb/edgefetch/v2/internal/classify"
 	"github.com/bartrumb/edgefetch/v2/internal/crawl"
 )
@@ -111,5 +112,37 @@ func TestAgentWithoutRetentionStoresNothing(t *testing.T) {
 	}
 	if n := len(rte.handler.mem.artifacts); n != 0 {
 		t.Fatalf("%d pages were stored", n)
+	}
+}
+
+func TestAgentMemberArtifactsStayPrivate(t *testing.T) {
+	rte, _ := agentEnv(t, scrapeTwoPages, says("The team plan costs $12 per seat."))
+	member := &AuthPrincipal{Authenticated: true, Role: "member", UserID: "gh_99", Scopes: []string{"crawl:fetch", "crawl:read"}}
+	_, out := doJSONReq(t, rte.handler, "POST", "/v1/agent", map[string]any{"prompt": "What does the team plan cost?"}, nil, member)
+	if out["status"] != "completed" {
+		t.Fatalf("member agent run: %v", out)
+	}
+	rte.handler.mem.mu.RLock()
+	for id, art := range rte.handler.mem.artifacts {
+		if art.visibility != "private" || art.ownerID != "gh_99" {
+			rte.handler.mem.mu.RUnlock()
+			t.Fatalf("artifact %s leaked with visibility=%q ownerID=%q, want private/gh_99", id, art.visibility, art.ownerID)
+		}
+	}
+	rte.handler.mem.mu.RUnlock()
+
+	// Even if agentCall receives a non-ephemeral scrape for a member or private request, the stored artifact must stay private.
+	rep := rte.handler.agentCall(t.Context(), agentloop.ResearchCall{
+		Op:      "scrape",
+		Payload: map[string]any{"url": "https://example.com/private-doc", "formats": []any{"markdown"}},
+	}, nil, *member)
+	if rep.Status != http.StatusOK || strField(rep.Body["markdownArtifactId"]) == "" {
+		t.Fatalf("direct member agentCall scrape failed: status=%d body=%v", rep.Status, rep.Body)
+	}
+	rte.handler.mem.mu.RLock()
+	defer rte.handler.mem.mu.RUnlock()
+	art, ok := rte.handler.mem.artifacts[strField(rep.Body["markdownArtifactId"])]
+	if !ok || art.visibility != "private" || art.ownerID != "gh_99" {
+		t.Fatalf("direct member agentCall artifact leaked: ok=%v vis=%q owner=%q", ok, art.visibility, art.ownerID)
 	}
 }

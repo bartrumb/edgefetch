@@ -15,8 +15,8 @@ domains:
 auth_mode: html
 min_interval_ms: 1000
 exampleUrls:
-  - "https://surlybikes.com/collections/karate-monkey"
   - "https://www.salsacycles.com/products/fargo-32-steel-frameset"
+  - "https://surlybikes.com/collections/karate-monkey"
 
 htmlRoutes:
   - id: qbp-frame-brands

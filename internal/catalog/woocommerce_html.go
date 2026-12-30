@@ -308,8 +308,8 @@ func ValidateDeclarativeCatalogConfig(cfg DeclarativeCatalogConfig) (Declarative
 	if cfg.PauseMs <= 0 {
 		cfg.PauseMs = 2000
 	}
-	if cfg.PauseMs < 250 {
-		cfg.PauseMs = 250
+	if cfg.PauseMs < 1000 {
+		cfg.PauseMs = 1000
 	}
 	if cfg.PageCap <= 0 {
 		cfg.PageCap = 200

@@ -34,3 +34,14 @@
     public behavior claimed (fails without the fix, passes with it) — enforced by `scripts/changelog-witness-guard.mjs` in
     CI. Before tagging a release, verify every bullet in the new `CHANGELOG.md` section line-by-line against the actual
     code, constants, and fallback paths it names.
+11. **Finish the whole fix — no half-measures.**
+    - **Fix the class, not the symptom:** when you find a bug on one URL, adapter, or handler, grep for every twin code
+      path (`internal/hub`, `internal/crawl`, `internal/browser`, `internal/agent`, `internal/docformat`,
+      `cmd/edgefetch`, `cmd/edgefetch-wasm`, `hub/src`) and sibling adapters, extract or reuse one shared helper instead
+      of duplicating predicates, and patch every matching site together.
+    - **Verify live output, not just mocks or HTTP 200:** any change affecting scraping, adapters, MCP directory
+      discovery, browser rendering, or node telemetry must be run end-to-end against real traffic and inspected by
+      reading the actual Markdown/JSON fields. If a live check shows `0` results, `"unknown"`, missing fields, or an
+      unexpected fallback, stop and fix the root cause instead of explaining it away with a passing unit test.
+    - **No unverified claims:** never edit a count, methodology, status, or doc claim without running the real backing
+      check or sweep after the final edit and syncing every copy across `edgefetch` and `edgefetch-site`.

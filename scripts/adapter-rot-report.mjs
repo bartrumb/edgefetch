@@ -9,6 +9,8 @@
  */
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 export function computeRotDiff(baseline, current) {
   const baseMap = baseline?.adapters || {};
@@ -16,6 +18,7 @@ export function computeRotDiff(baseline, current) {
   const regressions = [];
   const recoveries = [];
   const broken = [];
+  const upstreamOutages = [];
   const robots = [];
   const blocked = [];
   const details = {};
@@ -23,7 +26,10 @@ export function computeRotDiff(baseline, current) {
   for (const id of Object.keys(curMap).sort()) {
     const prev = baseMap[id]?.status || 'unknown';
     const next = curMap[id]?.status || 'unknown';
-    if (next === 'broken') broken.push(id);
+    if (next === 'broken') {
+      broken.push(id);
+      if (curMap[id]?.detail?.upstreamOutage === true) upstreamOutages.push(id);
+    }
     if (next === 'robots') robots.push(id);
     if (next === 'blocked_by_site') blocked.push(id);
     if (prev === 'works' && next !== 'works') regressions.push(id);
@@ -39,6 +45,7 @@ export function computeRotDiff(baseline, current) {
     regressions,
     recoveries,
     broken,
+    upstreamOutages,
     robots,
     blocked,
     details,
@@ -55,7 +62,9 @@ function formatDetailLine(id, details) {
   if (d.extractorId) parts.push(`extractorId=${d.extractorId}`);
   if (d.title) parts.push(`title=${JSON.stringify(d.title)}`);
   if (d.problem) parts.push(`problem=${JSON.stringify(d.problem)}`);
-  return parts.length > 0 ? `- \`${id}\` — ${parts.join(', ')}` : `- \`${id}\``;
+  if (d.workingFallbackUrl) parts.push(`workingFallbackUrl=${JSON.stringify(d.workingFallbackUrl)}`);
+  const suffix = d.upstreamOutage ? ' [upstream 5xx/timeout outage]' : '';
+  return parts.length > 0 ? `- \`${id}\` — ${parts.join(', ')}${suffix}` : `- \`${id}\`${suffix}`;
 }
 
 export function renderMarkdownReport(diff, runUrl = '', mode = 'cli') {
@@ -98,7 +107,10 @@ export function renderMarkdownReport(diff, runUrl = '', mode = 'cli') {
     lines.push('');
   }
   if (diff.broken.length > 0) {
-    lines.push(`### Currently Broken (${diff.broken.length})`, '');
+    const outageNote = diff.upstreamOutages?.length > 0
+      ? ` — ${diff.upstreamOutages.length} upstream 5xx/timeout outage`
+      : '';
+    lines.push(`### Currently Broken (${diff.broken.length}${outageNote})`, '');
     for (const id of diff.broken) lines.push(formatDetailLine(id, diff.details));
     lines.push('');
   }
@@ -108,80 +120,90 @@ export function renderMarkdownReport(diff, runUrl = '', mode = 'cli') {
   return `${lines.join('\n')}`;
 }
 
-const args = process.argv.slice(2);
-if (args.includes('--self-test')) {
-  const d = computeRotDiff(
-    { adapters: { a: { status: 'works' }, b: { status: 'broken' }, c: { status: 'works' }, r: { status: 'works' }, w: { status: 'works' } } },
-    {
-      checkedAt: '2026-12-26',
-      total: 5,
-      summary: { works: 2, needs_key: 0, blocked_by_site: 1, robots: 1, broken: 1 },
-      adapters: {
-        a: { status: 'broken', detail: { outcome: 'ok', status: 200, extractorId: 'generic', title: 'Bad', problem: '' } },
-        b: { status: 'works' },
-        c: { status: 'works' },
-        r: { status: 'robots', detail: { outcome: 'robots', status: 0, extractorId: '', title: '', problem: 'robots_disallowed' } },
-        w: { status: 'blocked_by_site', detail: { outcome: 'challenge', status: 403, extractorId: '', title: '', problem: 'Cloudflare challenge' } },
+const isMain = Boolean(process.argv[1]) && resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+
+if (isMain) {
+  const args = process.argv.slice(2);
+  if (args.includes('--self-test')) {
+    const d = computeRotDiff(
+      { adapters: { a: { status: 'works' }, b: { status: 'broken' }, c: { status: 'works' }, o: { status: 'works' }, r: { status: 'works' }, w: { status: 'works' } } },
+      {
+        checkedAt: '2026-12-26',
+        total: 6,
+        summary: { works: 2, needs_key: 0, blocked_by_site: 1, robots: 1, broken: 2 },
+        adapters: {
+          a: { status: 'broken', detail: { outcome: 'ok', status: 200, extractorId: 'generic', title: 'Bad', problem: '', workingFallbackUrl: 'https://example.com/ok' } },
+          b: { status: 'works' },
+          c: { status: 'works' },
+          o: { status: 'broken', detail: { outcome: 'http_error', status: 502, extractorId: '', title: '', problem: 'HTTP 502', upstreamOutage: true } },
+          r: { status: 'robots', detail: { outcome: 'robots', status: 0, extractorId: '', title: '', problem: 'robots_disallowed' } },
+          w: { status: 'blocked_by_site', detail: { outcome: 'challenge', status: 403, extractorId: '', title: '', problem: 'Cloudflare challenge' } },
+        },
       },
-    },
+    );
+    assert.deepEqual(d.regressions, ['a', 'o', 'r', 'w']);
+    assert.deepEqual(d.recoveries, ['b']);
+    assert.deepEqual(d.broken, ['a', 'o']);
+    assert.deepEqual(d.upstreamOutages, ['o']);
+    assert.deepEqual(d.robots, ['r']);
+    assert.deepEqual(d.blocked, ['w']);
+    const md = renderMarkdownReport(d, 'https://example.invalid/run/1');
+    assert.ok(md.includes('`a` — to=broken, outcome=ok, status=200, extractorId=generic, title="Bad", workingFallbackUrl="https://example.com/ok"'));
+    assert.ok(md.includes('### Currently Broken (2 — 1 upstream 5xx/timeout outage)'));
+    assert.ok(md.includes('`o` — to=broken, outcome=http_error, status=502, problem="HTTP 502" [upstream 5xx/timeout outage]'));
+    assert.ok(md.includes('`w` — to=blocked_by_site, outcome=challenge, status=403, problem="Cloudflare challenge"'));
+    assert.ok(md.includes('### Blocked by Site (1)'));
+    assert.ok(md.includes('### Disallowed by robots.txt (1)'));
+    assert.ok(md.includes('`r` — to=robots, outcome=robots, problem="robots_disallowed"'));
+    assert.ok(md.includes('`b`') && md.includes('2026-12-26'));
+    console.log('adapter-rot-report self-test passed');
+    process.exit(0);
+  }
+
+  const flag = (name) => {
+    const i = args.indexOf(name);
+    return i >= 0 && i + 1 < args.length ? args[i + 1] : '';
+  };
+
+  const baselinePath = flag('--baseline') || 'docs/adapters/live-status.json';
+  const currentPath = flag('--current');
+  const outMd = flag('--out-md');
+  const outJson = flag('--out-json');
+  const runUrl = flag('--run-url') || '';
+  const mode = flag('--mode') === 'hub' ? 'hub' : 'cli';
+
+  if (!currentPath || !outMd || !outJson) {
+    console.error('Required: --current <file> --out-md <file> --out-json <file>');
+    process.exit(2);
+  }
+
+  const baseline = JSON.parse(readFileSync(baselinePath, 'utf8'));
+  const current = JSON.parse(readFileSync(currentPath, 'utf8'));
+  const diff = computeRotDiff(baseline, current);
+  writeFileSync(outMd, renderMarkdownReport(diff, runUrl, mode));
+  writeFileSync(
+    outJson,
+    `${JSON.stringify(
+      {
+        checkedAt: diff.checkedAt,
+        total: diff.total,
+        summary: diff.summary,
+        regressionsCount: diff.regressions.length,
+        recoveriesCount: diff.recoveries.length,
+        brokenCount: diff.broken.length,
+        upstreamOutagesCount: diff.upstreamOutages.length,
+        robotsCount: diff.robots.length,
+        blockedCount: diff.blocked.length,
+        regressions: diff.regressions,
+        broken: diff.broken,
+        upstreamOutages: diff.upstreamOutages,
+        robots: diff.robots,
+        blocked: diff.blocked,
+        details: diff.details,
+      },
+      null,
+      2,
+    )}\n`,
   );
-  assert.deepEqual(d.regressions, ['a', 'r', 'w']);
-  assert.deepEqual(d.recoveries, ['b']);
-  assert.deepEqual(d.broken, ['a']);
-  assert.deepEqual(d.robots, ['r']);
-  assert.deepEqual(d.blocked, ['w']);
-  const md = renderMarkdownReport(d, 'https://example.invalid/run/1');
-  assert.ok(md.includes('`a` — to=broken, outcome=ok, status=200, extractorId=generic, title="Bad"'));
-  assert.ok(md.includes('`w` — to=blocked_by_site, outcome=challenge, status=403, problem="Cloudflare challenge"'));
-  assert.ok(md.includes('### Blocked by Site (1)'));
-  assert.ok(md.includes('### Disallowed by robots.txt (1)'));
-  assert.ok(md.includes('`r` — to=robots, outcome=robots, problem="robots_disallowed"'));
-  assert.ok(md.includes('`b`') && md.includes('2026-12-26'));
-  console.log('adapter-rot-report self-test passed');
-  process.exit(0);
+  console.log(`Rot report written: regressions=${diff.regressions.length} broken=${diff.broken.length} upstreamOutages=${diff.upstreamOutages.length} recoveries=${diff.recoveries.length}`);
 }
-
-const flag = (name) => {
-  const i = args.indexOf(name);
-  return i >= 0 && i + 1 < args.length ? args[i + 1] : '';
-};
-
-const baselinePath = flag('--baseline') || 'docs/adapters/live-status.json';
-const currentPath = flag('--current');
-const outMd = flag('--out-md');
-const outJson = flag('--out-json');
-const runUrl = flag('--run-url') || '';
-const mode = flag('--mode') === 'hub' ? 'hub' : 'cli';
-
-if (!currentPath || !outMd || !outJson) {
-  console.error('Required: --current <file> --out-md <file> --out-json <file>');
-  process.exit(2);
-}
-
-const baseline = JSON.parse(readFileSync(baselinePath, 'utf8'));
-const current = JSON.parse(readFileSync(currentPath, 'utf8'));
-const diff = computeRotDiff(baseline, current);
-writeFileSync(outMd, renderMarkdownReport(diff, runUrl, mode));
-writeFileSync(
-  outJson,
-  `${JSON.stringify(
-    {
-      checkedAt: diff.checkedAt,
-      total: diff.total,
-      summary: diff.summary,
-      regressionsCount: diff.regressions.length,
-      recoveriesCount: diff.recoveries.length,
-      brokenCount: diff.broken.length,
-      robotsCount: diff.robots.length,
-      blockedCount: diff.blocked.length,
-      regressions: diff.regressions,
-      broken: diff.broken,
-      robots: diff.robots,
-      blocked: diff.blocked,
-      details: diff.details,
-    },
-    null,
-    2,
-  )}\n`,
-);
-console.log(`Rot report written: regressions=${diff.regressions.length} broken=${diff.broken.length} recoveries=${diff.recoveries.length}`);

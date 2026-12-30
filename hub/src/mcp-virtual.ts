@@ -35,6 +35,7 @@ interface VirtualMcpCall {
   apiKeyVaultStore?: ApiKeyVaultStore;
   fetchFn: typeof fetch;
   timeoutMs?: number;
+  userAgent?: string;
 }
 
 /** Sends the request that Go planned for a tool of a virtual server. */
@@ -71,6 +72,7 @@ export async function executeVirtualMcpRestCall(
     fetchFn: params.fetchFn,
     selfHost: access.selfHost,
     timeoutMs: params.timeoutMs,
+    ...(params.userAgent ? { userAgent: params.userAgent } : {}),
   });
   if (!reply.ok) return { status: reply.status, error: reply.error, message: reply.message };
 

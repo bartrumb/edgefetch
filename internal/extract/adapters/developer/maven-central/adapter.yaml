@@ -123,7 +123,7 @@ routes:
           minLen: 1
           maxLen: 160
     twin:
-      fetchUrl: "https://central.sonatype.com/solrsearch/select?q=g:{g}+AND+a:{a}&rows=50&wt=json&sort=v+desc"
+      fetchUrl: "https://central.sonatype.com/solrsearch/select?q=g:{g}+AND+a:{a}&rows=200&wt=json&sort=v+desc"
       kind: json
       accept: application/json
       maxBytes: 4194304
@@ -139,7 +139,28 @@ routes:
       collections:
         allDocs:
           arrayPath: response.docs
-          limit: 50
+          sort:
+            - field: v
+              dir: desc
+              type: version
+          limit: 200
+        modernStableDocs:
+          arrayPath: response.docs
+          filter:
+            all:
+              - field: v
+                not: true
+                op: matches
+                value: "(?i)[.-](?:alpha|beta|rc|m|cr|ea|preview|snapshot|dev)(?:[.-]?\\d+)?$"
+              - field: v
+                not: true
+                op: matches
+                value: "^(?:19|20)\\d{6}(?:\\.\\d+)?$"
+          sort:
+            - field: v
+              dir: desc
+              type: version
+          limit: 200
         stableDocs:
           arrayPath: response.docs
           filter:
@@ -148,33 +169,44 @@ routes:
                 not: true
                 op: matches
                 value: "(?i)[.-](?:alpha|beta|rc|m|cr|ea|preview|snapshot|dev)(?:[.-]?\\d+)?$"
-          limit: 50
+          sort:
+            - field: v
+              dir: desc
+              type: version
+          limit: 200
       vars:
         docId:
           paths:
+            - "modernStableDocs[0].id"
             - "stableDocs[0].id"
             - "allDocs[0].id"
         groupId:
           paths:
+            - "modernStableDocs[0].g"
             - "stableDocs[0].g"
             - "allDocs[0].g"
         artifactId:
           paths:
+            - "modernStableDocs[0].a"
             - "stableDocs[0].a"
             - "allDocs[0].a"
         ver:
           paths:
+            - "modernStableDocs[0].latestVersion"
+            - "modernStableDocs[0].v"
             - "stableDocs[0].latestVersion"
             - "stableDocs[0].v"
             - "allDocs[0].latestVersion"
             - "allDocs[0].v"
         packaging:
           paths:
+            - "modernStableDocs[0].p"
             - "stableDocs[0].p"
             - "allDocs[0].p"
         versionCount:
           paths:
             - response.numFound
+            - "modernStableDocs[0].versionCount"
             - "stableDocs[0].versionCount"
             - "allDocs[0].versionCount"
           pathTypes:
@@ -185,6 +217,7 @@ routes:
                 thousandsSep: ","
         published:
           paths:
+            - "modernStableDocs[0].timestamp"
             - "stableDocs[0].timestamp"
             - "allDocs[0].timestamp"
           steps:
@@ -195,6 +228,7 @@ routes:
                 output: isoDate
         artifacts:
           paths:
+            - "modernStableDocs[0].ec"
             - "stableDocs[0].ec"
             - "allDocs[0].ec"
           itemWrap: "`"

@@ -35,7 +35,7 @@ dslV2:
         all:
           - field: _value
             op: truthy
-      limit: 50
+      limit: 500
     verCands:
       arrayPath: verHead
       concat:
@@ -288,7 +288,101 @@ routes:
   - match:
       hosts:
         - pub.dev
-      exactSegments: false
+      exactSegments: true
+      pathSegments:
+        - packages
+        - param: pkg
+          charset: pkg
+          minLen: 1
+          maxLen: 120
+        - versions
+        - param: ver
+          charset: pkg
+          minLen: 1
+          maxLen: 64
+    twin:
+      fetchUrl: https://pub.dev/api/packages/{pkg}/versions/{ver}
+      kind: json
+      accept: application/json
+      maxBytes: 2097152
+    dslV2:
+      dsl: 2
+      source:
+        kind: json
+      guard:
+        rejectJsonError: true
+        requireVars:
+          - name
+          - pinnedVer
+      vars:
+        name:
+          paths:
+            - pubspec.name
+          sliceMax: 160
+        pinnedVer:
+          paths:
+            - version
+            - pubspec.version
+          sliceMax: 64
+        desc:
+          paths:
+            - pubspec.description
+          sliceMax: 800
+        metaDesc:
+          paths:
+            - pubspec.description
+          sliceMax: 300
+        homepage:
+          paths:
+            - pubspec.homepage
+          requireHttps: true
+          sliceMax: 400
+        repoUrl:
+          paths:
+            - pubspec.repository
+          requireHttps: true
+          sliceMax: 400
+        pubAt:
+          paths:
+            - published
+          sliceMax: 64
+        pkgUrl:
+          template: https://pub.dev/packages/{name}/versions/{pinnedVer}
+      emit:
+        titleTemplate: "{name} {pinnedVer} (Dart pub.dev)"
+        descriptionVar: metaDesc
+        publishedTimeVar: pubAt
+        bullets:
+          - label: Install
+            template: "`dart pub add {name}:{pinnedVer}`"
+          - label: Version
+            template: "`{pinnedVer}`"
+          - label: Published
+            template: "{pubAt}"
+            whenVar: pubAt
+          - label: Homepage
+            template: "{homepage}"
+            whenVar: homepage
+          - label: Repository
+            template: "{repoUrl}"
+            whenVar: repoUrl
+        sections:
+          - textVar: desc
+        linksVars:
+          - pkgUrl
+          - homepage
+          - repoUrl
+        recordFields:
+          source: lang-registry-pack
+          ecosystem: pub.dev
+          name: "{name}"
+          version: "{pinnedVer}"
+          url: "{pkgUrl}"
+          publishedAt: "{pubAt}"
+  - match:
+      hosts:
+        - pub.dev
+      exactSegments: true
       pathSegments:
         - packages
         - param: pkg

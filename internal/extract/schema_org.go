@@ -408,6 +408,11 @@ func StripInvisibleSchemaChars(s string) string {
 // SanitizeSchemaPlainField sanitizes a single-line Schema.org / hydration metadata scalar,
 // stripping invisible characters before and after HTML entity decoding, stripping HTML tags,
 // neutralizing unsafe Markdown links, and escaping `<` and `>`.
+// truncateProseUTF16WordEllipsis delegates to the shared DSL word-boundary ellipsis helper.
+func truncateProseUTF16WordEllipsis(s string, maxUnits int) string {
+	return dsl.TruncateProseUTF16WordEllipsis(s, maxUnits)
+}
+
 func SanitizeSchemaPlainField(raw any, maxLen int) string {
 	if maxLen <= 0 {
 		maxLen = 512
@@ -447,11 +452,7 @@ func SanitizeSchemaPlainField(raw any, maxLen int) string {
 	clean = strings.ReplaceAll(clean, "<", "&lt;")
 	clean = strings.ReplaceAll(clean, ">", "&gt;")
 	if utf16UnitsLenSchema(clean) > maxLen {
-		if maxLen >= 2 {
-			clean = strings.TrimSpace(sliceRunesMax(clean, maxLen-1)) + "…"
-		} else {
-			clean = strings.TrimSpace(sliceRunesMax(clean, maxLen))
-		}
+		clean = truncateProseUTF16WordEllipsis(clean, maxLen)
 	}
 	return clean
 }
@@ -481,7 +482,7 @@ func SanitizeSchemaRichMarkdown(raw any, baseURL string, htmlToMD func(frag, bas
 	md = escapeDangerousAngleBracketsSchema(md)
 	md = collapseBlankLinesMarkdownSchema(md)
 	if utf16UnitsLenSchema(md) > maxChars {
-		md = strings.TrimSpace(sliceRunesMax(md, maxChars))
+		md = truncateProseUTF16WordEllipsis(md, maxChars)
 	}
 	return md
 }

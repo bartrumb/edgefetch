@@ -4,6 +4,8 @@ package tenant
 
 import (
 	"cmp"
+	"fmt"
+	"hash/fnv"
 	"math"
 	"regexp"
 	"slices"
@@ -29,23 +31,39 @@ var (
 	reCollectionKey  = sync.OnceValue(func() *regexp.Regexp { return regexp.MustCompile(`^` + collectionSymbol + `{1,128}$`) })
 )
 
-// User returns the name of a user as storage keys have it.
+// User returns a collision-free, storage-safe identifier (<= 64 chars) for a user.
+// Clean ASCII identifiers ([A-Za-z0-9_-]{1,64}) are returned unchanged for backward compatibility;
+// IDs containing disallowed characters or exceeding 64 bytes append a 16-hex-char FNV-1a digest.
 func User(id string) string {
+	trimmed := strings.TrimSpace(id)
+	if trimmed == "" {
+		return Owner
+	}
+	clean := len(trimmed) <= maxUserLength
 	var sb strings.Builder
-	for _, r := range strings.TrimSpace(id) {
+	for _, r := range trimmed {
 		if r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || r == '_' || r == '-' {
 			sb.WriteRune(r)
 			continue
 		}
+		clean = false
 		sb.WriteByte('_')
 		if r > 0xffff {
-			sb.WriteByte('_') // such a character counts twice in JavaScript, which wrote the keys that exist
+			sb.WriteByte('_')
 		}
 	}
-	if name := sb.String(); name != "" {
-		return name[:min(len(name), maxUserLength)]
+	if clean {
+		return trimmed
 	}
-	return Owner
+	h := fnv.New64a()
+	_, _ = h.Write([]byte(trimmed))
+	suffix := fmt.Sprintf("_%016x", h.Sum64())
+	prefix := sb.String()
+	maxPrefix := maxUserLength - len(suffix)
+	if len(prefix) > maxPrefix {
+		prefix = prefix[:maxPrefix]
+	}
+	return prefix + suffix
 }
 
 // Collection is a collection that a caller named.
@@ -114,12 +132,12 @@ func AskedCollections(payload map[string]any) (names []string, isChosen bool) {
 }
 
 // MayReadRun reports whether caller may read a stored run. caller is nil when the request names no user: it then gets
-// only what belongs to nobody or is not private.
+// only public (non-private) runs. Private runs always require a matching non-nil caller.
 func MayReadRun(runOwner, visibility string, caller *string) bool {
 	if caller != nil {
 		return cmp.Or(runOwner, Owner) == *caller
 	}
-	return visibility != "private" || runOwner == ""
+	return visibility != "private"
 }
 
 // ReadsPrivateOnly reports whether a caller gets only artifacts stored under their own name. That holds for members, and

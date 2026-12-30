@@ -1,5 +1,6 @@
 /** `company` and `salaries`, shared by the MCP tools and the REST routes. */
 import { findCompanyPlaces } from '../google-places';
+import { resolveOperatorUserAgent } from '../keyed-fetch';
 import { executeFederatedMcpQuery, type QueryMcpCallInput } from '../mcp-federation';
 import { mayCallServers } from '../oauth';
 import { executeSalariesCall, type SalariesToolPayload } from '../salaries';
@@ -19,6 +20,7 @@ export function makeVerticalExecutors(c: RouteContext, sourceLabel: string, call
           vaultMasterKey: env.VAULT_MASTER_KEY,
           fetchFn: safePublicFetch,
           selfHost: url.hostname,
+          ...(resolveOperatorUserAgent(env) ? { userAgent: resolveOperatorUserAgent(env) } : {}),
         })
     : undefined;
   const apiKey = typeof env.GOOGLE_MAPS_API_KEY === 'string' ? env.GOOGLE_MAPS_API_KEY.trim() : '';

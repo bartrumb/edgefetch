@@ -41,6 +41,7 @@ export interface NodeHello {
   goVersion?: string | null;
   browserVersion?: string | null;
   browserSandbox?: string | boolean | null;
+  browserConfinement?: string | null;
   trackerListVersion?: string | null;
   publicIp?: string | null;
   capabilities?: string[] | null;
@@ -48,7 +49,7 @@ export interface NodeHello {
 }
 
 type CleanHello = Partial<
-  Pick<AgentAttachment, 'arch' | 'version' | 'goVersion' | 'browserVersion' | 'browserSandbox' | 'trackerListVersion' | 'publicIp' | 'capabilities' | 'maxJobs'>
+  Pick<AgentAttachment, 'arch' | 'version' | 'goVersion' | 'browserVersion' | 'browserSandbox' | 'browserConfinement' | 'trackerListVersion' | 'publicIp' | 'capabilities' | 'maxJobs'>
 > & { relay?: boolean };
 
 /** What can be believed of it, decided in Go (`fleet.Hello`). `relay` is set for a version that can answer whole requests. */
@@ -91,6 +92,7 @@ export interface AgentAttachment {
   goVersion?: string;
   browserVersion?: string;
   browserSandbox?: 'on' | 'off' | 'unknown';
+  browserConfinement?: string;
   trackerListVersion?: string;
   publicIp?: string;
   capabilities?: string[];
@@ -423,9 +425,29 @@ export class AgentHubEngine {
     return fresh;
   }
 
+  private readonly hostRateLimitedUntil = new Map<string, number>();
+
   recordHostPacing(host: string | null, nextAllowedAt: number): void {
     if (!host) return;
     this.hostWindows.setNextAllowed(host, nextAllowedAt);
+  }
+
+  /** Marks that host's wait window came from an explicit origin 429 / Retry-After response. */
+  recordHostRateLimit(host: string | null, until: number): void {
+    if (!host || until <= 0) return;
+    const prev = this.hostRateLimitedUntil.get(host) ?? 0;
+    if (until > prev) this.hostRateLimitedUntil.set(host, until);
+  }
+
+  /** Reports whether host is currently under an active origin 429 / Retry-After cooldown (as opposed to normal pauseMs spacing). */
+  isHostRateLimited(host: string, now = this.now()): boolean {
+    if (this.cooldowns.coolingFor(host, now).length > 0) return true;
+    const until = this.hostRateLimitedUntil.get(host) ?? 0;
+    if (until <= now) {
+      if (until > 0) this.hostRateLimitedUntil.delete(host);
+      return false;
+    }
+    return true;
   }
 
   /** When the next call to this host may start. */

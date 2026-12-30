@@ -35,7 +35,7 @@ export async function readAdminJsonObject(
   required = false,
 ): Promise<{ ok: true; value: Record<string, unknown> } | ({ ok: false } & AdminRefusal)> {
   const capped = await readBodyTextCapped(request, maxBytes);
-  if (!capped.ok) return { ok: false, status: capped.error === 'too_large' ? 413 : 400, error: 'payload_too_large' };
+  if (!capped.ok) return { ok: false, status: capped.error === 'too_large' ? 413 : 400, error: capped.error === 'too_large' ? 'payload_too_large' : capped.error || 'invalid_body' };
   const { value, problem } = callCoreWasm<{ value: Record<string, unknown>; problem?: string }>('read_json_object', {
     body: capped.text,
     emptyOk: !required,

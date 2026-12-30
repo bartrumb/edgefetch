@@ -146,6 +146,9 @@ func RankStored(found []StoredPassage, terms []string) []StoredHit {
 		idf[ti] = math.Log(1 + (float64(len(found))-n+0.5)/(n+0.5) + 0.35)
 	}
 	round2 := func(x float64) float64 {
+		if math.IsNaN(x) || math.IsInf(x, 0) {
+			return 0.12
+		}
 		v, _ := strconv.ParseFloat(strconv.FormatFloat(max(0.12, x), 'f', 2, 64), 64)
 		return v
 	}
@@ -184,7 +187,9 @@ func RankStored(found []StoredPassage, terms []string) []StoredHit {
 			continue
 		}
 		score += 0.65 * matched / float64(len(terms))
-		score += min(4, 0.25*max(0, -found[i].Rank))
+		if !math.IsNaN(found[i].Rank) && !math.IsInf(found[i].Rank, 0) {
+			score += min(4, 0.25*max(0, -found[i].Rank))
+		}
 		score += min(0.45, 0.5*matched/math.Sqrt(float64(max(8, p.textWords))))
 		hit := StoredHit{Index: i, Score: round2(score)}
 		if snippet, shortened := Snippet(found[i].Text, terms); shortened {

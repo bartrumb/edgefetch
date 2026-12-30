@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="960" height="390" viewBox="0 0 960 390" role="img" aria-label="EdgeFetch architecture: AI clients connect to a local MCP server or remote hub, worker nodes dial outbound with zero open inbound ports, and requests resolve through 491 declarative API adapters or sandboxed Chromium">
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="390" viewBox="0 0 960 390" role="img" aria-label="EdgeFetch architecture: AI clients connect to a local MCP server or remote hub, worker nodes dial outbound with zero open inbound ports, and requests resolve through 442 declarative API adapters or sandboxed Chromium">
   <title>EdgeFetch Architecture</title>
   <defs>
     <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
@@ -109,7 +109,7 @@
 
   <!-- Column 4: Targets -->
   <rect x="772" y="62" width="164" height="122" rx="10" class="card"/>
-  <text x="786" y="88" class="t-head">491 YAML Adapters</text>
+  <text x="786" y="88" class="t-head">442 YAML Adapters</text>
   <text x="786" y="106" class="t-mono">API-first fast path</text>
   <text x="786" y="128" class="t-sub">Official JSON / XML /</text>
   <text x="786" y="144" class="t-sub">RSS / CSV APIs before</text>

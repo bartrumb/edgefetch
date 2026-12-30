@@ -413,6 +413,9 @@ type HTMLSelectAllSpec struct {
 	// with the same parent are taken two at a time. The first one's text goes to this field and the item is the
 	// second one. An element left without a partner is dropped.
 	LabelField string `json:"labelField,omitempty"`
+	// SkipDescendants stops descending into a matched element's subtree so overlapping ancestor+descendant selectors
+	// cannot double-emit both a container and its matching children.
+	SkipDescendants bool `json:"skipDescendants,omitempty"`
 }
 
 // HTMLParentHeadingSpec attaches the nearest matching ancestor's heading text to each matched selectAll item. Without

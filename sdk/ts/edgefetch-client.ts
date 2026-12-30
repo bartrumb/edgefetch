@@ -139,12 +139,34 @@ export interface SearchParams {
 }
 
 export interface InteractAction {
-  type: 'click' | 'fill' | 'type' | 'press' | 'wait' | 'scroll' | 'select' | 'navigate';
+  type:
+    | 'click'
+    | 'hover'
+    | 'observe'
+    | 'write'
+    | 'fill'
+    | 'type'
+    | 'press'
+    | 'wait'
+    | 'scroll'
+    | 'select'
+    | 'navigate'
+    | 'screenshot'
+    | 'scrape'
+    | 'executeJavascript'
+    | 'pdf';
   selector?: string;
   value?: string;
+  text?: string;
+  code?: string;
+  script?: string;
   key?: string;
   url?: string;
   waitMs?: number;
+  direction?: 'up' | 'down' | 'top' | 'bottom';
+  amount?: number;
+  fullPage?: boolean;
+  quality?: number;
 }
 
 export interface InteractParams {
@@ -287,7 +309,9 @@ export class EdgeFetchClient {
     const allowInsecure = options.allowInsecureHttp === true;
     this.baseUrls = [...new Set(urls)].map((u) => validateHubOrigin(u, allowInsecure));
     this.token = options.token;
-    this.fetchFn = options.fetchFn ?? fetch;
+    this.fetchFn =
+      options.fetchFn ??
+      ((input: RequestInfo | URL, init?: RequestInit) => globalThis.fetch(input, init));
     this.defaultTraceparent = sanitizeTraceparentHeader(options.traceparent);
   }
 
@@ -317,7 +341,8 @@ export class EdgeFetchClient {
       const origin = this.baseUrls[idx]!;
       let res: Response;
       try {
-        res = await this.fetchFn(`${origin}${path}`, {
+        const fetchFn = this.fetchFn;
+        res = await fetchFn(`${origin}${path}`, {
           method,
           headers: {
             authorization: `Bearer ${this.token}`,

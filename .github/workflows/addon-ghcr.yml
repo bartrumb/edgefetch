@@ -64,7 +64,7 @@ jobs:
       - name: Run Go vet, staticcheck & race test suite
         env:  # identical to ci.yml's
           CPU_BUDGET_TESTS: '^(TestAdversarial2MiB10000ElementJSONCollectionPipeline|TestAdversarialDeeplyNestedAndOversizedParseJSON|TestAdversarial2MiB50000UnclosedHTMLTagsAndTables|TestAdversarial2MiBCSVStreamingCap|TestAdversarialScalarExpansionCappedAt64KiB|TestSelectAllReadersAreLinear|TestDSLJSLiteralCostIsLinear|TestJSObjectsScriptTagIsLinear|TestAdversarial240KBPerformanceBudget|TestRedactEmbeddedURLsLinear1MiBUnder15ms|TestRedactEmbeddedURLs90DiverseLeakVectorsAndLinear1MiB|TestLinearCPUBudgetsUnder40ms|TestCommunityNegativeShellsAndPerfBudget|TestCyclingComponentsPerfBudget|TestCyclingOEMsAdversarialUnclosedDiv100KLatencyAndCPSCQueryTerm|TestCyclingOEMsRegressionsAndPerfBudget|TestDevInfraHTMLAndCWSScan|TestDevInfraStreamingAndLatencyFixes|TestEduCanvasFalsePositiveAndEdlioLatency|TestFinanceSECCompanyFactsStreamingLatency|TestGovPreemptionsAndLatency|TestResaleRegressionsAndPerfBudget|TestSecurityIntelHTMLExtractorsAndFixtures|TestSocialCreatorFixturesGoldenAndNegativeShells|TestStoreAddonsPreemptionAnd2MBPerfBudget|TestMultiPassEntitySanitizeMarkdownAndPerf|TestAmpChainAndCommentHardening|TestRobotsCanonicalPathBOMTruncationAndSub25msComplexity|TestYAMLAndSanitizerHardening|TestCyclingComponentsETRTOAndAllNineHTMLExtractors|TestCyclingOEMsFixturesGoldenAndNegative|TestDevInfraJSONAndTextFormatters|TestMediaLyricsFixturesGoldenAndNegativeShells|TestResaleFixturesGoldenAndNegativeShells|TestScholarlyHTMLExtractorsAndNegativeGuards|TestSecStreamingAndLatencyFixes|TestSecurityIntelJSONAndTextFormatters|TestStoreAddonsNegativeShellsAndLatencyBudget|TestTradeHTMLExtractorsAndGuardrails|TestTradeJSONAndXMLFormatters)$'
-          SINGLE_THREADED_TESTS: '^Test(AdaptersPassOnNothingHostile|AdaptersTakeTimeInLineWithThePage|AllPureDataRoutesV1ToV2ByteIdentical|ReplyStaysUnderTheInlineCap|AdapterGoldens|EveryAdapterCompiles|SchemaAndCompilerAgree|QuadraticPatternsStopWithACursor|DeclarativeManifestsCatalogIntegrity|HealthTransportManifestsAndCollisionGuards|IpArchivesManifestsParseAndRoutingGuards|LocalManifestSchemasValidationAndRouting|MoneyManifestsAndSamFpdsSeparation|RegulatorsHealthManifestsAndRoutingPrecedence|AllManifestsParseAndClaimDistinctPages|SocialCreatorManifestsAndRouting)$'
+          SINGLE_THREADED_TESTS: '^Test(AdaptersPassOnNothingHostile|AdaptersTakeTimeInLineWithThePage|AllPureDataRoutesV1ToV2ByteIdentical|ReplyStaysUnderTheInlineCap|AdapterGoldens|EveryAdapterCompiles|SchemaAndCompilerAgree|QuadraticPatternsStopWithACursor|DeclarativeManifestsCatalogIntegrity|HealthTransportManifestsAndCollisionGuards|IpArchivesManifestsParseAndRoutingGuards|LocalManifestSchemasValidationAndRouting|MoneyManifestsAndSamFpdsSeparation|RegulatorsHealthManifestsAndRoutingPrecedence|AllManifestsParseAndClaimDistinctPages|SocialCreatorManifestsAndRouting|ValidateDeclarativeManifestsOverlapHostingCatalogAndRedirects|EmbeddedCompiledBundleStrictDecode|CompiledManifestMatchOrderUnchanged|PageScreenAgreesWithExecute|HostlessExtractorsDoNotClaimProse|WhereAdapterNamesTheAdapterOfAURL|ScrapeReadsEveryAdaptersRecordedPage)$'
         run: |
           go vet ./...
           go install honnef.co/go/tools/cmd/staticcheck@v0.8.2
@@ -72,8 +72,9 @@ jobs:
           go test -race -timeout 30m -skip "$CPU_BUDGET_TESTS|$SINGLE_THREADED_TESTS" ./...
           # These comparisons start no goroutines, so -race cannot find anything in them; it only made them ten times slower.
           set -o pipefail
-          go test -v -p 1 -count=1 -timeout 20m -run "$SINGLE_THREADED_TESTS" ./... | tee single-threaded.log | grep -E '^(--- |ok|FAIL|panic)'
-          test "$(grep -c '^--- PASS: ' single-threaded.log)" -eq 16
+          go test -v -p 1 -count=1 -timeout 20m -run "$SINGLE_THREADED_TESTS" ./internal/adaptercompile ./internal/artifactsearch ./internal/extract | tee single-threaded.log | grep -E '^(--- |ok|FAIL|panic)'
+          test "$(grep -c '^--- PASS: ' single-threaded.log)" -eq 22
+          go test -count=1 -timeout 10m -run '^TestScrapeReadsEveryAdaptersRecordedPage$' ./internal/hub
           go test -v -race -count=1 -run "$CPU_BUDGET_TESTS" ./internal/mcpfed ./internal/politeness ./internal/extract ./internal/extract/dsl | tee cpu-budget.log
           test "$(grep -c '^--- PASS: ' cpu-budget.log)" -eq 40
 
@@ -85,6 +86,8 @@ jobs:
           npm run psl:check
           npm test
           npm run type-check
+          npm run wasm:check-budget
+          npm run bundle:check-budget
           npm run deploy:dry
 
   publish-ha-addon:
@@ -250,12 +253,14 @@ jobs:
           cfg_ver=$(sed -n 's/^version:[[:space:]]*"\([^"]*\)".*/\1/p' "${ADDON_DIR}/config.yaml")
           agent_ver=$(sed -n 's/^var[[:space:]]\+Version[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' internal/agent/agent.go)
           hub_ver=$(node -p "require('./hub/package.json').version")
-          if [ -z "$cfg_ver" ] || [ -z "$agent_ver" ] || [ -z "$hub_ver" ]; then
-            echo "::error::Failed to extract version strings (config.yaml='${cfg_ver}', agent.go='${agent_ver}', hub/package.json='${hub_ver}')"
+          mcp_ver=$(node -p "require('./server.json').version")
+          mcp_pkg=$(node -p "require('./server.json').packages[0].identifier")
+          if [ -z "$cfg_ver" ] || [ -z "$agent_ver" ] || [ -z "$hub_ver" ] || [ -z "$mcp_ver" ] || [ -z "$mcp_pkg" ]; then
+            echo "::error::Failed to extract version strings (config.yaml='${cfg_ver}', agent.go='${agent_ver}', hub/package.json='${hub_ver}', server.json='${mcp_ver}')"
             exit 1
           fi
-          if [ "$cfg_ver" != "$agent_ver" ] || [ "$cfg_ver" != "$hub_ver" ]; then
-            echo "::error::Version lockstep mismatch: ${ADDON_DIR}/config.yaml='v${cfg_ver}', internal/agent/agent.go='v${agent_ver}', hub/package.json='v${hub_ver}'"
+          if [ "$cfg_ver" != "$agent_ver" ] || [ "$cfg_ver" != "$hub_ver" ] || [ "$mcp_ver" != "$cfg_ver" ] || [ "$mcp_pkg" != "ghcr.io/bartrumb/edgefetch-agent:${cfg_ver}-lite" ]; then
+            echo "::error::Version lockstep mismatch: ${ADDON_DIR}/config.yaml='v${cfg_ver}', internal/agent/agent.go='v${agent_ver}', hub/package.json='v${hub_ver}', server.json='v${mcp_ver}' (${mcp_pkg})"
             exit 1
           fi
           if [ "$REF_NAME" != "v${cfg_ver}" ] || [ "$REF_NAME" != "v${agent_ver}" ] || [ "$REF_NAME" != "v${hub_ver}" ]; then

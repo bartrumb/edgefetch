@@ -411,12 +411,28 @@ func (r *Renderer) launchAndDialPipeLocked(ctx context.Context, userDir string, 
 	return cmd, userDir, conn, nil
 }
 
+// writeChromiumProfilePreferences seeds Default/Preferences before Chromium starts with network_prediction_options=2
+// (NETWORK_PREDICTION_NEVER), disabling Speculation Rules prefetch/prerender, DNS prefetch, and TCP preconnect so a
+// hostile page cannot trigger background fetches of robots-disallowed paths outside the Document guard.
+func writeChromiumProfilePreferences(userDir string) error {
+	defaultDir := filepath.Join(userDir, "Default")
+	if err := os.MkdirAll(defaultDir, 0o700); err != nil {
+		return err
+	}
+	prefsPath := filepath.Join(defaultDir, "Preferences")
+	return os.WriteFile(prefsPath, []byte(`{"net":{"network_prediction_options":2}}`), 0o600)
+}
+
 func (r *Renderer) launchAndDialLocked(ctx context.Context, proxyAddr string, useSandbox bool, startupWait time.Duration) (*exec.Cmd, string, *cdpConn, error) {
 	userDir, err := os.MkdirTemp("", "edgefetch-chrome-*")
 	if err != nil {
 		return nil, "", nil, err
 	}
 	if err := hardenUserDataDir(userDir); err != nil {
+		_ = os.RemoveAll(userDir)
+		return nil, "", nil, err
+	}
+	if err := writeChromiumProfilePreferences(userDir); err != nil {
 		_ = os.RemoveAll(userDir)
 		return nil, "", nil, err
 	}
@@ -465,7 +481,14 @@ func (r *Renderer) ensureBrowser(ctx context.Context) (*cdpConn, error) {
 		if err != nil {
 			return nil, err
 		}
+		if err := r.enableBrowserDocumentGuardLocked(ctx, conn); err != nil {
+			_ = conn.close()
+			return nil, err
+		}
 		r.cdp = conn
+		r.lastUsedAt = time.Now()
+		interval := idleReaperInterval
+		go r.idleReaperLoop(conn, interval)
 		return conn, nil
 	}
 
@@ -573,12 +596,18 @@ func (r *Renderer) ensureBrowser(ctx context.Context) (*cdpConn, error) {
 	}
 	vcancel()
 
+	if err := r.enableBrowserDocumentGuardLocked(ctx, conn); err != nil {
+		_ = conn.close()
+		killBrowserProcessGroup(cmd)
+		_ = proxy.Close()
+		_ = os.RemoveAll(userDir)
+		return nil, err
+	}
 	r.proxy = proxy
 	r.cmd = cmd
 	r.userDataDir = userDir
 	r.cdp = conn
 	r.lastUsedAt = time.Now()
-	r.enableBrowserDocumentGuardLocked(ctx, conn)
 	if r.log != nil {
 		r.log.Info("browser_started",
 			slog.String("bin", r.chromeBin),
@@ -586,12 +615,13 @@ func (r *Renderer) ensureBrowser(ctx context.Context) (*cdpConn, error) {
 			slog.String("sandbox", r.sandboxState),
 			slog.String("version", r.browserVersion))
 	}
-	go r.idleReaperLoop(conn)
+	interval := idleReaperInterval
+	go r.idleReaperLoop(conn, interval)
 	return conn, nil
 }
 
-func (r *Renderer) idleReaperLoop(target *cdpConn) {
-	ticker := time.NewTicker(idleReaperInterval)
+func (r *Renderer) idleReaperLoop(target *cdpConn, interval time.Duration) {
+	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
 	for {
 		select {

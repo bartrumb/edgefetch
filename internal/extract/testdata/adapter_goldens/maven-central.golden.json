@@ -1,5 +1,19 @@
 [
   {
+    "fixture": "commons-collections-legacy-dates.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "commons-collections:commons-collections:3.2.2 (Maven Central)",
+      "publishedTime": "2015-11-12",
+      "markdown": "# commons-collections:commons-collections:3.2.2 (Maven Central)\n\n- **Maven Coordinate**: `commons-collections:commons-collections:3.2.2`\n- **Gradle**: `implementation(\"commons-collections:commons-collections:3.2.2\")`\n- **Packaging**: jar\n- **Published**: 2015-11-12\n- **Versions**: 18\n- **Classifiers / Files**: `-sources.jar`, `-javadoc.jar`, `.jar`, `.pom`",
+      "links": [
+        "https://central.sonatype.com/artifact/commons-collections/commons-collections"
+      ]
+    },
+    "damaged": "5a557220e2e8654d"
+  },
+  {
     "fixture": "default.json",
     "case": "positive",
     "ok": true,
@@ -25,6 +39,6 @@
         "https://central.sonatype.com/artifact/org.apache.logging.log4j/log4j-core"
       ]
     },
-    "damaged": "335dfea54cf30638"
+    "damaged": "031a4f7c55144c3b"
   }
 ]

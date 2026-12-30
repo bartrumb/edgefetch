@@ -16,6 +16,7 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/crawljob"
 	"github.com/bartrumb/edgefetch/v2/internal/otel"
 	"github.com/bartrumb/edgefetch/v2/internal/pathpattern"
+	"github.com/bartrumb/edgefetch/v2/internal/publichost"
 )
 
 const (
@@ -123,9 +124,9 @@ func (h *RouteHandler) startCrawl(ctx context.Context, payload map[string]any, h
 			return nil, refusal.Body(), refusal.Status
 		}
 	}
-	opts, problem := h.readCrawlOptions(ctx, payload, ownerID, id)
+	opts, problem, st := h.readCrawlOptions(ctx, payload, ownerID, id)
 	if problem != nil {
-		return nil, problem, http.StatusBadRequest
+		return nil, problem, st
 	}
 	hdr = hdr.Clone()
 	md := opts.MaxDepth
@@ -135,17 +136,23 @@ func (h *RouteHandler) startCrawl(ctx context.Context, payload map[string]any, h
 	})
 }
 
-func (h *RouteHandler) readCrawlOptions(ctx context.Context, payload map[string]any, ownerID, id string) (crawlOptions, map[string]any) {
+func (h *RouteHandler) readCrawlOptions(ctx context.Context, payload map[string]any, ownerID, id string) (crawlOptions, map[string]any, int) {
 	root, opts, refusal := crawljob.ReadOptions(payload, ownerID, id, h.callerAddress)
 	if refusal != nil {
-		return crawlOptions{}, refusal.Body()
+		body := refusal.Body()
+		if rawU := strings.TrimSpace(strField(payload["url"])); rawU != "" && refusal.Code == "invalid_url" {
+			if reason, msg := validateTargetURL(rawU, h.allowURL); reason == publichost.NotPublic {
+				body = targetURLRefusalBody(rawU, reason, refusal.Code, firstNonEmpty(refusal.Message, msg))
+			}
+		}
+		return crawlOptions{}, body, firstPositiveStatus(refusal.Status, http.StatusBadRequest)
 	}
 	if opts.IgnoresRobots() {
 		if refusal := h.refuseRobotsBypass(ctx, []string{root.String()}); refusal != nil {
-			return crawlOptions{}, refusal
+			return crawlOptions{}, refusal, http.StatusBadRequest
 		}
 	}
-	return crawlOptions{opts, root, pathpattern.Compile(opts.IncludePaths), pathpattern.Compile(opts.ExcludePaths)}, nil
+	return crawlOptions{opts, root, pathpattern.Compile(opts.IncludePaths), pathpattern.Compile(opts.ExcludePaths)}, nil, http.StatusOK
 }
 
 // callerAddress reads an address of a crawl, a batch or a webhook.

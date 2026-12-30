@@ -33,6 +33,7 @@ func TestBrowserCheckPagesAreChallengesInEveryClassifier(t *testing.T) {
 		{"anubis", anubisShort, "generic"},
 		{"anubis with its long explanation", anubisLong, "generic"},
 		{"title only", `<html><head><title> Verifying Your Browser </title></head><body><script>run()</script></body></html>`, "generic"},
+		{"radware", `<html><head><title>Radware Page</title><meta property="og:url" content="https://radware.com/" /></head><body><p>Loader page.</p></body></html>`, "generic"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			h := http.Header{"Content-Type": {"text/html; charset=utf-8"}}

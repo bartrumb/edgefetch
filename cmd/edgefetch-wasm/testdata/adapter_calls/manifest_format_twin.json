@@ -1371,14 +1371,14 @@
   "want": {
    "doc": {
     "title": "Filesystem",
-    "markdown": "# Filesystem\n\n| Server | Version | Trust Tier | URL |\n| --- | --- | --- | --- |\n| Filesystem | 1.0.0 | official | - |",
+    "markdown": "# Filesystem\n\n| Server | Version | Trust Tier | URL |\n| --- | --- | --- | --- |\n| Filesystem | 1.0.0 | registry | - |",
     "records": [
      {
       "name": "io.github.modelcontextprotocol/filesystem",
       "source": "mcp-registry",
       "title": "Filesystem",
-      "trustTier": "official",
-      "untrusted": false,
+      "trustTier": "registry",
+      "untrusted": true,
       "version": "1.0.0"
      }
     ],

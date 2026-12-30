@@ -14,9 +14,9 @@ domains:
 auth_mode: key
 min_interval_ms: 1000
 exampleUrls:
-  - https://www.setlist.fm/setlist/motionless-in-white/2023/mobile-civic-center-mobile-al-3ba45068.html
   - https://api.setlist.fm/rest/1.0/setlist/3ba45068
   - https://ws.audioscrobbler.com/2.0/?method=artist.getinfo&artist=Cher&format=json
+  - https://www.setlist.fm/setlist/motionless-in-white/2023/mobile-civic-center-mobile-al-3ba45068.html
 routes:
   - match:
       hosts:

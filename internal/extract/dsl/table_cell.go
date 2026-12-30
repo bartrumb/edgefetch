@@ -135,9 +135,12 @@ func CutTableCell(cell string, maxLen int) string {
 	if maxLen < 2 || utf8.RuneCountInString(cell) <= maxLen {
 		return cell
 	}
+	if !strings.ContainsAny(cell, "[]\\`") && !strings.Contains(cell, "http://") && !strings.Contains(cell, "https://") {
+		return TruncateProseUTF16WordEllipsis(cell, maxLen)
+	}
 	var sb strings.Builder
 	room := maxLen - 1 // the rest is for "…"
-	used, targets := 0, 0
+	used, targets, safeFloor := 0, 0, 0
 	cut, haveCut := "", false
 	for i := 0; i < len(cell); {
 		tok := nextCellToken(cell, i)
@@ -170,7 +173,21 @@ func CutTableCell(cell string, maxLen int) string {
 				ticks := text[:len(text)-len(strings.TrimLeft(text, "`"))] // at most 3
 				cut = sb.String() + ticks + sliceUTF16UnitsMax(text[len(ticks):], left-2*len(ticks)) + ticks + "…"
 			default:
-				cut = sb.String() + "…"
+				prefix := sb.String()
+				if tok.kind == cellText && maxLen >= 24 && len(prefix) > safeFloor {
+					nextWS := cell[i] == ' ' || cell[i] == '\t' || cell[i] == '\n'
+					isEscape := cell[i] == '\\' && tok.end-i == 2
+					tail := prefix[safeFloor:]
+					if !nextWS && !isEscape && len(tail) > 0 && tail[len(tail)-1] != ' ' && tail[len(tail)-1] != '\t' && tail[len(tail)-1] != '\n' {
+						btMax := maxLen - 1
+						if maxLen == 24 {
+							btMax = 24
+						}
+						tail = trimTruncatedToWordBoundary(tail, btMax)
+					}
+					prefix = prefix[:safeFloor] + strings.TrimRight(tail, " \t\n")
+				}
+				cut = prefix + "…"
 			}
 		}
 		used += tok.width
@@ -178,6 +195,9 @@ func CutTableCell(cell string, maxLen int) string {
 			return cut
 		}
 		sb.WriteString(text)
+		if tok.kind != cellText || (cell[i] == '\\' && tok.end-i == 2) {
+			safeFloor = sb.Len()
+		}
 		i = tok.end
 	}
 	return sb.String()

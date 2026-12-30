@@ -193,6 +193,53 @@ func TestWorkAndOutputBounds(t *testing.T) {
 			t.Fatalf("expected context.Canceled, got %v", err)
 		}
 	})
+
+	t.Run("crafted PNG predictor and repeated unfiltered contents stay bounded", func(t *testing.T) {
+		f := &file{objs: map[int]any{}, budget: newParseBudget(context.Background(), 1024)}
+		tiny := []byte{0, 1, 2, 3}
+		out := f.unpredict(tiny, dict{
+			"Predictor":        float64(12),
+			"Columns":          float64(65535),
+			"Colors":           float64(65535),
+			"BitsPerComponent": float64(65535),
+		})
+		if !bytes.Equal(out, tiny) {
+			t.Fatalf("expected huge predictor to return input unchanged, got len=%d", len(out))
+		}
+
+		// Repeat a 1 MiB unfiltered stream 20 times in /Contents; total must stay <= maxStreamSize.
+		chunk := bytes.Repeat([]byte("A"), 1<<20)
+		f2 := &file{
+			objs: map[int]any{
+				1: stream{dict: dict{}, raw: chunk},
+			},
+			budget: newParseBudget(context.Background(), len(chunk)),
+		}
+		refs := make([]any, 20)
+		for i := range refs {
+			refs[i] = ref(1)
+		}
+		combined := f2.content(refs)
+		if len(combined) > maxStreamSize {
+			t.Fatalf("combined /Contents exceeded maxStreamSize: got %d > %d", len(combined), maxStreamSize)
+		}
+	})
+
+	t.Run("infinite and huge float lengths and ObjStm offsets do not panic", func(t *testing.T) {
+		buf := []byte("hello endstream")
+		if got := streamEnd(buf, 0, dict{"Length": float64(1e30)}); got != 6 {
+			t.Fatalf("expected fallback to endstream at 6, got %d", got)
+		}
+		f := &file{objs: map[int]any{}, budget: newParseBudget(context.Background(), 1024)}
+		f.unpack(stream{
+			dict: dict{"First": float64(1e30), "N": float64(1e30)},
+			raw:  []byte("1 0 <<>>"),
+		})
+		f.unpack(stream{
+			dict: dict{"First": float64(4), "N": float64(1)},
+			raw:  []byte("1 1e30 <<>>"),
+		})
+	})
 }
 
 func FuzzText(f *testing.F) {

@@ -184,7 +184,12 @@ func (c *call) readOpenBoard(url, platform string, r *PageReply) *openBoard {
 	if id := firstNonEmpty(adapterOf(url, r), platform); id != "" {
 		c.adapters.add(id)
 	}
-	allLinked := r.Total != nil && len(r.Links) >= *r.Total && r.ExtractorID != "workday-board" && r.ExtractorID != "icims"
+	uniqueLinks := map[string]struct{}{}
+	for _, l := range b.links {
+		uniqueLinks[l] = struct{}{}
+	}
+	linkCount := max(len(b.roles), len(uniqueLinks))
+	allLinked := r.Total != nil && linkCount >= *r.Total && r.ExtractorID != "workday-board" && r.ExtractorID != "icims"
 	b.partial = r.Truncated && !allLinked
 	return b
 }
@@ -218,6 +223,33 @@ func (c *call) recoverIdentity(check *postingCheck, boards map[string]*openBoard
 	}
 }
 
+func isLiveContentState(state string) bool {
+	switch state {
+	case "closed_posting", "soft_404", "temporarily_unavailable", "login_wall", "empty_shell":
+		return false
+	}
+	return true
+}
+
+func matchesPostingLink(link, self, id string) bool {
+	if strings.TrimRight(link, "/") == self || strings.HasSuffix(link, "="+id) {
+		return true
+	}
+	needle := "/" + id
+	for idx := 0; idx < len(link); {
+		pos := strings.Index(link[idx:], needle)
+		if pos < 0 {
+			return false
+		}
+		end := idx + pos + len(needle)
+		if end == len(link) || link[end] == '/' || link[end] == '?' || link[end] == '#' {
+			return true
+		}
+		idx = end
+	}
+	return false
+}
+
 // verifyPageItself checks a posting that belongs to no known board by opening it.
 func (c *call) verifyPageItself(url string) VerifiedPosting {
 	platform, slug, unresolved := IsKnownATSPostingHostWithUnresolvedSlug(url)
@@ -241,10 +273,15 @@ func (c *call) verifyPageItself(url string) VerifiedPosting {
 		if unresolved {
 			out.Status, out.Reason, out.Platform, out.Slug = PostingStatusBoardGone, "unresolved_slug", platform, slug
 		}
-	case r.good() && r.ContentState != "empty_shell":
+	case r.good() && isLiveContentState(r.ContentState):
 		out.Status = PostingStatusLive
 		if r.ExtractorID != "" {
 			c.adapters.add(r.ExtractorID)
+		}
+	case r.ContentState == "temporarily_unavailable" || r.ContentState == "login_wall":
+		out.Reason = reason(r.ContentState)
+		if unresolved {
+			out.Platform, out.Slug = platform, slug
 		}
 	default:
 		out.Reason = reason("fetch_failed")
@@ -272,13 +309,14 @@ func (c *call) verifyOnBoard(check postingCheck, b *openBoard) VerifiedPosting {
 	}
 	id, self := strings.ToLower(check.identity.PostingID), cleanURLKey(check.url)
 	if slices.ContainsFunc(b.links, func(l string) bool {
-		return strings.TrimRight(l, "/") == self || strings.Contains(l, "/"+id) || strings.HasSuffix(l, "="+id)
+		return matchesPostingLink(l, self, id)
 	}) {
 		out.Status, out.ResolvedBoardURL = PostingStatusLive, b.url
 		return out
 	}
 	if b.partial {
 		r := c.verifyPage(check.url, "markdown")
+		gone := func(status int) bool { return status == 404 || status == 410 }
 		switch {
 		case r.overBudget():
 			out.Reason, out.BoardStatus = "budget_exhausted", BoardStatusBudgetExhausted
@@ -286,11 +324,19 @@ func (c *call) verifyOnBoard(check postingCheck, b *openBoard) VerifiedPosting {
 		case r.timedOut():
 			out.Reason = "timeout"
 			return out
-		case r.good() && r.ContentState != "closed_posting" && r.ContentState != "soft_404":
+		case r.good() && isLiveContentState(r.ContentState):
 			if adapter := adapterOf(check.url, r); adapter != "" {
 				c.adapters.add(adapter)
 			}
 			out.Status = PostingStatusLive
+			return out
+		case gone(r.Status) || (r.PageStatus != nil && gone(*r.PageStatus)) || r.ContentState == "closed_posting" || r.ContentState == "soft_404":
+			// Confirmed closed or removed; fall through to return PostingStatusClosed.
+		case r.ContentState == "temporarily_unavailable" || r.ContentState == "login_wall" || r.ContentState == "empty_shell":
+			out.Reason = r.ContentState
+			return out
+		default:
+			out.Reason = "fetch_failed"
 			return out
 		}
 	}

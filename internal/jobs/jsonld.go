@@ -453,8 +453,10 @@ func ExtractJobPostingJSONLD(rawHTML, baseURL, fallbackProse string) *Structured
 		unitText := ""
 		switch vo := sal["value"].(type) {
 		case float64:
-			minVal = &vo
-			maxVal = &vo
+			if !math.IsNaN(vo) && !math.IsInf(vo, 0) && vo > 0 {
+				minVal = &vo
+				maxVal = &vo
+			}
 		case string:
 			parsedRange := ParsePayFromText(vo)
 			if parsedRange != nil {

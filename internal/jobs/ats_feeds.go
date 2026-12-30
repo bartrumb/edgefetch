@@ -36,6 +36,9 @@ func (s *ATSPreFetchSpec) formatWWRFeed(rawBody string) *ATSFormattedResult {
 			)
 		}
 	}
+	if len(records) > 50 {
+		lines = append(lines, fmt.Sprintf("- *... and %d additional open roles in `jobs[]`*", len(records)-50))
+	}
 	return &ATSFormattedResult{
 		Title:     fmt.Sprintf("We Work Remotely Jobs (%d)", len(records)),
 		Markdown:  strings.Join(lines, "\n"),
@@ -57,8 +60,10 @@ func (s *ATSPreFetchSpec) formatHimalayasFeed(rawBody string) *ATSFormattedResul
 	}
 	records := ParsePublicJobFeedRecords("himalayas", rawBody)
 	total := len(records)
-	if tc, okT := parsed["totalCount"].(float64); okT && int(tc) > total {
-		total = int(tc)
+	if tc, okT := parsed["totalCount"].(float64); okT {
+		if n, ok := finiteInt(tc); ok && n > total {
+			total = n
+		}
 	}
 	lines := []string{fmt.Sprintf("# Himalayas Remote Jobs (%d of %d)", len(records), total)}
 	links := make([]string, 0, len(records))
@@ -105,6 +110,9 @@ func (s *ATSPreFetchSpec) formatWorkingNomadsFeed(rawBody string) *ATSFormattedR
 				),
 			)
 		}
+	}
+	if len(records) > 50 {
+		lines = append(lines, fmt.Sprintf("- *... and %d additional open roles in `jobs[]`*", len(records)-50))
 	}
 	return &ATSFormattedResult{
 		Title:     fmt.Sprintf("Working Nomads Remote Jobs (%d)", len(records)),
@@ -277,11 +285,11 @@ func ParsePublicJobFeedRecords(feedID, rawBody string) []StructuredJobRecord {
 				locs = []string{"Remote"}
 			}
 			var minSal, maxSal *float64
-			if ms, okM := j["minSalary"].(float64); okM && ms > 0 {
+			if ms, okM := j["minSalary"].(float64); okM && !math.IsNaN(ms) && !math.IsInf(ms, 0) && ms > 0 {
 				r := math.Round(ms)
 				minSal = &r
 			}
-			if xs, okX := j["maxSalary"].(float64); okX && xs > 0 {
+			if xs, okX := j["maxSalary"].(float64); okX && !math.IsNaN(xs) && !math.IsInf(xs, 0) && xs > 0 {
 				r := math.Round(xs)
 				maxSal = &r
 			}
@@ -310,12 +318,14 @@ func ParsePublicJobFeedRecords(feedID, rawBody string) []StructuredJobRecord {
 			switch pd := j["pubDate"].(type) {
 			case float64:
 				if !math.IsNaN(pd) && !math.IsInf(pd, 0) {
-					ms := int64(pd * 1_000)
+					msFloat := pd * 1_000
 					if pd > 1e12 {
-						ms = int64(pd)
+						msFloat = pd
 					}
-					iso := time.UnixMilli(ms).UTC().Format("2006-01-02T15:04:05.000Z")
-					postedAt = &iso
+					if ms, okM := finiteUnixMilli(msFloat); okM {
+						iso := time.UnixMilli(ms).UTC().Format("2006-01-02T15:04:05.000Z")
+						postedAt = &iso
+					}
 				}
 			case string:
 				postedAt = strPtr(pd)

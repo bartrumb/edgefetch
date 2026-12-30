@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 
 	"github.com/bartrumb/edgefetch/v2/internal/compat"
+	"github.com/bartrumb/edgefetch/v2/internal/hubrules"
 	"github.com/bartrumb/edgefetch/v2/internal/mcpfed"
 )
 
@@ -274,6 +275,19 @@ func handleHubPolicyRPC(op string, payload json.RawMessage) (any, bool, error) {
 			return nil, true, err
 		}
 		return mcpfed.BuildRobotsBypassView([]string{p.EnvRaw}, mcpfed.ParseStoredRobotsBypassRecord(p.StoredJSON, false)), true, nil
+
+	case "parse_redirect_allowlist":
+		var p struct {
+			Raw string `json:"raw"`
+		}
+		if err := json.Unmarshal(payload, &p); err != nil {
+			return nil, true, err
+		}
+		hosts := hubrules.ParseRedirectAllowlist(p.Raw)
+		if hosts == nil {
+			hosts = []string{}
+		}
+		return map[string]any{"hosts": hosts}, true, nil
 
 	case "robots_bypass_check_call":
 		var p struct {

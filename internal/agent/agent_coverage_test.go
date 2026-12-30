@@ -587,7 +587,7 @@ func TestRunSessionDispatchBackpressureAndPingLoop(t *testing.T) {
 	}, cr, crawl.PublicHTTPS, srv.Client(), log, RuntimeOpts{
 		PingInterval: time.Second,
 		ReadWatchdog: 2 * time.Second,
-	}.withDefaults(), 0, "", queue, busySem, &dispatchWG, nil)
+	}.withDefaults(), 0, "", queue, busySem, &dispatchWG, nil, nil)
 	dispatchWG.Wait()
 	if err != nil {
 		t.Fatalf("expected nil on context cancel during dispatchQueue backpressure, got %v", err)

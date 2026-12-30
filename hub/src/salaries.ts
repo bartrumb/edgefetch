@@ -23,7 +23,8 @@ async function ensureSalaryTables(metaDb: D1Database): Promise<boolean> {
     await metaDb.prepare(SALARY_OBS_INDEX_DDL).run();
     salaryTablesReady.add(key);
     return true;
-  } catch {
+  } catch (err) {
+    console.warn(JSON.stringify({ msg: 'edgefetch.salaries_ddl_failed', error: err instanceof Error ? err.message : String(err) }));
     return false;
   }
 }
@@ -58,7 +59,8 @@ export async function storeSalaryObservations(metaDb: D1Database | undefined, se
   try {
     await metaDb.batch(stmts);
     return observations.length;
-  } catch {
+  } catch (err) {
+    console.warn(JSON.stringify({ msg: 'edgefetch.salaries_write_failed', error: err instanceof Error ? err.message : String(err) }));
     return 0;
   }
 }
@@ -72,7 +74,10 @@ async function readSalaryObservations(metaDb: D1Database, titleFamily: string, s
     )
     .bind(titleFamily, sinceMs, most)
     .all<{ obs_json: string }>()
-    .catch(() => null);
+    .catch((err) => {
+      console.warn(JSON.stringify({ msg: 'edgefetch.salaries_read_failed', error: err instanceof Error ? err.message : String(err) }));
+      return null;
+    });
   const out: SalaryObservation[] = [];
   for (const r of rows?.results ?? []) {
     try {
@@ -95,6 +100,8 @@ export interface SalariesToolPayload {
   maxAgeDays?: number;
   /** Run a live jobs search first to collect fresh observations (also automatic when data is thin). */
   refresh?: boolean;
+  /** Include the rendered markdown summary table alongside structured percentiles (default: true). */
+  includeMarkdown?: boolean;
 }
 
 /** The caller's request as Go read it (`jobs.SalaryRequest`). */
@@ -137,16 +144,36 @@ export async function executeSalariesCall(params: {
     });
 
   let found = await answer(false);
+  let refreshErr = '';
+  let refreshStatus = 502;
   if (found.needsSearch && params.runJobsSearch && found.refreshJobsPayload) {
     try {
       const refreshed = await params.runJobsSearch(found.refreshJobsPayload);
       const reply = refreshed && typeof refreshed === 'object' ? (refreshed as { status?: unknown; body?: unknown }) : null;
-      const body = reply?.body && typeof reply.body === 'object' ? (reply.body as { ok?: unknown }) : null;
+      const body = reply?.body && typeof reply.body === 'object' ? (reply.body as { ok?: unknown; error?: unknown; message?: unknown }) : null;
       const succeeded = !reply || ((reply.status === undefined || reply.status === 200) && body?.ok !== false);
-      if (succeeded) found = await answer(true);
-    } catch {
-      // The report from what is stored stands.
+      if (succeeded) {
+        found = await answer(true);
+      } else {
+        if (typeof reply?.status === 'number' && reply.status >= 400) refreshStatus = reply.status;
+        refreshErr = String(body?.message || body?.error || `HTTP ${reply?.status ?? 502}`);
+      }
+    } catch (err) {
+      refreshErr = err instanceof Error ? err.message : String(err);
     }
   }
-  return { status: 200, body: found.answer };
+  const formatAnswer = (body: Record<string, unknown>) => {
+    if (params.payload.includeMarkdown === false && 'markdown' in body) {
+      const { markdown: _markdown, ...rest } = body;
+      return rest;
+    }
+    return body;
+  };
+  if (refreshErr) {
+    if (Number(found.answer.matched ?? 0) === 0) {
+      return { status: refreshStatus, body: { ...formatAnswer(found.answer), ok: false, error: 'refresh_failed', message: refreshErr } };
+    }
+    return { status: 200, body: { ...formatAnswer(found.answer), refreshError: refreshErr } };
+  }
+  return { status: 200, body: formatAnswer(found.answer) };
 }

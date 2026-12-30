@@ -2,7 +2,7 @@ name: "EdgeFetch"
 version: "2.9.32"
 slug: "edgefetch"
 image: "ghcr.io/bartrumb/edgefetch-addon-{arch}"
-description: "Go HTTP/2 web extraction add-on for Home Assistant OS: run as an outbound-only EdgeFetch worker (default) or a local self-hosted EdgeFetch Hub on the internal Supervisor network (Headless Chromium + Poppler PDF, AppArmor confined)."
+description: "Go HTTP/1.1 web extraction add-on for Home Assistant OS: run as an outbound-only EdgeFetch worker (default) or a local self-hosted EdgeFetch Hub on the internal Supervisor network (Headless Chromium + Poppler PDF, AppArmor confined)."
 url: "https://github.com/bartrumb/edgefetch"
 arch:
   - aarch64
@@ -29,6 +29,7 @@ options:
   allowed_hosts: []
   robots_bypass_hosts: []
   allow_no_sandbox_browser: false
+  disable_interact_js: false
   adapter_diagnostics: false
   max_jobs: 3
 
@@ -46,5 +47,6 @@ schema:
   robots_bypass_hosts:
     - str?
   allow_no_sandbox_browser: bool?
+  disable_interact_js: bool?
   adapter_diagnostics: bool?
   max_jobs: "int(1,4)?"

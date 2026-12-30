@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"regexp"
 	"strconv"
+	"strings"
 	"sync"
 
 	"github.com/bartrumb/edgefetch/v2/internal/artifactset"
@@ -135,6 +136,10 @@ func PlanArtifactRead(blobSHA256, preferredRetention, userID, visibility string)
 	order := []string{"transient", "stored"}
 	if preferredRetention == "stored" {
 		order = []string{"stored", "transient"}
+	}
+	userID = strings.TrimSpace(userID)
+	if visibility == "private" && userID == "" {
+		return ArtifactReadPlan{Valid: false, Status: 404, Error: "artifact_not_found"}, nil
 	}
 	lookups := make([]LookupCandidate, 0, 4)
 	if userID != "" {

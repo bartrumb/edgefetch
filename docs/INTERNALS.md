@@ -93,12 +93,12 @@ content:
 
 | Answer for `/robots.txt` | Effect |
 |---|---|
-| 2xx | parsed and cached for up to 24 hours |
-| 4xx other than 429 | everything allowed |
-| more than five redirects | everything allowed |
-| timeout or network error | everything allowed; the file is asked for again after 60 seconds |
-| timeout or cut off mid-body | the whole lines that arrived count, for 60 seconds |
-| 429 or 5xx | everything disallowed for 60 seconds |
+| 2xx | parsed, up to 1 MiB, and cached for up to 24 hours |
+| 4xx other than 429 | everything allowed (cached for up to 24 hours) |
+| more than five redirects | everything allowed (cached for up to 24 hours) |
+| timeout or network error before headers | everything allowed; the file is asked for again after 60 seconds |
+| 429, 5xx, or mid-stream read error | everything disallowed for 60 seconds (partial reads discarded) |
+| 5 s slow-body deadline | complete lines already received count for 60 seconds |
 
 - The fetch does not inherit the caller's cancellation (`context.WithoutCancel`), but it has its own five-second
   budget. Without this, a caller with a short deadline could cache a missing file for everybody else.
@@ -112,9 +112,10 @@ content:
   appears in the trace. See `shouldCheckRobots` in `internal/crawl/crawl.go` and `internal/mcpfed/robots_bypass.go`.
 - Browser renders and `interact` sessions check `robots.txt` before Chromium sends any Document request — covering entry
   URLs, initial-load script or meta-refresh redirects, click and script navigations, child iframes (including OOPIFs),
-  and blocked popups (`target="_blank"` / `window.open`). Chromium is launched with `--user-agent` set to EdgeFetch and
-  `--block-new-web-contents`; operators can also disable `interact`'s `executeJavascript` action with
-  `EDGEFETCH_DISABLE_INTERACT_JS=1`.
+  and blocked popups (`target="_blank"` / `window.open`). Chromium is launched with `--user-agent` set to EdgeFetch,
+  `--block-new-web-contents`, and `{"net":{"network_prediction_options":2}}` in `Default/Preferences` (disabling
+  `<script type="speculationrules">` prefetch and prerender); operators can also disable `interact`'s
+  `executeJavascript` action with `EDGEFETCH_DISABLE_INTERACT_JS=1`.
 
 ## Keeping requests on the public internet
 

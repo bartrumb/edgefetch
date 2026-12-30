@@ -270,7 +270,10 @@ func convertNumber(raw any, toWhole func(float64) float64) *int {
 	if !ok {
 		return nil
 	}
-	whole := int(toWhole(number))
+	whole, ok := finiteInt(toWhole(number))
+	if !ok {
+		return nil
+	}
 	return &whole
 }
 

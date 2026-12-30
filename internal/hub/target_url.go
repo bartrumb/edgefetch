@@ -4,8 +4,23 @@ import (
 	"net/url"
 	"strings"
 
+	"github.com/bartrumb/edgefetch/v2/internal/classify"
 	"github.com/bartrumb/edgefetch/v2/internal/publichost"
 )
+
+// targetURLRefusalBody builds a pre-dispatch URL refusal response, attaching structured SSRF metadata
+// (phase "target" and non-identifying addressClass) when the target itself is non-public.
+func targetURLRefusalBody(rawURL, reason, code, msg string) map[string]any {
+	body := map[string]any{"ok": false, "error": code, "message": msg, "via": "hub"}
+	if reason == publichost.NotPublic {
+		blocked := map[string]any{"reason": "ssrf", "phase": "target", "retryable": false}
+		if cls := classify.SSRFAddressClass(rawURL + " " + msg); cls != "" {
+			blocked["addressClass"] = cls
+		}
+		body["blocked"] = blocked
+	}
+	return body
+}
 
 // validateTargetURL checks a caller-supplied target URL. It returns an empty reason when the URL may be fetched,
 // otherwise the reason and the message to show. allow is the hub's URL policy and has the final say: a URL it

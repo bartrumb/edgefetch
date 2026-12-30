@@ -209,7 +209,7 @@ func computeEffectiveCatalogPauseMs(platform string, specPauseMs int, reqPause *
 	floor := specPauseMs
 	// Safety floor beneath StoreConfig's 2000 ms default: never drop below 1000 ms even when a custom
 	// specPauseMs is lower (Retry-After / 429 cooldowns still apply on top).
-	if platform == "shopify" && floor < 1000 {
+	if (platform == "shopify" || platform == "woocommerce") && floor < 1000 {
 		floor = 1000
 	}
 	if req < floor {
@@ -325,6 +325,9 @@ func ParseRetryAfterMs(retryAfterMs *float64, headers map[string]string, default
 		return int(ms)
 	}
 	if retryAfterMs != nil && !math.IsNaN(*retryAfterMs) && !math.IsInf(*retryAfterMs, 0) && *retryAfterMs > 0 {
+		if *retryAfterMs >= 300_000 {
+			return 300_000
+		}
 		return clampWait(int64(math.Round(*retryAfterMs)))
 	}
 	hdr := readHeaderCaseInsensitive(headers, "retry-after")
@@ -338,6 +341,9 @@ func ParseRetryAfterMs(retryAfterMs *float64, headers map[string]string, default
 		}
 		if allDigits {
 			if secs, err := strconv.ParseInt(hdr, 10, 64); err == nil && secs > 0 {
+				if secs >= 300 {
+					return 300_000
+				}
 				return clampWait(secs * 1000)
 			}
 		}
@@ -416,10 +422,10 @@ func IsChallengePageResponse(status int, outcome, problem string, headers map[st
 		strings.HasPrefix(trimmedHead, "{") ||
 		strings.HasPrefix(trimmedHead, "[")
 
-	if !isJSONPayload && hasAntiBotResponseHeader(headers) {
+	if hasAntiBotResponseHeader(headers) {
 		return true
 	}
-	if !isJSONPayload {
+	if !isJSONPayload || status == 403 || status == 429 || status == 503 {
 		wafHeaders := make(map[string][]string, len(headers))
 		for k, v := range headers {
 			wafHeaders[k] = []string{v}
@@ -531,13 +537,14 @@ func EvaluateCatalogPageResponse(in CatalogPageEvalInput, rawBody string) Catalo
 	}
 
 	makeFallbackWC := func() CatalogPageEvalOutput {
+		wcDef := StoreConfig("woocommerce")
 		wcCfg := in.WooCatalogCfg
-		wcCfg.Platform = "woocommerce"
+		wcCfg.Platform = wcDef.Platform
 		if wcCfg.PauseMs <= 0 {
-			wcCfg.PauseMs = 1000
+			wcCfg.PauseMs = wcDef.PauseMs
 		}
 		if wcCfg.PageCap <= 0 {
-			wcCfg.PageCap = 200
+			wcCfg.PageCap = wcDef.PageCap
 		}
 		firstWC, _ := CatalogSpecFirstPage(wcCfg, in.OriginWithCollection, in.Collection)
 		newPause := computeEffectiveCatalogPauseMs("woocommerce", wcCfg.PauseMs, in.ReqPauseMs)
@@ -575,7 +582,7 @@ func EvaluateCatalogPageResponse(in CatalogPageEvalInput, rawBody string) Catalo
 		if in.PagesRead == 0 && in.AutoFallbackFromShopify && nonStorefrontHTML {
 			return CatalogPageEvalOutput{Action: "halt", StopReason: "unsupported_storefront", UnsupportedStore: true}
 		}
-		return CatalogPageEvalOutput{Action: "halt", StopReason: "non_json_body", Challenged: true}
+		return CatalogPageEvalOutput{Action: "halt", StopReason: "non_json_body", Challenged: !looksLikeJSON}
 	}
 
 	// The currency this page was priced in: Shopify's comes from the node (the body names none), WooCommerce's from

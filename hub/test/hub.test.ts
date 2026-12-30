@@ -122,7 +122,7 @@ const unexpectedSiteFetchSentinel: SiteReplies = async (_target, body) => {
   throw new Error(`unexpected site fetch in test: ${String(body)}`);
 };
 
-test('all-nodes timeout returns clean 502 instead of sparse-array TypeError', async () => {
+test('all-nodes timeout returns clean 504 timeout instead of sparse-array TypeError', async () => {
   const clock = 1_700_000_000_000;
   const sockets: Array<HubSocketLike & { tags: string[] }> = [];
   const engine = createTestHubEngine({
@@ -150,8 +150,8 @@ test('all-nodes timeout returns clean 502 instead of sparse-array TypeError', as
 
   assert.equal(res.ok, false);
   if (!res.ok) {
-    assert.equal(res.status, 502);
-    assert.equal(res.error, 'agent_failed');
+    assert.equal(res.status, 504);
+    assert.equal(res.error, 'timeout');
   }
 });
 
@@ -378,6 +378,16 @@ test('429 failover waits full Retry-After (uncapped >30s) or 15s default before 
   assert.equal(autoRes.status, 429);
   assert.equal(autoRes.retryAfter, '290');
   assert.equal(ws2.sent.length, ws2SentBefore);
+
+  // Case E: A normal 200 OK pauseMs wait exceeding a tight maxSeconds budget must NOT return a fake 429 Retry-After.
+  restartedEngine.recordHostPacing('polite-ok.example.com', clock + 2_500);
+  const politeOverBudget = await restartedEngine.dispatchFetch(
+    JSON.stringify({ maxSeconds: 1, options: { pauseMs: 2500 }, requests: [{ id: '4', url: 'https://polite-ok.example.com/a', kind: 'page' }] }),
+    {},
+  );
+  assert.equal(politeOverBudget.ok, false);
+  assert.notEqual(politeOverBudget.status, 429, 'normal pauseMs budget wait must not return fake 429 Retry-After');
+  assert.equal(politeOverBudget.retryAfter, undefined);
 });
 
 test('MCP cross-language contract emits respectRobots matching Go FetchCall wire fixture', async () => {
@@ -855,7 +865,7 @@ test('OAuth registration, redirects, scopes, replay and lockout, and tokens boun
   );
   assert.equal(thiefAgain.status, 400, 'H-S3: thief refresh token must also be revoked after replay detection');
 
-  // ── H-S5: Lockout checked BEFORE owner token; auth_failures bounded; AGENT_TOKEN cannot claim mapped site; query strings stripped ──
+  // ── Admin login lockout: wrong attempts hit 429; locked IP gets 429 even with valid owner token; auth_failures bounded; AGENT_TOKEN cannot claim mapped site ──
   const adminDeps = {
     serviceName: 'Hub',
     mcpSlug: 'edgefetch',
@@ -877,12 +887,13 @@ test('OAuth registration, redirects, scopes, replay and lockout, and tokens boun
     return (await handleAdminRoute(r, new URL(r.url), adminDeps))!.status;
   };
   for (let i = 0; i < 6; i++) await login(`wrong-${i}`);
-  assert.equal(await login('wrong-6'), 429, 'H-S5: locked-out IP must receive 429 on further wrong attempts');
-  assert.equal(await login(OWNER), 302, 'valid constant-time CALLER_TOKEN clears spoofed-IP lockout');
+  assert.equal(await login('wrong-6'), 429, 'locked-out IP must receive 429 on further wrong attempts');
+  assert.equal(await login(OWNER), 429, 'locked-out IP must receive 429 even with valid CALLER_TOKEN (no oracle/bypass)');
+  assert.equal(await login(OWNER, '8.8.8.8'), 302, 'valid CALLER_TOKEN from an unlocked IP still succeeds');
 
   for (let i = 0; i < 200; i++) await login('wrong', `2001:db8::${i.toString(16)}`);
   const failureRows = (db.prepare('SELECT COUNT(*) AS c FROM auth_failures').get() as { c: number }).c;
-  assert.ok(failureRows <= 128, `H-S5: auth_failures table must be bounded, got ${failureRows} rows`);
+  assert.ok(failureRows <= 128, `auth_failures table must be bounded, got ${failureRows} rows`);
 
   // Shared AGENT_TOKEN cannot claim a siteId mapped in AGENT_TOKENS.
   const site1Tok = 's1-token-0123456789abcdefghij';
@@ -893,7 +904,7 @@ test('OAuth registration, redirects, scopes, replay and lockout, and tokens boun
   assert.deepEqual(
     authorizeAgent(spoofReq, { AGENT_TOKENS: JSON.stringify({ 'site-1': site1Tok }), AGENT_TOKEN: sharedTok }),
     { ok: false, reason: 'shared_token_site_reserved' },
-    'H-S5: shared AGENT_TOKEN must not claim a siteId configured in AGENT_TOKENS',
+    'shared AGENT_TOKEN must not claim a siteId configured in AGENT_TOKENS',
   );
 
 });
@@ -3153,7 +3164,7 @@ test('spans of search, agent, jobs, catalog, crawl and webhooks are not doubled'
         headers: { authorization: `Bearer ${callerToken}`, 'content-type': 'application/json' },
         body: JSON.stringify({
           prompt: 'async no ctx agent run',
-          urls: ['https://example.com/no-ctx'],
+          urls: ['https://no-ctx.example.com/page'],
           async: true,
         }),
       }),
@@ -3162,7 +3173,7 @@ test('spans of search, agent, jobs, catalog, crawl and webhooks are not doubled'
     assert.equal(noCtxAsyncRes.status, 202);
     const noCtxTraceId = noCtxAsyncRes.headers.get('x-trace-id');
     // Allow background promise + flush microtasks/IO to settle
-    for (let i = 0; i < 30; i++) {
+    for (let i = 0; i < 150; i++) {
       const seen = otlpBatches.flatMap((b) => b.spans).filter((s) => s.traceId === noCtxTraceId);
       if (seen.some((s) => s.name === 'edgefetch.agent.synthesis')) break;
       await new Promise((r) => setTimeout(r, 20));
@@ -3252,7 +3263,7 @@ test('an agent without a context flushes its spans, and a catalog falls back to 
       if (!hasTool) {
         return {
           response: '',
-          tool_calls: [{ name: 'scrape_url', arguments: { url: 'https://example.com/v2-no-ctx' } }],
+          tool_calls: [{ name: 'scrape_url', arguments: { url: 'https://v2-no-ctx.example.com/page' } }],
         };
       }
       return { response: 'Synthesized v2 answer.' };
@@ -3294,14 +3305,14 @@ test('an agent without a context flushes its spans, and a catalog falls back to 
         new Request(`https://hub.example.com${compatPath}`, {
           method: 'POST',
           headers: { authorization: `Bearer ${callerToken}`, 'content-type': 'application/json' },
-          body: JSON.stringify({ prompt: 'summarize page', urls: ['https://example.com/v2-no-ctx'] }),
+          body: JSON.stringify({ prompt: 'summarize page', urls: ['https://v2-no-ctx.example.com/page'] }),
         }),
         env,
       );
       assert.equal(res.status, 202, `${compatPath} should default to async 202`);
       const traceId = res.headers.get('x-trace-id');
       assert.ok(traceId);
-      for (let i = 0; i < 40; i++) {
+      for (let i = 0; i < 150; i++) {
         const seen = otlpBatches.flatMap((b) => b.spans).filter((s) => s.traceId === traceId);
         if (seen.some((s) => s.name === 'edgefetch.agent.synthesis')) break;
         await new Promise((r) => setTimeout(r, 20));
@@ -4957,7 +4968,7 @@ test('activity log, admin, compatibility routes, storage and ingest', async () =
       BRAVE_API_KEY: 'b',
       TAVILY_API_KEY: 't',
       SEARXNG_URL: 'https://searx.example.com',
-      BOT_SIGNING_PRIVATE_KEY: 'pk',
+      BOT_SIGNING_PRIVATE_KEY: Buffer.alloc(32, 1).toString('base64url'),
       SEARCH: searchDb as unknown as D1Database,
       META: metaDb as unknown as D1Database,
       ARTIFACTS: bucket as unknown as R2Bucket,

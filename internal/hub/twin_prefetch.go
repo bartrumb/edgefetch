@@ -3,6 +3,7 @@ package hub
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -217,7 +218,22 @@ func fetchTwinURL(ctx context.Context, cand twinCandidate, pageURL, fetchURL str
 	}
 	if cand.needsKey && fetchURL == cand.fetchURL {
 		if caller, _ := relayCallerOf(ctx); caller.OfficialAPIs[fetchURL].Status == 0 {
-			return nil, false // no one with a key has asked it
+			if !extract.HasPageBesidesAPI(cand.id, fetchURL, pageURL) {
+				return &PreFetchTwinDoc{
+					AdapterID: cand.id,
+					FetchURL:  fetchURL,
+					FinalURL:  fetchURL,
+					Result: crawl.Result{
+						URL:         pageURL,
+						FinalURL:    fetchURL,
+						Status:      http.StatusUnauthorized,
+						Outcome:     classify.OutcomeStop,
+						ExtractorID: cand.id,
+						Problem:     fmt.Sprintf("api_key_required: official API %q requires a configured API key", cand.id),
+					},
+				}, false
+			}
+			return nil, false // no one with a key has asked it; fall back to scraping the public HTML page
 		}
 	}
 	twinCtx, twinSpan, _ := otel.StartChildSpan(ctx, exp, "edgefetch.hub.twin", 1, map[string]any{
@@ -251,6 +267,11 @@ func fetchTwinURL(ctx context.Context, cand twinCandidate, pageURL, fetchURL str
 	if tRes.Outcome == classify.OutcomeChallenge || tRes.Outcome == classify.OutcomeRateLimited {
 		twinSpan.SetAttribute("edgefetch.twin.hit", false)
 		twinSpan.End(false, "twin_"+string(tRes.Outcome))
+		return &PreFetchTwinDoc{AdapterID: cand.id, FetchURL: fetchURL, FinalURL: finalURL, Via: via, Result: tRes}, false
+	}
+	if tRes.BlockedPhase == "robots_page" {
+		twinSpan.SetAttribute("edgefetch.twin.hit", false)
+		twinSpan.End(false, "twin_robots_page")
 		return &PreFetchTwinDoc{AdapterID: cand.id, FetchURL: fetchURL, FinalURL: finalURL, Via: via, Result: tRes}, false
 	}
 	if extract.IsTwinNotFoundAnswer(tRes.Status, decodeReplyBodyString(tRes), cand.notFoundText) {

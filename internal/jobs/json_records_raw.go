@@ -22,16 +22,20 @@ type JSONRecordsRawResult struct {
 // recordArrayContainerKeys mirrors the container keys ChunkJSONRecords looks under for a top-level object.
 var recordArrayContainerKeys = []string{"jobs", "postings", "jobPostings", "results", "data", "items"}
 
-// FilterJSONRecordsRaw keeps JSON as JSON. It returns nil when rawBody is not valid JSON. Without a jsonFilter (or
-// when the body has no record array to filter) JSON is rawBody unchanged; with one, JSON is an array of the matching
-// records selected by the same matcher ChunkJSONRecords uses, so Markdown and JSON output agree.
+// FilterJSONRecordsRaw keeps JSON as JSON. It returns nil when rawBody is not valid JSON or exceeds MaxChunkJSONBytes.
+// Without a jsonFilter (or when the body has no bounded record array to filter) JSON is rawBody unchanged; with one,
+// JSON is an array of the matching records selected by the same streaming bounded reader and matcher ChunkJSONRecords
+// uses, so Markdown and JSON output agree.
 func FilterJSONRecordsRaw(rawBody, jsonFilter string) *JSONRecordsRawResult {
 	trimmed := strings.TrimSpace(strings.TrimPrefix(rawBody, "\ufeff"))
-	if trimmed == "" || !json.Valid([]byte(trimmed)) {
+	if trimmed == "" || len(trimmed) > MaxChunkJSONBytes {
+		return nil
+	}
+	rawRecords, _, _, ok := extractBoundedChunkRecordsWithKey(trimmed, MaxChunkJSONRecords)
+	if !ok && !json.Valid([]byte(trimmed)) {
 		return nil
 	}
 	out := &JSONRecordsRawResult{JSON: rawBody}
-	rawRecords := rawJSONRecordArray(trimmed)
 	out.TotalRecords = len(rawRecords)
 	out.MatchedRecords = len(rawRecords)
 	clauses := parseJSONFilterClauses(strings.TrimSpace(jsonFilter))
@@ -57,47 +61,6 @@ func FilterJSONRecordsRaw(rawBody, jsonFilter string) *JSONRecordsRawResult {
 	out.FilterApplied = true
 	out.MatchedRecords = matched
 	return out
-}
-
-// rawJSONRecordArray returns the raw bytes of each record in a top-level array of objects, or in the first
-// recordArrayContainerKeys array of objects under a top-level object. It returns nil when there is no record array.
-func rawJSONRecordArray(trimmed string) []json.RawMessage {
-	allObjects := func(items []json.RawMessage) bool {
-		if len(items) == 0 {
-			return false
-		}
-		for _, it := range items {
-			t := bytes.TrimSpace(it)
-			if len(t) == 0 || t[0] != '{' {
-				return false
-			}
-		}
-		return true
-	}
-	switch trimmed[0] {
-	case '[':
-		var items []json.RawMessage
-		if json.Unmarshal([]byte(trimmed), &items) != nil || !allObjects(items) {
-			return nil
-		}
-		return items
-	case '{':
-		var root map[string]json.RawMessage
-		if json.Unmarshal([]byte(trimmed), &root) != nil {
-			return nil
-		}
-		for _, key := range recordArrayContainerKeys {
-			cand, ok := root[key]
-			if !ok {
-				continue
-			}
-			var items []json.RawMessage
-			if json.Unmarshal(cand, &items) == nil && allObjects(items) {
-				return items
-			}
-		}
-	}
-	return nil
 }
 
 // RecordFilter is a parsed jsonFilter for callers that stream records one at a time (search_artifact).
@@ -136,16 +99,16 @@ func (f *RecordFilter) MatchesJSON(raw string) bool {
 // RecordContainerKeys lists the keys ChunkJSONRecords looks under for a record array, in priority order.
 func RecordContainerKeys() []string { return slices.Clone(recordArrayContainerKeys) }
 
-// RecordContainerKey returns the key of the array rawJSONRecordArray would use under a top-level object, or "".
+// RecordContainerKey returns the key of the bounded record array extractBoundedChunkRecordsWithKey would use under a
+// top-level object, or "".
 func RecordContainerKey(object string) string {
-	var root map[string]json.RawMessage
-	if json.Unmarshal([]byte(object), &root) != nil {
+	trimmed := strings.TrimSpace(strings.TrimPrefix(object, "\ufeff"))
+	if len(trimmed) == 0 || len(trimmed) > MaxChunkJSONBytes || trimmed[0] != '{' {
 		return ""
 	}
-	for _, key := range recordArrayContainerKeys {
-		if v := bytes.TrimSpace(root[key]); len(v) > 0 && v[0] == '[' && len(rawJSONRecordArray(string(v))) > 0 {
-			return key
-		}
+	_, key, _, ok := extractBoundedChunkRecordsWithKey(trimmed, MaxChunkJSONRecords)
+	if !ok {
+		return ""
 	}
-	return ""
+	return key
 }

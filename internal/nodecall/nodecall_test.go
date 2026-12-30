@@ -668,3 +668,21 @@ func TestEffectivePauseMsFloorsAtDefault(t *testing.T) {
 		}
 	}
 }
+
+func TestCanonicalStickyHost(t *testing.T) {
+	for _, tc := range []struct {
+		in, want string
+	}{
+		{"www.example.com", "example.com"},
+		{"  WWW.Example.COM. ", "example.com"},
+		{"www.shop.example.com", "shop.example.com"},
+		{"www.com", "www.com"},
+		{"www.com.", "www.com"},
+		{"example.com", "example.com"},
+		{"", ""},
+	} {
+		if got := CanonicalStickyHost(tc.in); got != tc.want {
+			t.Errorf("CanonicalStickyHost(%q) = %q, want %q", tc.in, got, tc.want)
+		}
+	}
+}

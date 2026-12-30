@@ -60,14 +60,14 @@ htmlRoutes:
                   cssText:
                     - :scope
             pMain:
-              css: main p, main article
+              css: main p
               maxItems: 80
               fields:
                 text:
                   cssText:
                     - :scope
             pAll:
-              css: p, article
+              css: p
               maxItems: 80
               fields:
                 text:
@@ -100,6 +100,9 @@ htmlRoutes:
                     attr: href
             evSnippets1:
               css: .WaGadgetEventsStateDetails p, .WaGadgetEventsStateDetails li
+              excludeCss:
+                - li p
+                - li li
               maxItems: 40
               fields:
                 text:
@@ -118,6 +121,9 @@ htmlRoutes:
                     attr: href
             evSnippets2:
               css: .WaGadgetUpcomingEvents p, .WaGadgetUpcomingEvents li
+              excludeCss:
+                - li p
+                - li li
               maxItems: 40
               fields:
                 text:
@@ -136,6 +142,9 @@ htmlRoutes:
                     attr: href
             evSnippets3:
               css: .WaGadgetEvents p, .WaGadgetEvents li
+              excludeCss:
+                - li p
+                - li li
               maxItems: 40
               fields:
                 text:
@@ -143,6 +152,11 @@ htmlRoutes:
                     - :scope
             memItems1:
               css: .WaGadgetMemberDirectory tr, .WaGadgetMemberDirectory li, .WaGadgetMemberDirectory p
+              excludeCss:
+                - tr li
+                - tr p
+                - li p
+                - li li
               maxItems: 60
               fields:
                 text:
@@ -150,6 +164,11 @@ htmlRoutes:
                     - :scope
             memItems2:
               css: .memberDirectoryContainer tr, .memberDirectoryContainer li, .memberDirectoryContainer p
+              excludeCss:
+                - tr li
+                - tr p
+                - li p
+                - li li
               maxItems: 60
               fields:
                 text:

@@ -512,7 +512,7 @@ func sanitizeCodeBlockText(raw string, maxRunes int) string {
 		return ""
 	}
 	clean = strings.ReplaceAll(clean, "```", "'''")
-	return sliceRunesMax(clean, maxRunes)
+	return truncateProseUTF16WordEllipsis(clean, maxRunes)
 }
 
 // notion-public-site (POST /api/v3/loadCachedPageChunk JSON + fail-closed HTML)

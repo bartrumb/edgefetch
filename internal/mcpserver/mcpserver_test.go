@@ -184,14 +184,15 @@ func TestRefusedCalls(t *testing.T) {
 		args    string
 		want    string
 	}{
-		"a cookie header":                {fullScopes, map[string]string{"cookie": "1"}, "scrape", `{}`, "session_cookies_not_supported"},
-		"a cookie header with search":    {fullScopes, map[string]string{"cookie": "1"}, "search", `{}`, "session_cookies_not_supported"},
-		"cookies as an argument":         {fullScopes, nil, "company", `{"cookies":"a=b"}`, "session_cookies_not_supported"},
-		"an action without its scope":    {[]string{scopeRead}, nil, "query_mcp", `{"action":"call_tool"}`, "insufficient_scope"},
-		"a wrong list of allowed tools":  {fullScopes, nil, "query_mcp", `{"allowedMcpTools":["*"]}`, "invalid_allowed_mcp_tools"},
-		"a scrape through a server":      {[]string{scopeRead, scopeFetch}, nil, "scrape", `{"preferMcp":true}`, "insufficient_scope"},
-		"a scrape that allows any tool":  {fullScopes, nil, "scrape", `{"allowedMcpTools":["*"]}`, "invalid_allowed_mcp_tools"},
-		"no sites to open against rules": {fullScopes, nil, "extract", `{"robots":false}`, robotsRefusal},
+		"a cookie header":                   {fullScopes, map[string]string{"cookie": "1"}, "scrape", `{}`, "session_cookies_not_supported"},
+		"a cookie header with search":       {fullScopes, map[string]string{"cookie": "1"}, "search", `{}`, "session_cookies_not_supported"},
+		"cookies as an argument":            {fullScopes, nil, "company", `{"cookies":"a=b"}`, "session_cookies_not_supported"},
+		"an action without its scope":       {[]string{scopeRead}, nil, "query_mcp", `{"action":"call_tool"}`, "insufficient_scope"},
+		"a padded action without its scope": {[]string{scopeRead}, nil, "query_mcp", `{"action":" call_tool"}`, "insufficient_scope"},
+		"a wrong list of allowed tools":     {fullScopes, nil, "query_mcp", `{"allowedMcpTools":["*"]}`, "invalid_allowed_mcp_tools"},
+		"a scrape through a server":         {[]string{scopeRead, scopeFetch}, nil, "scrape", `{"preferMcp":true}`, "insufficient_scope"},
+		"a scrape that allows any tool":     {fullScopes, nil, "scrape", `{"allowedMcpTools":["*"]}`, "invalid_allowed_mcp_tools"},
+		"no sites to open against rules":    {fullScopes, nil, "extract", `{"robots":false}`, robotsRefusal},
 	} {
 		step := Open(requestFrom(c.scopes, c.headers), []byte(callOf(c.tool, c.args))).Steps[0]
 		if step.Answer == nil || !step.Answer.Failed || !strings.Contains(textIn(step.Answer.Reply), c.want) {
@@ -314,8 +315,8 @@ func TestFinish(t *testing.T) {
 		"a failure":            {State{Name: "map"}, status(502), `{"error":"x"}`, `"isError":true`, true},
 		"a private page":       {State{Name: "map"}, status(200), `{"visibility":"private"}`, `"private":true`, false},
 		"a stored screenshot":  {State{Name: "scrape"}, status(200), `{"screenshotArtifactId":"a"}`, `"remove":["screenshotBase64","screenshot"]`, false},
-		"unstored screenshots": {State{Name: "interact"}, status(200), `{"actionScreenshots":2,"actionScreenshotArtifacts":1}`, `"fill":true,"remove":["actionResults","records"],"event"`, false},
-		"stored screenshots":   {State{Name: "interact"}, status(200), `{"actionScreenshots":2,"actionScreenshotArtifacts":2}`, `"remove":["actionScreenshots","actionResults","records"]`, false},
+		"unstored screenshots": {State{Name: "interact"}, status(200), `{"actionScreenshots":2,"actionScreenshotArtifacts":1}`, `"fill":true,"remove":["actionResults","records","returned","total"],"event"`, false},
+		"stored screenshots":   {State{Name: "interact"}, status(200), `{"actionScreenshots":2,"actionScreenshotArtifacts":2}`, `"remove":["actionScreenshots","actionResults","records","returned","total"]`, false},
 		"somebody's artifact":  {State{Name: "read_artifact"}, status(403), `{"error":"artifact_expired","message":"m"}`, `\"error\": \"artifact_not_found\"`, true},
 		"a cut artifact":       {State{Name: "read_artifact", ArtifactID: "a", PagedArtifact: "a"}, status(200), `{"nextOffset":5}`, `"limitClamped":true`, false},
 		"a whole artifact":     {State{Name: "read_artifact", ArtifactID: "a", PagedArtifact: "a"}, status(200), `{"nextOffset":null}`, `"rename":{"content":"text"},"set":{"artifactId":"a","ok":true}`, false},
@@ -335,15 +336,23 @@ func TestFinish(t *testing.T) {
 }
 
 func TestListAgentsHidesAddresses(t *testing.T) {
-	body := `{"connected":1,"agents":[{"siteId":"s1","publicIp":"1.2.3.4","ip":"1.2.3.4","lastError":"dial 10.0.0.1:8080 and [2001:db8::1]:443 failed",
-		"browserSandbox":"off","capabilities":["browser-v1"]}],"affinities":[{"host":"example.com","siteId":"s1","expiresAt":9}]}`
+	body := `{"connected":2,"agents":[
+		{"siteId":"s1","publicIp":"1.2.3.4","ip":"1.2.3.4","lastError":"dial 10.0.0.1:8080 and [2001:db8::1]:443 failed",
+		"browserSandbox":"off","capabilities":["browser-v1"]},
+		{"siteId":"s2","browserSandbox":"off","browserConfinement":"apparmor:edgefetch+seccomp+loopback-proxy","capabilities":["browser-v1"]}
+	],"affinities":[{"host":"example.com","siteId":"s1","expiresAt":9}]}`
 	text := textIn(Finish(State{Name: "list_agents"}, Outcome{Status: 200}, json.RawMessage(body)).Reply)
-	for _, hidden := range []string{"1.2.3.4", "10.0.0.1", "2001:db8", "example.com"} {
+	for _, hidden := range []string{"1.2.3.4", "10.0.0.1", "2001:db8", "example.com", "container-mac+loopback-proxy"} {
 		if strings.Contains(text, hidden) {
 			t.Errorf("%s in %s", hidden, text)
 		}
 	}
-	for _, shown := range []string{"dial [redacted-ip] and [redacted-ip] failed", `"browserConfinement"`, `"activeCooldownCount": 1`} {
+	for _, shown := range []string{
+		"dial [redacted-ip] and [redacted-ip] failed",
+		`"unverified+loopback-proxy"`,
+		`"apparmor:edgefetch+seccomp+loopback-proxy"`,
+		`"activeCooldownCount": 1`,
+	} {
 		if !strings.Contains(text, shown) {
 			t.Errorf("no %s in %s", shown, text)
 		}

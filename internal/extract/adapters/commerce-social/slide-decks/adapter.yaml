@@ -417,6 +417,10 @@ htmlRoutes:
                     attr: href
             slides:
               css: '[class*="transcript"] li, [class*="transcript"] p, .transcript-slide'
+              excludeCss:
+                - '[class*="transcript"] li p'
+                - '.transcript-slide li'
+                - '.transcript-slide p'
               maxItems: 60
               fields:
                 txt:

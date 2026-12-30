@@ -437,7 +437,7 @@ func shouldStripHiddenOrChromeOpenTag(tagLower, attrStr string) bool {
 	if rv, hasRole := attrs["role"]; hasRole && strippedLandmarkRoles[strings.TrimSpace(asciiLowerExtractString(rv))] {
 		return true
 	}
-	if (tagLower == "span" || tagLower == "i") && strings.TrimSpace(asciiLowerExtractString(attrs["aria-hidden"])) == "true" {
+	if isAriaHiddenStrippedTag(tagLower) && strings.TrimSpace(asciiLowerExtractString(attrs["aria-hidden"])) == "true" {
 		return true
 	}
 	if cv, hasClass := attrs["class"]; hasClass && cv != "" {

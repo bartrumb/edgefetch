@@ -49,6 +49,8 @@ interface ServerAccess {
   accessPolicy?: AccessPolicyStore;
   accessPolicyCacheKey?: string | object;
   allowedMcpTools?: ReadonlyArray<string> | ReadonlySet<string>;
+  /** Optional operator-configured fallback User-Agent for virtual REST API calls. */
+  userAgent?: string;
   fetchFn?: typeof fetch;
   selfHost?: string;
   tracer?: RequestTracer | null;
@@ -170,10 +172,9 @@ async function queryServer(q: ServerQuery): Promise<QueryMcpCallOutput> {
       ? throughMcpReadCache({ vaultStore: q.vaultStore, key: plan.cacheKey, refresh: query.refresh, now: q.now }, run)
       : run();
   const { virtual } = plan;
-  if (virtual) return keep(() => callVirtualServer(q, virtual));
-
   activeCallsByUser.set(userId, active + 1);
   try {
+    if (virtual) return await keep(() => callVirtualServer(q, virtual));
     const x = startRemoteMcpExchange({
       url: plan.url!,
       origin: plan.origin!,
@@ -209,6 +210,7 @@ function callVirtualServer(q: ServerQuery, request: VirtualRequest): Promise<Que
         apiKeyVaultStore: q.apiKeyVaultStore,
         fetchFn: q.fetchFn,
         timeoutMs: q.timeoutMs,
+        ...(q.userAgent ? { userAgent: q.userAgent } : {}),
       });
       return 'body' in out ? out : failed(q, null, out);
     },

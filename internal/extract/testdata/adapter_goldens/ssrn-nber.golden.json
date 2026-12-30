@@ -61,7 +61,7 @@
     "ok": true,
     "doc": {
       "title": "The US COVID-19 Baby Bust and Rebound",
-      "description": "We document the impact of the COVID-19 pandemic on births in the United States. First, using Vital Statistics birth data on the universe of US births, we show that the US pandemic initially was associated with a “baby bust” period, from August 2020 through Feb...",
+      "description": "We document the impact of the COVID-19 pandemic on births in the United States. First, using Vital Statistics birth data on the universe of US births, we show that the US pandemic initially was associated with a “baby bust” period, from August 2020 through...",
       "author": "Melissa Schettini Kearney, Phillip B. Levine",
       "publishedTime": "2022-05-02",
       "markdown": "# The US COVID-19 Baby Bust and Rebound\n\n- **Source**: NBER Working Paper\n- **Working Paper #**: `w30000`\n- **Authors**: Melissa Schettini Kearney, Phillip B. Levine\n- **Published**: 2022-05-02\n- **DOI**: `10.3386/w30000`\n- **PDF**: https://www.nber.org/system/files/working_papers/w30000/w30000.pdf\n\n## Abstract\n\nWe document the impact of the COVID-19 pandemic on births in the United States. First, using Vital Statistics birth data on the universe of US births, we show that the US pandemic initially was associated with a “baby bust” period, from August 2020 through February 2021.",
@@ -84,6 +84,6 @@
         }
       ]
     },
-    "damaged": "ef7a09b86bf46d37"
+    "damaged": "90a28933745329d7"
   }
 ]

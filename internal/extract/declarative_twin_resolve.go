@@ -491,13 +491,34 @@ func validateTwinRedirect(twinID, initialFetchURL, finalURL, selfHost string, do
 		}
 		return false, errorPage
 	}
-	if universal || IsPublicOrPrivateSuffix(finalHost) || HasPrivateSharedHostingSuffix(finalHost) {
+	if IsPublicOrPrivateSuffix(finalHost) || HasPrivateSharedHostingSuffix(finalHost) {
 		return false, errorPage
 	}
 	for _, d := range domains {
 		if strings.Contains(d, "*") {
 			return false, errorPage
 		}
+	}
+	if universal {
+		// Universal adapters may cross hosts only when both origin and destination are explicitly
+		// declared non-wildcard hosts within the same subdomain hierarchy (for example,
+		// jira.mariadb.org migrating to home.jira.mariadb.org), never across unrelated tenants.
+		if IsPublicOrPrivateSuffix(initHost) || HasPrivateSharedHostingSuffix(initHost) {
+			return false, errorPage
+		}
+		if !strings.HasSuffix(finalHost, "."+initHost) && !strings.HasSuffix(initHost, "."+finalHost) {
+			return false, errorPage
+		}
+		initDeclared, finalDeclared := false, false
+		for _, d := range domains {
+			if matchesHostPatternLinear(initHost, d) {
+				initDeclared = true
+			}
+			if matchesHostPatternLinear(finalHost, d) {
+				finalDeclared = true
+			}
+		}
+		return initDeclared && finalDeclared, errorPage
 	}
 	for _, d := range domains {
 		if matchesHostPatternLinear(finalHost, d) {

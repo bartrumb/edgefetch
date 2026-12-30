@@ -253,10 +253,40 @@ async function perform(call: Call, host: SearchHost): Promise<Json> {
   try {
     const headers = { Authorization: `Bearer ${env.OPENROUTER_API_KEY?.trim()}`, 'Content-Type': 'application/json' };
     const resp = await fetchFn(endpoint, { method: 'POST', headers, body, redirect: 'manual', signal: AbortSignal.timeout(timeoutMs) });
-    return { status: resp.status, body: await resp.text() };
+    return { status: resp.status, body: await readResponseTextCapped(resp, 4 * 1024 * 1024) };
   } catch (err) {
     return { failure: err instanceof Error && err.name === 'TimeoutError' ? 'timeout' : 'request_failed' };
   }
+}
+
+async function readResponseTextCapped(resp: Response, maxBytes: number): Promise<string> {
+  if (!resp.body) return (await resp.text()).slice(0, maxBytes);
+  const reader = resp.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (total < maxBytes) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (!value || value.byteLength === 0) continue;
+      const keep = Math.min(value.byteLength, maxBytes - total);
+      chunks.push(keep === value.byteLength ? value : value.subarray(0, keep));
+      total += keep;
+      if (keep < value.byteLength) {
+        await reader.cancel().catch(() => undefined);
+        break;
+      }
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const merged = new Uint8Array(total);
+  let offset = 0;
+  for (const c of chunks) {
+    merged.set(c, offset);
+    offset += c.byteLength;
+  }
+  return new TextDecoder().decode(merged);
 }
 
 async function readCache({ provider, key, maxAgeMs }: NonNullable<Call['cache']>, { env, span }: SearchHost): Promise<Json> {
@@ -283,15 +313,38 @@ async function readCache({ provider, key, maxAgeMs }: NonNullable<Call['cache']>
 
 /** Sends one request with the provider's secret. */
 async function askProvider(call: ProviderCall, { env, span, providerFetchFn: fetchFn = fetch }: SearchHost): Promise<Json> {
-  const { provider, method, url = '', body, binding, secretHeader } = call;
-  const headers = { ...call.headers };
+  const { provider, method, body, binding, secretHeader } = call;
+  let url = call.url ?? '';
+  const headers: Record<string, string> = { ...call.headers };
+  let hasUrlCreds = false;
+  if (!binding && url) {
+    try {
+      const parsed = new URL(url);
+      if (parsed.username || parsed.password) {
+        hasUrlCreds = true;
+        const user = decodeURIComponent(parsed.username);
+        const pass = decodeURIComponent(parsed.password);
+        parsed.username = '';
+        parsed.password = '';
+        url = parsed.toString();
+        if (!Object.keys(headers).some((k) => k.toLowerCase() === 'authorization')) {
+          headers.Authorization = `Basic ${btoa(`${user}:${pass}`)}`;
+        }
+      }
+    } catch {
+      // Leave invalid URL to fetch error handling.
+    }
+  }
   if (call.secretEnv && secretHeader) {
     const name = PROVIDER_SECRETS.find((secret) => secret === call.secretEnv);
     if (!name) throw new Error(`${provider}_secret_not_allowed`);
     headers[secretHeader] = `${call.secretPrefix ?? ''}${env[name]?.trim() ?? ''}`;
   }
   const send = async (): Promise<Json & { status: number }> => {
-    const hasSecret = Boolean(call.secretEnv && secretHeader);
+    const hasSecret =
+      Boolean(call.secretEnv && secretHeader) ||
+      hasUrlCreds ||
+      Object.keys(headers).some((k) => k.toLowerCase() === 'authorization');
     const resp = binding
       ? await env.AI!.websearch!(call.bindingBody ?? {})
       : await fetchFn(url, {
@@ -301,7 +354,7 @@ async function askProvider(call: ProviderCall, { env, span, providerFetchFn: fet
           ...(hasSecret ? { redirect: 'manual' as const } : {}),
           signal: AbortSignal.timeout(call.timeoutMs),
         });
-    return { status: resp.status, retryAfter: resp.headers.get('retry-after') ?? '', body: await resp.text() };
+    return { status: resp.status, retryAfter: resp.headers.get('retry-after') ?? '', body: await readResponseTextCapped(resp, 4 * 1024 * 1024) };
   };
   if (!span) return send();
   const attributes = { 'search.provider': provider, 'http.request.method': method, 'url.full': binding ? `binding:${binding}` : url };

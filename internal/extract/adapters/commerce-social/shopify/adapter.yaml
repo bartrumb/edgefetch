@@ -11,8 +11,8 @@ domains:
   - "*.myshopify.com"
 universalEngine: true
 exampleUrls:
-  - https://henryrose.com/products/the-layering-collection
-  - https://henryrose.com/products.json?limit=30&page=1
+  - https://www.salsacycles.com/products/fargo-32-steel-frameset
+  - https://www.salsacycles.com/products.json?limit=30&page=1
 catalog:
   platform: shopify
   pauseMs: 2000
@@ -2837,7 +2837,7 @@ htmlRoutes:
         bodyHtml: { paths: [ 'prod[0].body_html', 'prod[0].description', 'products[0].description' ], pathTypes: [ string ] }
         body: { coalesceVars: [ bodyHtml ], steps: [ { op: htmlToMd, publicHttpsImagesOnly: true }, { op: trim } ] }
         bodyText: { coalesceVars: [ bodyHtml ], steps: [ { op: stripTags } ] }
-        bodyCard: { coalesceVars: [ bodyText ], steps: [ { op: truncate, maxChars: 260 } ] }
+        bodyCard: { coalesceVars: [ bodyText ], steps: [ { op: truncate, maxChars: 260, ellipsis: "…" } ] }
         published: { paths: [ 'prod[0].published_at' ], pathTypes: [ string ], steps: [ { op: regex, pattern: '^[0-9][0-9TZ:.+ -]{3,60}$' } ] }
         updated: { paths: [ 'prod[0].updated_at' ], pathTypes: [ string ], steps: [ { op: regex, pattern: '^[0-9][0-9TZ:.+ -]{3,60}$' } ] }
       emit:
@@ -3136,7 +3136,7 @@ htmlRoutes:
           desc: { coalesceVars: [ descRich, descPlain ] }
           descText: { coalesceVars: [ descRaw ], steps: [ { op: stripTags }, { op: plainField, mode: escapeMarkdown, maxChars: 1200 } ] }
           descTextRec: { coalesceVars: [ descRaw ], steps: [ { op: stripTags }, { op: plainField, maxChars: 1200 } ] }
-          descCard: { coalesceVars: [ descText ], steps: [ { op: truncate, maxChars: 260 } ] }
+          descCard: { coalesceVars: [ descText ], steps: [ { op: truncate, maxChars: 260, ellipsis: "…" } ] }
           images:
             paths: [ 'products[0].image' ]
             each:

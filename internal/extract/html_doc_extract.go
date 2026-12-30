@@ -220,7 +220,7 @@ var (
 	reTinyOrAvatar      = newLazyRegexp(`(?i)\b(?:avatar|gravatar|author[-_]?photo|author[-_]?image|1x1|pixel|spacer)\b`)
 	reTinyOrBadgeImg    = newLazyRegexp(`(?i)\b(?:avatar|gravatar|author[-_]?photo|author[-_]?image|1x1|pixel|spacer|badge)\b`)
 	reQueryDim          = newLazyRegexp(`(?i)[?&](?:w|width|h|height)=(\d{1,4})\b`)
-	reClutterAttr       = newLazyRegexp(`(?i)\b(?:sidebar|related|popular|trending|recommended|most-read|more-stories|toc|table-of-contents|breadcrumb|pagination|pager|tag-cloud|tags-list|categories|social|share|widget|footer-links)\b`)
+	reClutterAttr       = newLazyRegexp(`(?i)\b(?:sidebar|related|popular|trending|recommended|most-read|more-stories|toc|table-of-contents|breadcrumb|pagination|pager|tag-cloud|tags-list|categories|social|share|widget|footer-links|footer-nav|footer-menu|nav-links|navbar|mega-menu|site-nav|site-footer)\b`)
 	reSphinxPre         = newLazyRegexp(`(?is)<div\b([^>]{1,350})>\s*<div\b([^>]{1,350})>\s*<pre\b`)
 	reSphinxOuterLang   = newLazyRegexp(`(?i)\bhighlight-([a-zA-Z0-9_+#-]+)\b`)
 	reVitePressPre      = newLazyRegexp(`(?is)<div\b([^>]{1,500})>(\s*(?:<button\b[^>]{0,240}>[^<]{0,40}</button>\s*)?(?:<span\b[^>]{0,240}>[^<]{0,40}</span>\s*)?)<pre\b`)

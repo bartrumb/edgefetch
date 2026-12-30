@@ -576,7 +576,7 @@ func FilterAndRankJobs(params FilterAndRankParams) FilterAndRankResult {
 	}
 	var maxAgeCutoffMs *int64
 	if params.PostedWithinDays != nil && *params.PostedWithinDays > 0 {
-		cut := nowMs - int64(*params.PostedWithinDays*86_400_000)
+		cut := safeDaysCutoffMsFloat(nowMs, *params.PostedWithinDays)
 		maxAgeCutoffMs = &cut
 	}
 	limit := params.Limit
@@ -717,7 +717,12 @@ func FilterAndRankJobs(params FilterAndRankParams) FilterAndRankResult {
 					payUnknown = true
 				}
 			} else if rawJob.Pay.Basis != wantBasis {
-				continue
+				if params.StrictPay {
+					strictPayDrop = true
+					strictPayDropBasis = true
+				} else {
+					continue
+				}
 			}
 		}
 
@@ -812,7 +817,7 @@ func FilterAndRankJobs(params FilterAndRankParams) FilterAndRankResult {
 
 	matchedTotal := len(matchedIndices)
 	start := min(max(0, params.Offset), matchedTotal)
-	end := min(matchedTotal, start+limit)
+	end := start + min(limit, matchedTotal-start)
 	finalIndices := matchedIndices[start:end]
 
 	finalJobs := make([]StructuredJobRecord, 0, len(finalIndices))

@@ -93,9 +93,9 @@ func Plan(in PlanInput) (PlanOutput, error) {
 	if out.SearchTerm == "" {
 		out.SearchTerm = domainLabel(out.Domain)
 	}
-	if out.SearchTerm != "" {
+	if searchURL := WikidataSearchURL(out.SearchTerm); searchURL != "" {
 		out.Requests = append(out.Requests, FetchRequest{
-			ID: "wikidata_search", URL: WikidataSearchURL(out.SearchTerm), Method: "GET", Kind: "json",
+			ID: "wikidata_search", URL: searchURL, Method: "GET", Kind: "html",
 		})
 	}
 	if slug := githubSlug(out.Domain, name); slug != "" {
@@ -228,10 +228,14 @@ func validGitHubLogin(s string) bool {
 
 // ---- URL builders ----
 
-// WikidataSearchURL builds the wbsearchentities URL for term.
+// WikidataSearchURL builds a robots.txt-allowed English Wikipedia article URL for term
+// (Wikidata's /w/api.php is disallowed by robots.txt; matches build.go).
 func WikidataSearchURL(term string) string {
-	return "https://www.wikidata.org/w/api.php?action=wbsearchentities&format=json&language=en&type=item&limit=" +
-		strconv.Itoa(maxSearchCandidates) + "&search=" + url.QueryEscape(term)
+	candidates := WikipediaCandidateURLs(term, "")
+	if len(candidates) == 0 {
+		return ""
+	}
+	return candidates[0]
 }
 
 // WikidataEntityURL builds the Special:EntityData JSON URL for a QID ("" when invalid).
@@ -242,23 +246,15 @@ func WikidataEntityURL(qid string) string {
 	return "https://www.wikidata.org/wiki/Special:EntityData/" + qid + ".json"
 }
 
-// WikidataEntitiesURL builds one wbgetentities URL fetching labels/descriptions/claims for up to 50 QIDs.
-func WikidataEntitiesURL(qids []string, labelsOnly bool) string {
-	ids := make([]string, 0, len(qids))
+// WikidataEntitiesURL builds the robots.txt-allowed Special:EntityData JSON URL for the first valid QID
+// (Wikidata's /w/api.php?action=wbgetentities endpoint is disallowed by robots.txt; callers batch via WikidataEntityURL).
+func WikidataEntitiesURL(qids []string, _ bool) string {
 	for _, q := range qids {
-		if validQID(q) && len(ids) < maxLabelIDs {
-			ids = append(ids, q)
+		if u := WikidataEntityURL(q); u != "" {
+			return u
 		}
 	}
-	if len(ids) == 0 {
-		return ""
-	}
-	props := "labels%7Cdescriptions%7Cclaims"
-	if labelsOnly {
-		props = "labels"
-	}
-	return "https://www.wikidata.org/w/api.php?action=wbgetentities&format=json&languages=en&props=" + props +
-		"&ids=" + strings.Join(ids, "%7C")
+	return ""
 }
 
 // GitHubOrgURL builds the GitHub REST org URL for a login ("" when invalid).
@@ -747,6 +743,7 @@ type EntityFollowups struct {
 	SECCompanyFactsURL string   `json:"secCompanyFactsUrl,omitempty"`
 	LabelIDs           []string `json:"labelIds"`
 	LabelsURL          string   `json:"labelsUrl,omitempty"`
+	LabelURLs          []string `json:"labelUrls,omitempty"`
 	HomepageURL        string   `json:"homepageUrl,omitempty"`
 	GitHubOrgURL       string   `json:"githubOrgUrl,omitempty"`
 }
@@ -769,6 +766,7 @@ func entityFollowups(e *wdEntity, domain string) EntityFollowups {
 			if id := snakEntityID(c.Mainsnak); id != "" && !seen[id] {
 				seen[id] = true
 				f.LabelIDs = append(f.LabelIDs, id)
+				f.LabelURLs = append(f.LabelURLs, WikidataEntityURL(id))
 			}
 		}
 	}
@@ -887,7 +885,8 @@ func latestAnnualRevenue(cf *secCompanyFacts) *Revenue {
 			if i >= 20000 {
 				break
 			}
-			if !annualForms[f.Form] || f.Val <= 0 {
+			val, okVal := finiteInt64(f.Val)
+			if !annualForms[f.Form] || !okVal || val <= 0 {
 				continue
 			}
 			days, ok := daysBetween(f.Start, f.End)
@@ -906,7 +905,7 @@ func latestAnnualRevenue(cf *secCompanyFacts) *Revenue {
 				fy = f.FY
 			}
 			best = &Revenue{
-				Value: int64(f.Val), Currency: "USD", FiscalYear: fy, PeriodEnd: f.End,
+				Value: val, Currency: "USD", FiscalYear: fy, PeriodEnd: f.End,
 				Form: f.Form, Filed: cleanText(f.Filed, 10), Concept: concept,
 			}
 			bestEnd, bestFiled, bestConcept = f.End, f.Filed, ci

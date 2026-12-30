@@ -528,6 +528,23 @@ class TestEdgeFetchPythonSDK(unittest.TestCase):
             self.assertEqual(tp, TRACE_B)
             self.assertEqual(body, exp_body)
 
+    def test_malformed_200_json_does_not_retry_post(self) -> None:
+        calls = 0
+
+        def fake_opener(req: urllib.request.Request, _timeout: float) -> _FakeResp:
+            nonlocal calls
+            calls += 1
+            return _FakeResp(None, raw_bytes=b"{not-json")
+
+        client = EdgeFetchClient(
+            token="tok",
+            base_urls=["https://primary.example.com", "https://standby.example.com"],
+            opener=fake_opener,
+        )
+        with self.assertRaises(json.JSONDecodeError):
+            client.scrape("https://example.com")
+        self.assertEqual(calls, 1)
+
 
 if __name__ == "__main__":
     unittest.main()

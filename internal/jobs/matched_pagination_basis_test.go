@@ -203,3 +203,107 @@ func TestJobsStrictPayBasisFilterAndSiblingDedupDoesNotDropLaterUSDSibling(t *te
 }
 
 func ptrF64(v float64) *float64 { return &v }
+
+func TestJobsMoreMatchesPrecedesBoardCutAndBoardOffsetStaysSeparate(t *testing.T) {
+	boardURL := "https://boards.greenhouse.io/synthcut"
+	careersURL := "https://synthcut.com/careers"
+	var jobsList []any
+	for i := 1; i <= 5; i++ {
+		jobsList = append(jobsList, map[string]any{
+			"title":         fmt.Sprintf("Backend Engineer %d", i),
+			"company":       "Synthcut",
+			"url":           fmt.Sprintf("%s/jobs/%d", boardURL, i),
+			"applyUrl":      fmt.Sprintf("%s/jobs/%d", boardURL, i),
+			"workplaceType": "remote",
+			"locations":     []any{"Remote"},
+			"source":        "greenhouse",
+			"snippet":       "Build APIs.",
+		})
+	}
+	scrape := func(_ context.Context, req PageRequest) (int, map[string]any, error) {
+		switch req.URL {
+		case careersURL:
+			return 200, map[string]any{"ok": true, "status": 200.0, "outcome": "ok", "links": []any{boardURL}}, nil
+		case boardURL + "?offset=10", "https://job-boards.greenhouse.io/synthcut?offset=10":
+			return 200, map[string]any{
+				"ok": true, "status": 200.0, "outcome": "ok",
+				"jobs": jobsList, "total": 50.0, "truncated": true, "nextCursor": "15",
+			}, nil
+		default:
+			return 404, map[string]any{"ok": false, "status": 404.0}, nil
+		}
+	}
+	res := ExecuteCall(t.Context(), CallOptions{
+		Scrape:  scrape,
+		Cache:   NewPageCache(),
+		Payload: map[string]any{"company": "Synthcut", "query": "Engineer", "limit": 2, "boardOffset": 10},
+	})
+	if res.Status != 200 {
+		t.Fatalf("status=%d body=%#v", res.Status, res.Body)
+	}
+	if res.Body["matchedTotal"] != 5 || res.Body["nextCursor"] != "match:2" {
+		t.Fatalf("expected match pagination before raw board cursor: matchedTotal=%v nextCursor=%v", res.Body["matchedTotal"], res.Body["nextCursor"])
+	}
+	if res.Body["truncated"] != true || res.Body["complete"] != false {
+		t.Fatalf("expected truncated=true complete=false, got %v / %v", res.Body["truncated"], res.Body["complete"])
+	}
+	if res.Body["boardOffset"] != 10 {
+		t.Fatalf("expected boardOffset=10, got %v", res.Body["boardOffset"])
+	}
+	if _, hasOffset := res.Body["offset"]; hasOffset {
+		t.Fatalf("boardOffset must not overwrite offset, got offset=%v", res.Body["offset"])
+	}
+}
+
+func TestJobsBasisOnlyStrictPayEmitsExcludedCountsAndPartial(t *testing.T) {
+	items := []StructuredJobRecord{
+		{
+			Title: "Account Executive", Company: "Acme", URL: "https://boards.greenhouse.io/acme/jobs/10",
+			Locations: []string{"Remote"},
+			Pay:       &NormalizedPay{Min: ptrF64(100000), Max: ptrF64(120000), Currency: "USD", Period: PayPeriodYear, Basis: PayBasisBase},
+		},
+		{
+			Title: "Enterprise Account Executive", Company: "Acme", URL: "https://boards.greenhouse.io/acme/jobs/11",
+			Locations: []string{"Remote"},
+			Pay:       &NormalizedPay{Min: ptrF64(220000), Max: ptrF64(260000), Currency: "USD", Period: PayPeriodYear, Basis: PayBasisOTE},
+		},
+		{
+			Title: "Senior Account Executive", Company: "Acme", URL: "https://boards.greenhouse.io/acme/jobs/12",
+			Locations: []string{"Remote"},
+		},
+	}
+	res := FilterAndRankJobs(FilterAndRankParams{
+		Collected: items, Query: "Account Executive", Basis: "base", StrictPay: true, Limit: 10,
+	})
+	if len(res.FinalJobs) != 1 || res.PayUnknownExcludedCount != 2 || res.PayBasisExcludedCount != 1 {
+		t.Fatalf("basis-only strictPay counts wrong: kept=%d unknown=%d basis=%d", len(res.FinalJobs), res.PayUnknownExcludedCount, res.PayBasisExcludedCount)
+	}
+
+	boardURL := "https://boards.greenhouse.io/synthbasis"
+	careersURL := "https://synthbasis.com/careers"
+	callRes := ExecuteCall(t.Context(), CallOptions{
+		Cache: NewPageCache(),
+		Scrape: func(_ context.Context, req PageRequest) (int, map[string]any, error) {
+			switch req.URL {
+			case careersURL:
+				return 200, map[string]any{"ok": true, "status": 200.0, "outcome": "ok", "links": []any{boardURL}}, nil
+			case boardURL, "https://job-boards.greenhouse.io/synthbasis":
+				return 200, map[string]any{
+					"ok": true, "status": 200.0, "outcome": "ok",
+					"jobs": []any{
+						map[string]any{"title": "Account Executive", "company": "Synthbasis", "url": boardURL + "/jobs/1", "locations": []any{"Remote"}, "source": "greenhouse",
+							"pay": map[string]any{"min": 100000, "max": 120000, "currency": "USD", "period": "year", "basis": "base"}},
+						map[string]any{"title": "Enterprise AE", "company": "Synthbasis", "url": boardURL + "/jobs/2", "locations": []any{"Remote"}, "source": "greenhouse",
+							"pay": map[string]any{"min": 220000, "max": 260000, "currency": "USD", "period": "year", "basis": "ote"}},
+					},
+				}, nil
+			default:
+				return 404, map[string]any{"ok": false, "status": 404.0}, nil
+			}
+		},
+		Payload: map[string]any{"company": "Synthbasis", "basis": "base", "strictPay": true},
+	})
+	if callRes.Body["strictPay"] != true || callRes.Body["payUnknownExcludedCount"] != 1 || callRes.Body["payBasisExcludedCount"] != 1 {
+		t.Fatalf("expected basis-only strictPay counts in response body, got %#v", callRes.Body)
+	}
+}

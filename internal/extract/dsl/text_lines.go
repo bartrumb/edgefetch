@@ -90,7 +90,11 @@ func evalTextLinesPlainField(in string, maxChars int, hooks *SanitizerHooks) str
 	} else {
 		md = escapeDangerousRawHTMLOutsideFences(text)
 	}
-	return sliceUTF16UnitsMax(strings.TrimSpace(md), maxChars)
+	md = strings.TrimSpace(md)
+	if maxChars >= 24 {
+		return TruncateProseUTF16WordEllipsis(md, maxChars)
+	}
+	return sliceUTF16UnitsMax(md, maxChars)
 }
 
 func isTextLinesTagStart(c byte) bool {

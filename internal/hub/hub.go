@@ -101,14 +101,17 @@ type Config struct {
 }
 
 type agentSession struct {
-	siteID       string
-	arch         string
-	version      string
-	publicIP     string
-	goVersion    string
-	capabilities []string
-	connectedAt  time.Time
-	conn         *websocket.Conn
+	siteID             string
+	arch               string
+	version            string
+	publicIP           string
+	goVersion          string
+	browserVersion     string
+	browserSandbox     string
+	browserConfinement string
+	capabilities       []string
+	connectedAt        time.Time
+	conn               *websocket.Conn
 
 	mu sync.Mutex
 	// maxJobs is the announced job capacity, clamped; nodes that announce none (and browser nodes) get 1.
@@ -210,17 +213,20 @@ func applyFleetStatsToSession(sess *agentSession, st fleet.Stats) {
 
 // AgentInfo summarizes a connected worker node in `GET /agents` and MCP `list_agents`.
 type AgentInfo struct {
-	SiteID       string   `json:"siteId"`
-	Arch         string   `json:"arch"`
-	Version      string   `json:"version,omitempty"`
-	Capabilities []string `json:"capabilities"`
-	Busy         bool     `json:"busy"`
-	MaxJobs      int      `json:"maxJobs"`
-	ActiveJobs   int      `json:"activeJobs"`
-	ConnectedAt  int64    `json:"connectedAt"`
-	LastJobAt    int64    `json:"lastJobAt,omitempty"`
-	JobsOK       int64    `json:"jobsOk"`
-	JobsErr      int64    `json:"jobsErr"`
+	SiteID             string   `json:"siteId"`
+	Arch               string   `json:"arch"`
+	Version            string   `json:"version,omitempty"`
+	BrowserVersion     string   `json:"browserVersion,omitempty"`
+	BrowserSandbox     string   `json:"browserSandbox,omitempty"`
+	BrowserConfinement string   `json:"browserConfinement,omitempty"`
+	Capabilities       []string `json:"capabilities"`
+	Busy               bool     `json:"busy"`
+	MaxJobs            int      `json:"maxJobs"`
+	ActiveJobs         int      `json:"activeJobs"`
+	ConnectedAt        int64    `json:"connectedAt"`
+	LastJobAt          int64    `json:"lastJobAt,omitempty"`
+	JobsOK             int64    `json:"jobsOk"`
+	JobsErr            int64    `json:"jobsErr"`
 }
 
 // Server coordinates connected Go edge workers and serves `/fetch`, `/v1/*`, `/v2/*`, `/oauth/*`, `/admin`, and `/mcp`.
@@ -255,7 +261,8 @@ type Server struct {
 	lastJobStamp       int64
 	pending            map[string]*pendingJob
 	cooldowns          map[string]time.Time     // coolingKey -> end
-	hostWaits          map[string]time.Time     // host -> notBefore after 429
+	hostWaits          map[string]time.Time     // host -> notBefore (politeness pause or 429)
+	hostPaceOnly       map[string]time.Time     // host -> notBefore when wait is strictly local politeness pacing (no origin 429)
 	affinities         map[string]affinityEntry // host -> the node it stays with
 	blobs              map[string]storedBlob
 	blobOrder          []string
@@ -301,21 +308,26 @@ func NewServer(cfg Config) *Server {
 	if conc <= 0 {
 		conc = maxConcurrentCalls
 	}
+	sleep := sleepFor
+	if cfg.FallbackCrawler != nil && cfg.FallbackCrawler.Sleep != nil {
+		sleep = cfg.FallbackCrawler.Sleep
+	}
 	srv := &Server{
-		cfg:        cfg,
-		log:        log,
-		allow:      allow,
-		callSem:    make(chan struct{}, conc),
-		agents:     make(map[string]*agentSession),
-		siteStats:  make(map[string]fleet.Stats),
-		pending:    make(map[string]*pendingJob),
-		cooldowns:  make(map[string]time.Time),
-		hostWaits:  make(map[string]time.Time),
-		affinities: make(map[string]affinityEntry),
-		blobs:      make(map[string]storedBlob),
-		maxBlobCap: maxCap,
-		sleep:      sleepFor,
-		now:        time.Now,
+		cfg:          cfg,
+		log:          log,
+		allow:        allow,
+		callSem:      make(chan struct{}, conc),
+		agents:       make(map[string]*agentSession),
+		siteStats:    make(map[string]fleet.Stats),
+		pending:      make(map[string]*pendingJob),
+		cooldowns:    make(map[string]time.Time),
+		hostWaits:    make(map[string]time.Time),
+		hostPaceOnly: make(map[string]time.Time),
+		affinities:   make(map[string]affinityEntry),
+		blobs:        make(map[string]storedBlob),
+		maxBlobCap:   maxCap,
+		sleep:        sleep,
+		now:          time.Now,
 	}
 	srv.initSubsystems()
 	return srv
@@ -833,21 +845,27 @@ func (s *Server) handleAgentWS(w http.ResponseWriter, r *http.Request, reqOrigin
 	conn.SetReadLimit(maxAgentFrameBytes)
 
 	hello := fleet.Hello{
-		Arch:         r.Header.Get("X-Agent-Arch"),
-		Version:      r.Header.Get("X-Agent-Version"),
-		PublicIP:     hubauth.ResolveClientIP(r, s.cfg.TrustProxy, s.cfg.TrustFly),
-		Capabilities: splitCSV(r.Header.Get("X-Agent-Capabilities")),
-		MaxJobs:      fleet.ReadCount(r.Header.Get("X-Agent-Max-Jobs")),
+		Arch:               r.Header.Get("X-Agent-Arch"),
+		Version:            r.Header.Get("X-Agent-Version"),
+		BrowserVersion:     r.Header.Get("X-Agent-Browser-Version"),
+		BrowserSandbox:     fleet.Sandbox(r.Header.Get("X-Agent-Browser-Sandbox")),
+		BrowserConfinement: r.Header.Get("X-Agent-Browser-Confinement"),
+		PublicIP:           hubauth.ResolveClientIP(r, s.cfg.TrustProxy, s.cfg.TrustFly),
+		Capabilities:       splitCSV(r.Header.Get("X-Agent-Capabilities")),
+		MaxJobs:            fleet.ReadCount(r.Header.Get("X-Agent-Max-Jobs")),
 	}.Clean()
 	sess := &agentSession{
-		siteID:       siteID,
-		arch:         firstNonEmpty(hello.Arch, "unknown"),
-		version:      hello.Version,
-		publicIP:     hello.PublicIP,
-		capabilities: hello.Capabilities,
-		maxJobs:      int(hello.MaxJobs),
-		connectedAt:  time.Now(),
-		conn:         conn,
+		siteID:             siteID,
+		arch:               firstNonEmpty(hello.Arch, "unknown"),
+		version:            hello.Version,
+		browserVersion:     hello.BrowserVersion,
+		browserSandbox:     string(hello.BrowserSandbox),
+		browserConfinement: hello.BrowserConfinement,
+		publicIP:           hello.PublicIP,
+		capabilities:       hello.Capabilities,
+		maxJobs:            int(hello.MaxJobs),
+		connectedAt:        time.Now(),
+		conn:               conn,
 	}
 
 	s.mu.Lock()
@@ -951,6 +969,9 @@ func (s *Server) handleAgentWS(w http.ResponseWriter, r *http.Request, reqOrigin
 			sess.version = firstNonEmpty(hello.Version, sess.version)
 			sess.arch = firstNonEmpty(hello.Arch, sess.arch)
 			sess.goVersion = firstNonEmpty(hello.GoVersion, sess.goVersion)
+			sess.browserVersion = firstNonEmpty(hello.BrowserVersion, sess.browserVersion)
+			sess.browserSandbox = firstNonEmpty(string(hello.BrowserSandbox), sess.browserSandbox)
+			sess.browserConfinement = firstNonEmpty(hello.BrowserConfinement, sess.browserConfinement)
 			if len(hello.Capabilities) > 0 {
 				sess.capabilities = hello.Capabilities
 			}
@@ -1242,16 +1263,19 @@ func (s *Server) ListAgents() map[string]any {
 	for _, sess := range s.agents {
 		sess.mu.Lock()
 		info := AgentInfo{
-			SiteID:       sess.siteID,
-			Arch:         sess.arch,
-			Version:      sess.version,
-			Capabilities: append([]string(nil), sess.capabilities...),
-			Busy:         len(sess.running) > 0,
-			MaxJobs:      fleet.ClampMaxJobs(sess.maxJobs),
-			ActiveJobs:   len(sess.running),
-			ConnectedAt:  sess.connectedAt.UnixMilli(),
-			JobsOK:       sess.jobsOK,
-			JobsErr:      sess.jobsErr,
+			SiteID:             sess.siteID,
+			Arch:               sess.arch,
+			Version:            sess.version,
+			BrowserVersion:     sess.browserVersion,
+			BrowserSandbox:     sess.browserSandbox,
+			BrowserConfinement: sess.browserConfinement,
+			Capabilities:       append([]string(nil), sess.capabilities...),
+			Busy:               len(sess.running) > 0,
+			MaxJobs:            fleet.ClampMaxJobs(sess.maxJobs),
+			ActiveJobs:         len(sess.running),
+			ConnectedAt:        sess.connectedAt.UnixMilli(),
+			JobsOK:             sess.jobsOK,
+			JobsErr:            sess.jobsErr,
 		}
 		if !sess.lastJobAt.IsZero() {
 			info.LastJobAt = sess.lastJobAt.UnixMilli()
@@ -1299,6 +1323,24 @@ func cloneHeaderWithTrace(src http.Header, traceMap map[string]string) http.Head
 	return dst
 }
 
+type suppressHistoryCtxKey struct{}
+
+// withSuppressHistory marks ctx so DispatchOrFallback skips recording fetch history events.
+func withSuppressHistory(ctx context.Context) context.Context {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	return context.WithValue(ctx, suppressHistoryCtxKey{}, true)
+}
+
+func historySuppressed(ctx context.Context) bool {
+	if ctx == nil {
+		return false
+	}
+	v, _ := ctx.Value(suppressHistoryCtxKey{}).(bool)
+	return v
+}
+
 // DispatchOrFallback routes `call` to a connected WebSocket agent (failing over on 429/disconnect), or falls back to
 // the Hub's in-process `FallbackCrawler` when `target` is `"auto"` or `"container"`.
 func (s *Server) DispatchOrFallback(
@@ -1331,7 +1373,9 @@ func (s *Server) DispatchOrFallback(
 				dispSpan.SetAttribute("edgefetch.robots.bypass_host", bypassHost)
 			}
 		}
-		s.recordFetches(target, via, status, reply)
+		if !historySuppressed(ctx) {
+			s.recordFetches(target, via, status, reply)
+		}
 		dispSpan.SetAttribute("crawler.via", via)
 		dispSpan.SetAttribute("http.response.status_code", status)
 		errMsg := ""

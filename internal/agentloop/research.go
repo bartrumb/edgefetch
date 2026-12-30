@@ -239,14 +239,11 @@ func StartResearch(in ResearchInput) (*Research, ResearchAction, *AgentRefusal) 
 		r.Record.Visibility = "private"
 	}
 	for _, slug := range in.RoutedMCPs {
-		id := "mcp:" + slug
-		r.route(id)
-		r.addCandidate(id)
+		r.routeCandidate("mcp:" + slug)
 	}
 	preview := make([]map[string]any, len(matches))
 	for i, m := range matches {
-		r.route(m.ID)
-		r.addCandidate(m.ID)
+		r.routeCandidate(m.ID)
 		preview[i] = map[string]any{"id": m.ID, "category": m.Category, "score": m.Score}
 	}
 	r.Record.Trace = []AgentTraceSpan{{
@@ -549,6 +546,11 @@ func (r *Research) addCandidate(id string) {
 	if id != "" && !slices.Contains(r.Record.CandidateAdapters, id) {
 		r.Record.CandidateAdapters = append(r.Record.CandidateAdapters, id)
 	}
+}
+
+func (r *Research) routeCandidate(id string) {
+	r.route(id)
+	r.addCandidate(id)
 }
 
 func (r *Research) addSource(s AgentSourceRef) {

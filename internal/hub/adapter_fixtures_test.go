@@ -192,3 +192,47 @@ func TestScrapeValidThroughExpiryRespectsRouteClock(t *testing.T) {
 		t.Fatalf("past grace: status=%d contentState=%v reason=%v", statusClosed, outClosed["contentState"], outClosed["contentStateReason"])
 	}
 }
+
+// TestScrapeConcurrentAdapterLRURace runs 96 distinct adapters (> 64-slot dsl/lazy.go LRU capacity)
+// concurrently through ExecuteScrape under `go test -race ./...` so LRU eviction and route dispatch
+// stay race-tested on every PR while keeping total -race wall time fast.
+func TestScrapeConcurrentAdapterLRURace(t *testing.T) {
+	files, err := filepath.Glob("../extract/adapters/*/*/fixtures/default.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(files) < 96 {
+		t.Fatalf("expected >= 96 adapter default fixtures, got %d", len(files))
+	}
+	files = files[:96]
+	recordedFixtureClock := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+	for _, file := range files {
+		name := filepath.Base(filepath.Dir(filepath.Dir(file)))
+		raw, rErr := os.ReadFile(file)
+		if rErr != nil {
+			t.Fatal(rErr)
+		}
+		var fx recordedPage
+		if uErr := json.Unmarshal(raw, &fx); uErr != nil {
+			t.Fatalf("%s: %v", name, uErr)
+		}
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			ctx := t.Context()
+			site := &anySite{status: http.StatusOK, contentType: recordedContentType(fx.MockPayload, fx.Mode == "html"), body: fx.MockPayload}
+			twin, _ := extract.ResolveDeclarativeTwinWithOptions(fx.InputURL, extract.DeclarativeResolveOptions{AllowPageKeyTwins: fx.AllowPageKeyTwins})
+			if fx.Mode == "twin" && twin != nil && twin.AuthMode == "key" {
+				res := crawl.Result{URL: twin.FetchURL, FinalURL: twin.FetchURL, Status: site.status, Outcome: classify.OutcomeOK, ContentType: site.contentType, Body: site.body}
+				ctx = WithRelayCaller(ctx, RelayCaller{UserID: "owner", OfficialAPIs: map[string]crawl.Result{twin.FetchURL: res}})
+			}
+			req := ScrapeRequest{URL: fx.InputURL, NoCache: true, Formats: []any{"markdown"}}
+			if fx.AllowPageKeyTwins != nil {
+				req.AllowPageKeyTwins = *fx.AllowPageKeyTwins
+			}
+			out, status := scrapeInternetAt(ctx, t, site, req, recordedFixtureClock)
+			if status != http.StatusOK {
+				t.Fatalf("status=%d problem=%v", status, out["problem"])
+			}
+		})
+	}
+}

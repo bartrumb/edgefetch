@@ -77,7 +77,8 @@ export async function queryHostGapRadar(params: {
       .bind(asked.sinceMs, asked.mostRows)
       .all<Record<string, unknown>>();
     rows = results ?? [];
-  } catch {
+  } catch (err) {
+    console.warn(JSON.stringify({ msg: 'edgefetch.gap_radar_query_failed', error: err instanceof Error ? err.message : String(err) }));
     return noGaps(asked, true, 'META D1 fetches table is empty or awaiting initial migration.');
   }
   const { hosts } = callCoreWasm<{ hosts: HostGapCandidate[] }>('host_gaps', { asked, hosts: rows });

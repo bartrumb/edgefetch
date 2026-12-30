@@ -19,6 +19,8 @@ const (
 	Blocked = "blocked"
 	// Failed means that the nodes that tried it failed.
 	Failed = "failed"
+	// TimedOut means that the caller canceled or the local politeness wait exceeded the call's budget.
+	TimedOut = "timed_out"
 )
 
 // Unanswered is a call that no node answered.
@@ -55,6 +57,12 @@ func (u Unanswered) Refusal() *Refusal {
 			problem = "dispatch failed"
 		}
 		return &Refusal{Status: 502, Code: "agent_failed", Message: problem}
+	case TimedOut:
+		problem := u.Problem
+		if problem == "" {
+			problem = "request timed out waiting for host politeness pause or node turn"
+		}
+		return &Refusal{Status: 504, Code: "timeout", Message: problem}
 	}
 	const advice = "(enable allow_no_sandbox_browser in the Home Assistant add-on configuration, or connect a worker with Chromium enabled)."
 	switch {

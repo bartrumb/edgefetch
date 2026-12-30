@@ -622,6 +622,7 @@ func twinSanitizerHooks(ext DeclarativeExtractSpec) *dsl.SanitizerHooks {
 			return escapeDangerousRawHTMLOutsideFencesDecl(md)
 		},
 		IsSafePublicHTTPSURL: isSafePublicHTTPSFeedURL,
+		ConvertMarkdownHTML:  ConvertEmbeddedHTMLInMarkdownDoc,
 	}
 }
 
@@ -630,6 +631,7 @@ func htmlRouteSanitizerHooks() *dsl.SanitizerHooks {
 		SanitizeMeta:         SanitizeScrapedMeta,
 		SanitizeMarkdown:     SanitizeScrapedMarkdown,
 		IsSafePublicHTTPSURL: isSafePublicHTTPSFeedURL,
+		ConvertMarkdownHTML:  ConvertEmbeddedHTMLInMarkdownDoc,
 	}
 }
 

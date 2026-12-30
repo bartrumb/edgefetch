@@ -36,7 +36,7 @@
     },
     {
       "name": "Browser Automation",
-      "description": "Headless Chromium interaction (OS user-namespace sandbox when available, or container MAC + loopback CONNECT proxy confinement) with dial-time SSRF isolation and session persistence."
+      "description": "Headless Chromium interaction (OS user-namespace sandbox when available, or runtime-measured host confinement + loopback CONNECT proxy) with dial-time SSRF isolation and session persistence."
     },
     {
       "name": "Crawl & Map",
@@ -2901,6 +2901,15 @@
             }
           },
           {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "description": "Opaque pagination cursor returned by a previous page.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "vendor",
             "in": "query",
             "required": false,
@@ -2919,11 +2928,47 @@
             }
           },
           {
+            "name": "tag",
+            "in": "query",
+            "required": false,
+            "description": "Filter by product tag (repeatable).",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "availableOnly",
             "in": "query",
             "required": false,
             "schema": {
               "type": "boolean"
+            }
+          },
+          {
+            "name": "inStockOnly",
+            "in": "query",
+            "required": false,
+            "description": "Alias for `availableOnly`.",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "minPrice",
+            "in": "query",
+            "required": false,
+            "description": "Minimum product price filter.",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "maxPrice",
+            "in": "query",
+            "required": false,
+            "description": "Maximum product price filter.",
+            "schema": {
+              "type": "number"
             }
           },
           {
@@ -2940,6 +2985,15 @@
             "in": "query",
             "required": false,
             "description": "Short alias for `query` keyword filter.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "queryFields",
+            "in": "query",
+            "required": false,
+            "description": "Restrict keyword matching to specific fields (repeatable or comma-separated).",
             "schema": {
               "type": "string"
             }
@@ -5513,6 +5567,10 @@
             "minimum": 0,
             "description": "Record offset when paging an existing catalogId."
           },
+          "cursor": {
+            "type": "string",
+            "description": "Opaque pagination cursor returned by a previous page when paging an existing catalogId."
+          },
           "limit": {
             "type": "integer",
             "minimum": 1,
@@ -5547,9 +5605,35 @@
             ],
             "description": "Optional productType filter when paging catalogId records."
           },
+          "tag": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            ],
+            "description": "Optional product tag filter when paging catalogId records."
+          },
           "availableOnly": {
             "type": "boolean",
             "description": "When true, keep only products with at least one in-stock variant."
+          },
+          "inStockOnly": {
+            "type": "boolean",
+            "description": "Alias for availableOnly when paging catalogId records."
+          },
+          "minPrice": {
+            "type": "number",
+            "description": "Optional minimum product price filter when paging catalogId records."
+          },
+          "maxPrice": {
+            "type": "number",
+            "description": "Optional maximum product price filter when paging catalogId records."
           },
           "query": {
             "type": "string",
@@ -5609,8 +5693,8 @@
           },
           "includeMarkdown": {
             "type": "boolean",
-            "default": false,
-            "description": "Include the rendered markdown summary alongside the structured profile fields (omitted by default on MCP to keep payloads compact)."
+            "default": true,
+            "description": "Include the rendered markdown summary alongside the structured profile fields (defaults to true on REST; omitted by default on MCP to keep payloads compact)."
           }
         },
         "additionalProperties": false
@@ -5661,8 +5745,8 @@
           },
           "includeMarkdown": {
             "type": "boolean",
-            "default": false,
-            "description": "Include the rendered markdown table alongside the structured percentile objects (omitted by default on MCP to keep payloads compact)."
+            "default": true,
+            "description": "Include the rendered markdown table alongside the structured percentile objects (defaults to true on REST; omitted by default on MCP to keep payloads compact)."
           }
         },
         "required": [
@@ -8392,7 +8476,7 @@
       },
       "McpTool_InteractInput": {
         "title": "Interact with Page in Sandboxed Headless Browser (MCP interact)",
-        "description": "Opens a page in an isolated headless browser (confined via OS sandbox or container MAC + loopback proxy) and executes interactive steps (observe, click, fill, type, press, select, hover, scroll, wait, navigate, screenshot), returning rendered Markdown, per-action URL/DOM change telemetry in `actions`, warnings when clicks have no effect, optional screenshots, and a sessionId when keepSession is true.",
+        "description": "Opens a page in an isolated headless browser (confined via OS sandbox or runtime-measured host confinement + loopback CONNECT proxy) and executes interactive steps (observe, click, fill, type, press, select, hover, scroll, wait, navigate, screenshot), returning rendered Markdown, per-action URL/DOM change telemetry in `actions`, warnings when clicks have no effect, optional screenshots, and a sessionId when keepSession is true.",
         "type": "object",
         "properties": {
           "url": {
@@ -8566,7 +8650,7 @@
               "markdown",
               "image"
             ],
-            "description": "Optional output format (\"raw\" returns stored bytes as-is with no Markdown fence; \"markdown\" reads derived clean Markdown when available, escaping raw `<` outside fenced code blocks as `&lt;` — including inline code spans, to prevent CommonMark renderer XSS disagreements; pass format: \"raw\" on an artifactId when you need unescaped inline generics or HTML tags; \"image\" returns a native MCP image content block for PNG/JPEG/GIF/WebP artifacts up to 4 MiB, and omitting format at offset 0 auto-returns native image blocks for images up to 2 MiB)."
+            "description": "Optional output format (\"raw\" returns stored bytes as-is with no Markdown fence; \"markdown\" reads derived clean Markdown when available, escaping raw `<` outside fenced code blocks as `&lt;` — including inline code spans, to prevent CommonMark renderer XSS disagreements; pass format: \"raw\" on an artifactId when you need unescaped inline generics or HTML tags; \"image\" returns a native MCP image content block for PNG/JPEG/GIF/WebP artifacts up to 4 MiB, and omitting format at offset 0 auto-returns native image blocks for images up to 4 MiB)."
           },
           "retention": {
             "type": "string",
@@ -9023,6 +9107,10 @@
             "minimum": 0,
             "description": "Record offset when paging an existing catalogId."
           },
+          "cursor": {
+            "type": "string",
+            "description": "Opaque pagination cursor returned by a previous page when paging an existing catalogId."
+          },
           "limit": {
             "type": "integer",
             "minimum": 1,
@@ -9057,9 +9145,35 @@
             ],
             "description": "Optional productType filter when paging catalogId records."
           },
+          "tag": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            ],
+            "description": "Optional product tag filter when paging catalogId records."
+          },
           "availableOnly": {
             "type": "boolean",
             "description": "When true, keep only products with at least one in-stock variant."
+          },
+          "inStockOnly": {
+            "type": "boolean",
+            "description": "Alias for availableOnly when paging catalogId records."
+          },
+          "minPrice": {
+            "type": "number",
+            "description": "Optional minimum product price filter when paging catalogId records."
+          },
+          "maxPrice": {
+            "type": "number",
+            "description": "Optional maximum product price filter when paging catalogId records."
           },
           "query": {
             "type": "string",

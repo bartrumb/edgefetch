@@ -57,7 +57,7 @@ jobs:
       - name: Run Go vet, staticcheck & race test suite
         env:
           CPU_BUDGET_TESTS: '^(TestAdversarial2MiB10000ElementJSONCollectionPipeline|TestAdversarialDeeplyNestedAndOversizedParseJSON|TestAdversarial2MiB50000UnclosedHTMLTagsAndTables|TestAdversarial2MiBCSVStreamingCap|TestAdversarialScalarExpansionCappedAt64KiB|TestSelectAllReadersAreLinear|TestDSLJSLiteralCostIsLinear|TestJSObjectsScriptTagIsLinear|TestAdversarial240KBPerformanceBudget|TestRedactEmbeddedURLsLinear1MiBUnder15ms|TestRedactEmbeddedURLs90DiverseLeakVectorsAndLinear1MiB|TestLinearCPUBudgetsUnder40ms|TestCommunityNegativeShellsAndPerfBudget|TestCyclingComponentsPerfBudget|TestCyclingOEMsAdversarialUnclosedDiv100KLatencyAndCPSCQueryTerm|TestCyclingOEMsRegressionsAndPerfBudget|TestDevInfraHTMLAndCWSScan|TestDevInfraStreamingAndLatencyFixes|TestEduCanvasFalsePositiveAndEdlioLatency|TestFinanceSECCompanyFactsStreamingLatency|TestGovPreemptionsAndLatency|TestResaleRegressionsAndPerfBudget|TestSecurityIntelHTMLExtractorsAndFixtures|TestSocialCreatorFixturesGoldenAndNegativeShells|TestStoreAddonsPreemptionAnd2MBPerfBudget|TestMultiPassEntitySanitizeMarkdownAndPerf|TestAmpChainAndCommentHardening|TestRobotsCanonicalPathBOMTruncationAndSub25msComplexity|TestYAMLAndSanitizerHardening|TestCyclingComponentsETRTOAndAllNineHTMLExtractors|TestCyclingOEMsFixturesGoldenAndNegative|TestDevInfraJSONAndTextFormatters|TestMediaLyricsFixturesGoldenAndNegativeShells|TestResaleFixturesGoldenAndNegativeShells|TestScholarlyHTMLExtractorsAndNegativeGuards|TestSecStreamingAndLatencyFixes|TestSecurityIntelJSONAndTextFormatters|TestStoreAddonsNegativeShellsAndLatencyBudget|TestTradeHTMLExtractorsAndGuardrails|TestTradeJSONAndXMLFormatters)$'
-          SINGLE_THREADED_TESTS: '^Test(AdaptersPassOnNothingHostile|AdaptersTakeTimeInLineWithThePage|AllPureDataRoutesV1ToV2ByteIdentical|ReplyStaysUnderTheInlineCap|AdapterGoldens|EveryAdapterCompiles|SchemaAndCompilerAgree|QuadraticPatternsStopWithACursor|DeclarativeManifestsCatalogIntegrity|HealthTransportManifestsAndCollisionGuards|IpArchivesManifestsParseAndRoutingGuards|LocalManifestSchemasValidationAndRouting|MoneyManifestsAndSamFpdsSeparation|RegulatorsHealthManifestsAndRoutingPrecedence|AllManifestsParseAndClaimDistinctPages|SocialCreatorManifestsAndRouting|ValidateDeclarativeManifestsOverlapHostingCatalogAndRedirects|EmbeddedCompiledBundleStrictDecode|CompiledManifestMatchOrderUnchanged|PageScreenAgreesWithExecute|HostlessExtractorsDoNotClaimProse|WhereAdapterNamesTheAdapterOfAURL)$'
+          SINGLE_THREADED_TESTS: '^Test(AdaptersPassOnNothingHostile|AdaptersTakeTimeInLineWithThePage|AllPureDataRoutesV1ToV2ByteIdentical|ReplyStaysUnderTheInlineCap|AdapterGoldens|EveryAdapterCompiles|SchemaAndCompilerAgree|QuadraticPatternsStopWithACursor|DeclarativeManifestsCatalogIntegrity|HealthTransportManifestsAndCollisionGuards|IpArchivesManifestsParseAndRoutingGuards|LocalManifestSchemasValidationAndRouting|MoneyManifestsAndSamFpdsSeparation|RegulatorsHealthManifestsAndRoutingPrecedence|AllManifestsParseAndClaimDistinctPages|SocialCreatorManifestsAndRouting|ValidateDeclarativeManifestsOverlapHostingCatalogAndRedirects|EmbeddedCompiledBundleStrictDecode|CompiledManifestMatchOrderUnchanged|PageScreenAgreesWithExecute|HostlessExtractorsDoNotClaimProse|WhereAdapterNamesTheAdapterOfAURL|ScrapeReadsEveryAdaptersRecordedPage)$'
         run: |
           go vet ./...
           go install honnef.co/go/tools/cmd/staticcheck@v0.8.2
@@ -67,6 +67,7 @@ jobs:
           set -o pipefail
           go test -v -p 1 -count=1 -timeout 20m -run "$SINGLE_THREADED_TESTS" ./internal/adaptercompile ./internal/artifactsearch ./internal/extract | tee single-threaded.log | grep -E '^(--- |ok|FAIL|panic)'
           test "$(grep -c '^--- PASS: ' single-threaded.log)" -eq 22
+          go test -count=1 -timeout 10m -run '^TestScrapeReadsEveryAdaptersRecordedPage$' ./internal/hub
           go test -v -race -count=1 -run "$CPU_BUDGET_TESTS" ./internal/mcpfed ./internal/politeness ./internal/extract ./internal/extract/dsl | tee cpu-budget.log
           test "$(grep -c '^--- PASS: ' cpu-budget.log)" -eq 40
 
@@ -78,7 +79,9 @@ jobs:
           npm run psl:check
           npm test
           npm run type-check
-          npm run deploy:dry
+          npm run deploy:dry | tee /tmp/deploy-dry.log
+          npm run wasm:check-budget
+          npm run bundle:check-budget -- /tmp/deploy-dry.log
 
   release:
     name: Build, Sign & Attest Release Archives (GoReleaser + Ed25519 + SLSA)

@@ -1368,7 +1368,7 @@ func TestRendererActionsSessionsValidationAndErrorsOverMockCDP(t *testing.T) {
 	rIdle.taintedByHeaders = true
 	rIdle.sessions["exp"] = &retainedSession{id: "exp", lastUsed: time.Now().Add(-time.Hour)}
 	rIdle.mu.Unlock()
-	go rIdle.idleReaperLoop(cdpIdle)
+	go rIdle.idleReaperLoop(cdpIdle, idleReaperInterval)
 	deadlineIdle := time.Now().Add(time.Second)
 	for time.Now().Before(deadlineIdle) {
 		rIdle.mu.Lock()
@@ -1390,7 +1390,7 @@ func TestRendererActionsSessionsValidationAndErrorsOverMockCDP(t *testing.T) {
 	rIdle.closed = false
 	rIdle.cdp = nil
 	rIdle.mu.Unlock()
-	rIdle.idleReaperLoop(&cdpConn{closeCh: make(chan struct{})})
+	rIdle.idleReaperLoop(&cdpConn{closeCh: make(chan struct{})}, idleReaperInterval)
 	_ = rIdle.Close()
 
 	// 8. navigateAndWait error, navLoadTimeout, staleInFlightTTL, minIdleBudget, waitForCSSSelector timeout/ctx/err.
@@ -1854,7 +1854,7 @@ func TestRendererRemainingReachableBranches(t *testing.T) {
 	rTick.lastUsedAt = time.Now()
 	rTick.taintedByHeaders = false
 	rTick.mu.Unlock()
-	go rTick.idleReaperLoop(cdpTick)
+	go rTick.idleReaperLoop(cdpTick, idleReaperInterval)
 	time.Sleep(35 * time.Millisecond)
 	_ = rTick.Close()
 }

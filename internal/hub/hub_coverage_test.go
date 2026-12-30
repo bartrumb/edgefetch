@@ -852,7 +852,7 @@ func TestHubPickAgentCapabilitiesLRUStickyAndCooldowns(t *testing.T) {
 	if !pin.expiresAt.After(now) {
 		t.Fatalf("the expired affinity was not renewed: %+v", pin)
 	}
-	s.rememberVerdicts(pref, nil, nil, nil)
+	s.rememberVerdicts(pref, nil, nil, nil, nil)
 	if _, left := s.cooldowns["site-br-old|cool.example"]; left || len(s.cooldowns) != 1 {
 		t.Fatalf("expected only the active cooldown, got %v", s.cooldowns)
 	}
@@ -955,7 +955,7 @@ func TestHubAgentFailoverPeerHandoffAndTimeouts(t *testing.T) {
 
 	// Connect 2 agents over WS: agent-1 cannot connect -> agent-2 answers. A challenge stays with agent-1.
 	wsURL := "ws" + strings.TrimPrefix(srv.URL, "http") + "/agent/ws"
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
 
 	dialAgent := func(site string, handler func(jobID, jobNonce string)) *websocket.Conn {
@@ -1050,6 +1050,7 @@ func TestHubAgentFailoverPeerHandoffAndTimeouts(t *testing.T) {
 		}
 		s.mu.Lock()
 		s.cooldowns = map[string]time.Time{}
+		s.hostWaits = map[string]time.Time{}
 		s.mu.Unlock()
 	}
 	mode.Store(0)
@@ -1066,6 +1067,7 @@ func TestHubAgentFailoverPeerHandoffAndTimeouts(t *testing.T) {
 	// Clear cooldowns for next case
 	s.mu.Lock()
 	s.cooldowns = map[string]time.Time{}
+	s.hostWaits = map[string]time.Time{}
 	s.mu.Unlock()
 
 	// Case 1: neither agent can connect, healthyPeer succeeds -> peer:<host>
@@ -1319,7 +1321,7 @@ func TestHubCallerFetchScrapeAndMapCoverage(t *testing.T) {
 	emptyPeer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		b, _ := io.ReadAll(r.Body)
 		if strings.Contains(string(b), "/cs") {
-			writeJSON(w, http.StatusOK, crawl.FetchReply{Results: []crawl.Result{{ID: "scrape-1", URL: "https://docs.example.com/cs", Status: 200, Outcome: classify.OutcomeOK, ContentSource: "llms.txt"}}})
+			writeJSON(w, http.StatusOK, crawl.FetchReply{Results: []crawl.Result{{ID: "scrape-1", URL: "https://docs.example.com/cs", Status: 200, Outcome: classify.OutcomeOK, ContentSource: "llms.txt", Markdown: "# Docs\n\nContent from llms.txt"}}})
 			return
 		}
 		writeJSON(w, http.StatusOK, crawl.FetchReply{Results: []crawl.Result{}})

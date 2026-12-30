@@ -9,6 +9,7 @@ import type { HubEventInput } from './activity-log';
 import { configureAdapterDiagnostics } from './adapter-diagnostics';
 import { isMember, isMemberJobRateOver, recordMemberJobStart } from './caller-limits';
 import { ensureTable } from './d1-schema';
+import { applyHubSecretOverlayFromBinding } from './hub-secrets';
 import { hubShardNames } from './hub-shards';
 import { indexPage } from './node-page';
 import { type AskNode, createAskNode, type NodeRelayStub } from './node-processing';
@@ -239,8 +240,8 @@ async function crawlStep(run: CrawlRun, progress: CrawlProgress, seconds: number
   const next = { ...step.progress, state };
   for (const page of pages) await storeCrawledPage(run, userId, page);
   const db = env.META!;
-  for (const e of (reply.errors ?? []) as Array<{ url: string; status?: number; outcome?: string }>) {
-    await insertCrawlPage(db, { crawlId: run.crawlId, userId, url: e.url, status: e.status ?? 0, outcome: e.outcome || 'error' });
+  for (const e of (reply.errors ?? []) as Array<{ url: string; status?: number; outcome?: string; error?: string }>) {
+    await insertCrawlPage(db, { crawlId: run.crawlId, userId, url: e.url, status: e.status ?? 0, outcome: e.outcome || e.error || 'error' });
   }
   await db
     .prepare('UPDATE crawls SET discovered_count = ?, fetched_count = ?, failed_count = ?, updated_at = ? WHERE id = ?')
@@ -321,10 +322,25 @@ async function insertCrawlPage(
   await db
     .prepare(
       `INSERT INTO private_crawl_pages (crawl_id, user_id, url, status, outcome, title, content_sha256, r2_key, markdown_inline, fetched_at, warnings_json)
-       SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11
-       WHERE NOT EXISTS (SELECT 1 FROM private_crawl_pages WHERE crawl_id = ?1 AND user_id = ?2 AND url = ?3)`,
+       SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+       WHERE NOT EXISTS (SELECT 1 FROM private_crawl_pages WHERE crawl_id = ? AND user_id = ? AND url = ?)`,
     )
-    .bind(p.crawlId, p.userId, p.url, p.status, p.outcome, p.title ?? null, p.sha ?? null, p.r2Key ?? null, p.inline ?? null, Date.now(), p.warnings ? JSON.stringify(p.warnings) : null)
+    .bind(
+      p.crawlId,
+      p.userId,
+      p.url,
+      p.status,
+      p.outcome,
+      p.title ?? null,
+      p.sha ?? null,
+      p.r2Key ?? null,
+      p.inline ?? null,
+      Date.now(),
+      p.warnings ? JSON.stringify(p.warnings) : null,
+      p.crawlId,
+      p.userId,
+      p.url,
+    )
     .run();
 }
 
@@ -335,20 +351,29 @@ async function finishCrawl(run: CrawlRun, progress: CrawlProgress, problem?: str
   const endProblem = problem ?? (progress.fetched === 0 && progress.failed > 0 ? 'All crawl targets failed.' : undefined);
   const status = endProblem === undefined ? 'completed' : 'failed';
   const now = Date.now();
+  const traceJson = progress.trace.length > 0 ? JSON.stringify(progress.trace) : null;
+  const errStatus = httpStatus ?? null;
+  const extraBinds: Array<string | number> = [];
+  let optionsExpr = 'options_json';
+  if (traceJson !== null && errStatus !== null) {
+    optionsExpr = `json_set(options_json, '$.trace', json(?), '$.errorStatus', ?)`;
+    extraBinds.push(traceJson, errStatus);
+  } else if (traceJson !== null) {
+    optionsExpr = `json_set(options_json, '$.trace', json(?))`;
+    extraBinds.push(traceJson);
+  } else if (errStatus !== null) {
+    optionsExpr = `json_set(options_json, '$.errorStatus', ?)`;
+    extraBinds.push(errStatus);
+  }
   await run.env
     .META!.prepare(
       `UPDATE crawls
-       SET status = ?1,
-           options_json = CASE
-             WHEN ?2 IS NULL AND ?8 IS NULL THEN options_json
-             WHEN ?2 IS NOT NULL AND ?8 IS NOT NULL THEN json_set(options_json, '$.trace', json(?2), '$.errorStatus', ?8)
-             WHEN ?2 IS NOT NULL THEN json_set(options_json, '$.trace', json(?2))
-             ELSE json_set(options_json, '$.errorStatus', ?8)
-           END,
-           discovered_count = ?3, fetched_count = ?4, failed_count = ?5, updated_at = ?6, finished_at = ?6
-       WHERE id = ?7 AND status != 'cancelled'`,
+       SET status = ?,
+           options_json = ${optionsExpr},
+           discovered_count = ?, fetched_count = ?, failed_count = ?, updated_at = ?, finished_at = ?
+       WHERE id = ? AND status != 'cancelled'`,
     )
-    .bind(status, progress.trace.length > 0 ? JSON.stringify(progress.trace) : null, progress.discovered, progress.fetched, progress.failed, now, crawlId, httpStatus ?? null)
+    .bind(status, ...extraBinds, progress.discovered, progress.fetched, progress.failed, now, now, crawlId)
     .run();
   const bypassed = bypassedHosts(progress.trace);
   if (bypassed.length > 0) {
@@ -448,7 +473,7 @@ export interface CrawlWorkflowParams {
 export class CrawlWorkflow extends WorkflowEntrypoint<CrawlWorkflowEnv, CrawlWorkflowParams> {
   override async run(event: WorkflowEvent<CrawlWorkflowParams>, step: WorkflowStep): Promise<{ crawlId: string; status: string }> {
     const { crawlId, rootUrl, options, userId, selfHost } = event.payload;
-    const { env } = this;
+    const env = await applyHubSecretOverlayFromBinding(this.env);
     configureAdapterDiagnostics(env);
     if (!env.META) return { crawlId, status: 'unconfigured' };
     if (!rootUrl || !options) return { crawlId, status: 'missing' };
@@ -691,8 +716,8 @@ export async function cancelCrawlJob(
   crawlId: string,
   metaDb?: D1Database,
   userId?: string,
-): Promise<{ ok: boolean; status: number; visibility?: 'private' }> {
-  if (!metaDb) return { ok: false, status: 503 };
+): Promise<{ ok: boolean; status: number; crawlStatus?: string; error?: string; visibility?: 'private' }> {
+  if (!metaDb) return { ok: false, status: 503, error: 'storage_unavailable' };
   await crawlsTable(metaDb);
   const effectiveUserId = sanitizeStorageUserId(userId ?? getActiveCallerAuthContext()?.userId ?? 'owner');
   const now = Date.now();
@@ -712,6 +737,7 @@ export async function cancelCrawlJob(
     userId: effectiveUserId,
     optionsJson: row?.options_json ?? '{}',
     found: (res.meta?.changes ?? 0) > 0 || Boolean(row),
+    status: row?.status ?? '',
   });
 }
 

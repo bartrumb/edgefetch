@@ -5,7 +5,7 @@
     "ok": true,
     "doc": {
       "title": "Quantum-enhanced AI in medicine",
-      "description": "Quantum computing is predicted as distruptive technologies with the capabilties to analyize complex patterns in data. The medical sector is a challenging field for applying artifical intelligence methods due to different reasons, but one of them being the limi...",
+      "description": "Quantum computing is predicted as distruptive technologies with the capabilties to analyize complex patterns in data. The medical sector is a challenging field for applying artifical intelligence methods due to different reasons, but one of them being the...",
       "author": "Example, Author, :unav",
       "publishedTime": "2022",
       "markdown": "# Quantum-enhanced AI in medicine\n\n- **DOI**: `10.24406/publica-2155`\n- **Creators**: Example, Author, :unav\n- **Publisher**: Fraunhofer-Gesellschaft\n- **Publication Year**: 2022\n- **Resource Type**: Other\n- **Landing URL**: https://publica.fraunhofer.de/handle/publica/456819\n\n## Description\n\nQuantum computing is predicted as distruptive technologies with the capabilties to analyize complex patterns in data. The medical sector is a challenging field for applying artifical intelligence methods due to different reasons, but one of them being the limited amount of training data available. This talk describes how quantum computing might be able to address some of the open challenges in the sector of digital health, as in particular for the case where only limited training data is available.",
@@ -28,7 +28,7 @@
         }
       ]
     },
-    "damaged": "456b7dbacb7f989c"
+    "damaged": "dd30f0456c00b782"
   },
   {
     "fixture": "commons-doi.json",

@@ -1,5 +1,6 @@
 /** Read-only information about the hub: capabilities, extractors, host health and search spend. */
 import { listAdaptersSummary } from '../adapters';
+import { botSigningSeed, isValidBotPublicKey } from '../bot-auth';
 import { queryHostGapRadar } from '../gap-radar';
 import { askOnce, forgetAskOnceOpForTests } from '../oauth/rules';
 import { readSearchSpend } from '../search-store';
@@ -47,8 +48,8 @@ export function buildCapabilities(env: CapabilityEnv, version: string): HubCapab
     cloudflareAccount: present(env.CLOUDFLARE_ACCOUNT_ID),
     cloudflareToken: present(env.CLOUDFLARE_WEBSEARCH_API_TOKEN),
     ceramic: present(env.CERAMIC_API_KEY),
-    botPrivateKey: present(env.BOT_SIGNING_PRIVATE_KEY),
-    botPublicKey: present(env.BOT_SIGNING_PUBLIC_KEY),
+    botPrivateKey: Boolean(botSigningSeed(env.BOT_SIGNING_PRIVATE_KEY)),
+    botPublicKey: isValidBotPublicKey(env.BOT_SIGNING_PUBLIC_KEY),
   });
 }
 

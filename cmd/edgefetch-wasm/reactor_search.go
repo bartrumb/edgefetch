@@ -47,7 +47,12 @@ func handleSearchRPC(op string, payload json.RawMessage) (any, bool, error) {
 	case p.Start != nil:
 		refusal, err := chooseCollections(p.Start, p.Start.UserID)
 		if err != nil {
-			return nil, true, err
+			action.Reply = &websearch.SearchReply{
+				Status: 400,
+				Via:    "hub",
+				Body:   map[string]any{"ok": false, "error": "invalid_payload", "message": "Invalid search JSON payload."},
+			}
+			break
 		}
 		if refusal != nil {
 			action.Reply = &websearch.SearchReply{Status: refusal.Status, Via: "hub", Body: refusal.Body()}

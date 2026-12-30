@@ -103,7 +103,7 @@ func (r *x402Reader) readRequirement(root map[string]any) {
 	asset := sanitizeX402String(rawAsset, 128)
 	r.setAsset(asset)
 	currency := sanitizeX402String(q.get("currency"), 64)
-	r.setLabel(&r.terms.Currency, currency, isSafeX402AssetLabel)
+	r.setLabel(&r.terms.Currency, currency, isSafeX402CurrencyLabel)
 
 	payTo := q.get("payTo")
 	if payTo == nil {
@@ -228,7 +228,14 @@ func (r *x402Reader) readChallenge(header string) {
 		r.terms.Scheme = sanitizeX402Identifier(scheme, reX402IdentScheme, 32)
 	}
 	for _, pair := range pairs {
-		r.readChallengeParam(pair[0], pair[1])
+		if pair[0] == "network" {
+			r.readChallengeParam(pair[0], pair[1])
+		}
+	}
+	for _, pair := range pairs {
+		if pair[0] != "network" {
+			r.readChallengeParam(pair[0], pair[1])
+		}
 	}
 }
 

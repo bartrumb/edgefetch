@@ -55,10 +55,10 @@ func (h *RouteHandler) twinAnswer(ctx context.Context, r scrapeRun) *scrapeAnswe
 		}
 	}
 	if !ok {
-		if doc != nil && doc.SourceFailed {
+		if doc != nil && (doc.SourceFailed || (doc.Result.Status == http.StatusUnauthorized && strings.HasPrefix(doc.Result.Problem, "api_key_required:"))) {
 			return h.failedTwinAnswer(r, doc)
 		}
-		if doc == nil || (doc.Result.Outcome != classify.OutcomeChallenge && doc.Result.Outcome != classify.OutcomeNotFound && doc.Result.Outcome != classify.OutcomeRateLimited) {
+		if doc == nil || (doc.Result.Outcome != classify.OutcomeChallenge && doc.Result.Outcome != classify.OutcomeNotFound && doc.Result.Outcome != classify.OutcomeRateLimited && doc.Result.BlockedPhase != "robots_page") {
 			return nil
 		}
 		body, status := originErrorResponse(r.u, doc.Result, decodeReplyBodyString(doc.Result), h.now())
@@ -131,13 +131,18 @@ func (h *RouteHandler) failedTwinAnswer(r scrapeRun, doc *PreFetchTwinDoc) *scra
 	asksSource := doc.FetchURL == r.u && len(r.opts.headers) == 0
 	switch {
 	case asksSource && doc.Untrusted:
+		httpStatus := http.StatusUnprocessableEntity
+		if doc.Result.Status >= http.StatusBadRequest {
+			httpStatus = doc.Result.Status
+		}
 		out := map[string]any{
-			"ok": true, "cached": false, "pipelineVersion": scrapePipelineVersion, "url": r.u, "finalUrl": r.u, "status": doc.Result.Status,
+			"ok": false, "cached": false, "pipelineVersion": scrapePipelineVersion, "url": r.u, "finalUrl": r.u, "status": doc.Result.Status,
 			"via": doc.Via, "extractorId": doc.AdapterID, "rendered": false, "contentState": "soft_404",
+			"error": "untrusted_redirect", "outcome": "soft_404",
 			"contentStateReason": "The site's API redirected to another host or to an error page.",
 			"markdown":           "", "metadata": map[string]any{"contentType": doc.Result.ContentType},
 		}
-		return &scrapeAnswer{body: out, via: doc.Via, status: http.StatusOK, outcome: "soft_404", adapterID: doc.AdapterID}
+		return &scrapeAnswer{body: out, via: doc.Via, status: httpStatus, outcome: "soft_404", problem: "untrusted_redirect", adapterID: doc.AdapterID}
 	case asksSource && doc.Result.Status >= http.StatusBadRequest:
 		r.failed.reply, r.failed.via = &doc.Result, doc.Via
 	case !doc.Untrusted:

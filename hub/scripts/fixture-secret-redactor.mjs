@@ -100,6 +100,11 @@ export const SECRET_PATTERNS = [
     redact: (m) =>
       m.replace(/(_iub\.cons\.init\(\{(?:\s|\\[ntr])*(?:\\?["'])?api_key(?:\\?["'])?\s*:\s*\\?["'])([0-9A-Za-z]{20,48})(\\?["'])/, (_, pre, key, post) => `${pre}${padToLength('REDACTED', key.length)}${post}`),
   },
+  {
+    name: 'datadog_rum_client_token',
+    regex: /\bpub(?!REDACTED)[0-9a-f]{32}\b/g,
+    redact: (m) => padToLength('pubREDACTED', m.length),
+  },
 ];
 
 export function redactFixtureSecrets(inputText) {

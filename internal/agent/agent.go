@@ -19,6 +19,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/bartrumb/edgefetch/v2/internal/classify"
@@ -269,6 +270,7 @@ func Run(
 
 	cfg.MaxJobs = cfg.maxJobs()
 	botState := &sessionBotAuth{syncGlobal: !cfg.multiHub && len(cfg.HubURLs) <= 1}
+	var browserReporter atomic.Pointer[sessionBrowserReporter]
 	queue := newDispatchQueue(cfg.MaxJobs, crawler.CanRender)
 	busySem := make(chan struct{}, maxQueuedDispatches)
 	var dispatchWG sync.WaitGroup
@@ -282,6 +284,9 @@ func Run(
 					return
 				}
 				handleQueuedDispatch(ctx, cfg, crawler, allow, replyClient, log, rtOpts, job.msg, queue, botState)
+				if rep := browserReporter.Load(); rep != nil {
+					rep.sync(crawler)
+				}
 				queue.done(job)
 			}
 		}()
@@ -299,7 +304,7 @@ func Run(
 		}
 
 		connectedAt := time.Now()
-		err := runSession(ctx, cfg, crawler, allow, replyClient, log, rtOpts, attempt, lastErr, queue, busySem, &dispatchWG, botState)
+		err := runSession(ctx, cfg, crawler, allow, replyClient, log, rtOpts, attempt, lastErr, queue, busySem, &dispatchWG, botState, &browserReporter)
 		if ctx.Err() != nil {
 			log.Info("agent_exit", slog.String("reason", "context_cancelled"))
 			return nil
@@ -329,6 +334,61 @@ func Run(
 	}
 }
 
+// sessionBrowserReporter sends an updated agent_hello when Chromium finishes its first launch and transitions
+// browserVersion, browserSandbox ("unknown" -> "on"/"off"), or runtime-measured browserConfinement mid-session.
+type sessionBrowserReporter struct {
+	mu              sync.Mutex
+	writeText       func(string) error
+	maxJobs         int
+	lastVer         string
+	lastSandbox     string
+	lastConfinement string
+}
+
+func (r *sessionBrowserReporter) sync(crawler *crawl.Crawler) {
+	if r == nil || crawler == nil {
+		return
+	}
+	bVer, bSandbox := crawler.BrowserInfo()
+	bConfinement := crawler.BrowserConfinement()
+	r.syncFields(bVer, bSandbox, bConfinement, crawler.TrackerListVersion())
+}
+
+func (r *sessionBrowserReporter) syncFields(bVer, bSandbox, bConfinement, trkVer string) {
+	if r == nil {
+		return
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.writeText == nil || (bVer == r.lastVer && bSandbox == r.lastSandbox && bConfinement == r.lastConfinement) {
+		return
+	}
+	r.lastVer = bVer
+	r.lastSandbox = bSandbox
+	r.lastConfinement = bConfinement
+	helloMap := map[string]any{
+		"type":      "agent_hello",
+		"version":   Version,
+		"arch":      runtime.GOARCH,
+		"goVersion": runtime.Version(),
+		"maxJobs":   r.maxJobs,
+	}
+	if bVer != "" {
+		helloMap["browserVersion"] = bVer
+	}
+	if bSandbox != "" {
+		helloMap["browserSandbox"] = bSandbox
+	}
+	if bConfinement != "" {
+		helloMap["browserConfinement"] = bConfinement
+	}
+	if trkVer != "" {
+		helloMap["trackerListVersion"] = trkVer
+	}
+	helloPayload, _ := json.Marshal(helloMap)
+	_ = r.writeText(string(helloPayload))
+}
+
 func runSession(
 	ctx context.Context,
 	cfg Config,
@@ -343,6 +403,7 @@ func runSession(
 	busySem chan struct{},
 	dispatchWG *sync.WaitGroup,
 	botState *sessionBotAuth,
+	browserReporter *atomic.Pointer[sessionBrowserReporter],
 ) error {
 	botState.reset(crawler)
 	relaySem := make(chan struct{}, maxConcurrentRelays)
@@ -351,6 +412,7 @@ func runSession(
 	caps := crawler.Capabilities()
 	maxJobs := cfg.maxJobs()
 	bVer, bSandbox := crawler.BrowserInfo()
+	bConfinement := crawler.BrowserConfinement()
 	wsHeaders := map[string]string{
 		"Authorization":        "Bearer " + cfg.AgentToken,
 		"X-Agent-Site":         cfg.SiteID,
@@ -361,6 +423,9 @@ func runSession(
 	}
 	if bSandbox != "" {
 		wsHeaders["X-Agent-Browser-Sandbox"] = bSandbox
+	}
+	if bConfinement != "" {
+		wsHeaders["X-Agent-Browser-Confinement"] = bConfinement
 	}
 	conn, err := ws.Dial(ctx, cfg.HubURL+"/agent/ws", cfg.UserAgent, wsHeaders)
 	if err != nil {
@@ -390,11 +455,25 @@ func runSession(
 	if bSandbox != "" {
 		helloMap["browserSandbox"] = bSandbox
 	}
+	if bConfinement != "" {
+		helloMap["browserConfinement"] = bConfinement
+	}
 	if curTrkVer := crawler.TrackerListVersion(); curTrkVer != "" {
 		helloMap["trackerListVersion"] = curTrkVer
 	}
 	helloPayload, _ := json.Marshal(helloMap)
 	_ = conn.WriteText(string(helloPayload))
+	rep := &sessionBrowserReporter{
+		writeText:       conn.WriteText,
+		maxJobs:         maxJobs,
+		lastVer:         bVer,
+		lastSandbox:     bSandbox,
+		lastConfinement: bConfinement,
+	}
+	if browserReporter != nil {
+		browserReporter.Store(rep)
+		defer func() { browserReporter.CompareAndSwap(rep, nil) }()
+	}
 	if rtOpts.OnConnected != nil {
 		rtOpts.OnConnected()
 	}
@@ -565,6 +644,7 @@ func runSession(
 					case relaySem <- struct{}{}:
 						resp = executeRelay(rctx, rtOpts.HubRelay, relayMsg.Relay)
 						<-relaySem
+						rep.sync(crawler)
 					case <-time.After(relayQueueWait):
 						resp = relayError(http.StatusServiceUnavailable, "relay_node_busy")
 					case <-rctx.Done():

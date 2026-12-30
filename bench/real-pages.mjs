@@ -119,7 +119,7 @@ for (const page of pages) {
   const seconds = (performance.now() - started) / 1000;
   const markdown = result.markdown ?? '';
   const contentSource = String(result.contentSource ?? '');
-  const isTwin = contentSource.startsWith('twin:');
+  const isTwin = page.table ? page.table === 'twin' : contentSource.startsWith('twin:');
   const extractorId = String(result.extractorId ?? '');
   const plain = await plainFetch(page.url);
   const html = plain?.body ?? null;
@@ -186,7 +186,11 @@ const readBPass = readB.filter((r) => r.readabilityRecall === 1);
 const readabilitySummary = (subset, passedSubset, label) => {
   if (subset.length === 0) return '';
   const efPass = subset.filter((r) => r.outcome === 'ok' && r.recall === 1).length;
-  return ` On the ${subset.length} ${label} HTML pages a plain HTTP GET downloaded, Mozilla Readability matched all key phrases on **${passedSubset.length}/${subset.length}** (median ${num(Math.round(median(subset.map((r) => r.readabilityTokens))))} tokens) vs EdgeFetch **${efPass}/${subset.length}** (median ${num(Math.round(median(subset.map((r) => r.tokens))))} tokens).`;
+  const paired = subset.filter((r) => r.outcome === 'ok' && r.tokens > 0 && r.readabilityTokens !== null);
+  const medianNote = paired.length > 0
+    ? ` (paired median across ${paired.length} pages both fetched: Readability ${num(Math.round(median(paired.map((r) => r.readabilityTokens))))} tokens vs EdgeFetch ${num(Math.round(median(paired.map((r) => r.tokens))))} tokens)`
+    : '';
+  return ` On the ${subset.length} ${label} HTML pages a plain HTTP GET downloaded, Mozilla Readability matched all key phrases on **${passedSubset.length}/${subset.length}** vs EdgeFetch **${efPass}/${subset.length}**${medianNote}.`;
 };
 
 const readabilityCell = (r) => {
@@ -200,7 +204,15 @@ const renderTable = (subset, includeAdapter) => {
     : '| Page | Extractor | Key Phrases Matched | HTML | Visible text | Readability (phrases / tokens) | Markdown | Seconds |\n|---|---|---|---:|---:|---:|---:|---:|';
   const body = subset
     .map((r) => {
-      const via = includeAdapter ? `\`${r.contentSource}\`` : r.extractorId ? `\`${r.extractorId}\`` : 'generic';
+      const via = includeAdapter
+        ? r.contentSource
+          ? `\`${r.contentSource}\``
+          : r.extractorId
+            ? `\`twin:${r.extractorId}\` (${r.outcome})`
+            : `twin (${r.outcome})`
+        : r.extractorId
+          ? `\`${r.extractorId}\``
+          : 'generic';
       return `| [${r.page.id}](${r.page.url}) | ${via} | ${matchedLabel(r)} | ${num(r.htmlTokens)} | ${num(r.textTokens)} | ${readabilityCell(r)} | ${num(r.tokens)} | ${r.seconds.toFixed(1)} |`;
     })
     .join('\n');
@@ -232,7 +244,7 @@ ${renderTable(tableB, true)}
 **Methodology & limitations:**
 - Single home connection, internal 22-page set, no retries. Individual timings vary with cold DNS/TLS/edge latency (for example, \`go.dev/doc/effective_go\` took ~5.5 s on a cold run and ~0.4 s on an immediate repeat).
 - Sizes are approximate tokens (4 characters per token). \`n/a\` in **HTML / Visible text** means the site refused a plain HTTP GET (non-2xx) or returned a PDF/non-HTML document; \`n/a\` in **Readability** means no plain HTML body was available for \`@mozilla/readability\`.
-- **Readability** column runs \`@mozilla/readability\` (via \`linkedom\`) on the same plain HTTP GET HTML response with whitespace collapsed identically to **Visible text**. To populate it locally, install both packages in \`READABILITY_DIR\` (defaults to \`/tmp/readability-bench\`): \`mkdir -p /tmp/readability-bench && npm --prefix /tmp/readability-bench init -y && npm --prefix /tmp/readability-bench install @mozilla/readability linkedom\`.
+- **Readability** column runs \`@mozilla/readability\` (via \`linkedom\`) on the same plain HTTP GET HTML response with whitespace collapsed identically to **Visible text**. \`plainFetch\` sends the same honest \`EdgeFetch (bot@edgefetch.dev)\` User-Agent with \`>= 1 s\` per-host spacing (never spoofing a browser UA), so WAF-gated HTML pages return \`n/a\` while official API twins succeed. Token medians are computed strictly across paired rows where both tools succeeded (never averaging \`0\`-token failures into medians), and Table A vs Table B membership is fixed statically per target in \`bench/compare/fetch/urls.json\` so failed twins stay in Table B. To populate Readability locally, install both packages in \`READABILITY_DIR\` (defaults to \`/tmp/readability-bench\`): \`mkdir -p /tmp/readability-bench && npm --prefix /tmp/readability-bench init -y && npm --prefix /tmp/readability-bench install @mozilla/readability linkedom\`.
 - **Key Phrases Matched** only checks whether 1–3 phrases chosen from the page source appear in the output. It does not prove that nothing was missed or that no extra boilerplate remained.
 - Markdown can exceed visible text because it preserves link URLs, code formatting, or API fields.
 `;

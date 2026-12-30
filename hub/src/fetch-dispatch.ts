@@ -258,7 +258,14 @@ class FetchDispatch {
     const { ws, att, indices } = batch;
     for (const i of indices) this.tried[i]!.push(att.siteId);
     try {
-      const { reply, ...waits } = await this.sendInTurn(batch);
+      const { reply, queueTimedOut, ...waits } = await this.sendInTurn(batch);
+      if (queueTimedOut) {
+        return {
+          ...waits,
+          retry: [],
+          refused: new PermanentJobError(504, 'timeout', 'Timed out waiting for host politeness pause or node turn'),
+        };
+      }
       if (!reply) return { ...waits, retry: [] };
       const retry = this.readReply(batch, reply);
       this.engine.recordSocketJob(ws, att, 'ok');
@@ -277,7 +284,7 @@ class FetchDispatch {
   }
 
   /** Sends a batch once its node can take it and its hosts may be asked again. No reply means they may not in time. */
-  private async sendInTurn(batch: NodeBatch): Promise<{ reply?: JobReply; hostWaitMs: number; nodeWaitMs: number; blockedMs?: number }> {
+  private async sendInTurn(batch: NodeBatch): Promise<{ reply?: JobReply; hostWaitMs: number; nodeWaitMs: number; blockedMs?: number; queueTimedOut?: boolean }> {
     const { engine } = this;
     let hostWaitMs = 0;
     let nodeWaitMs = 0;
@@ -286,7 +293,14 @@ class FetchDispatch {
       // host on free nodes.
       const askedAt = engine.now();
       if (engine.nodeSlots.mustWait(batch.att, batch.job)) {
-        await engine.nodeSlots.run(batch.att, batch.job, async () => undefined, this.queueDeadlineAt);
+        try {
+          await engine.nodeSlots.run(batch.att, batch.job, async () => undefined, this.queueDeadlineAt);
+        } catch (e: unknown) {
+          if (e instanceof PermanentJobError && e.status === 504) {
+            return { hostWaitMs, nodeWaitMs: nodeWaitMs + Math.max(0, engine.now() - askedAt), queueTimedOut: true };
+          }
+          throw e;
+        }
       }
       const nodeFreeAt = engine.now();
       nodeWaitMs += Math.max(0, nodeFreeAt - askedAt);
@@ -300,7 +314,7 @@ class FetchDispatch {
       // `turn.at` was read inside the lock, so a later holder's pause never counts as this call's wait.
       hostWaitMs += Math.max(0, turn.at - nodeFreeAt);
       if (turn.blockedMs !== undefined) return { hostWaitMs, nodeWaitMs, blockedMs: turn.blockedMs };
-      if (turn.timedOut) throw new Error('Timed out waiting for host turn');
+      if (turn.timedOut) return { hostWaitMs, nodeWaitMs, queueTimedOut: true };
       if (turn.sent) return { reply: await turn.sent, hostWaitMs, nodeWaitMs: nodeWaitMs + turn.slotWaitMs };
     }
   }
@@ -318,7 +332,12 @@ class FetchDispatch {
     const now = engine.now();
     const waitMs = Math.max(0, ...batch.hosts.map((h) => engine.hostNextAllowed(h) - now));
     if (waitMs > 0) {
-      if (now + waitMs > this.deadlineAt) return { at: now, blockedMs: waitMs, slotWaitMs: 0 };
+      if (now + waitMs > this.deadlineAt) {
+        if (batch.hosts.some((h) => engine.isHostRateLimited(h, now))) {
+          return { at: now, blockedMs: waitMs, slotWaitMs: 0 };
+        }
+        return { at: now, timedOut: true, slotWaitMs: 0 };
+      }
       if (now + waitMs > this.queueDeadlineAt) return { at: now, timedOut: true, slotWaitMs: 0 };
       await engine.sleep(waitMs);
     }
@@ -474,6 +493,7 @@ class FetchDispatch {
     if (judged.coolNodeMs && att.publicIp) this.tried[index]!.push(`ip:${att.publicIp}`);
     if (!host) return;
     if (judged.coolNodeMs) engine.coolDownNode(host, att, now + judged.coolNodeMs);
+    if (judged.coolNodeMs && judged.hostWaitMs) engine.recordHostRateLimit(host, now + judged.hostWaitMs);
     if (judged.unpin) this.unpin(host, att);
     if (judged.hostWaitMs) engine.recordHostPacing(host, now + judged.hostWaitMs);
   }

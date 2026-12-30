@@ -5,6 +5,7 @@
 import { probeRemoteMcpOAuthMetadata } from '../mcp-oauth';
 import { asciiUrl, discoverMcps } from '../mcp-registry';
 import { toPublicMcpServerSummary, validateVaultMasterKey } from '../mcp-vault';
+import { purgeMcpServerShares } from '../access-policy';
 import { callCoreWasm } from '../wasm-bridge';
 import type { AdminSessionContext } from './context';
 import { adminJson, readAdminJsonObject, withAdminAuditSpan } from './http';
@@ -87,7 +88,8 @@ export async function handleConnectorDisconnect(c: AdminSessionContext): Promise
   const { path, deps, request, userId } = c;
 
   if (path === '/admin/api/mcp/disconnect') {
-    return withAdminAuditSpan('mcp_disconnect', async () => {
+    return withAdminAuditSpan('mcp_disconnect', async (span) => {
+      span.setAttribute('admin.user_id', userId);
       if (!deps.vaultStore) return adminJson({ ok: false, error: 'vault_not_configured' }, 503);
       const read = await readAdminJsonObject(request, 16_384);
       if (!read.ok) return adminJson({ ok: false, error: read.error }, read.status);
@@ -97,6 +99,9 @@ export async function handleConnectorDisconnect(c: AdminSessionContext): Promise
       );
       if (parsed.refusal) return adminJson(parsed.refusal.body, parsed.refusal.status);
       const deleted = await deps.vaultStore.deleteServer(userId, parsed.slug);
+      if (deleted && deps.accessPolicyStore) {
+        await purgeMcpServerShares(deps.accessPolicyStore, { ownerUserId: userId, slug: parsed.slug });
+      }
       return adminJson({ ok: true, deleted }, 200);
     });
   }

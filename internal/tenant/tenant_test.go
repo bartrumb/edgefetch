@@ -8,12 +8,27 @@ import (
 
 func TestUser(t *testing.T) {
 	for in, want := range map[string]string{
-		"": "owner", "  ": "owner", "owner": "owner", " gh_1001 ": "gh_1001", "a/../b c": "a____b_c",
-		"é": "_", "😀": "__", strings.Repeat("a", 70): strings.Repeat("a", 64),
+		"": "owner", "  ": "owner", "owner": "owner", " gh_1001 ": "gh_1001",
 	} {
 		if got := User(in); got != want {
 			t.Errorf("User(%q) = %q, want %q", in, got, want)
 		}
+	}
+	// Disallowed characters and >64-byte IDs are collision-free and bounded to 64 bytes.
+	distinct := []string{
+		"alice@x.com", "alice.x.com", "alice/x.com", "a/../b c", "é", "😀",
+		strings.Repeat("a", 70), strings.Repeat("a", 70) + "b",
+	}
+	seen := map[string]string{}
+	for _, in := range distinct {
+		got := User(in)
+		if len(got) > maxUserLength || got == "" {
+			t.Errorf("User(%q) = %q (len %d), want non-empty <= %d", in, got, len(got), maxUserLength)
+		}
+		if prev, dup := seen[got]; dup {
+			t.Errorf("User collision: %q and %q both mapped to %q", prev, in, got)
+		}
+		seen[got] = in
 	}
 }
 
@@ -95,7 +110,7 @@ func TestWhoMayRead(t *testing.T) {
 		{"", "", &member, false},
 		{"gh_7", "private", nil, false},
 		{"gh_7", "", nil, true},
-		{"", "private", nil, true},
+		{"", "private", nil, false},
 	} {
 		if got := MayReadRun(tc.runOwner, tc.visibility, tc.caller); got != tc.want {
 			t.Errorf("run of %q, %q: %v", tc.runOwner, tc.visibility, got)

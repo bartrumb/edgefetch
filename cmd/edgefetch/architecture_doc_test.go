@@ -1,12 +1,15 @@
 package main
 
 import (
+	"encoding/json"
 	"encoding/xml"
+	"fmt"
 	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -105,6 +108,58 @@ func TestArchitectureDocCoversAllPackages(t *testing.T) {
 				t.Errorf("%s is not valid XML: %v", relSVG, err)
 				break
 			}
+		}
+	}
+
+	// 4. Verify adapter counts in docs/ARCHITECTURE.md and docs/assets/arch/*.svg stay in lockstep with compiled.json.
+	compiledRaw, err := os.ReadFile(filepath.Join(repoRoot, "internal", "extract", "manifests", "compiled.json"))
+	if err != nil {
+		t.Fatalf("read compiled.json: %v", err)
+	}
+	var compiled struct {
+		Manifests []struct {
+			ID string `json:"id"`
+		} `json:"manifests"`
+	}
+	if err := json.Unmarshal(compiledRaw, &compiled); err != nil {
+		t.Fatalf("unmarshal compiled.json: %v", err)
+	}
+	wantCount := len(compiled.Manifests)
+	wantCountStr := strconv.Itoa(wantCount)
+	for _, needle := range []string{
+		fmt.Sprintf("%d declarative adapters", wantCount),
+		fmt.Sprintf("%d declarative YAML adapters", wantCount),
+	} {
+		if !strings.Contains(doc, needle) {
+			t.Errorf("docs/ARCHITECTURE.md missing current adapter count phrase %q", needle)
+		}
+	}
+	adapterCountRe := regexp.MustCompile(`(?i)\b(\d{3,4})\s+(?:declarative\s+)?(?:site\s+|API\s+)?(?:YAML\s+)?(?:adapters|adapter\.yaml)\b`)
+	stalePhraseRe := regexp.MustCompile(`(?i)\b(?:49[12]|nearly\s+500)\b`)
+	checkCountStrings := func(label, text string) {
+		for _, m := range adapterCountRe.FindAllStringSubmatch(text, -1) {
+			if m[1] != wantCountStr {
+				t.Errorf("%s has stale adapter count %q (want %s matching compiled.json)", label, m[0], wantCountStr)
+			}
+		}
+		if m := stalePhraseRe.FindString(text); m != "" {
+			t.Errorf("%s contains stale adapter count phrase %q (want %s matching compiled.json)", label, m, wantCountStr)
+		}
+	}
+	checkCountStrings("docs/ARCHITECTURE.md", doc)
+	for _, relDoc := range []string{"README.md", "SECURITY.md", "docs/ADAPTERS.md", "docs/FAQ.md", "docs/assets/architecture.svg"} {
+		b, rErr := os.ReadFile(filepath.Join(repoRoot, filepath.FromSlash(relDoc)))
+		if rErr != nil {
+			t.Errorf("read %s: %v", relDoc, rErr)
+			continue
+		}
+		checkCountStrings(relDoc, string(b))
+	}
+	for relSVG := range checkedSVGs {
+		svgPath := filepath.Join(repoRoot, "docs", filepath.FromSlash(relSVG))
+		b, rErr := os.ReadFile(svgPath)
+		if rErr == nil {
+			checkCountStrings(relSVG, string(b))
 		}
 	}
 }

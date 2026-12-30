@@ -1,6 +1,7 @@
 /** Federated MCP servers over REST: the catalog, registry search, shared servers and tool calls. */
 import { listSharedServersFor } from '../access-policy';
 import { officialVendorDirectory } from '../mcp-catalog';
+import { resolveOperatorUserAgent } from '../keyed-fetch';
 import { executeFederatedMcpQuery, type QueryMcpCallInput } from '../mcp-federation';
 import { discoverMcps } from '../mcp-registry';
 import { sanitizeConnectorStructuredValue } from '../mcp-sanitize';
@@ -58,6 +59,7 @@ export const handleMcpQuery = callerRoute(
       apiKeyVaultStore: c.apiKeyVaultStore,
       fetchFn: c.safePublicFetch,
       selfHost: c.url.hostname,
+      ...(resolveOperatorUserAgent(c.env) ? { userAgent: resolveOperatorUserAgent(c.env) } : {}),
     });
     return { ...out, isPrivate: true };
   },

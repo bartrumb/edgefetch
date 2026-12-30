@@ -184,12 +184,12 @@ export async function cancelAgentRun(
   agentId: string,
   metaDb?: D1Database,
   callerUserId?: string,
-): Promise<{ ok: boolean; status: number; visibility?: 'private' }> {
+): Promise<{ ok: boolean; status: number; runStatus?: string; visibility?: 'private' }> {
   const existing = await loadAgentRun(agentId, metaDb, callerUserId);
   const { mutated, patch, reply } = callCoreWasm<{
     mutated: boolean;
     patch?: Partial<Pick<AgentRunRecord, 'status' | 'stopReason' | 'updatedAt' | 'finishedAt'>>;
-    reply: { ok: boolean; status: number; visibility?: 'private' };
+    reply: { ok: boolean; status: number; runStatus?: string; visibility?: 'private' };
   }>('agent_cancel', {
     found: Boolean(existing),
     status: existing?.status ?? '',

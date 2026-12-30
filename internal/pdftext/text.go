@@ -121,9 +121,19 @@ func (f *file) content(v any) []byte {
 	case []any:
 		var buf bytes.Buffer
 		for _, part := range v {
+			if buf.Len() >= maxStreamSize || f.inflated >= maxInflated || !f.budget.ok() {
+				break
+			}
 			if s, ok := f.get(part).(stream); ok {
-				buf.Write(f.data(s))
-				buf.WriteByte('\n')
+				data := f.data(s)
+				rem := maxStreamSize - buf.Len()
+				if len(data) > rem {
+					data = data[:rem]
+				}
+				buf.Write(data)
+				if buf.Len() < maxStreamSize {
+					buf.WriteByte('\n')
+				}
 			}
 		}
 		return buf.Bytes()

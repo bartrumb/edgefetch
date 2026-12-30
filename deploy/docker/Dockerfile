@@ -16,7 +16,7 @@ RUN CGO_ENABLED=0 GOOS=linux GOARCH=${TARGETARCH:-amd64} go build -trimpath \
 
 FROM gcr.io/distroless/static-debian12:nonroot@sha256:afa5c872c891853ca7fcf1f12c3edb23f7eeef36189728842dd51042ff57f7ab
 LABEL org.opencontainers.image.title="EdgeFetch Lite" \
-      org.opencontainers.image.description="Minimal 9 MB distroless Go HTTP/2 crawler, agent, and self-hosted WebSocket Hub" \
+      org.opencontainers.image.description="Minimal 9 MB distroless Go HTTP/1.1 crawler, agent, and self-hosted WebSocket Hub" \
       org.opencontainers.image.source="https://github.com/bartrumb/edgefetch" \
       org.opencontainers.image.licenses="MIT" \
       io.modelcontextprotocol.server.name="io.github.bartrumb/edgefetch"

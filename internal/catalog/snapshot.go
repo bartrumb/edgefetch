@@ -4,8 +4,10 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
+	"slices"
 	"sort"
 	"strings"
+	"unicode/utf8"
 )
 
 // ProjectLeanCatalogRecord projects a full CatalogRecord down to compact product-level summary fields (`fields: "lean"`),
@@ -173,7 +175,7 @@ func ComputeCatalogProductHash(rec CatalogRecord) string {
 	copy(sortedTags, rec.Tags)
 	sort.Strings(sortedTags)
 
-	opts := rec.Options
+	opts := slices.Clone(rec.Options)
 	if opts == nil {
 		opts = []CatalogOption{}
 	}
@@ -277,8 +279,14 @@ func ComputeCatalogSnapshotDiff(prev, curr SnapshotHashBundle) CatalogSnapshotDi
 // EvaluateShrinkGuard checks whether the current snapshot dropped strictly below 50% (`>50%` drop)
 // of the previous trusted complete snapshot (`currCount < prevCount * 0.5`).
 func EvaluateShrinkGuard(prevProductsCount, currProductsCount int) (warning string, previousProducts int, shrunk bool) {
-	if prevProductsCount > 0 && currProductsCount*2 < prevProductsCount {
-		return "shrink", prevProductsCount, true
+	if prevProductsCount > 0 {
+		half := prevProductsCount / 2
+		if prevProductsCount%2 != 0 {
+			half++
+		}
+		if currProductsCount < half {
+			return "shrink", prevProductsCount, true
+		}
 	}
 	return "", 0, false
 }
@@ -298,11 +306,25 @@ func ApproxHashBundleBytes(hashes *SnapshotHashBundle) int {
 	return total
 }
 
+func sliceBytesSafe(s string, maxBytes int) string {
+	if maxBytes <= 0 || s == "" {
+		return ""
+	}
+	if len(s) <= maxBytes {
+		return s
+	}
+	end := maxBytes
+	for end > 0 && !utf8.RuneStart(s[end]) {
+		end--
+	}
+	return s[:end]
+}
+
 // ClampCatalogRecord bounds description length, image/variant/tag/option counts, and serialized JSON size (`<= 64 KiB`).
 func ClampCatalogRecord(rec CatalogRecord) (CatalogRecord, int) {
 	clamped := rec
 	if clamped.DescriptionText != nil && len(*clamped.DescriptionText) > 60_000 {
-		s := sliceUTF16Safe(*clamped.DescriptionText, 60_000)
+		s := sliceBytesSafe(*clamped.DescriptionText, 60_000)
 		clamped.DescriptionText = &s
 	}
 	emptyImgs := []string{}
@@ -344,7 +366,7 @@ func ClampCatalogRecord(rec CatalogRecord) (CatalogRecord, int) {
 			if keep > 4096 {
 				keep = 4096
 			}
-			s := sliceUTF16Safe(*clamped.DescriptionText, keep)
+			s := sliceBytesSafe(*clamped.DescriptionText, keep)
 			clamped.DescriptionText = &s
 			rawJSON, _ = marshalNoEscape(clamped)
 			byteLen = len(rawJSON)

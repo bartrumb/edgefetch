@@ -45,12 +45,16 @@ export async function readState({ deps, session, userId }: AdminSessionContext):
     );
   }
   const { gapRadarDays, gapRadarLimit } = oauthLimits().adminPolicy;
+  const warnStateErr = (label: string) => (err: unknown) => {
+    console.warn(JSON.stringify({ msg: 'edgefetch.admin_state_partial_failed', section: label, error: err instanceof Error ? err.message : String(err) }));
+    return undefined;
+  };
   const [rawUsers, updateStatus, devTelemetry, gapRadar, trackerList] = await Promise.all([
     state.users ? Promise.resolve(state.users) : deps.oauthStore.listUsers(),
-    deps.getUpdateStatus ? deps.getUpdateStatus(state.agents).catch(() => undefined) : Promise.resolve(undefined),
-    deps.getTelemetrySettings ? deps.getTelemetrySettings().catch(() => undefined) : Promise.resolve(undefined),
-    deps.metaDb ? queryHostGapRadar({ metaDb: deps.metaDb, days: gapRadarDays, limit: gapRadarLimit }).catch(() => undefined) : Promise.resolve(undefined),
-    deps.getTrackerListStatus ? deps.getTrackerListStatus().catch(() => undefined) : Promise.resolve(undefined),
+    deps.getUpdateStatus ? deps.getUpdateStatus(state.agents).catch(warnStateErr('updateStatus')) : Promise.resolve(undefined),
+    deps.getTelemetrySettings ? deps.getTelemetrySettings().catch(warnStateErr('devTelemetry')) : Promise.resolve(undefined),
+    deps.metaDb ? queryHostGapRadar({ metaDb: deps.metaDb, days: gapRadarDays, limit: gapRadarLimit }).catch(warnStateErr('gapRadar')) : Promise.resolve(undefined),
+    deps.getTrackerListStatus ? deps.getTrackerListStatus().catch(warnStateErr('trackerList')) : Promise.resolve(undefined),
   ]);
   return adminJson(
     {

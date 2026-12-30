@@ -473,7 +473,7 @@ func (c *Crawler) tryFetchCompanionMarkdown(ctx context.Context, mdURL string, o
 
 func hasContentSignalDisallowedHeader(headers map[string]string) bool {
 	for k, v := range headers {
-		if strings.EqualFold(k, "content-signal") && strings.Contains(strings.ToLower(v), "ai-input=no") {
+		if strings.EqualFold(k, "content-signal") && politeness.HasContentSignalDisallowed(v) {
 			return true
 		}
 	}
@@ -888,7 +888,7 @@ func (c *Crawler) enrichResult(ctx context.Context, r Request, opts Options, raw
 		if len(ext.Records) > 0 && len(res.Records) == 0 {
 			res.Records = ext.Records
 		}
-		if wantRecords && len(res.Records) == 0 {
+		if wantRecords && len(res.Records) == 0 && !extract.IsSiteSpecificExtractorID(ext.ExtractorID) {
 			if recs := extract.ListRecordsToMaps(extract.ExtractListRecords(string(rawBody), baseURL)); len(recs) > 0 {
 				res.Records = recs
 			}
@@ -1022,8 +1022,15 @@ func (c *Crawler) offloadOverBudgetDocumentOnNode(
 		}
 	}
 
-	if isOriginMarkdown {
-		applyNodeMd(rawStr, rawStr)
+	if isOriginMarkdown || extract.IsRawMarkdownTextReply(baseURL, res.ContentType) {
+		title, description, body := extract.OriginMarkdown(rawStr)
+		if res.Title == "" {
+			res.Title = title
+		}
+		if res.Description == "" {
+			res.Description = description
+		}
+		applyNodeMd(body, body)
 		return
 	}
 
@@ -1048,7 +1055,7 @@ func (c *Crawler) offloadOverBudgetDocumentOnNode(
 		if len(full.Records) > 0 {
 			res.Records = full.Records
 		}
-		if wantRecords && len(res.Records) == 0 {
+		if wantRecords && len(res.Records) == 0 && !extract.IsSiteSpecificExtractorID(full.ExtractorID) {
 			if recs := extract.ListRecordsToMaps(extract.ExtractListRecords(rawStr, baseURL)); len(recs) > 0 {
 				res.Records = recs
 			}

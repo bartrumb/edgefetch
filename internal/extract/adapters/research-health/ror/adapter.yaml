@@ -13,7 +13,6 @@ min_interval_ms: 1000
 exampleUrls:
   - https://api.ror.org/v2/organizations/03yrm5c26
   - https://api.ror.org/v2/organizations?query=mit
-  - https://ror.org/03yrm5c26
 dsl: 2
 dslV2:
   defaults:
@@ -647,12 +646,12 @@ dslV2:
                 mode: match
                 pattern: (?:^|\|)ror_display(?:\||$)
           dTag:
-            template: D	{val}
+            template: "D\t{val}"
             whenVars:
               - val
               - isDisp
           aTag:
-            template: A	{val}
+            template: "A\t{val}"
             whenVars:
               - val
           tag:

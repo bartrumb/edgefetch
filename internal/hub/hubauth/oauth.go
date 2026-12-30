@@ -18,6 +18,7 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/hubpages"
 	"github.com/bartrumb/edgefetch/v2/internal/hubrules"
 	"github.com/bartrumb/edgefetch/v2/internal/otel"
+	"github.com/bartrumb/edgefetch/v2/internal/publichost"
 )
 
 func (m *Manager) startOAuthSpan(r *http.Request, op string) (*otel.ActiveSpan, func(int, string)) {
@@ -237,7 +238,9 @@ func (m *Manager) storeClient(c hubrules.Client, now time.Time) {
 		stored.ClientSecretHash = c.ClientSecretHash
 	}
 	m.st.Clients[c.ClientID] = stored
-	_ = m.saveLocked()
+	if err := m.saveLocked(); err != nil {
+		m.logSaveFailed("register_client", err)
+	}
 }
 
 func (m *Manager) clientRulesRecordLocked(clientID string) *hubrules.Client {
@@ -265,6 +268,13 @@ func (m *Manager) findClient(ctx context.Context, clientID, origin string) *hubr
 	if !hubrules.IsClientDocument(clientID, origin, m.cfg.RedirectAllowlist) {
 		return nil
 	}
+	parsedID, err := url.Parse(clientID)
+	if err != nil || parsedID.Hostname() == "" {
+		return nil
+	}
+	if public, isAddr := publichost.Address(parsedID.Hostname()); isAddr && !public {
+		return nil
+	}
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, clientID, nil)
@@ -272,8 +282,8 @@ func (m *Manager) findClient(ctx context.Context, clientID, origin string) *hubr
 		return nil
 	}
 	req.Header.Set("Accept", "application/json")
-	req.Header.Set("User-Agent", "EdgeFetch-OAuth-CIMD")
-	client := *m.httpClient
+	req.Header.Set("User-Agent", "EdgeFetch (bot@edgefetch.dev)")
+	client := *m.cimdClient
 	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 	resp, err := client.Do(req)
 	if err != nil {
@@ -399,6 +409,11 @@ func (m *Manager) answerConsent(w http.ResponseWriter, r *http.Request, origin s
 	switch {
 	case hubrules.SessionMayConsent(signedIn, sess.Kind == "github", consent.RedirectURI):
 		userID, role = sess.UserID, sess.Role
+	case m.attemptsLocked(bucket, now, hubrules.MaxFailedLogins) > 0:
+		retry := m.attemptsLocked(bucket, now, hubrules.MaxFailedLogins)
+		w.Header().Set("Retry-After", strconv.FormatInt(retry, 10))
+		refuse(hubrules.ConsentRefused("rate_limited", retry))
+		return
 	case m.isOwnerToken(supplied):
 		m.clearFailedLogin(bucket)
 	default:
@@ -460,7 +475,11 @@ func (m *Manager) storeCode(rec oauthCodeRecord, nowMs int64) bool {
 		return false
 	}
 	m.st.Codes[rec.CodeHash] = rec
-	_ = m.saveLocked()
+	if err := m.saveLocked(); err != nil {
+		delete(m.st.Codes, rec.CodeHash)
+		m.logSaveFailed("issue_auth_code", err)
+		return false
+	}
 	return true
 }
 
@@ -682,7 +701,9 @@ func (m *Manager) exchangeCode(params map[string]string, origin string) (issuedT
 	rec, exists := m.st.Codes[hash]
 	if exists {
 		delete(m.st.Codes, hash)
-		_ = m.saveLocked()
+		if err := m.saveLocked(); err != nil {
+			m.logSaveFailed("consume_auth_code", err)
+		}
 	}
 	m.mu.Unlock()
 	var issued *hubrules.Consent
@@ -712,7 +733,11 @@ func (m *Manager) exchangeCode(params map[string]string, origin string) (issuedT
 		access:     m.issueAccessTokenLocked(g, nowMs, ""),
 	}
 	m.st.Grants[g.GrantID] = g
-	_ = m.saveLocked()
+	if err := m.saveLocked(); err != nil {
+		m.revokeGrantLocked(g.GrantID)
+		m.logSaveFailed("issue_grant", err)
+		return issuedTokens{authMethod: authMethod}, &hubrules.OAuthError{Status: http.StatusInternalServerError, Outcome: "state_persist_failed", Code: "server_error", Description: "failed to persist OAuth grant"}
+	}
 	tokens.grant = *g
 	return tokens, nil
 }
@@ -738,7 +763,9 @@ func (m *Manager) rotateTokens(params map[string]string) (issuedTokens, *hubrule
 		if check.Status == "refused" {
 			m.mu.Lock()
 			m.revokeGrantLocked(g.GrantID)
-			_ = m.saveLocked()
+			if err := m.saveLocked(); err != nil {
+				m.logSaveFailed("revoke_refused_user_grant", err)
+			}
 			m.mu.Unlock()
 		}
 		return issuedTokens{grant: g, authMethod: authMethod}, hubrules.UserRefused(check)
@@ -785,7 +812,10 @@ func (m *Manager) rotateTokens(params map[string]string) (issuedTokens, *hubrule
 		refresh:    m.issueRefreshTokenLocked(live, now.UnixMilli(), detRefreshRand),
 		access:     m.issueAccessTokenLocked(live, now.UnixMilli(), detAccessTok),
 	}
-	_ = m.saveLocked()
+	if err := m.saveLocked(); err != nil {
+		m.logSaveFailed("rotate_tokens", err)
+		return issuedTokens{authMethod: authMethod}, &hubrules.OAuthError{Status: http.StatusInternalServerError, Outcome: "state_persist_failed", Code: "server_error", Description: "failed to persist rotated tokens"}
+	}
 	tokens.grant = *live
 	return tokens, nil
 }
@@ -821,7 +851,9 @@ func (m *Manager) checkRotation(token, clientID string, confidential bool) (OAut
 		return copied, false, hubrules.OAuthRefused("slow_down"), decision.RetryAfterSec
 	case "revoke", "expire":
 		m.revokeGrantLocked(g.GrantID)
-		_ = m.saveLocked()
+		if err := m.saveLocked(); err != nil {
+			m.logSaveFailed("rotation_revoke_grant", err)
+		}
 	}
 	if decision.Action == "revoke" {
 		return copied, false, hubrules.OAuthRefused("replay_detected"), 0
@@ -922,7 +954,13 @@ func (m *Manager) HandleRevoke(w http.ResponseWriter, r *http.Request) {
 			}
 			if clientID == "" || targetClientID == "" || clientID == targetClientID {
 				m.revokeGrantLocked(targetGrantID)
-				_ = m.saveLocked()
+				if err := m.saveLocked(); err != nil {
+					m.logSaveFailed("oauth_revoke", err)
+					m.mu.Unlock()
+					finish(http.StatusInternalServerError, "state_persist_failed")
+					writeJSONResp(w, isHTTPS, http.StatusInternalServerError, map[string]any{"ok": false, "error": "state_persist_failed"})
+					return
+				}
 			}
 		}
 		m.mu.Unlock()

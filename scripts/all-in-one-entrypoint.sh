@@ -118,9 +118,9 @@ cleanup() {
   if [ -n "${AGENT_PID:-}" ]; then
     kill -TERM "$AGENT_PID" 2>/dev/null || true
   fi
-  wait
+  wait 2>/dev/null || true
 }
-trap cleanup INT TERM
+trap 'cleanup; exit 0' INT TERM
 
 if [ "${EDGEFETCH_DISABLE_LOCAL_AGENT:-0}" != "1" ]; then
   sleep 1
@@ -145,7 +145,10 @@ if [ "${EDGEFETCH_DISABLE_LOCAL_AGENT:-0}" != "1" ]; then
     EDGEFETCH_PAUSE_MS="${EDGEFETCH_PAUSE_MS:-}" \
     EDGEFETCH_PAUSE_JITTER_MS="${EDGEFETCH_PAUSE_JITTER_MS:-}" \
     EDGEFETCH_MAX_JOBS="${EDGEFETCH_MAX_JOBS:-}" \
-    EDGEFETCH_ORIGIN_HTTP2="${EDGEFETCH_ORIGIN_HTTP2:-}"
+    EDGEFETCH_ORIGIN_HTTP2="${EDGEFETCH_ORIGIN_HTTP2:-}" \
+    EDGEFETCH_DISABLE_INTERACT_JS="${EDGEFETCH_DISABLE_INTERACT_JS:-${CRAWLER_DISABLE_INTERACT_JS:-}}" \
+    EDGEFETCH_PROXY_URL="${EDGEFETCH_PROXY_URL:-}" \
+    EDGEFETCH_ADAPTER_DIAGNOSTICS="${EDGEFETCH_ADAPTER_DIAGNOSTICS:-}"
   [ -n "${TZ:-}" ] && set -- "$@" TZ="$TZ"
   [ -n "${SSL_CERT_FILE:-}" ] && set -- "$@" SSL_CERT_FILE="$SSL_CERT_FILE"
   if [ -n "${OTEL_EXPORTER_OTLP_ENDPOINT:-}" ]; then
@@ -169,6 +172,27 @@ if [ "${EDGEFETCH_DISABLE_LOCAL_AGENT:-0}" != "1" ]; then
     env -i "$@" /usr/local/bin/edgefetch --mode=agent &
   fi
   AGENT_PID=$!
+fi
+
+if [ -n "${AGENT_PID:-}" ]; then
+  while kill -0 "$HUB_PID" 2>/dev/null && kill -0 "$AGENT_PID" 2>/dev/null; do
+    sleep 1
+  done
+  if ! kill -0 "$HUB_PID" 2>/dev/null; then
+    RC=0
+    wait "$HUB_PID" || RC=$?
+  else
+    RC=0
+    wait "$AGENT_PID" || RC=$?
+    if [ "$RC" -ne 0 ]; then
+      echo "ERROR: local worker (pid $AGENT_PID) exited unexpectedly (rc=$RC); stopping container" >&2
+    else
+      RC=0
+      wait "$HUB_PID" || RC=$?
+    fi
+  fi
+  cleanup
+  exit "$RC"
 fi
 
 wait "$HUB_PID"

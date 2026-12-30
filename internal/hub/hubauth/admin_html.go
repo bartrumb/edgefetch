@@ -51,15 +51,15 @@ func (m *Manager) currentTelemetryViewLocked() map[string]any {
 
 // HandleAdminTelemetry serves GET and POST /admin/api/telemetry, enforcing DO_NOT_TRACK=1 hard disable.
 func (m *Manager) HandleAdminTelemetry(w http.ResponseWriter, r *http.Request, sess verifiedSession, isHTTPS bool) {
+	if !sess.IsOwner {
+		writeJSONResp(w, isHTTPS, http.StatusForbidden, map[string]string{"error": "forbidden_role"})
+		return
+	}
 	if r.Method == http.MethodGet {
 		m.mu.Lock()
 		view := m.currentTelemetryViewLocked()
 		m.mu.Unlock()
 		writeJSONResp(w, isHTTPS, http.StatusOK, map[string]any{"ok": true, "telemetry": view, "devTelemetry": view})
-		return
-	}
-	if !sess.IsOwner {
-		writeJSONResp(w, isHTTPS, http.StatusForbidden, map[string]string{"error": "forbidden_role"})
 		return
 	}
 	buf, tooBig, err := readCappedBody(w, r, 4096)
@@ -78,9 +78,16 @@ func (m *Manager) HandleAdminTelemetry(w http.ResponseWriter, r *http.Request, s
 	var toggled *bool
 	if !errorreport.DoNotTrack(m.getenv("DO_NOT_TRACK")) {
 		v := *body.Enabled
+		prev := m.st.TelemetryOptIn
 		m.st.TelemetryOptIn = &v
+		if err := m.saveLocked(); err != nil {
+			m.st.TelemetryOptIn = prev
+			m.logSaveFailed("telemetry_toggle", err)
+			m.mu.Unlock()
+			writeJSONResp(w, isHTTPS, http.StatusInternalServerError, map[string]string{"error": "state_persist_failed"})
+			return
+		}
 		toggled = &v
-		_ = m.saveLocked()
 	}
 	view := m.currentTelemetryViewLocked()
 	m.mu.Unlock()
@@ -246,7 +253,12 @@ func (m *Manager) HandleAdminMcpServers(w http.ResponseWriter, r *http.Request, 
 			}
 		}
 		if deleted {
-			_ = m.saveLocked()
+			if err := m.saveLocked(); err != nil {
+				m.logSaveFailed("delete_mcp_server", err)
+				m.mu.Unlock()
+				writeJSONResp(w, isHTTPS, http.StatusInternalServerError, map[string]string{"error": "state_persist_failed"})
+				return
+			}
 		}
 		m.mu.Unlock()
 		writeJSONResp(w, isHTTPS, http.StatusOK, map[string]any{"ok": true, "deleted": deleted})
@@ -311,8 +323,19 @@ func (m *Manager) handleUpsertMcpServer(w http.ResponseWriter, r *http.Request, 
 		row.EncryptedCredentials, row.SecretVersion = &sealed.Ciphertext, &sealed.SecretVersion
 	}
 	m.mu.Lock()
+	prevRow, hadPrev := m.st.McpServers[mapKey]
 	m.st.McpServers[mapKey] = row
-	_ = m.saveLocked()
+	if err := m.saveLocked(); err != nil {
+		if hadPrev {
+			m.st.McpServers[mapKey] = prevRow
+		} else {
+			delete(m.st.McpServers, mapKey)
+		}
+		m.logSaveFailed("upsert_mcp_server", err)
+		m.mu.Unlock()
+		writeJSONResp(w, isHTTPS, http.StatusInternalServerError, map[string]string{"error": "state_persist_failed"})
+		return
+	}
 	m.mu.Unlock()
 	writeJSONResp(w, isHTTPS, http.StatusOK, map[string]any{"ok": true, "server": mcpfed.ToPublicMCPServerSummary(row)})
 }
@@ -324,9 +347,13 @@ func (m *Manager) SaveMcpServerTools(ownerID, serverID, remoteURL string, tools 
 	defer m.mu.Unlock()
 	for key, row := range m.st.McpServers {
 		if row.UserID == ownerID && row.ID == serverID && row.RemoteURL == remoteURL {
+			prev := row
 			row.CachedTools, row.ToolCount = append([]mcpfed.CachedMCPToolSchema(nil), tools...), len(tools)
 			m.st.McpServers[key] = row
-			_ = m.saveLocked()
+			if err := m.saveLocked(); err != nil {
+				m.st.McpServers[key] = prev
+				m.logSaveFailed("save_mcp_tools", err)
+			}
 			return
 		}
 	}

@@ -51,7 +51,7 @@ Inside `internal/crawl/crawl.go` and `internal/extract`, every URL follows a str
 
 ## 5. Declarative YAML Adapter Pipeline (`internal/extract` + `internal/extract/dsl`)
 
-EdgeFetch ships 492 declarative adapters under `internal/extract/adapters`. Adapters are pure data (YAML anchors, aliases, merge keys, and tags are rejected) and execute inside linear time and memory bounds.
+EdgeFetch ships 442 declarative adapters under `internal/extract/adapters`. Adapters are pure data (YAML anchors, aliases, merge keys, and tags are rejected) and execute inside linear time and memory bounds.
 
 ![05 · Declarative YAML Adapter Pipeline](assets/arch/05-declarative-adapter-engine.svg)
 
@@ -117,7 +117,7 @@ Both the Cloudflare Hub (`hub/src/storage.ts`, D1, R2, Workflows) and the pure-G
 | **Browser & Classify** | `internal/browser` | Headless Chrome/Chromium CDP controller, `interact` ref/observe/action runner, loopback CONNECT proxy (`proxy.go`), and pre-script challenge guard (`challenge_guard.go`). |
 | **Browser & Classify** | `internal/trackerlist` | EasyPrivacy tracker host list parsing and transfer for blocking tracking subresources in Chromium. |
 | **Browser & Classify** | `internal/classify` | WAF, CAPTCHA, login-wall, 402 payment-wall, thin-JS shell detection (`browser_check.go`), and node failover rules (`failover.go`). |
-| **Adapters & Extract** | `internal/extract` | 492 declarative YAML adapters (`internal/extract/adapters`), compiled bundle (`internal/extract/manifests`), HTML-to-Markdown, Markdown/slice sanitizer, and `internal/extract/dsl` bounded v2 execution engine (`lazy.go`, `lazy_screen.go`). |
+| **Adapters & Extract** | `internal/extract` | 442 declarative YAML adapters (`internal/extract/adapters`), compiled bundle (`internal/extract/manifests`), HTML-to-Markdown, Markdown/slice sanitizer, and `internal/extract/dsl` bounded v2 execution engine (`lazy.go`, `lazy_screen.go`). |
 | **Adapters & Extract** | `internal/adaptercompile` | Go-side YAML adapter parser, JSON Schema agreement verifier, route ordering, and compilation logic. |
 | **Adapters & Extract** | `internal/pdftext` | Bounded pure-Go PDF text and table extractor (with optional `poppler-pdftotext` integration on nodes). |
 | **Adapters & Extract** | `internal/docformat` | Non-HTML document formatters (RSS/Atom feeds, OpenAPI specs, Jupyter notebooks, CSV/JSON/XML). |
@@ -156,4 +156,9 @@ Both the Cloudflare Hub (`hub/src/storage.ts`, D1, R2, Workflows) and the pure-G
 | `hub/src/admin` | `/admin` console APIs and UI (fleet health, node tokens, caller keys, OAuth clients, connector vault, access policies, logs). |
 | `hub/src/mcp.ts`, `hub/src/mcp-federation.ts`, `hub/src/mcp-vault.ts` | Streamable HTTP `/mcp` server (20 tools), remote MCP federation, and WebCrypto AAD-bound vault storage. |
 | `hub/src/web-search.ts`, `hub/src/crawl-job.ts`, `hub/src/ingest.ts` | Hub-side keyed search fan-out + rerank, background `CrawlWorkflow`, and `IngestWorkflow`. |
+
+### `extensions/` — Browser Extensions
+
+| Path | Responsibility |
+|---|---|
 | `extensions/browser-clipper` | User-initiated Tab Clipper extension that posts the active tab DOM to `/v1/ingest-tab` over HTTPS or loopback HTTP. |

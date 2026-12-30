@@ -23,6 +23,7 @@ type Hello struct {
 	GoVersion          string   `json:"goVersion,omitempty"`
 	BrowserVersion     string   `json:"browserVersion,omitempty"`
 	BrowserSandbox     Sandbox  `json:"browserSandbox,omitempty"`
+	BrowserConfinement string   `json:"browserConfinement,omitempty"`
 	TrackerListVersion string   `json:"trackerListVersion,omitempty"`
 	PublicIP           string   `json:"publicIp,omitempty"`
 	Capabilities       []string `json:"capabilities,omitempty"`
@@ -73,11 +74,12 @@ func ReadCount(raw string) Count {
 	return Count(max(n, 0))
 }
 
-var helloFormats = sync.OnceValue(func() (f struct{ arch, version, goVersion, browser, capability *regexp.Regexp }) {
+var helloFormats = sync.OnceValue(func() (f struct{ arch, version, goVersion, browser, confinement, capability *regexp.Regexp }) {
 	f.arch = regexp.MustCompile(`^[a-z0-9_-]{1,24}$`)
 	f.version = regexp.MustCompile(`^[0-9A-Za-z._+-]{1,32}$`)
 	f.goVersion = regexp.MustCompile(`^(?i:go|mv3-)[0-9A-Za-z._+-]{1,28}$`)
 	f.browser = regexp.MustCompile(`^[A-Za-z0-9._/: ()+-]{1,96}$`)
+	f.confinement = regexp.MustCompile(`^[a-z0-9._+:-]{1,80}$`)
 	f.capability = regexp.MustCompile(`^[a-z0-9_-]{1,32}$`)
 	return f
 })
@@ -103,6 +105,7 @@ func (h Hello) Clean() Hello {
 		GoVersion:          matching(formats.goVersion, h.GoVersion),
 		BrowserVersion:     matching(formats.browser, h.BrowserVersion),
 		BrowserSandbox:     sandboxWords[strings.ToLower(strings.TrimSpace(string(h.BrowserSandbox)))],
+		BrowserConfinement: matching(formats.confinement, strings.ToLower(h.BrowserConfinement)),
 		TrackerListVersion: matching(formats.version, trimV(h.TrackerListVersion)),
 	}
 	first, _, _ := strings.Cut(h.PublicIP, ",")
@@ -146,6 +149,7 @@ func ParseHello(data []byte) (Hello, error) {
 	readString("version", &h.Version)
 	readString("goVersion", &h.GoVersion)
 	readString("browserVersion", &h.BrowserVersion)
+	readString("browserConfinement", &h.BrowserConfinement)
 	readString("trackerListVersion", &h.TrackerListVersion)
 	readString("publicIp", &h.PublicIP)
 	if raw, ok := fields["browserSandbox"]; ok {

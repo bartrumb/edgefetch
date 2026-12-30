@@ -291,6 +291,8 @@ func (s *rowSection) renderSubsections() {
 			}
 			if !s.page.isMarkdown(sec.ItemVars, sec.SubsectionBodyVar) {
 				body = escapeMarkdownBrackets(body)
+			} else {
+				body = normalizeBlankLineBeforeFences(body)
 			}
 			s.page.addSection(heading, body)
 		}
@@ -315,7 +317,7 @@ func subkeyBlocks(item map[string]any, heading string, keys []string) []string {
 			text = v
 		}
 		if text = strings.TrimSpace(text); text != "" {
-			blocks = append(blocks, "### "+strings.ReplaceAll(key, "_", " ")+"\n\n"+escapeMarkdownBrackets(sliceUTF16UnitsMax(text, maxText)))
+			blocks = append(blocks, "### "+strings.ReplaceAll(key, "_", " ")+"\n\n"+escapeMarkdownBrackets(TruncateProseUTF16WordEllipsis(text, maxText)))
 		}
 	}
 	return blocks

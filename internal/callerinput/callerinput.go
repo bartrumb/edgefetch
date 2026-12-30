@@ -34,6 +34,15 @@ func Headers(raw any) map[string]string {
 		out[name] = value
 	}
 	switch h := raw.(type) {
+	case map[string]string:
+		names := make([]string, 0, len(h))
+		for k := range h {
+			names = append(names, k)
+		}
+		sort.Strings(names)
+		for _, k := range names {
+			set(k, h[k])
+		}
 	case map[string]any:
 		names := make([]string, 0, len(h))
 		for k := range h {
@@ -71,6 +80,12 @@ func HasCookies(payload map[string]any) bool {
 		return true
 	}
 	switch headers := payload["headers"].(type) {
+	case map[string]string:
+		for name, value := range headers {
+			if isCookieHeader(name) && strings.TrimSpace(value) != "" {
+				return true
+			}
+		}
 	case map[string]any:
 		for name, value := range headers {
 			if isCookieHeader(name) && value != nil && strings.TrimSpace(fmt.Sprint(value)) != "" {
@@ -94,6 +109,8 @@ func filled(v any) bool {
 	case string:
 		return strings.TrimSpace(v) != ""
 	case []any:
+		return len(v) > 0
+	case map[string]string:
 		return len(v) > 0
 	case map[string]any:
 		return len(v) > 0
@@ -193,6 +210,9 @@ func Truthy(v any) bool {
 		return x != 0 && !math.IsNaN(x)
 	case int:
 		return x != 0
+	case json.Number:
+		n, err := x.Float64()
+		return err == nil && n != 0 && !math.IsNaN(n)
 	}
 	return true
 }

@@ -957,6 +957,56 @@ func extractGitlabBlobPlainSource(raw any) string {
 	return plain
 }
 
+func parseSELanguageHint(line string) (string, bool) {
+	tr := strings.TrimSpace(line)
+	if !strings.HasPrefix(tr, "<!--") || !strings.HasSuffix(tr, "-->") || len(tr) < 7 {
+		return "", false
+	}
+	inner := strings.TrimSpace(tr[4 : len(tr)-3])
+	low := strings.ToLower(inner)
+	var raw string
+	switch {
+	case strings.HasPrefix(low, "language-all:"):
+		raw = strings.TrimSpace(low[len("language-all:"):])
+	case strings.HasPrefix(low, "language:"):
+		raw = strings.TrimSpace(low[len("language:"):])
+	default:
+		return "", false
+	}
+	raw = strings.TrimPrefix(raw, "lang-")
+	raw = strings.TrimPrefix(raw, "prettify-")
+	switch raw {
+	case "c++":
+		return "cpp", true
+	case "c#":
+		return "csharp", true
+	case "f#":
+		return "fsharp", true
+	case "js":
+		return "javascript", true
+	case "py":
+		return "python", true
+	case "rb":
+		return "ruby", true
+	case "sh", "bsh":
+		return "bash", true
+	case "vb":
+		return "vbnet", true
+	case "", "none", "default":
+		return "", true
+	}
+	if len(raw) > 24 {
+		return "", true
+	}
+	for i := 0; i < len(raw); i++ {
+		c := raw[i]
+		if !((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_' || c == '+' || c == '.' || c == '-') {
+			return "", true
+		}
+	}
+	return raw, true
+}
+
 func isSECodePrecedingLine(line string) bool {
 	tr := strings.TrimSpace(line)
 	if tr == "" {
@@ -985,6 +1035,7 @@ func cleanStackExchangeMarkdown(raw any) string {
 	inFence := false
 	inIndented := false
 	canStartIndented := true
+	pendingLang := ""
 	closeIndented := func() {
 		if !inIndented {
 			return
@@ -1003,8 +1054,20 @@ func cleanStackExchangeMarkdown(raw any) string {
 	for _, line := range lines {
 		tr := strings.TrimLeft(line, " \t")
 		isBlank := strings.TrimSpace(line) == ""
+		if !inFence {
+			if lang, isHint := parseSELanguageHint(line); isHint {
+				closeIndented()
+				pendingLang = lang
+				canStartIndented = true
+				continue
+			}
+		}
 		if !inIndented && (strings.HasPrefix(tr, "```") || strings.HasPrefix(tr, "~~~")) {
+			if !inFence && len(out) > 0 && strings.TrimSpace(out[len(out)-1]) != "" {
+				out = append(out, "")
+			}
 			inFence = !inFence
+			pendingLang = ""
 			out = append(out, line)
 			canStartIndented = false
 			continue
@@ -1031,9 +1094,16 @@ func cleanStackExchangeMarkdown(raw any) string {
 				continue
 			}
 			closeIndented()
+			if len(out) > 0 && strings.TrimSpace(out[len(out)-1]) != "" {
+				out = append(out, "")
+			}
 		} else if isIndented && canStartIndented {
 			inIndented = true
-			out = append(out, "```")
+			if len(out) > 0 && strings.TrimSpace(out[len(out)-1]) != "" {
+				out = append(out, "")
+			}
+			out = append(out, "```"+pendingLang)
+			pendingLang = ""
 			if strings.HasPrefix(line, "    ") {
 				out = append(out, line[4:])
 			} else {
@@ -1044,6 +1114,9 @@ func cleanStackExchangeMarkdown(raw any) string {
 		}
 		for _, tag := range []string{"<sub>", "</sub>", "<sup>", "</sup>", "<kbd>", "</kbd>"} {
 			line = strings.ReplaceAll(line, tag, "")
+		}
+		if !isBlank {
+			pendingLang = ""
 		}
 		out = append(out, line)
 		canStartIndented = isSECodePrecedingLine(line)
@@ -1137,6 +1210,57 @@ func SelectPreferWhereWithVars(arr []any, pw *PreferWhereSpec, varLookup func(st
 	return fallback
 }
 
+// matchesFilterItem checks whether one row satisfies flt's row-level predicates (excluding TagFilterParam).
+func matchesFilterItem(it map[string]any, flt *FilterSpec, varLookup func(string) string) bool {
+	if flt == nil {
+		return true
+	}
+	if flt.RequireField != "" {
+		v := GetByDotPath(it, flt.RequireField)
+		if s, isS := v.(string); isS {
+			if strings.TrimSpace(s) == "" {
+				return false
+			}
+		} else if !IsTruthy(v) {
+			return false
+		}
+	}
+	if flt.ExcludeFieldPrefix != nil {
+		if strings.HasPrefix(ScalarToString(GetByDotPath(it, flt.ExcludeFieldPrefix.Field)), flt.ExcludeFieldPrefix.Prefix) {
+			return false
+		}
+	}
+	if flt.ExcludeFieldSuffixes != nil {
+		sv := ScalarToString(GetByDotPath(it, flt.ExcludeFieldSuffixes.Field))
+		if sv == "" {
+			return false
+		}
+		for _, sf := range flt.ExcludeFieldSuffixes.Suffixes {
+			if strings.HasSuffix(sv, sf) {
+				return false
+			}
+		}
+	}
+	for _, cond := range flt.All {
+		if !EvalCondition(cond, it, it, varLookup) {
+			return false
+		}
+	}
+	if len(flt.Any) > 0 {
+		anyOK := false
+		for _, cond := range flt.Any {
+			if EvalCondition(cond, it, it, varLookup) {
+				anyOK = true
+				break
+			}
+		}
+		if !anyOK {
+			return false
+		}
+	}
+	return true
+}
+
 // ApplyFilter filters bounded `[]map[string]any` items in O(n).
 func ApplyFilter(items []map[string]any, flt *FilterSpec, params map[string]string, varLookup func(string) string) []map[string]any {
 	if flt == nil || len(items) == 0 {
@@ -1145,58 +1269,8 @@ func ApplyFilter(items []map[string]any, flt *FilterSpec, params map[string]stri
 	capLen := minInt(len(items), MaxCollectionItems)
 	filtered := make([]map[string]any, 0, capLen)
 	for _, it := range items[:capLen] {
-		if flt.RequireField != "" {
-			v := GetByDotPath(it, flt.RequireField)
-			if s, isS := v.(string); isS {
-				if strings.TrimSpace(s) == "" {
-					continue
-				}
-			} else if !IsTruthy(v) {
-				continue
-			}
-		}
-		if flt.ExcludeFieldPrefix != nil {
-			if strings.HasPrefix(ScalarToString(GetByDotPath(it, flt.ExcludeFieldPrefix.Field)), flt.ExcludeFieldPrefix.Prefix) {
-				continue
-			}
-		}
-		if flt.ExcludeFieldSuffixes != nil {
-			sv := ScalarToString(GetByDotPath(it, flt.ExcludeFieldSuffixes.Field))
-			if sv == "" {
-				continue
-			}
-			badSuf := false
-			for _, sf := range flt.ExcludeFieldSuffixes.Suffixes {
-				if strings.HasSuffix(sv, sf) {
-					badSuf = true
-					break
-				}
-			}
-			if badSuf {
-				continue
-			}
-		}
-		allOK := true
-		for _, cond := range flt.All {
-			if !EvalCondition(cond, it, it, varLookup) {
-				allOK = false
-				break
-			}
-		}
-		if !allOK {
+		if !matchesFilterItem(it, flt, varLookup) {
 			continue
-		}
-		if len(flt.Any) > 0 {
-			anyOK := false
-			for _, cond := range flt.Any {
-				if EvalCondition(cond, it, it, varLookup) {
-					anyOK = true
-					break
-				}
-			}
-			if !anyOK {
-				continue
-			}
 		}
 		filtered = append(filtered, it)
 	}
@@ -1773,6 +1847,10 @@ func EvalSum(raw any, fieldPath string) (float64, bool) {
 // ── Stage 2.7: Unified Variable & Chained Pipeline Evaluator ────────────────────────────────────
 
 func extractObjectEntries(rootObj map[string]any, spec *ObjectEntriesSpec) ([]map[string]any, int) {
+	return extractObjectEntriesFiltered(rootObj, spec, nil, nil)
+}
+
+func extractObjectEntriesFiltered(rootObj map[string]any, spec *ObjectEntriesSpec, flt *FilterSpec, varLookup func(string) string) ([]map[string]any, int) {
 	if spec == nil {
 		return nil, 0
 	}
@@ -1789,20 +1867,33 @@ func extractObjectEntries(rootObj map[string]any, spec *ObjectEntriesSpec) ([]ma
 		totalLen := len(keys)
 		capLen := minInt(len(keys), MaxCollectionItems)
 		rows := make([]map[string]any, 0, capLen)
-		for _, k := range keys[:capLen] {
+		scanKeys := keys
+		if flt == nil {
+			scanKeys = keys[:capLen]
+		}
+		for _, k := range scanKeys {
 			sub, isSub := m[k].(map[string]any)
+			var row map[string]any
 			if !isSub {
-				if spec.ValueField != "" && scalarRowValue(m[k]) {
-					rows = append(rows, map[string]any{keyField: k, spec.ValueField: m[k]})
+				if spec.ValueField == "" || !scalarRowValue(m[k]) {
+					continue
 				}
+				row = map[string]any{keyField: k, spec.ValueField: m[k]}
+			} else {
+				cloned := make(map[string]any, len(sub)+1)
+				for sk, sv := range sub {
+					cloned[sk] = sv
+				}
+				cloned[keyField] = k
+				row = cloned
+			}
+			if flt != nil && !matchesFilterItem(row, flt, varLookup) {
 				continue
 			}
-			cloned := make(map[string]any, len(sub)+1)
-			for sk, sv := range sub {
-				cloned[sk] = sv
+			rows = append(rows, row)
+			if len(rows) >= MaxCollectionItems {
+				break
 			}
-			cloned[keyField] = k
-			rows = append(rows, cloned)
 		}
 		return rows, totalLen
 	}
@@ -1859,10 +1950,16 @@ func resolveSafePublicHTTPSURL(raw, baseURL string, hooks *SanitizerHooks) strin
 func runCollectionPipelineWithTuple(rootObj map[string]any, cp CollectionPipelineSpec, params map[string]string, varLookup func(string) string, hooks *SanitizerHooks) ([]map[string]any, []string) {
 	var rawArr []map[string]any
 	var tupleCols []string
+	pushedObjectEntriesFilter := false
 	if cp.ParallelArrays != nil {
 		rawArr = zipParallelArrays(rootObj, cp.ParallelArrays, params, MaxCollectionItems)
 	} else if cp.ObjectEntries != nil {
-		rawArr, _ = extractObjectEntries(rootObj, cp.ObjectEntries)
+		if cp.Filter != nil && len(cp.Unnest) == 0 && len(cp.Concat) == 0 && cp.Join == nil && cp.StopWhere == nil {
+			rawArr, _ = extractObjectEntriesFiltered(rootObj, cp.ObjectEntries, cp.Filter, varLookup)
+			pushedObjectEntriesFilter = cp.Filter.TagFilterParam == nil
+		} else {
+			rawArr, _ = extractObjectEntries(rootObj, cp.ObjectEntries)
+		}
 	} else if cp.ArrayPath != "" || len(cp.ArrayPaths) > 0 {
 		rawArr, tupleCols = collectionSourceRowsWithTuple(rootObj, cp, hooks)
 	} else if cp.FindArray != nil {
@@ -1888,7 +1985,7 @@ func runCollectionPipelineWithTuple(rootObj map[string]any, cp CollectionPipelin
 	if cp.StopWhere != nil {
 		rawArr = ApplyStopWhere(rawArr, cp.StopWhere, varLookup)
 	}
-	if cp.Filter != nil {
+	if cp.Filter != nil && !pushedObjectEntriesFilter {
 		rawArr = ApplyFilter(rawArr, cp.Filter, params, varLookup)
 	}
 	if cp.DedupeBy != nil {

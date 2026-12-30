@@ -3,7 +3,8 @@
 id: packagist
 name: Packagist PHP Composer Registry
 category: developer
-description: Upgrades packagist.org PHP Composer package pages to their official .json metadata feed.
+dsl: 2
+description: Upgrades packagist.org PHP Composer package pages to their official .json metadata feed, selecting the highest stable semver release.
 auth_mode: pub
 domains:
   - packagist.org
@@ -25,42 +26,90 @@ twin:
   kind: json
   accept: application/json
 
-extract:
-  rootPath: package
-  requireFields:
-    - name
+dslV2:
+  source:
+    kind: json
+  guard:
+    rejectJsonError: true
+    requireVars:
+      - name
+  collections:
+    verEntries:
+      objectEntries:
+        paths:
+          - package.versions
+        keyField: key
+      filter:
+        all:
+          - field: key
+            op: matches
+            value: "(?i)^dev-|[-.]dev$"
+            not: true
+          - field: key
+            op: matches
+            value: "^v?\\d+(?:\\.\\d+)*(?:[-+._][0-9A-Za-z._-]+)?$"
+    verStable:
+      arrayPath: verEntries
+      filter:
+        all:
+          - field: key
+            op: prerelease
+            not: true
+      sort:
+        - field: key
+          dir: desc
+          type: version
+      limit: 1
+    verNewest:
+      arrayPath: verEntries
+      sort:
+        - field: key
+          dir: desc
+          type: version
+      limit: 1
+    verAny:
+      objectEntries:
+        paths:
+          - package.versions
+        keyField: key
+      limit: 1
   vars:
     name:
-      paths: [name]
+      paths:
+        - package.name
     desc:
-      paths: [description]
+      paths:
+        - package.description
       trim: true
     repo:
-      paths: [repository]
-    # Selects the first release tag in `versions` that is not a `dev-*` branch
+      paths:
+        - package.repository
     stableVer:
-      paths: [versions]
-      firstNonMatchingKey: dev
+      paths:
+        - "verStable.0.key"
+        - "verNewest.0.key"
+        - "verAny.0.key"
     license:
-      dynamicKeyPath:
-        base: versions
-        keyVar: stableVer
-        subPath: license
+      paths:
+        - "verStable.0.license"
+        - "verNewest.0.license"
+        - "verAny.0.license"
       join: ", "
-  titleTemplate: "{name} {stableVer} (Composer)"
-  titleWhenVar: stableVer
-  titleFallbackTemplate: "{name}"
-  descriptionVar: desc
-  introVar: desc
-  bullets:
-    - label: Install
-      template: "`composer require {name}`"
-    - label: Latest Version
-      template: "`{stableVer}`"
-      whenVar: stableVer
-    - label: License
-      template: "{license}"
-      whenVar: license
-    - label: Repository
-      template: "{repo}"
-      whenVar: repo
+  emit:
+    titleTemplate: "{name} {stableVer} (Composer)"
+    titleWhenVar: stableVer
+    titleFallbackTemplate: "{name}"
+    descriptionVar: desc
+    introVar: desc
+    bullets:
+      - label: Install
+        template: "`composer require {name}`"
+      - label: Latest Version
+        template: "`{stableVer}`"
+        whenVar: stableVer
+      - label: License
+        template: "{license}"
+        whenVar: license
+      - label: Repository
+        template: "{repo}"
+        whenVar: repo

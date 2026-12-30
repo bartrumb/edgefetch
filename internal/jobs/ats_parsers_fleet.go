@@ -94,9 +94,11 @@ func (s *ATSPreFetchSpec) formatLeverBoard(rawBody string) *ATSFormattedResult {
 			applyURL = sanitizeATSHttpsURL(au, applyURL)
 		}
 		var createdISO *string
-		if cm, okC := j["createdAt"].(float64); okC && !math.IsNaN(cm) && !math.IsInf(cm, 0) {
-			iso := time.UnixMilli(int64(cm)).UTC().Format("2006-01-02T15:04:05.000Z")
-			createdISO = &iso
+		if cm, okC := j["createdAt"].(float64); okC {
+			if ms, okM := finiteUnixMilli(cm); okM {
+				iso := time.UnixMilli(ms).UTC().Format("2006-01-02T15:04:05.000Z")
+				createdISO = &iso
+			}
 		}
 		pay := parseLeverPay(j, "")
 		snippet := ""
@@ -223,8 +225,10 @@ func (s *ATSPreFetchSpec) formatLeverJob(rawBody, origURL string, htmlToMD HTMLT
 	pay := parseLeverPay(data, bodyMD)
 
 	createdISO := ""
-	if cm, okC := data["createdAt"].(float64); okC && !math.IsNaN(cm) && !math.IsInf(cm, 0) {
-		createdISO = time.UnixMilli(int64(cm)).UTC().Format("2006-01-02T15:04:05.000Z")
+	if cm, okC := data["createdAt"].(float64); okC {
+		if ms, okM := finiteUnixMilli(cm); okM {
+			createdISO = time.UnixMilli(ms).UTC().Format("2006-01-02T15:04:05.000Z")
+		}
 	}
 	applyURL := sanitizeATSHttpsURL(strings.TrimRight(origURL, "/")+"/apply", origURL)
 	if au, okU := data["applyUrl"].(string); okU {
@@ -417,14 +421,20 @@ func (s *ATSPreFetchSpec) formatWorkableJob(rawBody, origURL string, htmlToMD HT
 	bodyMD := strings.Join(bodyParts, "\n\n")
 	var pay *NormalizedPay
 	if salObj, okS := data["salary"].(map[string]any); okS && salObj != nil {
-		_, hasFrom := salObj["salary_from"].(float64)
-		_, hasTo := salObj["salary_to"].(float64)
+		sf, hasFrom := salObj["salary_from"].(float64)
+		if hasFrom && (math.IsNaN(sf) || math.IsInf(sf, 0) || sf <= 0) {
+			hasFrom = false
+		}
+		st, hasTo := salObj["salary_to"].(float64)
+		if hasTo && (math.IsNaN(st) || math.IsInf(st, 0) || st <= 0) {
+			hasTo = false
+		}
 		if hasFrom || hasTo {
 			var minP, maxP *float64
-			if sf, okF := salObj["salary_from"].(float64); okF {
+			if hasFrom {
 				minP = &sf
 			}
-			if st, okT := salObj["salary_to"].(float64); okT {
+			if hasTo {
 				maxP = &st
 			}
 			cur := "USD"
@@ -447,7 +457,7 @@ func (s *ATSPreFetchSpec) formatWorkableJob(rawBody, origURL string, htmlToMD HT
 		pay = ParsePayFromText(bodyMD)
 	}
 	published, _ := data["published"].(string)
-	applyURL := "https://apply.workable.com/" + s.org + "/j/" + s.jobID + "/apply/"
+	applyURL := sanitizeATSHttpsURL("https://apply.workable.com/"+EncodeURIComponent(s.org)+"/j/"+EncodeURIComponent(s.jobID)+"/apply/", "")
 	var jobLocs []string
 	if loc != "" {
 		jobLocs = []string{loc}

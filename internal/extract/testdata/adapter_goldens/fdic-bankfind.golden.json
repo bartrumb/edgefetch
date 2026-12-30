@@ -56,7 +56,7 @@
     "doc": {
       "title": "Failed Bank List",
       "description": "The FDIC is often appointed as receiver for failed banks.",
-      "markdown": "# Failed Bank List\n\nThe FDIC is often appointed as receiver for failed banks.\n\nThe FDIC is often appointed as receiver for failed banks. This page contains useful information for customers.\n\nInformation about the acquiring institution is listed for each failed bank.",
+      "markdown": "# Failed Bank List\n\nThe FDIC is often appointed as receiver for failed banks. This page contains useful information for customers.\n\nInformation about the acquiring institution is listed for each failed bank.",
       "links": [
         "https://www.fdic.gov/resources/resolutions/bank-failures/failed-bank-list"
       ],
@@ -71,7 +71,7 @@
       "returned": 1,
       "truncated": false
     },
-    "damaged": "8f843fe94bd4da66"
+    "damaged": "0af178a480ba26f8"
   },
   {
     "fixture": "html-page.json",

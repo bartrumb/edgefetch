@@ -147,7 +147,7 @@ func (p *htmlPage) useYouTubePage() {
 		p.title = p.youTube.Title
 	}
 	if p.youTube.Description != "" {
-		p.description = truncateUTF8Safe(p.youTube.Description, 320)
+		p.description = truncateProseUTF16WordEllipsis(p.youTube.Description, 320)
 	}
 	p.md = p.youTube.Markdown
 }

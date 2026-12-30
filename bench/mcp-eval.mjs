@@ -271,7 +271,7 @@ export function buildOrResolveGoBinary({ binArg = '', repoRoot = REPO_ROOT } = {
   const dir = mkdtempSync(join(tmpdir(), 'edgefetch-eval-bin-'));
   const isWin = process.platform === 'win32';
   const binPath = join(dir, isWin ? 'edgefetch.exe' : 'edgefetch');
-  const ldflags = `-s -w -X main.version=${version}`;
+  const ldflags = `-s -w -X github.com/bartrumb/edgefetch/v2/internal/agent.Version=${version}`;
 
   const directGo = spawnSync('go', ['version'], { stdio: 'ignore' });
   if (directGo.status === 0) {
@@ -597,14 +597,14 @@ export async function runGoDirectSuite({ binPath, expectVersion = '', siteUrl = 
     for (const t of tools) checkPortableSchema(t.inputSchema, t.name, schemaIssues);
     const issues5 = [...schemaIssues];
     if (init.result?.serverInfo?.name !== 'edgefetch-local') issues5.push(`serverInfo.name=${init.result?.serverInfo?.name}`);
-    if (names.join(',') !== 'doctor,fetch_batch,fetch_url,map,scrape') issues5.push(`tools=${names.join(',')}`);
+    if (names.join(',') !== 'doctor,extract,fetch_batch,fetch_url,map,read_artifact,scrape,search_artifact') issues5.push(`tools=${names.join(',')}`);
     if (stdio.getNonJsonLines() !== 0) issues5.push(`stdout had ${stdio.getNonJsonLines()} non-JSON lines`);
     record(
-      'G5 stdio MCP init & 5 tools',
+      'G5 stdio MCP init & 8 tools',
       issues5.length === 0 ? 'PASS' : 'FAIL',
       'go-stdio',
       ping.elapsedMs + init.elapsedMs + list.elapsedMs,
-      issues5.length === 0 ? `server=edgefetch-local, 5 portable schemas, 0 stdout noise` : issues5.join('; '),
+      issues5.length === 0 ? `server=edgefetch-local, 8 portable schemas, 0 stdout noise` : issues5.join('; '),
     );
 
     const docRes = await stdio.callTool('doctor', {});

@@ -79,7 +79,12 @@ type Gap struct {
 
 // List picks the sites worth looking at, those that cost the most browser time first.
 func List(hosts []Host, asked Asked) []Gap {
-	hosts = slices.DeleteFunc(slices.Clone(hosts), func(h Host) bool { return h.BrowserFallbacks <= 0 && h.NonOKCount < 2 })
+	hosts = slices.DeleteFunc(slices.Clone(hosts), func(h Host) bool {
+		if math.IsNaN(h.BrowserFallbacks) || math.IsNaN(h.NonOKCount) || math.IsNaN(h.BrowserMsTotal) || math.IsNaN(h.TotalFetches) {
+			return true
+		}
+		return h.BrowserFallbacks <= 0 && h.NonOKCount < 2
+	})
 	slices.SortStableFunc(hosts, func(a, b Host) int {
 		return cmp.Or(cmp.Compare(b.BrowserMsTotal, a.BrowserMsTotal), cmp.Compare(b.BrowserFallbacks, a.BrowserFallbacks),
 			cmp.Compare(b.NonOKCount, a.NonOKCount), cmp.Compare(b.TotalFetches, a.TotalFetches))
@@ -113,4 +118,13 @@ func List(hosts []Host, asked Asked) []Gap {
 	return gaps
 }
 
-func whole(f float64) int64 { return int64(max(0, math.Round(f))) }
+func whole(f float64) int64 {
+	if math.IsNaN(f) || f <= 0 {
+		return 0
+	}
+	r := math.Round(f)
+	if math.IsInf(r, 1) || r >= float64(math.MaxInt64) {
+		return math.MaxInt64
+	}
+	return int64(r)
+}

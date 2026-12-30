@@ -211,7 +211,7 @@ func (r *serverRun) startCrawler() bool {
 	if r.crawler != nil {
 		r.crawler.SetRobotsBypassHosts(r.bypassHosts)
 		r.crawler.SetAllowNoSandboxBrowser(r.agentCfg.AllowNoSandboxBrowser || (r.addon != nil && r.addon.AllowNoSandboxBrowser) || isTruthyEnv(getenv("EDGEFETCH_ALLOW_NO_SANDBOX")))
-		r.crawler.SetDisableInteractJS(r.agentCfg.DisableInteractJS || (r.addon != nil && r.addon.DisableInteractJS) || isTruthyEnv(getenv("EDGEFETCH_DISABLE_INTERACT_JS")) || hasFlag(r.args, "--disable-interact-js"))
+		r.crawler.SetDisableInteractJS(r.agentCfg.DisableInteractJS || (r.addon != nil && r.addon.DisableInteractJS) || resolveDisableInteractJS(getenv, r.args))
 		r.crawler.SetOtelExporter(r.otelExp)
 	}
 	if r.modes.hub {

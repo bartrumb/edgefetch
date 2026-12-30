@@ -9,13 +9,12 @@ domains:
   - jira.mariadb.org
   - home.jira.mariadb.org
   - jira.atlassian.com
-  - issues.apache.org
 universalEngine: true
 auth_mode: pub
 min_interval_ms: 2000
 exampleUrls:
   - https://jira.atlassian.com/rest/api/2/issue/JRASERVER-71500
-  - https://jira.mariadb.org/rest/api/2/issue/MDEV-30000
+  - https://home.jira.mariadb.org/rest/api/2/issue/MDEV-30000
   - https://jira.mariadb.org/browse/MDEV-30000
 dslV2:
   source:
@@ -358,6 +357,8 @@ htmlRoutes:
         summary:
           cssText:
             - "#summary-val"
+            - '[data-testid="work.item.summary.heading"]'
+            - '[data-testid="issue.views.issue-base.foundation.summary.heading"]'
             - h1
           trim: true
         docTitle:
@@ -366,14 +367,28 @@ htmlRoutes:
           metaKeys:
             - og:title
           trim: true
+          steps:
+            - op: rejectNegativeTitle
         rawTitle:
           coalesceVars:
             - summary
             - docTitle
-        issueKey:
+        issueKeyDom:
           cssText:
             - "#key-val"
+            - '[data-testid="issue.views.issue-base.foundation.breadcrumbs.current-issue.item"]'
           trim: true
+        issueKeyUrl:
+          template: "{requestUrl}"
+          steps:
+            - op: regex
+              mode: capture
+              pattern: '(?i)/(?:jira/)?browse/([A-Z][A-Z0-9_]*-\d+)'
+              group: 1
+        issueKey:
+          coalesceVars:
+            - issueKeyDom
+            - issueKeyUrl
         titleWithKey:
           template: "[{issueKey}] {summary}"
           whenVars:
@@ -386,22 +401,26 @@ htmlRoutes:
         typeVal:
           cssText:
             - "#type-val"
+            - '[data-testid="issue.views.issue-base.foundation.change-issue-type.tooltip--container"]'
           trim: true
         statusVal:
           cssText:
             - "#status-val"
+            - '[data-testid^="issue.fields.status.common.ui.status-lozenge"][data-testid$="--text"]'
           trim: true
         priorityVal:
           cssText:
             - "#priority-val"
+            - '[data-testid="issue-field-priority-readview-full.ui.priority.wrapper"]'
           trim: true
         resVal:
           cssText:
             - "#resolution-val"
+            - '[data-testid="issue-field-resolution.ui.read.resolution-status-label"]'
           trim: true
         descDom:
           cssHtmlToMd:
-            - "#description-val, .user-content-block"
+            - "#description-val, .user-content-block, .ak-renderer-document"
         descMetaFallback:
           metaKeys:
             - description
@@ -414,11 +433,10 @@ htmlRoutes:
         descMeta:
           template: "{descMd}"
           steps:
-            - op: truncate
+            - op: plainField
               maxChars: 260
         hasContent:
           coalesceVars:
-            - issueKey
             - typeVal
             - statusVal
             - priorityVal

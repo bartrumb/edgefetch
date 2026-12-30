@@ -108,7 +108,11 @@ func (r *crawlRun) read(ctx context.Context, goOn func() bool, keep func(pageURL
 				rec.Data = append(rec.Data, page)
 			} else {
 				rec.Failed++
-				rec.Errors = append(rec.Errors, map[string]any{"url": step.URL, "status": code, "error": problem})
+				errEntry := map[string]any{"url": step.URL, "status": code, "error": problem, "outcome": problem}
+				if blocked, ok := page["blocked"]; ok && blocked != nil {
+					errEntry["blocked"] = blocked
+				}
+				rec.Errors = append(rec.Errors, errEntry)
 			}
 		})
 		if !running {
@@ -138,9 +142,9 @@ func (r *crawlRun) follow(from queuedPage, page map[string]any) {
 
 // runCrawlStep reads the next pages of a crawl and returns them with the state for the step after it.
 func (h *RouteHandler) runCrawlStep(ctx context.Context, step CrawlStep, payload map[string]any, hdr http.Header, ownerID string) (map[string]any, int) {
-	opts, problem := h.readCrawlOptions(ctx, payload, ownerID, "")
+	opts, problem, st := h.readCrawlOptions(ctx, payload, ownerID, "")
 	if problem != nil {
-		return problem, http.StatusBadRequest
+		return problem, st
 	}
 	length := defaultCrawlStep
 	if step.Seconds > 0 {

@@ -711,6 +711,14 @@ func (c *Crawler) BrowserInfo() (string, string) {
 	return c.renderer.BrowserInfo()
 }
 
+// BrowserConfinement returns the runtime-measured confinement label when the browser sandbox is off, or "".
+func (c *Crawler) BrowserConfinement() string {
+	if c == nil || c.renderer == nil {
+		return ""
+	}
+	return c.renderer.BrowserConfinement()
+}
+
 // CanRender reports whether this node can run a headless browser render (`browser-v1`).
 func (c *Crawler) CanRender() bool {
 	return c != nil && c.renderer != nil && c.renderer.Available()

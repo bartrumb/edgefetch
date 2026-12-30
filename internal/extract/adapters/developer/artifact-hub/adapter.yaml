@@ -330,6 +330,25 @@ routes:
           charset: pkg
         - param: pkg
           charset: pkg
+        - param: version
+          charset: pkg
+    twin:
+      fetchUrl: https://artifacthub.io/api/v1/packages/{kind}/{repo}/{pkg}/{version}
+      kind: json
+      accept: application/json
+      maxBytes: 1048576
+  - match:
+      hosts:
+        - artifacthub.io
+      exactSegments: true
+      pathSegments:
+        - packages
+        - param: kind
+          charset: slug
+        - param: repo
+          charset: pkg
+        - param: pkg
+          charset: pkg
     twin:
       fetchUrl: https://artifacthub.io/api/v1/packages/{kind}/{repo}/{pkg}
       kind: json

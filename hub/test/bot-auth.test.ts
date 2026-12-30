@@ -117,7 +117,7 @@ test('the bot document names the crawler, its contact and its rules', async () =
       antiBotChallenges: 'halt-immediately-never-bypass',
       aiModelTraining: false,
     },
-    webBotAuth: { rfc9421Supported: true, directorySelfSigned: true, directoryUrl: DIRECTORY, activeKeyIds: [key.kid] },
+    webBotAuth: { rfc9421Supported: true, keyScope: 'per-hub-deployment', directorySelfSigned: true, directoryUrl: DIRECTORY, activeKeyIds: [key.kid] },
   });
   const exempting = (await (await ask(DOCUMENT, {}, undefined, ['docs.example.com'])).json()) as { policies: { robotsTxt: string } };
   assert.equal(exempting.policies.robotsTxt, 'enforced-except-hosts-exempted-by-operator');

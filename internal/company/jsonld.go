@@ -2,7 +2,6 @@ package company
 
 import (
 	"encoding/json"
-	"math"
 	"strings"
 
 	"github.com/bartrumb/edgefetch/v2/internal/extract"
@@ -187,10 +186,11 @@ func jsonldEmployees(v any) int64 {
 	default:
 		return 0
 	}
-	if math.IsNaN(f) || f <= 0 || f >= 1e8 {
+	count, ok := finiteInt64(f)
+	if !ok || count <= 0 || f >= 1e8 {
 		return 0
 	}
-	return int64(f)
+	return count
 }
 
 // anyStrings flattens a string or array-of-strings JSON-LD value.
@@ -201,7 +201,10 @@ func anyStrings(v any, limit int) []string {
 	case []any:
 		var out []string
 		for _, x := range t {
-			if s, ok := x.(string); ok && len(out) < limit {
+			if len(out) >= limit {
+				break
+			}
+			if s, ok := x.(string); ok {
 				out = append(out, s)
 			}
 		}

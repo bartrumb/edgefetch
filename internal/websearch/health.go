@@ -50,6 +50,17 @@ func (h *Health) setCircuit(provider string, state BreakerState) {
 	h.circuits[provider] = state
 }
 
+// releaseProbe clears a half-open probe flag when a request aborted locally before being sent.
+func (h *Health) releaseProbe(provider string) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if s, ok := h.circuits[provider]; ok && s.Probing {
+		s.Probing = false
+		s.OpenUntil = 1
+		h.circuits[provider] = s
+	}
+}
+
 // report counts a call for or against its provider, and returns the state of the circuit for the record.
 func (h *Health) report(call CallRecord, nowMs int64) string {
 	h.mu.Lock()

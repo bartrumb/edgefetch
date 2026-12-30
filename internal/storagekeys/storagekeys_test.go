@@ -3,24 +3,31 @@ package storagekeys
 import (
 	"strings"
 	"testing"
+
+	"github.com/bartrumb/edgefetch/v2/internal/tenant"
 )
 
 func TestKey(t *testing.T) {
-	sha, user := strings.Repeat("ab", 32), "gh:7"
+	sha, cleanUser, punctuatedUser := strings.Repeat("ab", 32), "gh_7", "gh:7"
+	punctuatedSlug := tenant.User(punctuatedUser)
 	for _, tc := range []struct {
 		object Object
 		want   string
 	}{
 		{Object{Kind: "artifact", Retention: "transient", SHA256: sha}, "tmp/sha256/ab/" + sha + ".gz"},
 		{Object{Kind: "artifact", Retention: "stored", SHA256: sha}, "raw/sha256/ab/" + sha + ".gz"},
-		{Object{Kind: "artifact", Retention: "stored", SHA256: sha, UserID: &user}, "private/gh_7/raw/sha256/ab/" + sha + ".gz"},
+		{Object{Kind: "artifact", Retention: "stored", SHA256: sha, UserID: &cleanUser}, "private/gh_7/raw/sha256/ab/" + sha + ".gz"},
+		{Object{Kind: "artifact", Retention: "stored", SHA256: sha, UserID: &punctuatedUser}, "private/" + punctuatedSlug + "/raw/sha256/ab/" + sha + ".gz"},
 		{Object{Kind: "derived", Version: 51, Format: "markdown", SHA256: sha}, "derived/51/markdown/" + sha},
-		{Object{Kind: "derived", Version: 51, Format: "last-version", SHA256: sha, UserID: &user}, "private/gh_7/derived/51/last-version/" + sha},
+		{Object{Kind: "derived", Version: 51, Format: "last-version", SHA256: sha, UserID: &cleanUser}, "private/gh_7/derived/51/last-version/" + sha},
+		{Object{Kind: "derived", Version: 51, Format: "last-version", SHA256: sha, UserID: &punctuatedUser}, "private/" + punctuatedSlug + "/derived/51/last-version/" + sha},
 		{Object{Kind: "manifest", JobID: "job_1"}, "tmp/manifests/job_1.json"},
 		{Object{Kind: "set-block", Retention: "transient", SHA256: sha}, "tmp/sha256/ab/" + sha + ".gz"},
-		{Object{Kind: "set-block", Retention: "stored", SHA256: sha, UserID: &user}, "raw/private/gh_7/sha256/ab/" + sha + ".gz"},
+		{Object{Kind: "set-block", Retention: "stored", SHA256: sha, UserID: &cleanUser}, "raw/private/gh_7/sha256/ab/" + sha + ".gz"},
+		{Object{Kind: "set-block", Retention: "stored", SHA256: sha, UserID: &punctuatedUser}, "raw/private/" + punctuatedSlug + "/sha256/ab/" + sha + ".gz"},
 		{Object{Kind: "set-index", Retention: "transient", SHA256: sha}, "tmp/sets/ab/" + sha + ".gz"},
-		{Object{Kind: "set-index", Retention: "transient", SHA256: sha, UserID: &user}, "tmp/private/gh_7/sets/ab/" + sha + ".gz"},
+		{Object{Kind: "set-index", Retention: "transient", SHA256: sha, UserID: &cleanUser}, "tmp/private/gh_7/sets/ab/" + sha + ".gz"},
+		{Object{Kind: "set-index", Retention: "transient", SHA256: sha, UserID: &punctuatedUser}, "tmp/private/" + punctuatedSlug + "/sets/ab/" + sha + ".gz"},
 		{Object{Kind: "artifact", SHA256: strings.ToUpper(sha)}, ""},
 		{Object{Kind: "artifact", SHA256: "../" + sha[3:]}, ""},
 		{Object{Kind: "derived", Format: "markdown", SHA256: sha}, ""},

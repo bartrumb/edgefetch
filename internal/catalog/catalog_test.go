@@ -333,3 +333,37 @@ func TestShopifyCatalogPauseFloorIsOneSecond(t *testing.T) {
 		t.Fatalf("a larger requested pause must be kept, got %d", got)
 	}
 }
+
+func TestFallbackWCDefaultsPauseToStoreConfig(t *testing.T) {
+	step := EvaluateCatalogPageResponse(CatalogPageEvalInput{
+		CurrentURL:           "https://woo-fallback.example.com/products.json?limit=250&page=1",
+		OriginWithCollection: "https://woo-fallback.example.com",
+		Platform:             "shopify",
+		Fields:               "lean",
+		PagesRead:            0,
+		Status:               404,
+		Outcome:              "ok",
+		Headers:              map[string]string{"content-type": "text/html"},
+	}, "<!doctype html><html><body>Not Found</body></html>")
+	want := StoreConfig("woocommerce").PauseMs
+	if step.Action != "fallback_wc" || step.NewPauseMs != want {
+		t.Fatalf("fallback_wc = %+v, want Action=fallback_wc NewPauseMs=%d", step, want)
+	}
+}
+
+func TestMalformedJSONWithExplicitShopifyIsNotChallenged(t *testing.T) {
+	step := EvaluateCatalogPageResponse(CatalogPageEvalInput{
+		CurrentURL:            "https://shop.example.com/products.json?limit=250&page=1",
+		OriginWithCollection:  "https://shop.example.com",
+		Platform:              "shopify",
+		Fields:                "lean",
+		PagesRead:             0,
+		Status:                200,
+		Outcome:               "ok",
+		TriedAutoFallbackToWC: true,
+		Headers:               map[string]string{"content-type": "application/json"},
+	}, `{"unexpected":true}`)
+	if step.Action != "halt" || step.StopReason != "non_json_body" || step.Challenged {
+		t.Fatalf("unexpected step for unexpected JSON: %+v, want Action=halt StopReason=non_json_body Challenged=false", step)
+	}
+}

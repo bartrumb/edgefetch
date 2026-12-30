@@ -66,7 +66,11 @@ import { fetchSpans } from '../src/otlp-export.ts';
 import { executeSearchCall } from '../src/web-search.ts';
 import { encodeBodyForWire, sha256Base64Url } from '../src/bytes.ts';
 import { validatePublicHttpsTargetUrl } from '../src/public-url.ts';
-import { parseHostAllowlist, validateCallRobotsPolicy } from '../src/robots-bypass.ts';
+import { validateCallRobotsPolicy } from '../src/robots-bypass.ts';
+import { callCoreWasm } from '../src/wasm-bridge.ts';
+
+const parseHostAllowlist = (raw = ''): string[] =>
+  raw.trim() ? callCoreWasm<{ envHosts: string[] }>('robots_bypass_merge', { envRaw: raw, storedJson: '' }).envHosts : [];
 import { clientRateLimitKey, readBodyTextCapped, safeDecodeURIComponent } from '../src/safe-input.ts';
 import { SCRAPE_PIPELINE_VERSION } from '../src/storage.ts';
 
@@ -691,7 +695,7 @@ test('an unreachable robots.txt, repeated 429, content kinds and safe headers', 
   );
   assert.equal(mcpRes.status, 200);
   assert.equal(mcpFetchSeenAccept, 'text/html');
-  assert.equal(wireSeenAccept, 'text/markdown, text/html;q=0.9, application/xhtml+xml;q=0.8, */*;q=0.7');
+  assert.equal(wireSeenAccept, 'text/html');
 });
 
 test('shops on their own domain, catalogs that shrink, and job verification', async () => {
@@ -1894,12 +1898,16 @@ test('all security modules: rare branches', async () => {
   );
   assert.equal(multiDispatch.ok, true);
 
-  // Pre-dispatch waitMs > budgetDeadlineAt -> 429 rate_limited
+  // Pre-dispatch waitMs > budgetDeadlineAt: normal politeness pacing -> 504 timeout; explicit 429 cooldown -> 429 rate_limited
   const slowHostEngine = createTestHubEngine({ getSockets: () => [wsA2], cooldowns: createMemoryCooldownStore(), now: () => ahNow });
   slowHostEngine.recordHostPacing('paced.example.com', ahNow + 20_000);
   const pacedBlocked = await slowHostEngine.dispatchFetch(JSON.stringify({ maxSeconds: 5, requests: [{ id: 'p1', url: 'https://paced.example.com/x' }] }));
   assert.equal(pacedBlocked.ok, false);
-  if (!pacedBlocked.ok) assert.equal(pacedBlocked.status, 429);
+  if (!pacedBlocked.ok) assert.equal(pacedBlocked.status, 504);
+  slowHostEngine.recordHostRateLimit('paced.example.com', ahNow + 20_000);
+  const rlBlocked = await slowHostEngine.dispatchFetch(JSON.stringify({ maxSeconds: 5, requests: [{ id: 'p2', url: 'https://paced.example.com/y' }] }));
+  assert.equal(rlBlocked.ok, false);
+  if (!rlBlocked.ok) assert.equal(rlBlocked.status, 429);
 
   // sendAndAwaitJob timeoutMs firing
   n1Mode = 'timeout';

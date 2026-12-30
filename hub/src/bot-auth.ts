@@ -21,13 +21,23 @@ const ED25519_PKCS8_PREFIX = new Uint8Array([
 ]);
 
 /** The 32-byte seed in `BOT_SIGNING_PRIVATE_KEY`, or null if there is no usable key. */
-function botSigningSeed(encoded: string | undefined): Uint8Array | null {
+export function botSigningSeed(encoded: string | undefined): Uint8Array | null {
   if (!encoded?.trim()) return null;
   try {
     const raw = base64ToBytes(encoded.trim());
     return raw.byteLength === 32 || raw.byteLength === 64 ? raw.slice(0, 32) : null;
   } catch {
     return null;
+  }
+}
+
+/** True when `BOT_SIGNING_PUBLIC_KEY` decodes to a 32-byte Ed25519 public key. */
+export function isValidBotPublicKey(encoded: string | undefined): boolean {
+  if (!encoded?.trim()) return false;
+  try {
+    return base64ToBytes(encoded.trim()).byteLength === 32;
+  } catch {
+    return false;
   }
 }
 

@@ -157,8 +157,11 @@ func (h *RouteHandler) pageKeyTwinsAllowed() bool {
 func extractPageRequest(payload map[string]any) ScrapeRequest {
 	opts := map[string]any{}
 	for _, k := range []string{
-		"jsonFilter", "renderMode", "blockTrackers", "maxAgeMs", "maxAge", "redactPii", "spaFallback", "noCache", "visibility", "headers", "ephemeral",
-		"waybackFallback", "allowPageKeyTwins",
+		"target", "site", "onlyMainContent", "includeImages", "includeTags", "excludeTags",
+		"jsonFilter", "renderMode", "waitFor", "waitForMs", "waitSelector", "mobile", "location",
+		"blockTrackers", "timeout", "maxPages", "parsers", "ocr", "discoverLlmsTxt", "preferOriginMarkdown",
+		"maxAgeMs", "maxAge", "redactPii", "spaFallback", "noCache", "visibility", "headers", "ephemeral",
+		"waybackFallback", "atsLiteBoard", "allowPageKeyTwins", "checkPromptInjection",
 	} {
 		if v, ok := payload[k]; ok {
 			opts[k] = v
@@ -233,7 +236,7 @@ func (o scrapeOptions) applyTo(call *crawl.FetchCall, req ScrapeRequest) {
 	}
 	if req.wantsHTMLBody(o) {
 		r.PreferLlmsMarkdown = crawl.Bool(false)
-		if !o.pdf.skip && (o.needsPage() || req.PreferOriginMarkdown != nil) {
+		if !o.pdf.skip && (o.needsPage() || req.CheckPromptInjection || (req.PreferOriginMarkdown != nil && !*req.PreferOriginMarkdown)) {
 			r.Accept = htmlPageAccept
 		}
 	}
@@ -321,7 +324,7 @@ func (req ScrapeRequest) cacheURLWith(u string, o scrapeOptions, noLlms bool) st
 	add("jsonFilter", o.jsonFilter != "", o.jsonFilter)
 	add("renderMode", mode != "" && mode != "auto", mode)
 	spaPref, spaExplicit := parseSpaFallbackPref(req.SpaFallback)
-	add("spaFallback", spaExplicit && spaPref != "auto", spaPref)
+	add("spaFallback", spaExplicit, spaPref)
 	add("mobile", req.Mobile, true)
 	add("trackers", req.BlockTrackers != nil && !*req.BlockTrackers, true)
 	add("languages", o.acceptLanguage != "", o.acceptLanguage)
@@ -411,8 +414,8 @@ func redactValue(v any) any {
 	return redactValue(plain)
 }
 
-// promptInjectionRefusal returns the 403 body when the page tries to give instructions to an AI reader.
-func promptInjectionRefusal(out map[string]any, src answerSource) map[string]any {
+// detectScrapePromptInjection inspects scraped fields and hidden text for prompt-injection phrases.
+func detectScrapePromptInjection(out map[string]any, src answerSource) extract.PromptInjectionResult {
 	parts := []string{strField(out["title"]), strField(out["description"]), strField(out["markdown"])}
 	for _, k := range []string{"metadata", "records", "structured", "attributes", "product", "json", "jobPosting", "jobs"} {
 		if v := out[k]; v != nil {
@@ -420,7 +423,11 @@ func promptInjectionRefusal(out map[string]any, src answerSource) map[string]any
 			parts = append(parts, string(raw))
 		}
 	}
-	found := extract.DetectPromptInjection(strings.Join(append(parts, src.hiddenText...), "\n\n"), src.rawBody)
+	return extract.DetectPromptInjection(strings.Join(append(parts, src.hiddenText...), "\n\n"), src.rawBody)
+}
+
+// promptInjectionRefusal builds the 403 refusal body from a detected prompt-injection result.
+func promptInjectionRefusalFrom(out map[string]any, found extract.PromptInjectionResult) map[string]any {
 	if !found.Detected {
 		return nil
 	}

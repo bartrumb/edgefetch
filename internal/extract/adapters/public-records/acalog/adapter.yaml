@@ -42,7 +42,7 @@ htmlRoutes:
                     selector: :scope
                     attr: href
             paras:
-              css: p, article
+              css: p
               maxItems: 30
               parentHeading:
                 parentCss: td, th

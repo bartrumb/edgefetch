@@ -722,26 +722,36 @@ func pruneHighLinkDensityBlocks(rawHTML string) string {
 		!hasAnyExactOpenTagFoldASCII(rawHTML, []string{"div", "section", "ul"}) {
 		return rawHTML
 	}
-	candidate := replacePairedHTMLElementsLinear(rawHTML, []string{"div", "section", "ul"}, func(full, tag, attrStr, inner string) string {
+	src := truncateUTF8Safe(rawHTML, maxHTMLScanChars)
+	type htmlSpan struct{ start, end int }
+	type stackEntry struct {
+		tag         string
+		openStart   int
+		openEnd     int
+		attrs       string
+		hasExcluded bool
+	}
+	const maxDepth = 64
+	const maxInnerBytes = 12000
+	var stack []stackEntry
+	var spans []htmlSpan
+	isHighLinkDensityBlock := func(tag, attrStr, inner string) bool {
 		if !hasAnyExactOpenTagFoldASCII(inner, []string{"a"}) {
-			return full
-		}
-		if hasAnyExactOpenTagFoldASCII(inner, []string{"pre", "code", "table", "h1", "article", "figure", "math", tag}) {
-			return full
+			return false
 		}
 		type aPair struct{ attrs, inner string }
 		var anchors []aPair
 		replacePairedHTMLElementsLinear(inner, []string{"a"}, func(_, _, aAttrs, aInner string) string {
 			anchors = append(anchors, aPair{aAttrs, aInner})
 			return ""
-		}, 12000, 4000)
+		}, maxInnerBytes, 4000)
 		if len(anchors) < 5 {
-			return full
+			return false
 		}
 		totalText := cleanInlineHTML(inner)
 		words := countTextWords(totalText)
 		if words == 0 || words >= 95 {
-			return full
+			return false
 		}
 		anchorTextLen := 0
 		hashOnly := 0
@@ -757,17 +767,85 @@ func pruneHighLinkDensityBlocks(rawHTML string) string {
 			denom = 1
 		}
 		if float64(anchorTextLen)/float64(denom) < 0.8 {
-			return full
+			return false
 		}
 		isSamePageToc := hashOnly >= 4 && hashOnly == len(anchors)
 		attrs := parseTagAttrs(attrStr)
 		hasClutter := reClutterAttr.MatchString(attrs["class"] + " " + attrs["id"])
-		if isSamePageToc || (hasClutter && tag != "article") {
-			return ""
-		}
-		return full
-	}, maxHTMLScanChars, 12000)
+		return isSamePageToc || (hasClutter && tag != "article")
+	}
 
+	scanHTMLTagsLinear(src, func(t scannedTag) bool {
+		switch t.tagNameLower {
+		case "pre", "code", "table", "h1", "article", "figure", "math":
+			if !t.isClosing {
+				for i := range stack {
+					stack[i].hasExcluded = true
+				}
+			}
+			return true
+		case "div", "section", "ul":
+		default:
+			return true
+		}
+		if !t.isClosing {
+			if !t.isSelfClosing && len(stack) < maxDepth {
+				stack = append(stack, stackEntry{
+					tag:       t.tagNameLower,
+					openStart: t.index,
+					openEnd:   t.end,
+					attrs:     t.attrs,
+				})
+			}
+			return true
+		}
+		matchIdx := -1
+		for i := len(stack) - 1; i >= 0; i-- {
+			if stack[i].tag == t.tagNameLower {
+				matchIdx = i
+				break
+			}
+		}
+		if matchIdx < 0 {
+			return true
+		}
+		entry := stack[matchIdx]
+		stack = stack[:matchIdx]
+		if entry.hasExcluded || t.index-entry.openEnd > maxInnerBytes {
+			return true
+		}
+		if isHighLinkDensityBlock(entry.tag, entry.attrs, src[entry.openEnd:t.index]) {
+			spans = append(spans, htmlSpan{start: entry.openStart, end: t.end})
+		}
+		return true
+	}, maxHTMLScanChars, false)
+
+	if len(spans) == 0 {
+		return rawHTML
+	}
+	// Remove inner spans contained inside an outer pruned span and emit outer spans in source order.
+	keep := spans[:0]
+	for _, sp := range spans {
+		for len(keep) > 0 && sp.start <= keep[len(keep)-1].start && sp.end >= keep[len(keep)-1].end {
+			keep = keep[:len(keep)-1]
+		}
+		keep = append(keep, sp)
+	}
+	var sb strings.Builder
+	sb.Grow(len(src))
+	cursor := 0
+	for _, sp := range keep {
+		if sp.start < cursor {
+			continue
+		}
+		sb.WriteString(src[cursor:sp.start])
+		cursor = sp.end
+	}
+	sb.WriteString(src[cursor:])
+	if len(src) < len(rawHTML) {
+		sb.WriteString(rawHTML[len(src):])
+	}
+	candidate := sb.String()
 	if candidate == rawHTML {
 		return rawHTML
 	}

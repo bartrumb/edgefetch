@@ -269,22 +269,21 @@ export function consumeIpRateLimit(
   return { allowed: true, remaining };
 }
 
-function tryAcquireCustomWindowToken(
+function peekCustomWindowToken(
   map: Map<string, TokenBucket>,
   key: string,
   burstCapacity: number,
   sustainedPerWindow: number,
   windowMs: number,
   nowMs: number,
-): TokenBucket | null {
+): { allowed: true; bucket: TokenBucket | null } | { allowed: false } {
   const refillPerMs = sustainedPerWindow / windowMs;
   const existing = map.get(key);
   if (existing) {
     const elapsed = Math.max(0, nowMs - existing.lastRefillMs);
     existing.tokens = Math.min(burstCapacity, existing.tokens + elapsed * refillPerMs);
     existing.lastRefillMs = nowMs;
-    if (existing.tokens < 1) return null;
-    return existing;
+    return existing.tokens >= 1 ? { allowed: true, bucket: existing } : { allowed: false };
   }
   if (map.size >= MAX_IP_BUCKETS) {
     for (const [k, b] of map) {
@@ -293,18 +292,16 @@ function tryAcquireCustomWindowToken(
         if (map.size < MAX_IP_BUCKETS) break;
       }
     }
-    if (map.size >= MAX_IP_BUCKETS) return null;
+    if (map.size >= MAX_IP_BUCKETS) return { allowed: false };
   }
-  const created: TokenBucket = { tokens: burstCapacity, lastRefillMs: nowMs };
-  map.set(key, created);
-  return created;
+  return burstCapacity >= 1 ? { allowed: true, bucket: null } : { allowed: false };
 }
 
 export function consumeNewFingerprintBudget(rawIp: string | null | undefined, nowMs: number): boolean {
   const { primaryKey, ipv6Prefix48Key } = normalizeClientIpBuckets(rawIp);
 
-  // 1. Check per-IPv4 / IPv6 `/64` hourly new-fingerprint budget BEFORE consuming global budget
-  const ipFpBkt = tryAcquireCustomWindowToken(
+  // 1. Check per-IPv4 / IPv6 `/64` hourly new-fingerprint budget BEFORE allocating or consuming global budget
+  const ipFpCheck = peekCustomWindowToken(
     ipNewFpBuckets,
     primaryKey,
     PER_IP_NEW_FINGERPRINTS_BURST,
@@ -312,12 +309,12 @@ export function consumeNewFingerprintBudget(rawIp: string | null | undefined, no
     HOUR_WINDOW_MS,
     nowMs,
   );
-  if (!ipFpBkt) return false;
+  if (!ipFpCheck.allowed) return false;
 
   // 2. Check IPv6 `/48` hourly new-fingerprint budget when IPv6
-  let p48FpBkt: TokenBucket | null = null;
+  let p48FpCheck: { allowed: true; bucket: TokenBucket | null } | null = null;
   if (ipv6Prefix48Key !== null) {
-    p48FpBkt = tryAcquireCustomWindowToken(
+    const checked = peekCustomWindowToken(
       ipv6Slash48NewFpBuckets,
       ipv6Prefix48Key,
       IPV6_PREFIX48_NEW_FINGERPRINTS_BURST,
@@ -325,7 +322,8 @@ export function consumeNewFingerprintBudget(rawIp: string | null | undefined, no
       HOUR_WINDOW_MS,
       nowMs,
     );
-    if (!p48FpBkt) return false;
+    if (!checked.allowed) return false;
+    p48FpCheck = checked;
   }
 
   // 3. Check global per-minute new-fingerprint creation ceiling
@@ -338,8 +336,18 @@ export function consumeNewFingerprintBudget(rawIp: string | null | undefined, no
   globalNewFpBucket.lastRefillMs = nowMs;
   if (globalNewFpBucket.tokens < 1) return false;
 
-  ipFpBkt.tokens -= 1;
-  if (p48FpBkt) p48FpBkt.tokens -= 1;
+  if (ipFpCheck.bucket) {
+    ipFpCheck.bucket.tokens -= 1;
+  } else {
+    ipNewFpBuckets.set(primaryKey, { tokens: PER_IP_NEW_FINGERPRINTS_BURST - 1, lastRefillMs: nowMs });
+  }
+  if (ipv6Prefix48Key !== null && p48FpCheck) {
+    if (p48FpCheck.bucket) {
+      p48FpCheck.bucket.tokens -= 1;
+    } else {
+      ipv6Slash48NewFpBuckets.set(ipv6Prefix48Key, { tokens: IPV6_PREFIX48_NEW_FINGERPRINTS_BURST - 1, lastRefillMs: nowMs });
+    }
+  }
   globalNewFpBucket.tokens -= 1;
   return true;
 }
@@ -798,7 +806,10 @@ export default {
       const clientIp = request.headers.get('cf-connecting-ip') ?? 'unknown';
       const nowHeaderRaw = request.headers.get('x-ef-test-now-ms');
       const nowMs =
-        nowHeaderRaw !== null && process.env.EDGEFETCH_ALLOW_TEST_CLOCK === '1' && Number.isFinite(Number(nowHeaderRaw))
+        nowHeaderRaw !== null &&
+        typeof process !== 'undefined' &&
+        process?.env?.EDGEFETCH_ALLOW_TEST_CLOCK === '1' &&
+        Number.isFinite(Number(nowHeaderRaw))
           ? Math.floor(Number(nowHeaderRaw))
           : Date.now();
       const rl = consumeIpRateLimit(clientIp, nowMs);
@@ -948,15 +959,18 @@ export default {
 
       const whereClauses: string[] = [];
       const bindValues: unknown[] = [];
-      if (versionFilter && VERSION_RE.test(versionFilter)) {
+      if (versionFilter) {
+        if (!VERSION_RE.test(versionFilter)) return jsonResponse({ ok: false, error: 'invalid_filter', field: 'version' }, 400);
         whereClauses.push('version = ?');
         bindValues.push(versionFilter);
       }
-      if (adapterFilter && VALID_ADAPTER_IDS.has(adapterFilter)) {
+      if (adapterFilter) {
+        if (!VALID_ADAPTER_IDS.has(adapterFilter)) return jsonResponse({ ok: false, error: 'invalid_filter', field: 'adapterId' }, 400);
         whereClauses.push('adapter_id = ?');
         bindValues.push(adapterFilter);
       }
-      if (wafFilter && VALID_WAF_VENDORS.has(wafFilter)) {
+      if (wafFilter) {
+        if (!VALID_WAF_VENDORS.has(wafFilter)) return jsonResponse({ ok: false, error: 'invalid_filter', field: 'wafVendor' }, 400);
         whereClauses.push('waf_vendor = ?');
         bindValues.push(wafFilter);
       }

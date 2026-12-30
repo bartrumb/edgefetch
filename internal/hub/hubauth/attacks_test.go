@@ -162,8 +162,9 @@ func TestOwnerTokenIsNotLockedOut(t *testing.T) {
 	if got := postLogin(t, srv.URL, "application/json", "{"); got != http.StatusBadRequest {
 		t.Errorf("malformed JSON: %d", got)
 	}
-	if got := postLogin(t, srv.URL, form, "token="+testCallerToken); got != http.StatusFound {
-		t.Errorf("the right token from a locked address: %d", got)
+	// Lockout is checked before verifying the secret, so even the right token gets 429 while locked.
+	if got := postLogin(t, srv.URL, form, "token="+testCallerToken); got != http.StatusTooManyRequests {
+		t.Errorf("the right token from a locked address: %d, want 429", got)
 	}
 }
 

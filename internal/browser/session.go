@@ -29,6 +29,8 @@ type retainedSession struct {
 	viewportWidth               int
 	viewportHeight              int
 	deviceScaleFactor           float64
+	activeUserAgent             string
+	activeAcceptLanguage        string
 	frameOrigins                map[string]string // frameId -> canonical committed origin (bounded <= 256; evicted on detach & cleared on main commit)
 	childFrames                 map[string]string // frameId -> parentFrameId (non-empty for every child/grandchild frame; bounded <= 256)
 	frameTainted                map[string]bool   // frameId -> true once tainted (reset ONLY when new top-level document commits on mainFrameID)
@@ -254,8 +256,25 @@ func (s *retainedSession) ensureFetchInterceptionEnabled(ctx context.Context, cd
 		s.mu.Unlock()
 		return fmt.Errorf("enable CDP Fetch domain: %w", err)
 	}
+	s.enableFetchOnOOPIFs(ctx, cdp)
 	s.seedFrameTree(ctx, cdp)
 	return nil
+}
+
+func (s *retainedSession) enableFetchOnOOPIFs(ctx context.Context, cdp *cdpConn) {
+	s.mu.Lock()
+	oopifs := make([]string, 0, len(s.oopifSessions))
+	for _, sid := range s.oopifSessions {
+		if sid != "" {
+			oopifs = append(oopifs, sid)
+		}
+	}
+	s.mu.Unlock()
+	for _, childSID := range oopifs {
+		_ = cdp.call(ctx, childSID, "Fetch.enable", map[string]any{
+			"patterns": fetchPatterns(true, false),
+		}, nil)
+	}
 }
 
 func (s *retainedSession) startEventObserver(cdp *cdpConn) {
@@ -275,7 +294,9 @@ func (s *retainedSession) startEventObserver(cdp *cdpConn) {
 	cdpSID := s.cdpSessionID
 	s.mu.Unlock()
 
-	obsEvents, obsUnsub := cdp.subscribe()
+	obsEvents, obsUnsub := cdp.subscribeFiltered(512, func(ev cdpEvent) bool {
+		return ev.SessionID != ""
+	}, nil)
 	go func() {
 		defer obsUnsub()
 		for {
@@ -295,18 +316,35 @@ func (s *retainedSession) startEventObserver(cdp *cdpConn) {
 					}
 					if json.Unmarshal(ev.Params, &att) == nil && att.SessionID != "" && att.TargetInfo.TargetID != "" && att.TargetInfo.Type == "iframe" {
 						s.noteOOPIFAttached(att.TargetInfo.TargetID, att.SessionID)
-						go func(childSID string) {
+						s.mu.Lock()
+						enableChildFetch := s.blockTrackersStep || s.fetchEnabled
+						childUA := s.activeUserAgent
+						childLang := s.activeAcceptLanguage
+						s.mu.Unlock()
+						go func(childSID string, childFetch bool, ua, lang string) {
 							ectx, ecancel := context.WithTimeout(context.Background(), 2*time.Second)
 							defer ecancel()
 							_ = cdp.call(ectx, childSID, "Page.enable", nil, nil)
 							_ = cdp.call(ectx, childSID, "DOM.enable", nil, nil)
 							_ = cdp.call(ectx, childSID, "Runtime.enable", nil, nil)
+							if ua != "" {
+								_ = cdp.call(ectx, childSID, "Network.setUserAgentOverride", map[string]any{
+									"userAgent":      ua,
+									"acceptLanguage": lang,
+								}, nil)
+							}
+							if childFetch {
+								_ = cdp.call(ectx, childSID, "Network.enable", nil, nil)
+								_ = cdp.call(ectx, childSID, "Fetch.enable", map[string]any{
+									"patterns": fetchPatterns(true, false),
+								}, nil)
+							}
 							_ = cdp.call(ectx, childSID, "Target.setAutoAttach", map[string]any{
 								"autoAttach":             true,
 								"waitForDebuggerOnStart": false,
 								"flatten":                true,
 							}, nil)
-						}(att.SessionID)
+						}(att.SessionID, enableChildFetch, childUA, childLang)
 					}
 					continue
 				}
@@ -321,6 +359,9 @@ func (s *retainedSession) startEventObserver(cdp *cdpConn) {
 					continue
 				}
 				if ev.SessionID != cdpSID {
+					if ev.Method == "Fetch.requestPaused" && s.isOOPIFSession(ev.SessionID) {
+						s.handleOOPIFRequestPaused(cdp, ev.SessionID, ev.Params)
+					}
 					continue
 				}
 				switch ev.Method {
@@ -441,6 +482,7 @@ func (s *retainedSession) enableOriginScopedHeaders(ctx context.Context, cdp *cd
 		s.mu.Unlock()
 		return fmt.Errorf("enable origin-scoped Fetch interception: %w", err)
 	}
+	s.enableFetchOnOOPIFs(ctx, cdp)
 	s.seedFrameTree(ctx, cdp)
 	return nil
 }

@@ -143,7 +143,7 @@ func devFormatOpenAPIPostmanJSON(parsed any, origURL string) (*DeclarativeFormat
 			}
 			return &DeclarativeFormattedDoc{
 				Title:       title,
-				Description: sliceRunesMax(desc, 300),
+				Description: truncateProseUTF16WordEllipsis(desc, 300),
 				Markdown:    strings.Join(blocks, "\n\n"),
 				Records:     recs,
 				Total:       devIntPtr(len(recs)),
@@ -245,7 +245,7 @@ func devFormatOpenAPIPostmanJSON(parsed any, origURL string) (*DeclarativeFormat
 	}
 	truncated := total > len(recs)
 	outTitle := title
-	outDesc := sliceRunesMax(desc, 300)
+	outDesc := truncateProseUTF16WordEllipsis(desc, 300)
 	outMd := strings.Join(blocks, "\n\n")
 	if rawJSON, err := json.Marshal(obj); err == nil {
 		if oaDoc := FormatOpenAPISpecToMarkdown(string(rawJSON), origURL); oaDoc != nil && oaDoc.Markdown != "" {

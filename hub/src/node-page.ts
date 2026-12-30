@@ -176,7 +176,7 @@ export async function indexPage(
       markdownSha256: await sha256Hex(check.scope + page.markdown),
       urlSha256: await sha256Hex(check.scope + page.url),
     });
-    await new D1FtsSearchIndex(db).replacePageChunks({
+    const indexed = await new D1FtsSearchIndex(db).replacePageChunks({
       collectionId,
       documentId: ids.documentId,
       pageId: ids.pageId,
@@ -185,6 +185,10 @@ export async function indexPage(
       markdown: page.markdown,
       fetchedAt: now,
     });
+    if (indexed.status === 'capacity_reached') {
+      console.warn(JSON.stringify({ msg: 'edgefetch.node_page_capacity_reached', collectionId, error: indexed.error }));
+      if (body) addWarning(body, 'search_capacity_reached: collection search index is full and this page was not indexed.');
+    }
   } catch (err) {
     console.warn(JSON.stringify({ msg: 'edgefetch.node_page_not_indexed', error: err instanceof Error ? err.message : String(err) }));
     if (body) addWarning(body, check.failedWarning);

@@ -407,7 +407,7 @@ func SalaryPercentile(sorted []float64, p float64) float64 {
 	if n == 0 {
 		return 0
 	}
-	if p <= 0 {
+	if math.IsNaN(p) || p <= 0 {
 		return sorted[0]
 	}
 	if p >= 1 {
@@ -415,6 +415,9 @@ func SalaryPercentile(sorted []float64, p float64) float64 {
 	}
 	h := float64(n-1) * p
 	lo := int(math.Floor(h))
+	if lo < 0 {
+		return sorted[0]
+	}
 	if lo+1 >= n {
 		return sorted[n-1]
 	}
@@ -1729,7 +1732,7 @@ func AggregateSalaries(obs []SalaryObservation, q SalaryQuery) SalaryReport {
 	fresh := uniq[:0:0]
 	for _, o := range uniq {
 		if eq.MaxAgeDays > 0 && eq.NowMs > 0 {
-			cutoff := eq.NowMs - int64(eq.MaxAgeDays)*86_400_000
+			cutoff := safeDaysCutoffMs(eq.NowMs, eq.MaxAgeDays)
 			if observationAgeMs(o) < cutoff {
 				stale++
 				continue

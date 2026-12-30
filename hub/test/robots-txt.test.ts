@@ -169,3 +169,9 @@ test('a mid-stream read error on a 200 robots.txt fails closed', async () => {
   assert.equal(verdict.allowed, false);
   assert.match(verdict.reason, UNREACHABLE);
 });
+
+test('fetching /robots.txt itself is always allowed per RFC 9309', async () => {
+  const { verdict, asked } = await check(file('User-agent: *\nDisallow: /\n'), { path: '/robots.txt' });
+  assert.deepEqual(verdict, { allowed: true });
+  assert.equal(asked.length, 0);
+});

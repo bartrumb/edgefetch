@@ -8,7 +8,7 @@
   "expectMarkdownIncludes": [
     "Alpha MCP Server",
     "io.github.example/beta",
-    "official"
+    "registry"
   ],
   "negativeCases": [
     {

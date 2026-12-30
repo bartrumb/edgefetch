@@ -374,7 +374,10 @@ func secFormatMitreAttackSTIXBundle(rawBody, origURL string) (*DeclarativeFormat
 		}
 
 		name := secPlain(stixObj["name"], 160)
-		stixID := secPlain(stixObj["id"], 80)
+		stixID := strings.TrimSpace(StripInvisibleSmugglingChars(secStringVal(stixObj["id"])))
+		if len(stixID) > 160 || strings.ContainsAny(stixID, "\r\n\t <>") {
+			stixID = ""
+		}
 		desc := secPlain(stixObj["description"], 260)
 		var platforms []string
 		if pArr, okP := stixObj["x_mitre_platforms"].([]any); okP {

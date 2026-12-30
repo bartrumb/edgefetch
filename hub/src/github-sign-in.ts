@@ -9,6 +9,7 @@
 import { sha256Base64Url } from './bytes';
 import * as oauth from 'oauth4webapi';
 import {
+  ensureUsersTable,
   type GitHubAuthEnv,
   mintSessionJwt,
   mirrorUserToD1,
@@ -416,22 +417,26 @@ async function saveUser(
 
 /** The store evicts whoever holds the login or the ID of the founder. This does the same in the copy in D1. */
 async function evictFromD1(s: SignIn, founder: GitHubProfile): Promise<void> {
+  if (!s.metaDb) return;
+  await ensureUsersTable(s.metaDb);
   await s.metaDb
-    ?.prepare(
+    .prepare(
       `UPDATE users
           SET disabled = 1,
               role = 'member',
               promoted_by_owner_id = NULL,
               session_epoch = COALESCE(session_epoch, 1) + 1,
               github_login = '__evicted_' || user_id,
-              github_id = CASE WHEN github_id = ?1 THEN NULL ELSE github_id END,
+              github_id = CASE WHEN github_id = ? THEN NULL ELSE github_id END,
               admitted_via = NULL,
               admitted_org = NULL,
               encrypted_gh_token = NULL,
               org_verified_at = NULL
-        WHERE user_id != ?2 AND (LOWER(github_login) = LOWER(?3) OR github_id = ?1)`,
+        WHERE user_id != ? AND (LOWER(github_login) = LOWER(?) OR github_id = ?)`,
     )
-    .bind(founder.id, founder.userId, founder.login)
+    .bind(founder.id, founder.userId, founder.login, founder.id)
     .run()
-    .catch(() => undefined);
+    .catch((err) => {
+      console.warn('github_founder_d1_evict_failed', err instanceof Error ? err.message : String(err));
+    });
 }

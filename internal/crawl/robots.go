@@ -132,6 +132,9 @@ func (c *Crawler) checkRobotsDetailed(ctx context.Context, hs *politeness.HostSt
 			reason:     RedactEmbeddedURLs(msg),
 		}
 	}
+	if u.Path == "/robots.txt" {
+		return robotsCheckResult{allowed: true, fetched: fetched}
+	}
 	if !entry.Allowed(u.RequestURI()) {
 		if entry.ContentSignalBlocked() {
 			return robotsCheckResult{

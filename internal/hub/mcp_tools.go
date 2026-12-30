@@ -201,7 +201,7 @@ func (h *RouteHandler) artifactForMCP(ctx context.Context, name string, args map
 	}
 	if req.Format == "image" || (req.Format == "" && req.Offset == 0) {
 		if mime, ok := sniffImageBase64(page.Content); ok {
-			maxBytes := 4 * 1024 * 1024
+			const maxBytes = 4 * 1024 * 1024
 			// Base64 expands 3 bytes to 4 chars; allow a tiny margin for whitespace/padding.
 			maxB64Chars := ((maxBytes+2)/3)*4 + 16
 			tooLarge := page.TotalChars > maxB64Chars
@@ -286,13 +286,11 @@ func decodedImageLen(cleanB64 string) (int, bool) {
 	if len(cleanB64) < 16 || len(cleanB64)%4 != 0 {
 		return 0, false
 	}
-	n := base64.StdEncoding.DecodedLen(len(cleanB64))
-	if strings.HasSuffix(cleanB64, "==") {
-		n -= 2
-	} else if strings.HasSuffix(cleanB64, "=") {
-		n--
+	decoded, err := base64.StdEncoding.DecodeString(cleanB64)
+	if err != nil {
+		return 0, false
 	}
-	return n, n >= 12
+	return len(decoded), len(decoded) >= 12
 }
 
 func sniffImageBase64(s string) (mime string, ok bool) {
@@ -333,7 +331,11 @@ func (h *RouteHandler) crawlToolForMCP(ctx context.Context, args map[string]any,
 		if !h.cancelJob(ctx, "crawl", id, owner) {
 			return map[string]any{"ok": false, "error": "crawl_not_found"}, http.StatusNotFound
 		}
-		return map[string]any{"ok": true, "crawlId": id, "status": "cancelled"}, http.StatusOK
+		status := jobCancelled
+		if rec, found := h.getJob(ctx, "crawl", id, owner); found && rec.Status != "" {
+			status = rec.Status
+		}
+		return map[string]any{"ok": true, "crawlId": id, "status": status}, http.StatusOK
 	}
 	rec, found := h.getJob(ctx, "crawl", id, owner)
 	if !found {
@@ -355,7 +357,11 @@ func (h *RouteHandler) agentToolForMCP(ctx context.Context, args map[string]any,
 		if !h.cancelJob(ctx, "agent", id, owner) {
 			return map[string]any{"ok": false, "error": "agent_not_found"}, http.StatusNotFound
 		}
-		return map[string]any{"ok": true, "id": id, "status": "cancelled"}, http.StatusOK
+		status := jobCancelled
+		if rec, found := h.getJob(ctx, "agent", id, owner); found && rec.Status != "" {
+			status = rec.Status
+		}
+		return map[string]any{"ok": true, "id": id, "status": status}, http.StatusOK
 	}
 	rec, found := h.agentRun(ctx, id, owner)
 	if !found {

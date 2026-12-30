@@ -150,6 +150,18 @@ func (r *Renderer) resumeSession(ctx context.Context, cdp *cdpConn, task Task) (
 	} else if navTarget != "" {
 		sess.dropHeadersForNavigation(canonicalURLOrigin(navTarget))
 	}
+	ua, lang := r.resolvedUserAgent(task)
+	sess.mu.Lock()
+	uaChanged := ua != "" && (sess.activeUserAgent != ua || sess.activeAcceptLanguage != lang)
+	if ua != "" {
+		sess.activeUserAgent = ua
+		sess.activeAcceptLanguage = lang
+	}
+	cdpSID := sess.cdpSessionID
+	sess.mu.Unlock()
+	if uaChanged {
+		r.overrideUserAgent(ctx, cdp, cdpSID, task)
+	}
 	if blockTrackers && !sess.isFetchEnabled() {
 		if err := sess.ensureFetchInterceptionEnabled(ctx, cdp); err != nil {
 			return nil, err
@@ -341,6 +353,11 @@ func (r *Renderer) openSession(ctx context.Context, cdp *cdpConn, task Task) (*r
 			"mobile":            task.Mobile,
 		}, nil)
 	}
+	ua, lang := r.resolvedUserAgent(task)
+	sess.mu.Lock()
+	sess.activeUserAgent = ua
+	sess.activeAcceptLanguage = lang
+	sess.mu.Unlock()
 	r.overrideUserAgent(ctx, cdp, cdpSessionID, task)
 
 	if len(headers) > 0 {
@@ -354,6 +371,7 @@ func (r *Renderer) openSession(ctx context.Context, cdp *cdpConn, task Task) (*r
 		}
 	} else if blockTrackers {
 		if err := sess.ensureFetchInterceptionEnabled(ctx, cdp); err != nil {
+			sess.stopFetch()
 			r.mu.Lock()
 			delete(r.activeByTarget, targetID)
 			r.mu.Unlock()
@@ -364,17 +382,22 @@ func (r *Renderer) openSession(ctx context.Context, cdp *cdpConn, task Task) (*r
 	return sess, nil
 }
 
-func (r *Renderer) overrideUserAgent(ctx context.Context, cdp *cdpConn, cdpSessionID string, task Task) {
+func (r *Renderer) resolvedUserAgent(task Task) (string, string) {
 	ua := strings.TrimSpace(task.UserAgent)
 	if ua == "" {
 		ua = r.userAgent
 	}
-	if ua == "" {
-		return
-	}
 	acceptLang := strings.TrimSpace(task.AcceptLanguage)
 	if acceptLang == "" {
 		acceptLang = "en-US,en;q=0.9"
+	}
+	return ua, acceptLang
+}
+
+func (r *Renderer) overrideUserAgent(ctx context.Context, cdp *cdpConn, cdpSessionID string, task Task) {
+	ua, acceptLang := r.resolvedUserAgent(task)
+	if ua == "" {
+		return
 	}
 	_ = cdp.call(ctx, cdpSessionID, "Network.setUserAgentOverride", map[string]any{
 		"userAgent":      ua,

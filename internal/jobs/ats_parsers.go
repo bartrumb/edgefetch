@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"math"
 	"strconv"
 	"strings"
 	"time"
@@ -99,7 +98,9 @@ func (s *ATSPreFetchSpec) FormatReader(r io.Reader, size int64, origURL string, 
 		return nil
 	}
 	var sb strings.Builder
-	sb.Grow(int(size))
+	if size > 0 {
+		sb.Grow(int(size))
+	}
 	if n, err := io.Copy(&sb, io.LimitReader(r, maxBufferedFeedBytes+1)); err != nil || n > maxBufferedFeedBytes {
 		return nil
 	}
@@ -612,8 +613,10 @@ func (s *ATSPreFetchSpec) formatWorkdayBoard(rawBody string, now time.Time) *ATS
 		return nil
 	}
 	rawTotal := 0
-	if tf, okT := data["total"].(float64); okT && !math.IsNaN(tf) && !math.IsInf(tf, 0) && tf > 0 {
-		rawTotal = int(tf)
+	if tf, okT := data["total"].(float64); okT {
+		if n, ok := finiteInt(tf); ok && n > 0 {
+			rawTotal = n
+		}
 	}
 	var knownTotal *int
 	if rawTotal > 0 {
@@ -742,7 +745,7 @@ func (s *ATSPreFetchSpec) formatWorkdayBoard(rawBody string, now time.Time) *ATS
 
 	returned := len(records)
 	truncated := len(postingsAny) > 0 && ((knownTotal != nil && *knownTotal > s.reqOffset+returned) || (knownTotal == nil && len(postingsAny) >= 20))
-	nextOffsetVal := s.reqOffset + 20
+	nextOffsetVal := s.reqOffset + len(postingsAny)
 	if truncated {
 		ofTotal := ""
 		if knownTotal != nil {
@@ -810,8 +813,10 @@ func streamGreenhouseBoardJSON(rawBody string, visit func(idx int, elem any)) (m
 				return 0, false
 			}
 			if metaObj, okM := metaVal.(map[string]any); okM && metaObj != nil {
-				if mt, okT := metaObj["total"].(float64); okT && !math.IsNaN(mt) && !math.IsInf(mt, 0) && int(mt) > metaTotal {
-					metaTotal = int(mt)
+				if mt, okT := metaObj["total"].(float64); okT {
+					if n, ok := finiteInt(mt); ok && n > metaTotal {
+						metaTotal = n
+					}
 				}
 			}
 		default:

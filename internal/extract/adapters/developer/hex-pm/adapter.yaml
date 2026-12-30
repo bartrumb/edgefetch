@@ -3,58 +3,120 @@
 id: hex-pm
 name: Hex.pm Elixir & Erlang Registry
 category: developer
-description: Upgrades hex.pm package pages to /api/packages/<pkg> metadata and HexDocs links.
+description: Upgrades hex.pm package pages (including pinned /packages/<pkg>/<ver> URLs) to /api/packages/<pkg> metadata and HexDocs links.
 auth_mode: pub
 domains:
   - hex.pm
   - www.hex.pm
 exampleUrls:
   - https://hex.pm/packages/phoenix
+  - https://hex.pm/packages/phoenix/1.7.10
 
-match:
-  exactSegments: true
-  pathSegments:
-    - packages
-    - param: pkg
-      charset: alnum_dash
+routes:
+  # Route 1: Pinned package release /packages/<pkg>/<ver>
+  - match:
+      exactSegments: true
+      pathSegments:
+        - packages
+        - param: pkg
+          charset: alnum_dash
+        - param: ver
+          charset: pkg
+          reserved:
+            - audit-logs
+    twin:
+      fetchUrl: https://hex.pm/api/packages/{pkg}/releases/{ver}
+      kind: json
+      accept: application/json
+    extract:
+      requireFields:
+        - version
+      vars:
+        name:
+          paths: [meta.app]
+          fallbackTemplate: "{pkg}"
+        ver:
+          paths: [version]
+        docsUrl:
+          paths: [docs_html_url]
+          fallbackTemplate: https://hexdocs.pm/{name}/{ver}
+        elixirReq:
+          paths: [meta.elixir]
+        buildTools:
+          paths: [meta.build_tools]
+          join: ", "
+        published:
+          paths: [inserted_at]
+          sliceMax: 10
+        pkgUrl:
+          paths: [html_url]
+          fallbackTemplate: https://hex.pm/packages/{name}/{ver}
+      titleTemplate: "{name} {ver} (Hex)"
+      descriptionVar: ver
+      bullets:
+        - label: Mix
+          template: '`{:{name}, "== {ver}"}`'
+        - label: Version
+          template: "`{ver}`"
+        - label: Published
+          template: "{published}"
+          whenVar: published
+        - label: Elixir
+          template: "`{elixirReq}`"
+          whenVar: elixirReq
+        - label: Build Tools
+          template: "{buildTools}"
+          whenVar: buildTools
+        - label: HexDocs
+          template: "{docsUrl}"
+          whenVar: docsUrl
+        - label: Release Page
+          template: "{pkgUrl}"
+          whenVar: pkgUrl
 
-twin:
-  fetchUrl: https://hex.pm/api/packages/{pkg}
-  kind: json
-  accept: application/json
-
-extract:
-  requireFields:
-    - name
-  vars:
-    name:
-      paths: [name]
-    desc:
-      paths: [meta.description]
-      trim: true
-    licenses:
-      paths: [meta.licenses]
-      join: ", "
-    ver:
-      paths: [releases.0.version]
-    verOrDefault:
-      paths: [releases.0.version]
-      default: "0.1"
-    docsUrl:
-      paths: [docs_html_url]
-      fallbackTemplate: https://hexdocs.pm/{name}
-  titleTemplate: "{name} {ver} (Hex)"
-  titleWhenVar: ver
-  titleFallbackTemplate: "{name} (Hex)"
-  descriptionVar: desc
-  introVar: desc
-  bullets:
-    - label: Mix
-      template: '`{:{name}, "~> {verOrDefault}"}`'
-    - label: HexDocs
-      template: "{docsUrl}"
-    - label: License
-      template: "{licenses}"
-      whenVar: licenses
-  # Appends `- **<Label>**: <https://...>` bullets from meta.links in wire order
-  objectLinksPath: meta.links
+  # Route 2: Unversioned package page /packages/<pkg>
+  - match:
+      exactSegments: true
+      pathSegments:
+        - packages
+        - param: pkg
+          charset: alnum_dash
+    twin:
+      fetchUrl: https://hex.pm/api/packages/{pkg}
+      kind: json
+      accept: application/json
+    extract:
+      requireFields:
+        - name
+      vars:
+        name:
+          paths: [name]
+        desc:
+          paths: [meta.description]
+          trim: true
+        licenses:
+          paths: [meta.licenses]
+          join: ", "
+        ver:
+          paths: [latest_stable_version, latest_version, releases.0.version]
+        verOrDefault:
+          paths: [latest_stable_version, latest_version, releases.0.version]
+          default: "0.1"
+        docsUrl:
+          paths: [docs_html_url]
+          fallbackTemplate: https://hexdocs.pm/{name}
+      titleTemplate: "{name} {ver} (Hex)"
+      titleWhenVar: ver
+      titleFallbackTemplate: "{name} (Hex)"
+      descriptionVar: desc
+      introVar: desc
+      bullets:
+        - label: Mix
+          template: '`{:{name}, "~> {verOrDefault}"}`'
+        - label: HexDocs
+          template: "{docsUrl}"
+        - label: License
+          template: "{licenses}"
+          whenVar: licenses
+      # Appends `- **<Label>**: <https://...>` bullets from meta.links in wire order
+      objectLinksPath: meta.links

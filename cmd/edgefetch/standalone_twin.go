@@ -30,6 +30,15 @@ func standaloneTwinResult(ctx context.Context, id, targetURL, query string, craw
 		res.ID, res.URL, res.Kind, res.ExtractorID = id, targetURL, classify.KindScrape, doc.AdapterID
 		return res, true
 	}
+	if !ok && doc != nil && doc.SourceFailed && doc.Untrusted && doc.FetchURL == targetURL {
+		res := doc.Result
+		res.ID, res.URL, res.Kind, res.ExtractorID = id, targetURL, classify.KindScrape, doc.AdapterID
+		res.Outcome = classify.OutcomeError
+		if res.Problem == "" {
+			res.Problem = "untrusted_redirect"
+		}
+		return res, true
+	}
 	if !ok {
 		return crawl.Result{}, false
 	}

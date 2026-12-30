@@ -17,7 +17,7 @@ auth_mode: html
 min_interval_ms: 3000
 strict_robots: true
 exampleUrls:
-  - "https://www.alljobs.co.il/Search/UploadSingle.aspx?JobID=8822511"
+  - "https://www.careerarc.com/job-listing/montage-health-jobs-utilization-management-registered-nurse-remote-aspire-health-plan-53389281"
 
 htmlRoutes:
   - id: job-boards-jsonld-pack

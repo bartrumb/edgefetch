@@ -1,12 +1,15 @@
 package extract
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestNpmTwinFullPackumentWithPerVersionFallback(t *testing.T) {
-	cases := []struct{ page, fetch, fallback, companion string }{
-		{"https://www.npmjs.com/package/react", "https://registry.npmjs.org/react", "https://registry.npmjs.org/react/latest", "https://cdn.jsdelivr.net/npm/react@latest/README.md"},
-		{"https://www.npmjs.com/package/react/v/18.3.1", "https://registry.npmjs.org/react", "https://registry.npmjs.org/react/18.3.1", "https://cdn.jsdelivr.net/npm/react@18.3.1/README.md"},
-		{"https://www.npmjs.com/package/@cfworker/json-schema", "https://registry.npmjs.org/@cfworker%2Fjson-schema", "https://registry.npmjs.org/@cfworker%2Fjson-schema/latest", "https://cdn.jsdelivr.net/npm/@cfworker/json-schema@latest/README.md"},
+	cases := []struct{ page, fetch, fallback, companion, field string }{
+		{"https://www.npmjs.com/package/react", "https://registry.npmjs.org/react", "https://registry.npmjs.org/react/latest", "https://cdn.jsdelivr.net/npm/react@latest/README.md", "readme"},
+		{"https://www.npmjs.com/package/react/v/18.3.1", "https://registry.npmjs.org/react", "https://registry.npmjs.org/react/18.3.1", "https://cdn.jsdelivr.net/npm/react@18.3.1/README.md", "versionReadme"},
+		{"https://www.npmjs.com/package/@cfworker/json-schema", "https://registry.npmjs.org/@cfworker%2Fjson-schema", "https://registry.npmjs.org/@cfworker%2Fjson-schema/latest", "https://cdn.jsdelivr.net/npm/@cfworker/json-schema@latest/README.md", "readme"},
 	}
 	for _, c := range cases {
 		m, ok := ResolveDeclarativeTwin(c.page)
@@ -16,12 +19,76 @@ func TestNpmTwinFullPackumentWithPerVersionFallback(t *testing.T) {
 		if m.FetchURL != c.fetch || m.FallbackFetchURL != c.fallback {
 			t.Fatalf("%s: fetch=%q fallback=%q, want %q / %q", c.page, m.FetchURL, m.FallbackFetchURL, c.fetch, c.fallback)
 		}
-		if m.CompanionURL != c.companion || m.CompanionField != "readme" || m.CompanionMaxBytes != defaultTwinCompanionMaxBytes {
-			t.Fatalf("%s: companion=%q field=%q max=%d, want %q / readme", c.page, m.CompanionURL, m.CompanionField, m.CompanionMaxBytes, c.companion)
+		if m.CompanionURL != c.companion || m.CompanionField != c.field || m.CompanionMaxBytes != defaultTwinCompanionMaxBytes {
+			t.Fatalf("%s: companion=%q field=%q max=%d, want %q / %s", c.page, m.CompanionURL, m.CompanionField, m.CompanionMaxBytes, c.companion, c.field)
 		}
 		if m.EffectiveMaxBytes() != 4<<20 {
 			t.Fatalf("%s: maxBytes=%d, want 4 MiB", c.page, m.EffectiveMaxBytes())
 		}
+	}
+}
+
+func TestNpmPinnedVersionLabelsInstallAndVersionReadme(t *testing.T) {
+	// 1. Packument with dist-tags.latest=4.18.1 + pinned /v/4.17.15 + per-version companion README containing a
+	// paragraph-preceded HTML code fence.
+	m, ok := ResolveDeclarativeTwin("https://www.npmjs.com/package/lodash/v/4.17.15")
+	if !ok {
+		t.Fatal("expected npm-registry match for lodash/v/4.17.15")
+	}
+	packument := `{
+		"name": "lodash",
+		"dist-tags": {"latest": "4.18.1"},
+		"readme": "# lodash 4.18.1\n\nNewest README that must not win on pinned route.",
+		"versions": {
+			"4.17.15": {"name": "lodash", "version": "4.17.15", "description": "Lodash modular utilities.", "license": "MIT"}
+		}
+	}`
+	if !TwinNeedsCompanion(packument, m.CompanionField) {
+		t.Fatalf("expected TwinNeedsCompanion(%q) = true even when packument carries newest readme", m.CompanionField)
+	}
+	verReadme := "# lodash v4.17.15\n\nIn a browser:\n```html\n<script src=\"lodash.js\"></script>\n```"
+	merged, mOK := MergeTwinCompanion(packument, m.CompanionField, verReadme)
+	if !mOK {
+		t.Fatal("MergeTwinCompanion failed")
+	}
+	doc, fOK := m.Format(merged)
+	if !fOK || doc == nil {
+		t.Fatal("Format failed on pinned lodash")
+	}
+	clean := SanitizeScrapedMarkdown(doc.Markdown)
+	for _, want := range []string{
+		"- **Install**: `npm install lodash@4.17.15`",
+		"- **Version**: `4.17.15`",
+		"- **Latest Version**: `4.18.1`",
+		"```html\n<script src=\"lodash.js\"></script>\n```",
+	} {
+		if !strings.Contains(clean, want) {
+			t.Errorf("pinned lodash output missing %q:\n%s", want, clean)
+		}
+	}
+	if strings.Contains(clean, "Newest README") {
+		t.Errorf("pinned lodash leaked newest packument README:\n%s", clean)
+	}
+
+	// 2. Per-version fallback JSON (no dist-tags) must NOT label requested version as Latest Version.
+	mReact, ok := ResolveDeclarativeTwin("https://www.npmjs.com/package/react/v/18.2.0")
+	if !ok {
+		t.Fatal("expected npm-registry match for react/v/18.2.0")
+	}
+	perVer := `{"name":"react","version":"18.2.0","description":"React library.","license":"MIT"}`
+	mergedReact, _ := MergeTwinCompanion(perVer, mReact.CompanionField, "# React 18.2.0\n\nExample:\n```jsx\n<App />\n```")
+	docReact, rOK := mReact.Format(mergedReact)
+	if !rOK || docReact == nil {
+		t.Fatal("Format failed on react/v/18.2.0 fallback")
+	}
+	cleanReact := SanitizeScrapedMarkdown(docReact.Markdown)
+	if !strings.Contains(cleanReact, "- **Version**: `18.2.0`") ||
+		!strings.Contains(cleanReact, "- **Install**: `npm install react@18.2.0`") ||
+		!strings.Contains(cleanReact, "<App />") {
+		t.Errorf("react/v/18.2.0 missing expected fields or JSX code:\n%s", cleanReact)
+	}
+	if strings.Contains(cleanReact, "Latest Version") {
+		t.Errorf("per-version fallback without dist-tags must not emit Latest Version:\n%s", cleanReact)
 	}
 }
 

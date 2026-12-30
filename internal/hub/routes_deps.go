@@ -298,8 +298,9 @@ type RouteHandler struct {
 	jobBoards *jobs.MemoryBoardStore
 	shopHosts *shopifyHostCache
 
-	robotsMu    sync.Mutex
-	robotsCache map[string]outboundRobotsEntry
+	robotsMu       sync.Mutex
+	robotsCache    map[string]outboundRobotsEntry
+	robotsInFlight map[string]chan struct{}
 }
 
 func newPublicEgressClient() *http.Client {
@@ -339,7 +340,7 @@ func NewRouteHandler(deps RouteDeps) *RouteHandler {
 	h := &RouteHandler{
 		deps: deps, mem: NewMemoryRouteStore(), catSt: catSt, opCli: opCli, pubCli: pubCli, salaries: salaries, jobs: newBackgroundJobs(),
 		jobPages: jobs.NewPageCache(), jobBoards: jobs.NewMemoryBoardStore(), shopHosts: newShopifyHostCache(),
-		robotsCache: make(map[string]outboundRobotsEntry),
+		robotsCache: make(map[string]outboundRobotsEntry), robotsInFlight: make(map[string]chan struct{}),
 	}
 	h.deps.DispatchFetch = h.withSafeAddresses(deps.DispatchFetch)
 	return h
@@ -567,12 +568,16 @@ func (h *RouteHandler) readArtifact(ctx context.Context, req ArtifactSliceReques
 	}
 	md := ent.content
 	cut := artifactpage.Cut(len(md), req.Offset, artifactpage.Limit(req.Limit), func(i int) bool { return !utf8.RuneStart(md[i]) })
-	fmtOut := firstNonEmpty(req.Format, "markdown")
-	var reqFmt, fmtFallback string
+	reqFmt := req.Format
+	if strings.EqualFold(strings.TrimSpace(reqFmt), "json") {
+		reqFmt = ""
+	}
+	fmtOut := firstNonEmpty(reqFmt, "markdown")
+	var outReqFmt, fmtFallback string
 	if ent.raw {
 		fmtOut = "raw"
-		if req.Format == "markdown" {
-			reqFmt = "markdown"
+		if strings.EqualFold(strings.TrimSpace(reqFmt), "markdown") {
+			outReqFmt = "markdown"
 			fmtFallback = "raw_no_derived_markdown"
 		}
 	}
@@ -584,7 +589,7 @@ func (h *RouteHandler) readArtifact(ctx context.Context, req ArtifactSliceReques
 		syntheticFences = extract.HasSyntheticFences(rawSlice, sliceText)
 	}
 	pg := &ArtifactSlicePage{
-		ArtifactID: req.ArtifactID, Content: sliceText, Format: fmtOut, RequestedFormat: reqFmt, FormatFallback: fmtFallback, TotalChars: len(md),
+		ArtifactID: req.ArtifactID, Content: sliceText, Format: fmtOut, RequestedFormat: outReqFmt, FormatFallback: fmtFallback, TotalChars: len(md),
 		ReturnedChars: len(sliceText), Offset: cut.Start, Truncated: cut.Next != nil, HasMore: cut.Next != nil, NextOffset: cut.Next, SyntheticFences: syntheticFences,
 	}
 	if req.Offset > len(md) {
@@ -678,7 +683,12 @@ func (h *RouteHandler) putJob(ctx context.Context, rec AsyncJobRecord) {
 		return
 	}
 	h.mem.mu.Lock()
-	h.mem.jobs[rec.Kind+":"+rec.ID] = rec
+	k := rec.Kind + ":" + rec.ID
+	if existing, ok := h.mem.jobs[k]; ok && existing.Status == jobCancelled && rec.Status != jobCancelled {
+		h.mem.mu.Unlock()
+		return
+	}
+	h.mem.jobs[k] = rec
 	dropOldJobs(h.mem.jobs, time.Now())
 	h.mem.mu.Unlock()
 }
@@ -710,6 +720,11 @@ func (h *RouteHandler) cancelStoredJob(ctx context.Context, kind, id, ownerID st
 	}
 	if jobIsActive(rec.Status) {
 		rec.Status = jobCancelled
+		if rec.Payload != nil {
+			cp := cloneMap(rec.Payload)
+			cp["status"] = jobCancelled
+			rec.Payload = cp
+		}
 		rec.UpdatedAtMs = time.Now().UnixMilli()
 		h.mem.jobs[k] = rec
 	}
@@ -741,12 +756,18 @@ func (h *RouteHandler) HandleArtifactByID(w http.ResponseWriter, r *http.Request
 	if !p.IsTrueOwner() && p.EffectiveOwnerID() != "owner" {
 		vis = "private"
 	}
+	reqFmt := strings.TrimSpace(q.Get("content"))
+	if reqFmt == "" {
+		if f := strings.TrimSpace(q.Get("format")); !strings.EqualFold(f, "json") {
+			reqFmt = f
+		}
+	}
 	req := ArtifactSliceRequest{
 		ArtifactID:    strings.TrimSpace(artifactID),
 		OwnerID:       p.EffectiveOwnerID(),
 		Visibility:    vis,
 		CallerIsOwner: p.IsTrueOwner(),
-		Format:        strings.TrimSpace(q.Get("format")),
+		Format:        reqFmt,
 		Offset:        offset,
 		Limit:         limit,
 	}
@@ -898,7 +919,7 @@ func hasContentSignalDisallowed(res crawl.Result) bool {
 		return true
 	}
 	for k, v := range res.ResponseHeaders {
-		if strings.EqualFold(k, "content-signal") && strings.Contains(strings.ToLower(v), "ai-input=no") {
+		if strings.EqualFold(k, "content-signal") && politeness.HasContentSignalDisallowed(v) {
 			return true
 		}
 	}

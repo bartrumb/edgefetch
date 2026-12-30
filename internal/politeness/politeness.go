@@ -1113,6 +1113,13 @@ func ParseRobotsTxt(body, agentToken string, expiresAt time.Time) *RobotsEntry {
 	return out
 }
 
+// HasContentSignalDisallowed reports whether a Content-Signal header value disallows AI input
+// (`ai-input=no`), reusing the structured directive parser instead of naive substring matching.
+func HasContentSignalDisallowed(headerVal string) bool {
+	disallow, found := parseContentSignalAIInput(headerVal)
+	return found && disallow
+}
+
 func parseContentSignalAIInput(val string) (disallow, found bool) {
 	if len(val) > 524_288 {
 		val = val[:524_288]

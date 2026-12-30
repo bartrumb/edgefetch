@@ -56,6 +56,9 @@ func detectBrowserCheckPage(rawHTML, title string, visibleWords int) *WAFMatch {
 		return match("fastly", "dom:fastly-client-challenge", browserCheckSummaryFastly, 0.95)
 	case inMarkup("/__meb_verify"),
 		title == "verifying your browser" && strings.Contains(low, "<script"),
+		title == "radware page" && (inMarkup("https://radware.com/") || inMarkup("perfdrive.com") || inMarkup("shieldsquare")),
+		inMarkup("cdn.perfdrive.com/aperture"),
+		inMarkup("validate.perfdrive.com"),
 		hasHashcashPoWMarkers(low),
 		visibleWords <= 3 && strings.Contains(low, "bot-need-challenge"),
 		visibleWords < 25 && inMarkup("bot-need-challenge"):

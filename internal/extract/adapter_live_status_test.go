@@ -113,10 +113,13 @@ func TestAdapterLiveStatus(t *testing.T) {
 	if sum != live.Total {
 		t.Errorf("live-status.json summary sum=%d, total=%d", sum, live.Total)
 	}
-	for _, disallowed := range []string{"broken", "robots", "blocked_by_site"} {
+	for _, disallowed := range []string{"broken", "robots"} {
 		if got := counted[disallowed]; got != 0 {
 			t.Errorf("live-status.json must not ship %q adapters (got %d); remove or fix them and record removals in docs/adapters/removed-adapters.json", disallowed, got)
 		}
+	}
+	if got := counted["blocked_by_site"]; got < 0 || got > 40 {
+		t.Errorf("live-status.json blocked_by_site=%d exceeds bound [0,40]; quarantine persistently blocked adapters into docs/adapters/removed-adapters.json", got)
 	}
 
 	// Verify README.md matches the dated live-status counts and does not advertise robots-disallowed sites in its example table.

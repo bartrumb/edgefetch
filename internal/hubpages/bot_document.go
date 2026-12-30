@@ -34,6 +34,7 @@ func BotDocument(p BotParams) map[string]any {
 	ua := cmp.Or(strings.TrimSpace(p.UserAgent), extract.DefaultPolicyUserAgent)
 	webBotAuth := map[string]any{
 		"rfc9421Supported":    true,
+		"keyScope":            "per-hub-deployment",
 		"directorySelfSigned": p.SelfSigned,
 		"activeKeyIds":        keyIDs,
 	}
@@ -101,7 +102,7 @@ func BotPageHTML(p BotParams) string {
 	if p.ExemptsHosts {
 		robotsPolicy = "Enforces robots.txt, Crawl-delay, Content-Signal (ai-input), and Retry-After, except on hosts explicitly exempted by this hub operator."
 	}
-	authStatus := "Supported (no signing key configured on this hub)"
+	authStatus := "Supported (per-hub signing keys; no signing key configured on this endpoint)"
 	kidsHTML := "none configured"
 	if len(p.KeyIDs) > 0 {
 		if p.SelfSigned {

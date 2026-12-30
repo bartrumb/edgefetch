@@ -1415,3 +1415,79 @@ func TestInitialLoadScriptRedirectChecksRobotsWithoutTrackerListLive(t *testing.
 		t.Fatalf("disallowed last-action JS target received %d HTTP requests, want 0", n)
 	}
 }
+
+func TestSpeculationRulesPrefetchAndPrerenderBlockedLive(t *testing.T) {
+	bin := FindChromeBinary()
+	if bin == "" {
+		t.Skip("no headless Chromium/Chrome binary installed; skipping live speculation-rules test")
+	}
+	acquireLiveChromeSlot(t)
+
+	var disallowedMu sync.Mutex
+	var disallowedPaths []string
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasPrefix(r.URL.Path, "/private-") {
+			disallowedMu.Lock()
+			disallowedPaths = append(disallowedPaths, r.URL.Path)
+			disallowedMu.Unlock()
+			w.Header().Set("Content-Type", "text/html; charset=utf-8")
+			_, _ = w.Write([]byte(`<!doctype html><html><body>SECRET</body></html>`))
+			return
+		}
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		_, _ = w.Write([]byte(`<!doctype html><html><head>
+<script type="speculationrules">
+{
+  "prefetch": [{"urls": ["/private-prefetch"], "eagerness": "immediate"}],
+  "prerender": [{"urls": ["/private-prerender"], "eagerness": "immediate"}]
+}
+</script>
+</head><body>
+<h1>Speculation Test</h1>
+<a id="disallowed" href="/private-click">Secret</a>
+</body></html>`))
+	}))
+	defer srv.Close()
+
+	srvAddr := srv.Listener.Addr().String()
+	r := NewRenderer(bin, func(*url.URL) error { return nil }, "EdgeFetch-SpecTest/1.0", 1, nil)
+	enableNoSandboxOnRestrictedLinuxHost(r)
+	r.extraFlags = []string{"--ignore-certificate-errors"}
+	r.proxyDial = func(ctx context.Context, network, _ string) (net.Conn, error) {
+		return (&net.Dialer{}).DialContext(ctx, network, srvAddr)
+	}
+	r.CheckRobots = func(_ context.Context, rawURL string) error {
+		if strings.Contains(rawURL, "/private-") {
+			return fmt.Errorf("disallowed by robots.txt: %s", rawURL)
+		}
+		return nil
+	}
+	defer r.Close()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	_, err := r.Execute(ctx, Task{
+		URL:       "https://spec.example.com/page",
+		WaitForMs: 600,
+	})
+	if err != nil {
+		t.Fatalf("allowed page load failed: %v", err)
+	}
+
+	_, clickErr := r.Execute(ctx, Task{
+		URL:       "https://spec.example.com/page",
+		WaitForMs: 300,
+		Actions: []InteractAction{
+			{Type: "click", Selector: "#disallowed"},
+		},
+	})
+	if clickErr == nil || !strings.Contains(strings.ToLower(clickErr.Error()), "robots.txt") {
+		t.Fatalf("expected click on /private-click to be refused by robots.txt, got err=%v", clickErr)
+	}
+
+	disallowedMu.Lock()
+	defer disallowedMu.Unlock()
+	if len(disallowedPaths) > 0 {
+		t.Fatalf("speculation-rules or disallowed click hit origin server: %+v", disallowedPaths)
+	}
+}

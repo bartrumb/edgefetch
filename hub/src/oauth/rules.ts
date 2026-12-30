@@ -4,6 +4,19 @@ import type { OAuthRefusal } from '../github-auth';
 import { callCoreWasm } from '../wasm-bridge';
 import type { OAuthAdmissionQuotaTier } from './types';
 
+const redirectAllowlistCache = new Map<string, string[]>();
+
+/** Parses `OAUTH_REDIRECT_ALLOWLIST` without PSL/shared-hosting restrictions, memoized per raw value so warm public routes stay zero-WASM. */
+export function parseRedirectAllowlist(raw?: string): string[] {
+  const trimmed = (raw ?? '').trim();
+  if (!trimmed) return [];
+  const hit = redirectAllowlistCache.get(trimmed);
+  if (hit) return hit;
+  const hosts = callCoreWasm<{ hosts: string[] }>('parse_redirect_allowlist', { raw: trimmed }).hosts ?? [];
+  if (redirectAllowlistCache.size < 64) redirectAllowlistCache.set(trimmed, hosts);
+  return hosts;
+}
+
 /** Where the hub is reached, and the hosts that may be sent codes besides the caller's own computer. */
 export interface OAuthSite {
   origin: string;

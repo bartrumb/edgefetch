@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/bartrumb/edgefetch/v2/internal/callerinput"
+	"github.com/bartrumb/edgefetch/v2/internal/classify"
 	"github.com/bartrumb/edgefetch/v2/internal/extract"
 	"github.com/bartrumb/edgefetch/v2/internal/publichost"
 )
@@ -218,10 +219,20 @@ func (c Call) page(entry any, now time.Time) (request Request, refusal map[strin
 	raw, _ := address(entry).(string)
 	raw = strings.TrimSpace(raw)
 	if reason, message := c.checkAddress(raw); reason != "" {
+		httpStatus := 400
+		if reason == publichost.NotPublic {
+			httpStatus = 403
+		}
+		blocked := map[string]any{"phase": "target", "reason": reason, "retryable": false, "message": message}
+		if reason == publichost.NotPublic {
+			if addrClass := classify.SSRFAddressClass(raw + " " + message); addrClass != "" {
+				blocked["addressClass"] = addrClass
+			}
+		}
 		return request, map[string]any{
-			"ok": false, "status": 0, "outcome": "blocked", "blockedReason": reason, "error": reason, "retryable": false,
+			"ok": false, "status": 0, "httpStatus": httpStatus, "outcome": "blocked", "blockedReason": reason, "error": reason, "retryable": false,
 			"message": message, "problem": message,
-			"blocked": map[string]any{"reason": reason, "retryable": false, "message": message},
+			"blocked": blocked,
 		}, ""
 	}
 	request.URL = raw
@@ -298,8 +309,12 @@ func (c Call) options(pauseMs *int) Options {
 		o.Concurrency = batchConcurrency
 	}
 	// Only to raise the node's own limit: a small preview must not cut what is stored.
-	if n, ok := number(c.Args["maxBytes"]); ok && n > defaultNodeBytes {
-		o.MaxBytes = min(maxNodeBytes, n)
+	maxN, hasMax := number(c.Args["maxBytes"])
+	if !hasMax {
+		maxN, hasMax = number(c.Args["maxChars"])
+	}
+	if hasMax && maxN > defaultNodeBytes {
+		o.MaxBytes = min(maxNodeBytes, maxN)
 	}
 	if n, ok := number(c.Args["pauseJitterMs"]); ok {
 		n = min(15_000, max(0, n))

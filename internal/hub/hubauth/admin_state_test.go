@@ -239,3 +239,23 @@ func TestAdminFetchEndpoint(t *testing.T) {
 		t.Errorf("unwired fetch: %d %v", code, out)
 	}
 }
+
+func TestAdminGrantsRevokeReturns500WhenStateSaveFails(t *testing.T) {
+	m, err := NewManager(Config{CallerToken: "owner-token-0123456789"})
+	if err != nil {
+		t.Fatalf("NewManager: %v", err)
+	}
+	// Pointing stateFilePath at an existing directory forces os.Rename to fail inside saveLocked().
+	m.stateFilePath = t.TempDir()
+	later := m.cfg.Now().UnixMilli() + 60_000
+	m.st.Grants["grant-1"] = &OAuthGrant{GrantID: "grant-1", UserID: "owner", ExpiresAt: later}
+	code, out := askAdmin(t, m, ownerSession, func(w http.ResponseWriter, r *http.Request, s verifiedSession) {
+		m.HandleAdminGrantsRevoke(w, r, s, false)
+	}, `{"grantId":"grant-1"}`)
+	if code != http.StatusInternalServerError {
+		t.Fatalf("HandleAdminGrantsRevoke status = %d, want 500; out=%v", code, out)
+	}
+	if out["error"] != "state_persist_failed" {
+		t.Fatalf("expected state_persist_failed error, got %v", out)
+	}
+}

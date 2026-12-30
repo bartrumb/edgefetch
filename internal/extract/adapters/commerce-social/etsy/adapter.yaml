@@ -10,8 +10,8 @@ domains:
   - openapi.etsy.com
 auth_mode: key
 exampleUrls:
-  - https://www.etsy.com/listing/134000134/walnut-desk-tray
   - https://openapi.etsy.com/v3/application/listings/134000134
+  - https://www.etsy.com/listing/134000134/walnut-desk-tray
 dsl: 2
 dslV2:
   defaults:
@@ -943,6 +943,7 @@ routes:
       fetchUrl: https://openapi.etsy.com/v3/application/listings/{listingId}
       kind: json
       accept: application/json
+      auth_mode: key
       maxBytes: 2097152
   - match:
       hosts:
@@ -952,4 +953,5 @@ routes:
       fetchUrl: "{requestUrl}"
       kind: json
       accept: application/json
+      auth_mode: key
       maxBytes: 2097152

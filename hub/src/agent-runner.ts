@@ -6,6 +6,7 @@ import type { AccessPolicyStore } from './access-policy';
 import { type AgentMcps, connectAgentMcps, type McpWishes } from './agent-mcp';
 import { finishRun, type RunHost, type StartedRun, startRun } from './agent-run';
 import { type AgentRunRecord, forgetAgentRunStop, formatAgentReply, loadAgentRun, persistAgentRun, stopAgentRun } from './agent-store';
+import { resolveOperatorUserAgent } from './keyed-fetch';
 import { bindLlmConfig, type LlmConfigFromGo, type LlmEnvBindings, llmEnvForGo } from './llm';
 import { type McpVaultStore, resolveCallerUserId } from './mcp-vault';
 import type { AskNode } from './node-processing';
@@ -161,6 +162,7 @@ async function beginRun(params: AgentCallParams, plan: AgentPlan, caller: { user
     selfHost,
     accessPolicy: params.accessPolicy,
     accessPolicyCacheKey: params.accessPolicyCacheKey,
+    ...(resolveOperatorUserAgent(env) ? { userAgent: resolveOperatorUserAgent(env) } : {}),
   });
   host.mcps = mcps;
   const routerStart = Date.now();

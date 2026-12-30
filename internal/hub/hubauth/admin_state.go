@@ -174,9 +174,13 @@ func (m *Manager) recordConnectorTest(tested mcpfed.StoredMCPServerRow, out map[
 		message, _ := out["message"].(string)
 		code, _ := out["error"].(string)
 		test.Message = cmp.Or(message, code)
+		prev := row
 		row.RecordTest(test, m.cfg.Now().UnixMilli())
 		m.st.McpServers[key] = row
-		_ = m.saveLocked()
+		if err := m.saveLocked(); err != nil {
+			m.st.McpServers[key] = prev
+			m.logSaveFailed("record_mcp_test", err)
+		}
 		return
 	}
 }

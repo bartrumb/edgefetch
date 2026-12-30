@@ -57,7 +57,7 @@ func RenderStored(in StoredInput) *StoredDoc {
 		out.Title, out.Description, out.Markdown = doc.Title, doc.Description, doc.Markdown
 	} else {
 		title, description, rest := extract.ParseMarkdownFrontmatter(strings.TrimSpace(text))
-		out.Title, out.Description, out.Markdown = title, description, extract.DecodeMarkdownEntities(rest)
+		out.Title, out.Description, out.Markdown = title, description, extract.NormalizeMarkdownFencesAndHTML(extract.DecodeMarkdownEntities(rest))
 		if out.Title == "" {
 			out.Title = firstHeading(rest)
 		}

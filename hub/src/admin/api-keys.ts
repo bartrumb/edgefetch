@@ -27,6 +27,9 @@ export async function changeApiKey(c: AdminSessionContext, span: AdminAuditSpan)
   if (remove) {
     const deleted = await store.deleteUserKey(userId, provider);
     span.setAttribute('admin.deleted', deleted);
+    if (deleted) {
+      await c.audit('api_key_deleted', { userId, provider });
+    }
     return done(span, { ok: true, provider, deleted });
   }
   const saved = await store.setApiKey({ userId, provider, apiKey, vaultMasterKey: deps.vaultMasterKey });

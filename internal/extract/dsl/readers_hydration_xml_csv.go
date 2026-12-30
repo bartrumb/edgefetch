@@ -875,7 +875,7 @@ func readXMLSource(input Input, spec *XMLFeedSpec, opts ExecuteOptions) (*stage1
 		return &stage1Result{
 			rootObj: map[string]any{},
 			directDoc: &Document{
-				Title:    truncateRunesMax(title, 512),
+				Title:    TruncateRunesUTF8(title, 512, "…"),
 				Markdown: strings.Join(sections, "\n\n"),
 			},
 		}, true
@@ -1003,11 +1003,8 @@ func readTextSource(input Input, spec *TextSourceSpec, emit EmitSpec, hooks *San
 	fallbackTitle := strings.TrimSpace(expandPlainTemplate(emit.TitleTemplate, func(k string) string { return input.Params[k] }))
 	safeHeadingTitle := escapeMarkdownBrackets(sanitizeMetaField(fallbackTitle, hooks))
 	cleanRaw := stripInvisibleSmugglingChars(rawBody)
-	// Markdown bodies may opt in to a blank line before paragraph-interrupting fences; code bodies never change.
-	mdRaw := cleanRaw
-	if ts.BlankLineBeforeFences {
-		mdRaw = normalizeBlankLineBeforeFences(cleanRaw)
-	}
+	// Markdown document modes insert a blank line before paragraph-interrupting fences; code/line modes never change.
+	mdRaw := normalizeBlankLineBeforeFences(cleanRaw)
 
 	switch ts.Mode {
 	case "lines", "keyValue":
@@ -1040,7 +1037,7 @@ func readTextSource(input Input, spec *TextSourceSpec, emit EmitSpec, hooks *San
 		}, true
 
 	default:
-		sanitized := sanitizeMarkdownBody(mdRaw, hooks)
+		sanitized := sanitizeMarkdownBody(convertMarkdownBodyHTML(mdRaw, hooks), hooks)
 		trimmed := strings.TrimSpace(sanitized)
 		if trimmed == "" {
 			return nil, false

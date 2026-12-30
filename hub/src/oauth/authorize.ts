@@ -166,10 +166,16 @@ async function answerConsent(a: AuthorizeContext): Promise<Response> {
   if (checked.refusal || !consent) return refuse(a, checked.refusal!, csrfCookie(a, '', 0));
 
   const bucket = `oauth:${clientRateLimitKey(request.headers.get('cf-connecting-ip'))}`;
+  const { attemptWindowMs, maxFailedLogins } = oauthLimits();
+  const locked = await deps.store.checkAuthLockout(bucket, now, maxFailedLogins);
+  if (!locked.allowed) {
+    const response = refuse(a, pageRefusal('consent', 'rate_limited', locked.retryAfterSec));
+    response.headers.set('retry-after', String(locked.retryAfterSec));
+    return response;
+  }
   if (checked.clearFailures) {
     await deps.store.clearAuthFailures(bucket);
   } else if (checked.recordFailure) {
-    const { attemptWindowMs, maxFailedLogins } = oauthLimits();
     const lock = await deps.store.recordAuthFailure(bucket, now, attemptWindowMs, maxFailedLogins);
     if (!lock.allowed) {
       const response = refuse(a, pageRefusal('consent', 'rate_limited', lock.retryAfterSec));

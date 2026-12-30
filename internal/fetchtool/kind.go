@@ -5,6 +5,8 @@ import (
 	"path"
 	"slices"
 	"strings"
+
+	"github.com/bartrumb/edgefetch/v2/internal/classify"
 )
 
 var (
@@ -116,6 +118,15 @@ func kindFor(address string) string {
 // acceptFor returns the Accept header for a request, or false when the caller asks for one that the crawler refuses.
 // The crawler needs one for text, so the address decides when the caller does not.
 func acceptFor(kind, address string, asked any) (accept string, ok bool) {
+	if kind == "json" {
+		if s, ok := asked.(string); ok {
+			s = strings.TrimSpace(s)
+			if s != "" && classify.IsJSONFamilyAccept(s) {
+				return s, true
+			}
+		}
+		return "", true
+	}
 	if kind != "text" && kind != "page" {
 		return "", true
 	}

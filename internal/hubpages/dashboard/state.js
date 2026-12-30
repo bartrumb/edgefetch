@@ -46,13 +46,21 @@ function renderState(data, keepPollTs) {
   el('site-count').textContent = data.connected;
   el('conn-pill').textContent = data.connected + ' site' + (data.connected === 1 ? '' : 's') + ' online';
 
+  const isOwner = Boolean(data.viewer && data.viewer.role === 'owner');
+  for (const btnId of ['clear-events-btn', 'telemetry-toggle-btn', 'clear-affinity-btn']) {
+    const b = el(btnId);
+    if (b) b.style.display = isOwner ? '' : 'none';
+  }
   const upd = data.updateStatus;
   const updPill = el('update-pill');
   const updHint = el('update-fleet-hint');
   if (upd && upd.pillLabel) {
     updPill.style.display = 'inline-block';
     updPill.textContent = upd.pillLabel;
-    updPill.href = upd.releaseUrl || 'https://github.com/bartrumb/edgefetch/releases';
+    const safeRelUrl = typeof upd.releaseUrl === 'string' && upd.releaseUrl.indexOf('https://') === 0
+      ? upd.releaseUrl
+      : 'https://github.com/bartrumb/edgefetch/releases';
+    updPill.href = safeRelUrl;
     updPill.className =
       upd.pillStatus === 'update_available'
         ? 'pill pill-warn'
@@ -162,7 +170,7 @@ function renderState(data, keepPollTs) {
     const avgTtfb = Math.round(crawlEvs.reduce((s, e) => s + Number(e.details.ttfbMs || 0), 0) / crawlEvs.length);
     const reusedCount = crawlEvs.filter((e) => e.details.reused).length;
     el('kpi-ttfb').textContent = avgTtfb + ' ms avg TTFB';
-    el('kpi-reuse').textContent = reusedCount + '/' + crawlEvs.length + ' recent fetches reused HTTP/2';
+    el('kpi-reuse').textContent = reusedCount + '/' + crawlEvs.length + ' recent fetches reused connections';
   }
 
   if (el('kpi-mcp')) {
@@ -198,9 +206,9 @@ function renderState(data, keepPollTs) {
         const isFat = caps.includes('browser-v1');
         const tierBadge = isFat
           ? '<span class="tier-fat" title="Headless Chromium + Poppler PDF">FAT</span>'
-          : '<span class="tier-lite" title="Distroless HTTP/2 Lite">LITE</span>';
+          : '<span class="tier-lite" title="Distroless HTTP/1.1 Lite">LITE</span>';
         const verDetail = (a.version ? 'v' + a.version : 'legacy') + (a.goVersion ? ' · ' + a.goVersion : '');
-        const capsDetail = caps.length ? caps.join(', ') : 'http2-lite';
+        const capsDetail = caps.length ? caps.join(', ') : 'http-lite';
         const sharedCount = a.publicIp ? (ipCounts[a.publicIp] || 1) : 1;
         const ipNote = sharedCount > 1 ? ' (shared x' + sharedCount + ')' : '';
         return '<div class="site-card">' +
@@ -232,10 +240,11 @@ function renderState(data, keepPollTs) {
   }
 
   el('grants-tbody').innerHTML = grants.length
-    ? grants.map((g) =>
-        '<tr><td><strong>' + esc(g.clientName) + '</strong>' + (g.userId ? ' <span class="muted">(' + esc(g.userId) + ')</span>' : '') + '</td><td><code>' + esc(g.scopes.join(' ')) + '</code></td><td>' + esc(relTime(g.expiresAt)) + '</td>' +
-        '<td><button type="button" class="danger" data-revoke="' + esc(g.grantId) + '">Revoke</button></td></tr>'
-      ).join('')
+    ? grants.map((g) => {
+        const scopes = Array.isArray(g.scopes) ? g.scopes.join(' ') : '';
+        return '<tr><td><strong>' + esc(g.clientName) + '</strong>' + (g.userId ? ' <span class="muted">(' + esc(g.userId) + ')</span>' : '') + '</td><td><code>' + esc(scopes) + '</code></td><td>' + esc(relTime(g.expiresAt)) + '</td>' +
+        '<td><button type="button" class="danger" data-revoke="' + esc(g.grantId) + '">Revoke</button></td></tr>';
+      }).join('')
     : '<tr><td colspan="4" class="muted">No OAuth 2.1 grants issued yet</td></tr>';
 
   const gapCard = el('gap-radar-card');

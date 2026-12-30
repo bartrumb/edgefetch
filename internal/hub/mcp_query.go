@@ -73,7 +73,7 @@ func (h *RouteHandler) connectedRow(c ConnectedMcpConfig, owner string) mcpfed.S
 	}
 	convertJSON(c.ToolsCache, &row.CachedTools)
 	row.ToolCount = len(row.CachedTools)
-	if secret, ok := h.resolveMcpSecret(c, owner, origin); ok {
+	if secret, fail := h.resolveMcpSecret(c, owner, origin); fail == nil {
 		row.AuthSummary = mcpfed.BuildMaskedAuthSummary(*secret)
 	}
 	return row
@@ -93,10 +93,9 @@ func (h *RouteHandler) askConnectedServer(ctx context.Context, query mcpfed.Quer
 	if key := firstNonEmpty(h.deps.VaultMasterKey, h.getenv("VAULT_MASTER_KEY")); key != "" {
 		extraSecrets = []string{key}
 	}
-	secret, ok := h.resolveMcpSecret(server, owner, plan.Origin)
-	if !ok {
-		problem := mcpfed.ExchangeFailure{Status: 500, Error: "vault_decryption_failed", Message: "The credentials of this server could not be read."}
-		return query.ExchangeFailed(row, problem, nil, extraSecrets, access)
+	secret, fail := h.resolveMcpSecret(server, owner, plan.Origin)
+	if fail != nil {
+		return query.ExchangeFailed(row, *fail, nil, extraSecrets, access)
 	}
 	var rpc mcpfed.OrderedObject
 	problem := &mcpfed.ExchangeFailure{Status: 501, Error: "virtual_server_unsupported", Message: "This hub cannot call the REST API of this service."}
@@ -177,17 +176,23 @@ func (h *RouteHandler) sendConnectedRPC(ctx context.Context, plan mcpfed.QueryPl
 }
 
 // resolveMcpSecret opens the credentials of a connected server.
-func (h *RouteHandler) resolveMcpSecret(c ConnectedMcpConfig, ownerID, remoteOrigin string) (*mcpfed.VaultSecretPayload, bool) {
+func (h *RouteHandler) resolveMcpSecret(c ConnectedMcpConfig, ownerID, remoteOrigin string) (*mcpfed.VaultSecretPayload, *mcpfed.ExchangeFailure) {
 	if c.SealedAuth != "" {
 		opened := mcpfed.UnsealVaultCredentials(mcpfed.UnsealVaultParams{
 			VaultMasterKey: firstNonEmpty(h.deps.VaultMasterKey, h.getenv("VAULT_MASTER_KEY")),
 			UserID:         ownerID, RemoteOrigin: remoteOrigin, RemoteURL: c.EndpointURL, Ciphertext: c.SealedAuth,
 		})
 		if !opened.OK {
-			return nil, false
+			status := firstPositiveStatus(opened.Status, 500)
+			errCode := firstNonEmpty(opened.Error, "vault_decryption_failed")
+			msg := firstNonEmpty(opened.Message, "The credentials of this server could not be read.")
+			return nil, &mcpfed.ExchangeFailure{Status: status, Error: errCode, Message: msg}
 		}
 		secret, err := mcpfed.ParseVaultSecretPayloadObject(opened.Payload)
-		return &secret, err == nil
+		if err != nil {
+			return nil, &mcpfed.ExchangeFailure{Status: 500, Error: "vault_decryption_failed", Message: "The credentials of this server could not be read."}
+		}
+		return &secret, nil
 	}
 	none := mcpfed.NoneSecret(remoteOrigin)
 	secret := &none
@@ -197,5 +202,5 @@ func (h *RouteHandler) resolveMcpSecret(c ConnectedMcpConfig, ownerID, remoteOri
 			secret.Headers.Set(name, c.PlainHeaders[name])
 		}
 	}
-	return secret, true
+	return secret, nil
 }

@@ -349,7 +349,12 @@ func (m *Manager) HandleAdminLogin(w http.ResponseWriter, r *http.Request, origi
 		return
 	}
 	bucket := "admin:" + ResolveClientIP(r, m.cfg.TrustProxy, m.cfg.TrustFly)
-	// The token comes before the limit, so that somebody else behind the same address cannot lock out the owner.
+	// Check lockout before verifying the token so locked-out IPs get 429 without an oracle or bypass.
+	if retry := m.attemptsLocked(bucket, now, hubrules.MaxFailedLogins); retry > 0 {
+		w.Header().Set("Retry-After", strconv.FormatInt(retry, 10))
+		refuse(hubrules.LoginRefused("rate_limited", retry))
+		return
+	}
 	if !hubrules.MatchesSecret(strings.TrimSpace(form["token"]), m.cfg.CallerToken) {
 		if retry := m.takeAttempt(bucket, now, attemptWindow, hubrules.MaxFailedLogins); retry > 0 {
 			w.Header().Set("Retry-After", strconv.FormatInt(retry, 10))
@@ -412,7 +417,13 @@ func (m *Manager) HandleAdminLogout(w http.ResponseWriter, r *http.Request, orig
 	if sess.JTI != "" {
 		m.st.RevokedSessions["jti:"+sha256B64URL(sess.JTI)] = expMs
 	}
-	_ = m.saveLocked()
+	if err := m.saveLocked(); err != nil {
+		m.logSaveFailed("admin_logout", err)
+		m.mu.Unlock()
+		finish(http.StatusInternalServerError)
+		writeJSONResp(w, isHTTPS, http.StatusInternalServerError, map[string]string{"error": "state_persist_failed"})
+		return
+	}
 	m.mu.Unlock()
 
 	for _, cname := range []string{CookieAdminSecure, CookieUserSecure, CookieAdminDev, CookieUserDev} {
@@ -608,7 +619,13 @@ func (m *Manager) HandleAdminGrantsRevoke(w http.ResponseWriter, r *http.Request
 	revoked := false
 	if g, ok := m.st.Grants[gid]; ok && (sess.IsOwner || g.UserID == sess.EffectiveOwnerID()) {
 		revoked = m.revokeGrantLocked(gid)
-		_ = m.saveLocked()
+		if err := m.saveLocked(); err != nil {
+			m.logSaveFailed("revoke_grant", err)
+			m.mu.Unlock()
+			finish(http.StatusInternalServerError)
+			writeJSONResp(w, isHTTPS, http.StatusInternalServerError, map[string]string{"error": "state_persist_failed"})
+			return
+		}
 	}
 	m.mu.Unlock()
 	if revoked {
@@ -733,8 +750,16 @@ func (m *Manager) HandleAdminRobotsBypass(w http.ResponseWriter, r *http.Request
 		return
 	}
 	m.mu.Lock()
+	prev := m.st.RobotsBypass
 	m.st.RobotsBypass = &rec
-	_ = m.saveLocked()
+	if err := m.saveLocked(); err != nil {
+		m.st.RobotsBypass = prev
+		m.logSaveFailed("robots_bypass", err)
+		m.mu.Unlock()
+		finish(http.StatusInternalServerError, "state_persist_failed")
+		writeJSONResp(w, isHTTPS, http.StatusInternalServerError, map[string]any{"ok": false, "error": "state_persist_failed"})
+		return
+	}
 	m.mu.Unlock()
 	envRaw := strings.TrimSpace(m.getenv("EDGEFETCH_ROBOTS_BYPASS_HOSTS"))
 	if envRaw == "" {

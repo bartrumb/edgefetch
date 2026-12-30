@@ -14,6 +14,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"github.com/bartrumb/edgefetch/v2/internal/agentloop"
 	"github.com/bartrumb/edgefetch/v2/internal/callerinput"
@@ -150,11 +151,15 @@ func (h *RouteHandler) HandleAgentByID(w http.ResponseWriter, r *http.Request, i
 			return
 		}
 		okCancel := h.cancelJob(r.Context(), "agent", id, p.EffectiveOwnerID())
-		st := http.StatusOK
 		if !okCancel {
-			st = http.StatusNotFound
+			writeJSON(w, http.StatusNotFound, map[string]any{"ok": false, "error": "agent_not_found"})
+			return
 		}
-		writeJSON(w, st, map[string]any{"ok": okCancel, "id": id, "status": "cancelled"})
+		status := jobCancelled
+		if rec, found := h.getJob(r.Context(), "agent", id, p.EffectiveOwnerID()); found && rec.Status != "" {
+			status = rec.Status
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "id": id, "status": status})
 		return
 	}
 	writeJSON(w, http.StatusMethodNotAllowed, map[string]any{"ok": false, "error": "method_not_allowed"})
@@ -374,15 +379,14 @@ const (
 )
 
 type outboundRobotsEntry struct {
-	body             string
-	truncated        bool
+	rules            *politeness.RobotsEntry
 	allowAll         bool
 	distressedReason string
 	expiresAt        time.Time
 }
 
-func outboundRobotsCacheKey(u *url.URL) string {
-	return strings.ToLower(u.Scheme) + "://" + strings.ToLower(u.Host)
+func outboundRobotsCacheKey(u *url.URL, ua string) string {
+	return strings.ToLower(u.Scheme) + "://" + strings.ToLower(u.Host) + "|" + strings.ToLower(ua)
 }
 
 func (h *RouteHandler) getCachedOutboundRobots(key string, now time.Time) (outboundRobotsEntry, bool) {
@@ -407,34 +411,42 @@ func (h *RouteHandler) putCachedOutboundRobots(key string, entry outboundRobotsE
 	if h.robotsCache == nil {
 		h.robotsCache = make(map[string]outboundRobotsEntry)
 	}
-	if len(h.robotsCache) >= maxOutboundRobotsCacheEntries {
+	if _, exists := h.robotsCache[key]; !exists && len(h.robotsCache) >= maxOutboundRobotsCacheEntries {
 		for k, v := range h.robotsCache {
 			if now.After(v.expiresAt) {
 				delete(h.robotsCache, k)
 			}
 		}
 		if len(h.robotsCache) >= maxOutboundRobotsCacheEntries {
-			clear(h.robotsCache)
+			var oldestKey string
+			var oldestExp time.Time
+			for k, v := range h.robotsCache {
+				if oldestKey == "" || v.expiresAt.Before(oldestExp) {
+					oldestKey, oldestExp = k, v.expiresAt
+				}
+			}
+			if oldestKey != "" {
+				delete(h.robotsCache, oldestKey)
+			}
 		}
 	}
 	h.robotsCache[key] = entry
 }
 
-func evalOutboundRobotsEntry(e outboundRobotsEntry, ua string, target *url.URL) error {
+func evalOutboundRobotsEntry(e outboundRobotsEntry, target *url.URL) error {
 	if e.distressedReason != "" {
 		return errors.New(e.distressedReason)
 	}
-	if e.allowAll {
+	if e.allowAll || e.rules == nil {
 		return nil
 	}
-	verdict := politeness.CheckRobotsTxt(e.body, ua, target.RequestURI(), target.Path, e.truncated)
-	if !verdict.Allowed {
-		if verdict.Reason != "" {
-			return errors.New(verdict.Reason)
-		}
-		return fmt.Errorf("robots.txt disallowed %s", target.Path)
+	if e.rules.Allowed(target.RequestURI()) {
+		return nil
 	}
-	return nil
+	if e.rules.ContentSignalBlocked() {
+		return errors.New("content-signal: ai-input=no in robots.txt")
+	}
+	return fmt.Errorf("robots.txt disallowed %s", target.Path)
 }
 
 func noRedirectClient(base *http.Client) *http.Client {
@@ -453,7 +465,8 @@ func (h *RouteHandler) validateOutboundRobotsRedirect(nextURL *url.URL, targetIs
 	if h.deps.AllowURL != nil {
 		return h.deps.AllowURL(nextURL)
 	}
-	if reason, msg := publichost.CheckURL(nextURL, ""); reason != "" {
+	selfHost := hostOfURL(h.publicOriginOf(nil))
+	if reason, msg := publichost.CheckURL(nextURL, selfHost); reason != "" {
 		return errors.New(msg)
 	}
 	return nil
@@ -463,17 +476,50 @@ func (h *RouteHandler) checkOutboundRobots(ctx context.Context, target *url.URL,
 	if target == nil || target.Host == "" {
 		return nil
 	}
+	if target.Path == "/robots.txt" {
+		return nil
+	}
 	ua := strings.TrimSpace(userAgent)
 	if ua == "" {
 		ua = "EdgeFetch (bot@edgefetch.dev)"
 	}
-	now := time.Now()
-	cacheKey := outboundRobotsCacheKey(target)
-	if cached, ok := h.getCachedOutboundRobots(cacheKey, now); ok {
-		return evalOutboundRobotsEntry(cached, ua, target)
+	cacheKey := outboundRobotsCacheKey(target, ua)
+	for {
+		now := time.Now()
+		if cached, ok := h.getCachedOutboundRobots(cacheKey, now); ok {
+			return evalOutboundRobotsEntry(cached, target)
+		}
+		h.robotsMu.Lock()
+		if h.robotsInFlight == nil {
+			h.robotsInFlight = make(map[string]chan struct{})
+		}
+		if waitCh, busy := h.robotsInFlight[cacheKey]; busy {
+			h.robotsMu.Unlock()
+			select {
+			case <-waitCh:
+				continue
+			case <-ctx.Done():
+				return ctx.Err()
+			}
+		}
+		doneCh := make(chan struct{})
+		h.robotsInFlight[cacheKey] = doneCh
+		h.robotsMu.Unlock()
+		defer func() {
+			h.robotsMu.Lock()
+			delete(h.robotsInFlight, cacheKey)
+			close(doneCh)
+			h.robotsMu.Unlock()
+		}()
+		break
 	}
+	if err := ctx.Err(); err != nil {
+		return fmt.Errorf("robots_unreachable: %w", err)
+	}
+	now := time.Now()
 
-	rctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	// Isolate the 5s tarpit timer from caller cancellation so an aborted caller never poisons the cache or looks like a tarpit.
+	rctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 	defer cancel()
 	targetIsLoopback := isLoopbackHostnameOnly(target.Hostname()) && h.deps.OperatorClient != nil
 	curURL := &url.URL{Scheme: target.Scheme, Host: target.Host, Path: "/robots.txt"}
@@ -491,13 +537,32 @@ func (h *RouteHandler) checkOutboundRobots(ctx context.Context, target *url.URL,
 		}
 		resp, err := noRedirectClient(cli).Do(req)
 		if err != nil {
-			if strings.Contains(strings.ToLower(err.Error()), "non-public") {
+			if cErr := ctx.Err(); cErr != nil {
+				return fmt.Errorf("robots_unreachable: %w", cErr)
+			}
+			lowerErr := strings.ToLower(err.Error())
+			switch {
+			case strings.Contains(lowerErr, "non-public"):
 				entry := outboundRobotsEntry{
 					distressedReason: "robots_unreachable: blocked by SSRF policy",
 					expiresAt:        now.Add(outboundRobotsDistressTTL),
 				}
 				h.putCachedOutboundRobots(cacheKey, entry, now)
-				return evalOutboundRobotsEntry(entry, ua, target)
+				return evalOutboundRobotsEntry(entry, target)
+			case classify.IsDNSNotFound("", err.Error()):
+				entry := outboundRobotsEntry{
+					distressedReason: "robots_unreachable: DNS lookup failed",
+					expiresAt:        now.Add(outboundRobotsDistressTTL),
+				}
+				h.putCachedOutboundRobots(cacheKey, entry, now)
+				return evalOutboundRobotsEntry(entry, target)
+			case errors.Is(err, context.DeadlineExceeded) || errors.Is(rctx.Err(), context.DeadlineExceeded):
+				entry := outboundRobotsEntry{
+					distressedReason: "robots_unreachable: timeout fetching robots.txt",
+					expiresAt:        now.Add(outboundRobotsDistressTTL),
+				}
+				h.putCachedOutboundRobots(cacheKey, entry, now)
+				return evalOutboundRobotsEntry(entry, target)
 			}
 			h.putCachedOutboundRobots(cacheKey, outboundRobotsEntry{
 				allowAll:  true,
@@ -526,7 +591,7 @@ func (h *RouteHandler) checkOutboundRobots(ctx context.Context, target *url.URL,
 					expiresAt:        now.Add(outboundRobotsDistressTTL),
 				}
 				h.putCachedOutboundRobots(cacheKey, entry, now)
-				return evalOutboundRobotsEntry(entry, ua, target)
+				return evalOutboundRobotsEntry(entry, target)
 			}
 			if aErr := h.validateOutboundRobotsRedirect(nextURL, targetIsLoopback); aErr != nil {
 				entry := outboundRobotsEntry{
@@ -534,7 +599,7 @@ func (h *RouteHandler) checkOutboundRobots(ctx context.Context, target *url.URL,
 					expiresAt:        now.Add(outboundRobotsDistressTTL),
 				}
 				h.putCachedOutboundRobots(cacheKey, entry, now)
-				return evalOutboundRobotsEntry(entry, ua, target)
+				return evalOutboundRobotsEntry(entry, target)
 			}
 			if hop == outboundRobotsMaxRedirects {
 				entry := outboundRobotsEntry{allowAll: true, expiresAt: now.Add(outboundRobotsMissingTTL)}
@@ -545,15 +610,15 @@ func (h *RouteHandler) checkOutboundRobots(ctx context.Context, target *url.URL,
 			continue
 		}
 
-		if resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode >= 500 {
+		if reason := politeness.RobotsUnreachable(resp.StatusCode); reason != "" {
 			_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
 			_ = resp.Body.Close()
 			entry := outboundRobotsEntry{
-				distressedReason: fmt.Sprintf("robots_unreachable: /robots.txt returned HTTP %d", resp.StatusCode),
+				distressedReason: reason,
 				expiresAt:        now.Add(outboundRobotsDistressTTL),
 			}
 			h.putCachedOutboundRobots(cacheKey, entry, now)
-			return evalOutboundRobotsEntry(entry, ua, target)
+			return evalOutboundRobotsEntry(entry, target)
 		}
 		if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 			_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
@@ -564,31 +629,54 @@ func (h *RouteHandler) checkOutboundRobots(ctx context.Context, target *url.URL,
 		}
 		raw, readErr := io.ReadAll(io.LimitReader(resp.Body, maxOutboundRobotsBytes+1))
 		_ = resp.Body.Close()
-		if readErr != nil && !errors.Is(readErr, context.DeadlineExceeded) && !errors.Is(rctx.Err(), context.DeadlineExceeded) {
-			entry := outboundRobotsEntry{
-				distressedReason: "robots_unreachable: mid-stream read error",
-				expiresAt:        now.Add(outboundRobotsDistressTTL),
+		if readErr != nil {
+			if cErr := ctx.Err(); cErr != nil {
+				return fmt.Errorf("robots_unreachable: %w", cErr)
 			}
-			h.putCachedOutboundRobots(cacheKey, entry, now)
-			return evalOutboundRobotsEntry(entry, ua, target)
+			if !errors.Is(readErr, context.DeadlineExceeded) && !errors.Is(rctx.Err(), context.DeadlineExceeded) {
+				entry := outboundRobotsEntry{
+					distressedReason: "robots_unreachable: mid-stream read error",
+					expiresAt:        now.Add(outboundRobotsDistressTTL),
+				}
+				h.putCachedOutboundRobots(cacheKey, entry, now)
+				return evalOutboundRobotsEntry(entry, target)
+			}
 		}
 		truncated := len(raw) > maxOutboundRobotsBytes || readErr != nil
 		if len(raw) > maxOutboundRobotsBytes {
 			raw = raw[:maxOutboundRobotsBytes]
 		}
+		text := string(raw)
+		if truncated {
+			text = trimToCompleteLines(text)
+		}
 		ttl := outboundRobotsRuleTTL
 		if readErr != nil {
 			ttl = outboundRobotsDistressTTL
 		}
+		exp := now.Add(ttl)
 		entry := outboundRobotsEntry{
-			body:      string(raw),
-			truncated: truncated,
-			expiresAt: now.Add(ttl),
+			rules:     politeness.ParseRobotsTxt(text, ua, exp),
+			expiresAt: exp,
 		}
 		h.putCachedOutboundRobots(cacheKey, entry, now)
-		return evalOutboundRobotsEntry(entry, ua, target)
+		return evalOutboundRobotsEntry(entry, target)
 	}
 	return nil
+}
+
+// trimToCompleteLines drops a trailing incomplete line across all Unicode line terminators.
+func trimToCompleteLines(s string) string {
+	best := -1
+	for i, r := range s {
+		if r == '\n' || r == '\r' || r == '\u0085' || r == '\u2028' || r == '\u2029' {
+			best = i + utf8.RuneLen(r)
+		}
+	}
+	if best < 0 {
+		return ""
+	}
+	return s[:best]
 }
 
 func (h *RouteHandler) getMCPDirectory(ctx context.Context, address string, headers map[string]string) (body string, status int, err error) {
@@ -602,10 +690,11 @@ func (h *RouteHandler) getMCPDirectory(ctx context.Context, address string, head
 				RespectRobots: crawl.Bool(true),
 			},
 			Requests: []crawl.Request{{
-				ID:     "mcp-dir-html",
-				URL:    address,
-				Kind:   classify.KindPage,
-				Accept: "text/html",
+				ID:                 "mcp-dir-html",
+				URL:                address,
+				Kind:               classify.KindPage,
+				Accept:             classify.DefaultHTMLFirstAccept,
+				PreferLlmsMarkdown: crawl.Bool(false),
 			}},
 		}, "", "", nil)
 		if err != nil {

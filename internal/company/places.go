@@ -227,7 +227,9 @@ func toPlace(m map[string]any) Place {
 		p.Rating = math.Round(r*10) / 10
 	}
 	if n, ok := placeNumber(m, "userRatingCount", "ratingCount", "user_ratings_total"); ok && n >= 0 && n < 1e9 {
-		p.RatingCount = int(n)
+		if count, okC := finiteInt(n); okC {
+			p.RatingCount = count
+		}
 	}
 	if loc, ok := m["location"].(map[string]any); ok {
 		lat, ok1 := placeNumber(loc, "latitude", "lat")

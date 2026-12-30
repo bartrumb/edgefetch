@@ -33,6 +33,7 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/crawl"
 	"github.com/bartrumb/edgefetch/v2/internal/errorreport"
 	"github.com/bartrumb/edgefetch/v2/internal/extract"
+	"github.com/bartrumb/edgefetch/v2/internal/fetchtool"
 	"github.com/bartrumb/edgefetch/v2/internal/hub"
 	"github.com/bartrumb/edgefetch/v2/internal/otel"
 )
@@ -63,6 +64,7 @@ func runMCPStdio(ctx context.Context, stdin io.Reader, stdout, stderr io.Writer,
 	silentLog := slog.New(slog.NewJSONHandler(io.Discard, nil))
 	crawler := crawl.NewCrawler(deps.transport, deps.allow, ua, silentLog)
 	attachBrowserEgress(crawler, deps.proxy)
+	crawler.SetDisableInteractJS(resolveDisableInteractJS(deps.getenv, nil))
 	otelExp := otel.NewExporterFromEnv(deps.getenv, "edgefetch-mcp-stdio", agent.Version, newHubTransport())
 	crawler.SetOtelExporter(otelExp)
 	defer func() { _ = crawler.Close() }()
@@ -160,8 +162,14 @@ func runMCPStdio(ctx context.Context, stdin io.Reader, stdout, stderr io.Writer,
 								"type":     "object",
 								"required": []string{"url"},
 								"properties": map[string]any{
-									"url":  map[string]any{"type": "string"},
-									"kind": map[string]any{"type": "string", "enum": []string{"scrape", "render", "pdf", "json", "page", "text"}},
+									"url":           map[string]any{"type": "string"},
+									"kind":          map[string]any{"type": "string", "enum": []string{"page", "text", "json", "feed", "scrape", "render", "pdf"}},
+									"accept":        map[string]any{"type": "string"},
+									"includeBody":   map[string]any{"type": "boolean", "default": true},
+									"allowLarge":    map[string]any{"type": "boolean", "default": false},
+									"maxChars":      map[string]any{"type": "integer"},
+									"maxBytes":      map[string]any{"type": "integer"},
+									"respectRobots": map[string]any{"type": "boolean", "default": true},
 								},
 							},
 						},
@@ -172,9 +180,15 @@ func runMCPStdio(ctx context.Context, stdin io.Reader, stdout, stderr io.Writer,
 								"type":     "object",
 								"required": []string{"urls"},
 								"properties": map[string]any{
-									"urls":        map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "minItems": 1, "maxItems": 25},
-									"includeBody": map[string]any{"type": "boolean", "default": false},
-									"kind":        map[string]any{"type": "string", "enum": []string{"scrape", "json", "page", "text"}},
+									"urls":          map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "minItems": 1, "maxItems": 25},
+									"includeBody":   map[string]any{"type": "boolean", "default": false},
+									"kind":          map[string]any{"type": "string", "enum": []string{"page", "text", "json", "feed"}},
+									"accept":        map[string]any{"type": "string"},
+									"allowLarge":    map[string]any{"type": "boolean", "default": false},
+									"previewBytes":  map[string]any{"type": "integer"},
+									"maxChars":      map[string]any{"type": "integer"},
+									"maxBytes":      map[string]any{"type": "integer"},
+									"respectRobots": map[string]any{"type": "boolean", "default": true},
 								},
 							},
 						},
@@ -185,9 +199,10 @@ func runMCPStdio(ctx context.Context, stdin io.Reader, stdout, stderr io.Writer,
 								"type":     "object",
 								"required": []string{"url"},
 								"properties": map[string]any{
-									"url":    map[string]any{"type": "string", "description": "Origin or page https:// URL to map"},
-									"search": map[string]any{"type": "string", "description": "Optional substring filter on discovered URLs"},
-									"limit":  map[string]any{"type": "integer", "default": 100},
+									"url":             map[string]any{"type": "string", "description": "Origin or page https:// URL to map"},
+									"search":          map[string]any{"type": "string", "description": "Optional substring filter on discovered URLs"},
+									"limit":           map[string]any{"type": "integer", "default": 100},
+									"includeExternal": map[string]any{"type": "boolean", "default": false, "description": "Include URLs outside the target host/subdomain"},
 								},
 							},
 						},
@@ -472,8 +487,8 @@ func executeMCPStdioToolCallWithArtifacts(
 		var out map[string]any
 		if rawMD := res.Markdown; rawMD != "" && utf8.RuneCountInString(rawMD) > capRunes {
 			artID := artifacts.put(rawMD, true)
-			res.Markdown = truncateUTF8Safe(rawMD, capRunes)
-			sanitizeStandaloneCrawlResult(&res)
+			sliced, _ := extract.SliceMarkdown(rawMD, 0, capRunes)
+			res.Markdown = sliced
 			nextOff := len(res.Markdown)
 			rawJSON, _ := json.Marshal(res)
 			_ = json.Unmarshal(rawJSON, &out)
@@ -497,142 +512,40 @@ func executeMCPStdioToolCallWithArtifacts(
 		} else {
 			txt = marshalJSONNoEscapeHTML(res, "  ")
 		}
-		isErr = res.Outcome != classify.OutcomeOK
+		isNon2xx := res.Status != 0 && (res.Status < 200 || res.Status >= 300)
+		isEmptyMD := res.Outcome == classify.OutcomeOK && !isNon2xx && strings.TrimSpace(res.Markdown) == ""
+		isErr = res.Outcome != classify.OutcomeOK || isNon2xx || isEmptyMD
 		if isErr {
 			errMsg = res.Problem
 			if errMsg == "" {
-				errMsg = string(res.Outcome)
+				switch {
+				case isNon2xx:
+					errMsg = fmt.Sprintf("non_2xx_status status=%d", res.Status)
+				case isEmptyMD:
+					errMsg = "empty_content"
+				default:
+					errMsg = string(res.Outcome)
+				}
 			}
 		}
 		return stdioToolResult(id, txt, isErr)
 
 	case "fetch_url":
-		var fp struct {
-			URL  string `json:"url"`
-			Kind string `json:"kind"`
-		}
-		_ = json.Unmarshal(arguments, &fp)
-		if fp.URL != "" {
-			toolSpan.SetAttribute("url.full", fp.URL)
-		}
-		k := classify.Kind(fp.Kind)
-		if k == "" {
-			k = classify.KindScrape
-		}
-		call := crawl.FetchCall{
-			MaxSeconds: 45,
-			Options:    crawl.Options{Concurrency: 1, IncludeBody: true, RespectRobots: crawl.Bool(true)},
-			Requests:   []crawl.Request{{ID: "stdio-1", URL: strings.TrimSpace(fp.URL), Kind: k}},
-		}
-		if code, msg, ok := crawl.ValidateCallWithCrawler(crawler, call, deps.allow); !ok {
-			isErr = true
-			errMsg = code + ": " + msg
-			return stdioToolResult(id, errMsg, true)
-		}
-		rep := crawl.ExecuteCallWithTrace(callCtx, crawler, call, traceHdr, silentLog, nil)
-		isErr = len(rep.Results) == 0 || rep.Results[0].Outcome != classify.OutcomeOK
-		if isErr {
-			if len(rep.Results) == 0 {
-				errMsg = "empty_reply"
-			} else if rep.Results[0].Problem != "" {
-				errMsg = rep.Results[0].Problem
-			} else {
-				errMsg = string(rep.Results[0].Outcome)
-			}
-		}
-		var fetchOut map[string]any
-		if len(rep.Results) > 0 && rep.Results[0].Body != "" {
-			rawBody := rep.Results[0].Body
-			artID := artifacts.put(rawBody, false)
-			if utf8.RuneCountInString(rawBody) > localInlineMaxRunes {
-				rep.Results[0].Body = truncateUTF8Safe(rawBody, localInlineMaxRunes)
-				rep.Results[0].Truncated = true
-				nextOff := len(rep.Results[0].Body)
-				rawJSON, _ := json.Marshal(rep)
-				_ = json.Unmarshal(rawJSON, &fetchOut)
-				if fetchOut == nil {
-					fetchOut = map[string]any{}
-				}
-				fetchOut["truncated"] = true
-				fetchOut["nextOffset"] = nextOff
-				if artID != "" {
-					fetchOut["artifactId"] = artID
-					fetchOut["nextCall"] = map[string]any{
-						"tool":      "read_artifact",
-						"arguments": map[string]any{"artifactId": artID, "offset": nextOff},
-					}
-				}
-			} else if artID != "" {
-				rawJSON, _ := json.Marshal(rep)
-				_ = json.Unmarshal(rawJSON, &fetchOut)
-				if fetchOut == nil {
-					fetchOut = map[string]any{}
-				}
-				fetchOut["artifactId"] = artID
-			}
-		}
-		var txt string
-		if fetchOut != nil {
-			txt = marshalJSONNoEscapeHTML(fetchOut, "  ")
-		} else {
-			txt = marshalJSONNoEscapeHTML(rep, "  ")
-		}
-		return stdioToolResult(id, txt, isErr)
+		resp, failed, msg := executeStdioFetchTool(callCtx, id, false, arguments, toolSpan, traceHdr, crawler, deps, silentLog, artifacts)
+		isErr, errMsg = failed, msg
+		return resp
 
 	case "fetch_batch":
-		var bp struct {
-			URLs        []string `json:"urls"`
-			IncludeBody bool     `json:"includeBody"`
-			Kind        string   `json:"kind"`
-		}
-		_ = json.Unmarshal(arguments, &bp)
-		toolSpan.SetAttribute("crawler.requests", len(bp.URLs))
-		if len(bp.URLs) == 0 || len(bp.URLs) > 25 {
-			isErr = true
-			errMsg = "invalid_urls: provide 1 to 25 https:// URLs"
-			return stdioToolResult(id, errMsg, true)
-		}
-		toolSpan.SetAttribute("url.full", bp.URLs[0])
-		k := classify.Kind(bp.Kind)
-		if k == "" {
-			k = classify.KindScrape
-		}
-		reqs := make([]crawl.Request, 0, len(bp.URLs))
-		for i, rawU := range bp.URLs {
-			reqs = append(reqs, crawl.Request{
-				ID:   fmt.Sprintf("batch-%d", i+1),
-				URL:  strings.TrimSpace(rawU),
-				Kind: k,
-			})
-		}
-		call := crawl.FetchCall{
-			MaxSeconds: 60,
-			Options:    crawl.Options{Concurrency: 2, IncludeBody: bp.IncludeBody, RespectRobots: crawl.Bool(true)},
-			Requests:   reqs,
-		}
-		if code, msg, ok := crawl.ValidateCallWithCrawler(crawler, call, deps.allow); !ok {
-			isErr = true
-			errMsg = code + ": " + msg
-			return stdioToolResult(id, errMsg, true)
-		}
-		rep := crawl.ExecuteCallWithTrace(callCtx, crawler, call, traceHdr, silentLog, nil)
-		if bp.IncludeBody {
-			for i := range rep.Results {
-				rep.Results[i].Body = truncateUTF8Safe(rep.Results[i].Body, 3072)
-			}
-		}
-		isErr = len(rep.Results) == 0 || !slices.ContainsFunc(rep.Results, func(r crawl.Result) bool { return r.Outcome == classify.OutcomeOK })
-		if isErr {
-			errMsg = "all_fetches_failed"
-		}
-		txt := marshalJSONNoEscapeHTML(rep, "  ")
-		return stdioToolResult(id, txt, isErr)
+		resp, failed, msg := executeStdioFetchTool(callCtx, id, true, arguments, toolSpan, traceHdr, crawler, deps, silentLog, artifacts)
+		isErr, errMsg = failed, msg
+		return resp
 
 	case "map":
 		var mp struct {
-			URL    string `json:"url"`
-			Search string `json:"search"`
-			Limit  int    `json:"limit"`
+			URL             string `json:"url"`
+			Search          string `json:"search"`
+			Limit           int    `json:"limit"`
+			IncludeExternal bool   `json:"includeExternal"`
 		}
 		_ = json.Unmarshal(arguments, &mp)
 		if mp.URL != "" {
@@ -647,6 +560,7 @@ func executeMCPStdioToolCallWithArtifacts(
 		if mp.Limit <= 0 || mp.Limit > 500 {
 			mp.Limit = 100
 		}
+		targetHost := uParsed.Hostname()
 		origin := "https://" + uParsed.Host
 		defaultSitemap := origin + "/sitemap.xml"
 		call := crawl.FetchCall{
@@ -673,12 +587,25 @@ func executeMCPStdioToolCallWithArtifacts(
 				continue
 			}
 			for _, line := range strings.Split(r.Body, "\n") {
+				if hash := strings.IndexByte(line, '#'); hash >= 0 {
+					line = line[:hash]
+				}
 				trimmed := strings.TrimSpace(line)
 				if len(trimmed) < 8 || !strings.EqualFold(trimmed[:8], "sitemap:") {
 					continue
 				}
 				smURL := strings.TrimSpace(trimmed[8:])
 				if !strings.HasPrefix(strings.ToLower(smURL), "https://") {
+					continue
+				}
+				smParsed, pErr := url.Parse(smURL)
+				if pErr != nil || smParsed.Scheme != "https" || smParsed.Host == "" {
+					continue
+				}
+				if !isSameOrSubdomain(smParsed.Hostname(), targetHost) {
+					continue
+				}
+				if deps.allow != nil && deps.allow(smParsed) != nil {
 					continue
 				}
 				if _, dup := seenSitemaps[smURL]; dup || len(extraSitemapReqs) >= 3 {
@@ -713,6 +640,12 @@ func executeMCPStdioToolCallWithArtifacts(
 			cand = strings.TrimSpace(cand)
 			if !strings.HasPrefix(cand, "https://") || len(links) >= mp.Limit {
 				return
+			}
+			if !mp.IncludeExternal {
+				cu, err := url.Parse(cand)
+				if err != nil || !isSameOrSubdomain(cu.Hostname(), targetHost) {
+					return
+				}
 			}
 			if filterLower != "" && !strings.Contains(strings.ToLower(cand), filterLower) {
 				return
@@ -829,9 +762,18 @@ func executeMCPStdioToolCallWithArtifacts(
 			}
 			formatStandaloneDataDoc(&res)
 			sanitizeStandaloneCrawlResult(&res)
-			if res.Outcome != classify.OutcomeOK {
+			isNon2xx := res.Status != 0 && (res.Status < 200 || res.Status >= 300)
+			if res.Outcome != classify.OutcomeOK || isNon2xx || strings.TrimSpace(res.Markdown) == "" {
+				prob := res.Problem
+				if prob == "" {
+					if isNon2xx {
+						prob = fmt.Sprintf("non_2xx_status status=%d", res.Status)
+					} else if res.Outcome == classify.OutcomeOK {
+						prob = "empty_content"
+					}
+				}
 				failed = append(failed, map[string]any{
-					"url": uStr, "status": res.Status, "outcome": res.Outcome, "problem": res.Problem,
+					"url": uStr, "status": res.Status, "outcome": res.Outcome, "problem": prob,
 				})
 				continue
 			}
@@ -868,6 +810,7 @@ func executeMCPStdioToolCallWithArtifacts(
 		return stdioToolResult(id, marshalJSONNoEscapeHTML(out, "  "), isErr)
 
 	case "read_artifact":
+		started := time.Now()
 		var rp struct {
 			ArtifactID string `json:"artifactId"`
 			Offset     int    `json:"offset"`
@@ -880,7 +823,7 @@ func executeMCPStdioToolCallWithArtifacts(
 			isErr = true
 			errMsg = "artifact_not_found"
 			return stdioToolResult(id, marshalJSONNoEscapeHTML(map[string]any{
-				"ok": false, "error": "artifact_not_found", "message": "Artifact not found or evicted from local stdio session store.",
+				"ok": false, "error": "artifact_not_found", "message": "Artifact not found or evicted from local stdio session store.", "retryable": false, "via": "local", "durationMs": time.Since(started).Milliseconds(),
 			}, "  "), true)
 		}
 		if rp.Offset < 0 {
@@ -904,8 +847,11 @@ func executeMCPStdioToolCallWithArtifacts(
 			end--
 		}
 		fmtOut := "raw"
+		fmtFallback := ""
 		if ent.markdown && rp.Format != "raw" {
 			fmtOut = "markdown"
+		} else if rp.Format == "markdown" && !ent.markdown {
+			fmtFallback = "raw_no_derived_markdown"
 		}
 		hasMore := end < total
 		var nextOff any
@@ -921,6 +867,11 @@ func executeMCPStdioToolCallWithArtifacts(
 			"nextOffset": nextOff,
 			"hasMore":    hasMore,
 			"totalChars": total,
+			"via":        "local",
+			"durationMs": time.Since(started).Milliseconds(),
+		}
+		if fmtFallback != "" {
+			out["formatFallback"] = fmtFallback
 		}
 		if clamped {
 			out["offsetClamped"] = true
@@ -989,19 +940,245 @@ var (
 	reMarkdownHTTPURL = regexp.MustCompile(`\]\((https://[^)\s]+)\)`)
 )
 
-// truncateUTF8Safe slices a UTF-8 string cleanly at `maxRunes` characters without ever splitting a multi-byte UTF-8 rune.
-func truncateUTF8Safe(s string, maxRunes int) string {
-	if maxRunes <= 0 || utf8.RuneCountInString(s) <= maxRunes {
+func executeStdioFetchTool(
+	callCtx context.Context,
+	id any,
+	batch bool,
+	arguments json.RawMessage,
+	toolSpan *otel.ActiveSpan,
+	traceHdr http.Header,
+	crawler *crawl.Crawler,
+	deps cliDeps,
+	silentLog *slog.Logger,
+	artifacts *localArtifactStore,
+) (map[string]any, bool, string) {
+	started := time.Now()
+	var args map[string]any
+	if len(arguments) > 0 {
+		_ = json.Unmarshal(arguments, &args)
+	}
+	if args == nil {
+		args = map[string]any{}
+	}
+	if batch {
+		if urls, ok := args["urls"].([]any); ok {
+			toolSpan.SetAttribute("crawler.requests", len(urls))
+			if len(urls) > 0 {
+				if first, ok := urls[0].(string); ok && first != "" {
+					toolSpan.SetAttribute("url.full", first)
+				} else if m, ok := urls[0].(map[string]any); ok {
+					if first, ok := m["url"].(string); ok && first != "" {
+						toolSpan.SetAttribute("url.full", first)
+					}
+				}
+			}
+		}
+	} else if rawU, ok := args["url"].(string); ok && rawU != "" {
+		toolSpan.SetAttribute("url.full", rawU)
+	}
+
+	planArgs := make(map[string]any, len(args)+1)
+	for k, v := range args {
+		planArgs[k] = v
+	}
+	if batch && planArgs["previewBytes"] == nil {
+		if mc := planArgs["maxChars"]; mc != nil {
+			planArgs["previewBytes"] = mc
+		} else if planArgs["allowLarge"] == true {
+			planArgs["previewBytes"] = float64(64 << 10)
+		}
+	}
+	explicitKind, _ := args["kind"].(string)
+	explicitKind = strings.ToLower(strings.TrimSpace(explicitKind))
+	overrideKind := !batch && (explicitKind == string(classify.KindScrape) || explicitKind == string(classify.KindRender) || explicitKind == string(classify.KindPDF))
+	explicitAccept, _ := args["accept"].(string)
+	explicitAccept = strings.TrimSpace(explicitAccept)
+
+	plan := fetchtool.NewPlan(fetchtool.Call{
+		Batch:   batch,
+		Args:    planArgs,
+		Caller:  "owner",
+		Private: false,
+		Allow:   deps.allow,
+	}, time.Now())
+	if plan.Problem != "" {
+		out := map[string]any{"ok": false, "error": plan.Problem, "retryable": false, "via": "local", "durationMs": time.Since(started).Milliseconds()}
+		return stdioToolResult(id, marshalJSONNoEscapeHTML(out, "  "), true), true, plan.Problem
+	}
+	if plan.Answer != nil {
+		ans := make(map[string]any, len(plan.Answer)+2)
+		for k, v := range plan.Answer {
+			ans[k] = v
+		}
+		if ans["via"] == nil {
+			ans["via"] = "local"
+		}
+		if ans["durationMs"] == nil {
+			ans["durationMs"] = time.Since(started).Milliseconds()
+		}
+		msg := ""
+		if plan.IsError {
+			if e, ok := ans["error"].(string); ok {
+				msg = e
+			}
+			if ans["retryable"] == nil {
+				ans["retryable"] = false
+			}
+		}
+		return stdioToolResult(id, marshalJSONNoEscapeHTML(ans, "  "), plan.IsError), plan.IsError, msg
+	}
+
+	call := crawl.FetchCall{MaxSeconds: plan.MaxSeconds}
+	stdioConvertJSON(plan.Options, &call.Options)
+	stdioConvertJSON(plan.Requests, &call.Requests)
+	if overrideKind && len(call.Requests) > 0 {
+		call.Requests[0].Kind = classify.Kind(explicitKind)
+		call.Requests[0].KindAuto = false
+		call.Requests[0].Accept = explicitAccept
+	}
+	if code, msg, ok := crawl.ValidateCallWithCrawler(crawler, call, deps.allow); !ok {
+		out := map[string]any{"ok": false, "error": code, "message": msg, "retryable": false, "via": "local", "durationMs": time.Since(started).Milliseconds()}
+		return stdioToolResult(id, marshalJSONNoEscapeHTML(out, "  "), true), true, code + ": " + msg
+	}
+
+	rep := crawl.ExecuteCallWithTrace(callCtx, crawler, call, traceHdr, silentLog, nil)
+	views := make([]fetchtool.Result, len(rep.Results))
+	results := make([]map[string]any, len(rep.Results))
+	for i, r := range rep.Results {
+		body := r.Body
+		r.Body = ""
+		stdioConvertJSON(r, &results[i])
+		stdioConvertJSON(r, &views[i])
+		if body != "" {
+			results[i]["body"] = body
+		}
+		views[i].BodyLength = len(body)
+		shown := plan.IncludeBody && len(body) <= plan.InlineChars
+		if !shown && body != "" && r.BodyEncoding != "base64" && !r.Truncated && r.Outcome == classify.OutcomeOK && r.ArtifactSet == nil {
+			if artID := artifacts.put(body, false); artID != "" {
+				views[i].Artifact.BlobSHA256 = artID
+			}
+		}
+		if (r.Outcome != classify.OutcomeOK || r.Status == http.StatusForbidden) && r.BodyEncoding != "base64" {
+			views[i].Body = truncateUTF8Bytes(body, plan.ErrorPageChars)
+		}
+	}
+	var summary map[string]any
+	stdioConvertJSON(rep.Summary, &summary)
+	reply := plan.Finish(http.StatusOK, views, summary, time.Now())
+	for i, changes := range reply.Changes {
+		applyStdioFetchChanges(results[i], changes, len(views[i].Body))
+	}
+	if !plan.Batch && len(results) == 1 && results[0]["nextCall"] != nil {
+		reply.Fields["nextCall"] = results[0]["nextCall"]
+	}
+	for _, refused := range plan.Refused {
+		at := min(refused.Index, len(results))
+		results = append(results[:at], append([]map[string]any{refused.Result}, results[at:]...)...)
+	}
+	answer := reply.Fields
+	answer["results"] = results
+	answer["summary"] = reply.Summary
+	answer["via"] = "local"
+	answer["durationMs"] = max(rep.DurationMs, time.Since(started).Milliseconds())
+
+	var isErr bool
+	var errMsg string
+	if !batch {
+		isErr = reply.IsError || len(results) == 0 || results[0]["outcome"] != "ok"
+		if isErr {
+			if len(results) == 0 {
+				errMsg = "empty_reply"
+			} else if p, ok := results[0]["problem"].(string); ok && p != "" {
+				errMsg = p
+			} else if o, ok := results[0]["outcome"].(string); ok && o != "" {
+				errMsg = o
+			} else {
+				errMsg = "fetch_failed"
+			}
+			if answer["error"] == nil {
+				answer["error"] = errMsg
+			}
+			if answer["retryable"] == nil {
+				retryable := false
+				if b, ok := results[0]["blocked"].(map[string]any); ok {
+					retryable = b["retryable"] == true
+				}
+				answer["retryable"] = retryable
+			}
+		}
+	} else {
+		anyOK := slices.ContainsFunc(results, func(m map[string]any) bool { return m["outcome"] == "ok" })
+		isErr = reply.IsError || len(results) == 0 || !anyOK
+		if isErr {
+			errMsg = "all_fetches_failed"
+			if answer["error"] == nil {
+				answer["error"] = errMsg
+			}
+			if answer["retryable"] == nil {
+				answer["retryable"] = false
+			}
+		}
+	}
+	if isErr {
+		answer["ok"] = false
+	}
+	return stdioToolResult(id, marshalJSONNoEscapeHTML(answer, "  "), isErr), isErr, errMsg
+}
+
+func stdioConvertJSON(from, to any) {
+	if raw, err := json.Marshal(from); err == nil {
+		_ = json.Unmarshal(raw, to)
+	}
+}
+
+func applyStdioFetchChanges(result, changes map[string]any, seen int) {
+	for field, value := range changes {
+		if start, ok := value.(string); ok && field == "body" {
+			whole, _ := result["body"].(string)
+			if seen <= len(whole) {
+				value = start + whole[seen:]
+			} else {
+				value = start
+			}
+		}
+		if value == nil {
+			delete(result, field)
+		} else {
+			result[field] = value
+		}
+	}
+	body, shown := result["body"].(string)
+	if next, ok := changes["nextOffset"].(int); ok && shown {
+		body = truncateUTF8Bytes(body, next)
+		result["body"], result["nextOffset"] = body, len(body)
+		if nc, ok := result["nextCall"].(map[string]any); ok {
+			if ncArgs, ok := nc["arguments"].(map[string]any); ok {
+				ncArgs["offset"] = len(body)
+			}
+		}
+	}
+}
+
+func truncateUTF8Bytes(s string, maxBytes int) string {
+	if maxBytes <= 0 || len(s) <= maxBytes {
 		return s
 	}
-	count := 0
-	for idx := range s {
-		if count == maxRunes {
-			return s[:idx]
-		}
-		count++
+	cut := maxBytes
+	for cut > 0 && !utf8.RuneStart(s[cut]) {
+		cut--
 	}
-	return s
+	return s[:cut]
+}
+
+func resolveDisableInteractJS(getenv func(string) string, args []string) bool {
+	if hasFlag(args, "--disable-interact-js") {
+		return true
+	}
+	if getenv == nil {
+		return false
+	}
+	return isTruthyEnv(getenv("EDGEFETCH_DISABLE_INTERACT_JS")) || isTruthyEnv(getenv("CRAWLER_DISABLE_INTERACT_JS"))
 }
 
 func marshalJSONNoEscapeHTML(v any, indent string) string {
@@ -1295,6 +1472,7 @@ func runServeModeWithDeps(ctx context.Context, args []string, stdout, stderr io.
 	log := slog.New(slog.NewJSONHandler(stdout, nil))
 	crawler := crawl.NewCrawler(rt, allowFn, cliUserAgent(deps.getenv), log)
 	attachBrowserEgress(crawler, deps.proxy)
+	crawler.SetDisableInteractJS(resolveDisableInteractJS(deps.getenv, args))
 	otelExp := otel.NewExporterFromEnv(deps.getenv, "edgefetch-serve", agent.Version, newHubTransport())
 	crawler.SetOtelExporter(otelExp)
 	defer func() { _ = crawler.Close() }()
@@ -1377,7 +1555,7 @@ func runDesktopModeWithDeps(ctx context.Context, args []string, stdout, stderr i
 	log := slog.New(slog.NewJSONHandler(stdout, nil))
 	crawler := crawl.NewCrawler(rt, allowFn, cliUserAgent(deps.getenv), log)
 	attachBrowserEgress(crawler, deps.proxy)
-	crawler.SetDisableInteractJS(isTruthyEnv(deps.getenv("EDGEFETCH_DISABLE_INTERACT_JS")) || hasFlag(args, "--disable-interact-js"))
+	crawler.SetDisableInteractJS(resolveDisableInteractJS(deps.getenv, args))
 	otelExp := otel.NewExporterFromEnv(deps.getenv, "edgefetch-desktop", agent.Version, newHubTransport())
 	crawler.SetOtelExporter(otelExp)
 	defer func() { _ = crawler.Close() }()

@@ -17,23 +17,25 @@ htmlRoutes:
     mode: dom
     match:
       optionalLeadingLocale: true
-      exactSegments: false
       reservedFirstSegment:
         - typo3
       anyOf:
-        - pathSegments:
+        - exactSegments: false
+          pathSegments:
             - product-detail
             - param: slug
               charset: url_seg
               minLen: 1
               maxLen: 160
-        - pathSegments:
+        - exactSegments: false
+          pathSegments:
             - produktdetail
             - param: slug
               charset: url_seg
               minLen: 1
               maxLen: 160
-        - pathSegments:
+        - exactSegments: false
+          pathSegments:
             - products
             - detail
             - param: slug

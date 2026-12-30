@@ -195,13 +195,20 @@ func trimmed(v any) string {
 
 func rawOf(v any) json.RawMessage { return compact(v) }
 
-// wholeOf is a number argument without its fraction, or 0.
+// wholeOf is a number argument without its fraction, clamped to 32-bit int range, or 0.
 func wholeOf(raw json.RawMessage) int {
 	var n float64
-	if json.Unmarshal(raw, &n) != nil || math.Abs(n) > 1<<52 {
+	if json.Unmarshal(raw, &n) != nil || math.IsNaN(n) || math.IsInf(n, 0) || math.Abs(n) > 1<<52 {
 		return 0
 	}
-	return int(math.Floor(n))
+	f := math.Floor(n)
+	if f > math.MaxInt32 {
+		return math.MaxInt32
+	}
+	if f < math.MinInt32 {
+		return math.MinInt32
+	}
+	return int(f)
 }
 
 func isTrue(raw json.RawMessage) bool { return string(raw) == "true" }

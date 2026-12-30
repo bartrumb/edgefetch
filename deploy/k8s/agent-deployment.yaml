@@ -27,11 +27,18 @@ spec:
         runAsNonRoot: true
         runAsUser: 65532
         runAsGroup: 65532
+        # RuntimeDefault blocks unshare/clone(CLONE_NEWUSER) required by Chromium's user-namespace sandbox, so this
+        # Deployment sets EDGEFETCH_ALLOW_NO_SANDBOX="1" below and relies on RuntimeDefault seccomp + NetworkPolicy +
+        # non-root UID 65532 + readOnlyRootFilesystem + dropped capabilities for isolation.
+        # To keep Chromium's in-pod user-namespace sandbox enabled instead, install deploy/seccomp/chromium-sandbox.json
+        # on nodes, switch seccompProfile to `type: Localhost` (`localhostProfile: profiles/chromium-sandbox.json`),
+        # and remove EDGEFETCH_ALLOW_NO_SANDBOX. For HTTP-only workers (no browser), use `:lite` instead of `:latest`.
         seccompProfile:
           type: RuntimeDefault
       containers:
         - name: agent
           # Pin to a specific release version or digest in production instead of floating :latest.
+          # Switch to ghcr.io/bartrumb/edgefetch-agent:lite for distroless HTTP-only workers without Chromium.
           image: ghcr.io/bartrumb/edgefetch-agent:latest
           args: ["--mode=agent"]
           securityContext:
@@ -42,6 +49,8 @@ spec:
           volumeMounts:
             - name: tmp
               mountPath: /tmp
+            - name: dshm
+              mountPath: /dev/shm
           env:
             - name: EDGEFETCH_HUB_URL
               valueFrom:
@@ -57,6 +66,8 @@ spec:
               valueFrom:
                 fieldRef:
                   fieldPath: metadata.name
+            - name: EDGEFETCH_ALLOW_NO_SANDBOX
+              value: "1"
             - name: GOMEMLIMIT
               value: "384MiB"
           resources:
@@ -69,6 +80,10 @@ spec:
       volumes:
         - name: tmp
           emptyDir: {}
+        - name: dshm
+          emptyDir:
+            medium: Memory
+            sizeLimit: 128Mi
 ---
 # Zero-Trust CNI NetworkPolicy:
 # 1. Blocks ALL inbound traffic (zero ingress ports).
@@ -120,9 +135,12 @@ spec:
         - ipBlock:
             cidr: ::/0
             except:
+              - ::/128
               - ::1/128
+              - 64:ff9b::/96
               - fc00::/7
               - fe80::/10
+              - ff00::/8
               - ::ffff:0:0/96
       ports:
         - protocol: TCP

@@ -18,7 +18,11 @@ match:
     reserved:
       - www
       - app
-  maxSegments: 1
+  pathEquals:
+    - ""
+    - /
+    - /apply
+    - /apply/
 
 twin:
   id: jazzhr

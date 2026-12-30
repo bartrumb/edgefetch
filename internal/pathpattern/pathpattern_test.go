@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 )
 
 func TestValidate(t *testing.T) {
@@ -64,5 +65,29 @@ func TestCompileNeverPanicsAndUTF8SafeSubjectTruncation(t *testing.T) {
 	reSet := Compile([]string{"^/a+"})
 	if !reSet.Match(multi) {
 		t.Fatal("expected UTF-8 safe match")
+	}
+}
+
+func TestCompiledInstructionCapAndUTF8ErrorTruncation(t *testing.T) {
+	// Valid Perl syntax that expands past the compiled instruction cap.
+	complexPattern := "a{600}b{600}"
+	if _, msg, ok := Validate([]any{complexPattern}, "includePaths"); ok || !strings.Contains(msg, "invalid or unsafe regular expression") {
+		t.Fatalf("Validate(%q) = ok=%v msg=%q; want rejection", complexPattern, ok, msg)
+	}
+	if set := Compile([]string{complexPattern}); !set.Empty() || set.Match(strings.Repeat("a", 600)+strings.Repeat("b", 600)) {
+		t.Fatalf("Compile(%q) must skip over-complex pattern", complexPattern)
+	}
+
+	// Invalid regex whose multibyte UTF-8 rune straddles byte 80 must truncate on a rune boundary.
+	invalidMulti := "(" + strings.Repeat("a", 77) + "😀tail"
+	_, msg, ok := Validate([]any{invalidMulti}, "excludePaths")
+	if ok {
+		t.Fatal("expected invalid regex to be rejected")
+	}
+	if !utf8.ValidString(msg) {
+		t.Fatalf("Validate error message contains invalid UTF-8: %q", msg)
+	}
+	if strings.Contains(msg, "tail") {
+		t.Fatalf("Validate error message was not truncated: %q", msg)
 	}
 }

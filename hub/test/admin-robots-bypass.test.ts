@@ -665,3 +665,90 @@ test('when the robots setting cannot be read, the copy in D1 is not used instead
   invalidateRobotsBypassCache();
   metaDb.close();
 });
+
+test('fresh META D1 read initializes hub_settings before SELECT without prior write', async () => {
+  const metaDb = new NodeSqliteD1Database(':memory:');
+  const selectErrors: unknown[] = [];
+  const wrappedMetaDb = {
+    prepare(sql: string) {
+      const stmt = metaDb.prepare(sql);
+      return {
+        bind(...args: unknown[]) {
+          const bound = stmt.bind(...args);
+          return {
+            ...bound,
+            async first<T = unknown>() {
+              try {
+                return await bound.first<T>();
+              } catch (err) {
+                selectErrors.push(err);
+                throw err;
+              }
+            },
+          };
+        },
+        run: () => stmt.run(),
+        all: <T = unknown>() => stmt.all<T>(),
+        first: <T = unknown>() => stmt.first<T>(),
+      };
+    },
+  };
+
+  invalidateRobotsBypassCache();
+  const hosts = await getEffectiveRobotsBypassHosts({
+    envRaw: 'env.owned-acme.com',
+    metaDb: wrappedMetaDb as unknown as D1Database,
+    getHubSetting: async () => null,
+  });
+  assert.deepEqual(hosts, ['env.owned-acme.com']);
+  assert.deepEqual(selectErrors, [], 'SELECT on fresh META D1 must not throw no such table: hub_settings');
+
+  const tableRow = await metaDb
+    .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'hub_settings'")
+    .first<{ name?: string }>();
+  assert.equal(tableRow?.name, 'hub_settings');
+  invalidateRobotsBypassCache();
+  metaDb.close();
+});
+
+test('robots-bypass effective cache isolates object scopes and bounds string scopes at 32 entries', async () => {
+  invalidateRobotsBypassCache();
+  let reads = 0;
+  const scopeA = {};
+  const scopeB = {};
+
+  const depsFor = (cacheScope: object | string) => ({
+    cacheScope,
+    envRaw: 'env.owned-acme.com',
+    getHubSetting: async () => {
+      reads++;
+      return null;
+    },
+  });
+
+  // Object scopes cache independently and clear cleanly on invalidation.
+  assert.deepEqual(await getEffectiveRobotsBypassHosts(depsFor(scopeA), 1_000), ['env.owned-acme.com']);
+  assert.deepEqual(await getEffectiveRobotsBypassHosts(depsFor(scopeA), 2_000), ['env.owned-acme.com']);
+  assert.equal(reads, 1);
+  assert.deepEqual(await getEffectiveRobotsBypassHosts(depsFor(scopeB), 2_000), ['env.owned-acme.com']);
+  assert.equal(reads, 2);
+
+  invalidateRobotsBypassCache();
+  assert.deepEqual(await getEffectiveRobotsBypassHosts(depsFor(scopeA), 2_500), ['env.owned-acme.com']);
+  assert.equal(reads, 3);
+
+  // String scopes are capped at 32 entries: inserting 33 distinct string scopes evicts the oldest one.
+  reads = 0;
+  for (let i = 0; i < 33; i++) {
+    await getEffectiveRobotsBypassHosts(depsFor(`scope-${i}`), 10_000);
+  }
+  assert.equal(reads, 33);
+  // Most recent scope is still cached (0 extra reads).
+  await getEffectiveRobotsBypassHosts(depsFor('scope-32'), 10_500);
+  assert.equal(reads, 33);
+  // Oldest scope (`scope-0`) was evicted and must re-read storage.
+  await getEffectiveRobotsBypassHosts(depsFor('scope-0'), 10_500);
+  assert.equal(reads, 34);
+
+  invalidateRobotsBypassCache();
+});

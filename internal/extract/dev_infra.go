@@ -53,7 +53,9 @@ func devInfraStringVal(v any) string {
 			return ""
 		}
 		if tv == math.Trunc(tv) {
-			return strconv.FormatInt(int64(tv), 10)
+			if n, ok := safeFloatToInt64(tv); ok {
+				return strconv.FormatInt(n, 10)
+			}
 		}
 		return strconv.FormatFloat(tv, 'f', -1, 64)
 	case int:
@@ -256,8 +258,13 @@ func devInfraFormatAPIsGuruListBounded(rawBody, origURL string) (*DeclarativeFor
 				vObj = devInfraNestedMap(versMap, preferred)
 			}
 			if vObj == nil {
-				for _, rv := range versMap {
-					if vm, okVM := rv.(map[string]any); okVM {
+				vKeys := make([]string, 0, len(versMap))
+				for vk := range versMap {
+					vKeys = append(vKeys, vk)
+				}
+				sort.Strings(vKeys)
+				for _, vk := range vKeys {
+					if vm, okVM := versMap[vk].(map[string]any); okVM {
 						vObj = vm
 						break
 					}
@@ -359,7 +366,7 @@ func devInfraFormatWebCompatText(rawBody, origURL string) (*DeclarativeFormatted
 			if dec.Decode(&v) != nil {
 				goto doneStream
 			}
-			if s := devInfraStringVal(v); s != "" {
+			if hasTruthyJSONErrorValue(v) {
 				sawTopError = true
 			}
 		case "browsers":

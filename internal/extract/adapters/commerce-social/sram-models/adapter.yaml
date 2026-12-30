@@ -17,9 +17,9 @@ htmlRoutes:
     mode: dom
     match:
       optionalLeadingLocale: true
-      exactSegments: false
       anyOf:
-        - pathSegments:
+        - exactSegments: false
+          pathSegments:
             - sram
             - models
             - param: modelSlug
@@ -27,7 +27,8 @@ htmlRoutes:
               minLen: 1
               maxLen: 140
         # www.sram.com now redirects /<locale>/sram/models/<slug> to /<locale>/service/models/<slug>.
-        - pathSegments:
+        - exactSegments: false
+          pathSegments:
             - service
             - models
             - param: modelSlug

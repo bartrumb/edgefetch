@@ -39,7 +39,7 @@ func handleArtifactSearchRPC(op string, payload json.RawMessage) (any, bool, err
 			out["offset"] = clampRangeInt(*p.Offset, 0, math.MaxInt32)
 		}
 		if p.Limit != nil {
-			out["limit"] = artifactpage.Limit(clampRangeInt(*p.Limit, 1, math.MaxInt32))
+			out["limit"] = artifactpage.Limit(clampRangeInt(*p.Limit, 0, math.MaxInt32))
 		}
 		return out, true, nil
 

@@ -152,9 +152,9 @@ func record(ctx context.Context, transport http.RoundTripper, id, pageURL string
 var (
 	reAuthHeaderSecret = regexp.MustCompile(`(?i)((?:authorization|proxy-authorization)["']?\s*[:=]\s*["']?(?:bearer|basic|token)\s+)[A-Za-z0-9._~+/=-]{8,}`)
 	reBearerToken      = regexp.MustCompile(`(?i)\b(Bearer\s+)[A-Za-z0-9._~+/=-]{16,}`)
-	reCookieHeader     = regexp.MustCompile(`(?i)((?:set-cookie|cookie)["']?\s*[:=]\s*["']?)([^"'\r\n;]{6,})`)
+	reCookieHeader     = regexp.MustCompile(`(?i)((?:set-cookie|cookie)["']?\s*[:=]\s*["']?)([^"'\r\n]{6,})`)
 	reKnownAPIKey      = regexp.MustCompile(`\b(?:sk-[A-Za-z0-9_-]{16,}|ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|glpat-[A-Za-z0-9_-]{20,}|AKIA[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{35}|xox[baprs]-[A-Za-z0-9-]{10,}|eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,})\b`)
-	reKVSecret         = regexp.MustCompile(`(?i)("?(?:api[_-]?key|access[_-]?token|refresh[_-]?token|client[_-]?secret|auth[_-]?token|private[_-]?key|session[_-]?token|session[_-]?id|x-api-key|password|passwd|secret)"?\s*[:=]\s*"?)([^"'\s,&}\]]{8,})`)
+	reKVSecret         = regexp.MustCompile(`(?i)(["']?(?:api[_-]?key|access[_-]?token|refresh[_-]?token|client[_-]?secret|auth[_-]?token|private[_-]?key|session[_-]?token|session[_-]?id|x-api-key|password|passwd|secret)["']?\s*[:=]\s*["']?)([^"'\s,&}\]]{8,})`)
 )
 
 var secretQueryKeys = map[string]bool{
@@ -191,20 +191,44 @@ func scrubURLSecrets(raw string) string {
 	}
 	if u.RawQuery != "" {
 		q := u.Query()
+		queryChanged := false
 		for k := range q {
 			if secretQueryKeys[strings.ToLower(k)] {
 				q.Set(k, "REDACTED")
+				queryChanged = true
 				changed = true
 			}
 		}
-		if changed {
+		if queryChanged {
 			u.RawQuery = q.Encode()
 		}
 	}
-	if !changed {
-		return raw
+	if u.Fragment != "" {
+		frag := u.Fragment
+		if fq, qErr := url.ParseQuery(frag); qErr == nil && len(fq) > 0 {
+			fragChanged := false
+			for k := range fq {
+				if secretQueryKeys[strings.ToLower(k)] {
+					fq.Set(k, "REDACTED")
+					fragChanged = true
+				}
+			}
+			if fragChanged {
+				frag = fq.Encode()
+				changed = true
+			}
+		}
+		if scrubbed := scrubRecordedSecrets(frag); scrubbed != frag {
+			frag = scrubbed
+			changed = true
+		}
+		u.Fragment = frag
 	}
-	return u.String()
+	out := raw
+	if changed {
+		out = u.String()
+	}
+	return scrubRecordedSecrets(out)
 }
 
 func scrubRecordedSecrets(s string) string {

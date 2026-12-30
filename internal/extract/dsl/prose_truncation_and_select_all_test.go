@@ -27,6 +27,21 @@ func TestTruncateProseUTF16WordEllipsis(t *testing.T) {
 	}
 }
 
+func TestTruncateRunesUTF8NewlineAndWordBoundaries(t *testing.T) {
+	// Word ending right before a newline must not be trimmed away.
+	if got := TruncateRunesUTF8("alpha beta gamma delta omega\nnextline", 28, "…"); got != "alpha beta gamma delta omega…" {
+		t.Fatalf("word before newline was needlessly trimmed: %q", got)
+	}
+	// Cut landing immediately after a trailing space must keep the completed word before it.
+	if got := TruncateRunesUTF8("alpha beta gamma delta omega nextline", 29, "…"); got != "alpha beta gamma delta omega…" {
+		t.Fatalf("completed word before trailing space was dropped: %q", got)
+	}
+	// Cut landing mid-word within the backtrack window snaps back to word boundary.
+	if got := TruncateRunesUTF8("alpha beta gamma delta superlongword", 27, "…"); got != "alpha beta gamma delta…" {
+		t.Fatalf("mid-word cut did not snap to word boundary: %q", got)
+	}
+}
+
 func TestAutoColumnsHeaderMaxAndDuplicateKeys(t *testing.T) {
 	acHdr := &AutoColumnsSpec{
 		From:           AutoColumnsFromHeaderRow,

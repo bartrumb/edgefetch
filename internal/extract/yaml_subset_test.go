@@ -275,3 +275,33 @@ esc: "\"\\\/\b\f\n\r\t\0\u0041\uD83D\uDE00\U0001F600"
 		}
 	}
 }
+
+func TestYAMLFlowCollectionsWithMidScalarQuotes(t *testing.T) {
+	input := `
+names: [O'Brien, Smith]
+phrases: [it's a, dog's life]
+mapping: {author: O'Brien, note: it's fine}
+mixed: ['quoted, comma', O'Brien, "double, comma", foo"bar]
+`
+	v, err := ParseDeclarativeYAML([]byte(input))
+	if err != nil {
+		t.Fatalf("ParseDeclarativeYAML failed: %v", err)
+	}
+	m := v.(map[string]any)
+	names := m["names"].([]any)
+	if len(names) != 2 || names[0] != "O'Brien" || names[1] != "Smith" {
+		t.Fatalf("names = %#v, want [O'Brien Smith]", names)
+	}
+	phrases := m["phrases"].([]any)
+	if len(phrases) != 2 || phrases[0] != "it's a" || phrases[1] != "dog's life" {
+		t.Fatalf("phrases = %#v, want [it's a dog's life]", phrases)
+	}
+	mp := m["mapping"].(map[string]any)
+	if mp["author"] != "O'Brien" || mp["note"] != "it's fine" {
+		t.Fatalf("mapping = %#v, want author=O'Brien note=it's fine", mp)
+	}
+	mixed := m["mixed"].([]any)
+	if len(mixed) != 4 || mixed[0] != "quoted, comma" || mixed[1] != "O'Brien" || mixed[2] != "double, comma" || mixed[3] != `foo"bar` {
+		t.Fatalf("mixed = %#v", mixed)
+	}
+}

@@ -2,6 +2,7 @@ package pdftext
 
 import (
 	"bytes"
+	"math"
 	"strconv"
 	"strings"
 	"unicode/utf16"
@@ -10,6 +11,7 @@ import (
 const (
 	maxFontSteps      = 1 << 17 // total width or CMap entries processed per font
 	maxCMapValueBytes = 64      // maximum UTF-16BE bytes mapped per character code (32 UTF-16 code units)
+	maxFontCodeID     = 1 << 24 // maximum character code accepted in width tables
 )
 
 // font turns the codes of a string into text and widths.
@@ -56,12 +58,13 @@ func (f *file) font(v any) *font {
 			ft.scale = f.num(m[0])
 		}
 	}
-	first := int(f.num(d["FirstChar"]))
-	for i, w := range f.arr(d["Widths"]) {
-		if i > 255 {
-			break
+	if first, ok := finiteInt(f.num(d["FirstChar"]), 0, maxFontCodeID); ok {
+		for i, w := range f.arr(d["Widths"]) {
+			if i > 255 {
+				break
+			}
+			ft.widths[first+i] = f.num(w)
 		}
-		ft.widths[first+i] = f.num(w)
 	}
 	ft.encoding = f.encoding(d, desc)
 	return ft
@@ -71,13 +74,15 @@ func (f *file) font(v any) *font {
 func (f *file) wideWidths(ft *font, w []any) {
 	steps := 0
 	for i := 0; i+1 < len(w) && steps < maxFontSteps && f.budget.ok(); {
-		first := int(f.num(w[i]))
+		first, okFirst := finiteInt(f.num(w[i]), 0, maxFontCodeID)
 		if list, ok := f.get(w[i+1]).([]any); ok {
-			for j, v := range list {
-				if steps++; steps > maxFontSteps || !f.budget.ok() {
-					return
+			if okFirst {
+				for j, v := range list {
+					if steps++; steps > maxFontSteps || !f.budget.ok() {
+						return
+					}
+					ft.widths[first+j] = f.num(v)
 				}
-				ft.widths[first+j] = f.num(v)
 			}
 			i += 2
 			continue
@@ -85,10 +90,13 @@ func (f *file) wideWidths(ft *font, w []any) {
 		if i+2 >= len(w) {
 			return
 		}
-		last := min(int(f.num(w[i+1])), first+1<<16)
-		if last < first {
+		last, okLast := finiteInt(f.num(w[i+1]), 0, maxFontCodeID)
+		if !okFirst || !okLast || first > last {
 			i += 3
 			continue
+		}
+		if last-first > 1<<16 {
+			last = first + 1<<16
 		}
 		val := f.num(w[i+2])
 		for c := first; c <= last; c++ {
@@ -123,7 +131,11 @@ func (f *file) encoding(d, desc dict) [256]string {
 	for _, v := range f.arr(e["Differences"]) {
 		switch v := f.get(v).(type) {
 		case float64:
-			code = int(v)
+			if n, ok := finiteInt(v, 0, 255); ok {
+				code = n
+			} else {
+				code = 256
+			}
 		case name:
 			if code >= 0 && code < 256 {
 				enc[code] = glyphText(string(v))
@@ -186,10 +198,10 @@ func (ft *font) width(c int) float64 {
 // parseCMap reads the code-to-text pairs of a ToUnicode map.
 func parseCMap(b []byte, budget *parseBudget) map[int]string {
 	m := map[int]string{}
-	code := func(b []byte) int {
-		n := 0
+	code := func(b []byte) uint32 {
+		var n uint32
 		for _, c := range b[:min(len(b), 4)] {
-			n = n<<8 | int(c)
+			n = n<<8 | uint32(c)
 		}
 		return n
 	}
@@ -217,7 +229,9 @@ func parseCMap(b []byte, budget *parseBudget) map[int]string {
 				from, ok1 := args[i].([]byte)
 				to, ok2 := args[i+1].([]byte)
 				if ok1 && ok2 {
-					m[code(from)] = utf16Text(to, 0)
+					if c := code(from); c <= math.MaxInt32 {
+						m[int(c)] = utf16Text(to, 0)
+					}
 				}
 			}
 		case "endbfrange":
@@ -227,10 +241,13 @@ func parseCMap(b []byte, budget *parseBudget) map[int]string {
 				if !ok1 || !ok2 {
 					continue
 				}
-				first := code(lo)
-				last := min(code(hi), first+1<<16)
-				if last < first {
+				first := int64(code(lo))
+				last := int64(code(hi))
+				if first > last {
 					continue
+				}
+				if last-first > 1<<16 {
+					last = first + 1<<16
 				}
 				switch to := args[i+2].(type) {
 				case []byte:
@@ -238,15 +255,18 @@ func parseCMap(b []byte, budget *parseBudget) map[int]string {
 						if steps++; steps > maxFontSteps || !budget.ok() {
 							return m
 						}
-						m[c] = utf16Text(to, c-first)
+						if c <= math.MaxInt32 {
+							m[int(c)] = utf16Text(to, int(c-first))
+						}
 					}
 				case []any:
 					for j, v := range to {
 						if steps++; steps > maxFontSteps || !budget.ok() {
 							return m
 						}
-						if t, ok := v.([]byte); ok && first+j <= last {
-							m[first+j] = utf16Text(t, 0)
+						c := first + int64(j)
+						if t, ok := v.([]byte); ok && c <= last && c <= math.MaxInt32 {
+							m[int(c)] = utf16Text(t, 0)
 						}
 					}
 				}

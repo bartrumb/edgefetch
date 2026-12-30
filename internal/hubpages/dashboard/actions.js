@@ -1,11 +1,12 @@
 async function loadState() {
   const { status, out } = await adminApi('GET', '/admin/api/state');
-  if (status === 401) { location.reload(); return; }
-  if (status >= 400 || !out || typeof out !== 'object') {
-    if (el('last-poll')) el('last-poll').textContent = 'Refresh failed (HTTP ' + status + ')';
-    return;
+  if (status === 401) { location.reload(); return false; }
+  if (status < 200 || status >= 400 || !out || typeof out !== 'object') {
+    if (el('last-poll')) el('last-poll').textContent = 'Refresh failed: ' + apiErr(status, out);
+    return false;
   }
   renderState(out);
+  return true;
 }
 
 el('toggle-ip-btn').addEventListener('click', () => {
@@ -38,8 +39,8 @@ if (el('clear-events-btn')) {
   el('clear-events-btn').addEventListener('click', async () => {
     const { status, out } = await adminApi('POST', '/admin/api/events/clear', {});
     if (status === 401) { location.reload(); return; }
-    if (status >= 400) {
-      if (el('last-poll')) el('last-poll').textContent = 'Clear log failed: ' + (out.message || out.error || ('HTTP ' + status));
+    if (status < 200 || status >= 400) {
+      if (el('last-poll')) el('last-poll').textContent = 'Clear log failed: ' + apiErr(status, out);
       return;
     }
     openEventIds.clear();
@@ -48,9 +49,14 @@ if (el('clear-events-btn')) {
 }
 
 el('copy-mcp-btn').addEventListener('click', async () => {
-  await navigator.clipboard.writeText(el('mcp-cmd').textContent);
-  el('copy-mcp-btn').textContent = 'Copied!';
-  setTimeout(() => { el('copy-mcp-btn').textContent = 'Copy'; }, 1500);
+  const b = el('copy-mcp-btn');
+  try {
+    await navigator.clipboard.writeText(el('mcp-cmd').textContent || '');
+    b.textContent = 'Copied!';
+  } catch {
+    b.textContent = 'Copy failed';
+  }
+  setTimeout(() => { b.textContent = 'Copy'; }, 1500);
 });
 
 el('refresh-btn').addEventListener('click', loadState);
@@ -80,17 +86,19 @@ if (el('tracker-refresh-btn')) {
     const prevText = btn.textContent;
     btn.disabled = true;
     btn.textContent = 'Refreshing...';
+    let refreshed = false;
+    let keepDisabled = false;
     try {
       const { status, out } = await adminApi('POST', '/admin/api/tracker-list/refresh', {});
-      if (status === 401) { location.reload(); return; }
-      if (status >= 400) {
-        if (el('last-poll')) el('last-poll').textContent = 'Tracker refresh failed: ' + (out.message || out.error || ('HTTP ' + status));
+      if (status === 401) { keepDisabled = true; location.reload(); return; }
+      if (status < 200 || status >= 400) {
+        if (el('last-poll')) el('last-poll').textContent = 'Tracker refresh failed: ' + apiErr(status, out);
         return;
       }
-      await loadState();
+      refreshed = await loadState();
     } finally {
-      btn.disabled = false;
       btn.textContent = prevText;
+      if (!refreshed && !keepDisabled) btn.disabled = false;
     }
   });
 }
@@ -101,16 +109,18 @@ if (el('telemetry-toggle-btn')) {
     if (btn.disabled) return;
     const nextEnabled = btn.getAttribute('data-next-enabled') === 'true';
     btn.disabled = true;
+    let refreshed = false;
+    let keepDisabled = false;
     try {
       const { status, out } = await adminApi('POST', '/admin/api/telemetry', { enabled: nextEnabled });
-      if (status === 401) { location.reload(); return; }
-      if (status >= 400) {
-        if (el('last-poll')) el('last-poll').textContent = 'Telemetry update failed: ' + (out.message || out.error || ('HTTP ' + status));
+      if (status === 401) { keepDisabled = true; location.reload(); return; }
+      if (status < 200 || status >= 400) {
+        if (el('last-poll')) el('last-poll').textContent = 'Telemetry update failed: ' + apiErr(status, out);
         return;
       }
-      await loadState();
+      refreshed = await loadState();
     } finally {
-      btn.disabled = false;
+      if (!refreshed && !keepDisabled) btn.disabled = false;
     }
   });
 }
@@ -119,8 +129,8 @@ if (el('clear-affinity-btn')) {
   el('clear-affinity-btn').addEventListener('click', async () => {
     const { status, out } = await adminApi('POST', '/admin/api/affinity/clear', {});
     if (status === 401) { location.reload(); return; }
-    if (status >= 400) {
-      if (el('last-poll')) el('last-poll').textContent = 'Clear cooldowns failed: ' + (out.message || out.error || ('HTTP ' + status));
+    if (status < 200 || status >= 400) {
+      if (el('last-poll')) el('last-poll').textContent = 'Clear cooldowns failed: ' + apiErr(status, out);
       return;
     }
     await loadState();
@@ -130,11 +140,12 @@ if (el('clear-affinity-btn')) {
 el('grants-tbody').addEventListener('click', async (ev) => {
   const btn = ev.target.closest('[data-revoke]');
   if (!btn) return;
-  await fetch('/admin/api/grants/revoke', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', 'x-csrf-token': CSRF },
-    body: JSON.stringify({ grantId: btn.getAttribute('data-revoke') }),
-  });
+  const { status, out } = await adminApi('POST', '/admin/api/grants/revoke', { grantId: btn.getAttribute('data-revoke') });
+  if (status === 401) { location.reload(); return; }
+  if (status < 200 || status >= 400) {
+    if (el('last-poll')) el('last-poll').textContent = 'Revoke grant failed: ' + apiErr(status, out);
+    return;
+  }
   await loadState();
 });
 
@@ -224,9 +235,13 @@ el('wiz-tabs').addEventListener('click', (ev) => {
   renderWizardSnippet();
 });
 el('copy-wiz-btn').addEventListener('click', async () => {
-  await navigator.clipboard.writeText(el('wiz-code').textContent || '');
   const b = el('copy-wiz-btn');
-  b.textContent = 'Copied!';
+  try {
+    await navigator.clipboard.writeText(el('wiz-code').textContent || '');
+    b.textContent = 'Copied!';
+  } catch {
+    b.textContent = 'Copy failed';
+  }
   setTimeout(() => { b.textContent = 'Copy Command'; }, 1500);
 });
 const mcpEndpoint = HUB_ORIGIN + '/mcp';

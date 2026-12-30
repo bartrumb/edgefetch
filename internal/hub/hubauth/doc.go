@@ -22,10 +22,12 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"maps"
 	"net"
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -97,7 +99,7 @@ func (p Principal) HasScope(want string) bool {
 
 // EffectiveOwnerID returns the isolated tenant key ("owner" for single-tenant owner/loopback, else UserID).
 func (p Principal) EffectiveOwnerID() string {
-	if p.IsOwner || strings.TrimSpace(p.UserID) == "" {
+	if p.IsOwner || p.Role == "owner" || strings.TrimSpace(p.UserID) == "" {
 		return "owner"
 	}
 	return p.UserID
@@ -213,6 +215,7 @@ type OAuthGrant struct {
 	UsedSecretHash    string   `json:"usedSecretHash,omitempty"`
 	LastUsedAt        int64    `json:"lastUsedAt,omitempty"`
 	Revoked           bool     `json:"revoked"`
+	RevokedAt         int64    `json:"revokedAt,omitempty"`
 	CreatedAt         int64    `json:"createdAt"`
 	ExpiresAt         int64    `json:"expiresAt"`
 }
@@ -394,7 +397,62 @@ func (m *Manager) logSaveFailed(op string, err error) {
 	log.Error("hubauth_save_failed", slog.String("op", op), slog.String("error", err.Error()))
 }
 
+type authStateSnapshot struct {
+	users           map[string]GitHubUser
+	grants          map[string]*OAuthGrant
+	accessTokens    map[string]oauthAccessToken
+	revokedSessions map[string]int64
+}
+
+func (m *Manager) snapshotAuthStateLocked() authStateSnapshot {
+	grants := make(map[string]*OAuthGrant, len(m.st.Grants))
+	for id, g := range m.st.Grants {
+		if g != nil {
+			cp := *g
+			cp.Scopes = slices.Clone(g.Scopes)
+			grants[id] = &cp
+		}
+	}
+	return authStateSnapshot{
+		users:           maps.Clone(m.st.Users),
+		grants:          grants,
+		accessTokens:    maps.Clone(m.st.AccessTokens),
+		revokedSessions: maps.Clone(m.st.RevokedSessions),
+	}
+}
+
+func (m *Manager) restoreAuthStateLocked(snap authStateSnapshot) {
+	m.st.Users = snap.users
+	m.st.Grants = snap.grants
+	m.st.AccessTokens = snap.accessTokens
+	m.st.RevokedSessions = snap.revokedSessions
+}
+
+func (m *Manager) pruneExpiredStateLocked(nowMs int64) {
+	for k, exp := range m.st.RevokedSessions {
+		if exp <= nowMs {
+			delete(m.st.RevokedSessions, k)
+		}
+	}
+	for hash, code := range m.st.Codes {
+		if code.Consumed || code.ExpiresAt <= nowMs {
+			delete(m.st.Codes, hash)
+		}
+	}
+	for id, g := range m.st.Grants {
+		if g == nil || g.ExpiresAt <= nowMs || (g.Revoked && (g.RevokedAt == 0 || nowMs-g.RevokedAt > hubrules.ConfidentialRefreshGraceMs)) {
+			delete(m.st.Grants, id)
+		}
+	}
+	for hash, at := range m.st.AccessTokens {
+		if at.ExpiresAt <= nowMs || m.st.Grants[at.GrantID] == nil || m.st.Grants[at.GrantID].Revoked {
+			delete(m.st.AccessTokens, hash)
+		}
+	}
+}
+
 func (m *Manager) saveLocked() error {
+	m.pruneExpiredStateLocked(m.cfg.Now().UnixMilli())
 	if m.stateFilePath == "" {
 		return nil
 	}
@@ -558,6 +616,15 @@ func WithOrigin(ctx context.Context, origin string) context.Context {
 	return context.WithValue(ctx, originKey{}, origin)
 }
 
+// OriginFromContext returns the validated public origin attached via WithOrigin, or "".
+func OriginFromContext(ctx context.Context) string {
+	if ctx == nil {
+		return ""
+	}
+	origin, _ := ctx.Value(originKey{}).(string)
+	return strings.TrimRight(strings.TrimSpace(origin), "/")
+}
+
 func (m *Manager) originOf(r *http.Request) string {
 	if r != nil {
 		if origin, ok := r.Context().Value(originKey{}).(string); ok {
@@ -565,6 +632,14 @@ func (m *Manager) originOf(r *http.Request) string {
 		}
 	}
 	return m.cfg.PublicOrigin
+}
+
+// IsTokenless reports whether the hub has no caller token, MCP token, or GitHub sign-in configured.
+func (m *Manager) IsTokenless() bool {
+	if m == nil {
+		return true
+	}
+	return strings.TrimSpace(m.cfg.CallerToken) == "" && strings.TrimSpace(m.cfg.McpToken) == "" && !m.isGitHubConfigured()
 }
 
 // AuthorizeCaller evaluates Bearer, X-Api-Key, OAuth efa_*, GitHub session cookies, and tokenless loopback mode.
@@ -600,14 +675,15 @@ func (m *Manager) AuthorizeCaller(r *http.Request, requiredScope string, allowMc
 	if r != nil && strings.TrimSpace(r.Header.Get("Authorization")) != "" {
 		return unauthorized
 	}
-	isHTTPS := (r != nil && r.TLS != nil) || isHTTPSOrigin(m.cfg.PublicOrigin)
+	reqOrigin := m.originOf(r)
+	isHTTPS := (r != nil && r.TLS != nil) || isHTTPSOrigin(reqOrigin)
 	if sess, ok := m.verifySessionFromRequest(r, isHTTPS, m.cfg.Now()); ok && sess.Kind == "github" {
-		if r != nil && isMutatingMethod(r.Method) && !m.isSameOriginRequest(r, m.cfg.PublicOrigin) {
+		if r != nil && isMutatingMethod(r.Method) && !m.isSameOriginRequest(r, reqOrigin) {
 			return Decision{Allowed: false, Status: http.StatusForbidden}
 		}
 		return allow(sess.Principal)
 	}
-	if strings.TrimSpace(m.cfg.CallerToken) == "" && strings.TrimSpace(m.cfg.McpToken) == "" && !m.isGitHubConfigured() {
+	if m.IsTokenless() {
 		return Decision{Allowed: true, Status: http.StatusOK, Principal: owner("loopback", true)}
 	}
 	return unauthorized

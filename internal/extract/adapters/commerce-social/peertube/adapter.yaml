@@ -17,6 +17,7 @@ exampleUrls:
 dsl: 2
 dslV2:
   guard:
+    rejectJsonError: true
     rejectIfFieldTruthy: error
     requireVars:
       - name
@@ -36,6 +37,7 @@ dslV2:
       steps:
         - op: truncate
           maxChars: 2000
+          ellipsis: "…"
       markdownFormatted: true
     shortUUID:
       paths:

@@ -121,8 +121,8 @@ routes:
                 when:
                   field: pagination
                   op: exists
-                then: ""
-                else: "{nbHitsRaw}"
+                  not: true
+                else: ""
           total:
             coalesceVars:
               - pagTotal

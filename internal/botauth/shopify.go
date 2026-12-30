@@ -74,7 +74,7 @@ func isShopifyHost(host string) bool {
 // fullDirectoryURL returns the directory's own URL, for a directory configured either in full or as its origin.
 func fullDirectoryURL(directoryURL string) string {
 	u, err := url.Parse(directoryURL)
-	if err != nil || u.Host == "" || strings.Trim(u.Path, "/") != "" || u.RawQuery != "" || u.Fragment != "" {
+	if err != nil || u.Scheme == "" || u.Host == "" || strings.Trim(u.Path, "/") != "" || u.RawQuery != "" || u.Fragment != "" {
 		return directoryURL
 	}
 	return strings.ToLower(u.Scheme) + "://" + strings.ToLower(u.Host) + DirectoryPath

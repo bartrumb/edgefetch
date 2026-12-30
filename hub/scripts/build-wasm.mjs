@@ -67,7 +67,9 @@ export function ensureCoreWasmBuilt() {
       const latestInputMs = Math.max(
         newestMtimeMs(join(repoRoot, 'cmd', 'edgefetch-wasm')),
         newestMtimeMs(join(repoRoot, 'internal')),
+        newestMtimeMs(join(repoRoot, 'docs')),
         existsSync(join(repoRoot, 'go.mod')) ? statSync(join(repoRoot, 'go.mod')).mtimeMs : 0,
+        existsSync(join(repoRoot, 'go.sum')) ? statSync(join(repoRoot, 'go.sum')).mtimeMs : 0,
       );
       if (wasmStat.mtimeMs >= latestInputMs) {
         return outWasmPath;

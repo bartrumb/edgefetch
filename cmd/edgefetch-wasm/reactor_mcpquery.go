@@ -176,7 +176,9 @@ func handleMcpQueryRawRPC(op string, meta json.RawMessage, text string) (any, bo
 			Ended *bool `json:"ended"`
 		}
 		if len(meta) > 0 {
-			_ = json.Unmarshal(meta, &m)
+			if err := json.Unmarshal(meta, &m); err != nil {
+				return nil, true, err
+			}
 		}
 		if m.Ended != nil {
 			address, found, consumed := mcpfed.SSEEndpointStream(text, *m.Ended)

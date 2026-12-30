@@ -475,6 +475,7 @@ dslV2:
           - op: when
             when:
               op: matches
+              ignoreCase: true
               value: (?:error\.aspx|[?&]error=1\b|/(?:login|signin|sign-in|404|error|not-found|page-not-found)(?:$|[/?#]))
             then: "1"
             else: ""
@@ -493,6 +494,7 @@ dslV2:
         steps:
           - op: regex
             mode: capture
+            ignoreCase: true
             pattern: federalreserve\.gov
       _pfProbe:
         regexExtract:

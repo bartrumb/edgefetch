@@ -232,6 +232,22 @@ func (tm *TrackerManager) RefreshNow(ctx context.Context) (updated bool, err err
 		if prevCount == 0 {
 			return false, errors.New("unexpected 304 Not Modified without cached list")
 		}
+		nowMs := time.Now().UTC().UnixMilli()
+		tm.mu.Lock()
+		tm.meta.FetchedAt = nowMs
+		if etag := strings.TrimSpace(resp.Header.Get("ETag")); etag != "" {
+			tm.meta.ETag = etag
+		}
+		if lastMod := strings.TrimSpace(resp.Header.Get("Last-Modified")); lastMod != "" {
+			tm.meta.LastModified = lastMod
+		}
+		updatedMeta := tm.meta
+		tm.mu.Unlock()
+		if tm.store != nil {
+			if metaJSON, err := json.Marshal(updatedMeta); err == nil {
+				tm.store.SetSetting(trackerMetaSetting, string(metaJSON))
+			}
+		}
 		return false, nil
 	}
 
@@ -259,7 +275,7 @@ func (tm *TrackerManager) RefreshNow(ctx context.Context) (updated bool, err err
 	}
 	nextMeta := persistedTrackerMeta{
 		Version: list.Version, LastModified: lastMod, ETag: strings.TrimSpace(resp.Header.Get("ETag")),
-		FetchedAt: time.Now().UnixMilli(), HostCount: len(list.Hosts), RawParsedHostCount: list.ParsedHosts,
+		FetchedAt: time.Now().UTC().UnixMilli(), HostCount: len(list.Hosts), RawParsedHostCount: list.ParsedHosts,
 		SHA256: contentSHA, BlobSHA: blobSHA, SourceURL: tm.sourceURL, LicenseURL: trackerlist.LicenseURL,
 	}
 	if tm.store != nil {

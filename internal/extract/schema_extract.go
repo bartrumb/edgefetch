@@ -1,6 +1,7 @@
 package extract
 
 import (
+	"math"
 	"slices"
 	"strconv"
 	"strings"
@@ -307,11 +308,14 @@ func convertToSchemaType(val any, propType string) any {
 			return -1
 		}, text)
 		f, err := strconv.ParseFloat(digits, 64)
-		if err != nil {
+		if err != nil || math.IsNaN(f) || math.IsInf(f, 0) {
 			return val
 		}
 		if propType == "integer" {
-			return int64(f)
+			if n, ok := safeFloatToInt64(f); ok {
+				return n
+			}
+			return val
 		}
 		return f
 	case "boolean":

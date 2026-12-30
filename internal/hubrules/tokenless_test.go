@@ -37,6 +37,8 @@ func TestValidateTokenlessRequestLoopbackMode(t *testing.T) {
 		{"reject_origin_port_mismatch", "POST", "127.0.0.1:8787", "http://127.0.0.1:9000", "", "application/json", pinned, 403},
 		{"reject_non_json_post", "POST", "127.0.0.1:8787", "", "", "text/plain", pinned, 415},
 		{"reject_missing_ct_post", "POST", "127.0.0.1:8787", "", "", "", pinned, 415},
+		{"reject_non_json_patch", "PATCH", "127.0.0.1:8787", "", "", "text/plain", pinned, 415},
+		{"ok_json_patch", "PATCH", "127.0.0.1:8787", "", "", "application/json", pinned, 0},
 	}
 
 	for _, tc := range cases {
@@ -70,6 +72,8 @@ func TestValidateTokenlessRequestContainerHostMode(t *testing.T) {
 		{"reject_sec_fetch_cross_site", "POST", "edgefetch:8080", "", "cross-site", "application/json", 403},
 		{"reject_sec_fetch_same_origin", "POST", "edgefetch:8080", "", "same-origin", "application/json", 403},
 		{"reject_non_json_post", "POST", "edgefetch:8080", "", "", "text/plain", 415},
+		{"reject_non_json_patch", "PATCH", "edgefetch:8080", "", "", "text/plain", 415},
+		{"ok_json_patch", "PATCH", "edgefetch:8080", "", "", "application/json", 0},
 	}
 
 	for _, tc := range cases {

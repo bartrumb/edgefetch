@@ -84,7 +84,7 @@ dslV2:
         - link
       requireHttps: true
     reqUrl:
-      literal: "{requestUrl}"
+      template: "{requestUrl}"
       requireHttps: true
     linkUrl:
       coalesceVars:

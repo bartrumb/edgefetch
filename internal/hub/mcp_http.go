@@ -100,6 +100,9 @@ func (h *RouteHandler) HandleMCP(w http.ResponseWriter, r *http.Request) {
 	replies := make([]map[string]any, len(plan.Steps))
 	for i, step := range plan.Steps {
 		answers[i] = h.answerMCP(r.Context(), r.Header, step, p)
+		if answers[i].Event != nil && answers[i].Event.Name != "" && h.deps.RecordEvent != nil {
+			h.deps.RecordEvent(*answers[i].Event)
+		}
 		replies[i] = answers[i].Reply
 		plan.Private = plan.Private || answers[i].Private
 	}

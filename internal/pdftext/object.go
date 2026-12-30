@@ -316,15 +316,15 @@ func (l *lexer) hex() []byte {
 	rem := l.b[l.i:]
 	end := bytes.IndexByte(rem, '>')
 	if end < 0 {
-		end = len(rem) - 1
+		end = len(rem)
 	}
-	if !l.budget.chargeBytes(end + 1) {
+	if !l.budget.chargeBytes(min(end+1, len(rem))) {
 		l.i = len(l.b)
 		return nil
 	}
 	lim := min(end, maxStringBytes*2)
 	out := decodeHex(l.b[l.i+1 : max(l.i+lim, l.i+1)])
-	l.i += end + 1
+	l.i = min(len(l.b), l.i+end+1)
 	return out
 }
 

@@ -1,6 +1,7 @@
 package agentloop
 
 import (
+	"bytes"
 	"encoding/json"
 	"slices"
 	"strings"
@@ -151,8 +152,8 @@ func AskServers(args json.RawMessage, servers []mcpfed.StoredMCPServerRow, calle
 	if row.UserID != callerID {
 		question.Call.Server = row.UserID + "/" + row.Slug
 	}
-	if strings.HasPrefix(string(sent.Arguments), "{") {
-		question.Call.Arguments = sent.Arguments
+	if trimmed := bytes.TrimSpace(sent.Arguments); bytes.HasPrefix(trimmed, []byte("{")) {
+		question.Call.Arguments = trimmed
 	}
 	return question
 }

@@ -52,6 +52,15 @@ func TestFormatDateLayoutsTable(t *testing.T) {
 		{"isoDateKeepTime keeps the raw time in bounds", "2024-03-01T10:00:00Z", DateFormatSpec{Output: "isoDateKeepTime", Min: "2000-01-01"}, "2024-03-01T10:00:00Z"},
 		{"unknown name is skipped at runtime", "2024-03-01", DateFormatSpec{Layouts: []string{"nope", "isoDate"}}, "2024-03-01"},
 		{"over-long string", strings.Repeat("1", MaxDateInputBytes+1), DateFormatSpec{Layouts: []string{"epoch", "yyyymmdd"}}, ""},
+		{"aspNetDate valid with offset", "/Date(1700000000000+0200)/", DateFormatSpec{Layouts: []string{"aspNetDate"}, Output: "isoDateTime"}, "2023-11-14T22:13:20Z"},
+		{"aspNetDate min valid UTC year 0001", "/Date(-62135596800000)/", DateFormatSpec{Layouts: []string{"aspNetDate"}, Output: "isoDate"}, "0001-01-01"},
+		{"aspNetDate max valid UTC year 9999", "/Date(253402300799999)/", DateFormatSpec{Layouts: []string{"aspNetDate"}, Output: "isoDate"}, "9999-12-31"},
+		{"aspNetDate rejects year 0000", "/Date(-62135596800001)/", DateFormatSpec{Layouts: []string{"aspNetDate"}, Output: "isoDate"}, ""},
+		{"aspNetDate rejects year 10000", "/Date(253402300800000)/", DateFormatSpec{Layouts: []string{"aspNetDate"}, Output: "isoDate"}, ""},
+		{"aspNetDate rejects max int64 ms", "/Date(9223372036854775807)/", DateFormatSpec{Layouts: []string{"aspNetDate"}, Output: "isoDateTime"}, ""},
+		{"aspNetDate rejects min int64 ms", "/Date(-9223372036854775808)/", DateFormatSpec{Layouts: []string{"aspNetDate"}, Output: "isoDateTime"}, ""},
+		{"communityPassThrough rejects max int64 ms", "/Date(9223372036854775807)/", DateFormatSpec{Output: DateOutputCommunityPassThrough}, ""},
+		{"communityPassThrough rejects min int64 ms", "/Date(-9223372036854775808)/", DateFormatSpec{Output: DateOutputCommunityPassThrough}, ""},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

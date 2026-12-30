@@ -384,13 +384,20 @@ routes:
       hosts:
         - marketplace.api.healthcare.gov
       pathPrefix: /api/v1/plans/search
+      queryParams:
+        - { name: year, param: year, charset: digits, minLen: 4, maxLen: 4, optional: true, default: "2026" }
+        - { name: zipcode, param: zipcode, charset: digits, minLen: 5, maxLen: 5, optional: true, default: "27360" }
+        - { name: state, param: state, charset: alnum, minLen: 2, maxLen: 2, transform: upper, optional: true, default: "NC" }
+        - { name: countyfips, param: countyfips, charset: digits, minLen: 5, maxLen: 5, optional: true, default: "37057" }
+        - { name: income, param: income, charset: digits, minLen: 1, maxLen: 9, optional: true, default: "52000" }
+        - { name: age, param: age, charset: digits, minLen: 1, maxLen: 3, optional: true, default: "30" }
     twin:
-      fetchUrl: "{requestUrl}"
+      fetchUrl: https://marketplace.api.healthcare.gov/api/v1/plans/search
       kind: json
       accept: application/json
       method: POST
       contentType: application/json
-      requestBody: '{"household":{"income":52000,"people":[{"age":30,"aptc_eligible":true,"uses_tobacco":false}]},"market":"Individual","place":{"zipcode":"27360","state":"NC","countyfips":"37057"},"year":2026}'
+      requestBody: '{"household":{"income":{income},"people":[{"age":{age},"aptc_eligible":true,"uses_tobacco":false}]},"market":"Individual","place":{"zipcode":"{zipcode}","state":"{state}","countyfips":"{countyfips}"},"year":{year}}'
       auth_mode: key
       maxBytes: 2097152
   - match:

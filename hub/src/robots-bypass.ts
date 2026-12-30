@@ -6,6 +6,7 @@
  * host/call policy matching live in Go (`internal/mcpfed/robots_bypass.go`) behind the `robots_bypass_*` WASM ops.
  */
 import type { HubEventInput } from './activity-log';
+import { ensureTable } from './d1-schema';
 import { callCoreWasm } from './wasm-bridge';
 
 const ROBOTS_BYPASS_SETTING_KEY = 'robots_bypass_hosts';
@@ -58,11 +59,14 @@ export interface RobotsBypassStorageDeps {
 const CREATE_SETTINGS_TABLE =
   'CREATE TABLE IF NOT EXISTS hub_settings (key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_at INTEGER NOT NULL)';
 
+const hubSettingsTable = (db: D1Database) => ensureTable(db, 'hub_settings', { create: CREATE_SETTINGS_TABLE });
+
 /** D1 has a copy, for a hub whose Durable Object lost its storage. A setting that cannot be read allows nothing. */
 async function readStored({ getHubSetting, metaDb }: RobotsBypassStorageDeps): Promise<string> {
   try {
     const value = (await getHubSetting?.(ROBOTS_BYPASS_SETTING_KEY))?.trim();
     if (value || !metaDb) return value ?? '';
+    await hubSettingsTable(metaDb);
     const row = await metaDb
       .prepare('SELECT value FROM hub_settings WHERE key = ?')
       .bind(ROBOTS_BYPASS_SETTING_KEY)
@@ -77,7 +81,7 @@ async function writeStored({ setHubSetting, metaDb }: RobotsBypassStorageDeps, v
   await setHubSetting?.(ROBOTS_BYPASS_SETTING_KEY, value);
   if (!metaDb) return;
   try {
-    await metaDb.prepare(CREATE_SETTINGS_TABLE).run();
+    await hubSettingsTable(metaDb);
     await metaDb
       .prepare('INSERT OR REPLACE INTO hub_settings (key, value, updated_at) VALUES (?, ?, ?)')
       .bind(ROBOTS_BYPASS_SETTING_KEY, value, now)
@@ -87,10 +91,31 @@ async function writeStored({ setHubSetting, metaDb }: RobotsBypassStorageDeps, v
   }
 }
 
-const effectiveCache = new Map<object | string, { expiresAt: number; envRaw: string; hosts: string[] }>();
+type EffectiveCacheEntry = { expiresAt: number; envRaw: string; hosts: string[] };
+const MAX_STRING_CACHE_SCOPES = 32;
+let effectiveObjectCache = new WeakMap<object, EffectiveCacheEntry>();
+const effectiveStringCache = new Map<string, EffectiveCacheEntry>();
 
 export function invalidateRobotsBypassCache(): void {
-  effectiveCache.clear();
+  effectiveObjectCache = new WeakMap();
+  effectiveStringCache.clear();
+}
+
+function getEffectiveCache(scope: object | string): EffectiveCacheEntry | undefined {
+  return typeof scope === 'string' ? effectiveStringCache.get(scope) : effectiveObjectCache.get(scope);
+}
+
+function setEffectiveCache(scope: object | string, entry: EffectiveCacheEntry): void {
+  if (typeof scope === 'string') {
+    effectiveStringCache.delete(scope);
+    if (effectiveStringCache.size >= MAX_STRING_CACHE_SCOPES) {
+      const oldest = effectiveStringCache.keys().next().value;
+      if (oldest !== undefined) effectiveStringCache.delete(oldest);
+    }
+    effectiveStringCache.set(scope, entry);
+  } else {
+    effectiveObjectCache.set(scope, entry);
+  }
 }
 
 const viewOf = (envRaw: string, storedJson: string) => callCoreWasm<RobotsBypassView>('robots_bypass_merge', { envRaw, storedJson });
@@ -99,12 +124,12 @@ const viewOf = (envRaw: string, storedJson: string) => callCoreWasm<RobotsBypass
 export async function getEffectiveRobotsBypassHosts(deps: RobotsBypassStorageDeps, now = Date.now()): Promise<string[]> {
   const envRaw = (deps.envRaw ?? '').trim();
   const scope = deps.cacheScope ?? deps.metaDb ?? 'default';
-  const hit = effectiveCache.get(scope);
+  const hit = getEffectiveCache(scope);
   if (hit && hit.expiresAt > now && hit.envRaw === envRaw) return hit.hosts;
   const stored = await readStored(deps);
   // Most hubs have no such sites, and then the engine need not start.
   const hosts = envRaw || stored ? viewOf(envRaw, stored).effectiveHosts : [];
-  effectiveCache.set(scope, { expiresAt: now + ROBOTS_BYPASS_CACHE_TTL_MS, envRaw, hosts });
+  setEffectiveCache(scope, { expiresAt: now + ROBOTS_BYPASS_CACHE_TTL_MS, envRaw, hosts });
   return hosts;
 }
 

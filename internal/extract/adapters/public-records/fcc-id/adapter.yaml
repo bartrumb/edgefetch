@@ -111,7 +111,7 @@ htmlRoutes:
           limit: 10
           join: "\n\n"
         _factCount: { lenOf: facts, steps: [ { op: when, when: { op: notEquals, value: "0" } } ] }
-        _content: { literal: "1" }
+        _content: { coalesceVars: [ _factCount, body, bandList ] }
         bandList: { paths: [ bandRows ], each: { paths: [ text ], steps: [ { op: plainField, maxChars: 60 } ] }, join: ", ", limit: 40 }
         body: { coalesceVars: [ prose, metaText ] }
         firstLine: { paths: [ 'textRows[0].text' ], steps: [ { op: plainField, maxChars: 260 } ] }

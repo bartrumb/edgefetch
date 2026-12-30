@@ -43,15 +43,6 @@ export async function handleAdmin(c: RouteContext): Promise<Response | null> {
     ...(env.AGENT_HUB
       ? {
           hubSecretsStore: hub() as unknown as HubSecretsStore,
-          syncBotAuth: async (effectiveKey: string | null) => {
-            await Promise.all(
-              shardNames.map((name) =>
-                (hubShard(name) as unknown as { syncBotAuth(k: string | null): Promise<void> })
-                  .syncBotAuth(effectiveKey)
-                  .catch(() => undefined),
-              ),
-            );
-          },
         }
       : {}),
     ...(env.AGENT_HUB
@@ -109,7 +100,13 @@ export async function handleAdmin(c: RouteContext): Promise<Response | null> {
     getTelemetrySettings: async () =>
       resolveDevTelemetryState(env, await hub().getHubSetting(DEV_TELEMETRY_SETTING_KEY)),
     getHubSetting: (k) => hub().getHubSetting(k),
-    setHubSetting: (k, v) => hub().setHubSetting(k, v),
+    setHubSetting: async (k, v) => {
+      if (k === 'tracker_list') {
+        await Promise.all(shardNames.map((name) => hubShard(name).setHubSetting(k, v)));
+        return;
+      }
+      await hub().setHubSetting(k, v);
+    },
     setTelemetryOptIn: async (enabled) => {
       const val = enabled ? '1' : '0';
       await hub().setHubSetting(DEV_TELEMETRY_SETTING_KEY, val);
@@ -117,7 +114,9 @@ export async function handleAdmin(c: RouteContext): Promise<Response | null> {
       await writeAudit(onEvent, 'dev_telemetry_updated', { enabled });
       return resolveDevTelemetryState(env, val);
     },
-    clearAffinities: (siteId) => hub().clearAffinities(siteId),
+    clearAffinities: async (siteId) => {
+      await Promise.all(shardNames.map((name) => hubShard(name).clearAffinities(siteId)));
+    },
     clearEvents: () => hub().clearHubEvents(),
     revokeGrant: async (grantId, userId) => {
       const revoked = await hub().oauthRevokeGrant(grantId, userId);

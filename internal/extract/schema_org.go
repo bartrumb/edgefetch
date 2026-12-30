@@ -1103,7 +1103,11 @@ func extractQAOrForumThreadSchema(obj map[string]any, schemaType, baseURL string
 		}
 		if hasUpvotes {
 			if math.Trunc(upvotes) == upvotes {
-				rec["upvoteCount"] = int64(upvotes)
+				if n, ok := safeFloatToInt64(upvotes); ok {
+					rec["upvoteCount"] = n
+				} else {
+					rec["upvoteCount"] = upvotes
+				}
 			} else {
 				rec["upvoteCount"] = upvotes
 			}
@@ -1526,7 +1530,9 @@ func extractItemListSchema(obj map[string]any, schemaType, baseURL string) *Univ
 
 		pos := len(records) + 1
 		if pNum, hasP := finiteNumberSchema(elObj["position"]); hasP && pNum > 0 {
-			pos = int(math.Floor(pNum))
+			if p, ok := safeFloatToInt(math.Floor(pNum)); ok {
+				pos = p
+			}
 		}
 		rec := map[string]any{
 			"position": pos,
@@ -1578,8 +1584,10 @@ func extractItemListSchema(obj map[string]any, schemaType, baseURL string) *Univ
 	description := SanitizeSchemaPlainField(firstNonNilSchema(obj["description"], listContainer["description"]), 1_000)
 
 	total := len(records)
-	if declTotal, okT := finiteNumberSchema(firstNonNilSchema(listContainer["numberOfItems"], obj["numberOfItems"])); okT && int(math.Floor(declTotal)) >= len(records) {
-		total = int(math.Floor(declTotal))
+	if declTotal, okT := finiteNumberSchema(firstNonNilSchema(listContainer["numberOfItems"], obj["numberOfItems"])); okT {
+		if n, okN := safeFloatToInt(math.Floor(declTotal)); okN && n >= len(records) {
+			total = n
+		}
 	}
 
 	var headers []string

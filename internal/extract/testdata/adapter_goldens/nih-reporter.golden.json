@@ -1,5 +1,65 @@
 [
   {
+    "fixture": "api-search-appl.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Use of BCL-xL Proteolysis targeting chimeras to treat pancreatic cancer",
+      "description": "Platelet-sparing BCL-XL PROTACs for pancreatic cancer treatment.",
+      "markdown": "# Use of BCL-xL Proteolysis targeting chimeras to treat pancreatic cancer\n\n- **Project Number**: `5R01CA242003-04`\n- **Application ID**: `10476325`\n- **Organization**: UNIVERSITY OF FLORIDA\n- **Fiscal Year**: 2022\n- **Award Amount**: $515,151\n\n## Abstract\n\nPlatelet-sparing BCL-XL PROTACs for pancreatic cancer treatment.",
+      "links": [
+        "https://reporter.nih.gov/project-details/10476325"
+      ],
+      "records": [
+        {
+          "abstract": "Platelet-sparing BCL-XL PROTACs for pancreatic cancer treatment.",
+          "applId": "10476325",
+          "awardAmount": "$515,151",
+          "fiscalYear": "2022",
+          "location": "GAINESVILLE, FL",
+          "organization": "UNIVERSITY OF FLORIDA",
+          "projectNum": "5R01CA242003-04",
+          "source": "nih-reporter",
+          "title": "Use of BCL-xL Proteolysis targeting chimeras to treat pancreatic cancer",
+          "url": "https://reporter.nih.gov/project-details/10476325"
+        }
+      ],
+      "total": 1,
+      "returned": 1
+    },
+    "damaged": "4f9c12ed2ff3584d"
+  },
+  {
+    "fixture": "api-search-query.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Use of BCL-xL Proteolysis targeting chimeras to treat pancreatic cancer",
+      "description": "Platelet-sparing BCL-XL PROTACs for pancreatic cancer treatment.",
+      "markdown": "# Use of BCL-xL Proteolysis targeting chimeras to treat pancreatic cancer\n\n- **Project Number**: `5R01CA242003-04`\n- **Application ID**: `10476325`\n- **Organization**: UNIVERSITY OF FLORIDA\n- **Fiscal Year**: 2022\n- **Award Amount**: $515,151\n\n## Abstract\n\nPlatelet-sparing BCL-XL PROTACs for pancreatic cancer treatment.",
+      "links": [
+        "https://reporter.nih.gov/project-details/10476325"
+      ],
+      "records": [
+        {
+          "abstract": "Platelet-sparing BCL-XL PROTACs for pancreatic cancer treatment.",
+          "applId": "10476325",
+          "awardAmount": "$515,151",
+          "fiscalYear": "2022",
+          "location": "GAINESVILLE, FL",
+          "organization": "UNIVERSITY OF FLORIDA",
+          "projectNum": "5R01CA242003-04",
+          "source": "nih-reporter",
+          "title": "Use of BCL-xL Proteolysis targeting chimeras to treat pancreatic cancer",
+          "url": "https://reporter.nih.gov/project-details/10476325"
+        }
+      ],
+      "total": 1,
+      "returned": 1
+    },
+    "damaged": "4f9c12ed2ff3584d"
+  },
+  {
     "fixture": "api-search.json",
     "case": "positive",
     "ok": true,

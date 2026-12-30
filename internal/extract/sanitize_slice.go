@@ -879,7 +879,8 @@ func SanitizePlainMetadataText(raw string, maxLen int) string {
 			continue
 		}
 		r, w := utf8.DecodeRuneInString(s[i:])
-		if r == 0x00AD || r == 0x061C || r == 0x180E ||
+		if (r >= 0x0080 && r <= 0x009F && r != 0x0085) ||
+			r == 0x00AD || r == 0x061C || r == 0x180E ||
 			(r >= 0x200B && r <= 0x200F) ||
 			(r >= 0x202A && r <= 0x202E) ||
 			(r >= 0x2060 && r <= 0x206F) ||

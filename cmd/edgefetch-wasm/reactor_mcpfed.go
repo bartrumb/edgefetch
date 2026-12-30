@@ -278,7 +278,9 @@ func handleMcpRawRPC(op string, meta json.RawMessage, rawStr string) (any, bool,
 			MaxTotalChars          *int            `json:"maxTotalChars"`
 		}
 		if len(meta) > 0 {
-			_ = json.Unmarshal(meta, &m)
+			if err := json.Unmarshal(meta, &m); err != nil {
+				return nil, true, err
+			}
 		}
 		parsedAny, err := mcpfed.ParseOrderedJSON([]byte(rawStr), 128)
 		if err != nil {
@@ -307,7 +309,9 @@ func handleMcpRawRPC(op string, meta json.RawMessage, rawStr string) (any, bool,
 			Ended      *bool        `json:"ended"`
 		}
 		if len(meta) > 0 {
-			_ = json.Unmarshal(meta, &m)
+			if err := json.Unmarshal(meta, &m); err != nil {
+				return nil, true, err
+			}
 		}
 		if m.Ended != nil {
 			rpc, ok, consumed := mcpfed.ParseSSEJSONRPCStream(rawStr, *m.Ended, m.ExpectedID)
@@ -328,7 +332,9 @@ func handleMcpRawRPC(op string, meta json.RawMessage, rawStr string) (any, bool,
 			ExpectedID  mcpfed.RPCID `json:"expectedId"`
 		}
 		if len(meta) > 0 {
-			_ = json.Unmarshal(meta, &m)
+			if err := json.Unmarshal(meta, &m); err != nil {
+				return nil, true, err
+			}
 		}
 		rpc, depthExceeded, found := mcpfed.ParseRemoteJSONRPCBody(rawStr, m.ContentType, m.ExpectedID)
 		out := map[string]any{

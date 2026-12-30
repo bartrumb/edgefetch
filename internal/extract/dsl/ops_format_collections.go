@@ -912,13 +912,11 @@ func reconstructInvertedAbstract(raw any) string {
 			continue
 		}
 		for _, p := range arr {
-			if pf, ok := ValueToFloat(p); ok {
+			if pf, ok := ValueToFloat(p); ok && pf >= 0 && pf < float64(len(words)) {
 				idx := int(pf)
-				if idx >= 0 && idx < len(words) {
-					words[idx] = token
-					if idx > maxIdx {
-						maxIdx = idx
-					}
+				words[idx] = token
+				if idx > maxIdx {
+					maxIdx = idx
 				}
 			}
 		}
@@ -2370,7 +2368,10 @@ func formatExtractedValue(raw any, spec VarSpec, varLookup func(string) string, 
 				if !okF {
 					continue
 				}
-				n := int64(f)
+				n, okN := safeFloatToInt64(f)
+				if !okN {
+					continue
+				}
 				if idx == 0 {
 					parts = append(parts, strconv.FormatInt(n, 10))
 				} else {

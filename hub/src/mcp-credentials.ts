@@ -8,8 +8,16 @@ import {
   type StoredMcpServerRow,
   type VaultSecretPayload,
 } from './mcp-vault';
-import { withOptionalSpan } from './otel';
+import { withOptionalSpan, type RequestTracer } from './otel';
 import { callCoreWasm } from './wasm-bridge';
+
+export interface CredentialExchange {
+  secret: VaultSecretPayload | null;
+  fetchFn: typeof fetch;
+  selfHost?: string;
+  tracer?: RequestTracer | null;
+  deadlineAt: number;
+}
 
 export interface CredentialStore {
   vaultStore: McpVaultStore;
@@ -79,7 +87,7 @@ async function runPlannedRenewal(
   server: StoredMcpServerRow,
   oauth: OAuthSecret,
   plan: RenewalPlan,
-  x: RemoteMcpExchange,
+  x: CredentialExchange,
   store: CredentialStore,
   forced: boolean,
 ): Promise<Renewal> {
@@ -133,18 +141,20 @@ async function runPlannedRenewal(
       server.updatedAt = store.now;
     }
   } else {
-    const latest = (await store.vaultStore.getServer(server.userId, server.id)) ?? server;
-    await store.vaultStore.upsertServer({
-      ...latest,
-      encryptedCredentials: sealed.ciphertext,
-      secretVersion: sealed.secretVersion,
-      authSummary,
-      updatedAt: store.now,
-    });
-    server.encryptedCredentials = sealed.ciphertext;
-    server.secretVersion = sealed.secretVersion;
-    server.authSummary = authSummary;
-    server.updatedAt = store.now;
+    const latest = await store.vaultStore.getServer(server.userId, server.id);
+    if (latest) {
+      await store.vaultStore.upsertServer({
+        ...latest,
+        encryptedCredentials: sealed.ciphertext,
+        secretVersion: sealed.secretVersion,
+        authSummary,
+        updatedAt: store.now,
+      });
+      server.encryptedCredentials = sealed.ciphertext;
+      server.secretVersion = sealed.secretVersion;
+      server.authSummary = authSummary;
+      server.updatedAt = store.now;
+    }
   }
   return { ok: true, secret };
 }
@@ -155,7 +165,7 @@ async function runPlannedRenewal(
  */
 export async function withServerCredentials<T extends { ok: true }>(
   server: StoredMcpServerRow,
-  x: RemoteMcpExchange,
+  x: CredentialExchange,
   store: CredentialStore,
   run: (tokenRefreshed: boolean) => Promise<T | RemoteMcpFailure>,
 ): Promise<T | RemoteMcpFailure> {

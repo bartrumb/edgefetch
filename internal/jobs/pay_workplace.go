@@ -18,18 +18,21 @@ var (
 	rePeriodWeek  = newLazyRegexp(`week|wk|weekly`)
 	rePeriodMonth = newLazyRegexp(`month|mo|monthly`)
 
-	rePayRangeGo = newLazyRegexp(`(?i)(?:(USD|CAD|EUR|GBP|AUD|CHF)[ \t]{0,4})?(?:([\$£€])[ \t]{0,4})?(\d{1,3}(?:,\d{3}){1,3}(?:\.\d{1,2})?|\d{2,7}(?:\.\d{1,2})?)(?:[ \t]{0,2}([kK]))?[ \t]{0,6}(?:[-–—]|to)[ \t]{0,6}(?:(USD|CAD|EUR|GBP|AUD|CHF)[ \t]{0,4})?(?:([\$£€])[ \t]{0,4})?(\d{1,3}(?:,\d{3}){1,3}(?:\.\d{1,2})?|\d{2,7}(?:\.\d{1,2})?)(?:[ \t]{0,2}([kK]))?(?:[ \t]{0,4}(USD|CAD|EUR|GBP|AUD|CHF)\b)?`)
+	rePayRangeGo = newLazyRegexp(`(?i)(?:(USD|CAD|EUR|GBP|AUD|CHF)[ \t]{0,4})?(?:(\b(?:CA|AU|US|C|A)\$|[\$£€])[ \t]{0,4})?(\d{1,3}(?:,\d{3}){1,3}(?:\.\d{1,2})?|\d{2,7}(?:\.\d{1,2})?)(?:[ \t]{0,2}([kK]))?[ \t]{0,6}(?:[-–—]|to)[ \t]{0,6}(?:(USD|CAD|EUR|GBP|AUD|CHF)[ \t]{0,4})?(?:(\b(?:CA|AU|US|C|A)\$|[\$£€])[ \t]{0,4})?(\d{1,3}(?:,\d{3}){1,3}(?:\.\d{1,2})?|\d{2,7}(?:\.\d{1,2})?)(?:[ \t]{0,2}([kK]))?(?:[ \t]{0,4}(USD|CAD|EUR|GBP|AUD|CHF)\b)?`)
 
-	reForeignBeforeNear = newLazyRegexp(`(?i)(?:[₹¥₩₪₫₱฿₴₦₲₵₡₸₺₽]|(?:R|S|HK|NT|NZ|MX|A|C)\$|\b(?:INR|JPY|CNY|RMB|KRW|BRL|MXN|PLN|SEK|NOK|DKK|CZK|HUF|RON|TRY|ILS|ZAR|SGD|HKD|TWD|NZD|PHP|THB|IDR|MYR|VND|AED|SAR|COP|CLP|ARS|PEN|UAH|PKR|BDT|NGN|EGP|ZIP(?:\s+CODE)?))[ \t:]*$`)
-	reForeignAfterNear  = newLazyRegexp(`(?i)^[ \t]*(?:[₹¥₩₪₫₱฿₴₦₲₵₡₸₺₽]|\b(?:INR|JPY|CNY|RMB|KRW|BRL|MXN|PLN|SEK|NOK|DKK|CZK|HUF|RON|TRY|ILS|ZAR|SGD|HKD|TWD|NZD|PHP|THB|IDR|MYR|VND|AED|SAR|COP|CLP|ARS|PEN|UAH|PKR|BDT|NGN|EGP))\b`)
-	reCompKeyword       = newLazyRegexp(`(?i)\b(?:compensation|base\s+salary|salary|pay\s+(?:range|rate|band|scale|offered|for)|base\s+(?:pay|range)|hourly\s+(?:rate|wage)|annual\s+base|target\s+cash|remuneration)\b`)
-	reNonMonetaryAfter  = newLazyRegexp(`(?i)^\s*(?:%|percent\b|years?\b|yrs?\b|months?\b|mos?\b|weeks?\b|days?\b|hours?\b|hrs?\b|employees?\b|people\b|users?\b|customers?\b|clients?\b|members?\b|seats?\b|locations?\b|offices?\b|stores?\b|countries\b|miles?\b|km\b|mb\b|gb\b|tb\b|points?\b|tokens?\b|requests?\b|transactions?\b|events?\b|ops\b|rps\b|qps\b|queries\b|rsus?\b|shares?\b|options?\b|stock\b|equity\b|zip\b|codes?\b)`)
-	reExplicitHourly    = newLazyRegexp(`(?i)\b(?:per\s+hour|/\s*hr|hourly)\b`)
-	reExplicitMonthly   = newLazyRegexp(`(?i)\b(?:per\s+month|/\s*mo|monthly)\b`)
-	reExplicitAnnual    = newLazyRegexp(`(?i)\b(?:annually|annual|per\s+(?:year|annum|month)|/\s*(?:yr|year|mo|month)|monthly|a\s+year)\b`)
-	reCommaThousands    = newLazyRegexp(`^\d{1,3}(?:,\d{3}){1,2}(?:\.\d{2})?$`)
-	reHourlyFormatted   = newLazyRegexp(`^\d{2,3}(?:\.\d{2})?$`)
-	reFundingValuation  = newLazyRegexp(`(?i)\b(?:arr|mrr|funding|raised|valuation|series\s+[a-f]|revenue)\b`)
+	reForeignBeforeNear   = newLazyRegexp(`(?i)(?:[₹¥₩₪₫₱฿₴₦₲₵₡₸₺₽]|\b(?:R|S|HK|NT|NZ|MX)\$|\b(?:INR|JPY|CNY|RMB|KRW|BRL|MXN|PLN|SEK|NOK|DKK|CZK|HUF|RON|TRY|ILS|ZAR|SGD|HKD|TWD|NZD|PHP|THB|IDR|MYR|VND|AED|SAR|COP|CLP|ARS|PEN|UAH|PKR|BDT|NGN|EGP|ZIP(?:\s+CODE)?))[ \t:]*$`)
+	reForeignAfterNear    = newLazyRegexp(`(?i)^[ \t]*(?:[₹¥₩₪₫₱฿₴₦₲₵₡₸₺₽]|\b(?:INR|JPY|CNY|RMB|KRW|BRL|MXN|PLN|SEK|NOK|DKK|CZK|HUF|RON|TRY|ILS|ZAR|SGD|HKD|TWD|NZD|PHP|THB|IDR|MYR|VND|AED|SAR|COP|CLP|ARS|PEN|UAH|PKR|BDT|NGN|EGP))\b`)
+	reForeignDollarPrefix = newLazyRegexp(`(?i)\b(?:R|S|HK|NT|NZ|MX)$`)
+	reCADDollarPrefix     = newLazyRegexp(`(?i)\b(?:CA|C)$`)
+	reAUDDollarPrefix     = newLazyRegexp(`(?i)\b(?:AU|A)$`)
+	reCompKeyword         = newLazyRegexp(`(?i)\b(?:compensation|base\s+salary|salary|pay\s+(?:range|rate|band|scale|offered|for)|base\s+(?:pay|range)|hourly\s+(?:rate|wage)|annual\s+base|target\s+cash|remuneration)\b`)
+	reNonMonetaryAfter    = newLazyRegexp(`(?i)^\s*(?:%|percent\b|years?\b|yrs?\b|months?\b|mos?\b|weeks?\b|days?\b|hours?\b|hrs?\b|employees?\b|people\b|users?\b|customers?\b|clients?\b|members?\b|seats?\b|locations?\b|offices?\b|stores?\b|countries\b|miles?\b|km\b|mb\b|gb\b|tb\b|points?\b|tokens?\b|requests?\b|transactions?\b|events?\b|ops\b|rps\b|qps\b|queries\b|rsus?\b|shares?\b|options?\b|stock\b|equity\b|zip\b|codes?\b)`)
+	reExplicitHourly      = newLazyRegexp(`(?i)\b(?:per\s+hour|/\s*hr|hourly)\b`)
+	reExplicitMonthly     = newLazyRegexp(`(?i)\b(?:per\s+month|/\s*mo|monthly)\b`)
+	reExplicitAnnual      = newLazyRegexp(`(?i)\b(?:annually|annual|per\s+(?:year|annum|month)|/\s*(?:yr|year|mo|month)|monthly|a\s+year)\b`)
+	reCommaThousands      = newLazyRegexp(`^\d{1,3}(?:,\d{3}){1,2}(?:\.\d{2})?$`)
+	reHourlyFormatted     = newLazyRegexp(`^\d{2,3}(?:\.\d{2})?$`)
+	reFundingValuation    = newLazyRegexp(`(?i)\b(?:arr|mrr|funding|raised|valuation|series\s+[a-f]|revenue)\b`)
 
 	reCtxUSD = newLazyRegexp(`(?i)(?:\busd\b|\bu\.?s\.?\s*dollars?\b|\bus\s*\$)`)
 	reCtxGBP = newLazyRegexp(`(?i)\b(?:gbp|pounds?\s+sterling)\b`)
@@ -280,7 +283,24 @@ func ParsePayFromText(text string) *NormalizedPay {
 			}
 
 			explicitCur := strings.ToUpper(firstNonEmpty(sub(1), sub(5), sub(9)))
-			sym := firstNonEmpty(sub(2), sub(6))
+			sym1 := strings.ToUpper(sub(2))
+			sym2 := strings.ToUpper(sub(6))
+			sym := firstNonEmpty(sym1, sym2)
+			if explicitCur == "" {
+				for _, s := range []string{sym1, sym2} {
+					switch s {
+					case "C$", "CA$":
+						explicitCur = "CAD"
+					case "A$", "AU$":
+						explicitCur = "AUD"
+					case "US$":
+						explicitCur = "USD"
+					}
+					if explicitCur != "" {
+						break
+					}
+				}
+			}
 			hasCurrencyMarker := explicitCur != "" || sym != ""
 
 			winStart := max(0, mStart-90)
@@ -289,6 +309,24 @@ func ParsePayFromText(text string) *NormalizedPay {
 
 			num1Str := sub(3)
 			num2Str := sub(7)
+
+			if explicitCur == "" && sym == "$" {
+				beforeNear := normalized[max(0, mStart-18):mStart]
+				afterNear := normalized[mEnd:min(len(normalized), mEnd+18)]
+				if mStart < len(normalized) && normalized[mStart] == '$' {
+					switch {
+					case reForeignDollarPrefix.MatchString(beforeNear):
+						continue
+					case reCADDollarPrefix.MatchString(beforeNear):
+						explicitCur = "CAD"
+					case reAUDDollarPrefix.MatchString(beforeNear):
+						explicitCur = "AUD"
+					}
+				}
+				if explicitCur == "" && (reForeignBeforeNear.MatchString(beforeNear) || reForeignAfterNear.MatchString(afterNear)) {
+					continue
+				}
+			}
 
 			if !hasCurrencyMarker {
 				beforeNear := normalized[max(0, mStart-18):mStart]
@@ -322,6 +360,7 @@ func ParsePayFromText(text string) *NormalizedPay {
 
 			currency := explicitCur
 			if currency == "" {
+				ctxHasUSD := reCtxUSD.MatchString(ctxWindow)
 				switch {
 				case sym == "£":
 					currency = "GBP"
@@ -331,9 +370,9 @@ func ParsePayFromText(text string) *NormalizedPay {
 					currency = "GBP"
 				case !hasCurrencyMarker && reCtxEUR.MatchString(ctxWindow):
 					currency = "EUR"
-				case !hasCurrencyMarker && reCtxCAD.MatchString(ctxWindow):
+				case (!hasCurrencyMarker || sym == "$") && !ctxHasUSD && reCtxCAD.MatchString(ctxWindow):
 					currency = "CAD"
-				case !hasCurrencyMarker && reCtxAUD.MatchString(ctxWindow):
+				case (!hasCurrencyMarker || sym == "$") && !ctxHasUSD && reCtxAUD.MatchString(ctxWindow):
 					currency = "AUD"
 				case !hasCurrencyMarker && reCtxCHF.MatchString(ctxWindow):
 					currency = "CHF"

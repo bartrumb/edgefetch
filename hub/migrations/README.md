@@ -15,8 +15,9 @@ Wrangler applies migrations strictly in ascending lexicographical (numeric prefi
 2. `0002_multiuser.sql` — multi-user ownership columns and user directory tables.
 3. `0003_round7_multiuser_hardening.sql` — multi-user isolation constraints and indexes.
 4. `0004_round9_founder_pinning.sql` — founder pinning columns on `users`.
-5. `0005_round10_vault_and_oauth.sql` — vault and OAuth mirror columns/tables.
+5. `0005_round10_vault_and_oauth.sql` — historical vault and OAuth mirror tables (`user_mcp_servers`, `oauth_tokens`, `oauth_grant_rate_limits`). Active vault credentials and OAuth tokens are stored in Durable Object SQLite (`AgentHubDO`); these D1 tables are unused by the current Worker runtime and remain only for immutable migration history.
 6. `0006_fetches_time_idx.sql` — `fetches(fetched_at)` index supporting bounded 90-day retention pruning.
+7. `0007_runtime_tables.sql` — runtime `META` tables (`hub_settings`, `private_crawl_pages`, `jobs_salary_observations`, `search_events`, `search_spend`, `search_cache`) and their indexes so freshly migrated databases match runtime expectations before the first write.
 
 ### `search/` (`SEARCH` binding)
 

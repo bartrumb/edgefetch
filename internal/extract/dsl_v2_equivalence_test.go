@@ -246,6 +246,7 @@ func convertV1TwinExtractToDSL2(twinKind string, ext DeclarativeExtractSpec) dsl
 	}
 
 	guard := &dsl.GuardSpec{
+		RejectJSONError:     true,
 		RejectIfFieldTruthy: ext.RejectIfFieldTruthy,
 		RequireFields:       append([]string(nil), ext.RequireFields...),
 		RequireAnyFields:    append([]string(nil), ext.RequireAnyFields...),

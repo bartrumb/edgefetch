@@ -72,3 +72,40 @@ func TestBotPageHTML(t *testing.T) {
 		t.Errorf("unexpected default BotPageHTML output: %s", plain)
 	}
 }
+
+func TestBotPageHTMLRejectsUnsafeOriginSchemes(t *testing.T) {
+	for _, badOrigin := range []string{
+		"javascript:alert(1)",
+		"JAVASCRIPT:alert(1)",
+		"data:text/html,<h1>x</h1>",
+		"//evil.example.com",
+		"ftp://evil.example.com",
+	} {
+		html := BotPageHTML(BotParams{Origin: badOrigin, KeyIDs: []string{"k1"}})
+		if !strings.Contains(html, `href="/.well-known/http-message-signatures-directory"`) {
+			t.Errorf("origin %q: expected relative directory href, got %s", badOrigin, html)
+		}
+		if !strings.Contains(html, `href="/.well-known/edgefetch-bot.json"`) {
+			t.Errorf("origin %q: expected relative policy JSON href, got %s", badOrigin, html)
+		}
+		if strings.Contains(strings.ToLower(html), "javascript:") || strings.Contains(strings.ToLower(html), "data:text") || strings.Contains(html, "evil.example.com") {
+			t.Errorf("origin %q: unsafe origin leaked into BotPageHTML", badOrigin)
+		}
+		doc, _ := json.Marshal(BotDocument(BotParams{Origin: badOrigin, KeyIDs: []string{"k1"}, SelfSigned: true}))
+		if strings.Contains(string(doc), `"directoryUrl"`) {
+			t.Errorf("origin %q: expected directoryUrl omitted in BotDocument, got %s", badOrigin, doc)
+		}
+	}
+
+	for _, good := range []struct {
+		in, want string
+	}{
+		{"http://127.0.0.1:8787/", "http://127.0.0.1:8787"},
+		{"HTTPS://hub.example.com/", "HTTPS://hub.example.com"},
+	} {
+		html := BotPageHTML(BotParams{Origin: good.in})
+		if !strings.Contains(html, `href="`+good.want+`/.well-known/edgefetch-bot.json"`) {
+			t.Errorf("origin %q: expected preserved safe origin %q", good.in, good.want)
+		}
+	}
+}

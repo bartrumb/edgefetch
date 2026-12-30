@@ -185,6 +185,7 @@ htmlRoutes:
           lower: true
           steps:
             - op: regex
+              ignoreCase: true
               pattern: (?:/page-not-found|error=1|/error\.aspx|/login(?:/|$)|/404-error-page)
         _og404:
           metaKeys:
@@ -248,6 +249,7 @@ htmlRoutes:
           lower: true
           steps:
             - op: regex
+              ignoreCase: true
               pattern: (?:ncsl\.org|revisor\.mn\.gov|app\.leg\.wa\.gov|leg\.colorado\.gov)
         _bPref:
           regexExtract:

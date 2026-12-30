@@ -181,8 +181,30 @@ func noRedirectHTTPClient(client *http.Client) *http.Client {
 }
 
 func (cfg SearchConfig) askProvider(ctx context.Context, client *http.Client, c *websearch.ProviderCall) outcome {
+	targetURL := c.URL
+	headers := c.Headers
+	parsedURL, parseErr := url.Parse(targetURL)
+	hasCreds := false
+	if parseErr == nil && parsedURL.User != nil {
+		hasCreds = true
+		user := parsedURL.User.Username()
+		pass, _ := parsedURL.User.Password()
+		parsedURL.User = nil
+		targetURL = parsedURL.String()
+		if _, exists := headers["Authorization"]; !exists {
+			headers = maps.Clone(headers)
+			if headers == nil {
+				headers = map[string]string{}
+			}
+			headers["Authorization"] = "Basic " + base64.StdEncoding.EncodeToString([]byte(user+":"+pass))
+		}
+	}
+	spanURL := targetURL
+	if parseErr != nil {
+		spanURL = ""
+	}
 	ctx, span, _ := otel.StartChildSpan(ctx, cfg.OtelExporter, "edgefetch.search."+c.Provider, 3, map[string]any{
-		"search.provider": c.Provider, "http.request.method": c.Method, "url.full": c.URL,
+		"search.provider": c.Provider, "http.request.method": c.Method, "url.full": spanURL,
 	})
 	ctx, cancel := context.WithTimeout(ctx, time.Duration(c.TimeoutMs)*time.Millisecond)
 	defer cancel()
@@ -193,28 +215,11 @@ func (cfg SearchConfig) askProvider(ctx context.Context, client *http.Client, c 
 		}
 		return outcome{Failure: c.Provider + what}
 	}
-	targetURL := c.URL
-	parsedURL, parseErr := url.Parse(targetURL)
-	hasCreds := false
-	if parseErr == nil && parsedURL.User != nil {
-		hasCreds = true
-		user := parsedURL.User.Username()
-		pass, _ := parsedURL.User.Password()
-		parsedURL.User = nil
-		targetURL = parsedURL.String()
-		if _, exists := c.Headers["Authorization"]; !exists {
-			c.Headers = maps.Clone(c.Headers)
-			if c.Headers == nil {
-				c.Headers = map[string]string{}
-			}
-			c.Headers["Authorization"] = "Basic " + base64.StdEncoding.EncodeToString([]byte(user+":"+pass))
-		}
-	}
 	req, err := http.NewRequestWithContext(ctx, c.Method, targetURL, strings.NewReader(c.Body))
 	if err != nil {
 		return fail("_request_build_error")
 	}
-	for k, v := range c.Headers {
+	for k, v := range headers {
 		req.Header.Set(k, v)
 	}
 	doClient := client

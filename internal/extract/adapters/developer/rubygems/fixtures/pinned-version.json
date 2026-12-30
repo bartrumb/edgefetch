@@ -1,0 +1,12 @@
+{
+  "adapterId": "rubygems",
+  "mode": "twin",
+  "inputUrl": "https://rubygems.org/gems/rails/versions/7.1.0",
+  "expectedFetchUrl": "https://rubygems.org/api/v2/rubygems/rails/versions/7.1.0.json",
+  "mockPayload": "{\"name\":\"rails\",\"version\":\"7.1.0\",\"authors\":\"Author One\",\"info\":\"Ruby on Rails is a full-stack web framework optimized for programmer happiness and sustainable productivity. It encourages beautiful code by favoring convention over configuration.\",\"licenses\":[\"MIT\"],\"documentation_uri\":\"https://api.rubyonrails.org/v7.1.0/\",\"source_code_uri\":\"https://github.com/rails/rails/tree/v7.1.0\"}",
+  "expectTitleIncludes": "rails 7.1.0 (RubyGem)",
+  "expectMarkdownIncludes": [
+    "# rails 7.1.0 (RubyGem)",
+    "- **Install**: `gem install rails -v 7.1.0`"
+  ]
+}

@@ -770,6 +770,35 @@ routes:
         rejectJsonError: true
         requireVars:
           - name
+      collections:
+        relTop:
+          arrayPath: releases
+          sort:
+            - when:
+                any:
+                  - field: type
+                    op: equals
+                    value: stable
+                    ignoreCase: true
+                  - field: type
+                    op: exists
+                    not: true
+              dir: desc
+            - when:
+                field: version
+                op: prerelease
+                not: true
+              dir: desc
+            - field: timestamp
+              dir: desc
+              type: num
+            - field: date
+              dir: desc
+              type: date
+            - field: version
+              dir: desc
+              type: version
+          limit: 1
       vars:
         appId:
           paths:
@@ -783,7 +812,10 @@ routes:
         summary:
           paths:
             - summary
-          sliceMax: 400
+          steps:
+            - op: truncate
+              maxChars: 400
+              ellipsis: "…"
         rawDesc:
           paths:
             - description
@@ -791,7 +823,7 @@ routes:
             - op: htmlToMd
             - op: truncate
               maxChars: 2000
-              ellipsis: ""
+              ellipsis: "…"
         descDedup:
           template: "{rawDesc}"
           excludeEquals: ""
@@ -810,12 +842,7 @@ routes:
           limit: 8
         version:
           paths:
-            - releases
-          preferWhere:
-            path: type
-            equals: stable
-          subField: version
-          limit: 1
+            - relTop.0.version
           sliceMax: 64
         verSuffix:
           whenVars:
@@ -823,24 +850,14 @@ routes:
           template: " {version}"
         relTs:
           paths:
-            - releases
-          preferWhere:
-            path: type
-            equals: stable
-          subField: timestamp
-          limit: 1
+            - relTop.0.timestamp
           steps:
             - op: formatDate
               date:
                 output: isoDateTime
         relDate:
           paths:
-            - releases
-          preferWhere:
-            path: type
-            equals: stable
-          subField: date
-          limit: 1
+            - relTop.0.date
           steps:
             - op: formatDate
               date:
@@ -858,7 +875,10 @@ routes:
           coalesceVars:
             - summary
             - rawDesc
-          sliceMax: 300
+          steps:
+            - op: truncate
+              maxChars: 300
+              ellipsis: "…"
       emit:
         titleTemplate: "{name}{verSuffix} (Flathub)"
         descriptionVar: metaDesc
@@ -924,6 +944,35 @@ routes:
         rejectJsonError: true
         requireVars:
           - name
+      collections:
+        relTop:
+          arrayPath: releases
+          sort:
+            - when:
+                any:
+                  - field: type
+                    op: equals
+                    value: stable
+                    ignoreCase: true
+                  - field: type
+                    op: exists
+                    not: true
+              dir: desc
+            - when:
+                field: version
+                op: prerelease
+                not: true
+              dir: desc
+            - field: timestamp
+              dir: desc
+              type: num
+            - field: date
+              dir: desc
+              type: date
+            - field: version
+              dir: desc
+              type: version
+          limit: 1
       vars:
         appId:
           paths:
@@ -937,7 +986,10 @@ routes:
         summary:
           paths:
             - summary
-          sliceMax: 400
+          steps:
+            - op: truncate
+              maxChars: 400
+              ellipsis: "…"
         rawDesc:
           paths:
             - description
@@ -945,7 +997,7 @@ routes:
             - op: htmlToMd
             - op: truncate
               maxChars: 2000
-              ellipsis: ""
+              ellipsis: "…"
         devName:
           paths:
             - developer_name
@@ -961,12 +1013,7 @@ routes:
           limit: 8
         version:
           paths:
-            - releases
-          preferWhere:
-            path: type
-            equals: stable
-          subField: version
-          limit: 1
+            - relTop.0.version
           sliceMax: 64
         verSuffix:
           whenVars:
@@ -974,24 +1021,14 @@ routes:
           template: " {version}"
         relTs:
           paths:
-            - releases
-          preferWhere:
-            path: type
-            equals: stable
-          subField: timestamp
-          limit: 1
+            - relTop.0.timestamp
           steps:
             - op: formatDate
               date:
                 output: isoDateTime
         relDate:
           paths:
-            - releases
-          preferWhere:
-            path: type
-            equals: stable
-          subField: date
-          limit: 1
+            - relTop.0.date
           steps:
             - op: formatDate
               date:
@@ -1009,7 +1046,10 @@ routes:
           coalesceVars:
             - summary
             - rawDesc
-          sliceMax: 300
+          steps:
+            - op: truncate
+              maxChars: 300
+              ellipsis: "…"
       emit:
         titleTemplate: "{name}{verSuffix} (Flathub)"
         descriptionVar: metaDesc
@@ -2440,7 +2480,6 @@ routes:
               all:
                 - field: _value
                   op: truthy
-            limit: 500
           verCands:
             arrayPath: verHead
             concat:
@@ -2630,7 +2669,6 @@ routes:
               all:
                 - field: _value
                   op: truthy
-            limit: 500
           verCands:
             arrayPath: verHead
             concat:
@@ -3789,8 +3827,13 @@ htmlRoutes:
                 else: ""
               - op: regex
                 mode: replace
-                pattern: ^/
-                to: https://snapcraft.io/
+                pattern: ^//([^/])
+                to: https://${1}
+              - op: regex
+                mode: replace
+                pattern: ^/([^/]|$)
+                to: https://snapcraft.io/${1}
+              - op: resolveUrl
           dedupe: {}
           limit: 20
           join: |+
@@ -4046,8 +4089,13 @@ htmlRoutes:
                 else: ""
               - op: regex
                 mode: replace
-                pattern: ^/
-                to: https://community.chocolatey.org/
+                pattern: ^//([^/])
+                to: https://${1}
+              - op: regex
+                mode: replace
+                pattern: ^/([^/]|$)
+                to: https://community.chocolatey.org/${1}
+              - op: resolveUrl
           dedupe: {}
           limit: 20
           join: |+

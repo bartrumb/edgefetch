@@ -69,7 +69,7 @@ func hasControlOrSpace(s string) bool {
 func ValidateTokenlessRequest(method, rawHost, origin, secFetchSite, contentType string, opts TokenlessGuardOptions) (int, string) {
 	trimmedHost := strings.TrimSpace(rawHost)
 	m := strings.ToUpper(strings.TrimSpace(method))
-	isWrite := m == "POST" || m == "PUT" || m == "DELETE"
+	isWrite := m == "POST" || m == "PUT" || m == "PATCH" || m == "DELETE"
 
 	if opts.AllowContainerHost {
 		if trimmedHost == "" || hasControlOrSpace(trimmedHost) {

@@ -33,6 +33,7 @@ func CapJSONArraysStream(w io.Writer, r io.Reader, maxOut int) error {
 			return err
 		}
 		emit := skipDepth == 0
+		isTopWS := !inStr && (ch == ' ' || ch == '\n' || ch == '\r' || ch == '\t')
 		switch {
 		case inStr:
 			switch {
@@ -43,7 +44,7 @@ func CapJSONArraysStream(w io.Writer, r io.Reader, maxOut int) error {
 			case ch == '"':
 				inStr = false
 			}
-		case ch == ' ' || ch == '\n' || ch == '\r' || ch == '\t':
+		case isTopWS:
 			// A space between two top-level values must not fuse them into one valid token ("1 2").
 			emit = emit && depth == 0 && started
 		case ch == '"':
@@ -68,7 +69,9 @@ func CapJSONArraysStream(w io.Writer, r io.Reader, maxOut int) error {
 				skipDepth, emit = depth, false
 			}
 		}
-		started = true
+		if !isTopWS {
+			started = true
+		}
 		if !emit {
 			continue
 		}

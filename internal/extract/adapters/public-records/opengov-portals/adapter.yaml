@@ -214,6 +214,7 @@ htmlRoutes:
             - op: when
               when:
                 op: matches
+                ignoreCase: true
                 value: (?:error\.aspx|/(?:login|signin|sign-in|404|error|not-found|page-not-found)(?:$|[/?#]))
               then: "1"
               else: ""
@@ -232,6 +233,7 @@ htmlRoutes:
           steps:
             - op: regex
               mode: capture
+              ignoreCase: true
               pattern: opengov\.com
         _pfProbe:
           regexExtract:
@@ -335,6 +337,7 @@ htmlRoutes:
             - op: when
               when:
                 op: contains
+                ignoreCase: true
                 value: opengov.com
               then: "1"
               else: ""
@@ -463,6 +466,7 @@ htmlRoutes:
             - op: when
               when:
                 op: contains
+                ignoreCase: true
                 value: /transparency
               then: "1"
               else: ""

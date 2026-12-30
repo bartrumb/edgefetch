@@ -10,11 +10,14 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
+	"github.com/bartrumb/edgefetch/v2/internal/botauth"
 	"github.com/bartrumb/edgefetch/v2/internal/crawl"
 	"github.com/coder/websocket"
 )
@@ -119,7 +122,7 @@ func TestRunSessionAnswersRelayMessages(t *testing.T) {
 		return RelayResponse{Status: 200, Headers: map[string]string{"content-type": "application/json"}, BodyB64: base64.StdEncoding.EncodeToString([]byte(`{"ok":true}`))}
 	}}.withDefaults()
 	err := runSession(ctx, Config{HubURL: srv.URL, AgentToken: "agent-secret-token-0123456789-abcdef", SiteID: "site-relay", UserAgent: crawl.DefaultUserAgent},
-		cr, crawl.PublicHTTPS, srv.Client(), log, opts, 0, "", queue, busySem, &dispatchWG, nil, nil)
+		cr, crawl.PublicHTTPS, srv.Client(), log, opts, 0, "", queue, busySem, nil, &dispatchWG, nil, nil)
 	dispatchWG.Wait()
 	if err != nil {
 		t.Fatalf("runSession: %v", err)
@@ -247,7 +250,7 @@ func TestRunSessionBoundsQueuedRelayRequests(t *testing.T) {
 		},
 	}.withDefaults()
 	err := runSession(ctx, Config{HubURL: srv.URL, AgentToken: "agent-secret-token-0123456789-abcdef", SiteID: "site-relay-cap", UserAgent: crawl.DefaultUserAgent},
-		cr, crawl.PublicHTTPS, srv.Client(), log, opts, 0, "", queue, busySem, &dispatchWG, nil, nil)
+		cr, crawl.PublicHTTPS, srv.Client(), log, opts, 0, "", queue, busySem, nil, &dispatchWG, nil, nil)
 	dispatchWG.Wait()
 	if err != nil {
 		t.Fatalf("runSession: %v", err)
@@ -266,5 +269,280 @@ func TestRunSessionBoundsQueuedRelayRequests(t *testing.T) {
 	}
 	if svCount != overflow || okCount != admittedCap {
 		t.Fatalf("relay replies: ok=%d (want %d), 503=%d (want %d), total=%d", okCount, admittedCap, svCount, overflow, len(replies))
+	}
+}
+
+func TestRunPreservesRelayLimitsAcrossReconnect(t *testing.T) {
+	log := slog.New(slog.NewJSONHandler(io.Discard, nil))
+	cr := crawl.NewCrawler(http.DefaultTransport, crawl.PublicHTTPS, crawl.DefaultUserAgent, log)
+	defer func() { _ = cr.Close() }()
+
+	admittedCap := maxConcurrentRelays + maxQueuedRelays
+	release := make(chan struct{})
+	var releaseOnce sync.Once
+	doRelease := func() { releaseOnce.Do(func() { close(release) }) }
+
+	var mu sync.Mutex
+	replies := make(map[string]int)
+	secondBusyCh := make(chan struct{}, 1)
+	allRepliesCh := make(chan struct{}, 1)
+	var wsConns atomic.Int32
+	var startedRelays atomic.Int32
+	firstBatchStarted := make(chan struct{}, 1)
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/agent/relay-reply" {
+			jobID := r.Header.Get("X-Job-Id")
+			var resp RelayResponse
+			if zr, err := gzip.NewReader(r.Body); err == nil {
+				_ = json.NewDecoder(zr).Decode(&resp)
+				_ = zr.Close()
+			}
+			mu.Lock()
+			replies[jobID] = resp.Status
+			if jobID == "j-second-overflow" && resp.Status == http.StatusServiceUnavailable {
+				select {
+				case secondBusyCh <- struct{}{}:
+				default:
+				}
+			}
+			if len(replies) == admittedCap+1 {
+				select {
+				case allRepliesCh <- struct{}{}:
+				default:
+				}
+			}
+			mu.Unlock()
+			w.WriteHeader(http.StatusOK)
+			return
+		}
+		sc, err := websocket.Accept(w, r, nil)
+		if err != nil {
+			return
+		}
+		defer sc.CloseNow()
+		_, _, _ = sc.Read(r.Context()) // initial agent_hello
+		connNum := wsConns.Add(1)
+		if connNum == 1 {
+			// Fill all relay queue slots on session 1, then drop the socket before they finish.
+			for i := 0; i < admittedCap; i++ {
+				msg := fmt.Sprintf(`{"type":"relay","jobId":"j-s1-%d","jobNonce":"n-%d","relay":{"method":"GET","path":"/v1/hosts"}}`, i, i)
+				if err := sc.Write(r.Context(), websocket.MessageText, []byte(msg)); err != nil {
+					return
+				}
+			}
+			select {
+			case <-firstBatchStarted:
+			case <-time.After(3 * time.Second):
+			}
+			// Give queued goroutines a brief moment to acquire relays.queue before dropping the WS.
+			time.Sleep(50 * time.Millisecond)
+			_ = sc.Close(websocket.StatusNormalClosure, "reconnect")
+			return
+		}
+		// Session 2: while session 1's relays still occupy every slot, an extra relay must get 503.
+		_ = sc.Write(r.Context(), websocket.MessageText, []byte(`{"type":"relay","jobId":"j-second-overflow","jobNonce":"n-second","relay":{"method":"GET","path":"/v1/hosts"}}`))
+		select {
+		case <-secondBusyCh:
+			doRelease()
+		case <-time.After(5 * time.Second):
+			doRelease()
+		}
+		select {
+		case <-allRepliesCh:
+			cancel()
+		case <-time.After(5 * time.Second):
+			cancel()
+		}
+		_, _, _ = sc.Read(r.Context())
+	}))
+	defer srv.Close()
+
+	opts := RuntimeOpts{
+		PingInterval: time.Second,
+		ReadWatchdog: 5 * time.Second,
+		HubRelay: func(_ context.Context, _ RelayRequest) RelayResponse {
+			if startedRelays.Add(1) == int32(maxConcurrentRelays) {
+				select {
+				case firstBatchStarted <- struct{}{}:
+				default:
+				}
+			}
+			<-release
+			return RelayResponse{Status: http.StatusOK}
+		},
+	}.withDefaults()
+
+	err := Run(ctx, Config{
+		HubURL:     srv.URL,
+		AgentToken: "agent-secret-token-0123456789-abcdef", // gitleaks:allow
+		SiteID:     "site-relay-reconnect",
+		UserAgent:  crawl.DefaultUserAgent,
+		MaxJobs:    1,
+	}, cr, crawl.PublicHTTPS, srv.Client().Transport, log, opts)
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	if wsConns.Load() < 2 {
+		t.Fatalf("expected reconnect to session 2, got %d connections", wsConns.Load())
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if got := replies["j-second-overflow"]; got != http.StatusServiceUnavailable {
+		t.Fatalf("session-2 overflow relay status = %d, want 503 (hoisted limits must survive reconnect)", got)
+	}
+}
+
+func TestRelayAttachesBotSignerSyncsCurrentReporterAndClampsShutdownUpload(t *testing.T) {
+	kp, err := botauth.GenerateKeyPair()
+	if err != nil {
+		t.Fatalf("GenerateKeyPair: %v", err)
+	}
+	log := slog.New(slog.NewJSONHandler(io.Discard, nil))
+	allowAll := func(*url.URL) error { return nil }
+
+	var gotSig atomic.Value
+	origin := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotSig.Store(r.Header.Get("Signature"))
+		w.Header().Set("Content-Type", "text/html")
+		_, _ = io.WriteString(w, "<html><body>ok</body></html>")
+	}))
+	defer origin.Close()
+
+	cr := crawl.NewCrawler(origin.Client().Transport, allowAll, crawl.DefaultUserAgent, log)
+	defer func() { _ = cr.Close() }()
+
+	// Multi-hub botState (syncGlobal=false) so signing MUST come from crawl.WithJobBotSigner(rctx, ...).
+	botState := &sessionBotAuth{syncGlobal: false}
+	var browserReporter atomic.Pointer[sessionBrowserReporter]
+	var currentRepSent atomic.Int32
+	var staleRepSent atomic.Int32
+
+	releaseRelay := make(chan struct{})
+	releaseUpload := make(chan struct{})
+	relayEntered := make(chan struct{}, 1)
+	uploadStalled := make(chan struct{}, 1)
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	var hub *httptest.Server
+	hub = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/agent/relay-reply" {
+			select {
+			case uploadStalled <- struct{}{}:
+			default:
+			}
+			// Stall until the upload context expires so we verify ShutdownUploadTimeout clamping.
+			select {
+			case <-r.Context().Done():
+			case <-releaseUpload:
+			}
+			return
+		}
+		sc, err := websocket.Accept(w, r, nil)
+		if err != nil {
+			return
+		}
+		defer sc.CloseNow()
+		_, _, _ = sc.Read(r.Context()) // agent_hello
+		push, _ := json.Marshal(map[string]string{
+			"type":         "bot_auth",
+			"signingKey":   kp.PrivateKeySeedB64URL,
+			"directoryUrl": hub.URL + "/.well-known/http-message-signatures-directory",
+		})
+		_ = sc.Write(r.Context(), websocket.MessageText, push)
+		_, _, _ = sc.Read(r.Context()) // bot_auth_ack
+		_ = sc.Write(r.Context(), websocket.MessageText, []byte(`{"type":"relay","jobId":"j-bot","jobNonce":"n-bot","relay":{"method":"GET","path":"/v1/hosts"}}`))
+		_, _, _ = sc.Read(r.Context())
+	}))
+	defer func() {
+		close(releaseUpload)
+		hub.Close()
+	}()
+
+	queue := newDispatchQueue(1, nil)
+	busySem := make(chan struct{}, maxQueuedDispatches)
+	relays := newRelayLimits()
+	var dispatchWG sync.WaitGroup
+
+	opts := RuntimeOpts{
+		PingInterval:          time.Second,
+		ReadWatchdog:          5 * time.Second,
+		UploadTimeout:         10 * time.Second,
+		ShutdownUploadTimeout: 150 * time.Millisecond,
+		HubRelay: func(rctx context.Context, _ RelayRequest) RelayResponse {
+			_ = cr.Run(rctx, []crawl.Request{{ID: "1", URL: origin.URL + "/page", Kind: "page"}}, crawl.Options{RespectRobots: crawl.Bool(false)})
+			select {
+			case relayEntered <- struct{}{}:
+			default:
+			}
+			<-releaseRelay
+			return RelayResponse{Status: http.StatusOK}
+		},
+	}.withDefaults()
+
+	sessionDone := make(chan error, 1)
+	go func() {
+		sessionDone <- runSession(ctx, Config{
+			HubURL:     hub.URL,
+			AgentToken: "agent-secret-token-0123456789-abcdef", // gitleaks:allow
+			SiteID:     "site-relay-botauth",
+			UserAgent:  crawl.DefaultUserAgent,
+		}, cr, allowAll, hub.Client(), log, opts, 0, "", queue, busySem, relays, &dispatchWG, botState, &browserReporter)
+	}()
+
+	select {
+	case <-relayEntered:
+	case <-time.After(5 * time.Second):
+		t.Fatal("timed out waiting for relay handler to execute")
+	}
+
+	// Simulate reconnect installing a fresh sessionBrowserReporter before the in-flight relay finishes.
+	staleRep := browserReporter.Load()
+	if staleRep != nil {
+		staleRep.mu.Lock()
+		staleRep.writeText = func(string) error {
+			staleRepSent.Add(1)
+			return nil
+		}
+		staleRep.lastSandbox = "stale-trigger"
+		staleRep.mu.Unlock()
+	}
+	freshRep := &sessionBrowserReporter{
+		writeText: func(string) error {
+			currentRepSent.Add(1)
+			return nil
+		},
+		maxJobs:     1,
+		lastSandbox: "stale-trigger",
+	}
+	browserReporter.Store(freshRep)
+
+	// Cancel parent ctx so relay reply upload must clamp to ShutdownUploadTimeout (150ms) instead of UploadTimeout (10s).
+	cancel()
+	startShutdown := time.Now()
+	close(releaseRelay)
+
+	select {
+	case <-uploadStalled:
+	case <-time.After(2 * time.Second):
+		t.Fatal("timed out waiting for relay reply upload")
+	}
+
+	dispatchWG.Wait()
+	<-sessionDone
+
+	if elapsed := time.Since(startShutdown); elapsed > 2*time.Second {
+		t.Fatalf("expected relay reply upload timeout clamped to ShutdownUploadTimeout, took %v", elapsed)
+	}
+	if sig, _ := gotSig.Load().(string); sig == "" {
+		t.Fatal("expected RFC 9421 Signature header during multi-hub relay via WithJobBotSigner")
+	}
+	if currentRepSent.Load() != 1 || staleRepSent.Load() != 0 {
+		t.Fatalf("expected relay to sync via current browserReporter.Load() (fresh=%d stale=%d)", currentRepSent.Load(), staleRepSent.Load())
 	}
 }

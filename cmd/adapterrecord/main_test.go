@@ -68,3 +68,35 @@ func TestRecordScrubsSecretsFromFixture(t *testing.T) {
 		t.Fatalf("expected [REDACTED] marker in scrubbed MockPayload: %s", fx.MockPayload)
 	}
 }
+
+func TestScrubCookieSingleQuotedKVAndURLFragments(t *testing.T) {
+	cookieLine := "Cookie: sid=firstsecret123; csrf=secondsecret456; auth=thirdsecret789\nnext=ok" // gitleaks:allow
+	scrubbedCookie := scrubRecordedSecrets(cookieLine)
+	for _, leaked := range []string{"firstsecret123", "secondsecret456", "thirdsecret789"} { // gitleaks:allow
+		if strings.Contains(scrubbedCookie, leaked) {
+			t.Fatalf("expected full cookie header scrubbed across semicolons, leaked %q in %q", leaked, scrubbedCookie)
+		}
+	}
+	if !strings.Contains(scrubbedCookie, "next=ok") {
+		t.Fatalf("expected following line preserved, got %q", scrubbedCookie)
+	}
+
+	singleQuoted := "{'api_key': 'secretvalue12345', 'client_secret': 'othersecret98765'}" // gitleaks:allow
+	scrubbedKV := scrubRecordedSecrets(singleQuoted)
+	for _, leaked := range []string{"secretvalue12345", "othersecret98765"} { // gitleaks:allow
+		if strings.Contains(scrubbedKV, leaked) {
+			t.Fatalf("expected single-quoted KV secret scrubbed, leaked %q in %q", leaked, scrubbedKV)
+		}
+	}
+
+	fragURL := "https://example.com/v1/sk-abcdef12345678901234/items?q=ok#access_token=fragsecret999&state=1" // gitleaks:allow
+	scrubbedURL := scrubURLSecrets(fragURL)
+	for _, leaked := range []string{"fragsecret999", "sk-abcdef12345678901234"} { // gitleaks:allow
+		if strings.Contains(scrubbedURL, leaked) {
+			t.Fatalf("expected fragment and path secret scrubbed from URL, leaked %q in %q", leaked, scrubbedURL)
+		}
+	}
+	if !strings.Contains(scrubbedURL, "state=1") {
+		t.Fatalf("expected non-secret fragment param preserved, got %q", scrubbedURL)
+	}
+}

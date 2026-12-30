@@ -15,6 +15,7 @@ exampleUrls:
 dsl: 2
 dslV2:
   defaults:
+    guard: { rejectJsonError: true }
     vars:
       t1: { paths: [ title ], steps: [ { op: plainField, maxChars: 350 } ] }
       uuid: { paths: [ uuid ], steps: [ { op: plainField, maxChars: 80 } ] }

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math"
 	"net/url"
+	"path"
 	"strings"
 	"time"
 
@@ -15,35 +16,71 @@ var (
 		"observe": true, "click": true, "fill": true, "write": true, "type": true,
 		"press": true, "scroll": true, "wait": true, "select": true, "hover": true,
 	}
-	reCountryISO2 = newLazyRegexp(`^[A-Za-z]{2}$`)
-	reLanguageTag = newLazyRegexp(`^[A-Za-z]{2}(?:-[A-Za-z0-9]{2,8})?$`)
+	reCountryISO2     = newLazyRegexp(`^[A-Za-z]{2}$`)
+	reLanguageTag     = newLazyRegexp(`^[A-Za-z]{2}(?:-[A-Za-z0-9]{2,8})?$`)
+	reEncodedDotSlash = newLazyRegexp(`(?i)%2e|%2f|%5c`)
 )
+
+func rawURLPathPart(raw string) string {
+	idx := strings.Index(raw, "://")
+	if idx < 0 {
+		return ""
+	}
+	rest := raw[idx+3:]
+	if q := strings.IndexAny(rest, "?#"); q >= 0 {
+		rest = rest[:q]
+	}
+	slash := strings.IndexByte(rest, '/')
+	if slash < 0 {
+		return "/"
+	}
+	return rest[slash:]
+}
+
+func normalizeConstraintPath(p string) string {
+	if p == "" {
+		return "/"
+	}
+	if !strings.HasPrefix(p, "/") {
+		p = "/" + p
+	}
+	cleaned := path.Clean(p)
+	if cleaned == "/" {
+		return "/"
+	}
+	if strings.HasSuffix(p, "/") {
+		return cleaned + "/"
+	}
+	return cleaned
+}
 
 // IsURLAllowedByConstraint validates candidateURL against strictConstrainToURLs seed URL prefixes.
 func IsURLAllowedByConstraint(candidateURL string, allowedSeeds []string, strictConstrain bool) bool {
 	if !strictConstrain || len(allowedSeeds) == 0 {
 		return true
 	}
-	cand, ok := parseStrictHTTPURL(strings.TrimSpace(candidateURL))
+	trimmedCand := strings.TrimSpace(candidateURL)
+	cand, ok := parseStrictHTTPURL(trimmedCand)
 	if !ok {
-		u, err := url.Parse(strings.TrimSpace(candidateURL))
-		if err != nil || u.Scheme == "" || u.Host == "" {
-			return false
-		}
-		cand = &parsedHTTPURL{
-			originLower: strings.ToLower(u.Scheme + "://" + u.Host),
-			escapedPath: u.EscapedPath(),
-		}
+		return false
 	}
-	candNorm := strings.ToLower(cand.originLower + trimTrailingSlashes(cand.escapedPath))
+	rawCandPath := rawURLPathPart(trimmedCand)
+	if strings.ContainsRune(rawCandPath, '\\') || reEncodedDotSlash.MatchString(rawCandPath) || reEncodedDotSlash.MatchString(cand.escapedPath) {
+		return false
+	}
+	candPath := strings.ToLower(normalizeConstraintPath(cand.escapedPath))
+	candTrim := trimTrailingSlashes(candPath)
 	for _, rawSeed := range allowedSeeds {
 		s, sOK := parseStrictHTTPURL(strings.TrimSpace(rawSeed))
-		if !sOK {
+		if !sOK || cand.originLower != s.originLower {
 			continue
 		}
-		seedPrefix := strings.ToLower(s.originLower + trimTrailingSlashes(s.escapedPath))
-		if candNorm == seedPrefix || strings.HasPrefix(candNorm, seedPrefix+"/") ||
-			((s.escapedPath == "/" || s.escapedPath == "") && cand.originLower == s.originLower) {
+		seedPath := strings.ToLower(normalizeConstraintPath(s.escapedPath))
+		if seedPath == "/" {
+			return true
+		}
+		seedTrim := trimTrailingSlashes(seedPath)
+		if candTrim == seedTrim || strings.HasPrefix(candTrim, seedTrim+"/") {
 			return true
 		}
 	}
@@ -97,15 +134,15 @@ func ParseEffortBudgets(rawEffort string, rawMaxSteps, rawMaxPages, rawMaxCredit
 		effort, maxSteps, maxPages = EffortMedium, 6, 12
 	}
 	if rawMaxSteps != nil && !math.IsNaN(*rawMaxSteps) && !math.IsInf(*rawMaxSteps, 0) {
-		maxSteps = min(20, max(1, int(math.Floor(*rawMaxSteps))))
+		maxSteps = int(min(20.0, max(1.0, math.Floor(*rawMaxSteps))))
 	}
 	var creditMappedPages *int
 	if rawMaxCredits != nil && !math.IsNaN(*rawMaxCredits) && !math.IsInf(*rawMaxCredits, 0) && *rawMaxCredits > 0 {
-		cp := min(40, max(1, int(math.Floor(*rawMaxCredits/5.0))))
+		cp := int(min(40.0, max(1.0, math.Floor(*rawMaxCredits/5.0))))
 		creditMappedPages = &cp
 	}
 	if rawMaxPages != nil && !math.IsNaN(*rawMaxPages) && !math.IsInf(*rawMaxPages, 0) {
-		maxPages = min(40, max(1, int(math.Floor(*rawMaxPages))))
+		maxPages = int(min(40.0, max(1.0, math.Floor(*rawMaxPages))))
 	} else if creditMappedPages != nil {
 		maxPages = *creditMappedPages
 	}

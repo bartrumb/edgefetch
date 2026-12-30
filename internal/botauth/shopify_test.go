@@ -138,3 +138,19 @@ func TestNoteResponseIgnoresIncompleteResponses(t *testing.T) {
 	NoteResponse(&http.Response{Request: &http.Request{}})
 	noteFrom("/relative", 200, "Powered-By", "Shopify")
 }
+
+func TestFullDirectoryURLRejectsSchemeRelativeInput(t *testing.T) {
+	for _, tc := range []struct {
+		in, want string
+	}{
+		{"//hub.example.com", "//hub.example.com"},
+		{"//hub.example.com/", "//hub.example.com/"},
+		{"https://Hub.Example.COM", "https://hub.example.com" + DirectoryPath},
+		{"https://hub.example.com/", "https://hub.example.com" + DirectoryPath},
+		{testDirectory, testDirectory},
+	} {
+		if got := fullDirectoryURL(tc.in); got != tc.want {
+			t.Errorf("fullDirectoryURL(%q) = %q, want %q", tc.in, got, tc.want)
+		}
+	}
+}

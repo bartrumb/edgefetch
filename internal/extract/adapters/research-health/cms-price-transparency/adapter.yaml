@@ -209,9 +209,29 @@ routes:
     justification: "Held on Go: parses hospital MRF CSV/TXT/JSON price-transparency schemas and streaming byte caps."
   - match:
       anyOf:
-        - pathSuffix: table-of-contents.json
-        - pathSuffix: _index.json
-        - pathSuffix: -index.json
+        - pathContainsSegment: transparency-in-coverage
+          pathSuffix: .json
+        - pathContainsSegment: price-transparency
+          pathSuffix: table-of-contents.json
+        - pathContainsSegment: price-transparency
+          pathSuffix: _index.json
+        - pathContainsSegment: price-transparency
+          pathSuffix: -index.json
+        - pathContainsSegment: mrf
+          pathSuffix: table-of-contents.json
+        - pathContainsSegment: mrf
+          pathSuffix: _index.json
+        - pathContainsSegment: mrf
+          pathSuffix: -index.json
+        - pathContainsSegment: tic
+          pathSuffix: table-of-contents.json
+        - pathContainsSegment: tic
+          pathSuffix: _index.json
+        - pathContainsSegment: tic
+          pathSuffix: -index.json
+        - pathSuffix: _in-network-rates.json
+        - pathSuffix: _allowed-amounts.json
+        - pathSuffix: _table-of-contents.json
     twin:
       fetchUrl: "{requestUrl}"
       kind: json

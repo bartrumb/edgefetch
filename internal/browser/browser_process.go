@@ -29,6 +29,16 @@ func isNoSandboxAllowedByEnv() bool {
 	return v == "1" || strings.EqualFold(v, "true")
 }
 
+func isDisableInteractJSByEnv() bool {
+	for _, key := range []string{"EDGEFETCH_DISABLE_INTERACT_JS", "CRAWLER_DISABLE_INTERACT_JS"} {
+		v := strings.TrimSpace(os.Getenv(key))
+		if v == "1" || strings.EqualFold(v, "true") || strings.EqualFold(v, "yes") || strings.EqualFold(v, "on") {
+			return true
+		}
+	}
+	return false
+}
+
 // ProbeStartup pre-populates r.browserVersion via `<chromeBin> --version` and probes OS sandbox support on Linux.
 // When EDGEFETCH_REQUIRE_BROWSER_SANDBOX is set and the OS sandbox is "off", Available() becomes false.
 func (r *Renderer) ProbeStartup(ctx context.Context) {

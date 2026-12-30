@@ -244,9 +244,12 @@ func (m *Manager) HandleAdminMcpServers(w http.ResponseWriter, r *http.Request, 
 			return
 		}
 		deleted := false
+		var deletedKey string
+		var deletedRow mcpfed.StoredMCPServerRow
 		m.mu.Lock()
 		for k, row := range m.st.McpServers {
 			if row.UserID == ownerID && (row.ID == target || row.Slug == target) {
+				deletedKey, deletedRow = k, row
 				delete(m.st.McpServers, k)
 				deleted = true
 				break
@@ -254,6 +257,7 @@ func (m *Manager) HandleAdminMcpServers(w http.ResponseWriter, r *http.Request, 
 		}
 		if deleted {
 			if err := m.saveLocked(); err != nil {
+				m.st.McpServers[deletedKey] = deletedRow
 				m.logSaveFailed("delete_mcp_server", err)
 				m.mu.Unlock()
 				writeJSONResp(w, isHTTPS, http.StatusInternalServerError, map[string]string{"error": "state_persist_failed"})

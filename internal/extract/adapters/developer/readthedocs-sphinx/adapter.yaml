@@ -123,8 +123,9 @@ htmlRoutes:
             steps:
               - op: when
                 when:
-                  op: suffix
-                  value: readthedocs.io
+                  op: matches
+                  ignoreCase: true
+                  value: ^(?:[^.]+\.)*readthedocs\.io$
                 then: yes
                 else: ""
           isPyDocs:
@@ -132,7 +133,8 @@ htmlRoutes:
             steps:
               - op: when
                 when:
-                  op: suffix
+                  op: equals
+                  ignoreCase: true
                   value: docs.python.org
                 then: yes
                 else: ""

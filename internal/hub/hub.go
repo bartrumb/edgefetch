@@ -370,6 +370,8 @@ func (s *Server) storeSiteStatsLocked(siteID string, next fleet.Stats) {
 	}
 }
 
+var wsCloseGraceTimeout = 2 * time.Second
+
 // Close disconnects any active agent WebSockets cleanly during server shutdown.
 func (s *Server) Close() error {
 	s.closed.Store(true)
@@ -390,13 +392,30 @@ func (s *Server) Close() error {
 	s.agents = make(map[string]*agentSession)
 	s.mu.Unlock()
 
+	var closeWG sync.WaitGroup
 	for _, sess := range sessions {
-		if sess.conn != nil {
-			_ = sess.conn.Close(websocket.StatusGoingAway, "hub_shutdown")
-			_ = sess.conn.CloseNow()
+		if sess.conn == nil {
+			continue
 		}
+		closeWG.Add(1)
+		go func(conn *websocket.Conn) {
+			defer closeWG.Done()
+			_ = conn.Close(websocket.StatusGoingAway, "hub_shutdown")
+			_ = conn.CloseNow()
+		}(sess.conn)
 	}
-	s.wsWG.Wait()
+	done := make(chan struct{})
+	go func() {
+		closeWG.Wait()
+		s.wsWG.Wait()
+		close(done)
+	}()
+	timer := time.NewTimer(wsCloseGraceTimeout)
+	defer timer.Stop()
+	select {
+	case <-done:
+	case <-timer.C:
+	}
 	if s.cfg.OtelExporter != nil {
 		_ = s.cfg.OtelExporter.Close()
 	}
@@ -430,7 +449,7 @@ func (s *Server) handleBotTransparencyRoutes(w http.ResponseWriter, r *http.Requ
 	origin := strings.TrimRight(strings.TrimSpace(s.configuredOrigin), "/")
 	if origin == "" {
 		scheme := "https"
-		if r.TLS == nil && !strings.EqualFold(r.Header.Get("X-Forwarded-Proto"), "https") {
+		if r.TLS == nil && (!s.cfg.TrustProxy || !isProxiedHTTPSHeader(r)) {
 			scheme = "http"
 		}
 		host := r.Host
@@ -507,7 +526,20 @@ func (w *statusResponseWriter) Flush() {
 	}
 }
 
-func requestFullURL(r *http.Request) string {
+func isProxiedHTTPSHeader(r *http.Request) bool {
+	if r == nil {
+		return false
+	}
+	parts := strings.Split(strings.Join(r.Header.Values("X-Forwarded-Proto"), ","), ",")
+	for i := len(parts) - 1; i >= 0; i-- {
+		if tok := strings.TrimSpace(parts[i]); tok != "" {
+			return strings.EqualFold(tok, "https")
+		}
+	}
+	return false
+}
+
+func requestFullURLWithTrust(r *http.Request, trustProxy bool) string {
 	if r == nil || r.URL == nil {
 		return ""
 	}
@@ -515,7 +547,7 @@ func requestFullURL(r *http.Request) string {
 		return r.URL.String()
 	}
 	scheme := "http"
-	if r.TLS != nil || strings.EqualFold(r.Header.Get("X-Forwarded-Proto"), "https") {
+	if r.TLS != nil || (trustProxy && isProxiedHTTPSHeader(r)) {
 		scheme = "https"
 	}
 	host := r.Host
@@ -549,7 +581,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	httpSpan := otel.StartSpan(s.cfg.OtelExporter, rootTC, "edgefetch.http", 2, map[string]any{
 		"http.request.method": r.Method,
 		"url.path":            r.URL.Path,
-		"url.full":            requestFullURL(r),
+		"url.full":            requestFullURLWithTrust(r, s.cfg.TrustProxy),
 	})
 	defer func() {
 		httpSpan.SetAttribute("http.response.status_code", sw.status)
@@ -633,8 +665,8 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "auth_setup_failed", "message": "The hub could not set up sign-in, so it refuses requests. See hub_auth_setup_failed in the hub log."})
 		return
 	}
+	r = r.WithContext(hubauth.WithOrigin(r.Context(), origin))
 	if s.authMgr != nil {
-		r = r.WithContext(hubauth.WithOrigin(r.Context(), origin))
 		if !s.cfg.DisableOAuth && s.authMgr.HandleOAuthOrWellKnown(w, r, origin) {
 			return
 		}
@@ -661,6 +693,9 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 
 	tokenlessMode := strings.TrimSpace(s.cfg.CallerToken) == "" && strings.TrimSpace(s.cfg.McpToken) == ""
+	if s.authMgr != nil {
+		tokenlessMode = s.authMgr.IsTokenless()
+	}
 	if tokenlessMode {
 		if code, msg := s.validateTokenlessLoopbackRequest(r); code != 0 {
 			writeJSON(w, code, map[string]string{"error": "loopback_origin_rejected", "message": msg})
@@ -1026,15 +1061,55 @@ func (s *Server) handleAgentArtifactPut(w http.ResponseWriter, r *http.Request) 
 		return http.StatusBadRequest
 	}
 
+	if s.store != nil {
+		if err := s.store.PutGzipBlob("raw", blobSHA, contentSHA, gzBytes); err != nil {
+			status := http.StatusInternalServerError
+			code := "artifact_store_failed"
+			switch {
+			case errors.Is(err, hubstore.ErrContentHashMismatch):
+				status, code = http.StatusUnprocessableEntity, "content_sha256_mismatch"
+			case errors.Is(err, hubstore.ErrBlobTooLarge):
+				status, code = http.StatusUnprocessableEntity, "artifact_too_large"
+			case errors.Is(err, hubstore.ErrCorruptGzip), errors.Is(err, hubstore.ErrInvalidSHA256), errors.Is(err, hubstore.ErrBlobDigestMismatch):
+				status, code = http.StatusUnprocessableEntity, "invalid_artifact_blob"
+			}
+			writeJSON(w, status, map[string]string{"error": code})
+			return status
+		}
+	} else {
+		if contentSHA != "" && !reSHA256.MatchString(contentSHA) {
+			writeJSON(w, http.StatusUnprocessableEntity, map[string]string{"error": "invalid_artifact_blob"})
+			return http.StatusUnprocessableEntity
+		}
+		zr, gErr := gzip.NewReader(bytes.NewReader(gzBytes))
+		if gErr != nil {
+			writeJSON(w, http.StatusUnprocessableEntity, map[string]string{"error": "invalid_artifact_blob"})
+			return http.StatusUnprocessableEntity
+		}
+		decoded, rErr := io.ReadAll(io.LimitReader(zr, crawl.MaxMaxBytes+1))
+		cErr := zr.Close()
+		if rErr != nil || cErr != nil {
+			writeJSON(w, http.StatusUnprocessableEntity, map[string]string{"error": "invalid_artifact_blob"})
+			return http.StatusUnprocessableEntity
+		}
+		if len(decoded) > crawl.MaxMaxBytes {
+			writeJSON(w, http.StatusUnprocessableEntity, map[string]string{"error": "artifact_too_large"})
+			return http.StatusUnprocessableEntity
+		}
+		if contentSHA != "" {
+			cSum := sha256.Sum256(decoded)
+			if hex.EncodeToString(cSum[:]) != contentSHA {
+				writeJSON(w, http.StatusUnprocessableEntity, map[string]string{"error": "content_sha256_mismatch"})
+				return http.StatusUnprocessableEntity
+			}
+		}
+	}
 	s.storeBlob(storedBlob{
 		sha256:        blobSHA,
 		contentSHA256: contentSHA,
 		gzBytes:       gzBytes,
 		storedAt:      time.Now(),
 	})
-	if s.store != nil {
-		_ = s.store.PutGzipBlob("raw", blobSHA, contentSHA, gzBytes)
-	}
 	releaseUpload(blobSHA)
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "blobSha256": blobSHA})
 	return http.StatusOK

@@ -400,6 +400,8 @@ dslV2:
         sliceMax: 90
       atUserProfile:
         template: "@{username}"
+        whenVars:
+          - username
       profileFallback:
         template: Threads Profile {id}
       profileTitle:

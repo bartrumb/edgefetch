@@ -584,6 +584,18 @@ routes:
           maxLen: 64
     twin:
       fetchUrl: https://api.fdic.gov/banks/{endpoint}
+      forwardQueryParams:
+        - { name: filters, charset: safe_subpath, minLen: 1, maxLen: 256 }
+        - { name: search, charset: cpsc_query_term, minLen: 1, maxLen: 160 }
+        - { name: fields, charset: safe_subpath, minLen: 1, maxLen: 512 }
+        - { name: sort_by, charset: slug, minLen: 1, maxLen: 64 }
+        - { name: sort_order, charset: alnum, allowValues: [ ASC, DESC, asc, desc ], minLen: 3, maxLen: 4 }
+        - { name: limit, charset: digits, minLen: 1, maxLen: 5 }
+        - { name: offset, charset: digits, minLen: 1, maxLen: 7 }
+        - { name: format, charset: alnum, allowValues: [ json ], minLen: 4, maxLen: 4 }
+        - { name: agg_by, charset: safe_subpath, minLen: 1, maxLen: 160 }
+        - { name: agg_term_fields, charset: safe_subpath, minLen: 1, maxLen: 160 }
+        - { name: agg_sum_fields, charset: safe_subpath, minLen: 1, maxLen: 160 }
       kind: json
       accept: application/json
       auth_mode: pub

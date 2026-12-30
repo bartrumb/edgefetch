@@ -70,10 +70,11 @@ function openConnectPanel(opts) {
 
   if (opts.remoteUrl && oauthBanner) {
     adminApi('POST', '/admin/api/mcp/probe', { remoteUrl: opts.remoteUrl }).then(({ status, out: probe }) => {
-      if (status < 400 && probe && probe.supported) {
+      if (status === 401) { location.reload(); return; }
+      if (status >= 200 && status < 400 && probe && probe.supported) {
         oauthBanner.style.display = 'flex';
       }
-    }).catch(() => {});
+    });
   }
 }
 
@@ -104,7 +105,7 @@ el('mc-test-btn').addEventListener('click', async () => {
   if (status === 401) { location.reload(); return; }
   el('mc-test-out').style.display = 'block';
   el('mc-test-out').textContent = JSON.stringify(out, null, 2);
-  el('mc-status').textContent = status < 400 && out.ok ? ('Verified ' + out.toolCount + ' tools!') : ('Error: ' + (out.message || out.error || ('HTTP ' + status)));
+  el('mc-status').textContent = (status >= 200 && status < 400 && out.ok) ? ('Verified ' + out.toolCount + ' tools!') : ('Error: ' + apiErr(status, out));
 });
 
 el('mcp-connect-form').addEventListener('submit', async (ev) => {
@@ -120,36 +121,42 @@ el('mcp-connect-form').addEventListener('submit', async (ev) => {
     headers: collectSecretHeadersFromForm(),
   });
   if (status === 401) { location.reload(); return; }
-  if (status < 400 && out.ok) {
+  if (status >= 200 && status < 400 && out.ok) {
     el('mc-bearer').value = '';
     el('mc-hdr-val').value = '';
     el('mcp-connect-panel').style.display = 'none';
+    if (el('mcp-conn-status')) el('mcp-conn-status').textContent = '';
     await connectorsChanged();
   } else {
-    el('mc-status').textContent = out.message || out.error || 'Failed to save connector';
+    el('mc-status').textContent = 'Error: ' + apiErr(status, out);
   }
 });
 
 el('mcp-conn-tbody').addEventListener('click', async (ev) => {
+  const statusEl = el('mcp-conn-status');
   const disc = ev.target.closest('[data-mcp-disconnect]');
   if (disc) {
+    if (statusEl) statusEl.textContent = 'Disconnecting...';
     const { status, out } = await adminApi('POST', '/admin/api/mcp/disconnect', { slug: disc.getAttribute('data-mcp-disconnect') });
     if (status === 401) { location.reload(); return; }
-    if (status >= 400) {
-      el('mc-status').textContent = out.message || out.error || ('Disconnect failed (HTTP ' + status + ')');
+    if (status < 200 || status >= 400 || (out && out.ok === false)) {
+      if (statusEl) statusEl.textContent = 'Disconnect failed: ' + apiErr(status, out);
       return;
     }
+    if (statusEl) statusEl.textContent = 'Connector disconnected.';
     await connectorsChanged();
     return;
   }
   const retest = ev.target.closest('[data-mcp-retest]');
   if (retest) {
+    if (statusEl) statusEl.textContent = 'Testing tools/list...';
     const { status, out } = await adminApi('POST', '/admin/api/mcp/test', { slug: retest.getAttribute('data-mcp-retest') });
     if (status === 401) { location.reload(); return; }
-    if (status >= 400) {
-      el('mc-status').textContent = out.message || out.error || ('Retest failed (HTTP ' + status + ')');
+    if (status < 200 || status >= 400 || (out && out.ok === false)) {
+      if (statusEl) statusEl.textContent = 'Retest failed: ' + apiErr(status, out);
       return;
     }
+    if (statusEl) statusEl.textContent = 'Verified ' + Number(out.toolCount || 0) + ' tools.';
     await loadState();
     return;
   }
@@ -185,7 +192,8 @@ async function searchMcpRegistry() {
     ? '<div class="muted" style="grid-column:1/-1;font-size:0.76rem">MCP server data from <a href="https://glama.ai/mcp/servers" target="_blank" rel="noopener noreferrer">Glama</a>.</div>'
     : '';
   if (!lastRegistryResults.length) {
-    grid.innerHTML = '<div class="muted">' + esc(out.error ? ('Registry error: ' + out.error) : 'No matching MCP servers found.') + '</div>' + glamaNote;
+    const regMsg = (status < 200 || status >= 400 || out.error) ? ('Registry error: ' + apiErr(status, out)) : 'No matching MCP servers found.';
+    grid.innerHTML = '<div class="muted">' + esc(regMsg) + '</div>' + glamaNote;
     return;
   }
   grid.innerHTML = lastRegistryResults.map((srv, idx) => {

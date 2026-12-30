@@ -38,8 +38,8 @@ func BotDocument(p BotParams) map[string]any {
 		"directorySelfSigned": p.SelfSigned,
 		"activeKeyIds":        keyIDs,
 	}
-	if (len(keyIDs) > 0 || p.SelfSigned) && strings.TrimSpace(p.Origin) != "" {
-		webBotAuth["directoryUrl"] = strings.TrimRight(strings.TrimSpace(p.Origin), "/") + "/.well-known/http-message-signatures-directory"
+	if origin := safeOrigin(p.Origin); (len(keyIDs) > 0 || p.SelfSigned) && origin != "" {
+		webBotAuth["directoryUrl"] = origin + "/.well-known/http-message-signatures-directory"
 	}
 	return map[string]any{
 		"bot":              "EdgeFetch",
@@ -91,11 +91,23 @@ func esc(s string) string {
 	return htmlEscaper.Replace(s)
 }
 
+func safeOrigin(raw string) string {
+	origin := strings.TrimRight(strings.TrimSpace(raw), "/")
+	if origin == "" {
+		return ""
+	}
+	lower := strings.ToLower(origin)
+	if strings.HasPrefix(lower, "https://") || strings.HasPrefix(lower, "http://") {
+		return origin
+	}
+	return ""
+}
+
 // BotPageHTML renders a public, human-readable HTML bot documentation page served at GET /bot.
 func BotPageHTML(p BotParams) string {
 	ua := cmp.Or(strings.TrimSpace(p.UserAgent), extract.DefaultPolicyUserAgent)
 	contact := cmp.Or(strings.TrimSpace(p.Contact), sourceURL)
-	origin := strings.TrimRight(strings.TrimSpace(p.Origin), "/")
+	origin := safeOrigin(p.Origin)
 	dirURL := origin + "/.well-known/http-message-signatures-directory"
 	jsonURL := origin + "/.well-known/edgefetch-bot.json"
 	robotsPolicy := "Enforces robots.txt, Crawl-delay, Content-Signal (ai-input), and Retry-After."

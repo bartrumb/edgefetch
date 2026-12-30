@@ -78,14 +78,29 @@ type CollectionIndex struct {
 	built       map[string]*memCollectionIndex
 }
 
+func sanitizeCollectionIdentifier(raw, fallback string, maxLen int) string {
+	var sb strings.Builder
+	for i, s := 0, strings.TrimSpace(raw); i < len(s) && sb.Len() < maxLen; i++ {
+		if c := s[i]; (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '.' || c == '_' || c == '-' {
+			sb.WriteByte(c)
+		} else {
+			sb.WriteByte('_')
+		}
+	}
+	if out := sb.String(); out != "" && out != "." && out != ".." {
+		return out
+	}
+	return fallback
+}
+
 // ResolveCollectionKey resolves a raw collection identifier into a tenant-isolated storage key and clean display name.
 func ResolveCollectionKey(userID string, isOwner bool, rawCollection string) (storageKey, displayCollection string) {
-	clean := sanitizeIdentifier(rawCollection, "default", 64)
+	clean := sanitizeCollectionIdentifier(rawCollection, "default", 64)
 	trimmedUser := strings.TrimSpace(userID)
 	if isOwner || trimmedUser == "" || trimmedUser == "owner" {
 		return clean, clean
 	}
-	safeUser := sanitizeIdentifier(trimmedUser, "member", 64)
+	safeUser := hashedUserNamespace(trimmedUser)
 	return "u:" + safeUser + ":" + clean, clean
 }
 

@@ -1,8 +1,9 @@
 async function loadSharingCard() {
   const { status, out } = await adminApi('GET', '/admin/api/mcp/shares');
+  if (status === 401) { location.reload(); return; }
   const tbody = el('sharing-tbody');
   if (status !== 200 || !out.ok) {
-    tbody.innerHTML = '<tr><td colspan="3" class="muted">' + esc(out.error || ('HTTP ' + status)) + '</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="3" class="muted">' + esc(apiErr(status, out)) + '</td></tr>';
     return;
   }
   const servers = Array.isArray(out.servers) ? out.servers : [];
@@ -54,7 +55,8 @@ async function onSharingClick(ev) {
     res = await adminApi('DELETE', '/admin/api/mcp/shares', body);
   }
   if (!res) return;
-  el('sharing-status').textContent = res.out.ok ? 'Sharing updated.' : ('Error: ' + (res.out.message || res.out.error));
+  if (res.status === 401) { location.reload(); return; }
+  el('sharing-status').textContent = (res.status >= 200 && res.status < 400 && res.out.ok) ? 'Sharing updated.' : ('Error: ' + apiErr(res.status, res.out));
   loadSharingCard();
 }
 el('sharing-tbody').addEventListener('click', onSharingClick);

@@ -31,8 +31,18 @@ func TestWhereAdapterURLAndIdentifierTrace(t *testing.T) {
 		t.Fatalf("unexpected ManifestPath: got %q, want %q", rubyRep.WinningTwin.ManifestPath, wantRubyPath)
 	}
 	txt := FormatAdapterWhereText(rubyRep)
-	if !strings.Contains(txt, "Pure Data (YAML DSL v1") || !strings.Contains(txt, "https://rubygems.org/api/v1/gems/rails.json") {
+	if !strings.Contains(txt, "Pure Data (YAML DSL v2") || !strings.Contains(txt, "https://rubygems.org/api/v1/gems/rails.json") {
 		t.Fatalf("unexpected formatted text:\n%s", txt)
+	}
+
+	// 1b. Pure-data YAML DSL v1 URL trace: api.nhtsa.gov
+	nhtsaRep, err := WhereAdapter("https://api.nhtsa.gov/recalls/recallsByVehicle?make=honda&model=accord&modelYear=2020", AdapterWhereOptions{RepoRoot: repoRoot})
+	if err != nil {
+		t.Fatalf("WhereAdapter(nhtsa URL): %v", err)
+	}
+	nhtsaTxt := FormatAdapterWhereText(nhtsaRep)
+	if !strings.Contains(nhtsaTxt, "Pure Data (YAML DSL v1") {
+		t.Fatalf("expected DSL v1 tier formatting for nhtsa-vpic-recalls:\n%s", nhtsaTxt)
 	}
 
 	// 2. Legacy filename != manifest.id check: npmjs.com -> npm-registry -> adapter.yaml or manifests/npm.yaml

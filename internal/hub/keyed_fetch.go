@@ -88,28 +88,45 @@ type keyedFetchReply struct {
 	BlockedBy   string
 }
 
+type keyedHostLock struct {
+	mu   sync.Mutex
+	refs int
+}
+
 func (h *RouteHandler) lockKeyedHost(host string) func() {
 	h.keyedMu.Lock()
 	if h.keyedHostLocks == nil {
-		h.keyedHostLocks = make(map[string]*sync.Mutex)
+		h.keyedHostLocks = make(map[string]*keyedHostLock)
 	}
-	mu := h.keyedHostLocks[host]
-	if mu == nil {
+	entry := h.keyedHostLocks[host]
+	if entry == nil {
 		if len(h.keyedHostLocks) >= maxTrackedKeyedHosts {
-			for k, m := range h.keyedHostLocks {
-				if m.TryLock() {
-					m.Unlock()
+			for k, cand := range h.keyedHostLocks {
+				if cand.refs == 0 {
 					delete(h.keyedHostLocks, k)
 					break
 				}
 			}
 		}
-		mu = &sync.Mutex{}
-		h.keyedHostLocks[host] = mu
+		entry = &keyedHostLock{}
+		h.keyedHostLocks[host] = entry
 	}
+	entry.refs++
 	h.keyedMu.Unlock()
-	mu.Lock()
-	return mu.Unlock
+
+	entry.mu.Lock()
+	var once sync.Once
+	return func() {
+		once.Do(func() {
+			entry.mu.Unlock()
+			h.keyedMu.Lock()
+			entry.refs--
+			if entry.refs == 0 && len(h.keyedHostLocks) > maxTrackedKeyedHosts && h.keyedHostLocks[host] == entry {
+				delete(h.keyedHostLocks, host)
+			}
+			h.keyedMu.Unlock()
+		})
+	}
 }
 
 func (h *RouteHandler) waitKeyedTurn(ctx context.Context, host string, pauseMs int) error {

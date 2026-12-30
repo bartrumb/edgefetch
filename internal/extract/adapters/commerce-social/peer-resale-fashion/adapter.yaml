@@ -210,8 +210,7 @@ htmlRoutes:
           extraNotFoundSubstrings:
             - item not found
             - forbidden
-            - sorry
-            - you have been blocked
+            - "sorry, you have been blocked"
           requireVars:
             - name
             - price

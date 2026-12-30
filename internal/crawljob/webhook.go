@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/bartrumb/edgefetch/v2/internal/callerinput"
 )
@@ -48,10 +49,21 @@ func readWebhook(raw any, address Address) (*Webhook, *callerinput.Refusal) {
 	return hook, nil
 }
 
+func truncateUTF8Bytes(b []byte, maxBytes int) string {
+	if len(b) <= maxBytes {
+		return string(b)
+	}
+	cut := maxBytes
+	for cut > 0 && !utf8.RuneStart(b[cut]) {
+		cut--
+	}
+	return string(b[:cut])
+}
+
 func unknownEvent(raw any) *callerinput.Refusal {
 	given, _ := json.Marshal(raw)
 	return callerinput.Refuse("invalid_webhook_events",
-		fmt.Sprintf("webhook.events must be a list of %s; got %.80s", strings.Join(crawlEvents, ", "), given))
+		fmt.Sprintf("webhook.events must be a list of %s; got %s", strings.Join(crawlEvents, ", "), truncateUTF8Bytes(given, 80)))
 }
 
 // Delivery is one webhook request. Signed is the text to sign with HMAC-SHA256 under the webhook's secret; the header

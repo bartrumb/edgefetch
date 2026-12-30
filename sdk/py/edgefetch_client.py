@@ -189,6 +189,10 @@ def _validate_hub_origin(raw: str, allow_insecure_http: bool) -> str:
     host = (parsed.hostname or "").strip().lower().strip("[]")
     if scheme not in ("https", "http") or not host:
         raise ValueError(f"Invalid EdgeFetch Hub base URL {raw!r}: expected https:// origin")
+    if parsed.username is not None or parsed.password is not None or "@" in parsed.netloc:
+        raise ValueError(f"Invalid EdgeFetch Hub base URL {raw!r}: embedded credentials are not allowed")
+    if parsed.query or parsed.fragment or "?" in raw or "#" in raw:
+        raise ValueError(f"Invalid EdgeFetch Hub base URL {raw!r}: query strings and fragments are not allowed")
     if scheme == "http" and not allow_insecure_http and host not in ("127.0.0.1", "localhost", "::1"):
         raise ValueError(
             f"Refusing cleartext http:// Hub URL {raw!r} for non-loopback host {host!r} "
@@ -427,6 +431,7 @@ class EdgeFetchClient:
         limit: Optional[int] = None,
         cursor: Optional[str] = None,
         fmt: Optional[str] = None,
+        retention: Optional[str] = None,
         traceparent: Optional[str] = None,
     ) -> Dict[str, Any]:
         """Search inside a stored artifact. Pass exactly one of text, pattern (RE2) or filter (jsonFilter syntax)."""
@@ -440,6 +445,7 @@ class EdgeFetchClient:
             "limit": limit,
             "cursor": cursor,
             "format": fmt,
+            "retention": retention,
         }
         query = urllib.parse.urlencode({k: v for k, v in params.items() if v is not None})
         return self._request_json("GET", f"/v1/artifacts/{sha}/search?{query}", traceparent=traceparent)

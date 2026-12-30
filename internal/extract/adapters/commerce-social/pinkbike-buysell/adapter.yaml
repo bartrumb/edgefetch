@@ -26,7 +26,7 @@ htmlRoutes:
       guard:
         rejectNegativeShell: true
         genericTitles: [pinkbike, pinkbike buysell]
-        extraNotFoundSubstrings: [listing not found, sorry, you have been blocked]
+        extraNotFoundSubstrings: [listing not found, "sorry, you have been blocked"]
         requireVars: [name]
         requireBulletsOrVars: [desc]
       source:

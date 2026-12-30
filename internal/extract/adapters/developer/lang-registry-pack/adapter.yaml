@@ -35,7 +35,6 @@ dslV2:
         all:
           - field: _value
             op: truthy
-      limit: 500
     verCands:
       arrayPath: verHead
       concat:
@@ -85,11 +84,17 @@ dslV2:
     summary:
       paths:
         - summary
-      sliceMax: 800
+      steps:
+        - op: truncate
+          maxChars: 800
+          ellipsis: "…"
     metaDesc:
       paths:
         - summary
-      sliceMax: 300
+      steps:
+        - op: truncate
+          maxChars: 300
+          ellipsis: "…"
     license:
       paths:
         - license
@@ -233,11 +238,17 @@ routes:
         desc:
           paths:
             - latest.pubspec.description
-          sliceMax: 800
+          steps:
+            - op: truncate
+              maxChars: 800
+              ellipsis: "…"
         metaDesc:
           paths:
             - latest.pubspec.description
-          sliceMax: 300
+          steps:
+            - op: truncate
+              maxChars: 300
+              ellipsis: "…"
         homepage:
           paths:
             - latest.pubspec.homepage
@@ -327,11 +338,17 @@ routes:
         desc:
           paths:
             - pubspec.description
-          sliceMax: 800
+          steps:
+            - op: truncate
+              maxChars: 800
+              ellipsis: "…"
         metaDesc:
           paths:
             - pubspec.description
-          sliceMax: 300
+          steps:
+            - op: truncate
+              maxChars: 300
+              ellipsis: "…"
         homepage:
           paths:
             - pubspec.homepage
@@ -415,11 +432,17 @@ routes:
         desc:
           paths:
             - latest.pubspec.description
-          sliceMax: 800
+          steps:
+            - op: truncate
+              maxChars: 800
+              ellipsis: "…"
         metaDesc:
           paths:
             - latest.pubspec.description
-          sliceMax: 300
+          steps:
+            - op: truncate
+              maxChars: 300
+              ellipsis: "…"
         homepage:
           paths:
             - latest.pubspec.homepage
@@ -566,8 +589,13 @@ htmlRoutes:
                 else: ""
               - op: regex
                 mode: replace
-                pattern: ^/
-                to: https://cran.r-project.org/
+                pattern: ^//([^/])
+                to: https://${1}
+              - op: regex
+                mode: replace
+                pattern: ^/([^/]|$)
+                to: https://cran.r-project.org/${1}
+              - op: resolveUrl
           dedupe: {}
           limit: 20
           join: |+
@@ -685,7 +713,10 @@ htmlRoutes:
         descMeta:
           coalesceVars:
             - desc
-          sliceMax: 300
+          steps:
+            - op: truncate
+              maxChars: 300
+              ellipsis: "…"
         kvCount:
           lenOf: kv
           steps:
@@ -788,8 +819,13 @@ htmlRoutes:
                 else: ""
               - op: regex
                 mode: replace
-                pattern: ^/
-                to: https://cocoapods.org/
+                pattern: ^//([^/])
+                to: https://${1}
+              - op: regex
+                mode: replace
+                pattern: ^/([^/]|$)
+                to: https://cocoapods.org/${1}
+              - op: resolveUrl
           dedupe: {}
           limit: 20
           join: |+
@@ -855,7 +891,10 @@ htmlRoutes:
         descMeta:
           coalesceVars:
             - desc
-          sliceMax: 300
+          steps:
+            - op: truncate
+              maxChars: 300
+              ellipsis: "…"
         hasContent:
           coalesceVars:
             - desc

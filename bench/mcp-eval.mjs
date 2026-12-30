@@ -289,8 +289,8 @@ export function buildOrResolveGoBinary({ binArg = '', repoRoot = REPO_ROOT } = {
   if (isWin) {
     const wslRoot = toWslPath(repoRoot);
     const wslOut = toWslPath(binPath);
-    const script = `cd '${wslRoot}' && GOOS=windows GOARCH=amd64 go build -ldflags '${ldflags}' -o '${wslOut}' ./cmd/edgefetch`;
-    const built = spawnSync('wsl', ['bash', '-lc', script], { encoding: 'utf8' });
+    const script = 'cd "$1" && GOOS=windows GOARCH=amd64 go build -ldflags "$2" -o "$3" ./cmd/edgefetch';
+    const built = spawnSync('wsl', ['bash', '-lc', script, '_', wslRoot, ldflags, wslOut], { encoding: 'utf8' });
     if (built.status !== 0) {
       rmSync(dir, { recursive: true, force: true });
       throw new Error(`wsl go build failed: ${(built.stderr || built.stdout || '').slice(0, 400)}`);

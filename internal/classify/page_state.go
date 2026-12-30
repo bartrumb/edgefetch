@@ -16,9 +16,10 @@ type page struct {
 	finalURL string
 	title    string
 
-	prose       string // markdown without code fences and leaked script blocks
-	words       int    // word count of prose, at most 350
-	visibleHTML string // rawHTML without script, style and similar blocks; empty when words >= 110
+	prose            string // markdown without code fences and leaked script blocks
+	words            int    // word count of prose, at most 350
+	visibleHTML      string // rawHTML without script, style and similar blocks; computed lazily via ensureVisibleHTML
+	visibleHTMLReady bool
 
 	lowered          string
 	richSchema       answer
@@ -63,8 +64,7 @@ func (p *page) readText() {
 	}
 	titleSource := ""
 	if p.words < 110 {
-		p.visibleHTML = stripVisibleHTMLDropBlocksLinear(p.boundedHTML())
-		titleSource = p.visibleHTML
+		titleSource = p.ensureVisibleHTML()
 	} else {
 		titleSource = capStringBytesUTF8(p.rawHTML, 32_768)
 	}
@@ -92,11 +92,21 @@ func (p *page) hasRichSchema() bool {
 	return p.richSchema.ask(hasRichSchemaJSONLD, p.boundedHTML())
 }
 
-func (p *page) hasH1() bool { return p.visibleH1.ask(hasNonEmptyH1, p.visibleHTML) }
+func (p *page) ensureVisibleHTML() string {
+	if !p.visibleHTMLReady {
+		p.visibleHTMLReady = true
+		if p.rawHTML != "" {
+			p.visibleHTML = stripVisibleHTMLDropBlocksLinear(p.boundedHTML())
+		}
+	}
+	return p.visibleHTML
+}
+
+func (p *page) hasH1() bool { return p.visibleH1.ask(hasNonEmptyH1, p.ensureVisibleHTML()) }
 
 func (p *page) visibleWords() int {
 	if p.visibleWordCount < 0 {
-		p.visibleWordCount = countWordsFromHTML(p.visibleHTML)
+		p.visibleWordCount = countWordsFromHTML(p.ensureVisibleHTML())
 	}
 	return p.visibleWordCount
 }

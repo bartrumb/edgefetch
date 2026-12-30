@@ -175,6 +175,42 @@ func BuildWorkersAIInput(params LLMProviderTurnParams) map[string]any {
 	return out
 }
 
+func appendAnthropicUserBlock(anthMsgs []map[string]any, block map[string]any) []map[string]any {
+	if len(anthMsgs) > 0 && anthMsgs[len(anthMsgs)-1]["role"] == "user" {
+		last := anthMsgs[len(anthMsgs)-1]
+		switch prev := last["content"].(type) {
+		case []map[string]any:
+			last["content"] = append(prev, block)
+		case string:
+			blocks := make([]map[string]any, 0, 2)
+			if prev != "" {
+				blocks = append(blocks, map[string]any{"type": "text", "text": prev})
+			}
+			blocks = append(blocks, block)
+			last["content"] = blocks
+		}
+		return anthMsgs
+	}
+	return append(anthMsgs, map[string]any{
+		"role":    "user",
+		"content": []map[string]any{block},
+	})
+}
+
+func appendGeminiUserPart(contents []map[string]any, part map[string]any) []map[string]any {
+	if len(contents) > 0 && contents[len(contents)-1]["role"] == "user" {
+		last := contents[len(contents)-1]
+		if parts, ok := last["parts"].([]map[string]any); ok {
+			last["parts"] = append(parts, part)
+			return contents
+		}
+	}
+	return append(contents, map[string]any{
+		"role":  "user",
+		"parts": []map[string]any{part},
+	})
+}
+
 // BuildProviderHTTPRequest builds the outbound HTTP request (or Workers AI binding spec) for any supported LLM provider.
 func BuildProviderHTTPRequest(params LLMProviderTurnParams) (*ProviderHTTPRequest, error) {
 	timeoutMs := DefaultTurnTimeoutMs
@@ -209,7 +245,13 @@ func BuildProviderHTTPRequest(params LLMProviderTurnParams) (*ProviderHTTPReques
 			case "system":
 				sysParts = append(sysParts, m.Content)
 			case "user":
-				anthMsgs = append(anthMsgs, map[string]any{"role": "user", "content": m.Content})
+				if len(anthMsgs) > 0 && anthMsgs[len(anthMsgs)-1]["role"] == "user" {
+					if m.Content != "" {
+						anthMsgs = appendAnthropicUserBlock(anthMsgs, map[string]any{"type": "text", "text": m.Content})
+					}
+				} else {
+					anthMsgs = append(anthMsgs, map[string]any{"role": "user", "content": m.Content})
+				}
 			case "assistant":
 				blocks := make([]map[string]any, 0, 1+len(m.ToolCalls))
 				if m.Content != "" {
@@ -229,11 +271,8 @@ func BuildProviderHTTPRequest(params LLMProviderTurnParams) (*ProviderHTTPReques
 				}
 				anthMsgs = append(anthMsgs, map[string]any{"role": "assistant", "content": contentVal})
 			case "tool":
-				anthMsgs = append(anthMsgs, map[string]any{
-					"role": "user",
-					"content": []map[string]any{
-						{"type": "tool_result", "tool_use_id": m.ToolCallID, "content": m.Content},
-					},
+				anthMsgs = appendAnthropicUserBlock(anthMsgs, map[string]any{
+					"type": "tool_result", "tool_use_id": m.ToolCallID, "content": m.Content,
 				})
 			}
 		}
@@ -286,10 +325,7 @@ func BuildProviderHTTPRequest(params LLMProviderTurnParams) (*ProviderHTTPReques
 			case "system":
 				sysParts = append(sysParts, m.Content)
 			case "user":
-				contents = append(contents, map[string]any{
-					"role":  "user",
-					"parts": []map[string]any{{"text": m.Content}},
-				})
+				contents = appendGeminiUserPart(contents, map[string]any{"text": m.Content})
 			case "assistant":
 				parts := make([]map[string]any, 0, 1+len(m.ToolCalls))
 				if m.Content != "" {
@@ -309,11 +345,8 @@ func BuildProviderHTTPRequest(params LLMProviderTurnParams) (*ProviderHTTPReques
 				if err := json.Unmarshal([]byte(m.Content), &obj); err == nil && obj != nil {
 					parsedResp = obj
 				}
-				contents = append(contents, map[string]any{
-					"role": "user",
-					"parts": []map[string]any{
-						{"functionResponse": map[string]any{"name": m.Name, "response": parsedResp}},
-					},
+				contents = appendGeminiUserPart(contents, map[string]any{
+					"functionResponse": map[string]any{"name": m.Name, "response": parsedResp},
 				})
 			}
 		}

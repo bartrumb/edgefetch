@@ -1758,10 +1758,13 @@ func jsonIntHydrate(v any) (int, bool) {
 	case int:
 		return n, true
 	case int64:
+		if n < int64(math.MinInt) || n > int64(math.MaxInt) {
+			return 0, false
+		}
 		return int(n), true
 	case json.Number:
 		i, err := n.Int64()
-		if err != nil {
+		if err != nil || i < int64(math.MinInt) || i > int64(math.MaxInt) {
 			return 0, false
 		}
 		return int(i), true

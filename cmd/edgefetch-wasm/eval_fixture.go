@@ -37,18 +37,19 @@ type adapterFixtureTwinInfo struct {
 
 // adapterFixtureEvalOutput is the unified JSON response from evalAdapterFixture (shared by adapter:dev and the browser WASM playground).
 type adapterFixtureEvalOutput struct {
-	OK              bool                             `json:"ok"`
-	ValidationError string                           `json:"validationError,omitempty"`
-	AdapterID       string                           `json:"adapterId,omitempty"`
-	Extracted       bool                             `json:"extracted"`
-	MatchedRoute    string                           `json:"matchedRoute,omitempty"` // "twin", "html", or ""
-	ExtractorID     string                           `json:"extractorId,omitempty"`
-	TwinMatched     bool                             `json:"twinMatched"`
-	Twin            *adapterFixtureTwinInfo          `json:"twin,omitempty"`
-	HTMLRouteMatch  bool                             `json:"htmlRouteMatch"`
-	RedirectTrusted *bool                            `json:"redirectTrusted,omitempty"`
-	Doc             *extract.DeclarativeFormattedDoc `json:"doc,omitempty"`
-	ContentState    string                           `json:"contentState,omitempty"`
+	OK                 bool                             `json:"ok"`
+	ValidationError    string                           `json:"validationError,omitempty"`
+	AdapterID          string                           `json:"adapterId,omitempty"`
+	Extracted          bool                             `json:"extracted"`
+	MatchedRoute       string                           `json:"matchedRoute,omitempty"` // "twin", "html", or ""
+	ExtractorID        string                           `json:"extractorId,omitempty"`
+	TwinMatched        bool                             `json:"twinMatched"`
+	Twin               *adapterFixtureTwinInfo          `json:"twin,omitempty"`
+	HTMLRouteMatch     bool                             `json:"htmlRouteMatch"`
+	RedirectTrusted    *bool                            `json:"redirectTrusted,omitempty"`
+	Doc                *extract.DeclarativeFormattedDoc `json:"doc,omitempty"`
+	ContentState       string                           `json:"contentState,omitempty"`
+	AdapterDiagnostics []extract.AdapterDiagnostic      `json:"adapterDiagnostics,omitempty"`
 }
 
 func matchesManifestDomainPattern(host, rawPat string) bool {

@@ -147,17 +147,57 @@ interface OverlayCacheEntry {
   failed: string[];
 }
 
+const MAX_STRING_CACHE_ENTRIES = 32;
 /** Keyed by a string or by the AGENT_HUB binding object (stable per isolate), so separate hubs never share entries. */
 export type HubCacheKey = string | object;
-const overlayCache = new Map<HubCacheKey, OverlayCacheEntry>();
-const overlayInflight = new Map<HubCacheKey, Promise<OverlayCacheEntry>>();
+let objectOverlayCache = new WeakMap<object, OverlayCacheEntry>();
+const stringOverlayCache = new Map<string, OverlayCacheEntry>();
+let objectOverlayInflight = new WeakMap<object, Promise<OverlayCacheEntry>>();
+const stringOverlayInflight = new Map<string, Promise<OverlayCacheEntry>>();
 let overlayGeneration = 0;
+
+function getOverlayCache(key: HubCacheKey): OverlayCacheEntry | undefined {
+  return typeof key === 'string' ? stringOverlayCache.get(key) : objectOverlayCache.get(key);
+}
+
+function setOverlayCache(key: HubCacheKey, entry: OverlayCacheEntry): void {
+  if (typeof key === 'string') {
+    if (stringOverlayCache.has(key)) {
+      stringOverlayCache.delete(key);
+    } else if (stringOverlayCache.size >= MAX_STRING_CACHE_ENTRIES) {
+      const oldest = stringOverlayCache.keys().next().value;
+      if (oldest !== undefined) stringOverlayCache.delete(oldest);
+    }
+    stringOverlayCache.set(key, entry);
+    return;
+  }
+  objectOverlayCache.set(key, entry);
+}
+
+function getOverlayInflight(key: HubCacheKey): Promise<OverlayCacheEntry> | undefined {
+  return typeof key === 'string' ? stringOverlayInflight.get(key) : objectOverlayInflight.get(key);
+}
+
+function setOverlayInflight(key: HubCacheKey, promise: Promise<OverlayCacheEntry>): void {
+  if (typeof key === 'string') stringOverlayInflight.set(key, promise);
+  else objectOverlayInflight.set(key, promise);
+}
+
+function deleteOverlayInflight(key: HubCacheKey, promise: Promise<OverlayCacheEntry>): void {
+  if (typeof key === 'string') {
+    if (stringOverlayInflight.get(key) === promise) stringOverlayInflight.delete(key);
+  } else if (objectOverlayInflight.get(key) === promise) {
+    objectOverlayInflight.delete(key);
+  }
+}
 
 /** Clears every in-isolate overlay cache entry (called automatically by set/delete). */
 export function invalidateHubSecretsCache(): void {
   overlayGeneration++;
-  overlayCache.clear();
-  overlayInflight.clear();
+  objectOverlayCache = new WeakMap<object, OverlayCacheEntry>();
+  stringOverlayCache.clear();
+  objectOverlayInflight = new WeakMap<object, Promise<OverlayCacheEntry>>();
+  stringOverlayInflight.clear();
 }
 
 async function decryptRow(cleanKey: string, row: HubSecretRow): Promise<string | null> {
@@ -196,9 +236,9 @@ async function loadOverlay(
   cacheKey: HubCacheKey,
   now: number,
 ): Promise<OverlayCacheEntry> {
-  const cached = overlayCache.get(cacheKey);
+  const cached = getOverlayCache(cacheKey);
   if (cached && cached.expiresAt > now) return cached;
-  const pending = overlayInflight.get(cacheKey);
+  const pending = getOverlayInflight(cacheKey);
   if (pending) return pending;
   const gen = overlayGeneration;
   const p = (async () => {
@@ -217,14 +257,14 @@ async function loadOverlay(
       }
     }
     const entry: OverlayCacheEntry = { expiresAt: now + HUB_SECRETS_CACHE_TTL_MS, values, failed };
-    if (gen === overlayGeneration) overlayCache.set(cacheKey, entry);
+    if (gen === overlayGeneration) setOverlayCache(cacheKey, entry);
     return entry;
   })();
-  overlayInflight.set(cacheKey, p);
+  setOverlayInflight(cacheKey, p);
   try {
     return await p;
   } finally {
-    if (overlayInflight.get(cacheKey) === p) overlayInflight.delete(cacheKey);
+    deleteOverlayInflight(cacheKey, p);
   }
 }
 

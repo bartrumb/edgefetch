@@ -87,21 +87,22 @@ func devFormatOpenAPIPostmanJSON(parsed any, origURL string) (*DeclarativeFormat
 			desc := devPlain(info["description"], 800)
 			var recs []map[string]any
 			var rows [][]string
+			truncated := false
 			var walkItems func(items []any, depth int)
 			walkItems = func(items []any, depth int) {
 				if depth > 6 {
 					return
 				}
 				for _, el := range items {
-					if len(recs) >= devMaxRecords {
-						return
-					}
 					im, okIM := el.(map[string]any)
 					if !okIM {
 						continue
 					}
 					if sub, okSub := im["item"].([]any); okSub {
 						walkItems(sub, depth+1)
+						if truncated {
+							return
+						}
 						continue
 					}
 					reqName := devPlain(im["name"], 160)
@@ -116,6 +117,10 @@ func devFormatOpenAPIPostmanJSON(parsed any, origURL string) (*DeclarativeFormat
 					}
 					if reqName == "" && rawURL == "" {
 						continue
+					}
+					if len(recs) >= devMaxRecords {
+						truncated = true
+						return
 					}
 					recs = append(recs, map[string]any{
 						"source": "api-docs-portals",
@@ -141,15 +146,18 @@ func devFormatOpenAPIPostmanJSON(parsed any, origURL string) (*DeclarativeFormat
 			if len(recs) == 0 {
 				recs = append(recs, map[string]any{"source": "api-docs-portals", "format": "postman", "title": title})
 			}
-			return &DeclarativeFormattedDoc{
+			doc := &DeclarativeFormattedDoc{
 				Title:       title,
 				Description: truncateProseUTF16WordEllipsis(desc, 300),
 				Markdown:    strings.Join(blocks, "\n\n"),
 				Records:     recs,
-				Total:       devIntPtr(len(recs)),
 				Returned:    devIntPtr(len(recs)),
-				Truncated:   devBoolPtr(false),
-			}, true
+				Truncated:   devBoolPtr(truncated),
+			}
+			if !truncated {
+				doc.Total = devIntPtr(len(recs))
+			}
+			return doc, true
 		}
 	}
 

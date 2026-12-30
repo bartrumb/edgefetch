@@ -188,6 +188,34 @@ class CrawlStepFailed extends Error {
   }
 }
 
+interface CrawlFailureDetails {
+  problem: string;
+  httpStatus?: number;
+  blocked?: Record<string, unknown>;
+}
+
+function extractCrawlFailure(err: unknown): CrawlFailureDetails {
+  const problem = err instanceof Error ? err.message : String(err);
+  if (err instanceof CrawlStepFailed) {
+    return {
+      problem,
+      ...(err.httpStatus !== undefined ? { httpStatus: err.httpStatus } : {}),
+      ...(err.blocked ? { blocked: err.blocked } : {}),
+    };
+  }
+  const obj = err && typeof err === 'object' ? (err as { httpStatus?: unknown; blocked?: unknown }) : undefined;
+  const httpStatus = typeof obj?.httpStatus === 'number' ? obj.httpStatus : undefined;
+  const blocked =
+    obj?.blocked && typeof obj.blocked === 'object' && !Array.isArray(obj.blocked)
+      ? (obj.blocked as Record<string, unknown>)
+      : undefined;
+  return {
+    problem,
+    ...(httpStatus !== undefined ? { httpStatus } : {}),
+    ...(blocked ? { blocked } : {}),
+  };
+}
+
 function userOf(run: CrawlRun): string {
   return sanitizeStorageUserId(run.userId ?? run.options.userId ?? 'owner');
 }
@@ -244,8 +272,10 @@ async function crawlStep(run: CrawlRun, progress: CrawlProgress, seconds: number
   });
   if (step.problem) {
     const err = step.mayRetry ? new CrawlStepFailed(step.problem, answer.status, step.blocked) : new NonRetryableError(step.problem);
-    if (!step.mayRetry && step.blocked) {
-      (err as unknown as { blocked?: Record<string, unknown> }).blocked = step.blocked;
+    if (!step.mayRetry) {
+      const tagged = err as unknown as { httpStatus?: number; blocked?: Record<string, unknown> };
+      tagged.httpStatus = answer.status;
+      if (step.blocked) tagged.blocked = step.blocked;
     }
     throw err;
   }
@@ -473,14 +503,8 @@ export async function executeCrawlJob(params: CrawlRun & { maxRuntimeMs?: number
     }
     return await finishCrawl(params, progress);
   } catch (err) {
-    const httpStatus = err instanceof CrawlStepFailed ? err.httpStatus : undefined;
-    const blocked =
-      err instanceof CrawlStepFailed
-        ? err.blocked
-        : err && typeof err === 'object' && 'blocked' in err
-          ? (err as { blocked?: Record<string, unknown> }).blocked
-          : undefined;
-    return finishCrawl(params, progress, err instanceof Error ? err.message : String(err), httpStatus, blocked);
+    const { problem, httpStatus, blocked } = extractCrawlFailure(err);
+    return finishCrawl(params, progress, problem, httpStatus, blocked);
   }
 }
 
@@ -536,7 +560,17 @@ export class CrawlWorkflow extends WorkflowEntrypoint<CrawlWorkflowEnv, CrawlWor
     const askNode = createAskNode({
       env,
       shardsFor: () => shards.map(shard),
-      robotsBypassHosts: () => getEffectiveRobotsBypassHosts({ metaDb, envRaw: env.ROBOTS_BYPASS_HOSTS }),
+      robotsBypassHosts: () =>
+        getEffectiveRobotsBypassHosts({
+          ...(AGENT_HUB
+            ? {
+                getHubSetting: (k) => shard(shards[0]).getHubSetting?.(k) ?? Promise.resolve(null),
+                cacheScope: AGENT_HUB,
+              }
+            : {}),
+          metaDb,
+          envRaw: env.ROBOTS_BYPASS_HOSTS,
+        }),
       selfHost,
       recordEvents: (events) => shard(shards[0]).recordHubEvents(events),
     });
@@ -545,6 +579,8 @@ export class CrawlWorkflow extends WorkflowEntrypoint<CrawlWorkflowEnv, CrawlWor
     let progress = fromStep(await step.do('begin', async () => JSON.stringify(await beginCrawl(run))));
     if (!progress) return { crawlId, status: 'cancelled' };
     let problem: string | undefined;
+    let httpStatus: number | undefined;
+    let blocked: Record<string, unknown> | undefined;
     const { stepSeconds } = callCoreWasm<{ stepSeconds: number }>('crawl_step_budget', {
       remainingMs: 60_000,
       hasState: false,
@@ -556,26 +592,56 @@ export class CrawlWorkflow extends WorkflowEntrypoint<CrawlWorkflowEnv, CrawlWor
         const saved = await step.do(
           `read pages ${n}`,
           { retries: { limit: 6, delay: '10 seconds', backoff: 'exponential' }, timeout: '3 minutes' },
-          async () => JSON.stringify((await isCancelled(run)) ? { ...before, done: true } : await crawlStep(run, before, stepSeconds)),
+          async () => {
+            if (await isCancelled(run)) return JSON.stringify({ ...before, done: true });
+            try {
+              return JSON.stringify(await crawlStep(run, before, stepSeconds));
+            } catch (err) {
+              if (err instanceof NonRetryableError) {
+                return JSON.stringify({ terminalFailure: extractCrawlFailure(err) });
+              }
+              throw err;
+            }
+          },
         );
-        progress = fromStep(saved) ?? before;
+        const parsed = fromCrawlStep(saved);
+        if (parsed && 'terminalFailure' in parsed) {
+          ({ problem, httpStatus, blocked } = parsed.terminalFailure);
+          break;
+        }
+        progress = parsed ?? before;
       }
     } catch (err) {
-      problem = err instanceof Error ? err.message : String(err);
+      ({ problem, httpStatus, blocked } = extractCrawlFailure(err));
     }
     const last = progress;
-    const status = await step.do('finish', async () => (await finishCrawl(run, last, problem)).status);
+    const status = await step.do(
+      'finish',
+      async () => (await finishCrawl(run, last, problem, httpStatus, blocked)).status,
+    );
     return { crawlId, status };
   }
 }
+
+type WorkflowStepSaved = CrawlProgress | { terminalFailure: CrawlFailureDetails };
 
 /** What a step saved. */
 function fromStep(saved: string): CrawlProgress | null {
   return JSON.parse(saved) as CrawlProgress | null;
 }
 
+function fromCrawlStep(saved: string): WorkflowStepSaved | null {
+  return JSON.parse(saved) as WorkflowStepSaved | null;
+}
+
 interface CrawlWorkflowEnv extends OptionalStorageBindings {
-  AGENT_HUB: { idFromName(name: string): unknown; get(id: unknown): NodeRelayStub & { recordHubEvents(events: HubEventInput[]): Promise<void> } };
+  AGENT_HUB: {
+    idFromName(name: string): unknown;
+    get(id: unknown): NodeRelayStub & {
+      recordHubEvents(events: HubEventInput[]): Promise<void>;
+      getHubSetting?(key: string): Promise<string | null>;
+    };
+  };
   HUB_SHARDS?: string;
   ROBOTS_BYPASS_HOSTS?: string;
   WEBHOOK_SECRET?: string;

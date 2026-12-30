@@ -10,6 +10,7 @@ import (
 
 	"github.com/bartrumb/edgefetch/v2/internal/callerinput"
 	"github.com/bartrumb/edgefetch/v2/internal/hub/hubstore"
+	"github.com/bartrumb/edgefetch/v2/internal/hubevent"
 	"github.com/bartrumb/edgefetch/v2/internal/websearch"
 )
 
@@ -48,6 +49,7 @@ func (w *hubWiring) routeDeps(bypassHosts []string) RouteDeps {
 		deps.PutAsyncJob = s.putAsyncJob
 		deps.GetAsyncJob = s.getAsyncJob
 		deps.CancelAsyncJob = s.cancelAsyncJob
+		deps.RecordEvent = func(ev hubevent.Event) { s.recordEvents(ev) }
 	}
 	if s.colIndex != nil {
 		deps.IngestCollectionPage = s.ingestCollectionPage

@@ -20,6 +20,7 @@ const (
 	shrinkBufCapBytes   = 8 << 20                // Release >8 MiB transient output buffers (matches WASM_EVICT_IO_BYTES)
 	baseBufCapBytes     = 64 << 10
 	wasmRawStrUnchanged = ^uint32(0)
+	wasmRawStrError     = ^uint32(0) - 1
 )
 
 var initMemStats runtime.MemStats
@@ -92,6 +93,11 @@ func efOutPtr() uint32 {
 		return 0
 	}
 	return uint32(uintptr(unsafe.Pointer(&wasmOutBuf[0])))
+}
+
+//go:wasmexport ef_out_len
+func efOutLen() uint32 {
+	return uint32(len(wasmOutBuf))
 }
 
 // handlers are asked in turn for the operations that dispatchWasmRPC does not serve itself. Each reports whether the
@@ -229,14 +235,14 @@ func efCallRaw(metaLen uint32, totalLen uint32) (outLen uint32) {
 func efCallRawStr(metaLen uint32, totalLen uint32) (outLen uint32) {
 	defer func() {
 		if r := recover(); r != nil {
-			wasmOutBuf = wasmOutBuf[:0]
-			outLen = 0
+			wasmOutBuf = append(wasmOutBuf[:0], fmt.Sprintf("wasm_panic: %v", r)...)
+			outLen = wasmRawStrError
 		}
 		releaseOversizedWasmInBuf()
 	}()
 	if totalLen > uint32(len(wasmInBuf)) || metaLen > totalLen {
-		wasmOutBuf = wasmOutBuf[:0]
-		return 0
+		wasmOutBuf = append(wasmOutBuf[:0], "invalid_input_length"...)
+		return wasmRawStrError
 	}
 	var inputStr string
 	if totalLen > metaLen {
@@ -244,8 +250,8 @@ func efCallRawStr(metaLen uint32, totalLen uint32) (outLen uint32) {
 	}
 	outStr, allowUnchanged, err := dispatchWasmRawStrRPC(wasmInBuf[:metaLen], inputStr)
 	if err != nil {
-		wasmOutBuf = wasmOutBuf[:0]
-		return 0
+		wasmOutBuf = append(wasmOutBuf[:0], err.Error()...)
+		return wasmRawStrError
 	}
 	if allowUnchanged && outStr == inputStr {
 		return wasmRawStrUnchanged
@@ -306,8 +312,18 @@ func dispatchWasmRawRPCWithDiagnostics(metaBytes []byte, rawStr string) (any, er
 	extract.SetAdapterDiagnosticsObserver(func(d extract.AdapterDiagnostic) { found = append(found, d) })
 	defer extract.SetAdapterDiagnosticsObserver(nil)
 	resp, err := dispatchWasmRawRPC(metaBytes, rawStr)
-	if out, ok := resp.(map[string]any); ok && err == nil && len(found) > 0 {
-		out["adapterDiagnostics"] = found
+	if err == nil && len(found) > 0 {
+		switch out := resp.(type) {
+		case map[string]any:
+			out["adapterDiagnostics"] = found
+		case adapterFixtureEvalOutput:
+			out.AdapterDiagnostics = found
+			resp = out
+		case *adapterFixtureEvalOutput:
+			if out != nil {
+				out.AdapterDiagnostics = found
+			}
+		}
 	}
 	return resp, err
 }
@@ -326,7 +342,9 @@ func dispatchWasmRawRPC(metaBytes []byte, rawStr string) (any, error) {
 			StepChars float64 `json:"stepChars"`
 		}
 		if len(env.Meta) > 0 {
-			_ = json.Unmarshal(env.Meta, &p)
+			if err := json.Unmarshal(env.Meta, &p); err != nil {
+				return nil, err
+			}
 		}
 		return map[string]any{
 			"checkpoints": extract.ComputeMarkdownSliceCheckpoints(rawStr, clampInt32(p.StepChars)),

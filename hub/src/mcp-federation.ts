@@ -210,6 +210,8 @@ function callVirtualServer(q: ServerQuery, request: VirtualRequest): Promise<Que
         apiKeyVaultStore: q.apiKeyVaultStore,
         fetchFn: q.fetchFn,
         timeoutMs: q.timeoutMs,
+        now: q.now,
+        tracer: q.tracer,
         ...(q.userAgent ? { userAgent: q.userAgent } : {}),
       });
       return 'body' in out ? out : failed(q, null, out);
@@ -243,10 +245,13 @@ function listTools(q: ServerQuery, x: RemoteMcpExchange): Promise<QueryMcpCallOu
     async () => {
       const listed = await withServerCredentials(row, x, q, () => listRemoteMcpTools(x));
       // The credentials may have been renewed meanwhile, so the result goes into the row as it is now.
-      const latest = (await vaultStore.getServer(row.userId, row.id)) ?? row;
+      // If the connector was deleted while the call ran, skip persisting so it is never resurrected.
+      const latest = await vaultStore.getServer(row.userId, row.id);
       if (!listed.ok) {
         const out = failed(q, x, listed);
-        await vaultStore.upsertServer({ ...latest, lastError: String(out.body.message), updatedAt: now });
+        if (latest) {
+          await vaultStore.upsertServer({ ...latest, lastError: String(out.body.message), updatedAt: now });
+        }
         return out;
       }
       const { tools, reply } = callCoreWasm<{ tools: CachedMcpToolSchema[]; reply: QueryMcpCallOutput }>('mcp_query_listed', {
@@ -256,8 +261,10 @@ function listTools(q: ServerQuery, x: RemoteMcpExchange): Promise<QueryMcpCallOu
         wasScrubbed: listed.promptInjectionScrubbed,
         secret: x.secret,
       });
-      const checked = { cachedTools: tools, toolCount: tools.length, lastVerifiedAt: now, lastError: null, updatedAt: now };
-      await vaultStore.upsertServer({ ...latest, ...checked });
+      if (latest) {
+        const checked = { cachedTools: tools, toolCount: tools.length, lastVerifiedAt: now, lastError: null, updatedAt: now };
+        await vaultStore.upsertServer({ ...latest, ...checked });
+      }
       return reply;
     },
     queryResult,

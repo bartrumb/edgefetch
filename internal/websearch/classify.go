@@ -1,6 +1,7 @@
 package websearch
 
 import (
+	"strconv"
 	"strings"
 	"unicode"
 )
@@ -112,5 +113,11 @@ func CacheMaterial(provider string, in Input) string {
 	parts := []string{"v4", provider, NormalizeQuery(in.Query), NormalizeTimeRange(in.TimeRange),
 		strings.Join(in.IncludeDomains, ","), strings.Join(in.ExcludeDomains, ","),
 		strings.ToLower(in.Country), strings.ToLower(in.Language), in.Category}
+	if in.Count > 0 {
+		parts = append(parts, "n="+strconv.Itoa(in.Count))
+	}
+	if engine := strings.ToLower(strings.TrimSpace(in.Vars["engine"])); engine != "" {
+		parts = append(parts, "engine="+engine)
+	}
 	return strings.Join(parts, "\x1f")
 }

@@ -156,6 +156,7 @@ htmlRoutes:
           lower: true
           steps:
             - op: regex
+              ignoreCase: true
               pattern: (?:/page-not-found|error=1|/error\.aspx|/login(?:/|$)|/404-error-page)
         _og404:
           metaKeys:
@@ -299,6 +300,7 @@ htmlRoutes:
           lower: true
           steps:
             - op: regex
+              ignoreCase: true
               pattern: sheldonbrown\.com
         _bPref:
           regexExtract:
@@ -330,10 +332,26 @@ htmlRoutes:
               when:
                 op: gte
                 num: 2
+        _tbl2Cnt:
+          lenOf: cleanTbl2
+          steps:
+            - op: when
+              when:
+                op: gte
+                num: 2
+        _tbl3Cnt:
+          lenOf: cleanTbl3
+          steps:
+            - op: when
+              when:
+                op: gte
+                num: 2
         _hasDlOrTbl:
           coalesceVars:
             - _dlCnt
             - _tblCnt
+            - _tbl2Cnt
+            - _tbl3Cnt
         prose:
           cssHtmlToMd:
             - main
@@ -434,7 +452,7 @@ htmlRoutes:
               records:
                 keys: headers
           - heading: Technical Table 2
-            whenVar: _tblCnt
+            whenVar: _tbl2Cnt
             arrayPath: cleanTbl2
             limit: 25
             autoColumns:
@@ -449,7 +467,7 @@ htmlRoutes:
               records:
                 keys: headers
           - heading: Technical Table 3
-            whenVar: _tblCnt
+            whenVar: _tbl3Cnt
             arrayPath: cleanTbl3
             limit: 25
             autoColumns:

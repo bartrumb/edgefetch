@@ -65,6 +65,7 @@ export async function handleNodeSocket(c: HubContext): Promise<Response | null> 
     const headers = new Headers(request.headers);
     headers.set('x-verified-site', auth.siteId);
     if (auth.verifiedIp) headers.set('x-verified-ip', auth.verifiedIp);
+    else headers.delete('x-verified-ip');
     const targetShard = auth.selectedShard || shardNames[0]!;
     return await hubShard(targetShard).fetch(new Request(request.url, { method: 'GET', headers }));
   }

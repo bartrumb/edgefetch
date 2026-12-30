@@ -51,7 +51,7 @@ edgefetch crawl --limit=50 --out=./site https://example.com
 | `keygen-bot-auth` | Creates a key for [signed requests](#signed-requests). |
 | `version` | Prints the version and what this build can do. |
 
-`edgefetch help` lists every flag. `scrape`, `map` and `crawl` flags accept `--name=value` or `--name value`; `--browser=<name>`, `--proxy=<url>`, `--agent=<name>`, `--config=<file>`, `--port=<n>`, `--addr=<addr>` and `--max-jobs=<n>` require `=`. The common ones:
+`edgefetch help` lists every flag. `scrape`, `map` and `crawl` flags accept `--name=value` or `--name value`; `--browser=<name>`, `--proxy=<url>`, `--addr=<addr>` and `--max-jobs=<n>` require `=`. The common ones:
 
 | Flag | Commands | Meaning |
 |---|---|---|
@@ -275,7 +275,7 @@ caller token as `Authorization: Bearer` or `x-api-key`.
 | `POST /fetch` | `fetch_url`, `fetch_batch` | The raw response with headers and timing. |
 | `GET /agents` | `list_agents` | Connected nodes. |
 | `GET /v1/mcp/registry`, `POST /v1/mcp/query` | `discover_mcps`, `query_mcp` | Finds and calls other MCP servers. |
-| | `find_extractors` | Searches the built-in site adapters. |
+| `GET /v1/extractors` | `find_extractors` | Searches the built-in site adapters. |
 
 `/compat/firecrawl/v2/*` and `/compat/tavily/*` accept requests from existing Firecrawl and Tavily clients. `/health`
 answers without a token. `/readyz` returns `503` on a self-hosted hub that has neither a node nor its own fetcher.
@@ -373,7 +373,7 @@ both.
 |---|---|---|---|
 | `CALLER_TOKEN` | none | Token for the API and `/admin`. The Go hub also reads `EDGEFETCH_CALLER_TOKEN`. | both |
 | `CALLER_TOKEN_PREVIOUS` | none | The old token, accepted while you change it. | CF |
-| `MCP_TOKEN` | none | A token that works only for `/mcp`. | both |
+| `MCP_TOKEN` | none | Scoped to `/mcp`, `/v1/mcp/*`, `/v2/*`, `/compat/*`, and `/oauth/authorize` on the Cloudflare hub; acts as a shared non-owner caller token across `/mcp`, `/v1/*`, `/v2/*`, and `/compat/*` on the self-hosted Go hub. | both |
 | `AGENT_TOKENS` | none | Token per node: `{"home-1":"...","desk-1":"..."}`. | both |
 | `AGENT_TOKEN` | none | One token for all nodes that have none of their own. | both |
 | `SESSION_SECRET` | from the caller token | Signs `/admin` sessions, which last 8 hours (at least 24 characters when set). | both |
@@ -439,6 +439,7 @@ List only the hosts of apps you connect to your hub in `OAUTH_REDIRECT_ALLOWLIST
 | `EDGEFETCH_ALLOW_PRIVATE_ORIGIN` | off | Allows private network addresses, like `--allow-private`. Cloud metadata addresses stay blocked. |
 | `EDGEFETCH_ALLOW_INSECURE_HUB` | off | Allows an unencrypted hub address on the same machine. |
 | `EDGEFETCH_ALLOW_INSECURE_DOCKER_HUB` | off | The same for a hub on the Docker network. The host must be `hub`, `edgefetch-hub`, `edgefetch`, `host.docker.internal`, or the name in `EDGEFETCH_INSECURE_HUB_HOST`. |
+| `EDGEFETCH_ORIGIN_HTTP2` | off | Opt-in HTTP/2 to origin sites (`1` or `true`); defaults to HTTP/1.1. |
 | `EDGEFETCH_MODE` | `server` | Same as `--mode=`: `server`, `agent`, `hub`, `mcp` or `hub,agent`. |
 
 With `socks5://` EdgeFetch looks up host names itself and checks that the address is public. With `socks5h://` the proxy
@@ -459,6 +460,7 @@ its own settings, so set them there.
 | `EDGEFETCH_CHROME_BIN` | none | Path to a browser. Wins over the previous setting. |
 | `EDGEFETCH_ALLOW_NO_SANDBOX` | off | Renders even when Chromium cannot use its sandbox. Use it only where the container itself is isolated. |
 | `EDGEFETCH_REQUIRE_BROWSER_SANDBOX` | off | Never renders without the sandbox, whatever else is set. |
+| `EDGEFETCH_DISABLE_INTERACT_JS` | off | Disables `executeJavascript` browser action steps when set to `1` or `true`. Add-on: `disable_interact_js`. |
 | `EDGEFETCH_CONSENT_BANNERS` | `reject` | Rejects cookie banners, or removes them. `off` leaves them. |
 | `CRAWL4AI_API_URL`, `CRAWL4AI_API_TOKEN` | none | A Crawl4AI server for pages that came back without content. |
 | `FIRECRAWL_API_URL`, `FIRECRAWL_API_KEY` | none | The same with Firecrawl. |

@@ -68,17 +68,26 @@ type persistedStoreState struct {
 	Events      []map[string]any
 }
 
+type memBlobEntry struct {
+	key string
+	gen uint64
+}
+
 // Store manages persistent disk-backed or bounded in-memory Hub state and gzipped artifacts.
 type Store struct {
 	mu                       sync.RWMutex
 	dataDir, statePath       string
 	maxMemBytes, curMemBytes int
-	memRing                  []string
+	maxMemArtifacts          int
+	memGenSeq                uint64
+	memGen                   map[string]uint64
+	memRing                  []memBlobEntry
 	memBlobs                 map[string][]byte
 	state                    persistedStoreState
 
-	setPruneMu sync.Mutex
+	setsMu     sync.RWMutex
 	setPruned  time.Time
+	maxSetDisk int64
 
 	versionsMu sync.Mutex
 	versions   map[string]string // without a data directory
@@ -109,7 +118,11 @@ func NewStore(dataDir string, maxMemBytes int) (*Store, error) {
 	if maxMemBytes <= 0 {
 		maxMemBytes = DefaultMaxMemBytes
 	}
-	s := &Store{maxMemBytes: maxMemBytes, memBlobs: make(map[string][]byte)}
+	s := &Store{
+		maxMemBytes: maxMemBytes,
+		memGen:      make(map[string]uint64),
+		memBlobs:    make(map[string][]byte),
+	}
 	if trimmed := strings.TrimSpace(dataDir); trimmed != "" {
 		clean := filepath.Clean(trimmed)
 		if err := errors.Join(
@@ -193,16 +206,36 @@ func (s *Store) PutGzipBlob(namespace, blobSHA, contentSHA string, gzBytes []byt
 		if prev, exists := s.memBlobs[key]; exists {
 			s.curMemBytes -= len(prev)
 			delete(s.memBlobs, key)
+			delete(s.memGen, key)
 		}
 		for s.curMemBytes+len(gzBytes) > s.maxMemBytes && len(s.memRing) > 0 {
 			oldest := s.memRing[0]
+			s.memRing[0] = memBlobEntry{}
 			s.memRing = s.memRing[1:]
-			s.curMemBytes -= len(s.memBlobs[oldest])
-			delete(s.memBlobs, oldest)
-			delete(s.state.Blobs, oldest)
+			if curGen, ok := s.memGen[oldest.key]; !ok || curGen != oldest.gen {
+				continue
+			}
+			s.curMemBytes -= len(s.memBlobs[oldest.key])
+			delete(s.memBlobs, oldest.key)
+			delete(s.memGen, oldest.key)
+			delete(s.state.Blobs, oldest.key)
 		}
+		s.memGenSeq++
+		gen := s.memGenSeq
 		cp := bytes.Clone(gzBytes)
-		s.memBlobs[key], s.memRing, s.curMemBytes = cp, append(s.memRing, key), s.curMemBytes+len(cp)
+		s.memBlobs[key] = cp
+		s.memGen[key] = gen
+		s.memRing = append(s.memRing, memBlobEntry{key: key, gen: gen})
+		s.curMemBytes += len(cp)
+		if len(s.memRing) > max(len(s.memBlobs)*2, 64) || cap(s.memRing) > max(len(s.memBlobs)*4, 256) {
+			compacted := make([]memBlobEntry, 0, len(s.memBlobs))
+			for _, e := range s.memRing {
+				if curGen, ok := s.memGen[e.key]; ok && curGen == e.gen {
+					compacted = append(compacted, e)
+				}
+			}
+			s.memRing = compacted
+		}
 	}
 	s.state.Blobs[key] = blobMeta{ns, cleanBlob, actualContent, len(decoded), len(gzBytes), time.Now().UnixMilli()}
 	return s.saveStateLocked()
@@ -276,11 +309,33 @@ func (s *Store) GetDecodedBlob(namespace, blobSHA string, maxBytes int) ([]byte,
 	return decoded, true, nil
 }
 
+func (s *Store) evictMemArtifactsLocked(incomingID string) {
+	if s.dataDir != "" {
+		return
+	}
+	if _, exists := s.state.Artifacts[incomingID]; exists {
+		return
+	}
+	limit := s.maxMemArtifacts
+	if limit <= 0 {
+		limit = MaxMemArtifactRecords
+	}
+	if len(s.state.Artifacts) < limit {
+		return
+	}
+	for id, rec := range s.state.Artifacts {
+		if _, ok := s.memBlobs[rec.Namespace+"\x00"+rec.BlobSHA]; !ok {
+			delete(s.state.Artifacts, id)
+		}
+	}
+	evictOldestEntry(s.state.Artifacts, limit, func(v *markdownArtifactRecord) int64 { return v.CreatedAt })
+}
+
 // PersistMarkdownArtifact sanitizes and stores a derived Markdown document + slice checkpoints.
 func (s *Store) PersistMarkdownArtifact(ownerID, urlStr, title, markdown string, isPrivate bool) (artifactID string, totalChars int, checkpoints []int, err error) {
 	cleanOwner, ownerNS := strings.TrimSpace(ownerID), "pub"
 	if isPrivate {
-		ownerNS = "priv:" + sanitizeIdentifier(cleanOwner, "owner", 64)
+		ownerNS = "priv:" + hashedUserNamespace(cleanOwner)
 	}
 	artifactID, cleanMD := sha256Hex([]byte(ownerNS+"\x00"+urlStr+"\x00"+markdown)), extract.SanitizeFullMarkdownDocumentForArtifact(markdown)
 	sliceCps := extract.ComputeMarkdownSliceCheckpoints(cleanMD, 0)
@@ -294,6 +349,7 @@ func (s *Store) PersistMarkdownArtifact(ownerID, urlStr, title, markdown string,
 		return "", 0, nil, err
 	}
 	s.mu.Lock()
+	s.evictMemArtifactsLocked(artifactID)
 	s.state.Artifacts[artifactID] = &markdownArtifactRecord{
 		ID: artifactID, OwnerID: cleanOwner, URL: urlStr, Title: extract.SanitizeScrapedMeta(title),
 		Namespace: blobNS, BlobSHA: blobSHA, ContentSHA: contentSHA, IsPrivate: isPrivate,
@@ -311,7 +367,7 @@ func (s *Store) PersistMarkdownArtifact(ownerID, urlStr, title, markdown string,
 func (s *Store) PersistRawArtifact(ownerID, urlStr, title, raw string, isPrivate bool) (artifactID string, totalChars int, err error) {
 	cleanOwner, ownerNS := strings.TrimSpace(ownerID), "pub"
 	if isPrivate {
-		ownerNS = "priv:" + sanitizeIdentifier(cleanOwner, "owner", 64)
+		ownerNS = "priv:" + hashedUserNamespace(cleanOwner)
 	}
 	artifactID = sha256Hex([]byte("raw\x00" + ownerNS + "\x00" + urlStr + "\x00" + raw))
 	blobNS := sanitizeIdentifier("raw_"+ownerNS, "raw_pub", 64)
@@ -320,6 +376,7 @@ func (s *Store) PersistRawArtifact(ownerID, urlStr, title, raw string, isPrivate
 		return "", 0, err
 	}
 	s.mu.Lock()
+	s.evictMemArtifactsLocked(artifactID)
 	s.state.Artifacts[artifactID] = &markdownArtifactRecord{
 		ID: artifactID, OwnerID: cleanOwner, URL: urlStr, Title: extract.SanitizeScrapedMeta(title),
 		Namespace: blobNS, BlobSHA: blobSHA, ContentSHA: contentSHA, IsPrivate: isPrivate, Raw: true,

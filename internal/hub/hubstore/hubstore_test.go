@@ -202,7 +202,9 @@ func TestCollectionIndexBM25PrefixAndTenantIsolation(t *testing.T) {
 	ownerKey, ownerDisp := ResolveCollectionKey("owner", true, "docs")
 	aliceKey, aliceDisp := ResolveCollectionKey("alice", false, "docs")
 	bobKey, _ := ResolveCollectionKey("bob", false, "docs")
-	if ownerKey != "docs" || aliceKey != "u:alice:docs" || bobKey != "u:bob:docs" || ownerDisp != "docs" || aliceDisp != "docs" {
+	wantAliceKey := "u:" + hashedUserNamespace("alice") + ":docs"
+	wantBobKey := "u:" + hashedUserNamespace("bob") + ":docs"
+	if ownerKey != "docs" || aliceKey != wantAliceKey || bobKey != wantBobKey || ownerDisp != "docs" || aliceDisp != "docs" {
 		t.Fatalf("unexpected collection keys: owner=%q alice=%q bob=%q", ownerKey, aliceKey, bobKey)
 	}
 

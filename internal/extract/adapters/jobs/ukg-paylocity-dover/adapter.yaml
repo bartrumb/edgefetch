@@ -47,9 +47,10 @@ dslV2:
           posted: { paths: [ publishedDate, postedDate, createdDate ], caseInsensitive: true, trim: true, sliceMax: 10 }
           ownUrl: { paths: [ jobUrl, applyUrl, url ], caseInsensitive: true, trim: true }
           idUrl:
-            template: "{rawId}"
+            template: "https://recruiting.paylocity.com/Recruiting/Jobs/Details/{rawIdPath}"
+            whenVars: [ rawId ]
             steps:
-              - { op: when, when: { op: in, values: [ ".", ".." ] }, then: "", else: "https://recruiting.paylocity.com/Recruiting/Jobs/Details/{rawIdPath}" }
+              - { op: when, when: { op: notIn, var: rawId, values: [ ".", ".." ] }, else: "" }
           rawIdPath: { template: "{rawId}", steps: [ { op: urlEncode, mode: path } ] }
           url:
             coalesceVars: [ ownUrl, idUrl ]

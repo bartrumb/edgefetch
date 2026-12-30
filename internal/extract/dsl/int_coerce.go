@@ -47,6 +47,15 @@ func evalToIntStep(in string, st StepSpec) string {
 	return strconv.FormatInt(int64(t), 10)
 }
 
+// safeFloatToInt64 converts f to int64 only when f is finite and in [-2^63, 2^63).
+// float64(math.MaxInt64) rounds up to 0x1p63 and overflows int64, so the upper bound is strict.
+func safeFloatToInt64(f float64) (int64, bool) {
+	if math.IsNaN(f) || math.IsInf(f, 0) || f < -0x1p63 || f >= 0x1p63 {
+		return 0, false
+	}
+	return int64(f), true
+}
+
 // ValidateToIntStep checks a `toInt` step: mode must be "", "strict" or "truncate".
 func ValidateToIntStep(st StepSpec) string {
 	switch st.Mode {

@@ -84,7 +84,7 @@ htmlRoutes:
         guard:
           rejectNegativeShell: true
           genericTitles: [gumroad, lemon squeezy, payhip, sellfy]
-          extraNotFoundSubstrings: [product not found, sorry, you have been blocked]
+          extraNotFoundSubstrings: [product not found, "sorry, you have been blocked"]
           requireVars: [name, price]
         source:
           kind: html
@@ -134,7 +134,7 @@ htmlRoutes:
     dslV2:
       guard:
         rejectNegativeShell: true
-        extraNotFoundSubstrings: [product not found, sorry, you have been blocked]
+        extraNotFoundSubstrings: [product not found, "sorry, you have been blocked"]
         requireVars: [name, price]
       source:
         kind: html

@@ -9,6 +9,8 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import collectorWorker, {
   computeErrorFingerprint,
+  consumeIpRateLimit,
+  consumeNewFingerprintBudget,
   resetCollectorRateLimiters,
   type CollectorEnv,
   type D1DatabaseLike,
@@ -580,4 +582,33 @@ test('Collector rejects oversized string field values and oversized summary filt
   } finally {
     close();
   }
+});
+
+test('Rate-limiter bucket eviction sweeps compute lazily refilled tokens before rejecting new IPs', () => {
+  resetCollectorRateLimiters();
+  const baseNow = 1_760_000_000_000;
+
+  // Fill all 32,768 per-IP rate-limit buckets with 2 consumed tokens each (tokens = 28 < capacity - 1 = 29).
+  for (let i = 0; i < 32_768; i++) {
+    const ip = `10.${(i >> 16) & 255}.${(i >> 8) & 255}.${i & 255}`;
+    assert.equal(consumeIpRateLimit(ip, baseNow).allowed, true);
+    assert.equal(consumeIpRateLimit(ip, baseNow).allowed, true);
+  }
+  // At t0, no bucket has refilled to >= capacity - 1, so a brand-new IP is rejected.
+  assert.equal(consumeIpRateLimit('203.0.113.200', baseNow).allowed, false);
+  // After 10 seconds (well under the 60s window), 2 consumed tokens have refilled (+5 tokens >= capacity - 1).
+  assert.equal(consumeIpRateLimit('203.0.113.200', baseNow + 10_000).allowed, true);
+
+  // Fill all 32,768 per-IP hourly new-fingerprint buckets with 2 consumed tokens each (tokens = 22 < burst - 1 = 23).
+  resetCollectorRateLimiters();
+  for (let i = 0; i < 32_768; i++) {
+    const ip = `10.${(i >> 16) & 255}.${(i >> 8) & 255}.${i & 255}`;
+    // Advance global per-minute refill gently every 200 IPs while keeping all buckets within the 1h window.
+    const t = baseNow + Math.floor(i / 200) * 60_000;
+    assert.equal(consumeNewFingerprintBudget(ip, t), true);
+    assert.equal(consumeNewFingerprintBudget(ip, t), true);
+  }
+  // 5 minutes after the earliest buckets (well under the 1-hour window), earliest buckets have refilled by +4 tokens (>= 23).
+  const checkNow = baseNow + Math.floor(32_768 / 200) * 60_000 + 300_000;
+  assert.equal(consumeNewFingerprintBudget('203.0.113.201', checkNow), true);
 });

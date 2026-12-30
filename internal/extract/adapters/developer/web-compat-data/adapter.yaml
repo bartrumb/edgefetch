@@ -461,7 +461,42 @@ dslV2:
               arrayPath: caniuseBrowsers
               requireItemVar: firstFull
               itemVars:
-                firstFull:
+                firstFullVer:
+                  paths:
+                    - .
+                  eachEntries: true
+                  eachVars:
+                    kValid:
+                      paths:
+                        - _key
+                      steps:
+                        - op: when
+                          when:
+                            op: notEquals
+                            value: __ef_browser
+                    vYes:
+                      paths:
+                        - _value
+                      pathTypes:
+                        - string
+                        - number
+                        - bool
+                      steps:
+                        - op: trim
+                        - op: when
+                          when:
+                            op: prefix
+                            value: y
+                  each:
+                    paths:
+                      - _key
+                    whenVars:
+                      - kValid
+                      - vYes
+                  steps:
+                    - op: min
+                      type: version
+                firstFullAny:
                   paths:
                     - .
                   eachEntries: true
@@ -494,6 +529,10 @@ dslV2:
                       - kValid
                       - vYes
                   limit: 1
+                firstFull:
+                  coalesceVars:
+                    - firstFullVer
+                    - firstFullAny
               columns:
                 - header: Browser
                   template: "{__ef_browser}"

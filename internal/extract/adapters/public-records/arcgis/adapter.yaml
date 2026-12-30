@@ -27,8 +27,20 @@ twin:
   kind: json
   accept: application/json
 
-extract:
-  rejectIfFieldTruthy: error
+dsl: 2
+dslV2:
+  guard:
+    rejectJsonError: true
+    rejectIfFieldTruthy: error
+    requireAnyFields:
+      - name
+      - mapName
+      - serviceDescription
+      - fields
+      - layers
+      - geometryType
+  source:
+    kind: json
   vars:
     name:
       paths:
@@ -46,8 +58,12 @@ extract:
       paths:
         - description
         - serviceDescription
-      format: strip_tags
-      sliceMax: 260
+      steps:
+        - op: stripTags
+        - op: trim
+        - op: truncate
+          maxChars: 260
+          ellipsis: "…"
     geomType:
       paths:
         - geometryType
@@ -73,64 +89,65 @@ extract:
         - layers
       format: array_len
       excludeEquals: "0"
-  titleTemplate: "{name}"
-  descriptionVar: descShort
-  bullets:
-    - label: REST Endpoint
-      template: "`{baseClean}`"
-    - label: Geometry Type
-      template: "`{geomType}`"
-      whenVar: geomType
-    - label: Spatial Reference (WKID)
-      template: "`EPSG:{wkid}`"
-      whenVar: wkid
-    - label: Max Record Count / Query
-      template: "{maxRec}"
-      whenVar: maxRec
-    - label: Capabilities
-      template: "{capabilities}"
-      whenVar: capabilities
-  sections:
-    - heading: Description
-      textVar: desc
-    - heading: Layer Fields
-      headingTemplate: "Layer Fields ({count})"
-      whenVar: hasFields
-      arrayPath: fields
-      limit: 40
-      columns:
-        - header: Field
-          paths:
-            - name
-          code: true
-        - header: Alias
-          paths:
-            - alias
-        - header: Type
-          paths:
-            - type
-          stripPrefix: esriFieldType
-    - heading: Sublayers
-      headingTemplate: "Sublayers ({count})"
-      whenVar: hasLayers
-      unlessVar: hasFields
-      arrayPath: layers
-      limit: 30
-      itemVars:
-        layerId:
-          paths:
-            - id
-          default: "0"
-        layerName:
-          paths:
-            - name
-          default: Layer
-      columns:
-        - header: ID
-          paths:
-            - id
-        - header: Layer
-          template: "[{layerName}]({baseClean}/{layerId})"
-        - header: Geometry
-          paths:
-            - geometryType
+  emit:
+    titleTemplate: "{name}"
+    descriptionVar: descShort
+    bullets:
+      - label: REST Endpoint
+        template: "`{baseClean}`"
+      - label: Geometry Type
+        template: "`{geomType}`"
+        whenVar: geomType
+      - label: Spatial Reference (WKID)
+        template: "`EPSG:{wkid}`"
+        whenVar: wkid
+      - label: Max Record Count / Query
+        template: "{maxRec}"
+        whenVar: maxRec
+      - label: Capabilities
+        template: "{capabilities}"
+        whenVar: capabilities
+    sections:
+      - heading: Description
+        textVar: desc
+      - heading: Layer Fields
+        headingTemplate: "Layer Fields ({count})"
+        whenVar: hasFields
+        arrayPath: fields
+        limit: 40
+        columns:
+          - header: Field
+            paths:
+              - name
+            code: true
+          - header: Alias
+            paths:
+              - alias
+          - header: Type
+            paths:
+              - type
+            stripPrefix: esriFieldType
+      - heading: Sublayers
+        headingTemplate: "Sublayers ({count})"
+        whenVar: hasLayers
+        unlessVar: hasFields
+        arrayPath: layers
+        limit: 30
+        itemVars:
+          layerId:
+            paths:
+              - id
+            default: "0"
+          layerName:
+            paths:
+              - name
+            default: Layer
+        columns:
+          - header: ID
+            paths:
+              - id
+          - header: Layer
+            template: "[{layerName}]({baseClean}/{layerId})"
+          - header: Geometry
+            paths:
+              - geometryType

@@ -103,8 +103,9 @@ step vet-linux-arm env GOOS=linux GOARCH=arm GOARM=7 go vet ./...
 step gofmt bash -c 'out=$("$(go env GOROOT)/bin/gofmt" -s -l .); [ -z "$out" ] || { echo "$out"; exit 1; }'
 step go-vet go vet ./...
 TOOLS="$LOGS/bin"
-step staticcheck bash -c 'pin="$(grep -F "go install honnef.co/go/tools/cmd/staticcheck@" .github/workflows/ci.yml | sed -n "s#.*go install honnef.co/go/tools/cmd/staticcheck@\([vV]\{0,1\}[0-9][0-9A-Za-z.+-]*\).*#\1#p" | head -n 1)" && [ -n "$pin" ] && GOBIN="'"$TOOLS"'" go install "honnef.co/go/tools/cmd/staticcheck@${pin}" && "'"$TOOLS"'/staticcheck" ./...'
-step govulncheck bash -c 'pin="$(grep -F "go install golang.org/x/vuln/cmd/govulncheck@" .github/workflows/ci.yml | sed -n "s#.*go install golang.org/x/vuln/cmd/govulncheck@\([vV]\{0,1\}[0-9][0-9A-Za-z.+-]*\).*#\1#p" | head -n 1)" && [ -n "$pin" ] && GOBIN="'"$TOOLS"'" go install "golang.org/x/vuln/cmd/govulncheck@${pin}" && "'"$TOOLS"'/govulncheck" ./...'
+export -f ci_pin
+step staticcheck bash -c 'set -e; pin="$(ci_pin honnef.co/go/tools/cmd/staticcheck)"; GOBIN="$1" go install "honnef.co/go/tools/cmd/staticcheck@${pin}"; "$1/staticcheck" ./...' _ "$TOOLS"
+step govulncheck bash -c 'set -e; pin="$(ci_pin golang.org/x/vuln/cmd/govulncheck)"; GOBIN="$1" go install "golang.org/x/vuln/cmd/govulncheck@${pin}"; "$1/govulncheck" ./...' _ "$TOOLS"
 if [ "$race" = 1 ]; then
   step go-test-race env CGO_ENABLED=1 go test -race -count=1 -timeout 45m ./...
 else

@@ -14,6 +14,8 @@ exampleUrls:
 dsl: 2
 dslV2:
   defaults:
+    guard:
+      rejectJsonError: true
     vars:
       slugTitle:
         template: "{requestUrl}"

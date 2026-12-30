@@ -16,6 +16,7 @@ import (
 	"net/http"
 	"net/url"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -273,6 +274,7 @@ func Run(
 	var browserReporter atomic.Pointer[sessionBrowserReporter]
 	queue := newDispatchQueue(cfg.MaxJobs, crawler.CanRender)
 	busySem := make(chan struct{}, maxQueuedDispatches)
+	relays := newRelayLimits()
 	var dispatchWG sync.WaitGroup
 	for range cfg.MaxJobs {
 		dispatchWG.Add(1)
@@ -285,7 +287,7 @@ func Run(
 				}
 				handleQueuedDispatch(ctx, cfg, crawler, allow, replyClient, log, rtOpts, job.msg, queue, botState)
 				if rep := browserReporter.Load(); rep != nil {
-					rep.sync(crawler)
+					rep.sync(crawler, botState)
 				}
 				queue.done(job)
 			}
@@ -304,7 +306,7 @@ func Run(
 		}
 
 		connectedAt := time.Now()
-		err := runSession(ctx, cfg, crawler, allow, replyClient, log, rtOpts, attempt, lastErr, queue, busySem, &dispatchWG, botState, &browserReporter)
+		err := runSession(ctx, cfg, crawler, allow, replyClient, log, rtOpts, attempt, lastErr, queue, busySem, relays, &dispatchWG, botState, &browserReporter)
 		if ctx.Err() != nil {
 			log.Info("agent_exit", slog.String("reason", "context_cancelled"))
 			return nil
@@ -339,8 +341,22 @@ func Run(
 	}
 }
 
-// sessionBrowserReporter sends an updated agent_hello when Chromium finishes its first launch and transitions
-// browserVersion, browserSandbox ("unknown" -> "on"/"off"), or runtime-measured browserConfinement mid-session.
+type relayLimits struct {
+	exec  chan struct{}
+	queue chan struct{}
+	busy  chan struct{}
+}
+
+func newRelayLimits() *relayLimits {
+	return &relayLimits{
+		exec:  make(chan struct{}, maxConcurrentRelays),
+		queue: make(chan struct{}, maxConcurrentRelays+maxQueuedRelays),
+		busy:  make(chan struct{}, maxQueuedDispatches),
+	}
+}
+
+// sessionBrowserReporter sends an updated agent_hello when Chromium finishes its first launch or disables itself
+// mid-session, transitioning browserVersion, browserSandbox ("unknown" -> "on"/"off"), browserConfinement, or capabilities.
 type sessionBrowserReporter struct {
 	mu              sync.Mutex
 	writeText       func(string) error
@@ -348,35 +364,52 @@ type sessionBrowserReporter struct {
 	lastVer         string
 	lastSandbox     string
 	lastConfinement string
+	lastCaps        []string
 }
 
-func (r *sessionBrowserReporter) sync(crawler *crawl.Crawler) {
+func (r *sessionBrowserReporter) recordCapabilities(caps []string) {
+	if r == nil {
+		return
+	}
+	r.mu.Lock()
+	r.lastCaps = slices.Clone(caps)
+	r.mu.Unlock()
+}
+
+func (r *sessionBrowserReporter) sync(crawler *crawl.Crawler, botState *sessionBotAuth) {
 	if r == nil || crawler == nil {
 		return
 	}
 	bVer, bSandbox := crawler.BrowserInfo()
 	bConfinement := crawler.BrowserConfinement()
-	r.syncFields(bVer, bSandbox, bConfinement, crawler.TrackerListVersion())
+	caps := sessionCapabilities(crawler, botState != nil && botState.signer.Load() != nil)
+	r.syncFields(bVer, bSandbox, bConfinement, crawler.TrackerListVersion(), caps)
 }
 
-func (r *sessionBrowserReporter) syncFields(bVer, bSandbox, bConfinement, trkVer string) {
+func (r *sessionBrowserReporter) syncFields(bVer, bSandbox, bConfinement, trkVer string, caps []string) {
 	if r == nil {
 		return
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if r.writeText == nil || (bVer == r.lastVer && bSandbox == r.lastSandbox && bConfinement == r.lastConfinement) {
+	if r.writeText == nil || (bVer == r.lastVer && bSandbox == r.lastSandbox && bConfinement == r.lastConfinement && slices.Equal(caps, r.lastCaps)) {
 		return
 	}
 	r.lastVer = bVer
 	r.lastSandbox = bSandbox
 	r.lastConfinement = bConfinement
+	r.lastCaps = slices.Clone(caps)
+	outCaps := caps
+	if outCaps == nil {
+		outCaps = []string{}
+	}
 	helloMap := map[string]any{
-		"type":      "agent_hello",
-		"version":   Version,
-		"arch":      runtime.GOARCH,
-		"goVersion": runtime.Version(),
-		"maxJobs":   r.maxJobs,
+		"type":         "agent_hello",
+		"version":      Version,
+		"arch":         runtime.GOARCH,
+		"goVersion":    runtime.Version(),
+		"capabilities": outCaps,
+		"maxJobs":      r.maxJobs,
 	}
 	if bVer != "" {
 		helloMap["browserVersion"] = bVer
@@ -406,14 +439,18 @@ func runSession(
 	lastError string,
 	queue *dispatchQueue,
 	busySem chan struct{},
+	relays *relayLimits,
 	dispatchWG *sync.WaitGroup,
 	botState *sessionBotAuth,
 	browserReporter *atomic.Pointer[sessionBrowserReporter],
 ) error {
 	botState.reset(crawler)
-	relaySem := make(chan struct{}, maxConcurrentRelays)
-	relayQueueSem := make(chan struct{}, maxConcurrentRelays+maxQueuedRelays)
-	relayBusySem := make(chan struct{}, maxQueuedDispatches)
+	if relays == nil {
+		relays = newRelayLimits()
+	}
+	if browserReporter == nil {
+		browserReporter = new(atomic.Pointer[sessionBrowserReporter])
+	}
 	caps := crawler.Capabilities()
 	maxJobs := cfg.maxJobs()
 	bVer, bSandbox := crawler.BrowserInfo()
@@ -474,11 +511,10 @@ func runSession(
 		lastVer:         bVer,
 		lastSandbox:     bSandbox,
 		lastConfinement: bConfinement,
+		lastCaps:        slices.Clone(caps),
 	}
-	if browserReporter != nil {
-		browserReporter.Store(rep)
-		defer func() { browserReporter.CompareAndSwap(rep, nil) }()
-	}
+	browserReporter.Store(rep)
+	defer func() { browserReporter.CompareAndSwap(rep, nil) }()
 	if rtOpts.OnConnected != nil {
 		rtOpts.OnConnected()
 	}
@@ -548,9 +584,11 @@ func runSession(
 					crawler.SetBotSigner(signer)
 				}
 			}
+			ackCaps := sessionCapabilities(crawler, signer != nil)
+			rep.recordCapabilities(ackCaps)
 			ackBytes, _ := json.Marshal(map[string]any{
 				"type":         "bot_auth_ack",
-				"capabilities": sessionCapabilities(crawler, signer != nil),
+				"capabilities": ackCaps,
 			})
 			_ = conn.WriteText(string(ackBytes))
 		case "tracker_list":
@@ -623,11 +661,11 @@ func runSession(
 			}
 			relayMsg := msg
 			select {
-			case relayQueueSem <- struct{}{}:
+			case relays.queue <- struct{}{}:
 				dispatchWG.Add(1)
 				go func() {
 					defer dispatchWG.Done()
-					defer func() { <-relayQueueSem }()
+					defer func() { <-relays.queue }()
 					var resp RelayResponse
 					if r := relayMsg.Relay; r != nil {
 						r.ControllerURL = cfg.HubURL
@@ -645,17 +683,26 @@ func runSession(
 					}
 					rctx, cancel := context.WithTimeout(ctx, relayTimeout)
 					defer cancel()
+					if botState != nil && botState.received.Load() {
+						rctx = crawl.WithJobBotSigner(rctx, botState.signer.Load())
+					}
 					select {
-					case relaySem <- struct{}{}:
+					case relays.exec <- struct{}{}:
 						resp = executeRelay(rctx, rtOpts.HubRelay, relayMsg.Relay)
-						<-relaySem
-						rep.sync(crawler)
+						<-relays.exec
+						if curRep := browserReporter.Load(); curRep != nil {
+							curRep.sync(crawler, botState)
+						}
 					case <-time.After(relayQueueWait):
 						resp = relayError(http.StatusServiceUnavailable, "relay_node_busy")
 					case <-rctx.Done():
 						resp = relayError(http.StatusServiceUnavailable, "relay_node_busy")
 					}
-					uctx, ucancel := context.WithTimeout(context.Background(), rtOpts.UploadTimeout)
+					uploadLimit := rtOpts.UploadTimeout
+					if ctx.Err() != nil {
+						uploadLimit = rtOpts.ShutdownUploadTimeout
+					}
+					uctx, ucancel := context.WithTimeout(context.Background(), uploadLimit)
 					defer ucancel()
 					if err := uploadRelayReply(uctx, replyClient, cfg, relayMsg.JobID, relayMsg.JobNonce, resp); err != nil {
 						log.Warn("agent_relay_reply_failed", slog.String("job_id", relayMsg.JobID), slog.String("error", err.Error()))
@@ -664,11 +711,11 @@ func runSession(
 			default:
 				log.Warn("agent_relay_queue_full", slog.String("job_id", relayMsg.JobID))
 				select {
-				case relayBusySem <- struct{}{}:
+				case relays.busy <- struct{}{}:
 					dispatchWG.Add(1)
 					go func(m controlMessage) {
 						defer dispatchWG.Done()
-						defer func() { <-relayBusySem }()
+						defer func() { <-relays.busy }()
 						bctx, bcancel := context.WithTimeout(context.Background(), rtOpts.ShutdownUploadTimeout)
 						stopOnShutdown := context.AfterFunc(ctx, func() {
 							time.AfterFunc(rtOpts.ShutdownDrain, bcancel)
@@ -745,6 +792,7 @@ func runPingLoop(ctx context.Context, interval time.Duration, writePing func(str
 }
 
 func newR2ArtifactSink(
+	jobCtx context.Context,
 	replyClient *http.Client,
 	cfg Config,
 	jobID, jobNonce string,
@@ -753,10 +801,20 @@ func newR2ArtifactSink(
 	uploadTimeout time.Duration,
 	jobLog *slog.Logger,
 ) crawl.ResultSink {
+	if jobCtx == nil {
+		jobCtx = context.Background()
+	}
 	var uploadMu sync.Mutex
 	return func(_ int, res crawl.Result) crawl.Result {
 		if res.Body == "" || res.ArtifactSet != nil {
 			return res // a set's body is the start of a text that is already stored
+		}
+		if err := jobCtx.Err(); err != nil {
+			res.Body = ""
+			res.BodyEncoding = ""
+			res.BodyOmitted = true
+			res.ArtifactError = err.Error()
+			return res
 		}
 		rawBytes, decErr := res.DecodeBody()
 		// Always clear inline Body immediately so bodies never pass through AgentHubDO or accumulate in RAM.
@@ -774,8 +832,14 @@ func newR2ArtifactSink(
 			return res
 		}
 		uploadMu.Lock()
+		if err := jobCtx.Err(); err != nil {
+			uploadMu.Unlock()
+			res.BodyOmitted = true
+			res.ArtifactError = err.Error()
+			return res
+		}
 		upStart := time.Now()
-		artCtx, cancelArt := context.WithTimeout(context.Background(), uploadTimeout)
+		artCtx, cancelArt := context.WithTimeout(jobCtx, uploadTimeout)
 		artRef, hubTiming, upErr := uploadArtifact(artCtx, replyClient, cfg, jobID, jobNonce, res.ID, retention, rawBytes)
 		cancelArt()
 		res.Timing.ArtifactUploadMs = time.Since(upStart).Milliseconds()
@@ -886,7 +950,7 @@ func handleQueuedDispatch(
 			if maxContent <= 0 || maxContent > crawl.MaxMaxBytes {
 				maxContent = crawl.MaxMaxBytes
 			}
-			sink = newR2ArtifactSink(replyClient, cfg, msg.JobID, msg.JobNonce, retention, maxContent, rtOpts.UploadTimeout, jobLog)
+			sink = newR2ArtifactSink(jobBaseCtx, replyClient, cfg, msg.JobID, msg.JobNonce, retention, maxContent, rtOpts.UploadTimeout, jobLog)
 		}
 		reply = crawl.ExecuteCallWithTrace(jobBaseCtx, crawler, call, hdr, jobLog, sink)
 	}

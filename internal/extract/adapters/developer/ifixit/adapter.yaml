@@ -381,6 +381,7 @@ htmlRoutes:
           lower: true
           steps:
             - op: regex
+              ignoreCase: true
               pattern: /embed/
         h1Clean:
           cssText:

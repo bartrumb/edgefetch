@@ -15,13 +15,12 @@ const (
 )
 
 var (
-	reResolverOnIP      = newLazyRegexp(`(?i)\s+on\s+(?:\[[0-9a-fA-F:.]+\]|(?:\d{1,3}\.){3}\d{1,3})(?::\d+)?\b`)
-	reResolverIPPort    = newLazyRegexp(`\b(?:\d{1,3}\.){3}\d{1,3}:53:?\s*`)
-	reSpaces            = newLazyRegexp(`(?i)\s{2,}`)
-	reRedirectDowngrade = newLazyRegexp(`(?i)https-to-http\s+redirect\s+downgrade|scheme_downgrade|redirect\s+downgrade\s+to\s+cleartext\s+http`)
-	reNotPublicTarget   = newLazyRegexp(`(?i)\b(?:blocked_ssrf|ssrf)\b|non-public(?:\s+ip|\s+peer|\s+address)?|metadata\s+(?:ip|endpoint|address|service)|private\s+(?:ip|network|address)|loopback\s+(?:ip|address)|link-local\s+(?:ip|address)|disallowed_url|disallowed\s+redirect\s+target|forbidden\s+redirect\s+target|resolved\s+to\s+(?:a\s+)?(?:private|loopback|link-local|reserved|non-public|internal)`)
-	reIPLiteral         = newLazyRegexp(`(?:\[[0-9a-fA-F:.]+\]|\b(?:\d{1,3}\.){3}\d{1,3}\b|(?:[0-9a-fA-F]{0,4}:){2,7}[0-9a-fA-F]{0,4})`)
-	cgnatPrefix         = netip.MustParsePrefix("100.64.0.0/10")
+	reResolverOnIP    = newLazyRegexp(`(?i)\s+on\s+(?:\[[0-9a-fA-F:.]+\]|(?:\d{1,3}\.){3}\d{1,3})(?::\d+)?\b`)
+	reResolverIPPort  = newLazyRegexp(`\b(?:\d{1,3}\.){3}\d{1,3}:53:?\s*`)
+	reSpaces          = newLazyRegexp(`(?i)\s{2,}`)
+	reNotPublicTarget = newLazyRegexp(`(?i)\b(?:blocked_ssrf|ssrf)\b|non-public(?:\s+ip|\s+peer|\s+address)?|metadata\s+(?:ip|endpoint|address|service)|private\s+(?:ip|network|address)|loopback\s+(?:ip|address)|link-local\s+(?:ip|address)|disallowed_url|disallowed\s+redirect\s+target|forbidden\s+redirect\s+target|resolved\s+to\s+(?:a\s+)?(?:private|loopback|link-local|reserved|non-public|internal)`)
+	reIPLiteral       = newLazyRegexp(`(?:\[[0-9a-fA-F:.]+\]|\b(?:\d{1,3}\.){3}\d{1,3}\b|(?:[0-9a-fA-F]{1,4}:){2,7}[0-9a-fA-F]{0,4}|:(?::[0-9a-fA-F]{1,4}){1,7}(?:\.(?:\d{1,3}\.){2}\d{1,3})?|[0-9a-fA-F]{1,4}::(?:[0-9a-fA-F]{1,4}:){0,5}[0-9a-fA-F]{0,4}(?:\.(?:\d{1,3}\.){2}\d{1,3})?)`)
+	cgnatPrefix       = netip.MustParsePrefix("100.64.0.0/10")
 )
 
 // IsDNSNotFound reports whether a fetch failed because the domain does not exist.
@@ -31,7 +30,7 @@ func IsDNSNotFound(outcome, problem string) bool {
 
 // IsSchemeDowngrade reports whether a fetch failed because the site redirected from https to http.
 func IsSchemeDowngrade(outcome, problem string) bool {
-	return strings.EqualFold(outcome, "scheme_downgrade") || reRedirectDowngrade.MatchString(problem)
+	return strings.EqualFold(outcome, "scheme_downgrade") || reSchemeDowngrade.MatchString(problem)
 }
 
 // IsNotPublicTarget reports whether a fetch was refused because the page or a redirect is not on the public internet.
@@ -39,16 +38,29 @@ func IsNotPublicTarget(outcome, problem string) bool {
 	return !IsSchemeDowngrade(outcome, problem) && (strings.EqualFold(outcome, "blocked_ssrf") || reNotPublicTarget.MatchString(problem))
 }
 
+func isASCIIIdentByte(b byte) bool {
+	return (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z') || (b >= '0' && b <= '9') || b == '_'
+}
+
 // SSRFAddressClass maps any non-public IP literal or category name in an SSRF error to a safe, non-identifying
 // RFC address class (never returning raw IP digits).
 func SSRFAddressClass(message string) string {
-	for _, raw := range reIPLiteral.get().FindAllString(message, 4) {
+	for _, loc := range reIPLiteral.get().FindAllStringIndex(message, 8) {
+		raw := message[loc[0]:loc[1]]
+		if raw[0] != '[' {
+			if (loc[0] > 0 && isASCIIIdentByte(message[loc[0]-1])) || (loc[1] < len(message) && isASCIIIdentByte(message[loc[1]])) {
+				continue
+			}
+		}
 		cand := strings.Trim(raw, "[]")
 		addr, err := netip.ParseAddr(cand)
 		if err != nil {
 			continue
 		}
 		addr = addr.Unmap()
+		if publichost.PublicAddr(addr) {
+			continue
+		}
 		switch {
 		case addr.IsUnspecified():
 			return "unspecified"

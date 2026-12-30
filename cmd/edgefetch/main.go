@@ -237,9 +237,9 @@ type blockedHubRule struct {
 	resolvedLB  bool
 }
 
-func (r *blockedHubRule) ensureResolved() ([]netip.Addr, bool) {
+func (r *blockedHubRule) ensureResolved() ([]netip.Addr, bool, bool) {
 	if r.isLoopback || r.literalAddr.IsValid() || r.host == "" {
-		return nil, false
+		return nil, false, true
 	}
 	nowFn := r.nowFn
 	if nowFn == nil {
@@ -251,7 +251,7 @@ func (r *blockedHubRule) ensureResolved() ([]netip.Addr, bool) {
 	defer r.mu.Unlock()
 
 	if r.resolved && now.Sub(r.resolvedAt) < blockedHubResolveTTL {
-		return r.resolvedIPs, r.resolvedLB
+		return r.resolvedIPs, r.resolvedLB, true
 	}
 
 	lookup := r.lookupFn
@@ -262,7 +262,7 @@ func (r *blockedHubRule) ensureResolved() ([]netip.Addr, bool) {
 	defer cancel()
 	ips, err := lookup(ctx, "ip", r.host)
 	if err != nil {
-		return r.resolvedIPs, r.resolvedLB
+		return r.resolvedIPs, r.resolvedLB, r.resolved
 	}
 
 	var cleanIPs []netip.Addr
@@ -282,13 +282,13 @@ func (r *blockedHubRule) ensureResolved() ([]netip.Addr, bool) {
 		}
 	}
 	if len(cleanIPs) == 0 {
-		return r.resolvedIPs, r.resolvedLB
+		return r.resolvedIPs, r.resolvedLB, r.resolved
 	}
 	r.resolvedIPs = cleanIPs
 	r.resolvedLB = lb
 	r.resolvedAt = now
 	r.resolved = true
-	return cleanIPs, lb
+	return cleanIPs, lb, true
 }
 
 // isCloudMetadataAddr reports addresses that hand a machine's own cloud credentials to whoever asks: the link-local range
@@ -361,7 +361,10 @@ func newAgentPrivateControlWithLookup(hubURLs []string, lookupFn func(context.Co
 				}
 				continue
 			}
-			resolvedIPs, resolvedLB := r.ensureResolved()
+			resolvedIPs, resolvedLB, ok := r.ensureResolved()
+			if !ok {
+				return fmt.Errorf("refusing dial: unable to resolve coordination hub %q", r.authority)
+			}
 			if resolvedLB && addr.IsLoopback() {
 				return fmt.Errorf("refusing dial to coordination hub loopback authority %q (%s)", r.authority, address)
 			}
@@ -845,7 +848,11 @@ func (d mainDeps) hasServerSettings() bool {
 // scrapeBareURL turns a page address without a command into a scrape of it. The error is the message for a word that is
 // neither a command nor an address.
 func scrapeBareURL(args []string) ([]string, error) {
-	if isOneShotCLI(args) || slices.ContainsFunc(args, func(a string) bool { return strings.HasPrefix(a, "--mode") }) {
+	if isOneShotCLI(args) {
+		return args, nil
+	}
+	rawMode, hasModeFlag, modeErr := extractRawMode(args)
+	if hasModeFlag || rawMode != "" || modeErr != nil {
 		return args, nil
 	}
 	i := slices.IndexFunc(args, func(a string) bool { return !strings.HasPrefix(a, "-") })

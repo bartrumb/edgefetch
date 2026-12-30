@@ -85,7 +85,12 @@ func parseASPNetDateValue(s string) (time.Time, bool) {
 		}
 		loc = time.FixedZone("TZ", sign*(hh*3600+mm*60))
 	}
-	return time.UnixMilli(ms).In(loc), true
+	t := time.UnixMilli(ms).In(loc)
+	utcYear := t.UTC().Year()
+	if utcYear < 1 || utcYear > 9999 {
+		return time.Time{}, false
+	}
+	return t, true
 }
 
 // communityPassThroughDate applies DateOutputCommunityPassThrough to an already trimmed value.

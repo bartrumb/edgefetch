@@ -112,7 +112,7 @@ func RerankPassages(doc, query string, maxChars int) string {
 	terms := tokenize(query)
 	if len(terms) == 0 {
 		if len(doc) > maxChars {
-			return doc[:maxChars]
+			return truncateUTF8Safe(doc, maxChars)
 		}
 		return doc
 	}
@@ -143,7 +143,7 @@ func RerankPassages(doc, query string, maxChars int) string {
 	}
 	if len(chunks) <= 1 {
 		if len(doc) > maxChars {
-			return doc[:maxChars]
+			return truncateUTF8Safe(doc, maxChars)
 		}
 		return doc
 	}

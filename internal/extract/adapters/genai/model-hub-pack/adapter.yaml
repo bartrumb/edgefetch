@@ -364,7 +364,9 @@ htmlRoutes:
             - op: htmlToMd
               noImages: true
             - op: trim
-          sliceMax: 1500
+            - op: truncate
+              maxChars: 1500
+              ellipsis: "…"
         domDesc:
           metaKeys:
             - og:description
@@ -379,7 +381,10 @@ htmlRoutes:
         descMeta:
           coalesceVars:
             - desc
-          sliceMax: 300
+          steps:
+            - op: truncate
+              maxChars: 300
+              ellipsis: "…"
         latestVer:
           paths:
             - pubVers.0.name

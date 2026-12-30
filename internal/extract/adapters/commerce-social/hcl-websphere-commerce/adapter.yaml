@@ -88,7 +88,7 @@ dslV2:
         lower: true
         trim: true
         steps:
-          - { op: regex, pattern: "^(?:true|false)$" }
+          - { op: regex, ignoreCase: true, pattern: "^(?:true|false)$" }
       descHtml:
         paths: [longDescription, shortDescription]
         pathTypes: [string, number, bool]

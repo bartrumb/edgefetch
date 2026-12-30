@@ -92,3 +92,64 @@ test('EdgeFetchError parses retryAfter headers/body and classifies rate-limit an
       err.retryable === false,
   );
 });
+
+test('EdgeFetchClient validates baseUrl, rejects non-JSON 200, guards hosts(limit), and sets default timeout signal', async () => {
+  assert.throws(
+    () => new EdgeFetchClient({ token: 'tok', baseUrl: 'https://user:pass@hub.example.com' }),
+    /credentials/i,
+  );
+  assert.throws(
+    () => new EdgeFetchClient({ token: 'tok', baseUrl: 'https://hub.example.com?x=1' }),
+    /query strings and fragments/i,
+  );
+  assert.throws(
+    () => new EdgeFetchClient({ token: 'tok', baseUrl: 'https://hub.example.com#frag' }),
+    /query strings and fragments/i,
+  );
+
+  // Non-JSON 200 throws EdgeFetchError without failing over to standby.
+  let nonJsonCalls = 0;
+  const nonJsonClient = new EdgeFetchClient({
+    token: 'tok',
+    baseUrls: ['https://primary.example.com', 'https://standby.example.com'],
+    fetchFn: (async () => {
+      nonJsonCalls++;
+      return new Response('<html>login page</html>', {
+        status: 200,
+        headers: { 'content-type': 'text/html' },
+      });
+    }) as typeof fetch,
+  });
+  await assert.rejects(
+    () => nonJsonClient.scrape({ url: 'https://example.com' }),
+    (err: unknown) =>
+      err instanceof EdgeFetchError &&
+      err.status === 200 &&
+      err.code === 'invalid_json_response' &&
+      err.retryable === false,
+  );
+  assert.equal(nonJsonCalls, 1);
+
+  // hosts() guards non-finite limits and requestJson attaches a default AbortSignal timeout.
+  const seenUrls: string[] = [];
+  const seenSignals: Array<AbortSignal | null | undefined> = [];
+  const client = new EdgeFetchClient({
+    token: 'tok',
+    baseUrl: 'https://hub.example.com',
+    fetchFn: (async (input, init) => {
+      seenUrls.push(String(input));
+      seenSignals.push(init?.signal);
+      return jsonRes(200, { ok: true, hosts: [] });
+    }) as typeof fetch,
+  });
+
+  await client.hosts(Number.NaN);
+  await client.hosts(Number.POSITIVE_INFINITY);
+  const callerController = new AbortController();
+  await client.capabilities({ signal: callerController.signal });
+
+  assert.equal(seenUrls[0], 'https://hub.example.com/v1/hosts?limit=100');
+  assert.equal(seenUrls[1], 'https://hub.example.com/v1/hosts?limit=100');
+  assert.ok(seenSignals[0] instanceof AbortSignal, 'default request should attach AbortSignal timeout');
+  assert.equal(seenSignals[2], callerController.signal, 'caller-supplied signal should be forwarded');
+});

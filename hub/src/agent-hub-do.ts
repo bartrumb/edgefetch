@@ -67,13 +67,12 @@ import {
 import { createSqliteHubSettingsStore, HUB_SETTINGS_SQLITE_SCHEMA, type HubSettingsStore } from './dev-telemetry';
 import type { Env } from './env';
 import {
-  applyHubSecretOverlay,
   createSqliteHubSecretsStore,
   HUB_SECRETS_SQLITE_SCHEMA,
   type HubSecretRow,
   type HubSecretsStore,
-  invalidateHubSecretsCache,
 } from './hub-secrets';
+import { hubShardNames } from './hub-shards';
 import {
   type McpVaultStore,
   type PendingMcpOAuthStateRow,
@@ -127,7 +126,6 @@ export class AgentHubDO extends DurableObject<Env> {
   private trackerHydrated = false;
   private trackerHydrateRetryAt = 0;
   private lastHubOrigin: string | null = null;
-  private readonly secretsCacheKey = {};
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -196,7 +194,7 @@ export class AgentHubDO extends DurableObject<Env> {
     // broadcast immediately to connected browser-v1 agents without waiting up to 24h for 04:00 UTC cron.
     const trackerBucket = this.env.ARTIFACTS ?? this.env.TRACKER_BUCKET;
     if (trackerBucket && !isTrackerListDisabled(this.env)) {
-      const settingVal = await this.settings.getSetting('tracker_list').catch(() => null);
+      const settingVal = await this.readTrackerListSetting();
       if (!isTrackerListDisabled(this.env, settingVal)) {
         const stored = await loadStoredTrackerList(trackerBucket);
         if (!stored) {
@@ -225,10 +223,29 @@ export class AgentHubDO extends DurableObject<Env> {
     await this.ctx.storage.setAlarm(now + DAILY_CLEANUP_INTERVAL_MS);
   }
 
+  private async readTrackerListSetting(): Promise<string | null> {
+    if (this.env.AGENT_HUB && this.ctx.id) {
+      const primaryName = hubShardNames(this.env.HUB_SHARDS)[0];
+      const primaryId = this.env.AGENT_HUB.idFromName(primaryName);
+      const isSelf =
+        typeof this.ctx.id.equals === 'function'
+          ? this.ctx.id.equals(primaryId)
+          : String(this.ctx.id) === String(primaryId);
+      if (!isSelf) {
+        try {
+          return await this.env.AGENT_HUB.get(primaryId).getHubSetting('tracker_list');
+        } catch {
+          // Fall back to local SQLite setting if primary shard is unreachable.
+        }
+      }
+    }
+    return await this.settings.getSetting('tracker_list').catch(() => null);
+  }
+
   private async ensureTrackerListHydrated(): Promise<void> {
     const now = Date.now();
     if (this.trackerHydrated || now < this.trackerHydrateRetryAt) return;
-    const settingVal = await this.settings.getSetting('tracker_list').catch(() => null);
+    const settingVal = await this.readTrackerListSetting();
     if (isTrackerListDisabled(this.env, settingVal)) {
       this.trackerHydrated = true;
       return;
@@ -257,25 +274,13 @@ export class AgentHubDO extends DurableObject<Env> {
     this.engine.setTrackerListBroadcast(version, frames);
   }
 
-  private async resolveBotAuthFrame(
+  private resolveBotAuthFrame(
     origin: string,
     overrideKey?: string | null,
-  ): Promise<{ ok: true; frame: string | null } | { ok: false }> {
+  ): { ok: true; frame: string | null } {
     if (!isSecureOrLoopbackOrigin(origin)) return { ok: true, frame: null };
-    if (overrideKey !== undefined) {
-      return { ok: true, frame: buildNodeBotAuthFrame(overrideKey ?? undefined, origin) };
-    }
-    let effectiveEnv: Env = this.env;
-    if (typeof this.env.VAULT_MASTER_KEY === 'string' && this.env.VAULT_MASTER_KEY) {
-      try {
-        effectiveEnv = await applyHubSecretOverlay(this.env, this.hubSecrets, this.env.VAULT_MASTER_KEY, {
-          cacheKey: this.secretsCacheKey,
-        });
-      } catch {
-        return { ok: false };
-      }
-    }
-    return { ok: true, frame: buildNodeBotAuthFrame(effectiveEnv.BOT_SIGNING_PRIVATE_KEY, origin) };
+    const key = overrideKey !== undefined ? (overrideKey ?? undefined) : this.env.BOT_SIGNING_PRIVATE_KEY;
+    return { ok: true, frame: buildNodeBotAuthFrame(key, origin) };
   }
 
   private async resolveStoredHubOrigin(): Promise<string | null> {
@@ -294,9 +299,7 @@ export class AgentHubDO extends DurableObject<Env> {
   async syncBotAuth(overrideKey?: string | null): Promise<void> {
     const origin = await this.resolveStoredHubOrigin();
     if (!origin) return;
-    invalidateHubSecretsCache();
-    const resolved = await this.resolveBotAuthFrame(origin, overrideKey);
-    if (!resolved.ok) return;
+    const resolved = this.resolveBotAuthFrame(origin, overrideKey);
     const frame = resolved.frame ?? buildNodeBotAuthClearFrame();
     for (const ws of this.ctx.getWebSockets()) {
       try {
@@ -329,8 +332,8 @@ export class AgentHubDO extends DurableObject<Env> {
       this.lastHubOrigin = reqOrigin;
       await this.settings.setSetting('bot_auth_hub_origin', reqOrigin).catch(() => undefined);
     }
-    const resolvedAuth = reqOrigin ? await this.resolveBotAuthFrame(reqOrigin) : { ok: true as const, frame: null };
-    const botAuthFrame = resolvedAuth.ok ? resolvedAuth.frame : null;
+    const resolvedAuth = reqOrigin ? this.resolveBotAuthFrame(reqOrigin) : { ok: true as const, frame: null };
+    const botAuthFrame = resolvedAuth.frame;
     const pair = new WebSocketPair();
     const [client, server] = Object.values(pair);
     await this.admitNode(
@@ -634,16 +637,9 @@ export class AgentHubDO extends DurableObject<Env> {
   }
   async putHubSecretRow(row: HubSecretRow): Promise<void> {
     await this.hubSecrets.putHubSecretRow(row);
-    if (row.name === 'BOT_SIGNING_PRIVATE_KEY') {
-      invalidateHubSecretsCache();
-    }
   }
   async deleteHubSecretRow(name: string): Promise<boolean> {
-    const deleted = await this.hubSecrets.deleteHubSecretRow(name);
-    if (deleted && name === 'BOT_SIGNING_PRIVATE_KEY') {
-      invalidateHubSecretsCache();
-    }
-    return deleted;
+    return await this.hubSecrets.deleteHubSecretRow(name);
   }
   // `agent_node_tokens` RPCs (hub/src/node-tokens.ts). Names match NodeTokenStore so the stub satisfies it directly.
   async listNodeTokenRows(): Promise<NodeTokenSummary[]> {

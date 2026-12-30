@@ -10,7 +10,10 @@ import { type AdminAuditSpan, type AdminRefusal, adminJson, done, readAdminJsonO
 export async function listSecrets({ deps }: AdminSessionContext): Promise<Response> {
   if (!deps.hubSecretsStore) return adminJson({ ok: false, error: 'hub_secrets_unavailable' }, 501);
   const { vaultMasterKey } = deps;
-  const secrets = await listHubSecretStatus(deps.secretsEnv ?? {}, deps.hubSecretsStore, { vaultMasterKey });
+  const secrets = await listHubSecretStatus(deps.secretsEnv ?? {}, deps.hubSecretsStore, {
+    vaultMasterKey,
+    cacheKey: deps.hubSecretsStore,
+  });
   return adminJson({ ok: true, vaultConfigured: validateVaultMasterKey(vaultMasterKey).ok, secrets });
 }
 
@@ -36,10 +39,6 @@ export async function changeSecret(c: AdminSessionContext, span: AdminAuditSpan)
   if (!out.ok) {
     await c.audit('hub_secret_rejected', { name, actor, error: out.error });
     return refuseAdmin(span, out);
-  }
-  if (out.name === 'BOT_SIGNING_PRIVATE_KEY' && deps.syncBotAuth) {
-    const envFallback = typeof deps.secretsEnv?.BOT_SIGNING_PRIVATE_KEY === 'string' ? deps.secretsEnv.BOT_SIGNING_PRIVATE_KEY : null;
-    await deps.syncBotAuth(remove ? envFallback : value.trim());
   }
   span.setAttribute('admin.setting_name', out.name);
   await c.audit(remove ? 'hub_secret_delete' : 'hub_secret_set', {

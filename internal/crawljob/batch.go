@@ -255,18 +255,22 @@ func FormatBatchReply(in BatchReplyInput) BatchReplyOutput {
 			},
 		}
 	case "cancel":
-		code := 404
-		if in.Found {
-			code = 200
+		if !in.Found {
+			return BatchReplyOutput{
+				HTTPStatus: 404,
+				IsPrivate:  isPrivate,
+				Body:       map[string]any{"ok": false, "error": "batch_not_found"},
+			}
 		}
+		nextStatus := CancelBatchStatus(in.Status)
 		return BatchReplyOutput{
-			HTTPStatus:    code,
+			HTTPStatus:    200,
 			IsPrivate:     isPrivate,
-			NextJobStatus: CancelBatchStatus(in.Status),
+			NextJobStatus: nextStatus,
 			Body: map[string]any{
-				"ok":     in.Found,
+				"ok":     true,
 				"id":     in.ID,
-				"status": "cancelled",
+				"status": nextStatus,
 			},
 		}
 	default: // "status"

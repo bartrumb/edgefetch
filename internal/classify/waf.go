@@ -91,6 +91,8 @@ func ClassifyWAF(status int, header map[string][]string, body []byte) *WAFMatch 
 			cat := "challenge"
 			if cfMit == "block" {
 				cat = "waf_block"
+			} else if cfMit == "rate_limit" {
+				cat = "rate_limit"
 			}
 			return &WAFMatch{
 				Vendor:     "cloudflare",
@@ -117,6 +119,8 @@ func ClassifyWAF(status int, header map[string][]string, body []byte) *WAFMatch 
 			cat := "challenge"
 			if vMit == "deny" || vMit == "block" {
 				cat = "waf_block"
+			} else if vMit == "rate_limit" {
+				cat = "rate_limit"
 			}
 			return &WAFMatch{
 				Vendor:     "vercel",
@@ -180,8 +184,9 @@ func ClassifyWAF(status int, header map[string][]string, body []byte) *WAFMatch 
 		return browserCheck
 	}
 
-	// --- Layer 3: Strip <pre>, <code>, <blockquote>, JSON-LD, and SSR hydration JSON before body pattern matching ---
-	scrubbed := stripWafDropBlocksLinear(stripWafDropBlocksLinear(rawStr, false, true), false, false)
+	// --- Layer 3: Strip HTML comments, <pre>, <code>, <blockquote>, JSON-LD, and SSR hydration JSON before body pattern matching ---
+	noComments := stripHTMLCommentsLinear(rawStr)
+	scrubbed := stripWafDropBlocksLinear(stripWafDropBlocksLinear(noComments, false, true), false, false)
 	scrubbedLower := strings.ToLower(scrubbed)
 	title := extractRawTitle(scrubbed)
 	serverHdr := ""
@@ -227,8 +232,8 @@ func ClassifyWAF(status int, header map[string][]string, body []byte) *WAFMatch 
 		}
 	}
 
-	// 4. Akamai Bot Manager (`AkamaiGHost` + `Reference #18.` or `_abck` interstitial)
-	if (strings.Contains(serverHdr, "akamaighost") || strings.Contains(serverHdr, "akamai") || strings.Contains(setCookie, "_abck=")) &&
+	// 4. Akamai Bot Manager (`AkamaiGHost` + `Reference #18.` or `_abck` / `edgesuite.net` interstitial)
+	if (strings.Contains(serverHdr, "akamaighost") || strings.Contains(serverHdr, "akamai") || strings.Contains(setCookie, "_abck=") || strings.Contains(scrubbedLower, "edgesuite.net")) &&
 		(reAkamaiRef.MatchString(scrubbed) || (status == 403 && strings.Contains(scrubbedLower, "edgesuite.net"))) {
 		return &WAFMatch{
 			Vendor:     "akamai",
@@ -300,8 +305,19 @@ func ClassifyWAF(status int, header map[string][]string, body []byte) *WAFMatch 
 		}
 	}
 
-	// 9. Generic interstitial shell (`<title>Verify you are human</title>`, NCBI JS check on < 80-word shell)
+	// 9. Generic interstitial shell (Vercel Security Checkpoint, `<title>Verify you are human</title>`, NCBI JS check on < 80-word shell)
 	if visibleWords < 80 {
+		if strings.Contains(scrubbedLower, "vercel security checkpoint") ||
+			((strings.Contains(scrubbedLower, "we're verifying your browser") || strings.Contains(scrubbedLower, "we are verifying your browser")) &&
+				strings.Contains(scrubbedLower, "vercel")) {
+			return &WAFMatch{
+				Vendor:     "vercel",
+				Category:   "challenge",
+				Confidence: 0.94,
+				Signals:    []string{"prose:vercel-security-checkpoint"},
+				Summary:    "Vercel Security Checkpoint challenge page",
+			}
+		}
 		if reGenericTitle.MatchString(title) &&
 			(strings.Contains(scrubbedLower, "g-recaptcha") || strings.Contains(scrubbedLower, "h-captcha") || strings.Contains(scrubbedLower, "cf-turnstile")) {
 			return &WAFMatch{

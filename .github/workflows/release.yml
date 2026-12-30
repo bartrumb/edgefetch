@@ -74,14 +74,15 @@ jobs:
       - name: Run Hub adapter check, unit/E2E tests, type-check & deploy dry-run
         working-directory: hub
         run: |
+          set -o pipefail
           npm ci --ignore-scripts --no-audit --no-fund
           npm run adapter:check
           npm run psl:check
           npm test
           npm run type-check
-          npm run deploy:dry | tee /tmp/deploy-dry.log
           npm run wasm:check-budget
-          npm run bundle:check-budget -- /tmp/deploy-dry.log
+          npm run deploy:dry 2>&1 | tee "$RUNNER_TEMP/deploy-dry.log"
+          npm run bundle:check-budget -- "$RUNNER_TEMP/deploy-dry.log"
 
   release:
     name: Build, Sign & Attest Release Archives (GoReleaser + Ed25519 + SLSA)

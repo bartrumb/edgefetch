@@ -135,7 +135,7 @@ func NewRun(plan *CatalogPullPlan, catalogID string, private bool, now string) C
 // never compared with each other, and a run that shrank suspiciously is no baseline.
 func (s CatalogStatusSummary) IsBaselineFor(later CatalogStatusSummary) bool {
 	return s.CatalogID != later.CatalogID && s.Visibility == later.Visibility && s.Origin == later.Origin &&
-		s.Collection == later.Collection && s.Status == StatusComplete && s.Warning != "shrink"
+		s.Collection == later.Collection && s.Country == later.Country && s.Status == StatusComplete && s.Warning != "shrink"
 }
 
 // SyncHTTPStatus returns the HTTP status code for a synchronous catalog pull result.

@@ -73,11 +73,11 @@ func (h *Health) report(call CallRecord, nowMs int64) string {
 // reserve books the next free moment for a request, at least gapMs after the one before. It returns why not when the
 // provider asked for a pause, or when the wait would be too long.
 func (h *Health) reserve(provider string, gapMs int, nowMs, untilMs int64) (at int64, failure string) {
-	if failure := h.cooling(provider, nowMs); failure != "" {
-		return 0, failure
-	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	if failure := h.coolingLocked(provider, nowMs); failure != "" {
+		return 0, failure
+	}
 	at = max(nowMs, h.nextAt[provider])
 	if at-nowMs > MaxPacingWaitMs {
 		return 0, provider + "_pacing_wait"
@@ -92,14 +92,18 @@ func (h *Health) reserve(provider string, gapMs int, nowMs, untilMs int64) (at i
 	return at, ""
 }
 
-// cooling returns an error text while a provider that answered 429 must be left alone.
-func (h *Health) cooling(provider string, nowMs int64) string {
-	h.mu.Lock()
-	defer h.mu.Unlock()
+func (h *Health) coolingLocked(provider string, nowMs int64) string {
 	if wait := h.coolUntil[provider] - nowMs; wait > 0 {
 		return fmt.Sprintf("%s_cooldown_%ds", provider, (wait+999)/1000)
 	}
 	return ""
+}
+
+// cooling returns an error text while a provider that answered 429 must be left alone.
+func (h *Health) cooling(provider string, nowMs int64) string {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return h.coolingLocked(provider, nowMs)
 }
 
 func (h *Health) coolDown(provider string, untilMs int64) {
@@ -108,7 +112,9 @@ func (h *Health) coolDown(provider string, untilMs int64) {
 	if h.coolUntil == nil {
 		h.coolUntil = map[string]int64{}
 	}
-	h.coolUntil[provider] = untilMs
+	if untilMs > h.coolUntil[provider] {
+		h.coolUntil[provider] = untilMs
+	}
 }
 
 // BreakerState is one provider's circuit.

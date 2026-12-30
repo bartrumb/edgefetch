@@ -77,7 +77,7 @@ func (p *page) emptyPortal() *ContentStateResult {
 	if p.is2xx() && p.words < 200 && p.rawHTML != "" &&
 		indexFoldASCII(p.boundedHTML(), "fallback_tracking_number") >= 0 &&
 		indexFoldASCII(p.boundedHTML(), "narvar") >= 0 {
-		lowCleanNarvar := strings.ToLower(p.visibleHTML)
+		lowCleanNarvar := strings.ToLower(p.ensureVisibleHTML())
 		if strings.Contains(lowCleanNarvar, "fallback_tracking_number") &&
 			strings.Contains(lowCleanNarvar, "your delivery status is temporarily unavailable") {
 			return pageState("empty_shell", "Unhydrated Narvar tracking template shell (fallback_tracking_number without tracking payload).", 0.90)
@@ -110,10 +110,7 @@ func (p *page) emptyAngularRoot() *ContentStateResult {
 	if p.is2xx() && p.words < 250 && p.rawHTML != "" &&
 		indexFoldASCII(capStringBytesUTF8(p.rawHTML, 262_144), "<app-root") >= 0 {
 		if !p.hasRichSchema() {
-			visApp := p.visibleHTML
-			if visApp == "" {
-				visApp = stripVisibleHTMLDropBlocksLinear(capStringBytesUTF8(p.rawHTML, 262_144))
-			}
+			visApp := p.ensureVisibleHTML()
 			lowVisApp := strings.ToLower(visApp)
 			hasArtOrTableApp := strings.Contains(lowVisApp, "<article") || strings.Contains(lowVisApp, "<table")
 			if !hasArtOrTableApp && indexFoldASCII(visApp, "<app-root") >= 0 && !hasNonEmptyH1(visApp) && reEmptyAppRoot.MatchString(capStringBytesUTF8(visApp, 262_144)) {

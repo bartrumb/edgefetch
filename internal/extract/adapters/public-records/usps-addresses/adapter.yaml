@@ -217,6 +217,7 @@ routes:
                   template: "{state}"
                 - label: ZIP Code
                   template: "`{zip}`"
+                  whenVar: zip
               keepEmptyRecordFields: true
               recordFields:
                 city: "{city}"

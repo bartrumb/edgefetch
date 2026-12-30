@@ -11,6 +11,7 @@ interface CoreReactorExports extends WebAssembly.Exports {
   _initialize: () => void;
   ef_in_ptr: (size: number) => number;
   ef_out_ptr: () => number;
+  ef_out_len: () => number;
   ef_call: (inLen: number) => number;
   ef_call_raw: (metaLen: number, totalLen: number) => number;
   ef_call_raw_str: (metaLen: number, totalLen: number) => number;
@@ -234,6 +235,8 @@ function enter(reactor: CoreReactorExports, call: Export, head: Uint8Array, body
 
 /** What `ef_call_raw_str` returns in place of a length when the text needed no change. */
 const UNCHANGED = 0xffffffff;
+/** What `ef_call_raw_str` returns in place of a length when the operation failed or panicked. */
+const RAW_STR_ERROR = 0xfffffffe;
 
 /** One call into Go. Returns null when Go left the text as it was. */
 function run(op: string, call: Export, head: string, body: string | Uint8Array): string | null {
@@ -253,6 +256,18 @@ function run(op: string, call: Export, head: string, body: string | Uint8Array):
     resetWasmReactor();
     reactor = getReactor();
     length = enter(reactor, call, headBytes, bodyBytes);
+  }
+  if (length === RAW_STR_ERROR) {
+    const errLen = typeof reactor.ef_out_len === 'function' ? reactor.ef_out_len() >>> 0 : 0;
+    const errPtr = reactor.ef_out_ptr() >>> 0;
+    const msg =
+      errLen > 0 && errPtr > 0
+        ? utf8Decoder.decode(new Uint8Array(reactor.memory.buffer, errPtr, errLen))
+        : `WASM raw string op ${op} failed`;
+    if (reactor.memory.buffer.byteLength > WASM_MAX_TOTAL_MEMORY_BYTES) {
+      resetWasmReactor();
+    }
+    throw new Error(msg);
   }
   const isUnchanged = length === UNCHANGED;
   const reply = isUnchanged ? null : utf8Decoder.decode(new Uint8Array(reactor.memory.buffer, reactor.ef_out_ptr() >>> 0, length));

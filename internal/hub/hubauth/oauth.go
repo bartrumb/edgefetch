@@ -148,7 +148,7 @@ func (m *Manager) logRejectedRegistration(r *http.Request, body string, refused 
 
 // HandleRegister implements POST /oauth/register (RFC 7591 Dynamic Client Registration).
 func (m *Manager) HandleRegister(w http.ResponseWriter, r *http.Request, origin string) {
-	isHTTPS := r.TLS != nil || isHTTPSOrigin(m.cfg.PublicOrigin)
+	isHTTPS := (r != nil && r.TLS != nil) || isHTTPSOrigin(origin) || isHTTPSOrigin(m.originOf(r))
 	span, finish := m.startOAuthSpan(r, "register")
 	if r.Method != http.MethodPost {
 		refused := hubrules.OAuthRefused("method_not_allowed")
@@ -732,6 +732,7 @@ func (m *Manager) exchangeCode(params map[string]string, origin string) (issuedT
 	if !m.grantRoomLocked(rec.UserID, nowMs) {
 		return issuedTokens{authMethod: authMethod}, hubrules.OverQuota("Per-user OAuth grant quota exceeded; revoke unused grants in /admin")
 	}
+	snap := m.snapshotAuthStateLocked()
 	tokens := issuedTokens{
 		outcome:    "issued",
 		authMethod: authMethod,
@@ -740,7 +741,7 @@ func (m *Manager) exchangeCode(params map[string]string, origin string) (issuedT
 	}
 	m.st.Grants[g.GrantID] = g
 	if err := m.saveLocked(); err != nil {
-		m.revokeGrantLocked(g.GrantID)
+		m.restoreAuthStateLocked(snap)
 		m.logSaveFailed("issue_grant", err)
 		return issuedTokens{authMethod: authMethod}, &hubrules.OAuthError{Status: http.StatusInternalServerError, Outcome: "state_persist_failed", Code: "server_error", Description: "failed to persist OAuth grant"}
 	}
@@ -776,25 +777,27 @@ func (m *Manager) rotateTokens(params map[string]string) (issuedTokens, *hubrule
 		}
 		return issuedTokens{grant: g, authMethod: authMethod}, hubrules.UserRefused(check)
 	}
-	var graceHit bool
-	if g, graceHit, refused, retry = m.checkRotation(token, clientID, confidential); refused != nil {
+	if g, _, refused, retry = m.checkRotation(token, clientID, confidential); refused != nil {
 		return issuedTokens{grant: g, authMethod: authMethod, retryAfterSec: retry}, refused
 	}
 	detRefreshRand := m.deterministicTokenRandom("efr-go-r", token, clientID, 24)
 	detAccessTok := "efa_" + m.deterministicTokenRandom("efr-go-a", token, clientID, 32)
 	now := m.cfg.Now()
+	nowMs := now.UnixMilli()
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	live, stored := m.storedRefreshLocked(token)
-	if stored == nil {
+	if stored == nil || live == nil || live.ClientID != clientID || live.ExpiresAt <= nowMs {
 		return issuedTokens{grant: g, authMethod: authMethod}, hubrules.OAuthRefused("invalid_grant")
 	}
 	if stored.Used {
 		_, gen, secret, ok := parseRefreshToken(token)
-		withinGrace := confidential && graceHit && ok && gen == live.CurrentGen-1 &&
+		withinGrace := confidential && ok &&
+			live.ClientID == clientID && live.ExpiresAt > nowMs &&
+			gen == live.CurrentGen-1 &&
 			constantTimeEqual(sha256B64URL(secret), live.UsedSecretHash) &&
-			live.LastUsedAt > 0 && now.UnixMilli() >= live.LastUsedAt &&
-			now.UnixMilli()-live.LastUsedAt <= hubrules.ConfidentialRefreshGraceMs
+			live.LastUsedAt > 0 && nowMs >= live.LastUsedAt &&
+			nowMs-live.LastUsedAt <= hubrules.ConfidentialRefreshGraceMs
 		if !withinGrace {
 			return issuedTokens{grant: g, authMethod: authMethod}, hubrules.OAuthRefused("invalid_grant")
 		}
@@ -810,15 +813,23 @@ func (m *Manager) rotateTokens(params map[string]string) (issuedTokens, *hubrule
 			grant:      *live,
 		}, nil
 	}
+	snap := m.snapshotAuthStateLocked()
+	prevBucket, hadBucket := m.loginFails[rotationBucket+live.GrantID]
 	m.countAttemptLocked(rotationBucket+live.GrantID, now, hubrules.RotationWindowMs*time.Millisecond)
 	live.Role = check.Role
 	tokens := issuedTokens{
 		outcome:    "rotated",
 		authMethod: authMethod,
-		refresh:    m.issueRefreshTokenLocked(live, now.UnixMilli(), detRefreshRand),
-		access:     m.issueAccessTokenLocked(live, now.UnixMilli(), detAccessTok),
+		refresh:    m.issueRefreshTokenLocked(live, nowMs, detRefreshRand),
+		access:     m.issueAccessTokenLocked(live, nowMs, detAccessTok),
 	}
 	if err := m.saveLocked(); err != nil {
+		m.restoreAuthStateLocked(snap)
+		if hadBucket {
+			m.loginFails[rotationBucket+live.GrantID] = prevBucket
+		} else {
+			delete(m.loginFails, rotationBucket+live.GrantID)
+		}
 		m.logSaveFailed("rotate_tokens", err)
 		return issuedTokens{authMethod: authMethod}, &hubrules.OAuthError{Status: http.StatusInternalServerError, Outcome: "state_persist_failed", Code: "server_error", Description: "failed to persist rotated tokens"}
 	}
@@ -889,6 +900,9 @@ func (m *Manager) revokeGrantLocked(grantID string) bool {
 	}
 	wasActive := !g.Revoked
 	g.Revoked = true
+	if g.RevokedAt == 0 {
+		g.RevokedAt = m.cfg.Now().UnixMilli()
+	}
 	for h, at := range m.st.AccessTokens {
 		if at.GrantID == grantID {
 			delete(m.st.AccessTokens, h)
@@ -899,7 +913,7 @@ func (m *Manager) revokeGrantLocked(grantID string) bool {
 
 // HandleRevoke implements POST /oauth/revoke (RFC 7009).
 func (m *Manager) HandleRevoke(w http.ResponseWriter, r *http.Request) {
-	isHTTPS := r.TLS != nil || isHTTPSOrigin(m.cfg.PublicOrigin)
+	isHTTPS := (r != nil && r.TLS != nil) || isHTTPSOrigin(m.originOf(r))
 	_, finish := m.startOAuthSpan(r, "revoke")
 	if r.Method != http.MethodPost {
 		oauthRefuse(w, isHTTPS, finish, hubrules.OAuthRefused("method_not_allowed"))
@@ -959,8 +973,10 @@ func (m *Manager) HandleRevoke(w http.ResponseWriter, r *http.Request) {
 				}
 			}
 			if clientID == "" || targetClientID == "" || clientID == targetClientID {
+				snap := m.snapshotAuthStateLocked()
 				m.revokeGrantLocked(targetGrantID)
 				if err := m.saveLocked(); err != nil {
+					m.restoreAuthStateLocked(snap)
 					m.logSaveFailed("oauth_revoke", err)
 					m.mu.Unlock()
 					finish(http.StatusInternalServerError, "state_persist_failed")

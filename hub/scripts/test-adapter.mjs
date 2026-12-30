@@ -44,9 +44,9 @@ if (id) {
 }
 
 const only = id ? `/^${id}$` : '';
-run('go', ['test', './internal/extract', '-run', `TestAdapterGoldens${only}`]);
-run('go', ['test', './internal/extract', '-run', `TestAdaptersPassOnNothingHostile${only}|TestAdaptersTakeTimeInLineWithThePage${only}`]);
-run('go', ['test', './internal/hub', '-run', `TestScrapeReadsEveryAdaptersRecordedPage${only}`]);
+run('go', ['test', './internal/extract', '-run', `^TestAdapterGoldens$${only}`]);
+run('go', ['test', './internal/extract', '-run', `^(TestAdaptersPassOnNothingHostile|TestAdaptersTakeTimeInLineWithThePage)$${only}`]);
+run('go', ['test', './internal/hub', '-run', `^TestScrapeReadsEveryAdaptersRecordedPage$${only}`]);
 
 function record(dir, recorded) {
   mkdirSync(dir, { recursive: true });

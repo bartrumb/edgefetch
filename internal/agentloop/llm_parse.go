@@ -373,6 +373,12 @@ func ParseProviderHTTPResponse(provider LLMProvider, status int, rawBody []byte,
 					} `json:"parts"`
 				} `json:"content"`
 			} `json:"candidates"`
+			UsageMetadata *struct {
+				PromptTokenCount     *int `json:"promptTokenCount"`
+				CandidatesTokenCount *int `json:"candidatesTokenCount"`
+				ThoughtsTokenCount   *int `json:"thoughtsTokenCount"`
+				TotalTokenCount      *int `json:"totalTokenCount"`
+			} `json:"usageMetadata"`
 		}
 		if len(trimmedBody) > 0 && trimmedBody[0] == '{' {
 			if err := json.Unmarshal(trimmedBody, &wire); err != nil {
@@ -406,10 +412,43 @@ func ParseProviderHTTPResponse(provider LLMProvider, status int, rawBody []byte,
 				}
 			}
 		}
+		var usage *LLMTokenUsage
+		if um := wire.UsageMetadata; um != nil {
+			var compPtr *int
+			if um.CandidatesTokenCount != nil || um.ThoughtsTokenCount != nil {
+				comp := 0
+				if um.CandidatesTokenCount != nil {
+					comp += *um.CandidatesTokenCount
+				}
+				if um.ThoughtsTokenCount != nil {
+					comp += *um.ThoughtsTokenCount
+				}
+				compPtr = &comp
+			}
+			totalPtr := um.TotalTokenCount
+			if totalPtr == nil && (um.PromptTokenCount != nil || compPtr != nil) {
+				tot := 0
+				if um.PromptTokenCount != nil {
+					tot += *um.PromptTokenCount
+				}
+				if compPtr != nil {
+					tot += *compPtr
+				}
+				totalPtr = &tot
+			}
+			if um.PromptTokenCount != nil || compPtr != nil || totalPtr != nil {
+				usage = &LLMTokenUsage{
+					PromptTokens:     um.PromptTokenCount,
+					CompletionTokens: compPtr,
+					TotalTokens:      totalPtr,
+				}
+			}
+		}
 		return LLMChatCompletionResult{
 			OK:        true,
 			Content:   strings.TrimSpace(strings.Join(textParts, "\n")),
 			ToolCalls: toolCalls,
+			Usage:     usage,
 		}
 
 	default:

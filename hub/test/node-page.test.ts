@@ -5,15 +5,23 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import search0001Sql from '../migrations/search/0001_fts.sql';
+import type { HubSocketLike } from '../src/agent-hub.ts';
 import { createAskNode, type NodeCall, type NodeDeps, type NodeRelayStub } from '../src/node-processing.ts';
 import { addHubPart, splitPayload } from '../src/node-page.ts';
-import type { NodePage, RelayOptions, RelayReplyBody, RelayRequestBody } from '../src/node-relay.ts';
+import {
+  relayReplyToResponse,
+  type NodePage,
+  type RelayOptions,
+  type RelayReplyBody,
+  type RelayRequestBody,
+} from '../src/node-relay.ts';
 import { RequestTracer } from '../src/otel.ts';
 import { D1FtsSearchIndex } from '../src/search-index.ts';
 import type { OptionalStorageBindings } from '../src/storage.ts';
 import { capturedFixtureResponse, loadCapturedFixture } from './helpers/captured-fixtures.ts';
 import { connectTestNode } from './helpers/test-node.mjs';
 import { NodeFsR2Bucket, NodeSqliteD1Database } from './stubs/cf-storage-mocks.ts';
+import { createTestHubEngine } from './support/stores.ts';
 
 const URL_ = 'https://docs.astral.sh/uv/';
 const DOCS_INDEX = loadCapturedFixture('docs-uv-index-html');
@@ -427,4 +435,87 @@ test('node page: a page that needs a browser goes on to a node that has one', as
   assert.deepEqual([alone.status, alone.via], [200, 'agent:lite'], 'without such a node, the first answer stands');
   assert.match(JSON.stringify(alone.body.warnings), /the node that read it has no browser/);
   assert.deepEqual(dispatches, ['agent:lite'], 'the trace has no request that no node took');
+});
+
+test('AgentHubEngine.relayToNode pins stickyHost for 30 minutes', async () => {
+  const start = 1_796_200_000_000;
+  let now = start;
+  let seq = 0;
+
+  let att: unknown = {
+    siteId: 'site-pin',
+    arch: 'arm64',
+    version: '2.9.12',
+    capabilities: ['artifacts-v1'],
+    maxJobs: 2,
+    connectedAt: start - 1000,
+    lastJobAt: 0,
+    jobsOk: 0,
+    jobsErr: 0,
+  };
+  const sock: HubSocketLike = {
+    readyState: 1,
+    send(raw: string) {
+      const msg = JSON.parse(raw) as { type?: string; jobId?: string; jobNonce?: string };
+      if (msg.type !== 'relay' || !msg.jobId || !msg.jobNonce) return;
+      queueMicrotask(() => {
+        engine.deliverRelayReply(msg.jobId!, msg.jobNonce!, 'site-pin', {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+          bodyB64: btoa('{"ok":true}'),
+        });
+      });
+    },
+    close() {},
+    deserializeAttachment: () => att,
+    serializeAttachment: (v) => {
+      att = v;
+    },
+  };
+
+  const engine = createTestHubEngine({
+    getSockets: () => [sock],
+    now: () => now,
+    uuid: () => `00000000-0000-0000-0000-${String(++seq).padStart(12, '0')}`,
+  });
+
+  const res = await engine.relayToNode(
+    {
+      method: 'POST',
+      path: '/v1/scrape',
+      headers: { 'content-type': 'application/json' },
+      bodyB64: btoa(JSON.stringify({ url: 'https://sticky-ttl.example/' })),
+    },
+    { stickyHost: 'sticky-ttl.example' },
+  );
+  assert.equal(res?.siteId, 'site-pin');
+
+  assert.equal(
+    engine.affinities.getStickySite('sticky-ttl.example', start + 29 * 60_000 + 59_000),
+    'site-pin',
+    'stickyHost pin must remain active through 30 minutes',
+  );
+  assert.equal(
+    engine.affinities.getStickySite('sticky-ttl.example', start + 30 * 60_000 + 1_000),
+    null,
+    'stickyHost pin must expire after 30 minutes',
+  );
+});
+
+test('relayReplyToResponse returns 502 JSON error for malformed or non-string bodyB64', async () => {
+  const badBase64 = relayReplyToResponse({
+    status: 200,
+    headers: { 'content-type': 'application/json' },
+    bodyB64: '!!!not-valid-base64!!!',
+  });
+  assert.equal(badBase64.status, 502);
+  assert.equal(badBase64.headers.get('x-edgefetch-relay'), '1');
+  assert.deepEqual(await badBase64.json(), { ok: false, error: 'invalid_node_body' });
+
+  const nonString = relayReplyToResponse({
+    status: 200,
+    bodyB64: 12345 as unknown as string,
+  });
+  assert.equal(nonString.status, 502);
+  assert.deepEqual(await nonString.json(), { ok: false, error: 'invalid_node_body' });
 });

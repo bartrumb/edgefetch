@@ -294,8 +294,8 @@ dslV2:
                 when:
                   var: noteText
                   op: truthy
-                then: ""
-                else: "{renoteRaw}"
+                  not: true
+                else: ""
             markdownFormatted: true
           hasNoteBody:
             coalesceVars:

@@ -6,9 +6,10 @@ function hideNewNodeToken() {
 async function loadNodeTokensCard() {
   const tbody = el('node-tokens-tbody');
   const { status, out } = await adminApi('GET', '/admin/api/node-tokens');
+  if (status === 401) { location.reload(); return; }
   if (status === 403) { el('node-tokens-card').style.display = 'none'; return; }
   if (status !== 200 || !out.ok) {
-    tbody.innerHTML = '<tr><td colspan="4" class="muted">' + esc(out.error || ('HTTP ' + status)) + '</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="4" class="muted">' + esc(apiErr(status, out)) + '</td></tr>';
     return;
   }
   const tokens = Array.isArray(out.tokens) ? out.tokens : [];
@@ -30,8 +31,9 @@ async function issueNodeToken(siteId, rotating) {
     return;
   }
   if (rotating && !confirm('Rotate the token for "' + siteId + '"? The node is disconnected and must be given the new token.')) return;
-  const { out } = await adminApi('POST', '/admin/api/node-tokens', { siteId });
-  if (!out.ok) { el('node-tokens-status').textContent = 'Error: ' + (out.message || out.error); return; }
+  const { status, out } = await adminApi('POST', '/admin/api/node-tokens', { siteId });
+  if (status === 401) { location.reload(); return; }
+  if (status < 200 || status >= 400 || !out.ok) { el('node-tokens-status').textContent = 'Error: ' + apiErr(status, out); return; }
   el('node-token-new-site').textContent = out.siteId;
   el('node-token-new-site-hint').textContent = out.siteId;
   el('node-token-new-value').textContent = out.token;
@@ -56,8 +58,9 @@ el('node-tokens-tbody').addEventListener('click', async (ev) => {
   if (!btn) return;
   const siteId = btn.getAttribute('data-node-token-revoke');
   if (!confirm('Revoke the token for "' + siteId + '"? The node is disconnected right away and cannot reconnect with it.')) return;
-  const { out } = await adminApi('DELETE', '/admin/api/node-tokens/' + encodeURIComponent(siteId));
-  el('node-tokens-status').textContent = out.ok ? ('Revoked the token for "' + siteId + '".') : ('Error: ' + (out.message || out.error));
+  const { status, out } = await adminApi('DELETE', '/admin/api/node-tokens/' + encodeURIComponent(siteId));
+  if (status === 401) { location.reload(); return; }
+  el('node-tokens-status').textContent = (status >= 200 && status < 400 && out.ok) ? ('Revoked the token for "' + siteId + '".') : ('Error: ' + apiErr(status, out));
   hideNewNodeToken();
   loadNodeTokensCard();
 });

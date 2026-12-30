@@ -48,6 +48,9 @@ func (r *Renderer) reapExpiredSessions(ctx context.Context, cdp *cdpConn) {
 	var expired []*retainedSession
 	r.mu.Lock()
 	for id, s := range r.sessions {
+		if s.inUse {
+			continue
+		}
 		if now.Sub(s.lastUsed) > sessionIdleTTL {
 			s.closed = true
 			expired = append(expired, s)
@@ -67,6 +70,9 @@ func (r *Renderer) reapExpiredSessions(ctx context.Context, cdp *cdpConn) {
 func (r *Renderer) evictOldestSessionLocked(cdp *cdpConn) {
 	var oldest *retainedSession
 	for _, s := range r.sessions {
+		if s.inUse {
+			continue
+		}
 		if oldest == nil || s.lastUsed.Before(oldest.lastUsed) {
 			oldest = s
 		}
@@ -110,6 +116,11 @@ func (r *Renderer) resumeSession(ctx context.Context, cdp *cdpConn, task Task) (
 	r.mu.Lock()
 	sess, ok := r.sessions[task.SessionID]
 	if ok {
+		if sess.inUse {
+			r.mu.Unlock()
+			return nil, fmt.Errorf("browser session %q is currently in use", task.SessionID)
+		}
+		sess.inUse = true
 		sess.lastUsed = time.Now()
 	}
 	r.mu.Unlock()
@@ -117,6 +128,17 @@ func (r *Renderer) resumeSession(ctx context.Context, cdp *cdpConn, task Task) (
 	if !ok {
 		return nil, fmt.Errorf("unknown or expired browser session %q", task.SessionID)
 	}
+	leased := true
+	defer func() {
+		if leased {
+			sess.clearStepContext()
+			r.mu.Lock()
+			sess.inUse = false
+			sess.lastUsed = time.Now()
+			r.mu.Unlock()
+		}
+	}()
+	sess.setStepContext(ctx)
 	// Always inspect live Page.getFrameTree on session resume so in-document pushState/replaceState or frame mutations
 	// since the previous step are reconciled (failing closed if Page.getFrameTree errors or frame state drifted).
 	sess.seedFrameTree(ctx, cdp, true)
@@ -167,6 +189,7 @@ func (r *Renderer) resumeSession(ctx context.Context, cdp *cdpConn, task Task) (
 			return nil, err
 		}
 	}
+	leased = false
 	return sess, nil
 }
 
@@ -309,22 +332,27 @@ func (r *Renderer) openSession(ctx context.Context, cdp *cdpConn, task Task) (*r
 		return nil, errors.New("cannot scope request headers: navigation target has no canonical http(s) origin")
 	}
 	blockTrackers := r.wantsTrackerBlocking(task)
+	ua, lang := r.resolvedUserAgent(task)
 	sess := &retainedSession{
-		id:                  randomSessionID(),
-		browserContextID:    contextID,
-		targetID:            targetID,
-		cdpSessionID:        cdpSessionID,
-		viewportWidth:       width,
-		viewportHeight:      height,
-		deviceScaleFactor:   pixelRatio,
-		initialOrigin:       origin,
-		hasExtraHeaders:     len(headers) > 0,
-		everHadExtraHeaders: len(headers) > 0,
-		renderer:            r,
-		blockTrackersStep:   blockTrackers,
-		stepTargetURL:       targetURL,
-		lastUsed:            time.Now(),
-		lastHeaders:         make(http.Header),
+		id:                   randomSessionID(),
+		inUse:                true,
+		browserContextID:     contextID,
+		targetID:             targetID,
+		cdpSessionID:         cdpSessionID,
+		viewportWidth:        width,
+		viewportHeight:       height,
+		deviceScaleFactor:    pixelRatio,
+		activeUserAgent:      ua,
+		activeAcceptLanguage: lang,
+		initialOrigin:        origin,
+		hasExtraHeaders:      len(headers) > 0,
+		everHadExtraHeaders:  len(headers) > 0,
+		renderer:             r,
+		blockTrackersStep:    blockTrackers,
+		stepTargetURL:        targetURL,
+		stepCtx:              context.WithoutCancel(ctx),
+		lastUsed:             time.Now(),
+		lastHeaders:          make(http.Header),
 	}
 
 	r.mu.Lock()
@@ -336,11 +364,12 @@ func (r *Renderer) openSession(ctx context.Context, cdp *cdpConn, task Task) (*r
 
 	_ = cdp.call(ctx, cdpSessionID, "Page.enable", nil, nil)
 	_ = cdp.call(ctx, cdpSessionID, "Network.enable", nil, nil)
+	_ = cdp.call(ctx, cdpSessionID, "Network.setBypassServiceWorker", map[string]any{"bypass": true}, nil)
 	_ = cdp.call(ctx, cdpSessionID, "Runtime.enable", nil, nil)
 	sess.startEventObserver(cdp)
 	_ = cdp.call(ctx, cdpSessionID, "Target.setAutoAttach", map[string]any{
 		"autoAttach":             true,
-		"waitForDebuggerOnStart": false,
+		"waitForDebuggerOnStart": true,
 		"flatten":                true,
 	}, nil)
 	sess.seedFrameTree(ctx, cdp)
@@ -353,11 +382,6 @@ func (r *Renderer) openSession(ctx context.Context, cdp *cdpConn, task Task) (*r
 			"mobile":            task.Mobile,
 		}, nil)
 	}
-	ua, lang := r.resolvedUserAgent(task)
-	sess.mu.Lock()
-	sess.activeUserAgent = ua
-	sess.activeAcceptLanguage = lang
-	sess.mu.Unlock()
 	r.overrideUserAgent(ctx, cdp, cdpSessionID, task)
 
 	if len(headers) > 0 {
@@ -408,9 +432,11 @@ func (r *Renderer) overrideUserAgent(ctx context.Context, cdp *cdpConn, cdpSessi
 // leaveSession closes the session's tab at the end of a turn, or keeps it for the next one.
 func (r *Renderer) leaveSession(cdp *cdpConn, sess *retainedSession, closeIt bool) {
 	sess.clearUncommittedStepHeaders()
+	sess.clearStepContext()
 	if closeIt {
 		sess.stopFetch()
 		r.mu.Lock()
+		sess.inUse = false
 		sess.closed = true
 		delete(r.sessions, sess.id)
 		delete(r.activeByTarget, sess.targetID)
@@ -422,6 +448,7 @@ func (r *Renderer) leaveSession(cdp *cdpConn, sess *retainedSession, closeIt boo
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	sess.inUse = false
 	if sess.closed {
 		return
 	}

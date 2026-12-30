@@ -189,11 +189,12 @@ try {
           .map((name) => join(e2eDir, name))
       : [];
 
+  const runWorkerdE2e = !filterSubstr || 'test/workerd.e2e.test.mjs'.includes(filterSubstr);
   const buildTasks = [];
   if (!e2eOnly) {
     buildTasks.push(
       ...activeSpecs.map(([entry, outName]) => () => buildNodeTestBundle(entry, join(dir, outName))),
-      ...(filterSubstr
+      ...(!runWorkerdE2e && !activeSpecs.some(([entry]) => entry === 'test/github-auth-multiuser.test.ts')
         ? []
         : [
             () => build({
@@ -267,7 +268,7 @@ try {
     if (!e2eOnly) {
       await runPass('core suites', nodeTestFiles, testConcurrency);
       await runPass('perf-isolated suites', perfIsolatedFiles, 1);
-      if (!filterSubstr) {
+      if (runWorkerdE2e) {
         await runPass('workerd e2e', [e2eTestFile], 1);
       }
       await runPass('adapter suites', adapterSuiteFiles, testConcurrency);

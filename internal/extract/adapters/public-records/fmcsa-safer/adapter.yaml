@@ -823,8 +823,6 @@ htmlRoutes:
                 value: ^\d{1,12}$
         dotQP:
           template: "{requestUrl}"
-          whenVars:
-            - dotTblRaw
           steps:
             - op: when
               when:

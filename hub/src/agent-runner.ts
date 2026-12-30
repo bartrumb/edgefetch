@@ -273,10 +273,23 @@ function streamRun(run: (emit: Emit) => Promise<AgentRunRecord>, rec: AgentRunRe
   const stream = new ReadableStream<Uint8Array>({
     async start(controller) {
       const send: Emit = (event, data) => {
-        if (open) controller.enqueue(encoder.encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`));
+        if (!open) return;
+        try {
+          controller.enqueue(encoder.encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`));
+        } catch {
+          open = false;
+          stopAgentRun(rec.id);
+        }
       };
       await run(send);
-      if (open) controller.close();
+      if (open) {
+        try {
+          controller.close();
+        } catch {
+          open = false;
+          stopAgentRun(rec.id);
+        }
+      }
     },
     cancel() {
       open = false;

@@ -795,10 +795,12 @@ func TruncateRunesUTF8(s string, maxChars int, ellipsis string) string {
 	for byteIdx := range s {
 		if count == maxChars {
 			cut := s[:byteIdx]
-			if ellipsis != "" && byteIdx < len(s) && s[byteIdx] != ' ' && s[byteIdx] != '\t' {
+			if ellipsis != "" && len(cut) > 0 && byteIdx < len(s) &&
+				cut[len(cut)-1] != ' ' && cut[len(cut)-1] != '\t' && cut[len(cut)-1] != '\n' &&
+				s[byteIdx] != ' ' && s[byteIdx] != '\t' && s[byteIdx] != '\n' {
 				cut = trimTruncatedToWordBoundary(cut, maxChars)
 			} else {
-				cut = strings.TrimRight(cut, " \t")
+				cut = strings.TrimRight(cut, " \t\n")
 			}
 			return cut + ellipsis
 		}

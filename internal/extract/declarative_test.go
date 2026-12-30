@@ -173,7 +173,7 @@ func TestDeclarativeManifestsCatalogIntegrity(t *testing.T) {
 		{"coveo", "https://platform.cloud.coveo.com/rest/search/v2?organizationId=mycoveocloudv2organizationg8tp8wu3&access_token=xx564559b1-0045-48e1-953c-3addd1ee4457&q=coveo", true},
 		{"dealer-locator-pack", "https://ws.bullseyelocations.com/RestSearch.svc/DoSearch2?ClientId=1001&ApiKey=00000000-0000-0000-0000-000000000001", true},
 		{"ecwid", "https://app.ecwid.com/api/v3/1003/products?token=public_sample", true},
-		{"klevu", "https://eucs15v2.ksearchnet.com/cs/v2/search", true},
+		{"klevu", "https://eucs15v2.ksearchnet.com/cs/v2/search?apiKey=EXAMPLE_KLEVU_KEY&term=bag", true},
 		{"medusa", "https://next.medusajs.com/dk/store/products", true},
 		{"midmarket-career-portals", "https://workforcenow.adp.com/mascsr/default/careercenter/public/events/staffing/v1/job-requisitions?cid=00000000-0000-0000-0000-000000000001", false},
 		{"powerreviews", "https://readservices-b2c.powerreviews.com/m/8162/l/en_US/product/177197/reviews", true},

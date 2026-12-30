@@ -56,7 +56,7 @@ func ParseReply(id string, in Input, status int, retryAfter string, body []byte)
 					if msF >= MaxRateLimitCooldownMs {
 						ms = MaxRateLimitCooldownMs
 					} else {
-						ms = int(msF)
+						ms = max(minRateLimitCooldownMs, int(msF))
 					}
 				}
 			}
@@ -170,15 +170,22 @@ func RetryAfterMs(header string, now time.Time) int {
 		return DefaultRateLimitCooldownMs
 	}
 	if secs, err := strconv.ParseFloat(h, 64); err == nil {
-		if secs > 0 && !math.IsInf(secs, 0) {
-			return min(MaxRateLimitCooldownMs, max(minRateLimitCooldownMs, int(math.Ceil(secs*1000))))
+		if secs > 0 && !math.IsNaN(secs) && !math.IsInf(secs, 0) {
+			msF := math.Ceil(secs * 1000)
+			if msF >= MaxRateLimitCooldownMs {
+				return MaxRateLimitCooldownMs
+			}
+			return max(minRateLimitCooldownMs, int(msF))
 		}
 		return DefaultRateLimitCooldownMs
 	}
 	for _, layout := range []string{time.RFC1123, time.RFC1123Z, time.RFC850, time.ANSIC} {
 		if t, err := time.Parse(layout, h); err == nil {
 			if d := t.Sub(now); d > 0 {
-				return min(MaxRateLimitCooldownMs, max(minRateLimitCooldownMs, int(d.Milliseconds())))
+				if d >= MaxRateLimitCooldownMs*time.Millisecond {
+					return MaxRateLimitCooldownMs
+				}
+				return max(minRateLimitCooldownMs, int(d.Milliseconds()))
 			}
 			return DefaultRateLimitCooldownMs
 		}

@@ -439,6 +439,8 @@ func MakePlan(in PlanInput) Plan {
 				pin.IncludeDomains = slices.Clone(out.IncludeDomains)
 			}
 			pin.ExcludeDomains = slices.Clone(out.ExcludeDomains)
+		case "cloudflare":
+			pin.Vars = map[string]string{"engine": engine}
 		}
 		out.Inputs[id] = pin
 	}

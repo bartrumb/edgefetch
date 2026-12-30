@@ -372,6 +372,7 @@ htmlRoutes:
             - op: when
               when:
                 op: matches
+                ignoreCase: true
                 value: (?:error\.aspx|/(?:login|signin|sign-in|404|error|not-found|page-not-found)(?:$|[/?#]))
               then: "1"
               else: ""
@@ -385,12 +386,13 @@ htmlRoutes:
                 value: ""
               else: ""
         _pfUrl:
-          template: "{requestUrl}"
+          template: "{host}"
           lower: true
           steps:
             - op: regex
-              mode: capture
-              pattern: junar\.com|data\.paloalto\.gov|data\.tylertech\.com
+              mode: match
+              ignoreCase: true
+              pattern: ^(?:(?:[^.]+\.)*junar\.com|data\.paloalto\.gov|data\.tylertech\.com)$
         _pfProbe:
           regexExtract:
             source: markup

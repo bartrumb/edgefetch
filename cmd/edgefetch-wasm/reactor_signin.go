@@ -84,26 +84,6 @@ func handleSignInRPC(op string, payload json.RawMessage) (any, bool, error) {
 			usable := slices.ContainsFunc(secrets, func(s string) bool { return hubrules.MatchesSecret(s, s) })
 			return map[string]any{"usable": usable}
 		})
-
-	case "match_secret":
-		var in struct {
-			Presented string   `json:"presented"`
-			Secrets   []string `json:"secrets"`
-		}
-		if err := json.Unmarshal(payload, &in); err != nil {
-			return nil, true, err
-		}
-		return map[string]any{"match": matchingSecret(in.Presented, in.Secrets)}, true, nil
 	}
 	return nil, false, nil
-}
-
-func matchingSecret(presented string, secrets []string) int {
-	match := -1
-	for i, secret := range secrets {
-		if hubrules.MatchesSecret(presented, secret) && match < 0 {
-			match = i
-		}
-	}
-	return match
 }

@@ -452,3 +452,132 @@ test('runAutoHeal alt-URL promotion on blocked_by_site verifies live and syncs l
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+test('auto-heal Go test -run patterns split subtests from top-level invariant tests (no | after /)', async () => {
+  const assertNoPipeAfterSlash = (calls) => {
+    const runPatterns = [];
+    for (const args of calls) {
+      const idx = args.indexOf('-run');
+      if (idx === -1) continue;
+      const pattern = String(args[idx + 1] ?? '');
+      runPatterns.push(pattern);
+      const slashIdx = pattern.indexOf('/');
+      if (slashIdx !== -1) {
+        assert.equal(
+          pattern.slice(slashIdx).includes('|'),
+          false,
+          `Go -run pattern must not contain "|" after "/": ${pattern}`,
+        );
+      }
+    }
+    return runPatterns;
+  };
+
+  const root = makeTempRepo();
+  try {
+    // 1. LLM repair path runs subtest golden separately from top-level hostile/invariant tests.
+    const adapter = {
+      id: 'alpha-api',
+      category: 'developer',
+      authMode: 'pub',
+      domains: ['alpha.example.com', 'shared.example.com'],
+      exampleUrls: ['https://alpha.example.com/old'],
+      dir: join(root, 'internal', 'extract', 'adapters', 'developer', 'alpha-api'),
+      yamlPath: join(root, 'internal', 'extract', 'adapters', 'developer', 'alpha-api', 'adapter.yaml'),
+      goldenPath: join(root, 'internal', 'extract', 'testdata', 'adapter_goldens', 'alpha-api.golden.json'),
+    };
+    const llmGoCalls = [];
+    const llmRes = await repairBrokenAdapterWithLLM(
+      root,
+      adapter,
+      { status: 'broken', detail: { status: 200, extractorId: 'generic', problem: 'empty' } },
+      {
+        fetchPayload: async () => ({ body: '<html><body>ok</body></html>', title: 'Alpha' }),
+        llmCall: async () =>
+          JSON.stringify({
+            adapterYaml: readFileSync(adapter.yamlPath, 'utf8'),
+            explanation: 'Refreshed selectors',
+          }),
+        compileAdapters: async () => {},
+        updateGolden: async () => {},
+        runGoTest: async (args) => {
+          llmGoCalls.push(args);
+        },
+        checkSecretRedactor: async () => {},
+        verifyLive: async () => ({ ok: true, mode: 'cli_live' }),
+      },
+    );
+    assert.equal(llmRes.applied, true);
+    const llmPatterns = assertNoPipeAfterSlash(llmGoCalls);
+    assert.equal(llmPatterns.length, 2);
+    assert.equal(llmPatterns[0], '^TestAdapterGoldens$/^alpha-api$');
+    assert.equal(llmPatterns[1].includes('/'), false);
+    for (const topLevel of [
+      'TestAdaptersPassOnNothingHostile',
+      'TestAdapterLiveStatus',
+      'TestAdaptersDeclareAuthMode',
+      'TestNoRemovedAdaptersOrDomainsReintroduced',
+    ]) {
+      assert.ok(llmPatterns[1].includes(topLevel), `expected ${topLevel} in top-level test pattern`);
+    }
+
+    // 2. Fallback exampleUrl promotion path (broken -> workingFallbackUrl) splits golden & hostile tests.
+    const promoteGoCalls = [];
+    const promoteReport = await runAutoHeal({
+      repoRoot: root,
+      sweep: {
+        checkedAt: '2026-12-30',
+        adapters: {
+          'alpha-api': {
+            status: 'broken',
+            detail: { status: 404, workingFallbackUrl: 'https://alpha.example.com/fresh' },
+          },
+        },
+      },
+      prevState: { version: 1, updatedAt: '2026-12-29', streaks: {} },
+      deps: {
+        hasLlm: false,
+        compileAdapters: async () => {},
+        runGoTest: async (args) => {
+          promoteGoCalls.push(args);
+        },
+        verifyLive: async () => ({ ok: true, mode: 'cli_live' }),
+      },
+    });
+    assert.equal(promoteReport.changedCount, 1);
+    const promotePatterns = assertNoPipeAfterSlash(promoteGoCalls);
+    assert.deepEqual(promotePatterns, ['^TestAdapterGoldens$/^alpha-api$', '^TestAdaptersPassOnNothingHostile$']);
+
+    // 3. Alt-URL promotion on persistent blocked_by_site also splits golden & hostile tests.
+    const altGoCalls = [];
+    const altReport = await runAutoHeal({
+      repoRoot: root,
+      sweep: {
+        checkedAt: '2026-12-30',
+        adapters: {
+          'alpha-api': { status: 'blocked_by_site', detail: { status: 403, problem: 'WAF' } },
+        },
+      },
+      prevState: {
+        version: 1,
+        updatedAt: '2026-12-29',
+        streaks: { 'alpha-api': { status: 'blocked_by_site', count: 1, since: '2026-12-29' } },
+      },
+      blockedThreshold: 2,
+      deps: {
+        hasLlm: false,
+        findWorkingAlternateUrl: async () => 'https://alpha.example.com/old',
+        compileAdapters: async () => {},
+        runGoTest: async (args) => {
+          altGoCalls.push(args);
+        },
+        verifyLive: async () => ({ ok: true, mode: 'cli_live' }),
+      },
+    });
+    assert.equal(altReport.changedCount, 1);
+    const altPatterns = assertNoPipeAfterSlash(altGoCalls);
+    assert.deepEqual(altPatterns, ['^TestAdapterGoldens$/^alpha-api$', '^TestAdaptersPassOnNothingHostile$']);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});

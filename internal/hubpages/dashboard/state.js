@@ -171,6 +171,9 @@ function renderState(data, keepPollTs) {
     const reusedCount = crawlEvs.filter((e) => e.details.reused).length;
     el('kpi-ttfb').textContent = avgTtfb + ' ms avg TTFB';
     el('kpi-reuse').textContent = reusedCount + '/' + crawlEvs.length + ' recent fetches reused connections';
+  } else {
+    el('kpi-ttfb').textContent = '—';
+    el('kpi-reuse').textContent = 'Click any log row for phase timing';
   }
 
   if (el('kpi-mcp')) {

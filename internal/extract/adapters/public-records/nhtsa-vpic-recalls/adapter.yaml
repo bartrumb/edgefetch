@@ -37,7 +37,6 @@ routes:
     extract:
       requireAnyFields:
         - Results
-        - Message
       vars:
         vinOut:
           paths:
@@ -149,7 +148,6 @@ routes:
     extract:
       requireAnyFields:
         - results
-        - Results
       vars:
         count:
           paths:
@@ -183,15 +181,12 @@ routes:
             - header: Summary
               paths:
                 - Summary
-              sliceMax: 240
             - header: Consequence
               paths:
                 - Consequence
-              sliceMax: 240
             - header: Remedy
               paths:
                 - Remedy
-              sliceMax: 240
 
   # Route 3: NHTSA Complaints by Vehicle
   - match:
@@ -208,7 +203,6 @@ routes:
     extract:
       requireAnyFields:
         - results
-        - Results
       vars:
         count:
           paths:
@@ -242,7 +236,6 @@ routes:
             - header: Summary
               paths:
                 - summary
-              sliceMax: 240
             - header: Crash
               paths:
                 - crash

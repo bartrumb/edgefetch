@@ -68,11 +68,6 @@ export function hasUsableSecret(...secrets: Array<string | undefined>): boolean 
   return askOnce<{ usable: boolean }>('usable_secret', secrets.map((s) => s ?? '')).usable;
 }
 
-export function isValidSecretMatch(presented: string | null | undefined, ...secrets: Array<string | undefined>): boolean {
-  if (!presented) return false;
-  return callCoreWasm<{ match: number }>('match_secret', { presented, secrets: secrets.map((s) => s ?? '') }).match >= 0;
-}
-
 export function isCallerAuthorized(request: Request, token?: string, extraToken?: string): boolean {
   return matchCallerToken(request, token, extraToken).match >= 0;
 }

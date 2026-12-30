@@ -55,11 +55,8 @@ htmlRoutes:
         postal: { jsonLdPaths: [location.address.postalCode] }
         addrStr:
           whenAnyVars: [street, locality]
-          template: "{street}, {locality}, {region}, {postal}"
           steps:
-            - { op: replaceLiteral, from: ", , ", to: ", " }
-            - { op: trimPrefix, prefix: ", " }
-            - { op: trimSuffix, suffix: ", " }
+            - { op: joinNonEmpty, sep: ", ", values: ["{street}", "{locality}", "{region}", "{postal}"] }
         locWithAddr:
           whenVars: [locName, addrStr]
           template: "{locName} ({addrStr})"

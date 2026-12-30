@@ -339,12 +339,29 @@ func (m *Manager) checkGitHubState(r *http.Request, cookie string, now time.Time
 		return st, hubrules.CallbackRefused("state_mismatch", 0)
 	}
 	used := "gh_state:" + sha256B64URL(st.State+":"+st.Nonce)
+	nowMs := now.UnixMilli()
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if m.st.RevokedSessions[used] > now.UnixMilli() {
+	if m.st.RevokedSessions[used] > nowMs {
 		return st, hubrules.CallbackRefused("replayed_state_cookie", 0)
 	}
+	snap := m.snapshotAuthStateLocked()
+	for k, exp := range m.st.RevokedSessions {
+		if exp <= nowMs {
+			delete(m.st.RevokedSessions, k)
+		}
+	}
 	m.st.RevokedSessions[used] = now.Add(ghStateTTL + time.Minute).UnixMilli()
+	if err := m.saveLocked(); err != nil {
+		m.restoreAuthStateLocked(snap)
+		m.logSaveFailed("github_state_nonce", err)
+		return st, &hubrules.SignInRefusal{
+			Status:  http.StatusInternalServerError,
+			Outcome: "state_save_failed",
+			Title:   "Sign-in Error",
+			Message: "failed to save auth state",
+		}
+	}
 	return st, nil
 }
 
@@ -369,6 +386,7 @@ func (m *Manager) writeUserLocked(w hubrules.UserWrite, holders []GitHubUser) *G
 	if written.User == nil {
 		return nil
 	}
+	snap := m.snapshotAuthStateLocked()
 	for _, evicted := range written.Evicted {
 		m.st.Users[evicted.UserID] = evicted
 		for grantID, grant := range m.st.Grants {
@@ -379,6 +397,7 @@ func (m *Manager) writeUserLocked(w hubrules.UserWrite, holders []GitHubUser) *G
 	}
 	m.st.Users[w.UserID] = *written.User
 	if err := m.saveLocked(); err != nil {
+		m.restoreAuthStateLocked(snap)
 		m.logSaveFailed("save_github_user", err)
 		return nil
 	}
@@ -439,7 +458,16 @@ func (m *Manager) signInWithGitHub(ctx context.Context, accessToken string, now 
 	for _, id := range check.Evict {
 		holders = append(holders, m.st.Users[id])
 	}
-	return *m.writeUserLocked(write, holders), nil
+	saved := m.writeUserLocked(write, holders)
+	if saved == nil {
+		return GitHubUser{}, &hubrules.SignInRefusal{
+			Status:  http.StatusInternalServerError,
+			Outcome: "state_save_failed",
+			Title:   "Sign-in Error",
+			Message: "failed to save auth state",
+		}
+	}
+	return *saved, nil
 }
 
 // demote makes stored owners whom the settings do not allow any more members, and ends their sessions.

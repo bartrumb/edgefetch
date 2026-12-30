@@ -15,101 +15,126 @@ htmlRoutes:
   - match:
       pathContainsSegment: app
       minSegments: 2
-    mode: dom
-    jsonLdTypes:
-      - SoftwareApplication
-      - MobileApplication
-      - WebApplication
-    vars:
-      title:
-        jsonLdPaths:
-          - name
-        metaKeys:
-          - "og:title"
-        stripRegexSuffix: "\\s+on the App\\s*Store$"
-        cssText:
-          - h1
-      developer:
-        jsonLdPaths:
-          - "author.name"
-        cssText:
-          - "h2.product-header__identity"
-      ratingVal:
-        jsonLdPaths:
-          - "aggregateRating.ratingValue"
-      ratingCount:
-        jsonLdPaths:
-          - "aggregateRating.reviewCount"
-          - "aggregateRating.ratingCount"
-      ratingOnly:
-        template: "{ratingVal} / 5"
-        whenVars:
-          - ratingVal
-      rating:
-        template: "{ratingVal} / 5 ({ratingCount} ratings)"
-        whenVars:
-          - ratingVal
-          - ratingCount
-        fallbackVar: ratingOnly
-      currency:
-        jsonLdPaths:
-          - "offers.0.priceCurrency"
-          - "offers.priceCurrency"
-        default: USD
-      price:
-        jsonLdPaths:
-          - "offers.0.price"
-          - "offers.price"
-        format: free_or_currency
-        currencyVar: currency
-      category:
-        jsonLdPaths:
-          - applicationCategory
-      osSys:
-        jsonLdPaths:
-          - operatingSystem
-      desc:
-        jsonLdPaths:
-          - description
-        metaKeys:
-          - description
-      descShort:
-        template: "{desc}"
-        whenVars:
+    mode: dsl_v2
+    dslV2:
+      dsl: 2
+      guard:
+        requireVars:
+          - title
+        requireBulletsOrVars:
           - desc
-        sliceMax: 260
-      version:
-        regexExtract:
-          source: clean_html
-          # The page's own version label starts its element; "version 1.5." inside the release notes does not.
-          pattern: ">\\s*Version\\s+([0-9][0-9A-Za-z._-]*)\\s*<"
-          group: 1
-    requireVars:
-      - title
-    requireBulletsOrVars:
-      - desc
-    titleTemplate: "{title}"
-    descriptionVar: descShort
-    authorVar: developer
-    bullets:
-      - label: Developer
-        template: "{developer}"
-        whenVar: developer
-      - label: Category
-        template: "{category}"
-        whenVar: category
-      - label: Rating
-        template: "{rating}"
-        whenVar: rating
-      - label: Price
-        template: "{price}"
-        whenVar: price
-      - label: Platform
-        template: "{osSys}"
-        whenVar: osSys
-      - label: Latest Version
-        template: "`{version}`"
-        whenVar: version
-    sections:
-      - heading: Description
-        textVar: desc
+      source:
+        kind: html
+        html:
+          jsonLdTypes:
+            - SoftwareApplication
+            - MobileApplication
+            - WebApplication
+      vars:
+        title:
+          jsonLdPaths:
+            - name
+          metaKeys:
+            - "og:title"
+          stripRegexSuffix: "\\s+on the App\\s*Store$"
+          cssText:
+            - h1
+          trim: true
+        developer:
+          jsonLdPaths:
+            - "author.name"
+          cssText:
+            - "h2.product-header__identity"
+          trim: true
+        ratingVal:
+          jsonLdPaths:
+            - "aggregateRating.ratingValue"
+          trim: true
+        ratingCount:
+          jsonLdPaths:
+            - "aggregateRating.reviewCount"
+            - "aggregateRating.ratingCount"
+          trim: true
+        ratingOnly:
+          template: "{ratingVal} / 5"
+          whenVars:
+            - ratingVal
+          trim: true
+        rating:
+          template: "{ratingVal} / 5 ({ratingCount} ratings)"
+          whenVars:
+            - ratingVal
+            - ratingCount
+          fallbackVar: ratingOnly
+          trim: true
+        currency:
+          jsonLdPaths:
+            - "offers.0.priceCurrency"
+            - "offers.priceCurrency"
+          default: USD
+          trim: true
+        price:
+          jsonLdPaths:
+            - "offers.0.price"
+            - "offers.price"
+          format: free_or_currency
+          currencyVar: currency
+          trim: true
+        category:
+          jsonLdPaths:
+            - applicationCategory
+          trim: true
+        osSys:
+          jsonLdPaths:
+            - operatingSystem
+          trim: true
+        desc:
+          jsonLdPaths:
+            - description
+          metaKeys:
+            - description
+          trim: true
+        descShort:
+          template: "{desc}"
+          whenVars:
+            - desc
+          steps:
+            - op: truncate
+              maxChars: 260
+              ellipsis: "…"
+          trim: true
+        version:
+          regexExtract:
+            # The page's own version label starts its element; "version 1.5." inside the release notes does not.
+            pattern: ">\\s*Version\\s+([0-9][0-9A-Za-z._-]*)\\s*<"
+            group: 1
+          trim: true
+      emit:
+        allowEmptyTitle: true
+        templateMode: dom_bullet
+        blockOrder: dom
+        titleTemplate: "{title}"
+        descriptionVar: descShort
+        authorVar: developer
+        bullets:
+          - label: Developer
+            template: "{developer}"
+            whenVar: developer
+          - label: Category
+            template: "{category}"
+            whenVar: category
+          - label: Rating
+            template: "{rating}"
+            whenVar: rating
+          - label: Price
+            template: "{price}"
+            whenVar: price
+          - label: Platform
+            template: "{osSys}"
+            whenVar: osSys
+          - label: Latest Version
+            template: "`{version}`"
+            whenVar: version
+        sections:
+          - heading: Description
+            textVar: desc

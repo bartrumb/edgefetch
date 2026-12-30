@@ -90,7 +90,7 @@ func (h *RouteHandler) llmTransportFor(parentCtx context.Context, cfg agentloop.
 		tCtx, span, _ := otel.StartChildSpan(ctx, h.deps.OtelExporter, "edgefetch.llm.turn", 3, map[string]any{
 			"gen_ai.system":        string(req.Provider),
 			"gen_ai.request.model": firstNonEmpty(req.Model, cfg.Model),
-			"url.full":             endpoint,
+			"url.full":             agentloop.RedactLLMURLForLog(endpoint),
 		})
 		if req.HTTP == nil || req.HTTP.Kind != "http" {
 			span.End(false, "unsupported_llm_kind")
@@ -827,7 +827,7 @@ func (h *RouteHandler) HandleSearchSpend(w http.ResponseWriter, r *http.Request)
 	if !ok {
 		return
 	}
-	if !p.IsOwner && p.Kind != "owner" && p.Kind != "loopback" {
+	if !p.MaySeeFleet() {
 		writeJSON(w, http.StatusForbidden, map[string]any{"ok": false, "error": "owner_only"})
 		return
 	}

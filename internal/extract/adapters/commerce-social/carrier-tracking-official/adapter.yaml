@@ -15,7 +15,7 @@ min_interval_ms: 1000
 exampleUrls:
   - "https://apis.usps.com/tracking/v3/tracking/9400111899223344556677"
   - "https://onlinetools.ups.com/api/track/v1/details/1Z999AA10123456784"
-  - "https://apis.fedex.com/track/v1/trackingnumbers"
+  - "https://apis.fedex.com/track/v1/trackingnumbers?trackingNumber=784592018372"
 
 dsl: 2
 dslV2:
@@ -155,10 +155,8 @@ routes:
         - name: trackingNumber
           param: trackingNumber
           charset: alnum_dash
-          optional: true
-          default: "784592018372"
     twin:
-      fetchUrl: "{requestUrl}"
+      fetchUrl: "https://{host}/track/v1/trackingnumbers"
       kind: json
       accept: application/json
       method: POST

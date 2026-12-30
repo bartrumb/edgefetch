@@ -17,7 +17,7 @@ import {
   NodeSqliteD1Database,
 } from './stubs/cf-storage-mocks.ts';
 
-import { callerToken, isCallerAuthorized, isValidSecretMatch, matchCallerToken } from '../src/auth.ts';
+import { callerToken, isCallerAuthorized, matchCallerToken } from '../src/auth.ts';
 import { authorizeAgent } from './support/auth.ts';
 import { handleAdminRoute } from '../src/admin.ts';
 import {
@@ -1202,8 +1202,6 @@ test('sandbox, auth, external renderer, signed bots, tracing and safe fetch: edg
   const tokB = 'b'.repeat(32);
   const tokC = 'c'.repeat(32);
   assert.equal(callerToken(new Request('https://hub.example.com/x', { headers: { authorization: `Bearer ${tokA}` } })), tokA);
-  assert.equal(isValidSecretMatch(null, tokA), false);
-  assert.equal(isValidSecretMatch(tokB, undefined, 'short', tokA, tokB), true);
   assert.equal(isCallerAuthorized(new Request('https://hub.example.com/x', { headers: { 'x-api-key': tokB } }), tokA, tokB), true);
 
   const badUtf8B64 = Buffer.from([0xff, 0xfe]).toString('base64url');

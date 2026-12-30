@@ -3,7 +3,6 @@ package agentloop
 import (
 	"encoding/json"
 	"fmt"
-	"math"
 	"strconv"
 	"strings"
 	"unicode"
@@ -535,10 +534,10 @@ func argInt(v any, def, lo, hi int) int {
 		n, err := strconv.ParseFloat(strings.TrimSpace(s), 64)
 		f, ok = n, err == nil
 	}
-	if !ok || math.IsNaN(f) {
+	if !ok {
 		return def
 	}
-	return int(math.Max(float64(lo), math.Min(float64(hi), math.Floor(f))))
+	return clampFloatToInt(f, def, lo, hi)
 }
 
 // afterCalls gives the model the result of each call, then continues.
@@ -707,7 +706,8 @@ func (q *ArtifactQA) afterCheck(replies []ArtifactQAReply) ArtifactQAAction {
 		qs := &q.Quotes[i]
 		// The page is exactly as long as the quote. Contains, because a Markdown page may gain a code fence.
 		if i < len(replies) && replies[i].OK && replies[i].Page != nil && strings.Contains(replies[i].Page.Content, qs.Text) {
-			qs.OK, qs.Offset, qs.Line = true, replies[i].Page.Offset, q.lineAt(qs.Offset)
+			off := replies[i].Page.Offset
+			qs.OK, qs.Offset, qs.Line = true, off, q.lineAt(off)
 		} else if len(act.Calls) < artifactQAMaxQuoteSearches && q.chargeScan() {
 			act.Calls = append(act.Calls, ArtifactQACall{Search: map[string]any{
 				"text": qs.Text, "caseSensitive": true, "context": 0, "limit": 1,

@@ -105,7 +105,9 @@ func (s *retainedSession) clearRobotsBlocked() {
 		return
 	}
 	s.mu.Lock()
-	s.robotsBlockedErr = nil
+	if !s.observerOverflowed {
+		s.robotsBlockedErr = nil
+	}
 	s.mu.Unlock()
 }
 
@@ -153,7 +155,7 @@ func (s *retainedSession) checkPausedDocumentRequest(rawURL string, isMainDoc bo
 		}
 	}
 	if s.renderer.CheckRobots != nil && (!isMainDoc || u.String() != s.getLastCheckedURL()) {
-		checkCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		checkCtx, cancel := context.WithTimeout(s.stepBaseContext(), 5*time.Second)
 		rErr := s.renderer.CheckRobots(checkCtx, u.String())
 		cancel()
 		if rErr != nil {
@@ -173,8 +175,15 @@ func (s *retainedSession) checkPausedDocumentRequest(rawURL string, isMainDoc bo
 // checkStandaloneDocumentRequest enforces SSRF and robots.txt on a browser-level Document request that does not
 // correspond to a main-frame tab (such as a cross-origin OOPIF iframe or a popup target).
 func (r *Renderer) checkStandaloneDocumentRequest(rawURL string) error {
+	return r.checkStandaloneDocumentRequestWithContext(context.Background(), rawURL)
+}
+
+func (r *Renderer) checkStandaloneDocumentRequestWithContext(baseCtx context.Context, rawURL string) error {
 	if r == nil {
 		return nil
+	}
+	if baseCtx == nil {
+		baseCtx = context.Background()
 	}
 	cand := strings.TrimSpace(rawURL)
 	if cand == "" || strings.EqualFold(cand, "about:blank") || strings.HasPrefix(strings.ToLower(cand), "chrome-error://") {
@@ -190,7 +199,7 @@ func (r *Renderer) checkStandaloneDocumentRequest(rawURL string) error {
 		}
 	}
 	if r.CheckRobots != nil {
-		checkCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		checkCtx, cancel := context.WithTimeout(baseCtx, 5*time.Second)
 		rErr := r.CheckRobots(checkCtx, u.String())
 		cancel()
 		if rErr != nil {

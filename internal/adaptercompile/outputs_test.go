@@ -100,7 +100,7 @@ func TestFilesNamedByUses(t *testing.T) {
 			t.Fatal(err)
 		}
 		p := &problems{}
-		p.checkUses(root, "", tree.(*object), tree.(*object))
+		p.checkUses(root, "", formatters{}, "twin", tree.(*object), tree.(*object))
 		return strings.Join(p.lines(), "\n")
 	}
 	for _, uses := range []string{"shared/other", "engines/other", "self/parse"} {

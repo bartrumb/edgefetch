@@ -45,12 +45,21 @@ func Compile(root, source string, in Input) ([]Output, error) {
 	adapters := slices.Clone(in.Adapters)
 	slices.SortStableFunc(adapters, func(a, b File) int { return compareNames(sortName(a), sortName(b)) })
 
+	var fmts formatters
+	if source != "" {
+		var err error
+		fmts, err = readFormatters(source)
+		if err != nil {
+			return nil, err
+		}
+	}
+
 	var bad Invalid
 	var claims extract.ManifestClaims
 	manifests := make([]*object, len(adapters))
 	for i, f := range adapters {
 		p := &problems{file: f}
-		manifests[i] = p.checkManifest(root, &claims)
+		manifests[i] = p.checkManifest(root, fmts, &claims)
 		bad = append(bad, p.lines()...)
 	}
 	for _, f := range in.Providers {
@@ -65,11 +74,14 @@ func Compile(root, source string, in Input) ([]Output, error) {
 		return nil, nil
 	}
 
-	f, err := readFormatters(source)
-	if err != nil {
-		return nil, err
+	if source == "" {
+		var err error
+		fmts, err = readFormatters(source)
+		if err != nil {
+			return nil, err
+		}
 	}
-	schema, err := buildSchema(f)
+	schema, err := buildSchema(fmts)
 	if err != nil {
 		return nil, err
 	}
@@ -87,7 +99,7 @@ func Compile(root, source string, in Input) ([]Output, error) {
 	for i, a := range adapters {
 		if a.ID != "" {
 			path := strings.TrimSuffix(a.Path, "adapter.yaml") + "README.md"
-			out = append(out, Output{Path: path, Content: []byte(renderReadme(root, manifests[i], f))})
+			out = append(out, Output{Path: path, Content: []byte(renderReadme(root, manifests[i], fmts))})
 		}
 	}
 	return out, nil

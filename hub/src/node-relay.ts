@@ -120,7 +120,23 @@ export function relayReplyToResponse(reply: RelayReplyBody): Response {
     if (typeof v === 'string' && !/[\r\n]/.test(v)) headers.set(k, v);
   }
   headers.set('x-edgefetch-relay', '1');
-  const body = reply.bodyB64 ? base64ToBytes(reply.bodyB64) : null;
+  let body: ReturnType<typeof base64ToBytes> | null = null;
+  if (reply.bodyB64 !== undefined && reply.bodyB64 !== '') {
+    if (typeof reply.bodyB64 !== 'string') {
+      return Response.json(
+        { ok: false, error: 'invalid_node_body' },
+        { status: 502, headers: { 'x-edgefetch-relay': '1' } },
+      );
+    }
+    try {
+      body = base64ToBytes(reply.bodyB64);
+    } catch {
+      return Response.json(
+        { ok: false, error: 'invalid_node_body' },
+        { status: 502, headers: { 'x-edgefetch-relay': '1' } },
+      );
+    }
+  }
   return new Response(status === 204 || status === 304 ? null : body, { status, headers });
 }
 

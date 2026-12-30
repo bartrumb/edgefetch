@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"net"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -296,6 +297,24 @@ func (c *Crawler) probeCompanionNotModified(ctx context.Context, targetURL, ifNo
 	return !cancelled && res.Outcome == classify.OutcomeOK && res.Status == http.StatusNotModified && res.CfMitigated == ""
 }
 
+func llmsOriginKey(u *url.URL) string {
+	scheme := strings.ToLower(strings.TrimSpace(u.Scheme))
+	host := politeness.CanonicalHost(u.Hostname())
+	port := strings.TrimSpace(u.Port())
+	if port == "" {
+		switch scheme {
+		case "https":
+			port = "443"
+		case "http":
+			port = "80"
+		}
+	}
+	if port != "" {
+		return scheme + "://" + net.JoinHostPort(host, port)
+	}
+	return scheme + "://" + host
+}
+
 func (c *Crawler) discoverHostLlms(ctx context.Context, pageURL string, opts Options) *extract.LlmsDiscovery {
 	u, err := url.Parse(pageURL)
 	if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" {
@@ -307,6 +326,7 @@ func (c *Crawler) discoverHostLlms(ctx context.Context, pageURL string, opts Opt
 	}
 
 	host := politeness.CanonicalHost(u.Hostname())
+	originKey := llmsOriginKey(u)
 	now := c.Now()
 	c.hostsMu.Lock()
 	if c.llms == nil {
@@ -315,14 +335,16 @@ func (c *Crawler) discoverHostLlms(ctx context.Context, pageURL string, opts Opt
 	lc := c.llms
 	c.hostsMu.Unlock()
 
-	entry, cached := lc.get(host, now)
+	entry, cached := lc.get(originKey, now)
 	if !cached && c.hostStateFor(host).CrawlDelay(now) > llmsProbeMaxCrawlDelay {
 		// Not cached as a skip, so a later request still probes once the robots entry expires or the delay drops.
 		return &extract.LlmsDiscovery{Found: false}
 	}
 	if !cached {
-		doc := c.fetchLlmsIndex(ctx, u, opts)
-		lc.set(host, doc, c.Now().Add(llmsCacheTTL))
+		doc, cacheable := c.fetchLlmsIndex(ctx, u, opts)
+		if cacheable && opts.RobotsEnabled() {
+			lc.set(originKey, doc, c.Now().Add(llmsCacheTTL))
+		}
 		entry = cachedLlmsEntry{doc: doc}
 	}
 	if entry.doc == nil {
@@ -342,18 +364,32 @@ func (c *Crawler) discoverHostLlms(ctx context.Context, pageURL string, opts Opt
 	}
 }
 
-func (c *Crawler) fetchLlmsIndex(ctx context.Context, target *url.URL, opts Options) *extract.LlmsDocument {
+func (c *Crawler) fetchLlmsIndex(ctx context.Context, target *url.URL, opts Options) (*extract.LlmsDocument, bool) {
+	allDefinitive := true
 	for _, candidatePath := range []string{"/llms.txt", "/.well-known/llms.txt"} {
+		if ctx.Err() != nil {
+			allDefinitive = false
+			break
+		}
 		llmsURL := (&url.URL{Scheme: target.Scheme, Host: target.Host, Path: candidatePath}).String()
-		_, raw, ok := c.runAuxiliaryFetchProbe(ctx, llmsURL, "text/markdown", llmsMaxBytes, opts, true, "")
-		if !ok {
+		res, raw, ok := c.runAuxiliaryFetchProbe(ctx, llmsURL, "text/markdown", llmsMaxBytes, opts, true, SameHost)
+		if ok {
+			if doc, valid := extract.ParseLlmsTxt(string(raw), llmsURL); valid {
+				return doc, true
+			}
+			// Definitive 2xx response whose body is not an llms.txt document.
 			continue
 		}
-		if doc, valid := extract.ParseLlmsTxt(string(raw), llmsURL); valid {
-			return doc
+		isDefinitiveMiss := ctx.Err() == nil &&
+			res.CfMitigated == "" &&
+			res.WAF == nil &&
+			res.Outcome != classify.OutcomeChallenge &&
+			(res.Status == http.StatusNotFound || res.Status == http.StatusGone)
+		if !isDefinitiveMiss {
+			allDefinitive = false
 		}
 	}
-	return nil
+	return nil, allDefinitive && ctx.Err() == nil
 }
 
 type companionMarkdownFetch struct {
@@ -1179,7 +1215,7 @@ func (c *Crawler) runBrowserStep(ctx context.Context, r Request, opts Options, s
 		return res
 	}
 
-	rctx, cancel := context.WithTimeout(ctx, time.Duration(opts.TimeoutMs)*time.Millisecond)
+	rctx, cancel := context.WithTimeout(withRobotsEnabled(ctx, opts.RobotsEnabled()), time.Duration(opts.TimeoutMs)*time.Millisecond)
 	defer cancel()
 
 	task := browser.Task{

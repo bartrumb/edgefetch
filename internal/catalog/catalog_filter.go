@@ -151,9 +151,15 @@ func normalizedQueryFields(fields []string) map[string]bool {
 		return nil
 	}
 	out := make(map[string]bool, len(fields))
+	hasNonEmpty := false
 	for _, raw := range fields {
 		for _, f := range strings.Split(raw, ",") {
-			switch strings.ToLower(strings.TrimSpace(f)) {
+			tok := strings.ToLower(strings.TrimSpace(f))
+			if tok == "" {
+				continue
+			}
+			hasNonEmpty = true
+			switch tok {
 			case "title":
 				out["title"] = true
 			case "handle":
@@ -171,14 +177,14 @@ func normalizedQueryFields(fields []string) map[string]bool {
 			}
 		}
 	}
-	if len(out) == 0 {
+	if !hasNonEmpty {
 		return nil
 	}
 	return out
 }
 
 func matchedQueryFields(r CatalogRecord, query string, allowed map[string]bool) []string {
-	want := func(name string) bool { return len(allowed) == 0 || allowed[name] }
+	want := func(name string) bool { return allowed == nil || allowed[name] }
 	var hits []string
 	if want("title") && strings.Contains(strings.ToLower(r.Title), query) {
 		hits = append(hits, "title")

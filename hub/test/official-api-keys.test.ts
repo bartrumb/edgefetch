@@ -590,3 +590,118 @@ test('provider errors, spans and archives do not leak keys or pass as content', 
   assert.equal(scrubbedLong.includes('sec+ret'), false);
 
 });
+
+test('official API connector fallback proactively renews expiring OAuth2 tokens', async () => {
+  const mcpVaultStore = createMemoryMcpVaultStore();
+  const now = 1_700_000_000_000;
+
+  const seedExpired = async (userId: string, id: string, initialAccess: string) => {
+    const sealed = await sealVaultCredentials({
+      vaultMasterKey: TEST_MASTER_KEY,
+      userId,
+      remoteOrigin: 'https://api.data.gov',
+      id,
+      slug: 'api-data-gov',
+      authType: 'oauth2',
+      payload: {
+        kind: 'oauth2',
+        pinnedOrigin: 'https://api.data.gov',
+        oauth: {
+          accessToken: initialAccess,
+          refreshToken: `rt_${id}`,
+          tokenType: 'Bearer',
+          expiresAt: now - 5_000,
+          tokenEndpoint: 'https://api.data.gov/oauth/token',
+          clientId: 'datagov_cid',
+        },
+      },
+    });
+    assert.equal(sealed.ok, true);
+    if (!sealed.ok) throw new Error('seal failed');
+    await mcpVaultStore.upsertServer({
+      id,
+      userId,
+      slug: 'api-data-gov',
+      name: 'api.data.gov OAuth',
+      remoteUrl: 'https://api.data.gov/ed/collegescorecard/v1/schools',
+      remoteOrigin: 'https://api.data.gov',
+      transport: 'streamable-http',
+      authType: 'oauth2',
+      encryptedCredentials: sealed.ciphertext,
+      secretVersion: sealed.secretVersion,
+      authSummary: { authMode: 'oauth2', headerNames: ['Authorization'], maskedBadge: 'OAuth2' },
+      domains: ['api.data.gov'],
+      cachedTools: [],
+      toolCount: 0,
+      enabled: true,
+      lastVerifiedAt: now,
+      lastError: null,
+      createdAt: now,
+      updatedAt: now,
+    });
+    return sealed.ciphertext;
+  };
+
+  // 1. Direct fetchFn triggers proactive OAuth2 refresh and persists rotated credentials
+  const oldCt1 = await seedExpired('gh_oauth_1', 'mcp_dg_1', 'expired_direct_token');
+  let directRefreshes = 0;
+  const directRes = await resolveOfficialApiKey({
+    adapterId: 'college-scorecard',
+    userId: 'gh_oauth_1',
+    mcpVaultStore,
+    vaultMasterKey: TEST_MASTER_KEY,
+    now,
+    fetchFn: async (input) => {
+      assert.equal(String(input), 'https://api.data.gov/oauth/token');
+      directRefreshes++;
+      return Response.json({
+        access_token: 'fresh_direct_oauth_token', // gitleaks:allow
+        refresh_token: 'rt_mcp_dg_1_next',
+        token_type: 'Bearer',
+        expires_in: 3600,
+      });
+    },
+  });
+  assert.equal(directRes.ok, true);
+  if (directRes.ok) {
+    assert.equal(directRes.apiKey, 'fresh_direct_oauth_token');
+    assert.equal(directRes.source, 'vault');
+    assert.equal(directRes.requiresPrivateVisibility, true);
+  }
+  assert.equal(directRefreshes, 1);
+  const updated1 = await mcpVaultStore.getServer('gh_oauth_1', 'api-data-gov');
+  assert.notEqual(updated1?.encryptedCredentials, oldCt1, 'refreshed connector token must be persisted');
+
+  // 2. Env SAFE_PUBLIC_FETCH fallback also renews expiring OAuth2 tokens when fetchFn is not passed directly
+  const oldCt2 = await seedExpired('gh_oauth_2', 'mcp_dg_2', 'expired_env_fetch_token');
+  let envRefreshes = 0;
+  const envFetchRes = await resolveOfficialApiKey({
+    adapterId: 'college-scorecard',
+    userId: 'gh_oauth_2',
+    mcpVaultStore,
+    vaultMasterKey: TEST_MASTER_KEY,
+    now,
+    caller: {
+      env: {
+        SAFE_PUBLIC_FETCH: async (input: RequestInfo | URL) => {
+          assert.equal(String(input), 'https://api.data.gov/oauth/token');
+          envRefreshes++;
+          return Response.json({
+            access_token: 'fresh_env_fetch_oauth_token', // gitleaks:allow
+            refresh_token: 'rt_mcp_dg_2_next',
+            token_type: 'Bearer',
+            expires_in: 3600,
+          });
+        },
+      },
+    },
+  });
+  assert.equal(envFetchRes.ok, true);
+  if (envFetchRes.ok) {
+    assert.equal(envFetchRes.apiKey, 'fresh_env_fetch_oauth_token');
+    assert.equal(envFetchRes.source, 'vault');
+  }
+  assert.equal(envRefreshes, 1);
+  const updated2 = await mcpVaultStore.getServer('gh_oauth_2', 'api-data-gov');
+  assert.notEqual(updated2?.encryptedCredentials, oldCt2);
+});

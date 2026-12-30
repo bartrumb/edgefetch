@@ -935,13 +935,17 @@ func renderTableColumnCell(itemObj map[string]any, col DeclarativeTableColumn, l
 			val = formatUSDCompact(raw)
 		case "int_comma":
 			if f, ok := jsonValueToFloat(raw); ok {
-				val = formatIntComma(int64(math.Round(f)))
+				if n, okN := safeRoundInt64(f); okN {
+					val = formatIntComma(n)
+				}
 			}
 		case "bytes_human":
 			val = formatBytesHuman(raw)
 		case "epoch_ms_date":
-			if f, ok := jsonValueToFloat(raw); ok && f > 0 {
-				val = time.UnixMilli(int64(f)).UTC().Format("2006-01-02")
+			if f, ok := jsonValueToFloat(raw); ok && f > 0 && f <= float64(maxSafeEpochMillisExtract) {
+				if ms, okMS := safeFloatToInt64(f); okMS {
+					val = time.UnixMilli(ms).UTC().Format("2006-01-02")
+				}
 			}
 		case "strip_tags":
 			val = stripTagsInlineLinear(jsonScalarToString(raw))
@@ -1047,13 +1051,11 @@ func reconstructInvertedAbstract(raw any) string {
 			continue
 		}
 		for _, p := range arr {
-			if pf, ok := jsonValueToFloat(p); ok {
+			if pf, ok := jsonValueToFloat(p); ok && pf >= 0 && pf < float64(len(words)) {
 				idx := int(pf)
-				if idx >= 0 && idx < len(words) {
-					words[idx] = token
-					if idx > maxIdx {
-						maxIdx = idx
-					}
+				words[idx] = token
+				if idx > maxIdx {
+					maxIdx = idx
 				}
 			}
 		}
@@ -1349,7 +1351,9 @@ func formatExtractedJSONValue(raw any, spec DeclarativeVarSpec, origURL string) 
 	switch spec.Format {
 	case "int_comma":
 		if f, ok := jsonValueToFloat(raw); ok {
-			return formatIntComma(int64(math.Round(f)))
+			if n, okN := safeRoundInt64(f); okN {
+				return formatIntComma(n)
+			}
 		}
 		return ""
 	case "usd_compact":
@@ -1367,7 +1371,10 @@ func formatExtractedJSONValue(raw any, spec DeclarativeVarSpec, origURL string) 
 			if !ok {
 				continue
 			}
-			n := int64(f)
+			n, okN := safeFloatToInt64(f)
+			if !okN {
+				continue
+			}
 			if idx == 0 {
 				parts = append(parts, strconv.FormatInt(n, 10))
 			} else {
@@ -1419,13 +1426,17 @@ func formatExtractedJSONValue(raw any, spec DeclarativeVarSpec, origURL string) 
 		}
 		return strings.Join(keys, sep)
 	case "epoch_sec_date":
-		if f, ok := jsonValueToFloat(raw); ok && f > 0 {
-			return time.Unix(int64(f), 0).UTC().Format("2006-01-02")
+		if f, ok := jsonValueToFloat(raw); ok && f > 0 && f <= float64(maxSafeEpochSecsExtract) {
+			if sec, okS := safeFloatToInt64(f); okS {
+				return time.Unix(sec, 0).UTC().Format("2006-01-02")
+			}
 		}
 		return ""
 	case "epoch_ms_date":
-		if f, ok := jsonValueToFloat(raw); ok && f > 0 {
-			return time.UnixMilli(int64(f)).UTC().Format("2006-01-02")
+		if f, ok := jsonValueToFloat(raw); ok && f > 0 && f <= float64(maxSafeEpochMillisExtract) {
+			if ms, okMS := safeFloatToInt64(f); okMS {
+				return time.UnixMilli(ms).UTC().Format("2006-01-02")
+			}
 		}
 		return ""
 	case "bytes_human":
@@ -1787,7 +1798,10 @@ func formatUSDCompact(v any) string {
 		return fmt.Sprintf("%s$%.2fM", sign, abs/1e6)
 	}
 	if abs >= 1e3 {
-		return fmt.Sprintf("%s$%s", sign, formatIntComma(int64(math.Round(abs))))
+		if n, okN := safeRoundInt64(abs); okN {
+			return fmt.Sprintf("%s$%s", sign, formatIntComma(n))
+		}
+		return ""
 	}
 	return fmt.Sprintf("%s$%.2f", sign, abs)
 }
@@ -1800,7 +1814,11 @@ func formatUSDPerMillionTokens(v any) string {
 	if num == 0 {
 		return "$0.00 / 1M tokens"
 	}
-	return fmt.Sprintf("$%.2f / 1M tokens", num*1_000_000.0)
+	scaled := num * 1_000_000.0
+	if math.IsNaN(scaled) || math.IsInf(scaled, 0) {
+		return ""
+	}
+	return fmt.Sprintf("$%.2f / 1M tokens", scaled)
 }
 
 func stripLeadingMarkdownH1(md string) string {

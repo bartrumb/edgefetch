@@ -485,7 +485,7 @@ func (s *ATSPreFetchSpec) formatAshbyFeed(feed io.Reader, rawBody, origURL strin
 	returned := len(records)
 	truncated := salvaged || total > s.reqOffset+returned
 	nextOffsetVal := s.reqOffset + returned
-	hasNextCursor := truncated && (salvaged || nextOffsetVal < total)
+	hasNextCursor := truncated && returned > 0 && (salvaged || nextOffsetVal < total)
 	if len(records) > maxMarkdownBullets {
 		lines = append(lines, fmt.Sprintf("- *... and %d additional open roles in `jobs[]`*", len(records)-maxMarkdownBullets))
 	}
@@ -938,8 +938,8 @@ func (s *ATSPreFetchSpec) formatGreenhouseBoard(rawBody string) *ATSFormattedRes
 	lines = append(lines, bulletLines...)
 
 	returned := len(records)
-	nextOffsetVal := s.reqOffset + returned
-	truncated := total > nextOffsetVal
+	nextOffsetVal := min(jobsCount, s.reqOffset+maxBoardRecords)
+	truncated := total > nextOffsetVal && nextOffsetVal > s.reqOffset
 	if len(records) > maxMarkdownBullets {
 		lines = append(lines, fmt.Sprintf("- *... and %d additional open roles in `jobs[]`*", len(records)-maxMarkdownBullets))
 	}

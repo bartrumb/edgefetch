@@ -67,7 +67,7 @@ func (r *Renderer) Execute(ctx context.Context, task Task) (out Output, retErr e
 		failed := retErr != nil && out.SessionID == "" && !resumed
 		// A challenge always ends the session: an open tab would keep running the challenge script until the next turn.
 		challenged := errors.Is(retErr, ErrChallengeDetected)
-		r.leaveSession(cdp, sess, !task.KeepSession || task.CloseSession || failed || challenged)
+		r.leaveSession(cdp, sess, !task.KeepSession || task.CloseSession || failed || challenged || sess.isObserverOverflowed())
 	}()
 	// Deferred later, so it runs first: the error it sets decides whether the session is closed above.
 	defer func() {

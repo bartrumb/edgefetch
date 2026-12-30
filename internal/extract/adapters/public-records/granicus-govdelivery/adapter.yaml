@@ -151,6 +151,7 @@ htmlRoutes:
             - op: when
               when:
                 op: matches
+                ignoreCase: true
                 value: (?:error\.aspx|/(?:login|signin|sign-in|404|error|not-found|page-not-found)(?:$|[/?#]))
               then: "1"
               else: ""
@@ -169,6 +170,7 @@ htmlRoutes:
           steps:
             - op: regex
               mode: capture
+              ignoreCase: true
               pattern: govdelivery\.com
         _pfProbe:
           regexExtract:

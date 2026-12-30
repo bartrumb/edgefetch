@@ -51,7 +51,11 @@ func (c *call) rank() FilterAndRankResult {
 // addLimitNotes explains what the call left out, and how to get the rest.
 func (c *call) addLimitNotes() {
 	if c.boardCut && c.nextCursor != "" && !c.noted("cursor:") {
-		c.note(fmt.Sprintf("Board listing was cut short; pass `cursor: \"%s\"` (or `boardOffset: %s`) to fetch the next page.", c.nextCursor, c.nextCursor))
+		if n, err := strconv.Atoi(c.nextCursor); err == nil && n >= 0 && strconv.Itoa(n) == c.nextCursor {
+			c.note(fmt.Sprintf("Board listing was cut short; pass `cursor: \"%s\"` (or `boardOffset: %d`) to fetch the next page.", c.nextCursor, n))
+		} else {
+			c.note(fmt.Sprintf("Board listing was cut short; pass `cursor: \"%s\"` to fetch the next page.", c.nextCursor))
+		}
 	}
 	if c.remaining != nil {
 		c.note(fmt.Sprintf("Checked %d candidate job board(s)/posting(s) in this call; %d more remain. "+

@@ -137,6 +137,8 @@ jobs:
           CALLER_TOKEN: ${{ secrets.EDGEFETCH_CALLER_TOKEN }}
           GITHUB_MODELS_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           AUTOHEAL_LLM_API_KEY: ${{ secrets.AUTOHEAL_LLM_API_KEY }}
+          AUTOHEAL_LLM_URL: ${{ secrets.AUTOHEAL_LLM_URL || vars.AUTOHEAL_LLM_URL }}
+          AUTOHEAL_LLM_MODEL: ${{ secrets.AUTOHEAL_LLM_MODEL || vars.AUTOHEAL_LLM_MODEL }}
         run: |
           set -euo pipefail
           CLI_ARGS=""
@@ -227,7 +229,7 @@ jobs:
           bash scripts/generated-guard.sh origin/main HEAD
 
           AUTH_HEADER="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 | tr -d '\n')"
-          git -c "http.https://github.com/.extraheader=${AUTH_HEADER}" push origin "HEAD:refs/heads/${BRANCH}"
+          GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0="http.https://github.com/.extraheader" GIT_CONFIG_VALUE_0="${AUTH_HEADER}" git push origin "HEAD:refs/heads/${BRANCH}"
 
           node -e '
             const fs = require("node:fs");

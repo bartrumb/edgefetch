@@ -140,8 +140,13 @@ func (s *ATSPreFetchSpec) formatLeverBoard(rawBody string) *ATSFormattedResult {
 	}
 
 	returned := len(records)
-	nextOffsetVal := s.reqOffset + returned
-	truncated := total > nextOffsetVal || fullPage
+	var nextOffsetVal int
+	if s.serverPaged {
+		nextOffsetVal = s.reqOffset + len(jobsAny)
+	} else {
+		nextOffsetVal = start + (end - start)
+	}
+	truncated := (total > nextOffsetVal || fullPage) && nextOffsetVal > s.reqOffset
 	if len(records) > maxMarkdownBullets {
 		lines = append(lines, fmt.Sprintf("- *... and %d additional open roles in `jobs[]`*", len(records)-maxMarkdownBullets))
 	}
@@ -152,12 +157,16 @@ func (s *ATSPreFetchSpec) formatLeverBoard(rawBody string) *ATSFormattedResult {
 	if truncated {
 		nextCur = strconv.Itoa(nextOffsetVal)
 	}
+	var totalPtr *int
+	if !fullPage {
+		totalPtr = intPtr(total)
+	}
 	return &ATSFormattedResult{
 		Title:      fmt.Sprintf("%s Jobs (%s)", s.org, countLabel),
 		Markdown:   strings.Join(lines, "\n"),
 		Links:      links,
 		Jobs:       records,
-		Total:      intPtr(total),
+		Total:      totalPtr,
 		Returned:   intPtr(returned),
 		Truncated:  boolPtr(truncated),
 		NextCursor: nextCur,

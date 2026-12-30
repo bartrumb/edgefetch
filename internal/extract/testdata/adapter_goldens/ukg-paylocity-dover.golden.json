@@ -154,7 +154,7 @@
       "returned": 2,
       "truncated": false
     },
-    "damaged": "54c3818bd188fe61"
+    "damaged": "c62d2dac75c9e61a"
   },
   {
     "fixture": "feed-array.json",
@@ -248,7 +248,7 @@
       "returned": 6,
       "truncated": true
     },
-    "damaged": "e6d0114d6ff72d24"
+    "damaged": "8e9557cfd770d876"
   },
   {
     "fixture": "feed-board.json",

@@ -361,7 +361,12 @@ export async function storeConnectorTest(
   test: ConnectorTest,
   vaultStore: McpVaultStore,
 ): Promise<PublicMcpServerSummary> {
-  const { row, server } = callCoreWasm<ConnectorRow>('mcp_connector_row', { existing, test, nowMs: Date.now() });
-  await vaultStore.upsertServer(row);
+  const latest = await vaultStore.getServer(existing.userId, existing.id);
+  const { row, server } = callCoreWasm<ConnectorRow>('mcp_connector_row', {
+    existing: latest ?? existing,
+    test,
+    nowMs: Date.now(),
+  });
+  if (latest) await vaultStore.upsertServer(row);
   return server;
 }

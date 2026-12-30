@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
+	"sort"
 	"strconv"
 	"strings"
 )
@@ -72,7 +73,9 @@ func regulatorsHealthStringVal(v any) string {
 			return ""
 		}
 		if tv == math.Trunc(tv) {
-			return strconv.FormatInt(int64(tv), 10)
+			if n, ok := safeFloatToInt64(tv); ok {
+				return strconv.FormatInt(n, 10)
+			}
 		}
 		return strconv.FormatFloat(tv, 'f', -1, 64)
 	case int:
@@ -304,7 +307,6 @@ func (f *priceFileJSON) readTextList(dst *[]string, maxLen int, allowNumber bool
 // readSample hands the objects of an array to add until the sample is full. A full sample ends the read: the rest of a
 // large file would cost time and change nothing.
 func (f *priceFileJSON) readSample(sample *priceFileSample, add func(item map[string]any)) bool {
-	f.recognized = true
 	tok, err := f.dec.Token()
 	if err != nil {
 		return false
@@ -312,6 +314,7 @@ func (f *priceFileJSON) readSample(sample *priceFileSample, add func(item map[st
 	if tok != json.Delim('[') {
 		return tok != json.Delim('{') // an object here is malformed, and its keys are not the file's
 	}
+	f.recognized = true
 	for f.dec.More() && !sample.full() {
 		var item map[string]any
 		if f.dec.Decode(&item) != nil {
@@ -423,7 +426,11 @@ func (f *priceFileJSON) addFile(item map[string]any) {
 	if name == "" && downloadURL == "" {
 		return
 	}
-	nameCell := escapeDeclMarkdownBrackets(name)
+	label := name
+	if label == "" {
+		label = downloadURL
+	}
+	nameCell := escapeDeclMarkdownBrackets(label)
 	if downloadURL != "" {
 		regulatorsHealthAddLink(&f.links, f.seenLinks, downloadURL, f.origURL)
 		nameCell = "[" + nameCell + "](" + downloadURL + ")"
@@ -540,11 +547,17 @@ func regulatorsHealthFormatCMSMRFCSV(rawBody, origURL string) (*DeclarativeForma
 		if err1 != nil {
 			return nil, false
 		}
-		getMeta := func(keys ...string) string {
+		metaKeys := make([]string, 0, len(metaHeaders))
+		for hName := range metaHeaders {
+			metaKeys = append(metaKeys, hName)
+		}
+		sort.Strings(metaKeys)
+		getMeta := func(maxLen int, keys ...string) string {
 			for _, k := range keys {
-				for hName, idx := range metaHeaders {
+				for _, hName := range metaKeys {
+					idx := metaHeaders[hName]
 					if (hName == k || strings.HasPrefix(hName, k+"|")) && idx < len(row1) {
-						if v := strings.TrimSpace(row1[idx]); v != "" {
+						if v := regulatorsHealthPlain(row1[idx], maxLen); v != "" {
 							return v
 						}
 					}
@@ -553,13 +566,13 @@ func regulatorsHealthFormatCMSMRFCSV(rawBody, origURL string) (*DeclarativeForma
 			return ""
 		}
 
-		hospName := getMeta("hospital_name")
-		lastUpd := getMeta("last_updated_on")
-		version := getMeta("version")
-		locName := getMeta("location_name")
-		hospAddr := getMeta("hospital_address")
-		npi := getMeta("type_2_npi")
-		licenseNum := getMeta("license_number")
+		hospName := getMeta(200, "hospital_name")
+		lastUpd := getMeta(64, "last_updated_on")
+		version := getMeta(32, "version")
+		locName := getMeta(160, "location_name")
+		hospAddr := getMeta(200, "hospital_address")
+		npi := getMeta(32, "type_2_npi")
+		licenseNum := getMeta(64, "license_number")
 
 		var chargeHeaders []string
 		if row2, err2 := r.Read(); err2 == nil {
@@ -573,10 +586,10 @@ func regulatorsHealthFormatCMSMRFCSV(rawBody, origURL string) (*DeclarativeForma
 			for i, h := range chargeHeaders {
 				chIdx[strings.ToLower(strings.TrimSpace(h))] = i
 			}
-			getCell := func(row []string, candidates ...string) string {
+			getCell := func(row []string, maxLen int, candidates ...string) string {
 				for _, c := range candidates {
 					if idx, ok := chIdx[c]; ok && idx < len(row) {
-						if v := strings.TrimSpace(row[idx]); v != "" {
+						if v := regulatorsHealthPlain(row[idx], maxLen); v != "" {
 							return v
 						}
 					}
@@ -589,11 +602,11 @@ func regulatorsHealthFormatCMSMRFCSV(rawBody, origURL string) (*DeclarativeForma
 					// Tolerate io.EOF or truncated quote at the 2 MiB boundary.
 					break
 				}
-				desc := getCell(crow, "description")
-				code := getCell(crow, "code|1", "code")
-				codeType := getCell(crow, "code|1|type", "code_type")
-				gross := getCell(crow, "standard_charge|gross", "gross_charge")
-				cash := getCell(crow, "standard_charge|discounted_cash", "discounted_cash")
+				desc := getCell(crow, 200, "description")
+				code := getCell(crow, 40, "code|1", "code")
+				codeType := getCell(crow, 32, "code|1|type", "code_type")
+				gross := getCell(crow, 24, "standard_charge|gross", "gross_charge")
+				cash := getCell(crow, 24, "standard_charge|discounted_cash", "discounted_cash")
 				if desc == "" && code == "" {
 					continue
 				}

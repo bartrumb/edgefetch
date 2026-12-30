@@ -4,13 +4,14 @@ import {
   readArtifactSetText,
   scanArtifactSet,
 } from './artifact-set';
-import { bytesToBase64, encodeBodyForWire } from './bytes';
+import { bytesToBase64, encodeBodyForWire, readCapped } from './bytes';
 import { cleanMarkdown } from './clean-markdown';
 import { type Checkpoint, cleanPage } from './markdown-checks';
 import { getActiveCallerAuthContext } from './oauth';
 import {
   type ArtifactRetention,
   type ArtifactVisibility,
+  MAX_ARTIFACT_CONTENT_BYTES,
   r2DerivedKey,
   r2PrivateDerivedKey,
   readVerifiedArtifactFromR2,
@@ -121,7 +122,23 @@ async function findMarkdown(
     (!privateOnly && (await bucket.get(r2DerivedKey(SCRAPE_PIPELINE_VERSION, 'markdown', contentSha256)))) ||
     null;
   if (!obj) return null;
-  const clean = await cleanMarkdown(new Uint8Array(await obj.arrayBuffer()), {
+  if (typeof obj.size === 'number' && obj.size > MAX_ARTIFACT_CONTENT_BYTES) {
+    await obj.body?.cancel().catch(() => undefined);
+    return null;
+  }
+  let rawBytes: Uint8Array;
+  if (obj.body) {
+    try {
+      rawBytes = await readCapped(obj.body, MAX_ARTIFACT_CONTENT_BYTES);
+    } catch {
+      return null;
+    }
+  } else {
+    const buf = await obj.arrayBuffer();
+    if (buf.byteLength > MAX_ARTIFACT_CONTENT_BYTES) return null;
+    rawBytes = new Uint8Array(buf);
+  }
+  const clean = await cleanMarkdown(rawBytes, {
     key: contentSha256,
     cleaned: Number(obj.customMetadata?.pipelineVersion) >= SCRAPE_PIPELINE_VERSION,
     userId,

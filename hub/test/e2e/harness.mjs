@@ -108,7 +108,13 @@ function splitMigrationStatements(sql) {
   return sql
     .replace(/\r\n/g, '\n')
     .split(/\n\s*\n/)
-    .map((s) => s.trim())
+    .map((s) =>
+      s
+        .split('\n')
+        .filter((line) => !line.trim().startsWith('--'))
+        .join('\n')
+        .trim(),
+    )
     .filter(Boolean);
 }
 

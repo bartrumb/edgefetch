@@ -77,11 +77,13 @@ export const handleBatchScrapeJob = callerRoute(
   async ({ method, id, userId }) => {
     const job = getBatchScrapeStatus(id, userId);
     if (method === 'DELETE') {
+      const priorStatus = job?.status ?? '';
       const found = cancelBatchScrape(id, userId);
       const reply = callCoreWasm<{ httpStatus: number; isPrivate: boolean; body: Record<string, unknown> }>('batch_reply', {
         action: 'cancel',
         found,
         id,
+        status: priorStatus,
         visibility: job?.visibility ?? '',
       });
       return { status: reply.httpStatus, body: reply.body, isPrivate: reply.isPrivate };

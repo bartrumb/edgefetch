@@ -1,8 +1,9 @@
 async function loadPolicyCard() {
   const { status, out } = await adminApi('GET', '/admin/api/policies');
+  if (status === 401) { location.reload(); return; }
   const tbody = el('policy-tbody');
   if (status !== 200 || !out.ok) {
-    tbody.innerHTML = '<tr><td colspan="5" class="muted">' + esc(out.error || ('HTTP ' + status)) + '</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="5" class="muted">' + esc(apiErr(status, out)) + '</td></tr>';
     return;
   }
   const users = (lastStateData && Array.isArray(lastStateData.users)) ? lastStateData.users : [];
@@ -30,22 +31,25 @@ async function loadPolicyCard() {
 
 el('policy-form').addEventListener('submit', async (ev) => {
   ev.preventDefault();
-  const { out } = await adminApi('POST', '/admin/api/policies', {
+  const { status, out } = await adminApi('POST', '/admin/api/policies', {
     subject: el('pol-subject').value,
     resource: el('pol-resource').value.trim(),
     effect: el('pol-effect').value,
   });
-  el('policy-status').textContent = out.ok ? 'Rule saved.' : ('Error: ' + (out.message || out.error));
-  if (out.ok) el('pol-resource').value = '';
+  if (status === 401) { location.reload(); return; }
+  const ok = status >= 200 && status < 400 && out.ok;
+  el('policy-status').textContent = ok ? 'Rule saved.' : ('Error: ' + apiErr(status, out));
+  if (ok) el('pol-resource').value = '';
   loadPolicyCard();
 });
 el('policy-tbody').addEventListener('click', async (ev) => {
   const btn = ev.target.closest('[data-policy-del-subject]');
   if (!btn) return;
-  const { out } = await adminApi('DELETE', '/admin/api/policies', {
+  const { status, out } = await adminApi('DELETE', '/admin/api/policies', {
     subject: btn.getAttribute('data-policy-del-subject'),
     resource: btn.getAttribute('data-policy-del-resource'),
   });
-  el('policy-status').textContent = out.ok ? 'Rule deleted.' : ('Error: ' + (out.message || out.error));
+  if (status === 401) { location.reload(); return; }
+  el('policy-status').textContent = (status >= 200 && status < 400 && out.ok) ? 'Rule deleted.' : ('Error: ' + apiErr(status, out));
   loadPolicyCard();
 });

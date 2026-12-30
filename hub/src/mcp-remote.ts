@@ -352,9 +352,10 @@ class LegacySseSession {
     }
     // Most servers answer 202 and reply on the stream. Some put the reply in the response.
     const body = await readBody(x, response);
-    if (body.ok && body.text.trim()) {
+    if (!body.ok) return body;
+    if (body.text.trim()) {
       const reply = readReply(x, response, body.text, rpc.id, { ...(opts.call ? { call: opts.call } : {}) });
-      if (reply?.ok) return reply;
+      if (reply) return reply;
     }
     if (!response.ok) return failed('http', response.status);
 

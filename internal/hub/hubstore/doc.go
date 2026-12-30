@@ -28,6 +28,7 @@ const (
 	MaxArtifactStoredBytes  = 18 << 20
 	MaxScrapeCacheEntries   = 2048
 	MaxTrackedHostRecords   = 4096
+	MaxMemArtifactRecords   = 4096
 )
 
 var (
@@ -80,6 +81,10 @@ func sanitizeIdentifier(raw, fallback string, maxLen int) string {
 	return fallback
 }
 
+func hashedUserNamespace(userID string) string {
+	return sha256Hex([]byte(userID))[:24]
+}
+
 func atomicWriteFile(destPath string, data []byte) error {
 	dir := filepath.Dir(destPath)
 	if err := os.MkdirAll(dir, 0o700); err != nil {
@@ -92,16 +97,18 @@ func atomicWriteFile(destPath string, data []byte) error {
 	tmp := f.Name()
 	_ = f.Chmod(0o600)
 	_, wErr := f.Write(data)
-	if err := errors.Join(wErr, f.Sync(), f.Close()); err != nil {
+	var sErr error
+	if wErr == nil {
+		sErr = f.Sync()
+	}
+	cErr := f.Close()
+	if err := errors.Join(wErr, sErr, cErr); err != nil {
 		_ = os.Remove(tmp)
 		return err
 	}
-	if os.Rename(tmp, destPath) != nil {
-		_ = os.Remove(destPath)
-		if err := os.Rename(tmp, destPath); err != nil {
-			_ = os.Remove(tmp)
-			return err
-		}
+	if err := replaceFile(tmp, destPath); err != nil {
+		_ = os.Remove(tmp)
+		return err
 	}
 	return nil
 }

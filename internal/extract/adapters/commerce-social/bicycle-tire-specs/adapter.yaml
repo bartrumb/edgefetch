@@ -425,7 +425,7 @@ htmlRoutes:
           steps:
             - op: regex
               mode: findAll
-              pattern: (?i)\b(\d{2,4}(?:\.\d+)?)\s*(?:g|grams|kg)\b
+              pattern: (?i)\b((?:\d{2,4}(?:\.\d+)?\s*(?:g|grams)|\d{1,2}(?:\.\d+)?\s*kg))\b
               group: 1
               dedupe: true
               limit: 8

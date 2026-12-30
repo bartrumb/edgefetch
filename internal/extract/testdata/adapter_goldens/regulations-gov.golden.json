@@ -616,7 +616,7 @@
       "markdown": "# EPA-HQ-OAR-2023-0072 Rulemaking Docket\n\n- **agency**: Environmental Protection Agency\n- **docket type**: Rulemaking\n\nPublic comments and supporting technical analyses for Clean Air Act section 111 standards.",
       "records": [
         {
-          "source": "regulations.gov",
+          "source": "regulations-gov",
           "title": "EPA-HQ-OAR-2023-0072 Rulemaking Docket",
           "url": "https://www.regulations.gov/docket/EPA-HQ-OAR-2023-0072"
         }
@@ -625,7 +625,7 @@
       "returned": 1,
       "truncated": false
     },
-    "damaged": "ad679618c3c6e1c9"
+    "damaged": "0dec696f00e76a2f"
   },
   {
     "fixture": "html-fallback.json",

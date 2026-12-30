@@ -296,10 +296,21 @@ async function checkState(s: SignIn): Promise<{ sealed: SealedGitHubState; callb
   return { sealed, callback };
 }
 
+const GITHUB_API_TIMEOUT_MS = 10_000;
+
+function gitHubFetch(env: GitHubAuthEnv): (url: string, options: unknown) => Promise<Response> {
+  const customFetch = resolveGitHubSafeFetch(env);
+  return (url, options) => {
+    const init = (options ?? {}) as RequestInit;
+    return customFetch(url, init.signal ? init : { ...init, signal: AbortSignal.timeout(GITHUB_API_TIMEOUT_MS) });
+  };
+}
+
 async function exchangeCode(s: SignIn, sealed: SealedGitHubState, callback: URLSearchParams): Promise<string> {
   const client: oauth.Client = { client_id: signInSettings(s.env).clientId };
+  let reply: Response | undefined;
   try {
-    const reply = await oauth.authorizationCodeGrantRequest(
+    reply = await oauth.authorizationCodeGrantRequest(
       GITHUB_AS,
       client,
       oauth.ClientSecretPost(s.env.GITHUB_CLIENT_SECRET!.trim()),
@@ -308,17 +319,17 @@ async function exchangeCode(s: SignIn, sealed: SealedGitHubState, callback: URLS
       sealed.codeVerifier,
       {
         headers: { accept: 'application/json', 'user-agent': 'EdgeFetch-Hub' },
-        [oauth.customFetch]: resolveGitHubSafeFetch(s.env),
+        [oauth.customFetch]: gitHubFetch(s.env),
       },
     );
     return (await oauth.processAuthorizationCodeResponse(GITHUB_AS, client, reply)).access_token;
   } catch {
+    await reply?.body?.cancel().catch(() => undefined);
     throw endedBy('token_exchange_failed');
   }
 }
 
 function askGitHub(s: SignIn, accessToken: string, path: string): Promise<Response> {
-  const customFetch = resolveGitHubSafeFetch(s.env);
   return oauth.protectedResourceRequest(
     accessToken,
     'GET',
@@ -329,7 +340,7 @@ function askGitHub(s: SignIn, accessToken: string, path: string): Promise<Respon
       'x-github-api-version': '2022-11-28',
     }),
     undefined,
-    { [oauth.customFetch]: (url, options) => customFetch(url, options as unknown as RequestInit) },
+    { [oauth.customFetch]: gitHubFetch(s.env) },
   );
 }
 
@@ -337,7 +348,11 @@ function askGitHub(s: SignIn, accessToken: string, path: string): Promise<Respon
 async function readGitHub(s: SignIn, accessToken: string, path: string): Promise<{ status: number; body: string }> {
   try {
     const reply = await askGitHub(s, accessToken, path);
-    return { status: reply.status, body: reply.status === 200 ? await reply.text() : '' };
+    if (reply.status !== 200) {
+      await reply.body?.cancel().catch(() => undefined);
+      return { status: reply.status, body: '' };
+    }
+    return { status: reply.status, body: await reply.text() };
   } catch {
     return { status: 0, body: '' };
   }

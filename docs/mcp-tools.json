@@ -467,7 +467,7 @@
         },
         "actions": {
           "type": "array",
-          "maxItems": 25,
+          "maxItems": 50,
           "description": "Optional browser actions to run before scraping (wait, click, write, fill, press, scroll, hover, observe, screenshot, scrape, executeJavascript, pdf).",
           "items": {
             "type": "object"
@@ -1048,7 +1048,7 @@
         },
         "actions": {
           "type": "array",
-          "maxItems": 25,
+          "maxItems": 50,
           "items": {
             "type": "object",
             "properties": {

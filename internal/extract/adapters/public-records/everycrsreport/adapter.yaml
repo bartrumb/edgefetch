@@ -71,14 +71,18 @@ dslV2:
     latestSummary:
       paths:
         - versions.0.summary
-      sliceMax: 1600
-      trim: true
+      steps:
+        - op: trim
+        - op: truncate
+          maxChars: 1600
+          ellipsis: "…"
     descSummary:
       coalesceVars:
         - latestSummary
       steps:
         - op: truncate
           maxChars: 500
+          ellipsis: "…"
     latestSourceLink:
       paths:
         - versions.0.sourceLink

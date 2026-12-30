@@ -14,11 +14,20 @@ import {
 } from './storage';
 import { callCoreWasm } from './wasm-bridge';
 
-/** When each object was last stored. */
-const recentUploads = new SizeCappedCache<number>(1_024);
+/** When each object was last stored, scoped per R2Bucket. */
+let recentUploadsByBucket = new WeakMap<object, SizeCappedCache<number>>();
+
+function recentUploadsFor(bucket: R2Bucket): SizeCappedCache<number> {
+  let cache = recentUploadsByBucket.get(bucket);
+  if (!cache) {
+    cache = new SizeCappedCache<number>(1_024);
+    recentUploadsByBucket.set(bucket, cache);
+  }
+  return cache;
+}
 
 export function resetRecentArtifactUploadsForTests(): void {
-  recentUploads.clear();
+  recentUploadsByBucket = new WeakMap();
   resetDecodedArtifactsForTests();
 }
 
@@ -231,6 +240,7 @@ export async function handleAgentArtifactUpload(params: {
     return times.addTo(res);
   }
 
+  const uploads = recentUploadsFor(bucket);
   const key = r2ArtifactKey(retention, blobSha256);
   // Confirm with the job DO only after R2 dedupe/put succeeds, and always honor its refusal so failed puts never record state.
   const finishStored = async (copy: StoredCopy, step: string, isNew = false): Promise<Response> => {
@@ -238,12 +248,12 @@ export async function handleAgentArtifactUpload(params: {
     const confirmed = await confirm();
     times.done('confirm');
     if (!confirmed.ok) return refuse(confirmed);
-    if (copy.uploadedAt !== undefined) recentUploads.set(copy.key, copy.uploadedAt);
+    if (copy.uploadedAt !== undefined) uploads.set(copy.key, copy.uploadedAt);
     rememberDecodedArtifact(bucket, { retention: copy.retention, blobSha256, contentSha256, bytes: content }, now);
     return times.addTo(Response.json({ ok: true, stored: isNew, deduplicated: !isNew, key: copy.key }));
   };
 
-  const uploadedAt = recentUploads.get(key);
+  const uploadedAt = uploads.get(key);
   if (uploadedAt !== undefined && now - uploadedAt < claim.rewriteAfterMs[retention]) return finishStored({ key, retention, uploadedAt }, 'cache');
   const row = await rowLookup;
   if (metaDb) times.done('meta');
@@ -294,10 +304,11 @@ async function storeSetPart(p: {
     if (!index.ok) return Response.json({ error: index.error, message: index.message }, { status: index.status });
     part = { setIndex: { summary: index.summary, blocks: index.blockTuples } };
   }
+  const uploads = recentUploadsFor(bucket);
   const key = r2SetPartKey(kind, retention, blobSha256, p.userId);
   // Its own entry: for an ordinary artifact the time is when it was last seen, not when it was last written.
   const writtenKey = `set-part:${key}`;
-  const writtenAt = recentUploads.get(writtenKey);
+  const writtenAt = uploads.get(writtenKey);
   const fresh = writtenAt !== undefined && now - writtenAt < rewriteAfterMs[retention];
   if (!fresh) {
     try {
@@ -309,7 +320,7 @@ async function storeSetPart(p: {
     } catch {
       return Response.json({ error: 'r2_put_failed' }, { status: 503 });
     }
-    recentUploads.set(writtenKey, now);
+    uploads.set(writtenKey, now);
   }
   // Confirm with the job DO only after R2 holds the object, so a failed put never registers missing blocks/sets.
   const confirmed = await p.confirm({ setPart: kind, ...part });

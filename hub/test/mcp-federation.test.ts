@@ -10,6 +10,7 @@ import { LocalAgentHubCoordinator, NodeFsR2Bucket } from './stubs/cf-storage-moc
 import { capturedFixtureResponse, capturedSiteReplies, loadCapturedFixture } from './helpers/captured-fixtures.ts';
 import { handleAdminRoute } from '../src/admin.ts';
 import { loadAgentRun, startOrExecuteAgentCall } from '../src/agent-runner.ts';
+import { withServerCredentials } from '../src/mcp-credentials.ts';
 import {
   executeFederatedMcpQuery,
 } from '../src/mcp-federation.ts';
@@ -18,9 +19,10 @@ import {
   isSafePublicHttpsUrl,
   resetMcpRegistryCacheForTests,
 } from '../src/mcp-registry.ts';
+import { sendRemoteMcpRpc, startRemoteMcpExchange } from '../src/mcp-remote.ts';
 import { completeDownstreamMcpOAuthCallback, startDownstreamMcpOAuth } from '../src/mcp-oauth.ts';
-import { resolveCallerUserId, sealVaultCredentials, unsealVaultCredentials } from '../src/mcp-vault.ts';
-import { createSqliteOAuthStore, OAUTH_SQLITE_SCHEMA } from '../src/oauth.ts';
+import { resolveCallerUserId, sealVaultCredentials, storeConnectorTest, type StoredMcpServerRow, unsealVaultCredentials } from '../src/mcp-vault.ts';
+import { ADMIN_COOKIE_NAME, createAdminSessionValue, createSqliteOAuthStore, OAUTH_SQLITE_SCHEMA } from '../src/oauth.ts';
 import { detectPromptInjection } from '../src/markdown-checks.ts';
 import { DatabaseSync } from 'node:sqlite';
 import { createMemoryMcpVaultStore } from './support/stores.ts';
@@ -1848,4 +1850,405 @@ test('executeFederatedMcpQuery enforces mcp:call scope including padded action n
     assert.equal(out.status, 403, `action=${JSON.stringify(action)} should return 403`);
     assert.equal(out.body.error, 'insufficient_scope', `action=${JSON.stringify(action)} should report insufficient_scope`);
   }
+});
+
+test('concurrently deleted MCP connectors are never resurrected by list_tools, storeConnectorTest, or OAuth renewal fallback', async () => {
+  const vaultStore = createMemoryMcpVaultStore();
+  const baseRow: StoredMcpServerRow = {
+    id: 'mcp_del_race',
+    userId: 'gh_race',
+    slug: 'ephemeral',
+    name: 'Ephemeral MCP',
+    remoteUrl: 'https://mcp.ephemeral.example/mcp',
+    remoteOrigin: 'https://mcp.ephemeral.example',
+    transport: 'streamable-http',
+    authType: 'none',
+    encryptedCredentials: null,
+    authSummary: { authMode: 'none', headerNames: [], maskedBadge: '' },
+    domains: [],
+    cachedTools: [],
+    toolCount: 0,
+    enabled: true,
+    lastVerifiedAt: null,
+    lastError: null,
+    createdAt: 1000,
+    updatedAt: 1000,
+  };
+
+  // 1. list_tools succeeding after concurrent delete must NOT re-insert the row
+  await vaultStore.upsertServer({ ...baseRow });
+  const listOk = await executeFederatedMcpQuery({
+    userId: 'gh_race',
+    scopes: ['mcp:call'],
+    input: { action: 'list_tools', server: 'ephemeral', refresh: true },
+    vaultStore,
+    vaultMasterKey: TEST_VAULT_KEY,
+    fetchFn: async (_input, init) => {
+      const rpc = JSON.parse(String(init?.body ?? '{}')) as { id?: string; method: string };
+      if (rpc.method === 'initialize') return Response.json({ jsonrpc: '2.0', id: rpc.id, result: {} });
+      await vaultStore.deleteServer('gh_race', 'ephemeral');
+      return Response.json({ jsonrpc: '2.0', id: rpc.id, result: { tools: [{ name: 'ping', inputSchema: { type: 'object' } }] } });
+    },
+    selfHost: 'hub.example',
+  });
+  assert.equal(listOk.status, 200);
+  assert.equal(await vaultStore.getServer('gh_race', 'ephemeral'), null, 'deleted connector must stay deleted after list_tools success');
+
+  // 2. list_tools failing after concurrent delete must NOT re-insert the row
+  await vaultStore.upsertServer({ ...baseRow });
+  const listFail = await executeFederatedMcpQuery({
+    userId: 'gh_race',
+    scopes: ['mcp:call'],
+    input: { action: 'list_tools', server: 'ephemeral', refresh: true },
+    vaultStore,
+    vaultMasterKey: TEST_VAULT_KEY,
+    fetchFn: async () => {
+      await vaultStore.deleteServer('gh_race', 'ephemeral');
+      return new Response('boom', { status: 500 });
+    },
+    selfHost: 'hub.example',
+  });
+  assert.equal(listFail.status, 502);
+  assert.equal(await vaultStore.getServer('gh_race', 'ephemeral'), null, 'deleted connector must stay deleted after list_tools failure');
+
+  // 3. storeConnectorTest skips upsert when row was deleted, and merges onto latest when updated concurrently
+  await storeConnectorTest({ ...baseRow }, { ok: true, tools: [] }, vaultStore);
+  assert.equal(await vaultStore.getServer('gh_race', 'ephemeral'), null, 'storeConnectorTest must not resurrect a deleted row');
+
+  await vaultStore.upsertServer({ ...baseRow, encryptedCredentials: 'v2.rotated.creds.value', secretVersion: 2 });
+  await storeConnectorTest({ ...baseRow, encryptedCredentials: 'v2.stale.creds.value', secretVersion: 2 }, { ok: true, tools: [] }, vaultStore);
+  const merged = await vaultStore.getServer('gh_race', 'ephemeral');
+  assert.equal(merged?.encryptedCredentials, 'v2.rotated.creds.value', 'storeConnectorTest must preserve latest credentials');
+
+  // 4. OAuth renewal fallback (no expected ciphertext on row copy) must not resurrect a deleted row
+  const now = 1_700_000_000_000;
+  const sealed = await sealVaultCredentials({
+    vaultMasterKey: TEST_VAULT_KEY,
+    userId: 'gh_race',
+    remoteOrigin: 'https://mcp.ephemeral.example',
+    id: 'mcp_oauth_race',
+    slug: 'oauth-ephemeral',
+    authType: 'oauth2',
+    payload: {
+      kind: 'oauth2',
+      pinnedOrigin: 'https://mcp.ephemeral.example',
+      oauth: {
+        accessToken: 'expired-tok',
+        refreshToken: 'refresh-tok',
+        tokenType: 'Bearer',
+        expiresAt: now - 5_000,
+        tokenEndpoint: 'https://mcp.ephemeral.example/token',
+        clientId: 'cid_race',
+      },
+    },
+  });
+  assert.equal(sealed.ok, true);
+  if (!sealed.ok) throw new Error('seal failed');
+  const oauthRow: StoredMcpServerRow = {
+    ...baseRow,
+    id: 'mcp_oauth_race',
+    slug: 'oauth-ephemeral',
+    authType: 'oauth2',
+    encryptedCredentials: sealed.ciphertext,
+    secretVersion: sealed.secretVersion,
+    authSummary: { authMode: 'oauth2', headerNames: ['Authorization'], maskedBadge: 'OAuth2' },
+  };
+  await vaultStore.upsertServer({ ...oauthRow });
+  let tokenRefreshes = 0;
+  const x = startRemoteMcpExchange({
+    url: oauthRow.remoteUrl,
+    origin: oauthRow.remoteOrigin,
+    transport: 'streamable-http',
+    secret: null,
+    fetchFn: async (input) => {
+      assert.equal(String(input), 'https://mcp.ephemeral.example/token');
+      tokenRefreshes++;
+      // Simulate deletion AND cleared expected ciphertext before fallback upsert runs
+      await vaultStore.deleteServer('gh_race', 'oauth-ephemeral');
+      oauthRow.encryptedCredentials = null;
+      return Response.json({ access_token: 'fresh-tok', refresh_token: 'refresh-tok-2', token_type: 'Bearer', expires_in: 3600 });
+    },
+    selfHost: 'hub.example',
+  });
+  const renewed = await withServerCredentials(
+    oauthRow,
+    x,
+    { vaultStore, vaultMasterKey: TEST_VAULT_KEY, now },
+    async () => ({ ok: true as const }),
+  );
+  assert.equal(renewed.ok, true);
+  assert.equal(tokenRefreshes, 1);
+  assert.equal(await vaultStore.getServer('gh_race', 'oauth-ephemeral'), null, 'OAuth renewal fallback must not resurrect deleted connector');
+});
+
+test('OAuth2 token refresh works for virtual MCP calls and stored connector retests', async () => {
+  const vaultStore = createMemoryMcpVaultStore();
+  const now = 1_700_000_000_000;
+
+  // 1. Virtual MCP (Strava): proactive refresh of expiring OAuth2 token + reactive 401 retry
+  const sealStrava = async (accessToken: string, refreshToken: string, expiresAt: number) => {
+    const s = await sealVaultCredentials({
+      vaultMasterKey: TEST_VAULT_KEY,
+      userId: 'gh_v1',
+      remoteOrigin: 'https://www.strava.com',
+      id: 'mcp_strava_1',
+      slug: 'strava',
+      authType: 'oauth2',
+      payload: {
+        kind: 'oauth2',
+        pinnedOrigin: 'https://www.strava.com',
+        oauth: {
+          accessToken,
+          refreshToken,
+          tokenType: 'Bearer',
+          expiresAt,
+          tokenEndpoint: 'https://www.strava.com/oauth/token',
+          clientId: 'strava_cid',
+        },
+      },
+    });
+    assert.equal(s.ok, true);
+    if (!s.ok) throw new Error('strava seal failed');
+    return s;
+  };
+
+  const expiredSeal = await sealStrava('strava_old_at', 'strava_rt_1', now - 1_000);
+  await vaultStore.upsertServer({
+    id: 'mcp_strava_1',
+    userId: 'gh_v1',
+    slug: 'strava',
+    name: 'Strava',
+    remoteUrl: 'https://www.strava.com/api/v3',
+    remoteOrigin: 'https://www.strava.com',
+    transport: 'streamable-http',
+    authType: 'oauth2',
+    encryptedCredentials: expiredSeal.ciphertext,
+    secretVersion: expiredSeal.secretVersion,
+    authSummary: { authMode: 'oauth2', headerNames: ['Authorization'], maskedBadge: 'OAuth2' },
+    domains: ['strava.com', 'www.strava.com'],
+    cachedTools: [],
+    toolCount: 0,
+    enabled: true,
+    lastVerifiedAt: now,
+    lastError: null,
+    createdAt: now,
+    updatedAt: now,
+  });
+
+  const seenStravaAuth: string[] = [];
+  let stravaRefreshCalls = 0;
+  let force401Once = false;
+  const stravaFetch: typeof fetch = async (input, init) => {
+    const u = new URL(typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url);
+    if (u.pathname === '/robots.txt') return new Response('User-agent: *\nAllow: /\n', { status: 200 });
+    if (u.pathname === '/oauth/token') {
+      stravaRefreshCalls++;
+      return Response.json({
+        access_token: `strava_fresh_at_${stravaRefreshCalls}`,
+        refresh_token: `strava_rt_${stravaRefreshCalls + 1}`,
+        token_type: 'Bearer',
+        expires_in: 3600,
+      });
+    }
+    if (u.pathname === '/api/v3/athlete') {
+      const auth = new Headers(init?.headers).get('authorization') ?? '';
+      seenStravaAuth.push(auth);
+      if (force401Once) {
+        force401Once = false;
+        return Response.json({ message: 'Authorization Error' }, { status: 401 });
+      }
+      return Response.json({ id: 42, username: 'cyclist' });
+    }
+    return new Response('not found', { status: 404 });
+  };
+
+  // Proactive refresh before first call
+  const proactiveOut = await executeFederatedMcpQuery({
+    userId: 'gh_v1',
+    scopes: ['mcp:call'],
+    input: { action: 'call_tool', server: 'strava', tool: 'get_athlete', arguments: {}, refresh: true },
+    vaultStore,
+    vaultMasterKey: TEST_VAULT_KEY,
+    fetchFn: stravaFetch,
+    selfHost: 'hub.example',
+    now,
+  });
+  assert.equal(proactiveOut.status, 200);
+  assert.equal(stravaRefreshCalls, 1);
+  assert.deepEqual(seenStravaAuth, ['Bearer strava_fresh_at_1']);
+  const afterProactive = await vaultStore.getServer('gh_v1', 'strava');
+  assert.notEqual(afterProactive?.encryptedCredentials, expiredSeal.ciphertext, 'proactive virtual refresh must persist rotated secret');
+
+  // Reactive 401 refresh on non-expired token
+  force401Once = true;
+  const reactiveOut = await executeFederatedMcpQuery({
+    userId: 'gh_v1',
+    scopes: ['mcp:call'],
+    input: { action: 'call_tool', server: 'strava', tool: 'get_athlete', arguments: {}, refresh: true },
+    vaultStore,
+    vaultMasterKey: TEST_VAULT_KEY,
+    fetchFn: stravaFetch,
+    selfHost: 'hub.example',
+    now: now + 10_000,
+  });
+  assert.equal(reactiveOut.status, 200);
+  assert.equal(stravaRefreshCalls, 2);
+  assert.deepEqual(seenStravaAuth.slice(-2), ['Bearer strava_fresh_at_1', 'Bearer strava_fresh_at_2']);
+
+  // 2. Stored connector retest via POST /admin/api/mcp/test refreshes expiring OAuth2 tokens and retries 401
+  const retestExpired = await sealVaultCredentials({
+    vaultMasterKey: TEST_VAULT_KEY,
+    userId: 'owner',
+    remoteOrigin: 'https://mcp.retest.example',
+    id: 'mcp_retest_oauth',
+    slug: 'retest-oauth',
+    authType: 'oauth2',
+    payload: {
+      kind: 'oauth2',
+      pinnedOrigin: 'https://mcp.retest.example',
+      oauth: {
+        accessToken: 'retest_expired_at',
+        refreshToken: 'retest_rt_1',
+        tokenType: 'Bearer',
+        expiresAt: now - 60_000,
+        tokenEndpoint: 'https://mcp.retest.example/token',
+        clientId: 'retest_cid',
+      },
+    },
+  });
+  assert.equal(retestExpired.ok, true);
+  if (!retestExpired.ok) throw new Error('retest seal failed');
+  await vaultStore.upsertServer({
+    id: 'mcp_retest_oauth',
+    userId: 'owner',
+    slug: 'retest-oauth',
+    name: 'Retest OAuth MCP',
+    remoteUrl: 'https://mcp.retest.example/mcp',
+    remoteOrigin: 'https://mcp.retest.example',
+    transport: 'streamable-http',
+    authType: 'oauth2',
+    encryptedCredentials: retestExpired.ciphertext,
+    secretVersion: retestExpired.secretVersion,
+    authSummary: { authMode: 'oauth2', headerNames: ['Authorization'], maskedBadge: 'OAuth2' },
+    domains: [],
+    cachedTools: [],
+    toolCount: 0,
+    enabled: true,
+    lastVerifiedAt: null,
+    lastError: null,
+    createdAt: now,
+    updatedAt: now,
+  });
+
+  let retestTokenCalls = 0;
+  let rejectFirstInit = true;
+  const retestAuthHeaders: string[] = [];
+  const retestFetch: typeof fetch = async (input, init) => {
+    const u = new URL(typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url);
+    if (u.pathname === '/token') {
+      retestTokenCalls++;
+      return Response.json({
+        access_token: `retest_fresh_at_${retestTokenCalls}`,
+        refresh_token: `retest_rt_${retestTokenCalls + 1}`,
+        token_type: 'Bearer',
+        expires_in: 3600,
+      });
+    }
+    if (u.pathname === '/mcp') {
+      const auth = new Headers(init?.headers).get('authorization') ?? '';
+      retestAuthHeaders.push(auth);
+      const rpc = JSON.parse(String(init?.body ?? '{}')) as { id?: string; method: string };
+      if (rpc.method === 'initialize' && rejectFirstInit) {
+        rejectFirstInit = false;
+        return new Response('unauthorized', { status: 401 });
+      }
+      if (rpc.method === 'initialize') return Response.json({ jsonrpc: '2.0', id: rpc.id, result: {} });
+      if (rpc.method === 'tools/list') {
+        return Response.json({ jsonrpc: '2.0', id: rpc.id, result: { tools: [{ name: 'status', inputSchema: { type: 'object' } }] } });
+      }
+    }
+    return new Response('not found', { status: 404 });
+  };
+
+  const session = await createAdminSessionValue(TEST_OWNER_TOKEN);
+  const { store: oauthStore, close } = makeInMemoryOAuthStore();
+  try {
+    const req = new Request('https://hub.example.com/admin/api/mcp/test', {
+      method: 'POST',
+      headers: {
+        cookie: `${ADMIN_COOKIE_NAME}=${session.value}`,
+        origin: 'https://hub.example.com',
+        'x-csrf-token': session.csrf,
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({ slug: 'retest-oauth' }),
+    });
+    const res = await handleAdminRoute(req, new URL(req.url), {
+      serviceName: 'TestHub',
+      mcpSlug: 'edgefetch',
+      ownerSecret: TEST_OWNER_TOKEN,
+      vaultMasterKey: TEST_VAULT_KEY,
+      vaultStore,
+      oauthStore,
+      safePublicFetch: retestFetch,
+      selfHost: 'hub.example.com',
+      allowedTargets: ['origin'],
+      defaultTarget: 'origin',
+      getState: async () => ({ connected: 0, agents: [], affinities: [], grants: [] }),
+      clearAffinities: async () => undefined,
+      revokeGrant: async () => false,
+      executeFetch: async () => ({ status: 200, via: 'hub', bodyText: '' }),
+    });
+    assert.equal(res?.status, 200);
+    // Proactive refresh (token #1) + reactive 401 refresh (token #2) both ran and persisted
+    assert.equal(retestTokenCalls, 2);
+    assert.equal(retestAuthHeaders[0], 'Bearer retest_fresh_at_1');
+    assert.equal(retestAuthHeaders[1], 'Bearer retest_fresh_at_2');
+    const saved = await vaultStore.getServer('owner', 'retest-oauth');
+    assert.notEqual(saved?.encryptedCredentials, retestExpired.ciphertext);
+    assert.equal(saved?.toolCount, 1);
+  } finally {
+    close();
+  }
+});
+
+test('legacy SSE exchange fails fast when a 2xx POST body exceeds remaining byte budget', async () => {
+  let sseStreamCancelled = false;
+  let oversizeLen = 2_200_000;
+  const sseFetch: typeof fetch = async (input, init) => {
+    const u = new URL(typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url);
+    if ((init?.method ?? 'GET') === 'GET' && u.pathname === '/sse') {
+      const stream = new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(new TextEncoder().encode('event: endpoint\ndata: /messages\n\n'));
+        },
+        cancel() {
+          sseStreamCancelled = true;
+        },
+      });
+      return new Response(stream, { status: 200, headers: { 'content-type': 'text/event-stream' } });
+    }
+    if (init?.method === 'POST' && u.pathname === '/messages') {
+      // Oversized 200 body must fail immediately instead of falling through to block on the open SSE stream.
+      return new Response('x'.repeat(oversizeLen), { status: 200, headers: { 'content-type': 'text/plain' } });
+    }
+    return new Response('not found', { status: 404 });
+  };
+
+  const x = startRemoteMcpExchange({
+    url: 'https://mcp.legacy-sse.example/sse',
+    origin: 'https://mcp.legacy-sse.example',
+    transport: 'sse',
+    secret: null,
+    fetchFn: sseFetch,
+    selfHost: 'hub.example',
+    timeoutMs: 5_000,
+  });
+  oversizeLen = x.remainingBytes + 64;
+  const reply = await sendRemoteMcpRpc(x, { id: 'rpc-1', method: 'tools/list', params: {} });
+  assert.equal(reply.ok, false);
+  if (!reply.ok) {
+    assert.equal(reply.error, 'remote_mcp_response_too_large');
+  }
+  assert.equal(sseStreamCancelled, true, 'SSE stream must be closed after fast failure');
 });

@@ -90,8 +90,8 @@ routes:
                     when:
                       var: unavail
                       op: truthy
-                    then: ""
-                    else: "{nameRaw}"
+                      not: true
+                    else: ""
               slug:
                 paths:
                   - slug
@@ -188,8 +188,8 @@ routes:
                           when:
                             var: unavail
                             op: truthy
-                          then: ""
-                          else: "{nameRaw}"
+                            not: true
+                          else: ""
                     slug:
                       paths:
                         - slug
@@ -265,8 +265,8 @@ routes:
                           when:
                             var: unavail
                             op: truthy
-                          then: ""
-                          else: "{nameRaw}"
+                            not: true
+                          else: ""
                     slug:
                       paths:
                         - slug
@@ -336,10 +336,9 @@ routes:
                   - op: when
                     when:
                       var: msg
-                      op: equals
+                      op: notEquals
                       value: not found
-                    then: ""
-                    else: "{nameRaw}"
+                    else: ""
               slug:
                 paths:
                   - slug

@@ -111,16 +111,17 @@ func (m *merger) readPages() {
 		if page == nil {
 			continue
 		}
-		m.pages = append(m.pages, page)
 		if m.domain != "" && page.FinalURL != "" && !urlMatchesDomain(page.FinalURL, m.domain) {
 			m.warn("homepage_redirected_offsite")
+			continue
 		}
+		m.pages = append(m.pages, page)
 		if m.org == nil && page.HTML != "" {
 			m.org = findOrganization(page.HTML, m.domain)
 		}
 	}
-	if home := m.in.Homepage; home != nil {
-		m.baseURL = firstNonEmpty(home.FinalURL, home.URL)
+	if len(m.pages) > 0 {
+		m.baseURL = firstNonEmpty(m.pages[0].FinalURL, m.pages[0].URL)
 	}
 	if m.baseURL == "" && m.domain != "" {
 		m.baseURL = "https://" + m.domain + "/"

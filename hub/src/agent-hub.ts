@@ -425,6 +425,7 @@ export class AgentHubEngine {
     return fresh;
   }
 
+  private static readonly MAX_HOST_RATE_LIMIT_ENTRIES = 2_048;
   private readonly hostRateLimitedUntil = new Map<string, number>();
 
   recordHostPacing(host: string | null, nextAllowedAt: number): void {
@@ -435,8 +436,25 @@ export class AgentHubEngine {
   /** Marks that host's wait window came from an explicit origin 429 / Retry-After response. */
   recordHostRateLimit(host: string | null, until: number): void {
     if (!host || until <= 0) return;
+    const now = this.now();
+    if (until <= now) {
+      this.hostRateLimitedUntil.delete(host);
+      return;
+    }
     const prev = this.hostRateLimitedUntil.get(host) ?? 0;
-    if (until > prev) this.hostRateLimitedUntil.set(host, until);
+    if (until <= prev) return;
+    if (!this.hostRateLimitedUntil.has(host) && this.hostRateLimitedUntil.size >= AgentHubEngine.MAX_HOST_RATE_LIMIT_ENTRIES) {
+      for (const [k, exp] of this.hostRateLimitedUntil) {
+        if (exp <= now) this.hostRateLimitedUntil.delete(k);
+      }
+      while (this.hostRateLimitedUntil.size >= AgentHubEngine.MAX_HOST_RATE_LIMIT_ENTRIES) {
+        const oldest = this.hostRateLimitedUntil.keys().next().value;
+        if (oldest === undefined) break;
+        this.hostRateLimitedUntil.delete(oldest);
+      }
+    }
+    this.hostRateLimitedUntil.delete(host);
+    this.hostRateLimitedUntil.set(host, until);
   }
 
   /** Reports whether host is currently under an active origin 429 / Retry-After cooldown (as opposed to normal pauseMs spacing). */
@@ -694,7 +712,7 @@ export class AgentHubEngine {
       if (record) this.recordSocketJob(ws, att, record);
       if (action === 'retry') continue;
       if (opts.stickyHost && reply.status >= 200 && reply.status < 400) {
-        this.affinities.setStickyHost(opts.stickyHost, att.siteId, this.now() + 10 * 60_000);
+        this.affinities.setStickyHost(opts.stickyHost, att.siteId, this.now() + 30 * 60_000);
       }
       return { siteId: att.siteId, reply };
     }
@@ -789,6 +807,7 @@ export class AgentHubEngine {
       this.hostWindows.clearAll();
       this.affinities.clearAll();
       this.hostHealth.clearAll();
+      this.hostRateLimitedUntil.clear();
     }
   }
 

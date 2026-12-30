@@ -176,6 +176,7 @@ func (w *hubWiring) startAuth() {
 	if mcpTok == "" && s.cfg.Getenv != nil {
 		mcpTok = strings.TrimSpace(w.getenv("MCP_TOKEN"))
 	}
+	s.cfg.McpToken = mcpTok
 	disabled := strings.TrimSpace(w.getenv("EDGEFETCH_DISABLE_UPDATE_CHECK"))
 	authMgr, aErr := hubauth.NewManager(hubauth.Config{
 		DataDir:             w.dataDir,

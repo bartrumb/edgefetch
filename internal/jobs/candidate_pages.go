@@ -26,7 +26,6 @@ var (
 	reIcimsBoard        = newLazyRegexp(`(?i)\.icims\.com/jobs\b`)
 	reIcimsPosting      = newLazyRegexp(`(?i)/jobs/[0-9]+`)
 	reNumberedPosting   = newLazyRegexp(`(?i)/jobs/[0-9]+`)
-	reRemoteWord        = newLazyRegexp(`(?i)remote`)
 	reRipplingHost      = newLazyRegexp(`(?i)rippling\.com`)
 	reSmartRecruiters   = newLazyRegexp(`(?i)smartrecruiters\.com`)
 	reSchemeDowngrade   = newLazyRegexp(`(?i)scheme_downgrade|https-to-http[` + jsSpace + `]+redirect[` + jsSpace + `]+downgrade`)
@@ -345,20 +344,18 @@ func (c *call) countMatching(rows []StructuredJobRecord) int {
 // passesFilters applies the caller's filters, except pay, to a board row before its details are known.
 // FilterAndRankJobs makes the final choice.
 func (c *call) passesFilters(r StructuredJobRecord) bool {
-	key := cleanURLKey(r.URL)
-	for _, ex := range c.in.exclude {
-		company := ex.Company != "" && strings.Contains(strings.ToLower(r.Company), ex.Company)
-		title := ex.Title != "" && strings.Contains(strings.ToLower(r.Title), ex.Title)
-		if (ex.URL != "" && ex.URL == key) || (company && (title || ex.Title == "")) {
-			return false
-		}
+	if isJobExcluded(r, cleanURLKey(r.URL), c.in.exclude) {
+		return false
 	}
 	if c.in.query != "" && MatchesJobQueryRelevance(r.Title, r.Snippet, c.in.query) == "" {
 		return false
 	}
-	if c.in.wantsRemote() && r.WorkplaceType != WorkplaceRemote {
-		if r.WorkplaceType == WorkplaceOnsite || (r.WorkplaceType == WorkplaceHybrid && !c.in.includeHybrid) ||
-			!slices.ContainsFunc(r.Locations, reRemoteWord.MatchString) {
+	if c.in.remote != nil {
+		if *c.in.remote {
+			if RemoteBasisFor(r, c.in.includeHybrid) == "" {
+				return false
+			}
+		} else if RemoteBasisFor(r, false) != "" {
 			return false
 		}
 	}

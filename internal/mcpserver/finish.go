@@ -496,9 +496,6 @@ func (f *finishing) answer(durationMs int64) Answer {
 	for name, value := range f.Fields {
 		result[name] = value
 	}
-	if f.structured != nil {
-		result["structuredContent"] = f.structured
-	}
 	if f.failed && f.replaced {
 		// Ensure every f.replace() failure envelope carries ok:false, via, retryable, and durationMs
 		// without clobbering pass-through f.fill responses whose raw reply already carries floored durationMs.
@@ -524,6 +521,9 @@ func (f *finishing) answer(durationMs int64) Answer {
 		if f.structured != nil {
 			f.structured = patched
 		}
+	}
+	if f.structured != nil {
+		result["structuredContent"] = f.structured
 	}
 	if f.failed {
 		result["isError"] = true

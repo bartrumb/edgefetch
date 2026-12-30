@@ -65,6 +65,8 @@ func (s *Store) PutSetBlock(ownerID string, b artifactset.Block, gz []byte) erro
 	if err := blocks.Check(b, gz); err != nil {
 		return err
 	}
+	s.setsMu.Lock()
+	defer s.setsMu.Unlock()
 	return s.putSetFile(s.setPath(setScope(ownerID), setBlocksDir, b.Blob), gz)
 }
 
@@ -86,15 +88,19 @@ func (s *Store) PutSetIndex(ownerID, sha string, gz []byte) error {
 		return err
 	}
 	scope := setScope(ownerID)
+	s.setsMu.Lock()
+	defer s.setsMu.Unlock()
+	now := time.Now()
 	for _, b := range x.Blocks {
-		if _, err := os.Stat(s.setPath(scope, setBlocksDir, b.Blob)); err != nil {
+		st, err := os.Stat(s.setPath(scope, setBlocksDir, b.Blob))
+		if err != nil || now.Sub(st.ModTime()) > artifactSetTTL {
 			return ErrSetBlockMissing
 		}
 	}
 	if err := s.putSetFile(s.setPath(scope, setIndexDir, sha), gz); err != nil {
 		return err
 	}
-	s.pruneSets(time.Now())
+	s.pruneSetsLocked(now)
 	return nil
 }
 
@@ -135,6 +141,8 @@ func (s *Store) OpenSet(callerOwnerID string, callerIsOwner, privateOnly bool, s
 	if !s.SetsEnabled() || !isValidSHA256Hex(sha) {
 		return nil, false
 	}
+	s.setsMu.RLock()
+	defer s.setsMu.RUnlock()
 	scopes := []string{setScope(callerOwnerID)}
 	if callerIsOwner {
 		dirs, _ := os.ReadDir(filepath.Join(s.dataDir, "sets"))
@@ -165,10 +173,17 @@ func (s *Store) readSetFile(path string, maxBytes int64) ([]byte, bool) {
 	return b, err == nil
 }
 
-// block returns the checked text of block i, or false when it is gone or damaged.
-func (a *ArtifactSet) block(i int) (string, bool) {
+func (a *ArtifactSet) readBlockLocked(i int) ([]byte, artifactset.Block, bool) {
 	b := a.Index.Blocks[i]
 	gz, ok := a.store.readSetFile(a.store.setPath(a.scope, setBlocksDir, b.Blob), artifactset.MaxBlockBytes+(64<<10))
+	return gz, b, ok
+}
+
+// block returns the checked text of block i, or false when it is gone or damaged.
+func (a *ArtifactSet) block(i int) (string, bool) {
+	a.store.setsMu.RLock()
+	gz, b, ok := a.readBlockLocked(i)
+	a.store.setsMu.RUnlock()
 	if !ok {
 		return "", false
 	}
@@ -184,13 +199,28 @@ func (a *ArtifactSet) Page(offset, limit int) (text string, start int, ok bool) 
 		return "", total, true
 	}
 	span := a.Index.Covering(offset, limit+utf8.UTFMax, false)
-	var sb strings.Builder
+	type rawBlock struct {
+		b  artifactset.Block
+		gz []byte
+	}
+	raws := make([]rawBlock, 0, span.Count)
+	a.store.setsMu.RLock()
 	for i := span.First; i < span.First+span.Count; i++ {
-		part, ok := a.block(i)
+		gz, b, ok := a.readBlockLocked(i)
 		if !ok {
+			a.store.setsMu.RUnlock()
 			return "", 0, false
 		}
-		sb.WriteString(part)
+		raws = append(raws, rawBlock{b: b, gz: gz})
+	}
+	a.store.setsMu.RUnlock()
+	var sb strings.Builder
+	for _, rb := range raws {
+		part, err := blocks.Open(rb.b, rb.gz)
+		if err != nil {
+			return "", 0, false
+		}
+		sb.Write(part)
 	}
 	// Blocks start and end between characters, so stepping back never leaves the text that was read.
 	s := sb.String()
@@ -214,43 +244,178 @@ func (a *ArtifactSet) Search(q *artifactsearch.Query, artifactID string, maxChar
 	return sc.Finish(artifactID, "raw", a.Index.Bytes, maxChars, nil)
 }
 
-// pruneSets deletes expired files, then the oldest ones while all sets together are over the disk limit.
+func (s *Store) maxArtifactSetBytes() int64 {
+	if s.maxSetDisk > 0 {
+		return s.maxSetDisk
+	}
+	return maxArtifactSetDisk
+}
+
+// pruneSets deletes expired sets/blocks, then orphaned blocks and whole oldest sets while total size exceeds the disk limit.
 func (s *Store) pruneSets(now time.Time) {
-	s.setPruneMu.Lock()
-	defer s.setPruneMu.Unlock()
+	s.setsMu.Lock()
+	defer s.setsMu.Unlock()
+	s.pruneSetsLocked(now)
+}
+
+func (s *Store) pruneSetsLocked(now time.Time) {
 	if age := now.Sub(s.setPruned); age >= 0 && age < time.Minute {
 		return
 	}
 	s.setPruned = now
-	type file struct {
+	setsRoot := filepath.Join(s.dataDir, "sets")
+	scopes, err := os.ReadDir(setsRoot)
+	if err != nil {
+		return
+	}
+
+	type blockFile struct {
+		key  string
 		path string
 		size int64
 		at   time.Time
 	}
-	var files []file
+	type liveSet struct {
+		path   string
+		size   int64
+		at     time.Time
+		blocks []string
+	}
+
+	blocksByKey := make(map[string]*blockFile)
+	var liveSets []liveSet
+	refCount := make(map[string]int)
 	var total int64
-	_ = filepath.WalkDir(filepath.Join(s.dataDir, "sets"), func(path string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() {
+
+	for _, scDir := range scopes {
+		if !scDir.IsDir() {
+			continue
+		}
+		scope := scDir.Name()
+
+		_ = filepath.WalkDir(filepath.Join(setsRoot, scope, setBlocksDir), func(path string, d fs.DirEntry, err error) error {
+			if err != nil || d.IsDir() || !strings.HasSuffix(d.Name(), ".gz") {
+				return nil
+			}
+			st, err := d.Info()
+			if err != nil {
+				return nil
+			}
+			sha := strings.TrimSuffix(d.Name(), ".gz")
+			key := scope + "\x00" + sha
+			blocksByKey[key] = &blockFile{key: key, path: path, size: st.Size(), at: st.ModTime()}
+			total += st.Size()
 			return nil
-		}
-		st, err := d.Info()
-		if err != nil {
+		})
+
+		_ = filepath.WalkDir(filepath.Join(setsRoot, scope, setIndexDir), func(path string, d fs.DirEntry, err error) error {
+			if err != nil || d.IsDir() || !strings.HasSuffix(d.Name(), ".gz") {
+				return nil
+			}
+			st, err := d.Info()
+			if err != nil {
+				return nil
+			}
+			if now.Sub(st.ModTime()) > artifactSetTTL || st.Size() > artifactset.MaxIndexBytes {
+				_ = os.Remove(path)
+				return nil
+			}
+			gz, rErr := os.ReadFile(path)
+			if rErr != nil {
+				return nil
+			}
+			sha := strings.TrimSuffix(d.Name(), ".gz")
+			if !isValidSHA256Hex(sha) || sha256Hex(gz) != sha {
+				_ = os.Remove(path)
+				return nil
+			}
+			idx, oErr := blocks.OpenIndex(gz)
+			if oErr != nil {
+				_ = os.Remove(path)
+				return nil
+			}
+			seen := make(map[string]struct{}, len(idx.Blocks))
+			bKeys := make([]string, 0, len(idx.Blocks))
+			complete := true
+			for _, b := range idx.Blocks {
+				k := scope + "\x00" + b.Blob
+				bf, ok := blocksByKey[k]
+				if !ok || now.Sub(bf.at) > artifactSetTTL {
+					complete = false
+					break
+				}
+				if _, dup := seen[k]; !dup {
+					seen[k] = struct{}{}
+					bKeys = append(bKeys, k)
+				}
+			}
+			if !complete {
+				_ = os.Remove(path)
+				return nil
+			}
+			for _, k := range bKeys {
+				refCount[k]++
+			}
+			liveSets = append(liveSets, liveSet{
+				path:   path,
+				size:   st.Size(),
+				at:     st.ModTime(),
+				blocks: bKeys,
+			})
+			total += st.Size()
 			return nil
+		})
+	}
+
+	var orphans []*blockFile
+	for key, bf := range blocksByKey {
+		if refCount[key] > 0 {
+			continue
 		}
-		if now.Sub(st.ModTime()) > artifactSetTTL {
-			_ = os.Remove(path)
-			return nil
+		if now.Sub(bf.at) > artifactSetTTL {
+			if os.Remove(bf.path) == nil {
+				total -= bf.size
+				delete(blocksByKey, key)
+			}
+			continue
 		}
-		files, total = append(files, file{path, st.Size(), st.ModTime()}), total+st.Size()
-		return nil
-	})
-	sort.Slice(files, func(i, j int) bool { return files[i].at.Before(files[j].at) })
-	for _, f := range files {
-		if total <= maxArtifactSetDisk {
-			break
+		orphans = append(orphans, bf)
+	}
+
+	limit := s.maxArtifactSetBytes()
+	if total <= limit {
+		return
+	}
+
+	sort.Slice(orphans, func(i, j int) bool { return orphans[i].at.Before(orphans[j].at) })
+	for _, bf := range orphans {
+		if total <= limit {
+			return
 		}
-		if os.Remove(f.path) == nil {
-			total -= f.size
+		if os.Remove(bf.path) == nil {
+			total -= bf.size
+			delete(blocksByKey, bf.key)
+		}
+	}
+
+	sort.Slice(liveSets, func(i, j int) bool { return liveSets[i].at.Before(liveSets[j].at) })
+	for _, ls := range liveSets {
+		if total <= limit {
+			return
+		}
+		if os.Remove(ls.path) == nil {
+			total -= ls.size
+		}
+		for _, k := range ls.blocks {
+			refCount[k]--
+			if refCount[k] <= 0 {
+				if bf, ok := blocksByKey[k]; ok {
+					if os.Remove(bf.path) == nil {
+						total -= bf.size
+					}
+					delete(blocksByKey, k)
+				}
+			}
 		}
 	}
 }

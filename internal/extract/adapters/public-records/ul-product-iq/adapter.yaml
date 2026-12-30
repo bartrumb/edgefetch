@@ -183,6 +183,7 @@ htmlRoutes:
           lower: true
           steps:
             - op: regex
+              ignoreCase: true
               pattern: (?:/page-not-found|error=1|/error\.aspx|/login(?:/|$)|/404-error-page)
         _og404:
           metaKeys:
@@ -300,6 +301,7 @@ htmlRoutes:
           lower: true
           steps:
             - op: regex
+              ignoreCase: true
               pattern: (?:iq\.ul\.com|productiq\.ulprospector\.com|iq\.ulprospector\.com)
         _bPref:
           regexExtract:
@@ -444,9 +446,25 @@ htmlRoutes:
               when:
                 op: gte
                 num: 2
+        _tbl2Cnt:
+          lenOf: cleanTbl2
+          steps:
+            - op: when
+              when:
+                op: gte
+                num: 2
+        _tbl3Cnt:
+          lenOf: cleanTbl3
+          steps:
+            - op: when
+              when:
+                op: gte
+                num: 2
         _hasTblOrDb:
           coalesceVars:
             - _tblCnt
+            - _tbl2Cnt
+            - _tbl3Cnt
             - dbLines
         prose:
           cssHtmlToMd:
@@ -488,6 +506,8 @@ htmlRoutes:
             - stdDedupe
             - fileLines
             - _tblCnt
+            - _tbl2Cnt
+            - _tbl3Cnt
             - dbLines
             - bodyText
         zzzz_guardRejectOk:
@@ -616,7 +636,7 @@ htmlRoutes:
               records:
                 keys: headers
           - heading: Certification Table 2
-            whenVar: _tblCnt
+            whenVar: _tbl2Cnt
             arrayPath: cleanTbl2
             limit: 24
             autoColumns:
@@ -631,7 +651,7 @@ htmlRoutes:
               records:
                 keys: headers
           - heading: Certification Table 3
-            whenVar: _tblCnt
+            whenVar: _tbl3Cnt
             arrayPath: cleanTbl3
             limit: 24
             autoColumns:

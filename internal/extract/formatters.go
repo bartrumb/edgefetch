@@ -2747,12 +2747,16 @@ func ExtractYouTubeWatchMetadataFromHTML(rawHTML, urlStr string) *YouTubeWatchMe
 	if lsStr := strField("lengthSeconds"); lsStr != "" {
 		lengthSeconds, _ = strconv.Atoi(lsStr)
 	} else if lsFloat, okF := vdMap["lengthSeconds"].(float64); okF && lsFloat >= 0 {
-		lengthSeconds = int(lsFloat)
+		if n, ok := safeFloatToInt(lsFloat); ok {
+			lengthSeconds = n
+		}
 	}
 	viewCountRaw := strField("viewCount")
 	if viewCountRaw == "" {
 		if vcFloat, okVC := vdMap["viewCount"].(float64); okVC && vcFloat >= 0 {
-			viewCountRaw = strconv.FormatInt(int64(vcFloat), 10)
+			if n, ok := safeFloatToInt64(vcFloat); ok {
+				viewCountRaw = strconv.FormatInt(n, 10)
+			}
 		}
 	}
 	shortDesc := sanitizeYouTubeWatchUntrustedField(strField("shortDescription"))

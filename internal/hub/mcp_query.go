@@ -127,7 +127,21 @@ func (h *RouteHandler) queryConnectedServers(ctx context.Context, payload map[st
 	owner := p.EffectiveOwnerID()
 	var servers []ConnectedMcpConfig
 	if h.deps.ListConnectedMcp != nil {
-		servers, _ = h.deps.ListConnectedMcp(ctx, owner)
+		var err error
+		servers, err = h.deps.ListConnectedMcp(ctx, owner)
+		if err != nil {
+			return &mcpfed.QueryReply{
+				Status: http.StatusServiceUnavailable,
+				Body: mcpfed.OrderedObject{
+					{Key: "ok", Value: false},
+					{Key: "visibility", Value: "private"},
+					{Key: "error", Value: "storage_unavailable"},
+					{Key: "message", Value: "Connected MCP server storage is temporarily unavailable."},
+					{Key: "sanitized", Value: true},
+					{Key: "fullySanitized", Value: true},
+				},
+			}
+		}
 	}
 	rows := h.connectedRows(servers, owner)
 	if query.Action == "list_connected" {

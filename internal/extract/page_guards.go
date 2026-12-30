@@ -997,12 +997,14 @@ func commonIsJSONError(obj map[string]any, opts *jsonErrorOpts) bool {
 		if f >= 400 {
 			return true
 		}
-		if sk == "status_code" && opts != nil && opts.CheckStatusCodeSmallSet && (int(f) == 6 || int(f) == 7 || int(f) == 34) {
-			return true
-		}
-		if sk == "code" && opts != nil && opts.CheckGRPCErrorCodes && (int(f) == 3 || int(f) == 5 || int(f) == 7 || int(f) == 16) {
-			if strings.TrimSpace(jsonScalarToString(obj["message"])) != "" {
+		if n, okN := safeFloatToInt(f); okN {
+			if sk == "status_code" && opts != nil && opts.CheckStatusCodeSmallSet && (n == 6 || n == 7 || n == 34) {
 				return true
+			}
+			if sk == "code" && opts != nil && opts.CheckGRPCErrorCodes && (n == 3 || n == 5 || n == 7 || n == 16) {
+				if strings.TrimSpace(jsonScalarToString(obj["message"])) != "" {
+					return true
+				}
 			}
 		}
 		if sk != "code" && sk != "status" && opts != nil && opts.CheckDevCode100 && f >= 100 {

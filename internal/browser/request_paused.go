@@ -196,7 +196,7 @@ func (s *retainedSession) handleOOPIFRequestPaused(cdp *cdpConn, childSID string
 	}
 	go func() {
 		if isDoc && s.renderer != nil {
-			if err := s.renderer.checkStandaloneDocumentRequest(req.Request.URL); err != nil {
+			if err := s.renderer.checkStandaloneDocumentRequestWithContext(s.stepBaseContext(), req.Request.URL); err != nil {
 				replyToPausedRequest(cdp, childSID, "Fetch.failRequest", map[string]any{
 					"requestId":   req.RequestID,
 					"errorReason": "BlockedByClient",

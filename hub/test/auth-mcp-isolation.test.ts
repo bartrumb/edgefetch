@@ -19,6 +19,7 @@ import search0001 from '../migrations/search/0001_fts.sql';
 import { handleAdminRoute } from '../src/admin.ts';
 import { findRelevantAdapters, loadAgentRun, startOrExecuteAgentCall } from '../src/agent-runner.ts';
 import { UNTRUSTED_REMOTE_PARAM_PREFIX } from './support/agent-runner.ts';
+import { SCRAPE_LIMIT, takePlaces } from '../src/caller-limits.ts';
 import { executeCatalogCall, getCatalogRecords, getCatalogStatus, resetCatalogStateForTests } from '../src/catalog.ts';
 import {
   checkLiveUser,
@@ -56,6 +57,7 @@ import { handleMcpRequest, isMcpRootRequest } from '../src/mcp.ts';
 import { type McpServerDeps } from '../src/mcp-call.ts';
 import { ADMIN_COOKIE_NAME, ADMIN_COOKIE_NAME_DEV, createAdminSessionValue, createSqliteOAuthStore, handleOAuthRoute, OAUTH_SQLITE_SCHEMA, OAuthQuotaExceededError, readCookie, runWithCallerAuthContext, verifyAdminSessionCookie } from '../src/oauth.ts';
 import { type HubUserRecord, type OAuthStore, type SqlStorageLike } from '../src/oauth/types.ts';
+import { companyTool, salariesTool } from '../src/routes/mcp/lookups.ts';
 import { buildOpenApiSpec } from '../src/openapi.ts';
 import {
   validatePublicHttpsTargetUrl,
@@ -9338,5 +9340,121 @@ test('SQLite MCP vault store normalizes >4 MiB tool caches without exceeding WAS
   } finally {
     db.close();
     coordinator.close();
+  }
+});
+
+test('MCP company and salaries tools enforce per-user scrape concurrency limit', async () => {
+  const userId = 'gh_mcp_lookup_limit';
+  const releases: Array<() => void> = [];
+  let askNodeCalls = 0;
+  const mockRouteCtx = {
+    env: {},
+    url: new URL('https://hub.example.com/mcp'),
+    vaultStore: {} as never,
+    federationPolicyOpts: () => ({}),
+    safePublicFetch: async () => new Response('', { status: 200 }),
+    askNode: async () => {
+      askNodeCalls++;
+      return { status: 200, via: 'node', body: { ok: true } };
+    },
+  } as unknown as Parameters<typeof companyTool>[0];
+
+  try {
+    for (let i = 0; i < SCRAPE_LIMIT.max; i++) {
+      const rel = takePlaces(SCRAPE_LIMIT, userId);
+      assert.ok(rel, `slot ${i} should be acquired`);
+      releases.push(rel);
+    }
+
+    const companyRes = await companyTool(mockRouteCtx)({
+      args: { domain: 'example.com' },
+      principal: 'oauth:client',
+      userId,
+    });
+    assert.equal(companyRes.status, 429);
+    assert.equal((companyRes.body as { error?: string }).error, 'user_quota_exceeded');
+
+    const salariesRes = await salariesTool(mockRouteCtx)({
+      args: { role: 'software engineer' },
+      principal: 'oauth:client',
+      userId,
+    });
+    assert.equal(salariesRes.status, 429);
+    assert.equal((salariesRes.body as { error?: string }).error, 'user_quota_exceeded');
+    assert.equal(askNodeCalls, 0, 'saturated scrape limit must block before dispatching node calls');
+  } finally {
+    for (const rel of releases) rel();
+  }
+});
+
+test('GitHub sign-in sets request timeout signals and cancels non-200 response bodies', async () => {
+  const db = new DatabaseSync(':memory:');
+  db.exec(OAUTH_SQLITE_SCHEMA);
+  const oauthStore = createSqliteOAuthStore({
+    exec<T = Record<string, unknown>>(q: string, ...b: unknown[]) {
+      const stmt = db.prepare(q);
+      const clean = b.map((v) => (v === undefined ? null : v)) as Array<string | number | null>;
+      if (/^\s*(?:SELECT|WITH)/i.test(q)) return { toArray: () => stmt.all(...clean) as T[] };
+      stmt.run(...clean);
+      return { toArray: () => [] as T[] };
+    },
+  });
+
+  const signalsSeen: Array<{ path: string; hasSignal: boolean }> = [];
+  let non200BodyCancelled = false;
+
+  const ghEnv: GitHubAuthEnv = {
+    CALLER_TOKEN: 'owner-secret-gh-timeout-0123456789abcdef', // gitleaks:allow
+    SESSION_SECRET: 'session-secret-gh-timeout-0123456789abcdef', // gitleaks:allow
+    GITHUB_CLIENT_ID: 'Iv23liTimeoutTest',
+    GITHUB_CLIENT_SECRET: 'ghs_timeout_client_secret_0123456789abcdef', // gitleaks:allow
+    GITHUB_OWNER_ID: '100',
+    SAFE_PUBLIC_FETCH: async (input, init) => {
+      const u = new URL(typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url);
+      signalsSeen.push({ path: u.pathname, hasSignal: Boolean(init?.signal) });
+      if (u.pathname === '/login/oauth/access_token') {
+        return Response.json({ access_token: 'gho_non200_tok', token_type: 'bearer', scope: 'read:user' }); // gitleaks:allow
+      }
+      if (u.pathname === '/user') {
+        const stream = new ReadableStream<Uint8Array>({
+          pull(controller) {
+            controller.enqueue(new TextEncoder().encode('upstream failure payload'));
+          },
+          cancel() {
+            non200BodyCancelled = true;
+          },
+        });
+        return new Response(stream, { status: 502 });
+      }
+      return new Response('not found', { status: 404 });
+    },
+  };
+
+  try {
+    const startUrl = new URL('https://hub.example.com/admin/auth/github');
+    const started = await startGitHubOAuthFlow({
+      request: new Request(startUrl),
+      url: startUrl,
+      env: ghEnv,
+    });
+    assert.equal(started.response.status, 302);
+    const state = new URL(started.response.headers.get('location')!).searchParams.get('state')!;
+    const setCookie = started.response.headers.get('set-cookie')!;
+    const stateCookie = setCookie.split(';')[0]!;
+
+    const cbUrl = new URL(`https://hub.example.com/admin/auth/github/callback?code=code_ok&state=${encodeURIComponent(state)}`);
+    const cb = await handleGitHubOAuthCallback({
+      request: new Request(cbUrl, { headers: { cookie: stateCookie } }),
+      url: cbUrl,
+      env: ghEnv,
+      oauthStore,
+      serviceName: 'TestHub',
+    });
+    assert.equal(cb.response.status, 502);
+    assert.equal(non200BodyCancelled, true, 'non-200 GitHub API response body must be cancelled');
+    assert.ok(signalsSeen.some((s) => s.path === '/login/oauth/access_token' && s.hasSignal), 'token exchange must attach AbortSignal');
+    assert.ok(signalsSeen.some((s) => s.path === '/user' && s.hasSignal), 'GitHub /user fetch must attach AbortSignal');
+  } finally {
+    db.close();
   }
 });

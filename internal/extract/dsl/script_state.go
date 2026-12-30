@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	stdhtml "html"
+	"math"
 	"strconv"
 	"strings"
 )
@@ -602,10 +603,16 @@ func readNuxtDataObjects(body string, spec HTMLNuxtDataSpec) []any {
 		case int:
 			return tv, tv >= 0 && tv < len(arr)
 		case int64:
-			return int(tv), tv >= 0 && int(tv) < len(arr)
+			if tv < 0 || tv >= int64(len(arr)) {
+				return 0, false
+			}
+			return int(tv), true
 		case float64:
+			if math.IsNaN(tv) || tv < 0 || tv >= float64(len(arr)) {
+				return 0, false
+			}
 			n := int(tv)
-			return n, float64(n) == tv && n >= 0 && n < len(arr)
+			return n, float64(n) == tv
 		default:
 			return 0, false
 		}

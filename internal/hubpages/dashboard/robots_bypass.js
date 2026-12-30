@@ -1,12 +1,13 @@
 async function loadRobotsBypassCard() {
   if (!el('robots-bypass-card')) return;
   const { status, out } = await adminApi('GET', '/admin/settings/robots-bypass');
+  if (status === 401) { location.reload(); return; }
   const envBox = el('robots-bypass-env-chips');
   const inp = el('robots-bypass-input');
   const cnt = el('robots-bypass-count');
   if (status === 403) { el('robots-bypass-card').style.display = 'none'; return; }
   if (status !== 200 || !out.ok) {
-    envBox.innerHTML = '<span class="muted">' + esc(out.message || out.error || ('HTTP ' + status)) + '</span>';
+    envBox.innerHTML = '<span class="muted">' + esc(apiErr(status, out)) + '</span>';
     return;
   }
   const envHosts = Array.isArray(out.envHosts) ? out.envHosts : [];
@@ -30,12 +31,13 @@ if (el('robots-bypass-form')) {
     const saveBtn = el('robots-bypass-save-btn');
     saveBtn.disabled = true;
     try {
-      const { out } = await adminApi('PUT', '/admin/settings/robots-bypass', { hosts });
-      if (out.ok) {
+      const { status, out } = await adminApi('PUT', '/admin/settings/robots-bypass', { hosts });
+      if (status === 401) { location.reload(); return; }
+      if (status >= 200 && status < 400 && out.ok) {
         el('robots-bypass-status').textContent = 'Saved (' + ((out.effectiveHosts || []).length) + ' effective host(s)).';
         await loadRobotsBypassCard();
       } else {
-        el('robots-bypass-status').textContent = 'Error: ' + (out.message || out.error || 'validation failed');
+        el('robots-bypass-status').textContent = 'Error: ' + apiErr(status, out);
       }
     } finally {
       saveBtn.disabled = false;

@@ -9,7 +9,7 @@ import (
 )
 
 // placeholderPattern finds {query}, {count} and {var.baseUrl} in a provider's request.
-var placeholderPattern = regexp.MustCompile(`\{([A-Za-z.]+)\}`)
+var placeholderPattern = regexp.MustCompile(`\{([A-Za-z0-9_.-]+)\}`)
 
 // requestPlaceholders are the values that internal/websearch fills into a request, besides {var.<name>}.
 var requestPlaceholders = words("query count timeRange includeDomains excludeDomains country COUNTRY language category")
@@ -73,6 +73,9 @@ func (p *problems) checkRequest(r *object) {
 	scopes := map[string][]string{}
 	for i, param := range r.objects("params") {
 		at, name, scope := indexed("request.params", i), param.text("name"), "both"
+		if param.vals["binding"] == true && param.vals["rest"] == true {
+			p.add(at, "cannot set both binding and rest on the same param")
+		}
 		for _, only := range words("binding rest") {
 			if param.vals[only] != true {
 				continue

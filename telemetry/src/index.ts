@@ -221,7 +221,8 @@ function tryAcquireBucketToken(
   if (map.size >= MAX_IP_BUCKETS) {
     // Sweep expired/idle buckets first; NEVER evict an actively exhausted (`tokens < 1`) bucket within the 60s window!
     for (const [k, b] of map) {
-      if (nowMs - b.lastRefillMs >= RATE_LIMIT_WINDOW_MS || b.tokens >= capacity - 1) {
+      const effectiveTokens = Math.min(capacity, b.tokens + Math.max(0, nowMs - b.lastRefillMs) * refillPerMs);
+      if (nowMs - b.lastRefillMs >= RATE_LIMIT_WINDOW_MS || effectiveTokens >= capacity - 1) {
         map.delete(k);
         if (map.size < MAX_IP_BUCKETS) break;
       }
@@ -287,7 +288,8 @@ function peekCustomWindowToken(
   }
   if (map.size >= MAX_IP_BUCKETS) {
     for (const [k, b] of map) {
-      if (nowMs - b.lastRefillMs >= windowMs || b.tokens >= burstCapacity - 1) {
+      const effectiveTokens = Math.min(burstCapacity, b.tokens + Math.max(0, nowMs - b.lastRefillMs) * refillPerMs);
+      if (nowMs - b.lastRefillMs >= windowMs || effectiveTokens >= burstCapacity - 1) {
         map.delete(k);
         if (map.size < MAX_IP_BUCKETS) break;
       }

@@ -61,10 +61,18 @@ func currentSchema(t *testing.T) schemaChecker {
 	return newSchemaChecker(t, raw)
 }
 
+var repositoryFormatters = sync.OnceValues(func() (formatters, error) {
+	return readFormatters(repo)
+})
+
 // check returns what the compiler says about one manifest.
 func check(f File) string {
+	fmts, err := repositoryFormatters()
+	if err != nil {
+		panic(err)
+	}
 	p := &problems{file: f}
-	p.checkManifest(repo, &extract.ManifestClaims{})
+	p.checkManifest(repo, fmts, &extract.ManifestClaims{})
 	return strings.Join(p.lines(), "\n")
 }
 

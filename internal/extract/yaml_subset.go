@@ -773,7 +773,9 @@ func splitYAMLFlowItems(inner string, lineNo int) ([]string, error) {
 		}
 		switch c {
 		case '"', '\'':
-			quote = c
+			if canStartYAMLQuote(inner, i) {
+				quote = c
+			}
 		case '[', '{':
 			depth++
 		case ']', '}':

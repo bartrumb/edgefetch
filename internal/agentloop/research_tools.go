@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
-	"maps"
 	"math"
 	"slices"
 	"strings"
@@ -65,7 +64,11 @@ func (r *Research) plan(tc LLMToolCall) (*ResearchCall, *ToolResultInput) {
 			return refuse(pageBudgetError)
 		}
 		call.Op, call.Payload = "jobs", map[string]any{}
-		maps.Copy(call.Payload, args)
+		for _, k := range []string{"query", "company", "domains", "remote"} {
+			if v, has := args[k]; has {
+				call.Payload[k] = v
+			}
+		}
 
 	case "map_site":
 		target := stringArg(args, "url")
@@ -254,7 +257,11 @@ func (r *Research) read(tc LLMToolCall, call ResearchCall, reply ResearchReply) 
 		input["query"] = call.Payload["query"]
 	case "jobs":
 		out.Content = r.readJobs(reply.Body, preview)
-		input = tc.Arguments
+		for _, k := range []string{"query", "company", "domains", "remote"} {
+			if v, has := call.Payload[k]; has {
+				input[k] = v
+			}
+		}
 	case "map":
 		var links []any
 		for _, l := range anySlice(reply.Body["links"]) {
@@ -576,12 +583,38 @@ func stringArg(m map[string]any, keys ...string) string {
 	return ""
 }
 
-func intArg(m map[string]any, key string, def, lowest, highest int) int {
-	f, ok := toFloat64(m[key])
-	if !ok || math.IsNaN(f) {
+func clampFloatToInt(f float64, def, lowest, highest int) int {
+	if math.IsNaN(f) || math.IsInf(f, 0) {
 		return def
 	}
-	return int(min(float64(highest), max(float64(lowest), math.Floor(f))))
+	floored := math.Floor(f)
+	if floored <= float64(lowest) {
+		return lowest
+	}
+	hiF := float64(highest)
+	if highest == math.MaxInt || hiF >= 0x1p63 {
+		if floored >= hiF || floored > math.Nextafter(hiF, 0) {
+			return highest
+		}
+	} else if floored >= hiF {
+		return highest
+	}
+	n := int(floored)
+	if n < lowest {
+		return lowest
+	}
+	if n > highest {
+		return highest
+	}
+	return n
+}
+
+func intArg(m map[string]any, key string, def, lowest, highest int) int {
+	f, ok := toFloat64(m[key])
+	if !ok {
+		return def
+	}
+	return clampFloatToInt(f, def, lowest, highest)
 }
 
 func anySlice(v any) []any {

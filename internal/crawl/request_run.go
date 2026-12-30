@@ -211,7 +211,11 @@ func (r *requestRun) fetch(ctx context.Context, paceInitialHop bool) (Result, bo
 		// A plain GET for /robots.txt that this crawler already fetched for its own robots check is answered from that
 		// cached response: no request goes to the origin, so no pacing slot is spent on it.
 		if hop == 0 && r.opts.RobotsEnabled() {
-			if res, ok := robotsCacheHit(r.req, target, hs.CachedRobots(c.Now()), r.opts, c.Now().Sub(r.started)); ok {
+			cachedRobots := hs.CachedRobotsFor(c.Now(), robotsOriginURL(target), politeness.CanonicalProductToken(c.userAgent))
+			if cachedRobots == nil {
+				cachedRobots = hs.CachedRobots(c.Now())
+			}
+			if res, ok := robotsCacheHit(r.req, target, cachedRobots, r.opts, c.Now().Sub(r.started)); ok {
 				hs.Release()
 				return r.logged(ctx, res), false
 			}

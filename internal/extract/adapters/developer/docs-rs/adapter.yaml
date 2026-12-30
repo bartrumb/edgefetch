@@ -37,8 +37,8 @@ htmlRoutes:
                 when:
                   op: contains
                   value: /~
-                then: ""
-                else: /{reqPath}
+                  not: true
+                else: ""
           title:
             cssText:
               - h1

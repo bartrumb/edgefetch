@@ -81,14 +81,15 @@ jobs:
       - name: Run Hub adapter check, unit/E2E tests, type-check & deploy dry-run
         working-directory: hub
         run: |
+          set -o pipefail
           npm ci --ignore-scripts --no-audit --no-fund
           npm run adapter:check
           npm run psl:check
           npm test
           npm run type-check
           npm run wasm:check-budget
-          npm run bundle:check-budget
-          npm run deploy:dry
+          npm run deploy:dry 2>&1 | tee "$RUNNER_TEMP/deploy-dry.log"
+          npm run bundle:check-budget -- "$RUNNER_TEMP/deploy-dry.log"
 
   publish-ha-addon:
     name: Build & Push ${{ matrix.image_prefix }}-${{ matrix.ha_arch }} (edge)

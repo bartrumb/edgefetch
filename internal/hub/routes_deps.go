@@ -24,7 +24,10 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/crawl"
 	"github.com/bartrumb/edgefetch/v2/internal/extract"
 	"github.com/bartrumb/edgefetch/v2/internal/hostgaps"
+	"github.com/bartrumb/edgefetch/v2/internal/hub/hubauth"
 	"github.com/bartrumb/edgefetch/v2/internal/hub/hubstore"
+	"github.com/bartrumb/edgefetch/v2/internal/hubevent"
+	"github.com/bartrumb/edgefetch/v2/internal/hubrules"
 	"github.com/bartrumb/edgefetch/v2/internal/jobs"
 	"github.com/bartrumb/edgefetch/v2/internal/mcpfed"
 	"github.com/bartrumb/edgefetch/v2/internal/otel"
@@ -233,6 +236,7 @@ type RouteDeps struct {
 	// OpenArtifactText backs search_artifact with the same access rules as ReadArtifactPage.
 	OpenArtifactText     func(ctx context.Context, req ArtifactSliceRequest) (*ArtifactDocument, int, string)
 	RecordHostTelemetry  func(ctx context.Context, ev HostTelemetryEvent)
+	RecordEvent          func(ev hubevent.Event)
 	ListHosts            func(ctx context.Context, limit int) ([]map[string]any, error)
 	HostGaps             func(sinceMs int64) []hostgaps.Host
 	PutAsyncJob          func(ctx context.Context, rec AsyncJobRecord) error
@@ -310,7 +314,7 @@ type RouteHandler struct {
 	mcpCallsByUser map[string]int
 
 	keyedMu        sync.Mutex
-	keyedHostLocks map[string]*sync.Mutex
+	keyedHostLocks map[string]*keyedHostLock
 	keyedLastFetch map[string]time.Time
 	keyedSleep     func(context.Context, time.Duration) error
 }
@@ -353,7 +357,7 @@ func NewRouteHandler(deps RouteDeps) *RouteHandler {
 		deps: deps, mem: NewMemoryRouteStore(), catSt: catSt, opCli: opCli, pubCli: pubCli, salaries: salaries, jobs: newBackgroundJobs(),
 		jobPages: jobs.NewPageCache(), jobBoards: jobs.NewMemoryBoardStore(), shopHosts: newShopifyHostCache(),
 		robotsCache: make(map[string]outboundRobotsEntry), robotsInFlight: make(map[string]chan struct{}),
-		mcpCallsByUser: make(map[string]int), keyedHostLocks: make(map[string]*sync.Mutex), keyedLastFetch: make(map[string]time.Time),
+		mcpCallsByUser: make(map[string]int), keyedHostLocks: make(map[string]*keyedHostLock), keyedLastFetch: make(map[string]time.Time),
 	}
 	h.deps.DispatchFetch = h.withSafeAddresses(deps.DispatchFetch)
 	return h
@@ -473,6 +477,11 @@ func (h *RouteHandler) sessionSecret() string {
 }
 
 func (h *RouteHandler) publicOriginOf(r *http.Request) string {
+	if r != nil {
+		if orig := hubauth.OriginFromContext(r.Context()); orig != "" {
+			return orig
+		}
+	}
 	if orig := firstNonEmpty(h.deps.PublicOrigin, h.getenv("EDGEFETCH_PUBLIC_ORIGIN")); orig != "" {
 		return strings.TrimRight(orig, "/")
 	}
@@ -480,11 +489,17 @@ func (h *RouteHandler) publicOriginOf(r *http.Request) string {
 		return "http://127.0.0.1"
 	}
 	scheme := "http"
-	if r.TLS != nil || strings.EqualFold(r.Header.Get("X-Forwarded-Proto"), "https") {
+	if r.TLS != nil {
 		scheme = "https"
 	}
-	host := firstNonEmpty(r.Host, "127.0.0.1")
-	return scheme + "://" + host
+	if r.Host != "" {
+		if parsed, _, _ := hubrules.ParsePublicOrigin(scheme + "://" + r.Host); parsed != "" {
+			if u, err := url.Parse(parsed); err == nil && isLoopbackHostnameOnly(u.Hostname()) {
+				return parsed
+			}
+		}
+	}
+	return scheme + "://127.0.0.1"
 }
 
 func (h *RouteHandler) listAgents() map[string]any {

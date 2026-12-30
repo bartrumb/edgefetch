@@ -71,18 +71,6 @@ htmlRoutes:
       vars:
         shellOk:
           literal: "1"
-        nJps:
-          lenOf: jps
-        isSingle:
-          coalesceVars:
-            - nJps
-          steps:
-            - op: when
-              when:
-                op: equals
-                value: "1"
-              then: "1"
-              else: "1"
         jpTitle:
           paths:
             - jps.0.title

@@ -161,13 +161,34 @@ interface PolicySnapshot {
   shares: Array<{ ownerUserId: string; slug: string; subject: string }>;
 }
 
-const snapshotCache = new Map<string | object, PolicySnapshot>();
+const MAX_STRING_CACHE_ENTRIES = 32;
+let objectSnapshotCache = new WeakMap<object, PolicySnapshot>();
+const stringSnapshotCache = new Map<string, PolicySnapshot>();
 let snapshotGeneration = 0;
+
+function getCachedSnapshot(key: string | object): PolicySnapshot | undefined {
+  return typeof key === 'string' ? stringSnapshotCache.get(key) : objectSnapshotCache.get(key);
+}
+
+function setCachedSnapshot(key: string | object, snap: PolicySnapshot): void {
+  if (typeof key === 'string') {
+    if (stringSnapshotCache.has(key)) {
+      stringSnapshotCache.delete(key);
+    } else if (stringSnapshotCache.size >= MAX_STRING_CACHE_ENTRIES) {
+      const oldest = stringSnapshotCache.keys().next().value;
+      if (oldest !== undefined) stringSnapshotCache.delete(oldest);
+    }
+    stringSnapshotCache.set(key, snap);
+    return;
+  }
+  objectSnapshotCache.set(key, snap);
+}
 
 /** Clears the in-isolate rules/shares snapshot (called automatically by every write in this module). */
 export function invalidateAccessPolicyCache(): void {
   snapshotGeneration++;
-  snapshotCache.clear();
+  objectSnapshotCache = new WeakMap<object, PolicySnapshot>();
+  stringSnapshotCache.clear();
 }
 
 export interface AccessPolicyOptions {
@@ -180,7 +201,7 @@ export interface AccessPolicyOptions {
 export async function loadAccessPolicySnapshot(opts: AccessPolicyOptions): Promise<PolicySnapshot> {
   const key = opts.cacheKey ?? 'default';
   const now = opts.now ?? Date.now();
-  const hit = snapshotCache.get(key);
+  const hit = getCachedSnapshot(key);
   if (hit && hit.expiresAt > now) return hit;
   const gen = snapshotGeneration;
   const [rules, shares] = await Promise.all([opts.store.listAccessPolicyRules(), opts.store.listMcpServerShares()]);
@@ -189,7 +210,7 @@ export async function loadAccessPolicySnapshot(opts: AccessPolicyOptions): Promi
     rules: rules.map((r) => ({ subject: r.subject, resource: r.resource, effect: r.effect })),
     shares: shares.map((s) => ({ ownerUserId: s.ownerUserId, slug: s.slug, subject: s.subject })),
   };
-  if (gen === snapshotGeneration) snapshotCache.set(key, snap);
+  if (gen === snapshotGeneration) setCachedSnapshot(key, snap);
   return snap;
 }
 

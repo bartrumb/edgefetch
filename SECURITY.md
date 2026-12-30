@@ -76,7 +76,7 @@ posture enforces — and where its boundary ends — is:
   compromised renderer. Chromium shares the Go worker's network namespace, and `addon/apparmor.txt` permits `network inet/inet6
   stream/dgram` so the Go worker and loopback proxy can operate, so a V8/Blink renderer exploit gains direct outbound TCP/UDP
   egress as UID `65532` (including your LAN, RFC 1918 / RFC 4193 ranges, and link-local `169.254.169.254`) and can inspect
-  concurrent tabs/sessions sharing that Chromium process. Hub secrets (`VAULT_MASTER_KEY`, OAuth grants, `/data/hub` SQLite
+  concurrent tabs/sessions sharing that Chromium process. Hub secrets (`VAULT_MASTER_KEY`, OAuth grants, `/data/hub` file store
   under UID `1000`) and non-dumpable Go parent memory remain isolated across the UID/`PR_SET_DUMPABLE` boundary. For hostile
   or untrusted targets, run Chromium with its OS sandbox enabled (`browserSandbox: "on"`, enforced via
   `EDGEFETCH_REQUIRE_BROWSER_SANDBOX=1`), or place `--no-sandbox` worker containers on an egress-filtered Docker network / VLAN

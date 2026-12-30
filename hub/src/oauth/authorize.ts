@@ -1,7 +1,7 @@
 import { sha256Base64Url } from '../bytes';
 import { clientRateLimitKey } from '../safe-input';
 import { formatCookie, isSameOriginFormPost, verifyLiveAdminSession } from './admin-session';
-import { resolveCimdClient } from './client-metadata';
+import { CIMD_MAX_FETCHES_PER_WINDOW, canFetchCimdClient, isCimdClientStale, resolveCimdClient } from './client-metadata';
 import { CONSENT_CSRF_COOKIE, CONSENT_PAGE_HEADERS, sealConsent, unsealConsent } from './consent';
 import { consentPage } from '../pages';
 import {
@@ -26,7 +26,7 @@ import {
   quotaRefusal,
   readHostCookie,
 } from './rules';
-import { isOAuthQuotaExceededError, parseOAuthQuotaExceededError } from './types';
+import { isOAuthQuotaExceededError, type OAuthClientRecord, parseOAuthQuotaExceededError } from './types';
 
 interface AuthorizeContext extends OAuthEndpointContext {
   span: OAuthAuditSpan;
@@ -68,21 +68,28 @@ function csrfCookie(a: AuthorizeContext, value: string, maxAge: number): string 
 }
 
 async function showConsent(a: AuthorizeContext): Promise<Response> {
-  const { span, adminSession, url, deps, now, signingSecret, site } = a;
+  const { span, adminSession, request, url, deps, now, signingSecret, site } = a;
 
   const clientId = (url.searchParams.get('client_id') ?? '').trim();
-  const client = clientId
-    ? ((await deps.store.getClient(clientId)) ??
-      (clientId.startsWith('https://')
-        ? await resolveCimdClient({
-            clientId,
-            site,
-            store: deps.store,
-            now,
-            ...(deps.safePublicFetch ? { fetchFn: deps.safePublicFetch } : {}),
-          })
-        : null))
-    : null;
+  let client: OAuthClientRecord | null = clientId ? await deps.store.getClient(clientId) : null;
+  if (clientId && clientId.startsWith('https://') && (!client || isCimdClientStale(client, now))) {
+    if (!adminSession.ok && canFetchCimdClient(site, clientId)) {
+      const bucket = `cimd:${clientRateLimitKey(request.headers.get('cf-connecting-ip'))}`;
+      const lock = await deps.store.recordAuthFailure(bucket, now, oauthLimits().attemptWindowMs, CIMD_MAX_FETCHES_PER_WINDOW);
+      if (!lock.allowed) {
+        const response = refuse(a, pageRefusal('consent', 'rate_limited', lock.retryAfterSec));
+        response.headers.set('retry-after', String(lock.retryAfterSec));
+        return response;
+      }
+    }
+    client = await resolveCimdClient({
+      clientId,
+      site,
+      store: deps.store,
+      now,
+      ...(deps.safePublicFetch ? { fetchFn: deps.safePublicFetch } : {}),
+    });
+  }
   if (client) span.setAttribute('oauth.client_id', client.clientId);
   const csrf = randomUrlToken(24);
   const { consent, refusal, maxAgeSec, external, sessionMayConsent, signedInLabel, githubLoginUrl } = checkAuthorize(site, {

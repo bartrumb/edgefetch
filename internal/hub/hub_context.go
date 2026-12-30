@@ -57,7 +57,7 @@ func (p AuthPrincipal) IsTrueOwner() bool {
 
 // EffectiveOwnerID returns the tenant namespace key (`"owner"` for single-tenant owner/loopback callers, or `UserID`).
 func (p AuthPrincipal) EffectiveOwnerID() string {
-	if p.IsOwner || p.UserID == "" {
+	if p.IsOwner || p.Role == "owner" || strings.TrimSpace(p.UserID) == "" {
 		return "owner"
 	}
 	return p.UserID

@@ -34,7 +34,7 @@ Every package in `cmd/` and `internal/` belongs to one of seven functional group
 
 The Cloudflare Worker **never fetches third-party web pages**. It authenticates callers, enforces scopes/quotas/access policies, holds secrets and storage (D1/R2/Workflows), and delegates page work to connected Go nodes over outbound WebSockets using two complementary protocols:
 
-1. **High-level `relay` (`hub/src/node-relay.ts` ↔ `internal/agent/relay.go`):** Used for `/v1/scrape`, `/v1/extract`, `/v1/map`, `/v1/jobs`, `/v1/company`, `/v1/catalog`, `/v1/interact`, and `/mcp`. The node runs the request through its embedded Go hub (`cmd/edgefetch/hub_relay.go`) while secrets stay strictly on the Cloudflare Hub.
+1. **High-level `relay` (`hub/src/node-relay.ts` ↔ `internal/agent/relay.go`):** Used for `/v1/scrape`, `/v1/extract`, `/v1/map`, `/v1/jobs`, `/v1/company`, `/v1/catalog`, `/v1/interact`, and `/v1/crawl` (`/mcp` runs directly on the Worker and delegates tool calls via `relay` or `dispatch`). The node runs the request through its embedded Go hub (`cmd/edgefetch/hub_relay.go`) while secrets stay strictly on the Cloudflare Hub.
 2. **Low-level `dispatch` (`hub/src/fetch-dispatch.ts` ↔ `internal/agent/agent.go`):** Used for raw `/fetch` batches, direct artifact uploads (`PUT /agent/artifacts/:blobSha256`), and large chunked `artifact-sets-v1` downloads (up to 256 MiB in 1 MiB blocks).
 
 ![03 · Cloudflare Hub ↔ AgentHubDO ↔ Go Node (relay & dispatch)](assets/arch/03-hub-node-relay-dispatch.svg)

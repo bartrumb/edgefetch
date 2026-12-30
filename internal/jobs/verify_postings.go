@@ -323,6 +323,31 @@ func (c *call) verifyPageItself(url string) VerifiedPosting {
 	return out
 }
 
+func redirectedToBoardRoot(check postingCheck, b *openBoard, r *PageReply) bool {
+	if r == nil || r.FinalURL == "" {
+		return false
+	}
+	if ParseATSPostingIdentity(r.FinalURL) != nil {
+		return false
+	}
+	finalNoQuery := r.FinalURL
+	if i := strings.IndexAny(finalNoQuery, "?#"); i >= 0 {
+		finalNoQuery = finalNoQuery[:i]
+	}
+	fk := cleanURLKey(finalNoQuery)
+	if (b != nil && b.url != "" && fk == cleanURLKey(b.url)) ||
+		(check.identity != nil && check.identity.BoardURL != "" && fk == cleanURLKey(check.identity.BoardURL)) {
+		return true
+	}
+	if check.identity != nil {
+		if fb := ClassifyFullBoardKey(r.FinalURL); fb != nil && fb.Platform == check.identity.Platform &&
+			(strings.EqualFold(fb.Slug, check.identity.Slug) || (b != nil && b.slug != "" && strings.EqualFold(fb.Slug, b.slug))) {
+			return true
+		}
+	}
+	return false
+}
+
 func (c *call) verifyOnBoard(check postingCheck, b *openBoard) VerifiedPosting {
 	out := VerifiedPosting{URL: check.url, Status: PostingStatusUnknown, Platform: check.identity.Platform, Slug: firstNonEmpty(b.slug, check.identity.Slug)}
 	switch b.status {
@@ -355,14 +380,15 @@ func (c *call) verifyOnBoard(check postingCheck, b *openBoard) VerifiedPosting {
 		case r.timedOut():
 			out.Reason = "timeout"
 			return out
+		case gone(r.Status) || (r.PageStatus != nil && gone(*r.PageStatus)) || r.ContentState == "closed_posting" ||
+			r.ContentState == "soft_404" || closedByDowngrade(check.url, r) || redirectedToBoardRoot(check, b, r):
+			// Confirmed closed or removed; fall through to return PostingStatusClosed.
 		case r.good() && isLiveContentState(r.ContentState):
 			if adapter := adapterOf(check.url, r); adapter != "" {
 				c.adapters.add(adapter)
 			}
 			out.Status = PostingStatusLive
 			return out
-		case gone(r.Status) || (r.PageStatus != nil && gone(*r.PageStatus)) || r.ContentState == "closed_posting" || r.ContentState == "soft_404":
-			// Confirmed closed or removed; fall through to return PostingStatusClosed.
 		case r.ContentState == "temporarily_unavailable" || r.ContentState == "login_wall" || r.ContentState == "empty_shell":
 			out.Reason = r.ContentState
 			return out

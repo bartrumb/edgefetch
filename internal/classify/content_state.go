@@ -9,6 +9,7 @@ package classify
 
 import (
 	"encoding/json"
+	"errors"
 	"html"
 	"net/url"
 	"strconv"
@@ -105,7 +106,7 @@ var (
 	reLoginGateCopy         = newLazyRegexp(`(?i)\b(?:sign\s+in\s+to\s+(?:view|read|continue|access|download|bid)|log\s*in\s+to\s+(?:view|read|continue|access|download|bid)|register\s+to\s+download|must\s+be\s+logged\s+in|login\s+required|please\s+(?:sign|log)\s+in\s+to\s+continue|create\s+a\s+free\s+account\s+to\s+continue\s+reading)\b`)
 
 	reDNSNotFound           = newLazyRegexp(`(?i)\b(?:enotfound|nxdomain|dns_not_found|eai_noname)\b|no such host|name or service not known|nodename nor servname provided|domain does not exist`)
-	reSchemeDowngrade       = newLazyRegexp(`(?is)(?:scheme_downgrade|https?-to-http|scheme\s+downgrade|(?:disallowed_url|redirect).{0,140}?(?:only\s+https://|scheme\s+must\s+be\s+https|to\s+http://))`)
+	reSchemeDowngrade       = newLazyRegexp(`(?is)(?:scheme_downgrade|https?-to-http|scheme\s+downgrade|redirect\s+downgrade\s+to\s+cleartext\s+http|(?:disallowed_url|redirect).{0,140}?(?:only\s+https://|scheme\s+must\s+be\s+https|to\s+http://))`)
 	reSSRFBlocked           = newLazyRegexp(`(?is)\b(?:blocked_ssrf|ssrf)\b|forbidden\s+redirect\s+target.{0,80}?internal|non-public(?:\s+ip|\s+peer|\s+address)?|metadata\s+(?:ip|endpoint|address|service)|private\s+(?:ip|network|address)|loopback\s+(?:ip|address)|link-local\s+(?:ip|address)|disallowed_url|resolved\s+to\s+(?:a\s+)?(?:private|loopback|link-local|reserved|non-public|internal)`)
 	reRobotsUnreachable     = newLazyRegexp(`(?is)robots\.txt.{0,180}?(?:unreachable|timed out|returned http (?:5\d\d|429)|budget exhausted|redirect failed|unexpected http)`)
 	reRobots429             = newLazyRegexp(`(?is)robots\.txt.{0,180}?returned (?:unexpected )?http 429\b`)
@@ -435,6 +436,14 @@ func stripVisibleHTMLDropBlocksLinear(rawHTML string) string {
 		indexFoldASCII(rawHTML, "</svg") < 0 {
 		return rawHTML
 	}
+	const (
+		visTagScript = iota
+		visTagStyle
+		visTagSVG
+		visTagNoscript
+		visTagTemplate
+	)
+	var missingClose [5]bool
 	var sb strings.Builder
 	lastCopy := 0
 	pos := 0
@@ -454,31 +463,37 @@ func stripVisibleHTMLDropBlocksLinear(rawHTML string) string {
 			}
 			break
 		}
+		tagID := -1
 		var tagLower, closeTagLower string
 		switch c1 := rawHTML[lt+1] | 0x20; c1 {
 		case 's':
 			if lt+7 < n && (rawHTML[lt+2]|0x20) == 'c' && (rawHTML[lt+3]|0x20) == 'r' && (rawHTML[lt+4]|0x20) == 'i' && (rawHTML[lt+5]|0x20) == 'p' && (rawHTML[lt+6]|0x20) == 't' {
+				tagID = visTagScript
 				tagLower = "script"
 				closeTagLower = "</script"
 			} else if lt+6 < n && (rawHTML[lt+2]|0x20) == 't' && (rawHTML[lt+3]|0x20) == 'y' && (rawHTML[lt+4]|0x20) == 'l' && (rawHTML[lt+5]|0x20) == 'e' {
+				tagID = visTagStyle
 				tagLower = "style"
 				closeTagLower = "</style"
 			} else if lt+4 < n && (rawHTML[lt+2]|0x20) == 'v' && (rawHTML[lt+3]|0x20) == 'g' {
+				tagID = visTagSVG
 				tagLower = "svg"
 				closeTagLower = "</svg"
 			}
 		case 'n':
 			if lt+9 < n && indexFoldASCII(rawHTML[lt+1:lt+9], "noscript") == 0 {
+				tagID = visTagNoscript
 				tagLower = "noscript"
 				closeTagLower = "</noscript"
 			}
 		case 't':
 			if lt+9 < n && indexFoldASCII(rawHTML[lt+1:lt+9], "template") == 0 {
+				tagID = visTagTemplate
 				tagLower = "template"
 				closeTagLower = "</template"
 			}
 		}
-		if tagLower == "" {
+		if tagID < 0 {
 			pos = lt + 1
 			continue
 		}
@@ -512,13 +527,19 @@ func stripVisibleHTMLDropBlocksLinear(rawHTML string) string {
 		if openEnd < 0 {
 			break
 		}
+		if missingClose[tagID] {
+			pos = openEnd
+			continue
+		}
 		closeIdx := indexFoldASCIICSGoFrom(rawHTML, closeTagLower, openEnd)
 		if closeIdx < 0 {
+			missingClose[tagID] = true
 			pos = openEnd
 			continue
 		}
 		closeEndRel := strings.IndexByte(rawHTML[closeIdx+len(closeTagLower):], '>')
 		if closeEndRel < 0 {
+			missingClose[tagID] = true
 			pos = openEnd
 			continue
 		}
@@ -1410,9 +1431,9 @@ func splitBalancedTagBlocks(src, tagLower string) (inside, outside string, found
 		depth := 1
 		scan := afterIdx
 		endBlock := -1
+		nextOpen := indexFoldASCIICSGoFrom(src, openNeedle, scan)
+		nextClose := indexFoldASCIICSGoFrom(src, closeNeedle, scan)
 		for scan < n && depth > 0 {
-			nextOpen := indexFoldASCIICSGoFrom(src, openNeedle, scan)
-			nextClose := indexFoldASCIICSGoFrom(src, closeNeedle, scan)
 			if nextClose < 0 {
 				break
 			}
@@ -1422,11 +1443,16 @@ func splitBalancedTagBlocks(src, tagLower string) (inside, outside string, found
 					depth++
 				}
 				scan = na
+				nextOpen = indexFoldASCIICSGoFrom(src, openNeedle, scan)
 				continue
 			}
 			ca := nextClose + len(closeNeedle)
 			if ca < n && src[ca] != '>' && src[ca] != ' ' && src[ca] != '\t' && src[ca] != '\n' && src[ca] != '\r' && src[ca] != '\f' {
 				scan = ca
+				nextClose = indexFoldASCIICSGoFrom(src, closeNeedle, scan)
+				if nextOpen >= 0 && nextOpen < scan {
+					nextOpen = indexFoldASCIICSGoFrom(src, openNeedle, scan)
+				}
 				continue
 			}
 			gtRel := strings.IndexByte(src[ca:], '>')
@@ -1437,11 +1463,15 @@ func splitBalancedTagBlocks(src, tagLower string) (inside, outside string, found
 			scan = ca + gtRel + 1
 			if depth == 0 {
 				endBlock = scan
+				break
+			}
+			nextClose = indexFoldASCIICSGoFrom(src, closeNeedle, scan)
+			if nextOpen >= 0 && nextOpen < scan {
+				nextOpen = indexFoldASCIICSGoFrom(src, openNeedle, scan)
 			}
 		}
 		if endBlock < 0 {
-			pos = afterIdx
-			continue
+			break
 		}
 		if lastCopy == 0 {
 			outsideSb.Grow(n)
@@ -1516,9 +1546,9 @@ func stripDivsWithClassSubstr(src, classSubLower string) string {
 		depth := 1
 		scan := openEnd
 		endBlock := -1
+		nextOpen := indexFoldASCIICSGoFrom(src, "<div", scan)
+		nextClose := indexFoldASCIICSGoFrom(src, "</div", scan)
 		for scan < n && depth > 0 {
-			nextOpen := indexFoldASCIICSGoFrom(src, "<div", scan)
-			nextClose := indexFoldASCIICSGoFrom(src, "</div", scan)
 			if nextClose < 0 {
 				break
 			}
@@ -1528,6 +1558,7 @@ func stripDivsWithClassSubstr(src, classSubLower string) string {
 					depth++
 				}
 				scan = na
+				nextOpen = indexFoldASCIICSGoFrom(src, "<div", scan)
 				continue
 			}
 			ca := nextClose + 5
@@ -1539,11 +1570,15 @@ func stripDivsWithClassSubstr(src, classSubLower string) string {
 			scan = ca + cgtRel + 1
 			if depth == 0 {
 				endBlock = scan
+				break
+			}
+			nextClose = indexFoldASCIICSGoFrom(src, "</div", scan)
+			if nextOpen >= 0 && nextOpen < scan {
+				nextOpen = indexFoldASCIICSGoFrom(src, "<div", scan)
 			}
 		}
 		if endBlock < 0 {
-			pos = openEnd
-			continue
+			break
 		}
 		if lastCopy == 0 {
 			sb.Grow(n)
@@ -1590,9 +1625,9 @@ func splitMainPrePost(src string) (mainInside, preMainOutside, postMainOutside s
 		depth := 1
 		scan := afterIdx
 		endBlock := -1
+		nextOpen := indexFoldASCIICSGoFrom(src, openNeedle, scan)
+		nextClose := indexFoldASCIICSGoFrom(src, closeNeedle, scan)
 		for scan < n && depth > 0 {
-			nextOpen := indexFoldASCIICSGoFrom(src, openNeedle, scan)
-			nextClose := indexFoldASCIICSGoFrom(src, closeNeedle, scan)
 			if nextClose < 0 {
 				break
 			}
@@ -1602,11 +1637,16 @@ func splitMainPrePost(src string) (mainInside, preMainOutside, postMainOutside s
 					depth++
 				}
 				scan = na
+				nextOpen = indexFoldASCIICSGoFrom(src, openNeedle, scan)
 				continue
 			}
 			ca := nextClose + len(closeNeedle)
 			if ca < n && src[ca] != '>' && src[ca] != ' ' && src[ca] != '\t' && src[ca] != '\n' && src[ca] != '\r' && src[ca] != '\f' {
 				scan = ca
+				nextClose = indexFoldASCIICSGoFrom(src, closeNeedle, scan)
+				if nextOpen >= 0 && nextOpen < scan {
+					nextOpen = indexFoldASCIICSGoFrom(src, openNeedle, scan)
+				}
 				continue
 			}
 			gtRel := strings.IndexByte(src[ca:], '>')
@@ -1617,11 +1657,15 @@ func splitMainPrePost(src string) (mainInside, preMainOutside, postMainOutside s
 			scan = ca + gtRel + 1
 			if depth == 0 {
 				endBlock = scan
+				break
+			}
+			nextClose = indexFoldASCIICSGoFrom(src, closeNeedle, scan)
+			if nextOpen >= 0 && nextOpen < scan {
+				nextOpen = indexFoldASCIICSGoFrom(src, openNeedle, scan)
 			}
 		}
 		if endBlock < 0 {
-			pos = afterIdx
-			continue
+			break
 		}
 		insideSb.WriteString(src[rel:endBlock])
 		insideSb.WriteByte(' ')
@@ -2710,8 +2754,9 @@ func IsEligibleForWaybackFallback(status int, outcome, wafCategory, urlStr, meth
 		if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Hostname() == "" || u.User != nil {
 			return false
 		}
-		h := strings.ToLower(u.Hostname())
-		if h == "localhost" || strings.HasSuffix(h, ".local") || h == "archive.org" || h == "web.archive.org" {
+		h := strings.TrimRight(strings.ToLower(u.Hostname()), ".")
+		if h == "" || h == "localhost" || strings.HasSuffix(h, ".localhost") || strings.HasSuffix(h, ".local") ||
+			h == "archive.org" || strings.HasSuffix(h, ".archive.org") {
 			return false
 		}
 	}
@@ -2719,6 +2764,7 @@ func IsEligibleForWaybackFallback(status int, outcome, wafCategory, urlStr, meth
 	out := strings.ToLower(strings.TrimSpace(outcome))
 	switch out {
 	case "ok",
+		"not_tried",
 		"challenge",
 		"blocked",
 		"blocked_ssrf",
@@ -2836,7 +2882,16 @@ func RefineBlockedInfoMap(in RefineBlockedMapInput) map[string]any {
 			}
 		}
 		if allDigits {
-			if secs, err := strconv.ParseInt(ra, 10, 64); err == nil && secs >= 0 {
+			const maxRetryAfterSecs = 86400 * 365
+			secs, err := strconv.ParseInt(ra, 10, 64)
+			if errors.Is(err, strconv.ErrRange) {
+				secs = maxRetryAfterSecs
+				err = nil
+			}
+			if err == nil && secs >= 0 {
+				if secs > maxRetryAfterSecs {
+					secs = maxRetryAfterSecs
+				}
 				ms := secs * 1000
 				retryAfterMs = &ms
 			}

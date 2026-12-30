@@ -98,7 +98,7 @@ dslV2:
       whenVars:
         - vidId
     reqUrl:
-      literal: "{requestUrl}"
+      template: "{requestUrl}"
       requireHttps: true
     videoUrl:
       coalesceVars:

@@ -2,11 +2,15 @@
 
 const NAMED_ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
 
+function safeFromCodePoint(match, cp) {
+  return Number.isInteger(cp) && cp >= 0 && cp <= 0x10ffff ? String.fromCodePoint(cp) : match;
+}
+
 /** Lower-cases, decodes common HTML entities, drops Markdown emphasis and collapses whitespace. */
 export function normalize(text) {
   return String(text ?? '')
-    .replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16)))
-    .replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(Number(d)))
+    .replace(/&#x([0-9a-f]+);/gi, (m, h) => safeFromCodePoint(m, parseInt(h, 16)))
+    .replace(/&#(\d+);/g, (m, d) => safeFromCodePoint(m, Number(d)))
     .replace(/&([a-z]+);/gi, (m, n) => NAMED_ENTITIES[n.toLowerCase()] ?? m)
     .replace(/[*_`]+/g, '')
     .replace(/[‘’]/g, "'")

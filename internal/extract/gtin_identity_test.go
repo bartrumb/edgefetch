@@ -259,11 +259,15 @@ func TestGTINIdentityJSONTextAndHTMLModes(t *testing.T) {
 		t.Fatalf("energy-star must reject unhydrated ProductFinder SPA shell, got %+v", resESNeg)
 	}
 
-	// fcc_id_html compatibility (empty table + exhibit links excluding ViewExhibitReport.cfm)
-	fccEmptyTable := `<!doctype html><html><head><title>FCC ID ABC-123</title></head><body><main><h1>FCC ID ABC-123</h1><table><tbody></tbody></table></main></body></html>`
-	resFccEmpty := readPage("fcc-id", fccEmptyTable, "https://fccid.io/ABC-123/empty-table", "fcc-id")
+	// fcc_id_html compatibility (empty table with no prose/bands is rejected as an empty shell; empty table with prose succeeds)
+	fccEmptyShell := `<!doctype html><html><head><title>FCC ID ABC-123</title></head><body><main><h1>FCC ID ABC-123</h1><table><tbody></tbody></table></main></body></html>`
+	if resFccShell := readPage("fcc-id", fccEmptyShell, "https://fccid.io/ABC-123/empty-table", "fcc-id"); resFccShell != nil {
+		t.Fatalf("fcc-id empty table without prose/facts/bands must be rejected as empty shell: %+v", resFccShell)
+	}
+	fccEmptyTableWithProse := `<!doctype html><html><head><title>FCC ID ABC-123</title></head><body><main><h1>FCC ID ABC-123</h1><p>FCC Equipment Authorization filing summary for grantee ABC Corp.</p><table><tbody></tbody></table></main></body></html>`
+	resFccEmpty := readPage("fcc-id", fccEmptyTableWithProse, "https://fccid.io/ABC-123/empty-table", "fcc-id")
 	if resFccEmpty == nil || !strings.Contains(resFccEmpty.Markdown, "FCC ID ABC-123") {
-		t.Fatalf("fcc-id F23.T2.5 empty table must succeed: %+v", resFccEmpty)
+		t.Fatalf("fcc-id empty table with body prose must succeed: %+v", resFccEmpty)
 	}
 	fccFull := `<!doctype html><html><head><title>FCC ID BCG-E3542A</title></head><body><main><h1>FCC ID BCG-E3542A</h1><p>Grantee: Apple Inc.</p><table><tr><th>Frequency Range</th><td>2402 - 2480 MHz</td></tr></table><a href="/BCG-E3542A/User-Manual/User-Manual-654321.pdf">User Manual PDF</a><a href="/BCG-E3542A/ViewExhibitReport.cfm?id=99">Disallowed Report</a></main></body></html>`
 	resFccFull := readPage("fcc-id", fccFull, "https://fccid.io/BCG-E3542A", "fcc-id")

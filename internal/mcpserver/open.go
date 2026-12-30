@@ -187,14 +187,17 @@ func (o *opening) refuse(status int, problem object) Plan {
 // alone.
 func (o *opening) batch(batch []json.RawMessage) Plan {
 	header := valueOf(o.Headers.Version)
-	if header != "" && !slices.Contains(supportedVersions, header) {
+	if header != "" && !slices.Contains(legacyVersions, header) {
+		if slices.Contains(supportedVersions, header) {
+			return o.refuse(400, errorReply(nil, codeInvalidRequest, "JSON-RPC batches are not supported in "+header, nil))
+		}
 		return o.refuse(400, unsupported(nil, header))
 	}
 	if len(batch) == 0 || len(batch) > maxBatch {
 		return o.refuse(400, errorReply(nil, codeInvalidRequest, "Invalid batch length", nil))
 	}
 	o.plan.Batch, o.plan.Version = true, defaultVersion
-	if slices.Contains(legacyVersions, header) {
+	if header != "" {
 		o.plan.Version = header
 	}
 	for _, raw := range batch {

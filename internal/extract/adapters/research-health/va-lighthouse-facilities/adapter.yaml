@@ -129,16 +129,15 @@ routes:
                         - webUrlRaw
                         - webUrlAfterHost
                     webUrlWithSlash:
-                      template: "{webUrlRaw}/"
+                      template: "{webUrlRaw}"
                       whenVars:
                         - webUrlRaw
                       steps:
-                        - op: replaceLiteral
-                          from: //
-                          to: /
-                        - op: replaceLiteral
-                          from: https:/
-                          to: https://
+                        - op: regex
+                          mode: replace
+                          ignoreCase: true
+                          pattern: ^https://([^/?#]+)/?$
+                          to: https://$1/
                     webUrl:
                       coalesceVars:
                         - webUrlHasPath
@@ -324,16 +323,15 @@ routes:
                   - webUrlRaw
                   - webUrlAfterHost
               webUrlWithSlash:
-                template: "{webUrlRaw}/"
+                template: "{webUrlRaw}"
                 whenVars:
                   - webUrlRaw
                 steps:
-                  - op: replaceLiteral
-                    from: //
-                    to: /
-                  - op: replaceLiteral
-                    from: https:/
-                    to: https://
+                  - op: regex
+                    mode: replace
+                    ignoreCase: true
+                    pattern: ^https://([^/?#]+)/?$
+                    to: https://$1/
               webUrl:
                 coalesceVars:
                   - webUrlHasPath

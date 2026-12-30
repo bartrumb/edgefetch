@@ -199,12 +199,16 @@ func (p *shopifyProduct) variants() []CatalogVariantRecord {
 }
 
 // mergeShopifyVariant completes a variant with the Ajax data for the same id. The variant's own values win.
+// Price fields are excluded here because Ajax prices are always in cents and must be parsed with inCents=true.
 func mergeShopifyVariant(own, ajax map[string]any) map[string]any {
 	if ajax == nil {
 		return own
 	}
 	merged := make(map[string]any, len(ajax)+len(own))
 	for k, v := range ajax {
+		if k == "price" || k == "compare_at_price" {
+			continue
+		}
 		merged[k] = v
 	}
 	for k, v := range own {
@@ -232,9 +236,19 @@ func (p *shopifyProduct) variant(own map[string]any) CatalogVariantRecord {
 		Grams:             convertNumber(raw["grams"], math.Round),
 		Image:             strPtrOrNil(p.variantImage(id, raw)),
 	}
-	v.Price, _ = parseShopifyMoney(raw["price"], p.inCents)
-	if compareAt, ok := parseShopifyMoney(raw["compare_at_price"], p.inCents); ok && compareAt != nil && *compareAt > 0 {
-		v.CompareAt = compareAt
+	if price, ok := parseShopifyMoney(own["price"], p.inCents); ok {
+		v.Price = price
+	} else if ajax != nil {
+		v.Price, _ = parseShopifyMoney(ajax["price"], true)
+	}
+	if compareAt, ok := parseShopifyMoney(own["compare_at_price"], p.inCents); ok {
+		if compareAt != nil && *compareAt > 0 {
+			v.CompareAt = compareAt
+		}
+	} else if ajax != nil {
+		if compareAt, ok := parseShopifyMoney(ajax["compare_at_price"], true); ok && compareAt != nil && *compareAt > 0 {
+			v.CompareAt = compareAt
+		}
 	}
 	if p.currency != nil {
 		currency := *p.currency

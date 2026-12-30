@@ -3,6 +3,7 @@ package browser
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -17,6 +18,7 @@ import (
 type retainedSession struct {
 	mu                          sync.Mutex
 	closed                      bool // guarded by Renderer.mu
+	inUse                       bool // guarded by Renderer.mu
 	id                          string
 	browserContextID            string
 	targetID                    string
@@ -73,15 +75,18 @@ type retainedSession struct {
 	stepTargetURL               string
 	stepBlockedTrackers         int
 	observerStarted             bool
+	observerOverflowed          bool
 	fetchEnabled                bool
 	stopFetchOnce               sync.Once
 	stopFetchCh                 chan struct{}
+	stepCtx                     context.Context
 	lastUsed                    time.Time
 	lastStatus                  int
 	lastHeaders                 http.Header
 	elementRefs                 map[int]elementRef // `observe` ref -> backendNodeId (cleared on top-level commit, frame commit/detach, or next observe)
 	elementRefsEpoch            int                // incremented by every `observe`; > 0 means refs were issued at least once
 	oopifSessions               map[string]string  // cross-origin iframe targetId/frameId -> flattened child CDP sessionId (bounded <= 64)
+	workerSessions              map[string]string  // worker/shared_worker/service_worker targetId -> flattened child CDP sessionId (bounded <= 64)
 }
 
 func (s *retainedSession) noteOOPIFAttached(targetID, childSID string) {
@@ -122,7 +127,42 @@ func (s *retainedSession) noteOOPIFDetached(targetID, childSID string) {
 	s.mu.Unlock()
 }
 
-func (s *retainedSession) isOOPIFSession(cdpSID string) bool {
+func (s *retainedSession) noteWorkerAttached(targetID, childSID string) {
+	if s == nil || childSID == "" {
+		return
+	}
+	if targetID == "" {
+		targetID = childSID
+	}
+	s.mu.Lock()
+	if s.workerSessions == nil {
+		s.workerSessions = make(map[string]string)
+	}
+	if len(s.workerSessions) < 64 {
+		s.workerSessions[targetID] = childSID
+	}
+	s.mu.Unlock()
+}
+
+func (s *retainedSession) noteWorkerDetached(targetID, childSID string) {
+	if s == nil {
+		return
+	}
+	s.mu.Lock()
+	if targetID != "" && s.workerSessions != nil {
+		delete(s.workerSessions, targetID)
+	}
+	if childSID != "" && s.workerSessions != nil {
+		for k, v := range s.workerSessions {
+			if v == childSID {
+				delete(s.workerSessions, k)
+			}
+		}
+	}
+	s.mu.Unlock()
+}
+
+func (s *retainedSession) isChildSession(cdpSID string) bool {
 	if s == nil || cdpSID == "" {
 		return false
 	}
@@ -132,6 +172,94 @@ func (s *retainedSession) isOOPIFSession(cdpSID string) bool {
 		if v == cdpSID {
 			return true
 		}
+	}
+	for _, v := range s.workerSessions {
+		if v == cdpSID {
+			return true
+		}
+	}
+	return false
+}
+
+func (s *retainedSession) setStepContext(ctx context.Context) {
+	if s == nil {
+		return
+	}
+	var base context.Context
+	if ctx != nil {
+		base = context.WithoutCancel(ctx)
+	}
+	s.mu.Lock()
+	s.stepCtx = base
+	s.mu.Unlock()
+}
+
+func (s *retainedSession) clearStepContext() {
+	if s == nil {
+		return
+	}
+	s.mu.Lock()
+	s.stepCtx = nil
+	s.mu.Unlock()
+}
+
+func (s *retainedSession) stepBaseContext() context.Context {
+	if s == nil {
+		return context.Background()
+	}
+	s.mu.Lock()
+	base := s.stepCtx
+	s.mu.Unlock()
+	if base == nil {
+		return context.Background()
+	}
+	return base
+}
+
+func (s *retainedSession) noteEventObserverOverflow() {
+	if s == nil {
+		return
+	}
+	overflowErr := errors.New("browser session event queue overflowed; failing closed")
+	s.mu.Lock()
+	s.observerOverflowed = true
+	s.redirectedCrossOrigin = true
+	s.taintedNetSaturated = true
+	s.crossOriginNetSaturated = true
+	s.hasHarnessCommittedDoc = false
+	s.headersBoundOnHarnessCommit = false
+	if s.mainFrameID != "" {
+		s.setFrameTaintedLocked(s.mainFrameID, true)
+	}
+	if s.robotsBlockedErr == nil {
+		s.robotsBlockedErr = overflowErr
+	}
+	s.mu.Unlock()
+}
+
+func (s *retainedSession) isObserverOverflowed() bool {
+	if s == nil {
+		return false
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.observerOverflowed
+}
+
+func isSessionObserverMethod(method string) bool {
+	switch method {
+	case "Target.attachedToTarget",
+		"Target.detachedFromTarget",
+		"Page.frameAttached",
+		"Page.frameNavigated",
+		"Page.navigatedWithinDocument",
+		"Page.frameDetached",
+		"Page.downloadWillBegin",
+		"Network.requestWillBeSent",
+		"Network.responseReceived",
+		"Network.loadingFailed",
+		"Fetch.requestPaused":
+		return true
 	}
 	return false
 }
@@ -264,16 +392,30 @@ func (s *retainedSession) ensureFetchInterceptionEnabled(ctx context.Context, cd
 func (s *retainedSession) enableFetchOnOOPIFs(ctx context.Context, cdp *cdpConn) {
 	s.mu.Lock()
 	signDocs := s.docRequestGuardOn || (s.renderer != nil && s.renderer.signsDocuments())
+	blockTrackers := s.blockTrackersStep
 	oopifs := make([]string, 0, len(s.oopifSessions))
 	for _, sid := range s.oopifSessions {
 		if sid != "" {
 			oopifs = append(oopifs, sid)
 		}
 	}
+	workers := make([]string, 0, len(s.workerSessions))
+	if blockTrackers {
+		for _, sid := range s.workerSessions {
+			if sid != "" {
+				workers = append(workers, sid)
+			}
+		}
+	}
 	s.mu.Unlock()
 	for _, childSID := range oopifs {
 		_ = cdp.call(ctx, childSID, "Fetch.enable", map[string]any{
 			"patterns": fetchPatterns(true, signDocs),
+		}, nil)
+	}
+	for _, workerSID := range workers {
+		_ = cdp.call(ctx, workerSID, "Fetch.enable", map[string]any{
+			"patterns": []map[string]any{{"urlPattern": "*"}},
 		}, nil)
 	}
 }
@@ -296,8 +438,16 @@ func (s *retainedSession) startEventObserver(cdp *cdpConn) {
 	s.mu.Unlock()
 
 	obsEvents, obsUnsub := cdp.subscribeFiltered(512, func(ev cdpEvent) bool {
-		return ev.SessionID != ""
-	}, nil)
+		if ev.SessionID == cdpSID {
+			return isSessionObserverMethod(ev.Method)
+		}
+		if s.isChildSession(ev.SessionID) {
+			return ev.Method == "Target.attachedToTarget" ||
+				ev.Method == "Target.detachedFromTarget" ||
+				ev.Method == "Fetch.requestPaused"
+		}
+		return false
+	}, s.noteEventObserverOverflow)
 	go func() {
 		defer obsUnsub()
 		for {
@@ -307,7 +457,7 @@ func (s *retainedSession) startEventObserver(cdp *cdpConn) {
 			case <-cdp.closeCh:
 				return
 			case ev := <-obsEvents:
-				if ev.Method == "Target.attachedToTarget" && (ev.SessionID == cdpSID || s.isOOPIFSession(ev.SessionID)) {
+				if ev.Method == "Target.attachedToTarget" && (ev.SessionID == cdpSID || s.isChildSession(ev.SessionID)) {
 					var att struct {
 						SessionID  string `json:"sessionId"`
 						TargetInfo struct {
@@ -315,53 +465,103 @@ func (s *retainedSession) startEventObserver(cdp *cdpConn) {
 							Type     string `json:"type"`
 						} `json:"targetInfo"`
 					}
-					if json.Unmarshal(ev.Params, &att) == nil && att.SessionID != "" && att.TargetInfo.TargetID != "" && att.TargetInfo.Type == "iframe" {
-						s.noteOOPIFAttached(att.TargetInfo.TargetID, att.SessionID)
-						s.mu.Lock()
-						signChildDocs := s.docRequestGuardOn || (s.renderer != nil && s.renderer.signsDocuments())
-						enableChildFetch := s.blockTrackersStep || s.fetchEnabled || (s.renderer != nil && s.renderer.signsDocuments())
-						childUA := s.activeUserAgent
-						childLang := s.activeAcceptLanguage
-						s.mu.Unlock()
-						go func(childSID string, childFetch, signDocs bool, ua, lang string) {
-							ectx, ecancel := context.WithTimeout(context.Background(), 2*time.Second)
-							defer ecancel()
-							_ = cdp.call(ectx, childSID, "Page.enable", nil, nil)
-							_ = cdp.call(ectx, childSID, "DOM.enable", nil, nil)
-							_ = cdp.call(ectx, childSID, "Runtime.enable", nil, nil)
-							if ua != "" {
-								_ = cdp.call(ectx, childSID, "Network.setUserAgentOverride", map[string]any{
-									"userAgent":      ua,
-									"acceptLanguage": lang,
-								}, nil)
+					if json.Unmarshal(ev.Params, &att) == nil && att.SessionID != "" {
+						switch att.TargetInfo.Type {
+						case "iframe":
+							if att.TargetInfo.TargetID != "" {
+								s.noteOOPIFAttached(att.TargetInfo.TargetID, att.SessionID)
 							}
-							if childFetch {
+							s.mu.Lock()
+							signChildDocs := s.docRequestGuardOn || (s.renderer != nil && s.renderer.signsDocuments())
+							enableChildFetch := s.blockTrackersStep || s.fetchEnabled || (s.renderer != nil && s.renderer.signsDocuments())
+							childUA := s.activeUserAgent
+							childLang := s.activeAcceptLanguage
+							s.mu.Unlock()
+							go func(childSID string, childFetch, signDocs bool, ua, lang string) {
+								ectx, ecancel := context.WithTimeout(context.Background(), 2*time.Second)
+								defer ecancel()
+								defer func() {
+									rctx, rcancel := context.WithTimeout(context.Background(), 2*time.Second)
+									_ = cdp.call(rctx, childSID, "Runtime.runIfWaitingForDebugger", nil, nil)
+									rcancel()
+								}()
+								_ = cdp.call(ectx, childSID, "Page.enable", nil, nil)
+								_ = cdp.call(ectx, childSID, "DOM.enable", nil, nil)
+								_ = cdp.call(ectx, childSID, "Runtime.enable", nil, nil)
 								_ = cdp.call(ectx, childSID, "Network.enable", nil, nil)
-								_ = cdp.call(ectx, childSID, "Fetch.enable", map[string]any{
-									"patterns": fetchPatterns(true, signDocs),
+								_ = cdp.call(ectx, childSID, "Network.setBypassServiceWorker", map[string]any{"bypass": true}, nil)
+								if ua != "" {
+									_ = cdp.call(ectx, childSID, "Network.setUserAgentOverride", map[string]any{
+										"userAgent":      ua,
+										"acceptLanguage": lang,
+									}, nil)
+								}
+								if childFetch {
+									_ = cdp.call(ectx, childSID, "Fetch.enable", map[string]any{
+										"patterns": fetchPatterns(true, signDocs),
+									}, nil)
+								}
+								_ = cdp.call(ectx, childSID, "Target.setAutoAttach", map[string]any{
+									"autoAttach":             true,
+									"waitForDebuggerOnStart": true,
+									"flatten":                true,
 								}, nil)
-							}
-							_ = cdp.call(ectx, childSID, "Target.setAutoAttach", map[string]any{
-								"autoAttach":             true,
-								"waitForDebuggerOnStart": false,
-								"flatten":                true,
-							}, nil)
-						}(att.SessionID, enableChildFetch, signChildDocs, childUA, childLang)
+							}(att.SessionID, enableChildFetch, signChildDocs, childUA, childLang)
+						case "worker", "shared_worker", "service_worker":
+							s.noteWorkerAttached(att.TargetInfo.TargetID, att.SessionID)
+							s.mu.Lock()
+							enableWorkerFetch := s.blockTrackersStep
+							childUA := s.activeUserAgent
+							childLang := s.activeAcceptLanguage
+							s.mu.Unlock()
+							go func(childSID string, workerFetch bool, ua, lang string) {
+								ectx, ecancel := context.WithTimeout(context.Background(), 2*time.Second)
+								defer ecancel()
+								defer func() {
+									rctx, rcancel := context.WithTimeout(context.Background(), 2*time.Second)
+									_ = cdp.call(rctx, childSID, "Runtime.runIfWaitingForDebugger", nil, nil)
+									rcancel()
+								}()
+								if ua != "" {
+									_ = cdp.call(ectx, childSID, "Network.setUserAgentOverride", map[string]any{
+										"userAgent":      ua,
+										"acceptLanguage": lang,
+									}, nil)
+								}
+								if workerFetch {
+									_ = cdp.call(ectx, childSID, "Fetch.enable", map[string]any{
+										"patterns": []map[string]any{{"urlPattern": "*"}},
+									}, nil)
+								}
+								_ = cdp.call(ectx, childSID, "Target.setAutoAttach", map[string]any{
+									"autoAttach":             true,
+									"waitForDebuggerOnStart": true,
+									"flatten":                true,
+								}, nil)
+							}(att.SessionID, enableWorkerFetch, childUA, childLang)
+						default:
+							go func(childSID string) {
+								rctx, rcancel := context.WithTimeout(context.Background(), 2*time.Second)
+								_ = cdp.call(rctx, childSID, "Runtime.runIfWaitingForDebugger", nil, nil)
+								rcancel()
+							}(att.SessionID)
+						}
 					}
 					continue
 				}
-				if ev.Method == "Target.detachedFromTarget" && (ev.SessionID == cdpSID || s.isOOPIFSession(ev.SessionID)) {
+				if ev.Method == "Target.detachedFromTarget" && (ev.SessionID == cdpSID || s.isChildSession(ev.SessionID)) {
 					var det struct {
 						SessionID string `json:"sessionId"`
 						TargetID  string `json:"targetId"`
 					}
 					if json.Unmarshal(ev.Params, &det) == nil {
 						s.noteOOPIFDetached(det.TargetID, det.SessionID)
+						s.noteWorkerDetached(det.TargetID, det.SessionID)
 					}
 					continue
 				}
 				if ev.SessionID != cdpSID {
-					if ev.Method == "Fetch.requestPaused" && s.isOOPIFSession(ev.SessionID) {
+					if ev.Method == "Fetch.requestPaused" && s.isChildSession(ev.SessionID) {
 						s.handleOOPIFRequestPaused(cdp, ev.SessionID, ev.Params)
 					}
 					continue

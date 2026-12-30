@@ -3,9 +3,10 @@ const LEGACY_TOKEN_LABELS = { caller_token: 'CALLER_TOKEN', caller_token_previou
 async function loadCallerKeysCard() {
   const tbody = el('caller-keys-tbody');
   const { status, out } = await adminApi('GET', '/admin/api/caller-keys');
+  if (status === 401) { location.reload(); return; }
   if (status === 403) { el('caller-keys-card').style.display = 'none'; return; }
   if (status !== 200 || !out.ok) {
-    tbody.innerHTML = '<tr><td colspan="8" class="muted">' + esc(out.error || ('HTTP ' + status)) + '</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="8" class="muted">' + esc(apiErr(status, out)) + '</td></tr>';
     return;
   }
   const keys = Array.isArray(out.keys) ? out.keys : [];
@@ -47,8 +48,9 @@ async function loadCallerKeysCard() {
 async function loadCallerKeyEvents() {
   const tbody = el('caller-key-events-tbody');
   const { status, out } = await adminApi('GET', '/admin/api/caller-keys/events?limit=100');
+  if (status === 401) { location.reload(); return; }
   if (status !== 200 || !out.ok) {
-    tbody.innerHTML = '<tr><td colspan="5" class="muted">' + esc(out.error || ('HTTP ' + status)) + '</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="5" class="muted">' + esc(apiErr(status, out)) + '</td></tr>';
     return;
   }
   const events = Array.isArray(out.events) ? out.events : [];
@@ -70,8 +72,9 @@ el('caller-key-create-btn').addEventListener('click', async () => {
   if (!name) { el('caller-keys-status').textContent = 'Give the key a name first.'; return; }
   const scopes = Array.from(document.querySelectorAll('[data-caller-key-scope]')).filter((c) => c.checked).map((c) => c.getAttribute('data-caller-key-scope'));
   if (scopes.length === 0) { el('caller-keys-status').textContent = 'Pick at least one scope.'; return; }
-  const { out } = await adminApi('POST', '/admin/api/caller-keys', { name, scopes });
-  if (!out.ok) { el('caller-keys-status').textContent = 'Error: ' + (out.message || out.error); return; }
+  const { status, out } = await adminApi('POST', '/admin/api/caller-keys', { name, scopes });
+  if (status === 401) { location.reload(); return; }
+  if (status < 200 || status >= 400 || !out.ok) { el('caller-keys-status').textContent = 'Error: ' + apiErr(status, out); return; }
   el('caller-key-name').value = '';
   el('caller-key-new-value').textContent = out.key;
   el('caller-key-new').style.display = 'block';
@@ -93,8 +96,9 @@ el('caller-keys-tbody').addEventListener('click', async (ev) => {
     const cur = callerKeysById.get(id);
     const name = prompt('New name for "' + (cur ? cur.name : id) + '":', cur ? cur.name : '');
     if (name === null || !name.trim()) return;
-    const { out } = await adminApi('PATCH', '/admin/api/caller-keys/' + encodeURIComponent(id), { name: name.trim() });
-    el('caller-keys-status').textContent = out.ok ? ('Renamed to "' + out.name + '".') : ('Error: ' + (out.message || out.error));
+    const { status, out } = await adminApi('PATCH', '/admin/api/caller-keys/' + encodeURIComponent(id), { name: name.trim() });
+    if (status === 401) { location.reload(); return; }
+    el('caller-keys-status').textContent = (status >= 200 && status < 400 && out.ok) ? ('Renamed to "' + out.name + '".') : ('Error: ' + apiErr(status, out));
     loadCallerKeysCard();
     return;
   }
@@ -104,8 +108,9 @@ el('caller-keys-tbody').addEventListener('click', async (ev) => {
   const cur = callerKeysById.get(id);
   const name = cur ? cur.name : id;
   if (!confirm('Revoke "' + name + '"? Callers using it get 401 right away. This cannot be undone.')) return;
-  const { out } = await adminApi('DELETE', '/admin/api/caller-keys/' + encodeURIComponent(id));
-  el('caller-keys-status').textContent = out.ok ? ('Revoked "' + name + '".') : ('Error: ' + (out.message || out.error));
+  const { status, out } = await adminApi('DELETE', '/admin/api/caller-keys/' + encodeURIComponent(id));
+  if (status === 401) { location.reload(); return; }
+  el('caller-keys-status').textContent = (status >= 200 && status < 400 && out.ok) ? ('Revoked "' + name + '".') : ('Error: ' + apiErr(status, out));
   el('caller-key-new-value').textContent = '';
   el('caller-key-new').style.display = 'none';
   loadCallerKeysCard();

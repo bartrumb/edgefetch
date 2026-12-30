@@ -25,6 +25,33 @@ func appendBoundedActionScrape(dst *[]ActionScrapeSnapshot, snap ActionScrapeSna
 	*dst = append(*dst, snap)
 }
 
+func encodedActionJSReturnBytes(ret ActionJSReturn) int {
+	b, err := json.Marshal(ret)
+	if err != nil {
+		return MaxSingleActionJSReturnBytes + 1
+	}
+	return len(b)
+}
+
+func appendBoundedActionJSReturn(dst *[]ActionJSReturn, ret ActionJSReturn) bool {
+	if dst == nil {
+		return false
+	}
+	retBytes := encodedActionJSReturnBytes(ret)
+	if retBytes > MaxSingleActionJSReturnBytes {
+		return false
+	}
+	totalBytes := 0
+	for _, existing := range *dst {
+		totalBytes += encodedActionJSReturnBytes(existing)
+	}
+	if totalBytes+retBytes > MaxTotalActionJSReturnBytes {
+		return false
+	}
+	*dst = append(*dst, ret)
+	return true
+}
+
 // InteractAction describes a single deterministic browser interaction step (`firecrawl_interact` & `/scrape` inline `actions` parity).
 type InteractAction struct {
 	Type         string `json:"type"`                   // "click", "fill", "type", "write", "press", "wait", "scroll", "select", "hover", "observe", "navigate", "screenshot", "scrape", "executeJavascript", "pdf"
@@ -583,7 +610,9 @@ func (st *actionStep) executeJavascript(ctx context.Context) error {
 		return fmt.Errorf("js exception: %s", evalRes.ExceptionDetails.Text)
 	}
 	if st.jsReturns != nil {
-		*st.jsReturns = append(*st.jsReturns, ActionJSReturn{Type: evalRes.Result.Type, Value: evalRes.Result.Value})
+		if !appendBoundedActionJSReturn(st.jsReturns, ActionJSReturn{Type: evalRes.Result.Type, Value: evalRes.Result.Value}) {
+			st.result.Warning = fmt.Sprintf("executeJavascript return omitted (exceeds %d KiB per-return or %d MiB total cap)", MaxSingleActionJSReturnBytes>>10, MaxTotalActionJSReturnBytes>>20)
+		}
 	}
 	return nil
 }

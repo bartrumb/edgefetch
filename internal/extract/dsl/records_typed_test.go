@@ -2,6 +2,7 @@ package dsl
 
 import (
 	"encoding/json"
+	"math"
 	"reflect"
 	"strings"
 	"testing"
@@ -37,6 +38,14 @@ func TestCoerceRecordValueTable(t *testing.T) {
 		{"int invalid", RecordTypeSpec{Type: "int"}, "abc", nil, false},
 		{"int empty", RecordTypeSpec{Type: "int"}, "", nil, false},
 		{"int huge rejected", RecordTypeSpec{Type: "int"}, "1e300", nil, false},
+		{"int 2^63 float rejected", RecordTypeSpec{Type: "int"}, float64(0x1p63), nil, false},
+		{"int 2^63 string rejected", RecordTypeSpec{Type: "int"}, "9223372036854775808", nil, false},
+		{"int 1e20 float rejected", RecordTypeSpec{Type: "int"}, float64(1e20), nil, false},
+		{"int below -2^63 rejected", RecordTypeSpec{Type: "int"}, float64(-0x1p63 - 2048), nil, false},
+		{"int NaN rejected", RecordTypeSpec{Type: "int"}, math.NaN(), nil, false},
+		{"int Inf rejected", RecordTypeSpec{Type: "int"}, math.Inf(1), nil, false},
+		{"int min int64 accepted", RecordTypeSpec{Type: "int"}, float64(-0x1p63), int64(math.MinInt64), true},
+		{"int largest float below 2^63 accepted", RecordTypeSpec{Type: "int"}, float64(9223372036854774784), int64(9223372036854774784), true},
 		{"number from string", RecordTypeSpec{Type: "number"}, "0.00123", 0.00123, true},
 		{"number NaN rejected", RecordTypeSpec{Type: "number"}, "NaN", nil, false},
 		{"number Inf rejected", RecordTypeSpec{Type: "number"}, "+Inf", nil, false},
@@ -209,5 +218,19 @@ func TestPaginationTotalPathCountsArrays(t *testing.T) {
 	}
 	if doc.Total == nil || *doc.Total != 3 {
 		t.Fatalf("totalPath over an array should count its elements, got total=%v", doc.Total)
+	}
+}
+
+func TestDSLFloatBoundsInCollectionsAndDateParts(t *testing.T) {
+	abstract := reconstructInvertedAbstract(map[string]any{
+		"alpha": []any{float64(0), float64(1e20), float64(3e9)},
+		"beta":  []any{float64(1), float64(0x1p63)},
+	})
+	if abstract != "alpha beta" {
+		t.Fatalf("reconstructInvertedAbstract = %q, want %q", abstract, "alpha beta")
+	}
+	gotDate := formatExtractedValue([]any{float64(2024), float64(1e20), float64(5)}, VarSpec{Format: "date_parts"}, nil, "https://example.com", ExecuteOptions{})
+	if gotDate != "2024-05" {
+		t.Fatalf("legacy date_parts with 1e20 = %q, want %q", gotDate, "2024-05")
 	}
 }

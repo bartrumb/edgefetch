@@ -7,8 +7,8 @@
 import { type ApiKeyVaultStore, normalizeApiKeyUserId } from './api-key-store';
 import { bytesToHex } from './bytes';
 import type { OfficialApiKeyInjection } from './keyed-fetch';
-import { unsealServerSecret } from './mcp-credentials';
-import type { McpVaultStore } from './mcp-vault';
+import { withServerCredentials } from './mcp-credentials';
+import type { McpVaultStore, VaultSecretPayload } from './mcp-vault';
 import { callCoreWasm } from './wasm-bridge';
 
 /** The parts of a request that can bring keys along, and the hub's settings. */
@@ -63,6 +63,9 @@ interface KeyOwner {
   vaultStore?: ApiKeyVaultStore;
   mcpVaultStore?: McpVaultStore;
   vaultMasterKey?: string;
+  fetchFn?: typeof fetch;
+  selfHost?: string;
+  now?: number;
 }
 
 type StoredKey = { ok: true; apiKey: string } | { ok: false; status: number; error: string; message: string };
@@ -79,7 +82,13 @@ export async function resolveOfficialApiKey(
     targetUrl: params.targetUrl,
     caller: forGo(params.caller ?? {}),
   });
-  const stored = (await keyFromVault(plan, params)) ?? (await keyFromConnector(plan, params));
+  const callerEnv = params.caller?.env;
+  const envFetch =
+    (typeof callerEnv?.SAFE_PUBLIC_FETCH === 'function' ? (callerEnv.SAFE_PUBLIC_FETCH as typeof fetch) : undefined) ??
+    (typeof callerEnv?.SAFE_FETCH === 'function' ? (callerEnv.SAFE_FETCH as typeof fetch) : undefined);
+  const stored =
+    (await keyFromVault(plan, params)) ??
+    (await keyFromConnector(plan, { ...params, ...(params.fetchFn ?? envFetch ? { fetchFn: params.fetchFn ?? envFetch } : {}) }));
   if (!stored) return plan.withoutStored;
   if (!stored.ok) {
     const { provider, envKeyName, vaultProvider, adapter } = plan.withStored;
@@ -98,21 +107,33 @@ async function keyFromVault(plan: KeyPlan, owner: KeyOwner): Promise<StoredKey |
 }
 
 /** A user can also connect an API as an MCP connector under the provider's name. Its credentials then hold the key. */
-async function keyFromConnector(plan: KeyPlan, { userId, mcpVaultStore: vaultStore, vaultMasterKey }: KeyOwner): Promise<StoredKey | null> {
+async function keyFromConnector(
+  plan: KeyPlan,
+  { userId, mcpVaultStore: vaultStore, vaultMasterKey, fetchFn, selfHost, now }: KeyOwner,
+): Promise<StoredKey | null> {
   if (!vaultStore) return null;
   const owner = normalizeApiKeyUserId(userId);
   for (const slug of plan.connectorSlugs) {
     const row = await vaultStore.getServer(owner, slug);
     if (!row?.enabled || !row.encryptedCredentials || normalizeApiKeyUserId(row.userId) !== owner) continue;
-    const opened = await unsealServerSecret(row, { vaultStore, vaultMasterKey, now: Date.now() });
-    if (!opened.ok) return opened;
-    const { kind, oauth, headers } = opened.secret;
-    const { apiKey } = callCoreWasm<{ apiKey: string }>('official_api_connector_key', {
-      ...(kind === 'oauth2' ? { accessToken: oauth?.accessToken } : {}),
-      ...(kind === 'headers' ? { headers } : {}),
-      prefix: plan.prefix,
+    const nowMs = now ?? Date.now();
+    const x = {
+      secret: null as VaultSecretPayload | null,
+      fetchFn: fetchFn ?? fetch,
+      ...(selfHost ? { selfHost } : {}),
+      deadlineAt: Date.now() + 10_000,
+    };
+    const opened = await withServerCredentials(row, x, { vaultStore, vaultMasterKey, now: nowMs }, async () => {
+      const { kind, oauth, headers } = x.secret!;
+      const { apiKey } = callCoreWasm<{ apiKey: string }>('official_api_connector_key', {
+        ...(kind === 'oauth2' ? { accessToken: oauth?.accessToken } : {}),
+        ...(kind === 'headers' ? { headers } : {}),
+        prefix: plan.prefix,
+      });
+      return { ok: true as const, apiKey };
     });
-    if (apiKey) return { ok: true, apiKey };
+    if (!opened.ok) return opened;
+    if (opened.apiKey) return { ok: true, apiKey: opened.apiKey };
   }
   return null;
 }

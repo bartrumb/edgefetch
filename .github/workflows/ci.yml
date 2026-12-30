@@ -94,8 +94,8 @@ jobs:
           )
           docs_only = bool(files) and all(doc_re.match(f) for f in files)
           go_code = any(re.match(r"^(cmd/|internal/|go\.mod$|go\.sum$|Makefile$|scripts/|.*\.go$)", f) for f in files)
-          adapters = any(re.match(r"^(internal/extract/adapters/|internal/websearch/providers/|internal/adaptercompile/|hub/scripts/compile-adapters\.mjs$|scripts/generate\.sh$)", f) for f in files)
-          hub = any(re.match(r"^(hub/|docs/openapi\.json$|docs/mcp-tools\.json$|server\.json$|addon/config\.yaml$|telemetry/|sdk/|test/|internal/|cmd/edgefetch/)", f) for f in files)
+          adapters = any(re.match(r"^(internal/extract/adapters/|internal/websearch/providers/|internal/adaptercompile/|cmd/adaptercompile/|hub/scripts/compile-adapters\.mjs$|scripts/generate\.sh$)", f) for f in files)
+          hub = any(re.match(r"^(hub/|docs/openapi\.json$|docs/mcp-tools\.json$|server\.json$|addon/config\.yaml$|telemetry/|sdk/|test/|internal/|cmd/edgefetch/|cmd/edgefetch-wasm/|cmd/adaptercompile/)", f) for f in files)
           if event == "pull_request":
               docker = any(re.match(r"^(deploy/|addon/|cmd/|internal/(priv|fallbackroots|browser|hub|agent|crawl)/|go\.mod$|go\.sum$|Makefile$|scripts/all-in-one-entrypoint\.sh$)", f) for f in files)
           else:

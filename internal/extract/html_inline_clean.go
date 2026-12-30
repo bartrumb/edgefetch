@@ -563,10 +563,6 @@ func SanitizeScrapedMetadataField(raw string, maxLen int) string {
 		clean = strings.TrimSpace(clean)
 		clean = SanitizeScrapedMeta(clean)
 	}
-	if len(clean) > maxLen {
-		clean = strings.TrimSpace(truncateUTF8Safe(clean, maxLen))
-		clean = SanitizeScrapedMeta(clean)
-	}
 	return clean
 }
 

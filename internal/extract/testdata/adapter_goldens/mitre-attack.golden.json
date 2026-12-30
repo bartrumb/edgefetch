@@ -63,11 +63,10 @@
           "type": "attack-pattern"
         }
       ],
-      "total": 1,
       "returned": 1,
       "truncated": true
     },
-    "damaged": "d9bd826b98d41700"
+    "damaged": "ceeee71b3c2ae3d8"
   },
   {
     "fixture": "default.json",

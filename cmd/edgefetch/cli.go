@@ -941,7 +941,7 @@ func runMapCLI(ctx context.Context, args []string, stdout, stderr io.Writer, dep
 	}
 	rep := crawl.ExecuteCall(ctx, crawler, call, silentLog)
 	seen := map[string]struct{}{}
-	var links []string
+	links := []string{}
 	filterLower := strings.ToLower(search)
 	targetHost := parsedU.Hostname()
 	addCand := func(cand string) {
@@ -964,6 +964,9 @@ func runMapCLI(ctx context.Context, args []string, stdout, stderr io.Writer, dep
 		}
 	}
 	for _, r := range rep.Results {
+		if r.Outcome != classify.OutcomeOK {
+			continue
+		}
 		for _, l := range r.Links {
 			addCand(l)
 		}
@@ -1112,7 +1115,7 @@ func runCrawlCLI(ctx context.Context, args []string, stdout, stderr io.Writer, d
 
 	visited := map[string]bool{rootParsed.String(): true}
 	frontier := []string{rootParsed.String()}
-	var pages []crawl.Result
+	pages := []crawl.Result{}
 
 	// Breadth first, in calls of at most 10 pages.
 	for depth := 0; depth <= maxDepth && len(frontier) > 0; depth++ {
@@ -1166,6 +1169,9 @@ func runCrawlCLI(ctx context.Context, args []string, stdout, stderr io.Writer, d
 						continue
 					}
 					lu.Fragment = ""
+					if deps.allow(lu) != nil {
+						continue
+					}
 					clean := lu.String()
 					if !visited[clean] && len(visited) < limit*3 {
 						visited[clean] = true
@@ -1205,6 +1211,10 @@ func sanitizeURLForBugReport(raw string) string {
 }
 
 func runBugReportCLI(ctx context.Context, args []string, stdout, stderr io.Writer, deps cliDeps) int {
+	if bad := findUnknownFlag(args, []string{"--render", "--json"}, nil); bad != "" {
+		_, _ = fmt.Fprintf(stderr, "unknown bug-report flag %q (try 'edgefetch help')\n", bad)
+		return 2
+	}
 	wantRender := hasFlag(args, "--render")
 	wantJSON := hasFlag(args, "--json")
 

@@ -130,6 +130,14 @@ class TestEdgeFetchPythonSDK(unittest.TestCase):
             EdgeFetchClient(token="tok", base_url="https://hub.example.com", traceparent="00-bad\r\n")
         with self.assertRaises(ValueError):
             EdgeFetchClient(token="tok", base_url="https://hub.example.com", traceparent="00-bad\x00")
+        with self.assertRaises(ValueError):
+            EdgeFetchClient(token="tok", base_url="https://user:pass@hub.example.com")
+        with self.assertRaises(ValueError):
+            EdgeFetchClient(token="tok", base_url="https://@hub.example.com")
+        with self.assertRaises(ValueError):
+            EdgeFetchClient(token="tok", base_url="https://hub.example.com?x=1")
+        with self.assertRaises(ValueError):
+            EdgeFetchClient(token="tok", base_url="https://hub.example.com#frag")
 
         dedup = EdgeFetchClient(
             token="tok",
@@ -633,6 +641,27 @@ class TestEdgeFetchPythonSDK(unittest.TestCase):
             # Also verify standard IMF-fixdate GMT string produces the exact same result.
             imf_gmt = "Tue, 14 Nov 2023 22:14:20 GMT"
             self.assertEqual(edgefetch_client._parse_retry_after_seconds(imf_gmt, {}), 60.0)
+
+    def test_search_artifact_retention_param(self) -> None:
+        seen_urls: list[str] = []
+
+        def fake_opener(req: urllib.request.Request, _timeout: float) -> _FakeResp:
+            seen_urls.append(req.full_url)
+            return _FakeResp({"ok": True, "matches": []})
+
+        client = EdgeFetchClient(token="tok", base_url="https://hub.example.com", opener=fake_opener)
+        client.search_artifact("set:abc", text="hello", retention="stored")
+        client.search_artifact("set:abc", text="hello", retention="transient")
+        client.search_artifact("set:abc", text="hello")
+
+        self.assertEqual(
+            seen_urls,
+            [
+                "https://hub.example.com/v1/artifacts/set%3Aabc/search?text=hello&retention=stored",
+                "https://hub.example.com/v1/artifacts/set%3Aabc/search?text=hello&retention=transient",
+                "https://hub.example.com/v1/artifacts/set%3Aabc/search?text=hello",
+            ],
+        )
 
 
 if __name__ == "__main__":

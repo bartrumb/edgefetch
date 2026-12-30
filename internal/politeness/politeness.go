@@ -35,6 +35,13 @@ const (
 	MaxCrawlDelay            = 30 * time.Second
 )
 
+const maxCachedRobotsEntriesPerHost = 8
+
+type robotsCacheKey struct {
+	origin     string
+	agentToken string
+}
+
 // HostState coordinates concurrent callers targeting the same hostname across independent crawl invocations.
 // `inFlight` (capacity 1) provides context-cancellable per-host serialization, while `mu` guards non-blocking metadata updates.
 type HostState struct {
@@ -51,6 +58,7 @@ type HostState struct {
 	firstErrorAt      time.Time
 	circuitOpenUntil  time.Time
 	robots            *RobotsEntry
+	robotsByKey       map[robotsCacheKey]*RobotsEntry
 	lastSeen          time.Time
 }
 
@@ -136,10 +144,106 @@ func (h *HostState) CachedRobots(now time.Time) *RobotsEntry {
 	return nil
 }
 
+// CachedRobotsFor returns the fresh cached `RobotsEntry` matching `origin` and canonical `agentToken`, or nil on miss.
+// Entries stored without Origin/AgentToken (such as direct test fixtures) match any origin/agentToken.
+func (h *HostState) CachedRobotsFor(now time.Time, origin, agentToken string) *RobotsEntry {
+	token := canonicalProductToken(agentToken)
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.robotsByKey != nil {
+		if e := h.robotsByKey[robotsCacheKey{origin: origin, agentToken: token}]; e != nil && now.Before(e.ExpiresAt) {
+			return e
+		}
+	}
+	if h.robots != nil && now.Before(h.robots.ExpiresAt) {
+		originOK := h.robots.Origin == "" || origin == "" || h.robots.Origin == origin
+		tokenOK := h.robots.AgentToken == "" || token == "" || h.robots.AgentToken == token
+		if originOK && tokenOK {
+			return h.robots
+		}
+	}
+	return nil
+}
+
+// CachedRobotsRawForOrigin returns a fresh non-distressed 2xx cached `RobotsEntry` for `origin` that retained its
+// raw body, allowing callers to re-parse for another User-Agent product token without refetching `/robots.txt`.
+func (h *HostState) CachedRobotsRawForOrigin(now time.Time, origin string) *RobotsEntry {
+	if origin == "" {
+		return nil
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	isUsable := func(e *RobotsEntry) bool {
+		return e != nil && !e.Distressed && now.Before(e.ExpiresAt) &&
+			e.Origin == origin && e.RawFromURL == origin && e.RawStatus >= 200 && e.RawStatus < 300
+	}
+	if isUsable(h.robots) {
+		return h.robots
+	}
+	for _, e := range h.robotsByKey {
+		if isUsable(e) {
+			return e
+		}
+	}
+	return nil
+}
+
+func (h *HostState) robotsApproxBytesLocked() int64 {
+	var total int64
+	if h.robots == nil && len(h.robotsByKey) == 0 {
+		return 0
+	}
+	seen := make(map[*RobotsEntry]struct{}, len(h.robotsByKey)+1)
+	if h.robots != nil {
+		seen[h.robots] = struct{}{}
+		total += h.robots.approxBytes()
+	}
+	for _, e := range h.robotsByKey {
+		if e == nil {
+			continue
+		}
+		if _, dup := seen[e]; dup {
+			continue
+		}
+		seen[e] = struct{}{}
+		total += e.approxBytes()
+	}
+	return total
+}
+
 // SetRobots stores a parsed (or distressed) `RobotsEntry` and applies an optional polite pause on `5xx` distress.
 func (h *HostState) SetRobots(now time.Time, entry *RobotsEntry, distressPause time.Duration) {
 	h.mu.Lock()
 	h.robots = entry
+	if entry == nil {
+		h.robotsByKey = nil
+	} else if entry.Origin != "" || entry.AgentToken != "" {
+		if h.robotsByKey == nil {
+			h.robotsByKey = make(map[robotsCacheKey]*RobotsEntry)
+		}
+		key := robotsCacheKey{origin: entry.Origin, agentToken: canonicalProductToken(entry.AgentToken)}
+		if _, exists := h.robotsByKey[key]; !exists && len(h.robotsByKey) >= maxCachedRobotsEntriesPerHost {
+			for k, v := range h.robotsByKey {
+				if v == nil || (!now.IsZero() && !now.Before(v.ExpiresAt)) {
+					delete(h.robotsByKey, k)
+				}
+			}
+			if len(h.robotsByKey) >= maxCachedRobotsEntriesPerHost {
+				var evictKey robotsCacheKey
+				var earliest time.Time
+				first := true
+				for k, v := range h.robotsByKey {
+					if first || v.ExpiresAt.Before(earliest) {
+						evictKey = k
+						earliest = v.ExpiresAt
+						first = false
+					}
+				}
+				delete(h.robotsByKey, evictKey)
+			}
+		}
+		h.robotsByKey[key] = entry
+	}
 	if !now.IsZero() {
 		h.lastSeen = now
 	}
@@ -329,12 +433,20 @@ func (r *Registry) enforceRobotsBudget(keep *HostState, now time.Time) {
 	var total int64
 	for _, v := range r.hosts {
 		v.mu.Lock()
-		if v != keep && len(v.inFlight) == 0 && v.robots != nil && !now.Before(v.robots.ExpiresAt) {
-			v.robots = nil
+		if v != keep && len(v.inFlight) == 0 {
+			if v.robots != nil && !now.Before(v.robots.ExpiresAt) {
+				v.robots = nil
+			}
+			for k, e := range v.robotsByKey {
+				if e == nil || !now.Before(e.ExpiresAt) {
+					delete(v.robotsByKey, k)
+				}
+			}
+			if len(v.robotsByKey) == 0 {
+				v.robotsByKey = nil
+			}
 		}
-		if v.robots != nil {
-			total += v.robots.approxBytes()
-		}
+		total += v.robotsApproxBytesLocked()
 		v.mu.Unlock()
 	}
 	for total > MaxTotalRobotsCacheBytes {
@@ -346,11 +458,11 @@ func (r *Registry) enforceRobotsBudget(keep *HostState, now time.Time) {
 				continue
 			}
 			v.mu.Lock()
-			if len(v.inFlight) == 0 && v.robots != nil {
+			if len(v.inFlight) == 0 && (v.robots != nil || len(v.robotsByKey) > 0) {
 				if victim == nil || v.lastSeen.Before(oldest) {
 					victim = v
 					oldest = v.lastSeen
-					victimBytes = v.robots.approxBytes()
+					victimBytes = v.robotsApproxBytesLocked()
 				}
 			}
 			v.mu.Unlock()
@@ -359,9 +471,10 @@ func (r *Registry) enforceRobotsBudget(keep *HostState, now time.Time) {
 			break
 		}
 		victim.mu.Lock()
-		if len(victim.inFlight) == 0 && victim.robots != nil {
-			total -= victim.robots.approxBytes()
+		if len(victim.inFlight) == 0 && (victim.robots != nil || len(victim.robotsByKey) > 0) {
+			total -= victim.robotsApproxBytesLocked()
 			victim.robots = nil
+			victim.robotsByKey = nil
 		} else {
 			total -= victimBytes
 		}
@@ -538,6 +651,8 @@ func deduplicateRobotsRules(rules []RobotsRule) []RobotsRule {
 // A file that did not arrive is an entry without rules, which allows everything.
 // When `DisallowAIInput` is true (`Content-Signal: ai-input=no`), all paths are disallowed for user-triggered agent retrieval.
 type RobotsEntry struct {
+	AgentToken      string
+	Origin          string
 	Rules           []RobotsRule
 	CrawlDelay      time.Duration
 	DisallowAIInput bool
@@ -563,7 +678,7 @@ func (e *RobotsEntry) approxBytes() int64 {
 	if e == nil {
 		return 0
 	}
-	n := int64(128 + len(e.Reason) + len(e.RawFromURL) + len(e.RawFinalURL) + len(e.RawBody))
+	n := int64(128 + len(e.AgentToken) + len(e.Origin) + len(e.Reason) + len(e.RawFromURL) + len(e.RawFinalURL) + len(e.RawBody))
 	for i := range e.Rules {
 		n += int64(24 + len(e.Rules[i].Pattern))
 	}
@@ -1087,7 +1202,7 @@ func ParseRobotsTxt(body, agentToken string, expiresAt time.Time) *RobotsEntry {
 		}
 	}
 
-	out := &RobotsEntry{ExpiresAt: expiresAt}
+	out := &RobotsEntry{AgentToken: agentToken, ExpiresAt: expiresAt}
 	if matchedSpecific {
 		out.Rules = deduplicateRobotsRules(specificRules)
 		out.CrawlDelay = specificDelay
@@ -1149,6 +1264,11 @@ func parseContentSignalAIInput(val string) (disallow, found bool) {
 		}
 	}
 	return disallow, found
+}
+
+// CanonicalProductToken extracts the lowercase RFC 9309 User-Agent product token from raw.
+func CanonicalProductToken(raw string) string {
+	return canonicalProductToken(raw)
 }
 
 func canonicalProductToken(raw string) string {

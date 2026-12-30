@@ -577,6 +577,10 @@ dslV2:
 
 routes:
   - match:
+      hosts:
+        - demo.saleor.io
+        - storefront1.saleor.cloud
+        - "*.saleor.cloud"
       pathEquals:
         - /graphql
         - /graphql/

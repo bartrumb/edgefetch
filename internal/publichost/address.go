@@ -213,6 +213,7 @@ func AddressClass(host, selfHost string) string {
 		return "loopback"
 	}
 	if addr, ok := parseAddrOrLegacy(h); ok {
+		hasZone := addr.Zone() != ""
 		addr = addr.WithZone("").Unmap()
 		switch {
 		case addr.IsUnspecified():
@@ -229,7 +230,7 @@ func AddressClass(host, selfHost string) string {
 			return "link_local"
 		case addr.IsPrivate():
 			return "private"
-		case !PublicAddr(addr):
+		case hasZone || !PublicAddr(addr):
 			return "non_public"
 		default:
 			return ""

@@ -584,14 +584,14 @@ func FilterAndRankJobs(params FilterAndRankParams) FilterAndRankResult {
 		limit = 20
 	}
 
-	// keptByKey gives, for a company and title, the surviving posting's index in Collected.
+	// keptSlotByKey gives, for a company and title, the surviving posting's slot in matchedIndices.
 	// droppedByKey tracks keys tentatively dropped by StrictPay so a later valid USD sibling can still win.
 	type strictDropKind struct {
 		unverified bool
 		currency   bool
 		basis      bool
 	}
-	keptByKey := make(map[string]int)
+	keptSlotByKey := make(map[string]int)
 	droppedByKey := make(map[string]strictDropKind)
 	moreLocations := make(map[int][]string)
 	seenURLs := make(map[string]bool)
@@ -606,6 +606,17 @@ func FilterAndRankJobs(params FilterAndRankParams) FilterAndRankResult {
 	payBasisExcludedCount := 0
 	reqBasis := strings.ToLower(strings.TrimSpace(params.Basis))
 
+	rankMatch := func(m string) int {
+		switch m {
+		case "phrase":
+			return 0
+		case "all_tokens":
+			return 1
+		default:
+			return 2
+		}
+	}
+
 	for idx, rawJob := range params.Collected {
 		cleanURLKey := strings.ToLower(strings.TrimRight(rawJob.URL, "/"))
 		dedupKey := CanonicalJobKey(rawJob.Company, rawJob.Title)
@@ -617,20 +628,7 @@ func FilterAndRankJobs(params FilterAndRankParams) FilterAndRankResult {
 			continue
 		}
 
-		excluded := false
-		for _, ex := range params.ExcludeList {
-			if ex.URL != "" && ex.URL == cleanURLKey {
-				excluded = true
-				break
-			}
-			compMatch := ex.Company != "" && strings.Contains(strings.ToLower(rawJob.Company), ex.Company)
-			titleMatch := ex.Title != "" && strings.Contains(strings.ToLower(rawJob.Title), ex.Title)
-			if (ex.Company != "" && ex.Title != "" && compMatch && titleMatch) || (ex.Company != "" && ex.Title == "" && compMatch) {
-				excluded = true
-				break
-			}
-		}
-		if excluded {
+		if isJobExcluded(rawJob, cleanURLKey, params.ExcludeList) {
 			continue
 		}
 
@@ -644,9 +642,13 @@ func FilterAndRankJobs(params FilterAndRankParams) FilterAndRankResult {
 		}
 
 		remoteBasis := ""
-		if params.WantRemote != nil && *params.WantRemote {
-			remoteBasis = RemoteBasisFor(rawJob, params.IncludeHybrid)
-			if remoteBasis == "" {
+		if params.WantRemote != nil {
+			if *params.WantRemote {
+				remoteBasis = RemoteBasisFor(rawJob, params.IncludeHybrid)
+				if remoteBasis == "" {
+					continue
+				}
+			} else if RemoteBasisFor(rawJob, false) != "" {
 				continue
 			}
 		}
@@ -747,7 +749,7 @@ func FilterAndRankJobs(params FilterAndRankParams) FilterAndRankResult {
 
 		seenURLs[cleanURLKey] = true
 		if strictPayDrop {
-			if _, alreadyKept := keptByKey[dedupKey]; alreadyKept {
+			if _, alreadyKept := keptSlotByKey[dedupKey]; alreadyKept {
 				// Never merge a strictPay-dropped sibling's non-USD/unknown locations into a kept USD posting.
 				continue
 			}
@@ -770,9 +772,33 @@ func FilterAndRankJobs(params FilterAndRankParams) FilterAndRankResult {
 			}
 			continue
 		}
-		if kept, ok := keptByKey[dedupKey]; ok {
+		if slot, ok := keptSlotByKey[dedupKey]; ok {
+			keptEntry := &matchedIndices[slot]
+			keptIdx := keptEntry.Index
+			keptHasWeakPay := keptEntry.PayUnknown || keptEntry.PayCurrencyMismatch || keptEntry.PayBasisMismatch || params.Collected[keptIdx].Pay == nil
+			incomingHasValidPay := !payUnknown && !payCurrencyMismatch && !payBasisMismatch && rawJob.Pay != nil
+			if keptHasWeakPay && incomingHasValidPay {
+				// Promote the incoming duplicate with valid comparable pay, transferring accumulated locations.
+				priorLocs := append([]string(nil), params.Collected[keptIdx].Locations...)
+				priorLocs = append(priorLocs, moreLocations[keptIdx]...)
+				delete(moreLocations, keptIdx)
+				moreLocations[idx] = priorLocs
+				bestMatchedOn := matchedOn
+				if rankMatch(keptEntry.MatchedOn) < rankMatch(matchedOn) {
+					bestMatchedOn = keptEntry.MatchedOn
+				}
+				*keptEntry = RankedJobIndex{
+					Index:               idx,
+					MatchedOn:           bestMatchedOn,
+					PayUnknown:          payUnknown,
+					PayCurrencyMismatch: payCurrencyMismatch,
+					PayBasisMismatch:    payBasisMismatch,
+					RemoteBasis:         firstNonEmpty(remoteBasis, keptEntry.RemoteBasis),
+				}
+				continue
+			}
 			// The same job in another city, or found twice: one result that names every location.
-			moreLocations[kept] = append(moreLocations[kept], rawJob.Locations...)
+			moreLocations[keptIdx] = append(moreLocations[keptIdx], rawJob.Locations...)
 			continue
 		}
 		if prevDrop, wasDropped := droppedByKey[dedupKey]; wasDropped {
@@ -788,7 +814,7 @@ func FilterAndRankJobs(params FilterAndRankParams) FilterAndRankResult {
 				payBasisExcludedCount--
 			}
 		}
-		keptByKey[dedupKey] = idx
+		keptSlotByKey[dedupKey] = len(matchedIndices)
 		matchedIndices = append(matchedIndices, RankedJobIndex{
 			Index:               idx,
 			MatchedOn:           matchedOn,
@@ -797,17 +823,6 @@ func FilterAndRankJobs(params FilterAndRankParams) FilterAndRankResult {
 			PayBasisMismatch:    payBasisMismatch,
 			RemoteBasis:         remoteBasis,
 		})
-	}
-
-	rankMatch := func(m string) int {
-		switch m {
-		case "phrase":
-			return 0
-		case "all_tokens":
-			return 1
-		default:
-			return 2
-		}
 	}
 
 	sort.SliceStable(matchedIndices, func(i, j int) bool {
@@ -932,6 +947,30 @@ func MatchesScopedATSCandidateURL(u string, hasScope bool, allowedTokens []strin
 			SegmentedTokens:  segMap,
 			AllowAshbySpaces: allowAshby,
 		}) {
+			return true
+		}
+	}
+	return false
+}
+
+// isJobExcluded reports whether a posting matches any entry in excludeList by URL, company+title, company-only, or title-only.
+func isJobExcluded(job StructuredJobRecord, urlKey string, excludeList []JobExcludeEntry) bool {
+	if len(excludeList) == 0 {
+		return false
+	}
+	lowerCompany := strings.ToLower(job.Company)
+	lowerTitle := strings.ToLower(job.Title)
+	for _, ex := range excludeList {
+		if ex.URL != "" && cleanURLKey(ex.URL) == urlKey {
+			return true
+		}
+		exComp := strings.ToLower(ex.Company)
+		exTitle := strings.ToLower(ex.Title)
+		compMatch := exComp != "" && strings.Contains(lowerCompany, exComp)
+		titleMatch := exTitle != "" && strings.Contains(lowerTitle, exTitle)
+		if (exComp != "" && exTitle != "" && compMatch && titleMatch) ||
+			(exComp != "" && exTitle == "" && compMatch) ||
+			(exComp == "" && exTitle != "" && titleMatch) {
 			return true
 		}
 	}

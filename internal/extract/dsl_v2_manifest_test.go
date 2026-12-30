@@ -47,9 +47,9 @@ func TestCompiledManifestMatchOrderUnchanged(t *testing.T) {
 		htmlRoutes += len(m.HTMLRoutes)
 	}
 
-	// 668 = 663 + 5 pinned-version package-registry twin routes (crates-io, hex-pm, lang-registry-pack, npm-registry, packagist, rubygems).
-	if twinRoutes != 668 {
-		t.Fatalf("expected 668 twin routes in compiled.json, got %d", twinRoutes)
+	// 670 = 663 + 5 pinned-version package-registry twin routes + 2 parameterized NIH RePORTER search twin routes.
+	if twinRoutes != 670 {
+		t.Fatalf("expected 670 twin routes in compiled.json, got %d", twinRoutes)
 	}
 	// 385 = 400 after removing the 16 broken/blocked/robots adapters recorded in docs/adapters/removed-adapters.json (net -15 html routes).
 	if htmlRoutes != 385 {
@@ -168,6 +168,8 @@ func TestCompiledManifestMatchOrderUnchanged(t *testing.T) {
 	intendedNoTwin := map[string]bool{
 		// The board's guid is not the feed's key (HTTP 500), and the page lists every job.
 		"https://recruiting.paylocity.com/Recruiting/Jobs/All/cfe0e892-760a-4f34-b732-e6d0be968d4f": true,
+		// FedEx tracking POST route requires an explicit ?trackingNumber= query parameter instead of a hardcoded sample.
+		"https://apis.fedex.com/track/v1/trackingnumbers": true,
 	}
 	// Reviewed, intentional HTML-chain changes since v2.8.42: example URL -> the adapter IDs its current matched HTML
 	// chain must start with. Twin resolution and host candidates must still match v2.8.42 exactly.

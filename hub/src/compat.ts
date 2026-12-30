@@ -5,7 +5,6 @@
  */
 
 import { agentReply, cancelAgentRun, formatPublicAgentResponse, loadAgentRun, startOrExecuteAgentCall } from './agent-runner';
-import { isValidSecretMatch } from './auth';
 import { cancelBatchScrape, getBatchScrapeStatus, startOrExecuteBatchScrape } from './batch-scrape';
 import { hasCookieHeader } from './caller-input';
 import { extractRefusal, inPlaces, MAP_LIMIT, SCRAPE_LIMIT, takeExtractPlaces, takePlaces } from './caller-limits';
@@ -339,11 +338,12 @@ export async function handleCompatRoutes(params: CompatParams): Promise<Response
 
 async function handle(params: CompatParams, tracer: RequestTracer | null): Promise<Response | null> {
   const { request, url, env, authorize = authorizeMcpRequest } = params;
-  const auth = await authorize({
+  let auth = await authorize({
     request,
     origin: url.origin,
     ownerSecret: env.CALLER_TOKEN,
     mcpToken: env.MCP_TOKEN,
+    githubAuthEnv: env,
     store: params.oauthStore,
   });
   const routeMeta = callCoreWasm<{ readsBody: boolean; maxBodyBytes: number }>('compat_route_meta', {
@@ -355,24 +355,52 @@ async function handle(params: CompatParams, tracer: RequestTracer | null): Promi
   });
   const reads = routeMeta.readsBody;
   const body = reads ? await readBodyTextCapped(request, routeMeta.maxBodyBytes) : null;
-  const { plan } = callCoreWasmRaw<{ plan: Plan | null }>(
-    'compat_open',
-    {
-      method: request.method,
-      path: url.pathname,
-      query: url.search,
-      accept: request.headers.get('accept') ?? '',
-      scopes: auth.ok ? auth.scopes : auth.error === 'insufficient_scope' ? [] : null,
-      userId: auth.ok ? auth.userId : '',
-      hasCookie: hasCookieHeader(request),
-      ...(body && !body.ok ? { bodyProblem: body.error } : {}),
-    },
-    body?.ok ? body.text : '',
-  );
+  const openPlan = (currentAuth: typeof auth) =>
+    callCoreWasmRaw<{ plan: Plan | null }>(
+      'compat_open',
+      {
+        method: request.method,
+        path: url.pathname,
+        query: url.search,
+        accept: request.headers.get('accept') ?? '',
+        scopes: currentAuth.ok ? currentAuth.scopes : currentAuth.error === 'insufficient_scope' ? [] : null,
+        userId: currentAuth.ok ? currentAuth.userId : '',
+        hasCookie: hasCookieHeader(request),
+        ...(body && !body.ok ? { bodyProblem: body.error } : {}),
+      },
+      body?.ok ? body.text : '',
+    ).plan;
+
+  let plan = openPlan(auth);
   if (!plan) return null;
-  const refusal = plan.key && !isValidSecretMatch(plan.key, env.CALLER_TOKEN, env.MCP_TOKEN) ? plan.wrongKey : plan.refusal;
-  if (refusal) {
+
+  if (!auth.ok && plan.key) {
+    const headers = new Headers(request.headers);
+    headers.delete('authorization');
+    headers.set('x-api-key', plan.key);
+    const keyRequest = new Request(request.url, { method: request.method, headers });
+    auth = await authorize({
+      request: keyRequest,
+      origin: url.origin,
+      ownerSecret: env.CALLER_TOKEN,
+      mcpToken: env.MCP_TOKEN,
+      githubAuthEnv: env,
+      store: params.oauthStore,
+    });
+    if (!auth.ok && auth.error !== 'insufficient_scope') {
+      const refusal = plan.wrongKey ?? plan.refusal;
+      if (refusal) return sendRefusal(refusal.body, refusal.status, refusal.private);
+    }
+    plan = openPlan(auth);
+    if (!plan) return null;
+  }
+
+  if (plan.refusal) {
     if (!reads) void request.body?.cancel().catch(() => undefined);
+    return sendRefusal(plan.refusal.body, plan.refusal.status, plan.refusal.private);
+  }
+  if (!auth.ok) {
+    const refusal = plan.wrongKey ?? { status: 401, body: { success: false, error: 'unauthorized' }, private: false };
     return sendRefusal(refusal.body, refusal.status, refusal.private);
   }
 
@@ -384,10 +412,10 @@ async function handle(params: CompatParams, tracer: RequestTracer | null): Promi
       plan,
       payload: plan.payload ?? {},
       id: plan.id ?? '',
-      userId: auth.ok ? auth.userId : 'owner',
-      principal: auth.ok ? auth.principal : 'compat',
-      mayFetch: !auth.ok || auth.scopes.includes('crawl:fetch'),
-      mayCallMcp: !auth.ok || auth.scopes.includes('mcp:call'),
+      userId: auth.userId,
+      principal: auth.principal,
+      mayFetch: auth.scopes.includes('crawl:fetch'),
+      mayCallMcp: auth.scopes.includes('mcp:call'),
     },
     plan.source ?? `compat:firecrawl:${plan.action}`,
   );

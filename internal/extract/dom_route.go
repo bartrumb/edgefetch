@@ -187,8 +187,10 @@ func (p *domRoutePage) readVar(name string, spec DeclarativeHTMLVarSpec) string 
 	if v := firstJSONText(p.embedded, spec.EmbeddedPaths, spec); v != "" {
 		return v
 	}
-	if v := firstJSONText(p.jsonLD, spec.JSONLdPaths, spec); v != "" {
-		return v
+	if len(spec.CSSHTMLToMd) == 0 {
+		if v := firstJSONText(p.jsonLD, spec.JSONLdPaths, spec); v != "" {
+			return v
+		}
 	}
 	if spec.AllMetaKey != "" {
 		limit := spec.Limit

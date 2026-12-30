@@ -416,7 +416,7 @@ func (m *siteMap) readChildSitemaps(ctx context.Context) {
 		}
 		m.report("child-sitemap", item.URL, item, count)
 	}
-	if m.wikipedia && m.cachedWikiURLs == nil && len(pages) > 0 {
+	if m.wikipedia && m.cachedWikiURLs == nil && len(pages) > 0 && !m.opts.ephemeral {
 		setCachedWikipediaSitemapURLs(m.host, pages, time.Now())
 	}
 }

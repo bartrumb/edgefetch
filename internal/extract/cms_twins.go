@@ -255,7 +255,11 @@ func FormatWordPressRestPostJSON(rawJSON, baseURL string, htmlToMD func(frag, ba
 	}
 	if idNum, hasID := finiteNumberSchema(obj["id"]); hasID {
 		if math.Trunc(idNum) == idNum {
-			structured["id"] = int64(idNum)
+			if n, ok := safeFloatToInt64(idNum); ok {
+				structured["id"] = n
+			} else {
+				structured["id"] = idNum
+			}
 		} else {
 			structured["id"] = idNum
 		}

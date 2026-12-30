@@ -176,6 +176,7 @@ htmlRoutes:
           lower: true
           steps:
             - op: regex
+              ignoreCase: true
               pattern: (?:/page-not-found|error=1|/error\.aspx|/login(?:/|$)|/404-error-page)
         _og404:
           metaKeys:
@@ -293,6 +294,7 @@ htmlRoutes:
           lower: true
           steps:
             - op: regex
+              ignoreCase: true
               pattern: (?:geometrygeeks\.bike|99spokes\.com)
         _bPref:
           regexExtract:
@@ -537,6 +539,7 @@ htmlRoutes:
           lower: true
           steps:
             - op: regex
+              ignoreCase: true
               pattern: 99spokes\.com
         _hasStructOrProse:
           coalesceVars:

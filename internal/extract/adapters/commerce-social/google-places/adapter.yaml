@@ -704,14 +704,12 @@ routes:
   - match:
       hosts:
         - places.googleapis.com
-      anyOf:
-        - pathEquals:
-            - /v1/places:searchText
-            - /v1/places:searchNearby
+      pathEquals:
+        - /v1/places:searchText
       queryParams:
         - name: textQuery
           param: textQuery
-          charset: url_seg
+          charset: cpsc_query_term
           maxLen: 120
           optional: true
           default: coffee

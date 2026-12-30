@@ -14,7 +14,8 @@ import { authorizeMcpRequest } from '../src/oauth';
 
 import { hydrateReplyBodiesFromR2 } from '../src/artifact-hydrate';
 import { handleAgentArtifactUpload, resetRecentArtifactUploadsForTests } from '../src/artifact-upload';
-import { NodeFsR2Bucket } from './stubs/cf-storage-mocks.ts';
+import { NodeFsR2Bucket, NodeSqliteD1Database } from './stubs/cf-storage-mocks.ts';
+import meta0001 from '../migrations/meta/0001_tracking.sql';
 import { createMemoryOAuthStore } from './support/stores.ts';
 
 function singleRequestReplies(
@@ -329,5 +330,44 @@ test('board promotion, company names of several words, SmartRecruiters and map r
   assert.equal(rogueAuth.ok, true);
   if (rogueAuth.ok) {
     assert.equal(rogueAuth.role, 'member', 'unapproved owner must be demoted to member when GITHUB_OWNER_ID is set');
+  }
+});
+
+test('queryHostGapRadar executes cleanly against NodeSqliteD1Database without placeholder errors', async () => {
+  const metaDb = new NodeSqliteD1Database(':memory:', [{ name: 'meta/0001_tracking.sql', sql: meta0001 }]);
+  const warnings: string[] = [];
+  const origWarn = console.warn;
+  console.warn = (...args: unknown[]) => {
+    warnings.push(args.map((a) => String(a)).join(' '));
+  };
+  try {
+    const now = Date.now();
+    await metaDb
+      .prepare('INSERT INTO pages (id, url, host, first_seen_at) VALUES (?, ?, ?, ?)')
+      .bind('pg_1', 'https://spa-gap.example/item', 'spa-gap.example', now - 10_000)
+      .run();
+    await metaDb
+      .prepare(
+        `INSERT INTO fetches (id, job_id, request_id, page_id, via, final_host, status, outcome, robots_decision, attempts, duration_ms, fetched_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .bind('f_1', 'j_1', 'render-1', 'pg_1', 'node:s1', 'spa-gap.example', 200, 'ok', 'allowed', 1, 4_200, now - 5_000)
+      .run();
+
+    const out = await queryHostGapRadar({
+      metaDb: metaDb as unknown as D1Database,
+      days: 7,
+      limit: 10,
+      now,
+    });
+    assert.equal(out.ok, true);
+    assert.equal(out.configured, true);
+    assert.equal(out.hosts.length, 1);
+    assert.equal(out.hosts[0]?.host, 'spa-gap.example');
+    assert.equal(out.hosts[0]?.browserFallbacks, 1);
+    assert.equal(warnings.some((w) => w.includes('gap_radar_query_failed')), false, `unexpected warning: ${warnings.join('; ')}`);
+  } finally {
+    console.warn = origWarn;
+    metaDb.close();
   }
 });

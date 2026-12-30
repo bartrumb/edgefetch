@@ -28,6 +28,10 @@ export type ScrapeFormat =
 export interface EdgeFetchRequestOptions {
   /** Optional W3C `traceparent` header overriding the client default for this request (`''` suppresses header). */
   traceparent?: string;
+  /** Optional AbortSignal for cancelling this request. */
+  signal?: AbortSignal;
+  /** Optional per-request timeout in milliseconds (defaults to client `timeoutMs`, or 45_000 ms). */
+  timeoutMs?: number;
 }
 
 export interface EdgeFetchClientOptions {
@@ -41,6 +45,8 @@ export interface EdgeFetchClientOptions {
   fetchFn?: typeof fetch;
   /** Optional default W3C `traceparent` header forwarded on every request unless overridden per call. */
   traceparent?: string;
+  /** Default request timeout in milliseconds (default `45_000`). */
+  timeoutMs?: number;
 }
 
 export interface ScrapeParams {
@@ -304,6 +310,8 @@ function isLoopbackHostname(hostname: string): boolean {
   return clean === '127.0.0.1' || clean === 'localhost' || clean === '::1';
 }
 
+const DEFAULT_REQUEST_TIMEOUT_MS = 45_000;
+
 function validateHubOrigin(raw: string, allowInsecureHttp: boolean): string {
   let parsed: URL;
   try {
@@ -314,6 +322,12 @@ function validateHubOrigin(raw: string, allowInsecureHttp: boolean): string {
   const proto = parsed.protocol.toLowerCase();
   if (proto !== 'https:' && proto !== 'http:') {
     throw new Error(`Unsupported EdgeFetch Hub protocol "${parsed.protocol}" in "${raw}": expected https://`);
+  }
+  if (parsed.username || parsed.password) {
+    throw new Error(`Invalid EdgeFetch Hub baseUrl "${raw}": embedded credentials are not allowed`);
+  }
+  if (parsed.search || parsed.hash || raw.includes('?') || raw.includes('#')) {
+    throw new Error(`Invalid EdgeFetch Hub baseUrl "${raw}": query strings and fragments are not allowed`);
   }
   if (proto === 'http:' && !allowInsecureHttp && !isLoopbackHostname(parsed.hostname)) {
     throw new Error(
@@ -382,6 +396,7 @@ export class EdgeFetchClient {
   private readonly token: string;
   private readonly fetchFn: typeof fetch;
   private readonly defaultTraceparent: string | undefined;
+  private readonly defaultTimeoutMs: number;
   public lastTraceId: string | null = null;
   public lastTraceparent: string | null = null;
 
@@ -402,6 +417,10 @@ export class EdgeFetchClient {
       options.fetchFn ??
       ((input: RequestInfo | URL, init?: RequestInit) => globalThis.fetch(input, init));
     this.defaultTraceparent = sanitizeTraceparentHeader(options.traceparent);
+    this.defaultTimeoutMs =
+      options.timeoutMs !== undefined && Number.isFinite(options.timeoutMs) && options.timeoutMs > 0
+        ? options.timeoutMs
+        : DEFAULT_REQUEST_TIMEOUT_MS;
   }
 
   private captureTraceHeaders(headers: HeaderLike): void {
@@ -409,6 +428,29 @@ export class EdgeFetchClient {
     const rawTraceId = readHeader(headers, 'x-trace-id');
     this.lastTraceparent = rawTraceparent;
     this.lastTraceId = rawTraceId ?? extractTraceIdFromTraceparent(rawTraceparent);
+  }
+
+  private buildAttemptSignal(requestOptions?: EdgeFetchRequestOptions): AbortSignal | undefined {
+    const callerSignal = requestOptions?.signal;
+    const explicitTimeoutMs = requestOptions?.timeoutMs;
+    const canTimeout = typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function';
+    if (callerSignal) {
+      if (
+        explicitTimeoutMs !== undefined &&
+        Number.isFinite(explicitTimeoutMs) &&
+        explicitTimeoutMs > 0 &&
+        canTimeout &&
+        typeof AbortSignal.any === 'function'
+      ) {
+        return AbortSignal.any([callerSignal, AbortSignal.timeout(explicitTimeoutMs)]);
+      }
+      return callerSignal;
+    }
+    const effectiveTimeoutMs =
+      explicitTimeoutMs !== undefined && Number.isFinite(explicitTimeoutMs) && explicitTimeoutMs > 0
+        ? explicitTimeoutMs
+        : this.defaultTimeoutMs;
+    return canTimeout ? AbortSignal.timeout(effectiveTimeoutMs) : undefined;
   }
 
   private async requestJson<T>(
@@ -431,6 +473,7 @@ export class EdgeFetchClient {
       let res: Response;
       try {
         const fetchFn = this.fetchFn;
+        const signal = this.buildAttemptSignal(requestOptions);
         res = await fetchFn(`${origin}${path}`, {
           method,
           headers: {
@@ -440,15 +483,19 @@ export class EdgeFetchClient {
             ...(serializedBody !== undefined ? { 'content-type': 'application/json' } : {}),
           },
           ...(serializedBody !== undefined ? { body: serializedBody } : {}),
+          ...(signal ? { signal } : {}),
         });
       } catch (networkErr) {
+        if (requestOptions?.signal?.aborted) {
+          throw networkErr;
+        }
         lastError = networkErr;
         continue;
       }
 
       this.captureTraceHeaders(res.headers as HeaderLike);
-      const rawJson: unknown = await res.json().catch(() => ({}));
       if (!res.ok) {
+        const rawJson: unknown = await res.json().catch(() => ({}));
         const json = rawJson !== null && typeof rawJson === 'object' && !Array.isArray(rawJson) ? (rawJson as Record<string, unknown>) : {};
         const code = typeof json.error === 'string' ? json.error : `http_${res.status}`;
         const message = typeof json.message === 'string' ? json.message : `EdgeFetch HTTP ${res.status}`;
@@ -472,6 +519,21 @@ export class EdgeFetchClient {
         }
         throw efErr;
       }
+      if (res.status === 204) {
+        return {} as T;
+      }
+      let rawJson: unknown;
+      try {
+        rawJson = await res.json();
+      } catch (parseErr) {
+        const detail = parseErr instanceof Error ? parseErr.message : String(parseErr);
+        throw new EdgeFetchError(
+          res.status,
+          'invalid_json_response',
+          `EdgeFetch HTTP ${res.status} returned non-JSON response: ${detail}`,
+          { retryable: false },
+        );
+      }
       return rawJson as T;
     }
 
@@ -483,9 +545,10 @@ export class EdgeFetchClient {
   }
 
   hosts(limit = 100, requestOptions?: EdgeFetchRequestOptions): Promise<{ ok: boolean; hosts: Array<Record<string, unknown>> }> {
+    const safeLimit = Number.isFinite(limit) ? Math.max(1, Math.min(500, Math.floor(limit))) : 100;
     return this.requestJson(
       'GET',
-      `/v1/hosts?limit=${Math.max(1, Math.min(500, Math.floor(limit)))}`,
+      `/v1/hosts?limit=${safeLimit}`,
       undefined,
       requestOptions,
     );

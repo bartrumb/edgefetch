@@ -23,3 +23,26 @@ func TestMapsSearch(t *testing.T) {
 		}
 	}
 }
+
+func TestMapsSearchRequiredStringSlice(t *testing.T) {
+	tools := []CachedMCPToolSchema{
+		{
+			Name: "search_places",
+			InputSchema: OrderedObject{
+				{Key: "properties", Value: OrderedObject{
+					{Key: "limit", Value: OrderedObject{{Key: "type", Value: "number"}}},
+					{Key: "location", Value: OrderedObject{{Key: "type", Value: "string"}}},
+				}},
+				{Key: "required", Value: []string{"limit", "location"}},
+			},
+		},
+	}
+	args, found := MapsSearch(tools, "Acme").GetObject("arguments")
+	if !found {
+		t.Fatal("expected MapsSearch arguments")
+	}
+	got, _ := json.Marshal(args)
+	if string(got) != `{"location":"Acme"}` {
+		t.Fatalf("MapsSearch arguments = %s, want {\"location\":\"Acme\"}", got)
+	}
+}

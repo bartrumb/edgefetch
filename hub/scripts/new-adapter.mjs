@@ -96,6 +96,7 @@ id: ${slug}
 name: ${titleLabel}
 category: ${category}
 dsl: 2
+auth_mode: html
 description: Extracts structured records from ${titleLabel} HTML pages using bounded DSL v2 CSS selectors and Schema.org JSON-LD.
 domains:
   - example.com
@@ -147,6 +148,7 @@ id: ${slug}
 name: ${titleLabel}
 category: ${category}
 dsl: 2
+auth_mode: pub
 description: Upgrades ${titleLabel} item pages to their public JSON API using bounded 3-stage DSL v2.
 domains:
   - example.com

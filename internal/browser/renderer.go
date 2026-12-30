@@ -51,6 +51,10 @@ const (
 	MaxActionScrapes = 8
 	// MaxTotalActionScrapesBytes bounds cumulative HTML bytes across `actionScrapes` per Task (8 MiB).
 	MaxTotalActionScrapesBytes = 8 << 20
+	// MaxSingleActionJSReturnBytes bounds a single serialized `executeJavascript` return payload (256 KiB).
+	MaxSingleActionJSReturnBytes = 256 << 10
+	// MaxTotalActionJSReturnBytes bounds cumulative serialized `executeJavascript` return payloads per Task (2 MiB).
+	MaxTotalActionJSReturnBytes = 2 << 20
 )
 
 var (
@@ -177,6 +181,7 @@ func NewRenderer(chromeBin string, allow func(*url.URL) error, userAgent string,
 		activeByTarget: make(map[string]*retainedSession),
 		sandboxState:   initialSandbox,
 	}
+	r.disableInteractJS.Store(isDisableInteractJSByEnv())
 	return r
 }
 
@@ -231,7 +236,7 @@ func (r *Renderer) SetDisableInteractJS(disable bool) {
 	if r == nil {
 		return
 	}
-	r.disableInteractJS.Store(disable)
+	r.disableInteractJS.Store(disable || isDisableInteractJSByEnv())
 }
 
 // SetOtelExporter attaches an optional non-blocking OpenTelemetry OTLP/HTTP span exporter.

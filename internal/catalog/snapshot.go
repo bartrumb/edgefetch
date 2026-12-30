@@ -373,10 +373,12 @@ func ClampCatalogRecord(rec CatalogRecord) (CatalogRecord, int) {
 		}
 		if byteLen > MaxRecordSerializedBytes && len(clamped.Variants) > 32 {
 			clamped.Variants = clamped.Variants[:32]
-			if clamped.Images != nil && len(*clamped.Images) > 32 {
-				imgs := (*clamped.Images)[:32]
-				clamped.Images = &imgs
-			}
+			rawJSON, _ = marshalNoEscape(clamped)
+			byteLen = len(rawJSON)
+		}
+		if byteLen > MaxRecordSerializedBytes && clamped.Images != nil && len(*clamped.Images) > 32 {
+			imgs := (*clamped.Images)[:32]
+			clamped.Images = &imgs
 			rawJSON, _ = marshalNoEscape(clamped)
 			byteLen = len(rawJSON)
 		}

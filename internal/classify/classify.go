@@ -380,15 +380,23 @@ func AcceptFor(kind Kind, requested string) (string, error) {
 	case KindRender:
 		return "text/html,application/xhtml+xml;q=0.9,*/*;q=0.8", nil
 	case KindScrape:
-		if requested != "" {
-			return requested, nil
+		trimmed := strings.TrimSpace(requested)
+		if trimmed != "" {
+			if err := validateRawAccept(trimmed); err != nil {
+				return "", err
+			}
+			return trimmed, nil
 		}
 		return DefaultAgentPageAccept, nil
 	case KindPDF:
 		return "application/pdf,*/*;q=0.8", nil
 	case KindBinary:
-		if requested != "" {
-			return requested, nil
+		trimmed := strings.TrimSpace(requested)
+		if trimmed != "" {
+			if err := validateRawAccept(trimmed); err != nil {
+				return "", err
+			}
+			return trimmed, nil
 		}
 		return "*/*", nil
 	case KindText:
@@ -401,4 +409,18 @@ func AcceptFor(kind Kind, requested string) (string, error) {
 		return "", errors.New("missing kind")
 	}
 	return "", fmt.Errorf("unknown kind %q", kind)
+}
+
+const maxRawAcceptLen = 512
+
+func validateRawAccept(v string) error {
+	if len(v) > maxRawAcceptLen {
+		return fmt.Errorf("accept header exceeds maximum length (%d bytes)", maxRawAcceptLen)
+	}
+	for i := 0; i < len(v); i++ {
+		if v[i] < 0x20 || v[i] > 0x7e {
+			return fmt.Errorf("invalid character in accept header")
+		}
+	}
+	return nil
 }

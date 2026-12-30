@@ -11,6 +11,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
+import './stubs/cf-storage-mocks';
 
 import {
   ACCESS_POLICY_SQLITE_SCHEMA,
@@ -20,20 +21,25 @@ import {
 import { testFetch } from '../src/admin/fetch-tester';
 import { changeUser } from '../src/admin/users';
 import { AgentHubEngine, type HubSocketLike } from '../src/agent-hub';
+import { AgentHubDO } from '../src/agent-hub-do';
 import { startOrExecuteAgentCall } from '../src/agent-runner';
-import { persistAgentRun, type AgentRunRecord } from '../src/agent-store';
+import { forgetAgentRunStop, isAgentRunStopped, persistAgentRun, stopAgentRun, type AgentRunRecord } from '../src/agent-store';
 import { searchArtifact } from '../src/artifact-read';
 import { bytesToBase64 } from '../src/bytes';
-import { createCrawlJob, executeCrawlJob, getCrawlJobStatus } from '../src/crawl-job';
+import { CrawlWorkflow, createCrawlJob, executeCrawlJob, getCrawlJobStatus } from '../src/crawl-job';
 import { findCompanyPlaces } from '../src/google-places';
 import hubWorker from '../src/index';
+import { fetchWithOfficialApiKey, redactSecretsInBody } from '../src/keyed-fetch';
 import { completeLlmTurn } from '../src/llm';
 import { handleMcpRequest } from '../src/mcp';
 import { withServerCredentials } from '../src/mcp-credentials';
 import { listRemoteMcpTools, startRemoteMcpExchange } from '../src/mcp-remote';
 import { sealVaultCredentials, type McpVaultStore, type StoredMcpServerRow } from '../src/mcp-vault';
 import { findOfficialApis } from '../src/node-official-api';
+import { ADMIN_COOKIE_NAME, createAdminSessionValue } from '../src/oauth';
 import { RequestTracer } from '../src/otel';
+import { invalidateRobotsBypassCache } from '../src/robots-bypass';
+import { handleAdmin } from '../src/routes/admin';
 import { handleBatchScrapeStart } from '../src/routes/batch-scrape';
 import { handleIngestTab } from '../src/routes/ingest-tab';
 import { handleCrawlJob, handleCrawlStart } from '../src/routes/crawl';
@@ -49,6 +55,7 @@ import { refreshHubTrackerList, type TrackerBucketLike } from '../src/tracker-li
 import { callCoreWasmRaw, MAX_WASM_INPUT_BYTES } from '../src/wasm-bridge';
 import { executeSearchCall, resetSearchProviderPacingForTests } from '../src/web-search';
 import { createSqliteD1Tracker } from './helpers/d1-sqlite';
+import { createTestHubEngine } from './support/stores';
 
 function createMemoryR2() {
   const objects = new Map<string, { bytes: Uint8Array; customMetadata?: Record<string, string> }>();
@@ -969,4 +976,405 @@ test('SEC_CONTACT validation, HEAD /health /healthz /readyz, CORS X-API-Key, cro
   assert.match(migrationsReadme, /0006_fetches_time_idx\.sql/);
   assert.match(migrationsReadme, /0001_fts\.sql/);
   assert.match(migrationsReadme, /Execution Order/i);
+});
+
+test('CrawlWorkflow reads DO hub_settings robots bypass allowlist and preserves httpStatus and blocked across steps', async () => {
+  invalidateRobotsBypassCache();
+  const { sqlite, db: metaDb } = createMetaSqliteD1();
+  const { bucket } = createMemoryR2();
+  try {
+    const blockedMeta = { reason: 'bot_gate', vendor: 'cloudflare', retryable: false };
+    const created = await createCrawlJob({
+      payload: { url: 'https://blocked.owned-acme.com/', limit: 2, respectRobots: false },
+      metaDb,
+      selfHost: 'hub.example.com',
+      userId: 'owner',
+      robotsBypassHosts: async () => ['blocked.owned-acme.com'],
+    });
+    assert.equal(created.ok, true);
+    if (!created.ok) return;
+
+    const observedBypassHosts: Array<string[] | undefined> = [];
+    const primaryHubSettings = new Map<string, string>([
+      ['robots_bypass_hosts', JSON.stringify({ hosts: ['blocked.owned-acme.com'] })],
+    ]);
+    const agentHub = {
+      idFromName(name: string) {
+        return `shard:${name}`;
+      },
+      get(_id: unknown) {
+        return {
+          async getHubSetting(key: string) {
+            return primaryHubSettings.get(key) ?? null;
+          },
+          async recordHubEvents() {},
+          async relayToNode(envelope: { robotsBypassHosts?: string[] }) {
+            observedBypassHosts.push(envelope.robotsBypassHosts);
+            return {
+              siteId: 's1',
+              reply: {
+                status: 403,
+                headers: { 'content-type': 'application/json' },
+                bodyB64: bytesToBase64(
+                  new TextEncoder().encode(
+                    JSON.stringify({
+                      ok: false,
+                      error: 'blocked',
+                      message: 'Blocked by bot gate',
+                      blocked: blockedMeta,
+                    }),
+                  ),
+                ),
+              },
+            };
+          },
+        };
+      },
+    };
+
+    // Simulate Workflows step.do JSON round-trip serialization.
+    const step = {
+      do: async (_name: string, ...args: unknown[]) => {
+        const fn = args.at(-1) as () => Promise<unknown>;
+        const out = await fn();
+        return typeof out === 'string' ? out : JSON.parse(JSON.stringify(out));
+      },
+    } as never;
+
+    const wf = new CrawlWorkflow(
+      {} as never,
+      {
+        AGENT_HUB: agentHub,
+        META: metaDb,
+        ARTIFACTS: bucket,
+        HUB_SHARDS: 's0,s1',
+      } as never,
+    );
+    const result = await wf.run(
+      {
+        payload: {
+          crawlId: created.crawlId,
+          rootUrl: created.rootUrl,
+          options: created.options,
+          userId: 'owner',
+          selfHost: 'hub.example.com',
+        },
+      } as never,
+      step,
+    );
+
+    assert.equal(result.status, 'failed');
+    assert.deepEqual(
+      observedBypassHosts,
+      [['blocked.owned-acme.com']],
+      'CrawlWorkflow must load robots_bypass_hosts from primary shard DO hub_settings',
+    );
+
+    const status = await getCrawlJobStatus({ crawlId: created.crawlId, metaDb, bucket, userId: 'owner' });
+    assert.equal(status.ok, true);
+    if (status.ok) {
+      assert.equal(status.errorStatus, 403, 'CrawlWorkflow must persist non-retryable httpStatus into crawls.options_json');
+      assert.deepEqual(status.blocked, blockedMeta, 'CrawlWorkflow must persist structured blocked metadata');
+      assert.deepEqual(status.crawl.blocked, blockedMeta);
+    }
+  } finally {
+    invalidateRobotsBypassCache();
+    sqlite.close();
+  }
+});
+
+test('multi-shard admin clearAffinities fan-out, secondary shard tracker_list read, and direct BOT_SIGNING_PRIVATE_KEY', async () => {
+  // 1. handleAdmin fans out clearAffinities across all shards.
+  const ownerSecret = 'multi-shard-owner-secret-0123456789abcdef'; // gitleaks:allow
+  const session = await createAdminSessionValue(ownerSecret);
+  const clearedByShard: Array<{ shard: string; siteId?: string }> = [];
+  const makeShardStub = (shard: string) => ({
+    clearAffinities: async (siteId?: string) => {
+      clearedByShard.push({ shard, siteId });
+    },
+    getHubSetting: async () => null,
+    setHubSetting: async () => {},
+  });
+  const stubs = new Map<string, ReturnType<typeof makeShardStub>>([
+    ['s0', makeShardStub('s0')],
+    ['s1', makeShardStub('s1')],
+  ]);
+  const res = await handleAdmin({
+    request: new Request('https://hub.example.com/admin/api/affinity/clear', {
+      method: 'POST',
+      headers: {
+        cookie: `${ADMIN_COOKIE_NAME}=${session.value}`,
+        origin: 'https://hub.example.com',
+        'x-csrf-token': session.csrf,
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({ siteId: 'site-west' }),
+    }),
+    url: new URL('https://hub.example.com/admin/api/affinity/clear'),
+    env: { CALLER_TOKEN: ownerSecret },
+    deploymentEnv: { CALLER_TOKEN: ownerSecret },
+    shardNames: ['s0', 's1'],
+    hub: () => stubs.get('s0')!,
+    hubShard: (name: string) => stubs.get(name)!,
+    accessPolicyStore: () => undefined,
+    activity: { recordEvent: async () => {} },
+    oauthStore: { checkAuthLockout: async () => ({ allowed: true, retryAfterSec: 0 }) },
+    getMergedPortalState: async () => ({}),
+    executeHubFetch: async () => new Response('ok'),
+  } as never);
+  assert.ok(res);
+  assert.equal(res.status, 200);
+  assert.deepEqual(clearedByShard, [
+    { shard: 's0', siteId: 'site-west' },
+    { shard: 's1', siteId: 'site-west' },
+  ]);
+
+  // 2. Secondary AgentHubDO shard reads tracker_list setting from primary shard (`s0`) instead of only local SQLite,
+  //    and syncBotAuth reads env.BOT_SIGNING_PRIVATE_KEY directly without running hub_secrets overlay.
+  const sqlite = new DatabaseSync(':memory:');
+  try {
+    const sentFrames: string[] = [];
+    const fakeWs = {
+      send(frame: string) {
+        sentFrames.push(frame);
+      },
+      deserializeAttachment: () => null,
+      serializeAttachment: () => {},
+    };
+    const makeId = (name: string) => ({
+      toString: () => `do:${name}`,
+      equals: (other: unknown) => String(other) === `do:${name}`,
+    });
+    let primarySettingCalls = 0;
+    const primaryId = makeId('s0');
+    const secondaryId = makeId('s1');
+    let alarmAt: number | null = null;
+    const state = {
+      id: secondaryId,
+      storage: {
+        sql: {
+          exec<T = Record<string, unknown>>(sql: string, ...bindings: unknown[]) {
+            if (bindings.length === 0 && sql.includes(';')) {
+              sqlite.exec(sql);
+              return { toArray: () => [] as T[] };
+            }
+            const stmt = sqlite.prepare(sql);
+            if (/^\s*SELECT/i.test(sql)) {
+              return { toArray: () => stmt.all(...(bindings as never[])) as T[] };
+            }
+            stmt.run(...(bindings as never[]));
+            return { toArray: () => [] as T[] };
+          },
+        },
+        getAlarm: async () => alarmAt,
+        setAlarm: async (t: number) => {
+          alarmAt = t;
+        },
+      },
+      setWebSocketAutoResponse() {},
+      blockConcurrencyWhile: <T>(fn: () => Promise<T>) => fn(),
+      getWebSockets: () => [fakeWs],
+    };
+
+    const { bucket } = createMemoryR2();
+    // Seed a stored tracker list in R2 that WOULD be loaded if secondary shard ignored primary shard's tracker_list='0'.
+    await bucket.put('tracker-list/current.json', JSON.stringify({ meta: { version: 'v-test', hostCount: 1 }, hosts: ['ads.example'] }));
+    const botKey = bytesToBase64(new Uint8Array(32).fill(9));
+    const secondaryDo = new AgentHubDO(state as never, {
+      HUB_SHARDS: 's0,s1',
+      ARTIFACTS: bucket,
+      EDGEFETCH_PUBLIC_ORIGIN: 'https://hub.example.com',
+      BOT_SIGNING_PRIVATE_KEY: botKey,
+      VAULT_MASTER_KEY: 'vault-master-key-for-bot-auth-direct-read-0123', // gitleaks:allow
+      AGENT_HUB: {
+        idFromName: (name: string) => (name === 's0' ? primaryId : makeId(name)),
+        get: (id: unknown) => ({
+          getHubSetting: async (key: string) => {
+            if (String(id) === 'do:s0' && key === 'tracker_list') {
+              primarySettingCalls++;
+              return '0';
+            }
+            return null;
+          },
+        }),
+      },
+    } as never);
+
+    // Seed an undecryptable hub_secrets row that would break applyHubSecretOverlay if resolveBotAuthFrame still called it.
+    sqlite
+      .prepare('INSERT INTO hub_secrets (name, ciphertext, updated_at, updated_by, fingerprint) VALUES (?, ?, ?, ?, ?)')
+      .run('SERPER_API_KEY', 'corrupt-ciphertext', Date.now(), 'owner', 'deadbeef');
+
+    const fleet = await secondaryDo.listAgents();
+    assert.equal(primarySettingCalls, 1, 'secondary shard must read tracker_list setting from primary shard');
+    assert.equal(fleet.trackerListVersion, null, 'disabled tracker_list on primary shard must disable hydration on secondary shard');
+
+    await secondaryDo.syncBotAuth();
+    assert.equal(sentFrames.length, 1, 'syncBotAuth must broadcast bot auth frame directly from env.BOT_SIGNING_PRIVATE_KEY');
+    const parsedFrame = JSON.parse(sentFrames[0]!) as { type?: string; signingKey?: string; directoryUrl?: string };
+    assert.equal(parsedFrame.type, 'bot_auth');
+    assert.ok(parsedFrame.signingKey && parsedFrame.signingKey.length > 0);
+    assert.equal(parsedFrame.directoryUrl, 'https://hub.example.com/.well-known/http-message-signatures-directory');
+  } finally {
+    sqlite.close();
+  }
+});
+
+test('keyed-fetch redacts secrets across chunk boundaries without cleavage, cancels error bodies, and enforces timeout after pacing wait', async () => {
+  // 1. Redacting >1M-char bodies with raw and URL-encoded secrets straddling chunk boundaries must not cleave secrets.
+  const rawSecret = 'sk_live_boundary_9876543210'; // gitleaks:allow
+  const specialSecret = 'tok+slash/eq=space 1234'; // gitleaks:allow
+  const encodedSpecial = encodeURIComponent(specialSecret);
+  const filler = 'a'.repeat(993_840);
+  const body =
+    filler +
+    rawSecret + // straddles 1_000_000 - 6_144 (`from`)
+    'b'.repeat(6_125) +
+    encodedSpecial + // straddles 1_000_000 (`end`)
+    'c'.repeat(6_120) +
+    rawSecret + // straddles 1_000_000 + 6_144 (`to`)
+    'd'.repeat(1_000);
+  assert.ok(body.length > 1_000_000);
+  const redacted = redactSecretsInBody(body, [rawSecret, specialSecret]);
+  assert.equal(redacted.includes(rawSecret), false, 'raw secret spanning chunk boundaries must be redacted');
+  assert.equal(redacted.includes(specialSecret), false);
+  assert.equal(redacted.includes(encodedSpecial), false, 'URL-encoded secret spanning chunk boundary must be redacted');
+  assert.equal((redacted.match(/\[redacted\]/g) ?? []).length, 3, 'all three boundary secrets must be redacted exactly once');
+
+  // 2. Non-OK upstream response cancels body stream without pulling chunks.
+  let pulledErrorChunks = 0;
+  let cancelledErrorBody = false;
+  const errReply = await fetchWithOfficialApiKey({
+    url: 'https://api.nonok-discard.example/v1/items',
+    apiKey: 'secret-key-nonok-12345', // gitleaks:allow
+    injection: { kind: 'header', name: 'x-api-key' },
+    fetchFn: async (input) => {
+      const u = String(input);
+      if (u.endsWith('/robots.txt')) return new Response('User-agent: *\nAllow: /\n', { status: 200 });
+      return new Response(
+        new ReadableStream<Uint8Array>(
+          {
+            pull(controller) {
+              pulledErrorChunks++;
+              controller.enqueue(new Uint8Array(4096));
+            },
+            cancel() {
+              cancelledErrorBody = true;
+            },
+          },
+          { highWaterMark: 0 },
+        ),
+        { status: 500 },
+      );
+    },
+  });
+  assert.equal(errReply.ok, false);
+  assert.equal(pulledErrorChunks, 0, 'non-OK keyed response must not buffer body chunks');
+  assert.equal(cancelledErrorBody, true, 'non-OK keyed response must cancel body stream');
+
+  // 3. Recomputing remainingMs after waitForTurn returns 504 when wait consumes timeoutMs.
+  const host = 'api.pacing-timeout.example';
+  let upstreamFetches = 0;
+  const firstOk = await fetchWithOfficialApiKey({
+    url: `https://${host}/v1/first`,
+    apiKey: 'secret-key-pacing-12345', // gitleaks:allow
+    injection: { kind: 'header', name: 'x-api-key' },
+    fetchFn: async (input) => {
+      const u = String(input);
+      if (u.endsWith('/robots.txt')) return new Response('User-agent: *\nAllow: /\n', { status: 200 });
+      upstreamFetches++;
+      return new Response('{"ok":true}', { status: 200, headers: { 'content-type': 'application/json' } });
+    },
+  });
+  assert.equal(firstOk.ok, true);
+  assert.equal(upstreamFetches, 1);
+
+  const realNow = Date.now;
+  let clockOffset = 0;
+  Date.now = () => realNow() + clockOffset;
+  try {
+    const timedOut = await fetchWithOfficialApiKey({
+      url: `https://${host}/v1/second`,
+      apiKey: 'secret-key-pacing-12345', // gitleaks:allow
+      injection: { kind: 'header', name: 'x-api-key' },
+      timeoutMs: 2_000,
+      sleepFn: async (ms) => {
+        clockOffset += Math.max(ms, 2_500);
+      },
+      fetchFn: async (input) => {
+        const u = String(input);
+        if (u.endsWith('/robots.txt')) return new Response('User-agent: *\nAllow: /\n', { status: 200 });
+        upstreamFetches++;
+        return new Response('{"should_not_run":true}', { status: 200 });
+      },
+    });
+    assert.equal(timedOut.ok, false);
+    if (!timedOut.ok) {
+      assert.equal(timedOut.status, 504);
+      assert.equal(timedOut.error, 'upstream_timeout');
+    }
+    assert.equal(upstreamFetches, 1, 'upstream request must not be sent after waitForTurn exhausts timeoutMs');
+  } finally {
+    Date.now = realNow;
+  }
+});
+
+test('AgentHubEngine bounds hostRateLimitedUntil and clears it on global clearAffinities; agent-store bounds cancelledAgentIds; streamRun guards closed controller', async () => {
+  // 1. hostRateLimitedUntil prunes expired entries, caps size at 2,048, and clears on clearAffinities().
+  let now = 1_700_000_000_000;
+  const engine = createTestHubEngine({ getSockets: () => [], now: () => now });
+  for (let i = 0; i < 2_100; i++) {
+    engine.recordHostRateLimit(`host-${i}.example`, now + 60_000);
+  }
+  const mapSize = (engine as unknown as { hostRateLimitedUntil: Map<string, number> }).hostRateLimitedUntil.size;
+  assert.equal(mapSize, 2_048, 'hostRateLimitedUntil must stay capped at 2,048 entries');
+  assert.equal(engine.isHostRateLimited('host-0.example', now), false, 'oldest rate-limited host must be evicted');
+  assert.equal(engine.isHostRateLimited('host-2099.example', now), true, 'newest rate-limited host must be retained');
+
+  engine.clearAffinities();
+  assert.equal(
+    (engine as unknown as { hostRateLimitedUntil: Map<string, number> }).hostRateLimitedUntil.size,
+    0,
+    'global clearAffinities() must clear hostRateLimitedUntil',
+  );
+  assert.equal(engine.isHostRateLimited('host-2099.example', now), false);
+
+  // 2. cancelledAgentIds is bounded at 512 entries.
+  const prefix = `agt_cap_${Date.now()}_`;
+  for (let i = 0; i < 550; i++) {
+    stopAgentRun(`${prefix}${i}`);
+  }
+  const fakeRec = (id: string) => ({ id, status: 'processing' }) as AgentRunRecord;
+  assert.equal(isAgentRunStopped(fakeRec(`${prefix}0`)), false, 'oldest cancelled agent ID must be evicted past 512');
+  assert.equal(isAgentRunStopped(fakeRec(`${prefix}549`)), true, 'recent cancelled agent ID must remain tracked');
+  for (let i = 0; i < 550; i++) forgetAgentRunStop(`${prefix}${i}`);
+
+  // 3. streamRun guards controller.enqueue / controller.close when stream cancels or closes early.
+  let resolveLlm!: (res: Response) => void;
+  const llmGate = new Promise<Response>((r) => {
+    resolveLlm = r;
+  });
+  const sseOut = await startOrExecuteAgentCall({
+    payload: {
+      prompt: 'Summarize the page',
+      urls: ['https://stream-cancel.example/'],
+      llm: { provider: 'openai', baseUrl: 'https://llm.example/v1', apiKey: 'test-key-1234', model: 'gpt-test' }, // gitleaks:allow
+    },
+    env: {},
+    askNode: async () => ({
+      status: 200,
+      via: 'agent:s1',
+      body: { ok: true, url: 'https://stream-cancel.example/', title: 'Stream Test', markdown: '# Stream Test\n\nBody text.' },
+    }),
+    llmFetchFn: async () => llmGate,
+    wantSseStream: true,
+    userId: 'owner',
+  });
+  assert.equal(sseOut.kind, 'sse');
+  if (sseOut.kind === 'sse') {
+    const reader = sseOut.response.body!.getReader();
+    await reader.cancel();
+    resolveLlm(Response.json({ choices: [{ message: { role: 'assistant', content: 'Done' } }] }));
+    await new Promise((r) => setTimeout(r, 25));
+  }
 });

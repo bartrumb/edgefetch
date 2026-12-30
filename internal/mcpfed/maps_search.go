@@ -27,10 +27,18 @@ func mapsSearchArgument(schema OrderedObject) string {
 		return kind == "string"
 	}
 	required, _ := schema.Get("required")
-	names, _ := required.([]any)
-	for _, name := range names {
-		if name, ok := name.(string); ok && isText(name) {
-			return name
+	switch names := required.(type) {
+	case []any:
+		for _, name := range names {
+			if name, ok := name.(string); ok && isText(name) {
+				return name
+			}
+		}
+	case []string:
+		for _, name := range names {
+			if isText(name) {
+				return name
+			}
 		}
 	}
 	for _, property := range properties {

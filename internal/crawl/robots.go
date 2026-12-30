@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"net"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -92,9 +93,26 @@ func (c *Crawler) checkRobotsDetailed(ctx context.Context, hs *politeness.HostSt
 	if u.Path == "/robots.txt" {
 		return robotsCheckResult{allowed: true}
 	}
+	if strings.TrimSpace(userAgent) == "" {
+		userAgent = c.userAgent
+	}
+	origin := robotsOriginURL(u)
+	wantToken := politeness.CanonicalProductToken(userAgent)
 	now := c.Now()
-	entry := hs.CachedRobots(now)
+	entry := hs.CachedRobotsFor(now, origin, wantToken)
 	fetched := false
+	if entry == nil {
+		if rawEntry := hs.CachedRobotsRawForOrigin(now, origin); rawEntry != nil {
+			reparsed := politeness.ParseRobotsTxt(rawEntry.RawBody, wantToken, rawEntry.ExpiresAt)
+			reparsed.Origin = origin
+			reparsed.RawFromURL = rawEntry.RawFromURL
+			reparsed.RawFinalURL = rawEntry.RawFinalURL
+			reparsed.RawStatus = rawEntry.RawStatus
+			reparsed.RawBody = rawEntry.RawBody
+			hs.SetRobots(now, reparsed, 0)
+			entry = reparsed
+		}
+	}
 	if entry == nil {
 		if ctx.Err() != nil {
 			return robotsCheckResult{
@@ -152,7 +170,22 @@ func (c *Crawler) checkRobotsDetailed(ctx context.Context, hs *politeness.HostSt
 
 // robotsOriginURL is the canonical `scheme://host/robots.txt` key a cached robots response answers for.
 func robotsOriginURL(u *url.URL) string {
-	return (&url.URL{Scheme: strings.ToLower(u.Scheme), Host: strings.ToLower(u.Host), Path: "/robots.txt"}).String()
+	scheme := strings.ToLower(strings.TrimSpace(u.Scheme))
+	host := strings.ToLower(strings.TrimSpace(u.Host))
+	if h := politeness.CanonicalHost(u.Hostname()); h != "" {
+		port := strings.TrimSpace(u.Port())
+		if (scheme == "https" && port == "443") || (scheme == "http" && port == "80") {
+			port = ""
+		}
+		if port != "" {
+			host = net.JoinHostPort(h, port)
+		} else if strings.Contains(h, ":") {
+			host = "[" + h + "]"
+		} else {
+			host = h
+		}
+	}
+	return (&url.URL{Scheme: scheme, Host: host, Path: "/robots.txt"}).String()
 }
 
 // robotsCacheHit answers an explicit `/robots.txt` request from the robots response the crawler already holds for the
@@ -204,10 +237,22 @@ func robotsCacheHit(r Request, cur *url.URL, entry *politeness.RobotsEntry, opts
 // fetchRobotsWithUA reads a site's robots.txt. A file that does not arrive blocks nothing: the page is read, and its own
 // request says what is wrong if the whole site is down. A server that answers 429 or 5xx, and a redirect into a private
 // network, still refuse the page.
-func (c *Crawler) fetchRobotsWithUA(ctx context.Context, target *url.URL, userAgent string) (*politeness.RobotsEntry, time.Duration) {
+func (c *Crawler) fetchRobotsWithUA(ctx context.Context, target *url.URL, userAgent string) (entry *politeness.RobotsEntry, pause time.Duration) {
 	if strings.TrimSpace(userAgent) == "" {
 		userAgent = c.userAgent
 	}
+	origin := robotsOriginURL(target)
+	uaProduct := politeness.CanonicalProductToken(userAgent)
+	defer func() {
+		if entry != nil {
+			if entry.Origin == "" {
+				entry.Origin = origin
+			}
+			if entry.AgentToken == "" {
+				entry.AgentToken = uaProduct
+			}
+		}
+	}()
 	if ctx.Err() != nil {
 		return &politeness.RobotsEntry{
 			Distressed: true,
@@ -390,21 +435,17 @@ func (c *Crawler) fetchRobotsWithUA(ctx context.Context, target *url.URL, userAg
 		}
 
 		ttl := parseRobotsCacheTTL(resp.Header)
-		uaProduct := strings.ToLower(userAgent)
-		if slash := strings.IndexByte(uaProduct, '/'); slash > 0 {
-			uaProduct = uaProduct[:slash]
-		}
 		if isTarpitDeadline {
 			return politeness.ParseRobotsTxt(string(raw), uaProduct, now.Add(politeness.RobotsDistressTTL)), 0
 		}
-		entry := politeness.ParseRobotsTxt(string(raw), uaProduct, now.Add(ttl))
+		parsed := politeness.ParseRobotsTxt(string(raw), uaProduct, now.Add(ttl))
 		if len(raw) <= politeness.RobotsRawCacheMaxBytes && utf8.Valid(raw) {
-			entry.RawFromURL = robotsOriginURL(target)
-			entry.RawFinalURL = curURL.String()
-			entry.RawStatus = resp.StatusCode
-			entry.RawBody = string(raw)
+			parsed.RawFromURL = origin
+			parsed.RawFinalURL = curURL.String()
+			parsed.RawStatus = resp.StatusCode
+			parsed.RawBody = string(raw)
 		}
-		return entry, 0
+		return parsed, 0
 	}
 
 	return &politeness.RobotsEntry{ExpiresAt: c.Now().Add(politeness.RobotsCacheTTL)}, 0

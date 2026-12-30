@@ -554,11 +554,25 @@ routes:
                       paths:
                         - uiLink
                       steps:
+                        - op: trim
+                        - op: regex
+                          mode: replace
+                          pattern: ^/
+                          to: https://sam.gov/
                         - op: resolveUrl
+                    nidPath:
+                      paths:
+                        - noticeId
+                      steps:
+                        - op: stripTags
+                        - op: trim
+                        - op: urlEncode
+                          mode: path
+                      sliceMax: 120
                     uiB:
-                      template: https://sam.gov/opp/{nid}/view
+                      template: https://sam.gov/opp/{nidPath}/view
                       whenVars:
-                        - nid
+                        - nidPath
                     url:
                       coalesceVars:
                         - uiA

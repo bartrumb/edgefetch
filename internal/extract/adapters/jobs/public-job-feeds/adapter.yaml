@@ -256,12 +256,14 @@ routes:
             - header: Salary
               template: "{sal}"
 
-  # 2b. Himalayas HTML board upgrade (/jobs... -> /jobs/api?limit=50)
+  # 2b. Himalayas HTML board upgrade (/jobs -> /jobs/api?limit=50)
   - match:
       hosts:
         - himalayas.app
         - www.himalayas.app
-      pathPrefix: /jobs
+      pathEquals:
+        - /jobs
+        - /jobs/
     twin:
       id: himalayas-feed
       fetchUrl: "https://himalayas.app/jobs/api?limit=50"
@@ -643,17 +645,15 @@ routes:
             - header: "Annual Salary"
               template: "{sal}"
 
-  # 5b. Jobicy HTML/RSS board upgrade (/jobs-rss-feed or /remote-* -> /api/v2/remote-jobs?count=30)
+  # 5b. Jobicy HTML/RSS board upgrade (/jobs-rss-feed or /remote-jobs -> /api/v2/remote-jobs?count=30)
   - match:
-      anyOf:
-        - hosts:
-            - jobicy.com
-          pathEquals:
-            - /jobs-rss-feed
-            - /jobs-rss-feed/
-        - hosts:
-            - jobicy.com
-          pathPrefix: /remote-
+      hosts:
+        - jobicy.com
+      pathEquals:
+        - /jobs-rss-feed
+        - /jobs-rss-feed/
+        - /remote-jobs
+        - /remote-jobs/
     twin:
       id: jobicy-feed
       fetchUrl: "https://jobicy.com/api/v2/remote-jobs?count=30"

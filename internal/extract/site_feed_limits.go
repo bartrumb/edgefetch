@@ -20,7 +20,9 @@ func (m *DeclarativeTwinMatch) FormatReader(r io.Reader, size int64) (*Declarati
 	}
 	var sb strings.Builder
 	if size <= maxSiteJSONBytes {
-		sb.Grow(int(size))
+		if size > 0 {
+			sb.Grow(int(size))
+		}
 		if n, err := io.Copy(&sb, io.LimitReader(r, maxSiteJSONBytes+1)); err != nil || n > maxSiteJSONBytes {
 			return nil, false
 		}

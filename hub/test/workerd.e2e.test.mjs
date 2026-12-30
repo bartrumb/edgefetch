@@ -1437,7 +1437,14 @@ test('extractors, jobs, catalog and batch scrape', async () => {
       headers: authz,
     });
     assert.equal(batchDelRes.status, 200);
-    assert.equal((await batchDelRes.json()).status, 'cancelled');
+    assert.equal((await batchDelRes.json()).status, 'completed');
+
+    const batchMissingDelRes = await mf.dispatchFetch(`${ORIGIN}/v1/batch/scrape/bch_does_not_exist`, {
+      method: 'DELETE',
+      headers: authz,
+    });
+    assert.equal(batchMissingDelRes.status, 404);
+    assert.equal((await batchMissingDelRes.json()).error, 'batch_not_found');
   } finally {
     await mf.dispose();
   }

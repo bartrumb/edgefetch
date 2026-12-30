@@ -406,6 +406,7 @@ func (m *Manager) HandleAdminLogout(w http.ResponseWriter, r *http.Request, orig
 	}
 	expMs := max(sess.ExpMs, now.Add(adminSessionTTL).UnixMilli())
 	m.mu.Lock()
+	snap := m.snapshotAuthStateLocked()
 	for k, v := range m.st.RevokedSessions {
 		if v <= now.UnixMilli() {
 			delete(m.st.RevokedSessions, k)
@@ -418,6 +419,7 @@ func (m *Manager) HandleAdminLogout(w http.ResponseWriter, r *http.Request, orig
 		m.st.RevokedSessions["jti:"+sha256B64URL(sess.JTI)] = expMs
 	}
 	if err := m.saveLocked(); err != nil {
+		m.restoreAuthStateLocked(snap)
 		m.logSaveFailed("admin_logout", err)
 		m.mu.Unlock()
 		finish(http.StatusInternalServerError)
@@ -618,8 +620,10 @@ func (m *Manager) HandleAdminGrantsRevoke(w http.ResponseWriter, r *http.Request
 	m.mu.Lock()
 	revoked := false
 	if g, ok := m.st.Grants[gid]; ok && (sess.IsOwner || g.UserID == sess.EffectiveOwnerID()) {
+		snap := m.snapshotAuthStateLocked()
 		revoked = m.revokeGrantLocked(gid)
 		if err := m.saveLocked(); err != nil {
+			m.restoreAuthStateLocked(snap)
 			m.logSaveFailed("revoke_grant", err)
 			m.mu.Unlock()
 			finish(http.StatusInternalServerError)

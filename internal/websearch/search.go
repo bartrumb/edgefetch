@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/bartrumb/edgefetch/v2/internal/extract"
 	"github.com/bartrumb/edgefetch/v2/internal/rerank"
@@ -28,10 +29,11 @@ const (
 
 // net/http would add megabytes to the WASM engine.
 const (
-	statusOK            = 200
-	statusBadRequest    = 400
-	statusForbidden     = 403
-	statusNotAcceptable = 406
+	statusOK              = 200
+	statusBadRequest      = 400
+	statusForbidden       = 403
+	statusNotAcceptable   = 406
+	statusTooManyRequests = 429
 )
 
 // SearchInput is one search, and what the hub has for it.
@@ -150,10 +152,13 @@ type openCall struct {
 	Slot      int      `json:"slot"` // its place in Answers, Maps or Collections
 	StartedAt int64    `json:"startedAt"`
 	// A provider call can take several requests: the reduced one, the next replica, the HTML page.
-	Provider string   `json:"provider,omitempty"`
-	Request  *Request `json:"request,omitempty"`
-	Replica  int      `json:"replica,omitempty"`
-	Retried  bool     `json:"retried,omitempty"`
+	Provider   string   `json:"provider,omitempty"`
+	Request    *Request `json:"request,omitempty"`
+	Replica    int      `json:"replica,omitempty"`
+	Retried    bool     `json:"retried,omitempty"`
+	Calls      int      `json:"calls,omitempty"`
+	LastMs     int64    `json:"lastMs,omitempty"`
+	PriorError string   `json:"priorError,omitempty"`
 	// JSONFailure is set while the HTML page is read instead of JSON.
 	JSONFailure string `json:"jsonFailure,omitempty"`
 	// Queued waits for its turn at the provider, until SendAt.
@@ -786,16 +791,21 @@ func (s *Search) sendQueued(now int64, act *SearchAction) {
 		}
 		call := c.Queued
 		c.Queued = nil
+		var abortErr string
 		if s.until() > 0 && now >= s.until() {
-			delete(s.Open, id)
-			s.health.releaseProbe(c.Provider)
-			s.record(c.Slot).Code = ErrorCode("timeout")
-			continue
+			abortErr = "timeout"
+		} else if failure := s.health.cooling(c.Provider, now); failure != "" {
+			abortErr = failure
 		}
-		if failure := s.health.cooling(c.Provider, now); failure != "" {
+		if abortErr != "" {
 			delete(s.Open, id)
-			s.health.releaseProbe(c.Provider)
-			s.record(c.Slot).Code = ErrorCode(failure)
+			if c.Calls > 0 {
+				c.StartedAt = now - c.LastMs
+				s.finishProvider(c, Reply{Error: cmp.Or(c.PriorError, abortErr)}, now, act)
+			} else {
+				s.health.releaseProbe(c.Provider)
+				s.record(c.Slot).Code = ErrorCode(abortErr)
+			}
 			continue
 		}
 		c.StartedAt = now
@@ -813,13 +823,15 @@ func (act *SearchAction) waitUntil(at, now int64) {
 }
 
 func (s *Search) providerReplied(c *openCall, ev SearchEvent, act *SearchAction) {
+	c.Calls++
+	c.LastMs = max(int64(0), ev.NowMs-c.StartedAt)
 	reply, again := s.readProviderReply(c, ev)
 	if again != nil {
 		failure := s.send(c, again.address, again.body, ev.NowMs, act)
 		if failure == "" {
 			return
 		}
-		reply = Reply{Error: failure}
+		reply = Reply{Error: cmp.Or(c.PriorError, failure)}
 	}
 	if reply.RateLimited {
 		s.health.coolDown(c.Provider, ev.NowMs+int64(reply.RetryAfterMs))
@@ -862,17 +874,42 @@ func (s *Search) readProviderReply(c *openCall, ev SearchEvent) (Reply, *resend)
 	replica := c.Request.Replicas[c.Replica]
 	if c.JSONFailure != "" {
 		if ev.Failure == "" {
+			if ev.Status == statusTooManyRequests {
+				now := time.Now()
+				if ev.NowMs > 0 {
+					now = time.UnixMilli(ev.NowMs)
+				}
+				return Reply{
+					Error:        fmt.Sprintf("%s_http_429", c.Provider),
+					RateLimited:  true,
+					RetryAfterMs: RetryAfterMs(ev.RetryAfter, now),
+				}, nil
+			}
 			if page := ParseHTMLReply(c.Provider, in, ev.Status, []byte(ev.Body)); page.Error == "" {
 				return page, nil
 			}
+		}
+		if c.Replica+1 < len(c.Request.Replicas) {
+			c.PriorError = cmp.Or(ev.Failure, c.JSONFailure)
+			c.JSONFailure = ""
+			c.Replica++
+			c.Retried = false
+			next := c.Request.Replicas[c.Replica]
+			return Reply{}, &resend{next.URL, next.Body}
 		}
 		return Reply{Error: c.JSONFailure}, nil
 	}
 	if ev.Failure == "" && !c.Retried && replica.RetryURL != "" && slices.Contains(c.Request.RetryOn, ev.Status) {
 		c.Retried = true
+		c.PriorError = fmt.Sprintf("%s_http_%d", c.Provider, ev.Status)
 		return Reply{}, &resend{replica.RetryURL, replica.RetryBody}
 	}
 	if (ev.Failure != "" || ev.Status >= 500) && c.Replica+1 < len(c.Request.Replicas) {
+		if ev.Failure != "" {
+			c.PriorError = ev.Failure
+		} else {
+			c.PriorError = fmt.Sprintf("%s_http_%d", c.Provider, ev.Status)
+		}
 		c.Replica++
 		c.Retried = false
 		next := c.Request.Replicas[c.Replica]
@@ -885,6 +922,7 @@ func (s *Search) readProviderReply(c *openCall, ev SearchEvent) (Reply, *resend)
 	hasNoJSON := reply.Error == c.Provider+"_parse_error" || ev.Status == statusForbidden || ev.Status == statusNotAcceptable
 	if replica.HTMLURL != "" && hasNoJSON {
 		c.JSONFailure = reply.Error
+		c.PriorError = reply.Error
 		return Reply{}, &resend{replica.HTMLURL, ""}
 	}
 	return reply, nil

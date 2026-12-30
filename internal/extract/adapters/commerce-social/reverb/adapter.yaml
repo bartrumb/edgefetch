@@ -42,7 +42,7 @@ dslV2:
     inventory: { paths: [ inventory ], sliceMax: 32, trim: true }
     stateStr: { paths: [ state.description, state.slug, state ], sliceMax: 64, trim: true }
     upcRaw: { paths: [ upc ], minLen: 8, sliceMax: 14, trim: true }
-    upc: { coalesceVars: [ upcRaw ], whenVars: [ upcRaw ], steps: [ { op: when, when: { op: gte, num: 1000000 }, then: "{upcRaw}", else: "" }, { op: when, when: { op: contains, value: "." }, then: "", else: "{upcRaw}" }, { op: when, when: { op: contains, value: "-" }, then: "", else: "{upcRaw}" } ] }
+    upc: { coalesceVars: [ upcRaw ], whenVars: [ upcRaw ], steps: [ { op: regex, pattern: '^\d{8,14}$' } ] }
     desc: { paths: [ description ], format: strip_tags, sliceMax: 1800, trim: true }
     descMeta: { coalesceVars: [ desc ], sliceMax: 260 }
     webUrl: { paths: [ _links.web.href ], requireHttps: true }

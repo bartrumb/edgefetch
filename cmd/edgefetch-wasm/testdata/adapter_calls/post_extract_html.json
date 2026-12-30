@@ -2065,7 +2065,7 @@
    "result": {
     "extractorId": "bicycle-tire-specs",
     "title": "Continental Grand Prix 5000",
-    "markdown": "# Continental Grand Prix 5000\n\n- **ETRTO (ISO 5775)**: 28-622, 32-622\n- **Wheel / Tire Sizes**: 700 x 28C, 700x28C, 700x32C\n- **TPI**: 120\n- **Compound**: BlackChili\n- **Bead**: Foldable\n- **Tubeless**: Tubeless Ready, TR\n- **Weights**: 235, 290\n\n## Size & Spec Tables\n\n| Size | ETRTO | Weight |\n| --- | --- | --- |\n| 700x28C | 28-622 | 235 g |\n| 700x32C | 32-622 | 290 g |",
+    "markdown": "# Continental Grand Prix 5000\n\n- **ETRTO (ISO 5775)**: 28-622, 32-622\n- **Wheel / Tire Sizes**: 700 x 28C, 700x28C, 700x32C\n- **TPI**: 120\n- **Compound**: BlackChili\n- **Bead**: Foldable\n- **Tubeless**: Tubeless Ready, TR\n- **Weights**: 235 g, 290 g\n\n## Size & Spec Tables\n\n| Size | ETRTO | Weight |\n| --- | --- | --- |\n| 700x28C | 28-622 | 235 g |\n| 700x32C | 32-622 | 290 g |",
     "links": [
      "https://www.continental-tires.com/products/bicycle/tires/grand-prix-5000/"
     ],

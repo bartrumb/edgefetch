@@ -7,6 +7,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"unicode/utf8"
 )
 
 func decode(t *testing.T, text string) map[string]any {
@@ -424,6 +425,29 @@ func TestCrawlJobHelpersAndBatchFormatting(t *testing.T) {
 	stRep := FormatBatchReply(BatchReplyInput{Action: "status", Found: true, ID: "bch_1", Visibility: "private", Status: "completed"})
 	if stRep.HTTPStatus != 200 || !stRep.IsPrivate || !stRep.IncludeData || stRep.Body["visibility"] != nil {
 		t.Fatalf("stRep=%+v", stRep)
+	}
+	cancelMissing := FormatBatchReply(BatchReplyInput{Action: "cancel", Found: false, ID: "bch_missing"})
+	if cancelMissing.HTTPStatus != 404 || cancelMissing.Body["ok"] != false || cancelMissing.Body["error"] != "batch_not_found" {
+		t.Fatalf("cancelMissing=%+v", cancelMissing)
+	}
+	if _, hasStatus := cancelMissing.Body["status"]; hasStatus {
+		t.Fatalf("cancelMissing must not include status field: %+v", cancelMissing.Body)
+	}
+	cancelScraping := FormatBatchReply(BatchReplyInput{Action: "cancel", Found: true, ID: "bch_1", Status: "scraping"})
+	if cancelScraping.HTTPStatus != 200 || cancelScraping.NextJobStatus != "cancelled" || cancelScraping.Body["status"] != "cancelled" {
+		t.Fatalf("cancelScraping=%+v", cancelScraping)
+	}
+	cancelDone := FormatBatchReply(BatchReplyInput{Action: "cancel", Found: true, ID: "bch_1", Status: "completed"})
+	if cancelDone.HTTPStatus != 200 || cancelDone.NextJobStatus != "completed" || cancelDone.Body["status"] != "completed" {
+		t.Fatalf("cancelDone=%+v", cancelDone)
+	}
+	longUTF8Event := strings.Repeat("a", 77) + "😀tail"
+	refusal := unknownEvent(longUTF8Event)
+	if refusal == nil || !utf8.ValidString(refusal.Message) {
+		t.Fatalf("unknownEvent returned invalid UTF-8 message: %+v", refusal)
+	}
+	if strings.Contains(refusal.Message, "tail") {
+		t.Fatalf("unknownEvent did not truncate long input: %q", refusal.Message)
 	}
 }
 

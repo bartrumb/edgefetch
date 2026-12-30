@@ -1,7 +1,7 @@
 /** `POST /admin/api/mcp/test`: `initialize` + `tools/list` against a stored or an unsaved connector. */
-import { unsealServerSecret } from '../mcp-credentials';
-import { asciiUrl } from '../mcp-registry';
-import { testAndListRemoteMcpTools } from '../mcp-remote';
+import { withServerCredentials } from '../mcp-credentials';
+import { asciiUrl, isSafePublicHttpsUrl } from '../mcp-registry';
+import { listRemoteMcpTools, startRemoteMcpExchange, testAndListRemoteMcpTools } from '../mcp-remote';
 import { type StoredMcpServerRow, storeConnectorTest } from '../mcp-vault';
 import { callCoreWasm } from '../wasm-bridge';
 import type { ConnectorServer } from './connector-connect';
@@ -49,10 +49,26 @@ async function retest(c: AdminSessionContext, sent: Record<string, unknown>, ref
 /** Lists the tools of a stored connector with its own credentials, and notes how that went. */
 export async function testStoredConnector({ deps, safeFetch, selfHost }: AdminSessionContext, server: StoredMcpServerRow) {
   const vaultStore = deps.vaultStore!;
-  const opened = await unsealServerSecret(server, { vaultStore, vaultMasterKey: deps.vaultMasterKey, now: Date.now() });
-  if (!opened.ok) return { test: opened };
-  const { remoteUrl, transport } = server;
-  const test = await testAndListRemoteMcpTools({ remoteUrl, transport, secret: opened.secret, fetchFn: safeFetch, selfHost });
+  const check = isSafePublicHttpsUrl(server.remoteUrl, selfHost);
+  if (!check.ok) {
+    const test: ToolTest = { ok: false, status: 400, error: 'invalid_remote_url', message: check.reason };
+    return { test, server: await storeConnectorTest(server, test, vaultStore) };
+  }
+  const x = startRemoteMcpExchange({
+    url: check.normalized,
+    origin: check.origin,
+    transport: server.transport,
+    secret: null,
+    fetchFn: safeFetch,
+    selfHost,
+  });
+  const test: ToolTest = await withServerCredentials(
+    server,
+    x,
+    { vaultStore, vaultMasterKey: deps.vaultMasterKey, now: Date.now() },
+    () => listRemoteMcpTools(x),
+  );
+  if (x.secret === null && !test.ok) return { test };
   return { test, server: await storeConnectorTest(server, test, vaultStore) };
 }
 

@@ -30,7 +30,7 @@ htmlRoutes:
       guard:
         rejectNegativeShell: true
         genericTitles: [swappa, back market]
-        extraNotFoundSubstrings: [product not found, sorry, you have been blocked]
+        extraNotFoundSubstrings: [product not found, "sorry, you have been blocked"]
         requireVars: [name]
       source:
         kind: html

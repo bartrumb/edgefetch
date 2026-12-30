@@ -39,8 +39,15 @@ func readText(ctx context.Context, b []byte, maxPages int, pageBreak string) (te
 	if f.locked {
 		return "", false, ErrEncrypted
 	}
+	if maxPages <= 0 {
+		return "", false, ErrNoText
+	}
+	limit := maxPages + 1
+	if limit <= 0 {
+		limit = maxPages
+	}
 	r := &reader{file: f, ctx: ctx, fonts: map[any]*font{}}
-	pages := f.pages(maxPages + 1)
+	pages := f.pages(limit)
 	if more = len(pages) > maxPages; more {
 		pages = pages[:maxPages]
 	}

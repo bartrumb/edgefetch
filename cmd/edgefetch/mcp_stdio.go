@@ -7,6 +7,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"encoding/xml"
 	"errors"
 	"fmt"
 	"io"
@@ -304,7 +305,10 @@ func runMCPStdio(ctx context.Context, stdin io.Reader, stdout, stderr io.Writer,
 			})
 		}
 	}
-	_ = stderr
+	if err := scanner.Err(); err != nil {
+		_, _ = fmt.Fprintf(stderr, "edgefetch mcp: stdin read error: %v\n", err)
+		return 1
+	}
 	return 0
 }
 
@@ -1140,8 +1144,10 @@ func executeStdioFetchTool(
 			}
 			if answer["retryable"] == nil {
 				retryable := false
-				if b, ok := results[0]["blocked"].(map[string]any); ok {
-					retryable = b["retryable"] == true
+				if len(results) > 0 {
+					if b, ok := results[0]["blocked"].(map[string]any); ok {
+						retryable = b["retryable"] == true
+					}
 				}
 				answer["retryable"] = retryable
 			}
@@ -1362,8 +1368,34 @@ func isInteractiveStdinTTY(stdin io.Reader, deps cliDeps) bool {
 	return (st.Mode() & os.ModeCharDevice) != 0
 }
 
+func findUnknownFlag(args []string, exact []string, prefixes []string) string {
+	for _, a := range args {
+		if !strings.HasPrefix(a, "-") {
+			continue
+		}
+		if slices.Contains(exact, a) {
+			continue
+		}
+		matched := false
+		for _, p := range prefixes {
+			if strings.HasPrefix(a, p) {
+				matched = true
+				break
+			}
+		}
+		if !matched {
+			return a
+		}
+	}
+	return ""
+}
+
 func runInstallMCPWithDeps(args []string, stdin io.Reader, stdout, stderr io.Writer, deps cliDeps) int {
 	args = joinFlagValues(args, "--agent", "--exe", "--config")
+	if bad := findUnknownFlag(args, []string{"--dry-run", "--telemetry", "--no-telemetry"}, []string{"--agent=", "--exe=", "--config="}); bad != "" {
+		_, _ = fmt.Fprintf(stderr, "unknown init flag %q (try 'edgefetch help')\n", bad)
+		return 2
+	}
 	if deps.getenv == nil {
 		deps.getenv = os.Getenv
 	}
@@ -1462,6 +1494,10 @@ func runInstallMCPWithDeps(args []string, stdin io.Reader, stdout, stderr io.Wri
 					_, _ = fmt.Fprintf(stderr, "skipping %s (%s has invalid JSON: %v)\n", t.client, t.path, jErr)
 					continue
 				}
+				if root == nil {
+					_, _ = fmt.Fprintf(stderr, "skipping %s (%s has invalid JSON: expected JSON object)\n", t.client, t.path)
+					continue
+				}
 			}
 			servers, ok := root["mcpServers"].(map[string]any)
 			if !ok || servers == nil {
@@ -1505,7 +1541,12 @@ func runInstallMCPWithDeps(args []string, stdin io.Reader, stdout, stderr io.Wri
 }
 
 func runServeModeWithDeps(ctx context.Context, args []string, stdout, stderr io.Writer, deps cliDeps) int {
+	args, proxyFlag := splitProxyFlag(args)
 	args = joinFlagValues(args, "--port")
+	if bad := findUnknownFlag(args, []string{"--allow-private", "--disable-interact-js"}, []string{"--port="}); bad != "" {
+		_, _ = fmt.Fprintf(stderr, "unknown serve flag %q (try 'edgefetch help')\n", bad)
+		return 2
+	}
 	if deps.getenv == nil {
 		deps.getenv = os.Getenv
 	}
@@ -1515,7 +1556,6 @@ func runServeModeWithDeps(ctx context.Context, args []string, stdout, stderr io.
 	}
 	allowPrivate := hasFlag(args, "--allow-private")
 	addr := "127.0.0.1:" + port
-	_, proxyFlag := splitProxyFlag(args)
 	if err := deps.resolveProxy(proxyFlag); err != nil {
 		_, _ = fmt.Fprintf(stderr, "serve failed: %v\n", err)
 		return 2
@@ -1590,7 +1630,12 @@ func runDesktopMode(ctx context.Context, args []string, stdout, stderr io.Writer
 }
 
 func runDesktopModeWithDeps(ctx context.Context, args []string, stdout, stderr io.Writer, deps cliDeps) int {
+	args, proxyFlag := splitProxyFlag(args)
 	args = joinFlagValues(args, "--port")
+	if bad := findUnknownFlag(args, []string{"--no-open", "--disable-interact-js"}, []string{"--port="}); bad != "" {
+		_, _ = fmt.Fprintf(stderr, "unknown desktop flag %q (try 'edgefetch help')\n", bad)
+		return 2
+	}
 	if deps.getenv == nil {
 		deps.getenv = os.Getenv
 	}
@@ -1601,7 +1646,6 @@ func runDesktopModeWithDeps(ctx context.Context, args []string, stdout, stderr i
 	noOpen := hasFlag(args, "--no-open")
 	addr := "127.0.0.1:" + port
 
-	_, proxyFlag := splitProxyFlag(args)
 	if err := deps.resolveProxy(proxyFlag); err != nil {
 		_, _ = fmt.Fprintf(stderr, "desktop server failed: %v\n", err)
 		return 2
@@ -1690,11 +1734,21 @@ func openBrowserBestEffort(targetURL string) {
 // `systemd --user` on Linux, or Startup `.cmd` launcher on Windows) running `edgefetch desktop --no-open`.
 func runInstallService(args []string, stdout, stderr io.Writer) int {
 	args = joinFlagValues(args, "--port", "--exe", "--os")
+	if bad := findUnknownFlag(args, []string{"--dry-run"}, []string{"--port=", "--exe=", "--os="}); bad != "" {
+		_, _ = fmt.Fprintf(stderr, "unknown install-service flag %q (try 'edgefetch help')\n", bad)
+		return 2
+	}
 	dryRun := hasFlag(args, "--dry-run")
 	port := flagValue(args, "--port=")
 	if port == "" {
 		port = "8787"
 	}
+	portNum, portErr := strconv.Atoi(port)
+	if portErr != nil || portNum < 1 || portNum > 65535 {
+		_, _ = fmt.Fprintf(stderr, "invalid --port value %q (must be 1..65535)\n", port)
+		return 2
+	}
+	port = strconv.Itoa(portNum)
 	exePath := flagValue(args, "--exe=")
 	if exePath == "" {
 		resolved, err := os.Executable()
@@ -1703,6 +1757,10 @@ func runInstallService(args []string, stdout, stderr io.Writer) int {
 			return 1
 		}
 		exePath = resolved
+	}
+	if strings.ContainsFunc(exePath, func(r rune) bool { return r < 0x20 || r == 0x7f }) {
+		_, _ = fmt.Fprintln(stderr, "invalid --exe path: control characters are not allowed")
+		return 2
 	}
 	targetOS := flagValue(args, "--os=")
 	if targetOS == "" {
@@ -1714,6 +1772,8 @@ func runInstallService(args []string, stdout, stderr io.Writer) int {
 	switch targetOS {
 	case "darwin":
 		destPath = filepath.Join(home, "Library", "LaunchAgents", "com.bartrumb.edgefetch.desktop.plist")
+		var escapedExe bytes.Buffer
+		_ = xml.EscapeText(&escapedExe, []byte(exePath))
 		content = fmt.Sprintf(`<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
@@ -1730,27 +1790,35 @@ func runInstallService(args []string, stdout, stderr io.Writer) int {
   <key>KeepAlive</key><true/>
 </dict>
 </plist>
-`, exePath, port)
+`, escapedExe.String(), port)
 
 	case "windows":
-		appData := os.Getenv("APPDATA")
+		appData := strings.TrimSpace(os.Getenv("APPDATA"))
+		if appData == "" {
+			if !dryRun || runtime.GOOS == "windows" {
+				_, _ = fmt.Fprintln(stderr, "install-service failed: APPDATA environment variable is not set")
+				return 1
+			}
+			appData = "%APPDATA%"
+		}
 		destPath = filepath.Join(appData, "Microsoft", "Windows", "Start Menu", "Programs", "Startup", "EdgeFetchDesktop.cmd")
 		content = fmt.Sprintf("@echo off\r\nstart \"\" /B \"%s\" desktop --no-open --port=%s\r\n", exePath, port)
 
 	default:
 		destPath = filepath.Join(home, ".config", "systemd", "user", "edgefetch-desktop.service")
+		quotedExe := strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(exePath)
 		content = fmt.Sprintf(`[Unit]
 Description=EdgeFetch Local Loopback MCP & Scrape Service
 After=network-online.target
 
 [Service]
-ExecStart=%s desktop --no-open --port=%s
+ExecStart="%s" desktop --no-open --port=%s
 Restart=on-failure
 RestartSec=3
 
 [Install]
 WantedBy=default.target
-`, exePath, port)
+`, quotedExe, port)
 	}
 
 	if dryRun {

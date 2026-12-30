@@ -168,14 +168,18 @@ const median = (xs) => {
 const passed = rows.filter((r) => r.outcome === 'ok' && r.recall === 1);
 const tableA = rows.filter((r) => !r.isTwin);
 const tableB = rows.filter((r) => r.isTwin);
-const sizedA = tableA.filter((r) => r.outcome === 'ok' && r.recall === 1 && r.htmlTokens);
-const sizedB = tableB.filter((r) => r.outcome === 'ok' && r.recall === 1 && r.htmlTokens);
+const sizedA = tableA.filter((r) => r.outcome === 'ok' && r.recall === 1 && r.htmlTokens > 0);
+const sizedB = tableB.filter((r) => r.outcome === 'ok' && r.recall === 1 && r.htmlTokens > 0);
 
 const ratioSummary = (subset, label) => {
   if (subset.length === 0) return '';
   const pctHtml = Math.round(100 * median(subset.map((r) => r.tokens / r.htmlTokens)));
-  const pctText = Math.round(100 * median(subset.map((r) => r.tokens / r.textTokens)));
-  return `Across the ${subset.length} ${label} pages a plain HTTP client could also download, Markdown was a median **${pctHtml}%** of raw HTML and **${pctText}%** of visible text.`;
+  const withText = subset.filter((r) => r.textTokens > 0);
+  const textPart =
+    withText.length > 0
+      ? ` and **${Math.round(100 * median(withText.map((r) => r.tokens / r.textTokens)))}%** of visible text`
+      : '';
+  return `Across the ${subset.length} ${label} pages a plain HTTP client could also download, Markdown was a median **${pctHtml}%** of raw HTML${textPart}.`;
 };
 
 const readA = tableA.filter((r) => r.readabilityRecall !== null);

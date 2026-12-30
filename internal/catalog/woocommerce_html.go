@@ -215,7 +215,14 @@ func wooCatalogParsePage(cfg DeclarativeCatalogConfig, body, originStr, fields s
 		}
 	}
 	totalPages, hasTP := readHeaderInt(headers, "x-wp-totalpages")
-	done := len(items) == 0 || len(items) < perPage || (hasTP && totalPages <= 1)
+	var done bool
+	if len(items) == 0 {
+		done = true
+	} else if hasTP && totalPages > 0 {
+		done = totalPages <= 1
+	} else {
+		done = len(items) < perPage
+	}
 	return records, done, nil
 }
 
@@ -277,9 +284,6 @@ func wooCatalogNextPage(cfg DeclarativeCatalogConfig, prevURL, body string, page
 			pp = v
 		}
 	}
-	if len(items) < pp {
-		return ""
-	}
 	curPage := pageIndex + 1
 	if curPage < 1 {
 		curPage = 1
@@ -291,7 +295,11 @@ func wooCatalogNextPage(cfg DeclarativeCatalogConfig, prevURL, body string, page
 			curPage = 1
 		}
 	}
-	if totalPages, hasTP := readHeaderInt(headers, "x-wp-totalpages"); hasTP && curPage >= totalPages {
+	if totalPages, hasTP := readHeaderInt(headers, "x-wp-totalpages"); hasTP && totalPages > 0 {
+		if curPage >= totalPages {
+			return ""
+		}
+	} else if len(items) < pp {
 		return ""
 	}
 	u.RawQuery = setQueryParamPreservingOrder(u.RawQuery, "page", strconv.Itoa(curPage+1))

@@ -187,3 +187,60 @@ func check(t *testing.T, page string, want, gone []string) {
 		}
 	}
 }
+
+func TestDashboardErrorHandlingAndSecurityContracts(t *testing.T) {
+	page := dashboard("owner", WorkerFeatures()...)
+
+	// Only adminApi should call fetch() directly so network failures never reject unhandled.
+	if got := strings.Count(page, "await fetch("); got != 1 {
+		t.Fatalf("expected exactly 1 raw fetch() call (inside adminApi), got %d", got)
+	}
+	for _, want := range []string{
+		"function apiErr(status, out)",
+		"error: 'network_error'",
+		"out.authorizationUrl.indexOf('https://') === 0",
+		`id="mcp-conn-status"`,
+		"adminApi('POST', '/admin/api/grants/revoke'",
+		"refreshed = await loadState();",
+		"el('kpi-ttfb').textContent = '—';",
+		"el('kpi-reuse').textContent = 'Click any log row for phase timing';",
+		`<div class="k-sub" id="kpi-sites-sub">Auto (Public-IP split + 30m host-sticky)</div>`,
+		`<select id="f-site"><option value="">Auto (Public-IP split + 30m host-sticky)</option></select>`,
+	} {
+		if !strings.Contains(page, want) {
+			t.Errorf("rendered dashboard missing expected contract %q", want)
+		}
+	}
+
+	// Table-level connector status must sit outside the hidden #mcp-connect-panel.
+	statusIdx := strings.Index(page, `id="mcp-conn-status"`)
+	panelIdx := strings.Index(page, `id="mcp-connect-panel"`)
+	if statusIdx < 0 || panelIdx < 0 || statusIdx > panelIdx {
+		t.Fatalf("expected #mcp-conn-status before #mcp-connect-panel (status=%d panel=%d)", statusIdx, panelIdx)
+	}
+
+	// Stale pre-poll LRU labels must not remain.
+	for _, stale := range []string{"LRU load-balanced primary", "Load-Balance All Remote Sites (LRU)"} {
+		if strings.Contains(page, stale) {
+			t.Errorf("stale pre-poll label %q still present", stale)
+		}
+	}
+
+	// Every dashboard JS file that calls adminApi must handle 401 session expiry.
+	for _, name := range []string{
+		"access_policy.js",
+		"actions.js",
+		"caller_keys.js",
+		"connector_oauth.js",
+		"connectors.js",
+		"node_tokens.js",
+		"robots_bypass.js",
+		"secrets.js",
+		"sharing.js",
+	} {
+		src := read("dashboard/" + name)
+		if !strings.Contains(src, "=== 401") {
+			t.Errorf("dashboard/%s does not handle 401 session expiry", name)
+		}
+	}
+}

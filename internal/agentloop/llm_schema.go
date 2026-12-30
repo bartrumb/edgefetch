@@ -265,8 +265,14 @@ func ValidateDataAgainstJSONSchema(data any, hasData bool, schema map[string]any
 				nonEmpty = len(v) > 0
 			case []any:
 				nonEmpty = len(v) > 0
+			case []string:
+				nonEmpty = len(v) > 0
 			default:
-				nonEmpty = true
+				if rv := reflect.ValueOf(data); rv.Kind() == reflect.Slice || rv.Kind() == reflect.Array {
+					nonEmpty = rv.Len() > 0
+				} else {
+					nonEmpty = true
+				}
 			}
 		}
 		return SchemaValidationResult{
@@ -342,16 +348,36 @@ func ValidateDataAgainstJSONSchema(data any, hasData bool, schema map[string]any
 				matchedAnyField = true
 			}
 			if itemSch, ok := sch["items"].(map[string]any); ok && itemSch != nil {
-				limit := len(rec)
-				if limit > 25 {
-					limit = 25
+				limit := min(len(rec), 25)
+				for idx := 0; idx < limit; idx++ {
+					checkNode(rec[idx], true, itemSch, fmt.Sprintf("%s[%d]", path, idx))
 				}
+			}
+		case []string:
+			if len(rec) > 0 {
+				matchedAnyField = true
+			}
+			if itemSch, ok := sch["items"].(map[string]any); ok && itemSch != nil {
+				limit := min(len(rec), 25)
 				for idx := 0; idx < limit; idx++ {
 					checkNode(rec[idx], true, itemSch, fmt.Sprintf("%s[%d]", path, idx))
 				}
 			}
 		default:
-			matchedAnyField = true
+			if rv := reflect.ValueOf(val); rv.Kind() == reflect.Slice || rv.Kind() == reflect.Array {
+				n := rv.Len()
+				if n > 0 {
+					matchedAnyField = true
+				}
+				if itemSch, ok := sch["items"].(map[string]any); ok && itemSch != nil {
+					limit := min(n, 25)
+					for idx := 0; idx < limit; idx++ {
+						checkNode(rv.Index(idx).Interface(), true, itemSch, fmt.Sprintf("%s[%d]", path, idx))
+					}
+				}
+			} else {
+				matchedAnyField = true
+			}
 		}
 	}
 
@@ -418,11 +444,14 @@ func classifyJSONValueType(val any, present bool) string {
 		return "number"
 	case int, int64, int32:
 		return "integer"
-	case []any:
+	case []any, []string:
 		return "array"
 	case map[string]any:
 		return "object"
 	default:
+		if rv := reflect.ValueOf(val); rv.Kind() == reflect.Slice || rv.Kind() == reflect.Array {
+			return "array"
+		}
 		return fmt.Sprintf("%T", val)
 	}
 }
@@ -444,6 +473,8 @@ func toFloat64(v any) (float64, bool) {
 	case int:
 		return float64(n), true
 	case int64:
+		return float64(n), true
+	case int32:
 		return float64(n), true
 	default:
 		return 0, false

@@ -20,11 +20,28 @@ import { EdgeFetchClient, EdgeFetchError } from '../../sdk/ts/edgefetch-client.t
 import meta0001Sql from '../migrations/meta/0001_tracking.sql';
 import search0001Sql from '../migrations/search/0001_fts.sql';
 import {
+  ACCESS_POLICY_SQLITE_SCHEMA,
+  createSqliteAccessPolicyStore,
+  invalidateAccessPolicyCache,
+  loadAccessPolicySnapshot,
+  putAccessPolicyRule,
+} from '../src/access-policy.ts';
+import {
   ACTIVITY_SQLITE_SCHEMA,
   createSqliteActivityStore,
 } from '../src/activity-log.ts';
 import { handleAdminRoute } from '../src/admin.ts';
+import { generateCallerKey } from '../src/caller-keys.ts';
 import { handleCompatRoutes } from '../src/compat.ts';
+import {
+  applyHubSecretOverlay,
+  createSqliteHubSecretsStore,
+  HUB_SECRETS_SQLITE_SCHEMA,
+  invalidateHubSecretsCache,
+  setHubSecret,
+} from '../src/hub-secrets.ts';
+import { CIMD_CACHE_TTL_MS, CIMD_MAX_FETCHES_PER_WINDOW } from '../src/oauth/client-metadata.ts';
+import { handleNodeSocket } from '../src/routes/node.ts';
 import { CrawlWorkflow, IngestWorkflow } from '../src/index.ts';
 import hubWorker from './helpers/worker-with-node';
 import {
@@ -40,7 +57,7 @@ import { buildCanonicalMcpToolSchemas, MCP_TOOL_SCHEMAS } from './support/mcp-to
 import { handleMcpRequest } from '../src/mcp.ts';
 import { type McpServerDeps } from '../src/mcp-call.ts';
 import { buildOpenApiSpec, sanitizeOpenApiOrigin } from '../src/openapi.ts';
-import { ADMIN_COOKIE_NAME, OAUTH_SQLITE_SCHEMA, authorizeMcpRequest, createAdminSessionValue, createSqliteOAuthStore, handleOAuthRoute, isTrustedMcpBrowserOrigin, oauthCorsHeaders, readCookie, verifyAdminSessionCookie } from '../src/oauth.ts';
+import { ADMIN_COOKIE_NAME, OAUTH_SQLITE_SCHEMA, authorizeMcpRequest, createAdminSessionValue, createSqliteOAuthStore, handleOAuthRoute, isTrustedMcpBrowserOrigin, oauthCorsHeaders, readCookie, runWithCallerAuthContext, verifyAdminSessionCookie } from '../src/oauth.ts';
 import { type OAuthStore, type SqlStorageLike } from '../src/oauth/types.ts';
 import {
   RequestTracer,
@@ -9555,4 +9572,412 @@ test('compat oversized responses: keep+whole, UTF-8 multi-byte >4 MiB, 80x60KiB 
   assert.equal(fcMap.json.success, true);
   assert.equal((fcMap.json.links as string[]).length, 100_000);
   assert.equal((fcMap.json.links as string[])[99_999], manyLinks[99_999]);
+});
+
+test('node websocket route strips spoofed x-verified-ip when cf-connecting-ip is absent and overwrites when present', async () => {
+  const agentToken = 'node-ws-secret-token-0123456789abcdef'; // gitleaks:allow
+  const forwardedHeaders: Array<{ site: string | null; ip: string | null }> = [];
+  const makeContext = (headers: Record<string, string>) => {
+    const url = new URL('https://hub.example.com/agent/ws?site=home-node');
+    return {
+      url,
+      request: new Request(url, {
+        headers: {
+          authorization: `Bearer ${agentToken}`,
+          upgrade: 'websocket',
+          ...headers,
+        },
+      }),
+      env: { AGENT_TOKEN: agentToken },
+      shardNames: ['global'],
+      hub: () => {
+        throw new Error('unexpected hub() call');
+      },
+      hubShard: () =>
+        ({
+          fetch: async (req: Request) => {
+            forwardedHeaders.push({
+              site: req.headers.get('x-verified-site'),
+              ip: req.headers.get('x-verified-ip'),
+            });
+            return new Response('ok', { status: 200 });
+          },
+        }) as unknown as ReturnType<Parameters<typeof handleNodeSocket>[0]['hubShard']>,
+    } as unknown as Parameters<typeof handleNodeSocket>[0];
+  };
+
+  const spoofedRes = await handleNodeSocket(makeContext({ 'x-verified-ip': '198.51.100.99' }));
+  assert.equal(spoofedRes?.status, 200);
+  assert.deepEqual(forwardedHeaders[0], { site: 'home-node', ip: null });
+
+  const realIpRes = await handleNodeSocket(
+    makeContext({ 'x-verified-ip': '198.51.100.99', 'cf-connecting-ip': '203.0.113.42' }),
+  );
+  assert.equal(realIpRes?.status, 200);
+  assert.deepEqual(forwardedHeaders[1], { site: 'home-node', ip: '203.0.113.42' });
+});
+
+test('Tavily body api_key runs full caller authorization for previous tokens, caller keys, OAuth tokens, and access policy', async () => {
+  const tmpDir = mkdtempSync(join(tmpdir(), 'ef-tavily-auth-'));
+  const coordinator = new LocalAgentHubCoordinator(join(tmpDir, 'hub.sqlite'));
+  const ownerToken = 'owner-primary-tavily-secret-0123456789abcdef'; // gitleaks:allow
+  const prevToken = 'owner-previous-tavily-secret-0123456789abcdef'; // gitleaks:allow
+  const memberToken = 'efo_tavily_member_read_token_0123456789abcdef'; // gitleaks:allow
+  const fetchKey = await generateCallerKey();
+  const readOnlyKey = await generateCallerKey();
+  const now = Date.now();
+
+  try {
+    coordinator.oauth.createCallerKey({
+      id: fetchKey.id,
+      name: 'Tavily Fetch Key',
+      prefix: fetchKey.prefix,
+      keyHash: fetchKey.keyHash,
+      scopes: ['fetch'],
+      createdAt: now,
+      createdBy: 'owner',
+    });
+    coordinator.oauth.createCallerKey({
+      id: readOnlyKey.id,
+      name: 'Tavily Read-Only Key',
+      prefix: readOnlyKey.prefix,
+      keyHash: readOnlyKey.keyHash,
+      scopes: ['read'],
+      createdAt: now,
+      createdBy: 'owner',
+    });
+    coordinator.oauth.upsertUser({
+      userId: 'gh_77',
+      githubId: '77',
+      githubLogin: 'member77',
+      role: 'member',
+      admittedVia: 'allowlist_login',
+      createdAt: now,
+      lastLoginAt: now,
+    });
+    coordinator.oauth.putTokenPair({
+      grantId: 'grant_tavily_77',
+      accessHash: await sha256Base64Url(memberToken),
+      refreshHash: await sha256Base64Url('refresh_tavily_77'),
+      clientId: 'client_tavily',
+      clientName: 'Tavily Client',
+      scopes: ['crawl:read'],
+      resource: 'https://hub.example.com/mcp',
+      userId: 'gh_77',
+      userRole: 'member',
+      createdAt: now,
+      accessExpiresAt: now + 3_600_000,
+      refreshExpiresAt: now + 86_400_000,
+    });
+
+    const ghAuthEnv = {
+      GITHUB_CLIENT_ID: 'Iv23liTavilyTest',
+      GITHUB_CLIENT_SECRET: 'ghs_tavily_client_secret_0123456789abcdef', // gitleaks:allow
+      GITHUB_OWNER_ID: '100',
+      GITHUB_ALLOWED_USERS: 'member77',
+    };
+    const env = {
+      AGENT_HUB: coordinator.asNamespace(),
+      CALLER_TOKEN: ownerToken,
+      CALLER_TOKEN_PREVIOUS: prevToken,
+      ...ghAuthEnv,
+      SAFE_PUBLIC_FETCH: async () => new Response('[]', { status: 200 }),
+    } as unknown as Parameters<typeof hubWorker.fetch>[1];
+
+    const postTavily = (path: string, body: Record<string, unknown>) =>
+      hubWorker.fetch(
+        new Request(`https://hub.example.com${path}`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify(body),
+        }),
+        env,
+      );
+
+    // 1. CALLER_TOKEN_PREVIOUS works via Tavily body api_key
+    const prevRes = await postTavily('/compat/tavily/search', { api_key: prevToken, query: 'edgefetch' });
+    assert.notEqual(prevRes.status, 401);
+    assert.notEqual(prevRes.status, 403);
+
+    // 2. Named ef_* caller key with fetch scope is admitted; read-only caller key gets 403 insufficient_scope
+    const keySearch = await postTavily('/compat/tavily/search', { api_key: fetchKey.key, query: 'edgefetch' });
+    assert.notEqual(keySearch.status, 401);
+    assert.notEqual(keySearch.status, 403);
+    const keyDenied = await postTavily('/compat/tavily/extract', { api_key: readOnlyKey.key, urls: ['https://example.com/'] });
+    assert.equal(keyDenied.status, 403);
+    assert.equal(((await keyDenied.json()) as { error?: string }).error, 'insufficient_scope');
+
+    // 3. Member OAuth token gets 403 on extract when lacking crawl:fetch, and passes member userId when authorized
+    const seenUsers: Array<string | undefined> = [];
+    const directDenied = await runWithCallerAuthContext(() =>
+      handleCompatRoutes({
+        request: new Request('https://hub.example.com/compat/tavily/extract', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ api_key: memberToken, urls: ['https://example.com/'] }),
+        }),
+        url: new URL('https://hub.example.com/compat/tavily/extract'),
+        env: { CALLER_TOKEN: ownerToken, ...ghAuthEnv },
+        oauthStore: coordinator.oauth,
+        askNode: async (p) => {
+          seenUsers.push(p.userId);
+          return { status: 200, via: 'node', body: { ok: true, results: [] } };
+        },
+      }),
+    );
+    assert.equal(directDenied?.status, 403);
+    assert.equal(seenUsers.length, 0);
+
+    const memberFetchToken = 'efo_tavily_member_fetch_token_0123456789abcdef'; // gitleaks:allow
+    coordinator.oauth.putTokenPair({
+      grantId: 'grant_tavily_77_fetch',
+      accessHash: await sha256Base64Url(memberFetchToken),
+      refreshHash: await sha256Base64Url('refresh_tavily_77_fetch'),
+      clientId: 'client_tavily',
+      clientName: 'Tavily Client',
+      scopes: ['crawl:read', 'crawl:fetch'],
+      resource: 'https://hub.example.com/mcp',
+      userId: 'gh_77',
+      userRole: 'member',
+      createdAt: now,
+      accessExpiresAt: now + 3_600_000,
+      refreshExpiresAt: now + 86_400_000,
+    });
+    const directAllowed = await runWithCallerAuthContext(() =>
+      handleCompatRoutes({
+        request: new Request('https://hub.example.com/compat/tavily/extract', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ api_key: memberFetchToken, urls: ['https://example.com/'] }),
+        }),
+        url: new URL('https://hub.example.com/compat/tavily/extract'),
+        env: { CALLER_TOKEN: ownerToken, ...ghAuthEnv },
+        oauthStore: coordinator.oauth,
+        askNode: async (p) => {
+          seenUsers.push(p.userId);
+          return { status: 200, via: 'node', body: { ok: true, results: [] } };
+        },
+      }),
+    );
+    assert.equal(directAllowed?.status, 200);
+    assert.deepEqual(seenUsers, ['gh_77'], 'Tavily body OAuth token must attribute member userId, not owner');
+
+    // 4. Access policy denies member search via Tavily body api_key with 403 forbidden_by_policy
+    const policyRes = await putAccessPolicyRule({
+      store: coordinator.accessPolicy,
+      subject: 'gh_77',
+      resource: 'route:/v1/search',
+      effect: 'deny',
+      actorUserId: 'owner',
+      now,
+    });
+    assert.equal(policyRes.ok, true);
+    const deniedSearch = await postTavily('/compat/tavily/search', { api_key: memberToken, query: 'edgefetch' });
+    assert.equal(deniedSearch.status, 403);
+    assert.equal(((await deniedSearch.json()) as { error?: string }).error, 'forbidden_by_policy');
+  } finally {
+    coordinator.close();
+    rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('access-policy and hub-secrets isolate caches bound string keys and isolate admin secret status per store', async () => {
+  invalidateAccessPolicyCache();
+  invalidateHubSecretsCache();
+
+  // 1. Access-policy cache: string keys capped at 32; object keys cached and invalidated cleanly
+  let policyReads = 0;
+  const policyDb = new DatabaseSync(':memory:');
+  policyDb.exec(ACCESS_POLICY_SQLITE_SCHEMA);
+  const rawPolicyStore = createSqliteAccessPolicyStore({
+    exec<T = Record<string, unknown>>(q: string, ...b: unknown[]) {
+      const stmt = policyDb.prepare(q);
+      const clean = b.map((v) => (v === undefined ? null : v)) as Array<string | number | null>;
+      if (/^\s*SELECT/i.test(q)) return { toArray: () => stmt.all(...clean) as T[] };
+      stmt.run(...clean);
+      return { toArray: () => [] as T[] };
+    },
+  });
+  const countedPolicyStore = {
+    ...rawPolicyStore,
+    listAccessPolicyRules: () => {
+      policyReads++;
+      return rawPolicyStore.listAccessPolicyRules();
+    },
+  };
+  const now = 1_700_000_000_000;
+  for (let i = 0; i < 35; i++) {
+    await loadAccessPolicySnapshot({ store: countedPolicyStore, cacheKey: `str-key-${i}`, now });
+  }
+  assert.equal(policyReads, 35);
+  // Key 34 is still cached; key 0 was evicted when string map exceeded 32 entries.
+  await loadAccessPolicySnapshot({ store: countedPolicyStore, cacheKey: 'str-key-34', now });
+  assert.equal(policyReads, 35);
+  await loadAccessPolicySnapshot({ store: countedPolicyStore, cacheKey: 'str-key-0', now });
+  assert.equal(policyReads, 36);
+
+  const objKey = {};
+  await loadAccessPolicySnapshot({ store: countedPolicyStore, cacheKey: objKey, now });
+  assert.equal(policyReads, 37);
+  await loadAccessPolicySnapshot({ store: countedPolicyStore, cacheKey: objKey, now });
+  assert.equal(policyReads, 37);
+  invalidateAccessPolicyCache();
+  await loadAccessPolicySnapshot({ store: countedPolicyStore, cacheKey: objKey, now });
+  assert.equal(policyReads, 38);
+  policyDb.close();
+
+  // 2. Hub-secrets overlay cache: string keys capped at 32; admin listSecrets isolates stores via cacheKey
+  const masterKey = 'vault-master-key-cache-isolation-0123456789abcdef'; // gitleaks:allow
+  const makeSecretsStore = () => {
+    const db = new DatabaseSync(':memory:');
+    db.exec(HUB_SECRETS_SQLITE_SCHEMA);
+    let reads = 0;
+    const base = createSqliteHubSecretsStore({
+      exec<T = Record<string, unknown>>(q: string, ...b: unknown[]) {
+        const stmt = db.prepare(q);
+        const clean = b.map((v) => (v === undefined ? null : v)) as Array<string | number | null>;
+        if (/^\s*SELECT/i.test(q)) return { toArray: () => stmt.all(...clean) as T[] };
+        stmt.run(...clean);
+        return { toArray: () => [] as T[] };
+      },
+    });
+    return {
+      db,
+      get reads() {
+        return reads;
+      },
+      store: {
+        ...base,
+        listHubSecretRows: () => {
+          reads++;
+          return base.listHubSecretRows();
+        },
+      },
+    };
+  };
+  const sA = makeSecretsStore();
+  const sB = makeSecretsStore();
+  try {
+    for (let i = 0; i < 35; i++) {
+      await applyHubSecretOverlay({}, sA.store, masterKey, { cacheKey: `overlay-${i}`, now });
+    }
+    assert.equal(sA.reads, 35);
+    await applyHubSecretOverlay({}, sA.store, masterKey, { cacheKey: 'overlay-34', now });
+    assert.equal(sA.reads, 35);
+    await applyHubSecretOverlay({}, sA.store, masterKey, { cacheKey: 'overlay-0', now });
+    assert.equal(sA.reads, 36);
+
+    // Populate distinct plain-config overrides in sA and sB; admin GET /admin/api/secrets must not cross-contaminate!
+    assert.equal(
+      (await setHubSecret({ store: sA.store, vaultMasterKey: masterKey, name: 'CLOUDFLARE_AI_GATEWAY_ID', value: 'gw-alpha', actorUserId: 'owner', now })).ok,
+      true,
+    );
+    assert.equal(
+      (await setHubSecret({ store: sB.store, vaultMasterKey: masterKey, name: 'CLOUDFLARE_AI_GATEWAY_ID', value: 'gw-beta', actorUserId: 'owner', now })).ok,
+      true,
+    );
+
+    const ownerSecret = 'owner-secret-admin-secrets-0123456789abcdef'; // gitleaks:allow
+    const session = await createAdminSessionValue(ownerSecret);
+    const readAdminSecrets = async (hubSecretsStore: typeof sA.store) => {
+      const req = new Request('https://hub.example.com/admin/api/secrets', {
+        headers: { cookie: `${ADMIN_COOKIE_NAME}=${session.value}` },
+      });
+      const res = await handleAdminRoute(req, new URL(req.url), {
+        serviceName: 'TestHub',
+        mcpSlug: 'edgefetch',
+        ownerSecret,
+        vaultMasterKey: masterKey,
+        hubSecretsStore,
+        secretsEnv: {},
+        oauthStore: createMemoryOAuthStore(),
+        allowedTargets: ['origin'],
+        defaultTarget: 'origin',
+        getState: async () => ({ connected: 0, agents: [], affinities: [], grants: [] }),
+        clearAffinities: async () => undefined,
+        revokeGrant: async () => false,
+        executeFetch: unexpectedAdminFetchSentinel,
+      });
+      assert.equal(res?.status, 200);
+      const data = (await res!.json()) as { secrets: Array<{ name: string; value: string | null }> };
+      return data.secrets.find((s) => s.name === 'CLOUDFLARE_AI_GATEWAY_ID')?.value;
+    };
+    assert.equal(await readAdminSecrets(sA.store), 'gw-alpha');
+    assert.equal(await readAdminSecrets(sB.store), 'gw-beta');
+  } finally {
+    sA.db.close();
+    sB.db.close();
+  }
+});
+
+test('unauthenticated CIMD fetches are rate-limited by IP and stale cached CIMD entries refresh after TTL', async () => {
+  const oauthStore = createMemoryOAuthStore();
+  const ownerSecret = 'owner-secret-cimd-ttl-limit-0123456789abcdef'; // gitleaks:allow
+  const chal = 'a'.repeat(43);
+  let now = 1_700_000_000_000;
+  let fetchCount = 0;
+  let currentClientName = 'CIMD Initial Name';
+
+  const cimdFetch: typeof fetch = async (input) => {
+    const u = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+    fetchCount++;
+    if (u.startsWith('https://cimd.allowed.example/fail-')) {
+      return new Response('missing', { status: 404 });
+    }
+    return Response.json({
+      client_id: 'https://cimd.allowed.example/app.json',
+      client_name: currentClientName,
+      redirect_uris: ['https://cimd.allowed.example/cb'],
+    });
+  };
+
+  const callAuthorize = (clientId: string, ip: string) => {
+    const url = new URL(
+      `https://hub.example.com/oauth/authorize?client_id=${encodeURIComponent(clientId)}&redirect_uri=${encodeURIComponent('https://cimd.allowed.example/cb')}&response_type=code&code_challenge=${chal}&code_challenge_method=S256`,
+    );
+    return handleOAuthRoute(
+      new Request(url, { headers: { 'cf-connecting-ip': ip } }),
+      url,
+      {
+        store: oauthStore,
+        ownerSecret,
+        serviceName: 'TestHub',
+        redirectAllowlist: ['cimd.allowed.example'],
+        safePublicFetch: cimdFetch,
+        now: () => now,
+      },
+    );
+  };
+
+  // 1. Fresh CIMD fetch succeeds and caches within TTL
+  const first = await callAuthorize('https://cimd.allowed.example/app.json', '203.0.113.10');
+  assert.equal(first?.status, 200);
+  assert.match(await first!.text(), /CIMD Initial Name/);
+  assert.equal(fetchCount, 1);
+
+  currentClientName = 'CIMD Refreshed Name';
+  now += CIMD_CACHE_TTL_MS - 1_000;
+  const cached = await callAuthorize('https://cimd.allowed.example/app.json', '203.0.113.10');
+  assert.equal(cached?.status, 200);
+  assert.match(await cached!.text(), /CIMD Initial Name/);
+  assert.equal(fetchCount, 1, 'within TTL, cached CIMD metadata must not re-fetch');
+
+  // 2. Past TTL, re-request refreshes stale metadata
+  now += 2_000;
+  const refreshed = await callAuthorize('https://cimd.allowed.example/app.json', '203.0.113.10');
+  assert.equal(refreshed?.status, 200);
+  assert.match(await refreshed!.text(), /CIMD Refreshed Name/);
+  assert.equal(fetchCount, 2, 'past TTL, stale CIMD metadata must re-fetch');
+
+  // 3. Unauthenticated CIMD fetches from one IP are rate-limited after CIMD_MAX_FETCHES_PER_WINDOW
+  const beforeFloodFetches = fetchCount;
+  for (let i = 0; i < CIMD_MAX_FETCHES_PER_WINDOW; i++) {
+    const r = await callAuthorize(`https://cimd.allowed.example/fail-${i}.json`, '203.0.113.55');
+    assert.equal(r?.status, 400);
+  }
+  assert.equal(fetchCount, beforeFloodFetches + CIMD_MAX_FETCHES_PER_WINDOW);
+  const throttled = await callAuthorize('https://cimd.allowed.example/fail-over.json', '203.0.113.55');
+  assert.equal(throttled?.status, 429);
+  assert.ok(Number(throttled?.headers.get('retry-after')) >= 1);
+  assert.equal(fetchCount, beforeFloodFetches + CIMD_MAX_FETCHES_PER_WINDOW, 'rate-limited request must not invoke fetchFn');
 });

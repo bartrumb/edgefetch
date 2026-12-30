@@ -1,6 +1,7 @@
 /** Stored `/v1/agent` runs: in memory for this isolate, in D1 for the others. */
 import { ensureTable } from './d1-schema';
 import { askOnce } from './oauth/rules';
+import { SizeCappedCache } from './size-capped-cache';
 import { callCoreWasm } from './wasm-bridge';
 
 type AgentStatus = 'queued' | 'processing' | 'completed' | 'failed' | 'cancelled';
@@ -61,8 +62,9 @@ export interface AgentRunRecord {
 }
 
 const MAX_IN_MEMORY_AGENT_RUNS = 256;
+const MAX_CANCELLED_AGENT_IDS = 512;
 const inMemoryAgentRuns = new Map<string, AgentRunRecord>();
-const cancelledAgentIds = new Set<string>();
+const cancelledAgentIds = new SizeCappedCache<true>(MAX_CANCELLED_AGENT_IDS);
 
 export function formatAgentReply(
   record: AgentRunRecord,
@@ -216,11 +218,11 @@ export async function cancelAgentRun(
 
 /** Ends a run of this isolate at its next step. */
 export function stopAgentRun(agentId: string): void {
-  cancelledAgentIds.add(agentId);
+  cancelledAgentIds.set(agentId, true);
 }
 
 export function isAgentRunStopped(record: AgentRunRecord): boolean {
-  return cancelledAgentIds.has(record.id) || record.status === 'cancelled';
+  return cancelledAgentIds.get(record.id) === true || record.status === 'cancelled';
 }
 
 export function forgetAgentRunStop(agentId: string): void {

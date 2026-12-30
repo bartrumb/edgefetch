@@ -189,6 +189,7 @@ htmlRoutes:
           lower: true
           steps:
             - op: regex
+              ignoreCase: true
               pattern: (?:/page-not-found|error=1|/error\.aspx|/login(?:/|$)|/404-error-page)
         _og404:
           metaKeys:
@@ -306,6 +307,7 @@ htmlRoutes:
           lower: true
           steps:
             - op: regex
+              ignoreCase: true
               pattern: (?:yeticycles\.com|ibiscycles\.com|pivotcycles\.com|transitionbikes\.com|revelbikes\.com)
         _bPref:
           regexExtract:
@@ -410,6 +412,7 @@ htmlRoutes:
           lower: true
           steps:
             - op: regex
+              ignoreCase: true
               pattern: yeticycles\.com
         _nuxtB:
           regexExtract:

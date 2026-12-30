@@ -602,11 +602,14 @@ export async function repairBrokenAdapterWithLLM(repoRoot, adapter, sweepEntry, 
       // Gate 1: Compile manifests
       await deps.compileAdapters();
       // Gate 2: Update golden & run golden + hostile + invariant Go tests
+      // Run subtest golden pattern separately from top-level tests: Go's `-run` splits on `/` first,
+      // so combining `A/sub|B` treats `B` as a subtest regex under `A` and silently skips top-level `B`.
       await deps.updateGolden(adapter.id);
+      await deps.runGoTest(['./internal/extract', '-run', `^TestAdapterGoldens$/^${adapter.id}$`]);
       await deps.runGoTest([
         './internal/extract',
         '-run',
-        `^TestAdapterGoldens/${adapter.id}$|^TestAdaptersPassOnNothingHostile$|^TestAdapterLiveStatus$|^TestAdaptersDeclareAuthMode$|^TestNoRemovedAdaptersOrDomainsReintroduced$`,
+        '^(TestAdaptersPassOnNothingHostile|TestAdapterLiveStatus|TestAdaptersDeclareAuthMode|TestNoRemovedAdaptersOrDomainsReintroduced)$',
       ]);
       // Gate 3: Secret redactor CI gate
       await deps.checkSecretRedactor();
@@ -823,11 +826,8 @@ export async function runAutoHeal({
         if (res.changed) {
           writeFileSync(adapter.yamlPath, res.yaml);
           await deps.compileAdapters();
-          await deps.runGoTest([
-            './internal/extract',
-            '-run',
-            `^TestAdapterGoldens/${id}$|^TestAdaptersPassOnNothingHostile$`,
-          ]);
+          await deps.runGoTest(['./internal/extract', '-run', `^TestAdapterGoldens$/^${id}$`]);
+          await deps.runGoTest(['./internal/extract', '-run', '^TestAdaptersPassOnNothingHostile$']);
           const updatedMeta = parseHeader(readFileSync(adapter.yamlPath, 'utf8'));
           const liveCheck = await deps.verifyLive(updatedMeta, updatedMeta.exampleUrls);
           if (!liveCheck?.ok) throw new Error(liveCheck?.reason || 'live probe failed');
@@ -884,7 +884,8 @@ export async function runAutoHeal({
           if (res.changed) {
             writeFileSync(adapter.yamlPath, res.yaml);
             await deps.compileAdapters();
-            await deps.runGoTest(['./internal/extract', '-run', `^TestAdapterGoldens/${id}$|^TestAdaptersPassOnNothingHostile$`]);
+            await deps.runGoTest(['./internal/extract', '-run', `^TestAdapterGoldens$/^${id}$`]);
+            await deps.runGoTest(['./internal/extract', '-run', '^TestAdaptersPassOnNothingHostile$']);
             const updatedMeta = parseHeader(readFileSync(adapter.yamlPath, 'utf8'));
             const liveCheck = await deps.verifyLive(updatedMeta, updatedMeta.exampleUrls);
             if (!liveCheck?.ok) throw new Error(liveCheck?.reason || 'live probe failed');
@@ -976,7 +977,7 @@ function createRuntimeDeps(repoRoot, { goBin, hubUrl, token, cliBin }) {
   };
 
   const updateGolden = async (id) => {
-    await runGoTest(['./internal/extract', '-run', `^TestAdapterGoldens/${id}$`], {
+    await runGoTest(['./internal/extract', '-run', `^TestAdapterGoldens$/^${id}$`], {
       UPDATE_ADAPTER_GOLDENS: '1',
     });
   };

@@ -1325,14 +1325,52 @@ routes:
   - match:
       hosts:
         - api.reporter.nih.gov
-      pathPrefix: /v2/projects/
+      pathEquals:
+        - /v2/projects/search
+        - /v2/projects/search/
+      queryParams:
+        - { names: [ q, query ], param: query, charset: cpsc_query_term, minLen: 2, maxLen: 120 }
+        - { name: limit, param: limit, charset: digits, minLen: 1, maxLen: 3, optional: true, default: "10" }
     twin:
-      fetchUrl: "{requestUrl}"
+      fetchUrl: https://api.reporter.nih.gov/v2/projects/search
       kind: json
       accept: application/json
       method: POST
       contentType: application/json
-      requestBody: '{"criteria":{"project_nums":["5R01CA242003-04"]},"limit":5}'
+      requestBody: '{"criteria":{"advanced_text_search":{"operator":"and","search_field":"all","search_text":"{query}"}},"limit":{limit}}'
+      maxBytes: 2097152
+  - match:
+      hosts:
+        - api.reporter.nih.gov
+      pathEquals:
+        - /v2/projects/search
+        - /v2/projects/search/
+      queryParams:
+        - { names: [ appl_id, applId ], param: applId, charset: digits, minLen: 4, maxLen: 16 }
+    twin:
+      fetchUrl: https://api.reporter.nih.gov/v2/projects/search
+      kind: json
+      accept: application/json
+      method: POST
+      contentType: application/json
+      requestBody: '{"criteria":{"appl_ids":[{applId}]},"limit":1}'
+      maxBytes: 2097152
+  - match:
+      hosts:
+        - api.reporter.nih.gov
+      pathEquals:
+        - /v2/projects/search
+        - /v2/projects/search/
+      queryParams:
+        - { names: [ project_num, projectNum ], param: projectNum, charset: cpsc_recall_num, minLen: 4, maxLen: 32, optional: true, default: "5R01CA242003-04" }
+        - { name: limit, param: limit, charset: digits, minLen: 1, maxLen: 3, optional: true, default: "5" }
+    twin:
+      fetchUrl: https://api.reporter.nih.gov/v2/projects/search
+      kind: json
+      accept: application/json
+      method: POST
+      contentType: application/json
+      requestBody: '{"criteria":{"project_nums":["{projectNum}"]},"limit":{limit}}'
       maxBytes: 2097152
   - match:
       hosts:

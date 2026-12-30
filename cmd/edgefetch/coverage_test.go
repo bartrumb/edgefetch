@@ -101,8 +101,8 @@ func TestMainHelpersAndBlockedHubRuleHardening(t *testing.T) {
 
 	// blockedHubRule.ensureResolved() direct guard, transient DNS failure recovery, TTL refresh, loopback/unmap/dedup, and -race concurrency
 	emptyRule := &blockedHubRule{isLoopback: true}
-	if ips, lb := emptyRule.ensureResolved(); ips != nil || lb {
-		t.Fatalf("expected early return for loopback rule, got %v %v", ips, lb)
+	if ips, lb, ok := emptyRule.ensureResolved(); ips != nil || lb || !ok {
+		t.Fatalf("expected early return for loopback rule, got %v %v %v", ips, lb, ok)
 	}
 
 	var nowMu sync.Mutex
@@ -139,28 +139,28 @@ func TestMainHelpersAndBlockedHubRuleHardening(t *testing.T) {
 		},
 	}
 
-	if ips, lb := rule.ensureResolved(); len(ips) != 0 || lb {
-		t.Fatalf("expected transient error to return empty, got %v %v", ips, lb)
+	if ips, lb, ok := rule.ensureResolved(); len(ips) != 0 || lb || ok {
+		t.Fatalf("expected transient error to return empty unresolved, got %v %v %v", ips, lb, ok)
 	}
-	if ips, lb := rule.ensureResolved(); len(ips) != 0 || lb {
-		t.Fatalf("expected empty lookup to return empty without caching, got %v %v", ips, lb)
+	if ips, lb, ok := rule.ensureResolved(); len(ips) != 0 || lb || ok {
+		t.Fatalf("expected empty lookup to return empty without caching, got %v %v %v", ips, lb, ok)
 	}
-	ips3, lb3 := rule.ensureResolved()
-	if !lb3 || len(ips3) != 2 {
-		t.Fatalf("expected 2 deduplicated IPs + lb=true on call 3, got %v %v", ips3, lb3)
+	ips3, lb3, ok3 := rule.ensureResolved()
+	if !ok3 || !lb3 || len(ips3) != 2 {
+		t.Fatalf("expected 2 deduplicated IPs + lb=true on call 3, got %v %v %v", ips3, lb3, ok3)
 	}
 	// Cached hit within 30s TTL
-	ipsCached, _ := rule.ensureResolved()
-	if calls.Load() != 3 || len(ipsCached) != 2 {
-		t.Fatalf("expected cached hit within TTL, calls=%d ips=%v", calls.Load(), ipsCached)
+	ipsCached, _, okCached := rule.ensureResolved()
+	if !okCached || calls.Load() != 3 || len(ipsCached) != 2 {
+		t.Fatalf("expected cached hit within TTL, calls=%d ips=%v ok=%v", calls.Load(), ipsCached, okCached)
 	}
 	// Advance past 30s TTL -> refreshes
 	nowMu.Lock()
 	curTime = curTime.Add(31 * time.Second)
 	nowMu.Unlock()
-	ips4, lb4 := rule.ensureResolved()
-	if lb4 || len(ips4) != 1 || ips4[0] != netip.MustParseAddr("203.0.113.55") {
-		t.Fatalf("expected refreshed IP after TTL, got %v %v", ips4, lb4)
+	ips4, lb4, ok4 := rule.ensureResolved()
+	if !ok4 || lb4 || len(ips4) != 1 || ips4[0] != netip.MustParseAddr("203.0.113.55") {
+		t.Fatalf("expected refreshed IP after TTL, got %v %v %v", ips4, lb4, ok4)
 	}
 
 	// Concurrent -race dial control via newAgentPrivateControlWithLookup & default-resolver path
@@ -180,9 +180,9 @@ func TestMainHelpersAndBlockedHubRuleHardening(t *testing.T) {
 	if err := ctrl("tcp", "badhost:8443", nil); err == nil {
 		t.Fatal("expected unparseable peer IP error")
 	}
-	// Call 1: transient DNS error -> permits 198.51.100.7 initially
-	if err := ctrl("tcp", "198.51.100.7:8443", nil); err != nil {
-		t.Fatalf("unexpected error during initial transient DNS fail: %v", err)
+	// Call 1: initial DNS failure -> fails closed until hub resolves
+	if err := ctrl("tcp", "198.51.100.7:8443", nil); err == nil || !strings.Contains(err.Error(), "unable to resolve coordination hub") {
+		t.Fatalf("expected fail-closed error during initial DNS fail, got: %v", err)
 	}
 	// Call 2+: DNS succeeds -> blocks 198.51.100.7 & [::1]:8443 concurrently under -race!
 	var wg sync.WaitGroup

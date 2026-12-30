@@ -31,6 +31,7 @@ routes:
     dslV2:
       defaults:
         guard:
+          rejectJsonError: true
           rejectIfAnyFieldTruthy:
             - detail
             - error_code
@@ -505,6 +506,7 @@ htmlRoutes:
           lower: true
           steps:
             - op: regex
+              ignoreCase: true
               pattern: coursera\.org
         _hCoursera:
           regexExtract:
@@ -520,6 +522,7 @@ htmlRoutes:
           lower: true
           steps:
             - op: regex
+              ignoreCase: true
               pattern: edx\.org
         _hEdx:
           regexExtract:
@@ -1132,6 +1135,7 @@ htmlRoutes:
             lower: true
             steps:
               - op: regex
+                ignoreCase: true
                 pattern: coursera\.org
           _hCoursera:
             regexExtract:
@@ -1147,6 +1151,7 @@ htmlRoutes:
             lower: true
             steps:
               - op: regex
+                ignoreCase: true
                 pattern: edx\.org
           _hEdx:
             regexExtract:

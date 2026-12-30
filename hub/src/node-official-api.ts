@@ -58,6 +58,7 @@ async function findKey(rawUrl: unknown, payload: Record<string, unknown>, caller
     ...(keys.apiKeys ? { vaultStore: keys.apiKeys } : {}),
     ...(keys.mcp ? { mcpVaultStore: keys.mcp } : {}),
     ...(masterKey ? { vaultMasterKey: masterKey } : {}),
+    ...(selfHost ? { selfHost } : {}),
     caller: { apiKeys: payload.apiKeys, headers: payload.headers, env: envVars },
   });
   if (!key.ok) {

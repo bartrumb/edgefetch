@@ -3,7 +3,6 @@ package dsl
 import (
 	"encoding/json"
 	"fmt"
-	"math"
 	"strings"
 )
 
@@ -775,10 +774,14 @@ func coerceRecordValue(v any, ts RecordTypeSpec) (any, bool) {
 	switch ts.Type {
 	case "int":
 		f, ok := ValueToFloat(v)
-		if !ok || f > math.MaxInt64 || f < math.MinInt64 {
+		if !ok {
 			return nil, false
 		}
-		return int64(f), true
+		n, ok := safeFloatToInt64(f)
+		if !ok {
+			return nil, false
+		}
+		return n, true
 	case "number":
 		f, ok := ValueToFloat(v)
 		if !ok {

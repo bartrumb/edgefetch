@@ -31,9 +31,14 @@ routes:
       fetchUrl: https://rubygems.org/api/v2/rubygems/{gem}/versions/{ver}.json
       kind: json
       accept: application/json
-    extract:
-      requireFields:
-        - name
+    dslV2:
+      dsl: 2
+      source:
+        kind: json
+      guard:
+        rejectJsonError: true
+        requireFields:
+          - name
       vars:
         name:
           paths: [name]
@@ -44,8 +49,11 @@ routes:
           trim: true
         infoShort:
           paths: [info]
-          trim: true
-          sliceMax: 260
+          steps:
+            - op: trim
+            - op: truncate
+              maxChars: 260
+              ellipsis: "…"
         licenses:
           paths: [licenses]
           join: ", "
@@ -55,30 +63,31 @@ routes:
           paths: [source_code_uri, homepage_uri]
         docs:
           paths: [documentation_uri]
-      titleTemplate: "{name} {version} (RubyGem)"
-      titleWhenVar: version
-      titleFallbackTemplate: "{name} (RubyGem)"
-      descriptionVar: infoShort
-      authorVar: authors
-      introVar: info
-      bullets:
-        - label: Install
-          template: "`gem install {name} -v {version}`"
-        - label: Version
-          template: "`{version}`"
-          whenVar: version
-        - label: License
-          template: "{licenses}"
-          whenVar: licenses
-        - label: Authors
-          template: "{authors}"
-          whenVar: authors
-        - label: Documentation
-          template: "{docs}"
-          whenVar: docs
-        - label: Repository
-          template: "{repo}"
-          whenVar: repo
+      emit:
+        titleTemplate: "{name} {version} (RubyGem)"
+        titleWhenVar: version
+        titleFallbackTemplate: "{name} (RubyGem)"
+        descriptionVar: infoShort
+        authorVar: authors
+        introVar: info
+        bullets:
+          - label: Install
+            template: "`gem install {name} -v {version}`"
+          - label: Version
+            template: "`{version}`"
+            whenVar: version
+          - label: License
+            template: "{licenses}"
+            whenVar: licenses
+          - label: Authors
+            template: "{authors}"
+            whenVar: authors
+          - label: Documentation
+            template: "{docs}"
+            whenVar: docs
+          - label: Repository
+            template: "{repo}"
+            whenVar: repo
 
   # Route 2: Unversioned gem page /gems/<gem>
   - match:
@@ -93,9 +102,14 @@ routes:
       fetchUrl: https://rubygems.org/api/v1/gems/{gem}.json
       kind: json
       accept: application/json
-    extract:
-      requireFields:
-        - name
+    dslV2:
+      dsl: 2
+      source:
+        kind: json
+      guard:
+        rejectJsonError: true
+        requireFields:
+          - name
       vars:
         name:
           paths: [name]
@@ -106,8 +120,11 @@ routes:
           trim: true
         infoShort:
           paths: [info]
-          trim: true
-          sliceMax: 260
+          steps:
+            - op: trim
+            - op: truncate
+              maxChars: 260
+              ellipsis: "…"
         licenses:
           paths: [licenses]
           join: ", "
@@ -117,27 +134,28 @@ routes:
           paths: [source_code_uri, homepage_uri]
         docs:
           paths: [documentation_uri]
-      titleTemplate: "{name} {version} (RubyGem)"
-      titleWhenVar: version
-      titleFallbackTemplate: "{name} (RubyGem)"
-      descriptionVar: infoShort
-      authorVar: authors
-      introVar: info
-      bullets:
-        - label: Install
-          template: "`gem install {name}`"
-        - label: Version
-          template: "`{version}`"
-          whenVar: version
-        - label: License
-          template: "{licenses}"
-          whenVar: licenses
-        - label: Authors
-          template: "{authors}"
-          whenVar: authors
-        - label: Documentation
-          template: "{docs}"
-          whenVar: docs
-        - label: Repository
-          template: "{repo}"
-          whenVar: repo
+      emit:
+        titleTemplate: "{name} {version} (RubyGem)"
+        titleWhenVar: version
+        titleFallbackTemplate: "{name} (RubyGem)"
+        descriptionVar: infoShort
+        authorVar: authors
+        introVar: info
+        bullets:
+          - label: Install
+            template: "`gem install {name}`"
+          - label: Version
+            template: "`{version}`"
+            whenVar: version
+          - label: License
+            template: "{licenses}"
+            whenVar: licenses
+          - label: Authors
+            template: "{authors}"
+            whenVar: authors
+          - label: Documentation
+            template: "{docs}"
+            whenVar: docs
+          - label: Repository
+            template: "{repo}"
+            whenVar: repo

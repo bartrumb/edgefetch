@@ -2634,6 +2634,7 @@ htmlRoutes:
             lower: true
             steps:
               - op: regex
+                ignoreCase: true
                 pattern: (?:\.(?:js|json)(?:$|\?)|/page-not-found|error=1|/error\.aspx|/login(?:/|$)|/testchallengepage)
           _og404:
             metaKeys:
@@ -2647,6 +2648,7 @@ htmlRoutes:
             lower: true
             steps:
               - op: regex
+                ignoreCase: true
                 pattern: (?:upway\.co|theproscloset\.com)
           _bPref:
             regexExtract:

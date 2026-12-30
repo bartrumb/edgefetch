@@ -113,6 +113,9 @@ func (m *DeclarativeTwinMatch) decodeJSONTwinPage(raw []byte, ext DeclarativeExt
 }
 
 func jsonTwinGuardsHold(root map[string]any, ext DeclarativeExtractSpec) bool {
+	if dsl.CheckNegativeJSONError(root) {
+		return false
+	}
 	if ext.RejectIfFieldTruthy != "" && isJSONTruthy(getByDotPath(root, ext.RejectIfFieldTruthy)) {
 		return false
 	}
@@ -132,6 +135,23 @@ func jsonTwinGuardsHold(root map[string]any, ext DeclarativeExtractSpec) bool {
 		}
 	}
 	return true
+}
+
+// hasTruthyJSONErrorValue reports whether a decoded JSON error field holds a non-empty error value
+// (truthy scalar, non-whitespace string, non-empty array, or non-empty object).
+func hasTruthyJSONErrorValue(v any) bool {
+	switch tv := v.(type) {
+	case nil:
+		return false
+	case string:
+		return strings.TrimSpace(tv) != ""
+	case []any:
+		return len(tv) > 0
+	case map[string]any:
+		return len(tv) > 0
+	default:
+		return dsl.IsTruthy(tv)
+	}
 }
 
 // findJSONArrayItem returns the first object that the page URL names, or nil.

@@ -26,11 +26,14 @@ function validateHubUrl(raw) {
   if (parsed.username || parsed.password) {
     throw new Error('Hub URL must not include embedded credentials.');
   }
+  if (parsed.search || parsed.hash || trimmed.includes('?') || trimmed.includes('#')) {
+    throw new Error('Hub URL must not include a query string or fragment.');
+  }
   const proto = parsed.protocol.toLowerCase();
   const host = parsed.hostname.toLowerCase();
   const isLoopback = host === '127.0.0.1' || host === 'localhost' || host === '[::1]' || host === '::1';
   if (proto === 'https:' || (proto === 'http:' && isLoopback)) {
-    return trimmed;
+    return `${parsed.origin}${parsed.pathname.replace(/\/+$/, '')}`;
   }
   throw new Error('Hub URL must use https://, or http:// on loopback (127.0.0.1, localhost, or [::1]).');
 }
@@ -116,15 +119,21 @@ els.clipBtn.addEventListener('click', async () => {
       showStatus(tabCheck.reason);
       return;
     }
-    const [{ result }] = await chrome.scripting.executeScript({
+    const frames = await chrome.scripting.executeScript({
       target: { tabId: tab.id },
       func: () => ({
         url: window.location.href,
         title: document.title,
-        html: document.documentElement.outerHTML,
+        html: document.documentElement?.outerHTML || '',
       }),
     });
-    const capturedCheck = validateTabUrl(result?.url);
+    const [frame] = Array.isArray(frames) ? frames : [];
+    const result = frame?.result;
+    if (!result) {
+      showStatus('Cannot clip this browser tab (no page content captured).');
+      return;
+    }
+    const capturedCheck = validateTabUrl(result.url);
     if (!capturedCheck.ok) {
       showStatus(capturedCheck.reason);
       return;
@@ -138,6 +147,8 @@ els.clipBtn.addEventListener('click', async () => {
     const res = await fetch(`${cfg.hubUrl}/v1/ingest-tab`, {
       method: 'POST',
       headers,
+      redirect: 'error',
+      credentials: 'omit',
       signal: AbortSignal.timeout(15000),
       body: JSON.stringify({
         url: result.url,

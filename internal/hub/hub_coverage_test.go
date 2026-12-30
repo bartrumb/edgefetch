@@ -101,22 +101,22 @@ func TestHubHelpersAndConfigDefaults(t *testing.T) {
 		t.Fatalf("expected whitespace X-Api-Key rejected, got %q", got)
 	}
 
-	if got := requestFullURL(nil); got != "" {
-		t.Fatalf("expected empty requestFullURL(nil), got %q", got)
+	if got := requestFullURLWithTrust(nil, false); got != "" {
+		t.Fatalf("expected empty requestFullURLWithTrust(nil, false), got %q", got)
 	}
-	if got := requestFullURL(&http.Request{}); got != "" {
-		t.Fatalf("expected empty requestFullURL with nil URL, got %q", got)
+	if got := requestFullURLWithTrust(&http.Request{}, false); got != "" {
+		t.Fatalf("expected empty requestFullURLWithTrust with nil URL, got %q", got)
 	}
 	reqTLS := httptest.NewRequest(http.MethodGet, "/v1/scrape?q=1", nil)
 	reqTLS.TLS = &tls.ConnectionState{}
 	reqTLS.Host = "hub.example.com"
-	if got := requestFullURL(reqTLS); got != "https://hub.example.com/v1/scrape?q=1" {
-		t.Fatalf("expected https requestFullURL, got %q", got)
+	if got := requestFullURLWithTrust(reqTLS, false); got != "https://hub.example.com/v1/scrape?q=1" {
+		t.Fatalf("expected https requestFullURLWithTrust, got %q", got)
 	}
 	reqNoHost := httptest.NewRequest(http.MethodGet, "/only-path", nil)
 	reqNoHost.Host = ""
-	if got := requestFullURL(reqNoHost); got != "/only-path" {
-		t.Fatalf("expected path-only requestFullURL, got %q", got)
+	if got := requestFullURLWithTrust(reqNoHost, false); got != "/only-path" {
+		t.Fatalf("expected path-only requestFullURLWithTrust, got %q", got)
 	}
 
 	rec := httptest.NewRecorder()

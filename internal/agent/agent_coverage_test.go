@@ -587,7 +587,7 @@ func TestRunSessionDispatchBackpressureAndPingLoop(t *testing.T) {
 	}, cr, crawl.PublicHTTPS, srv.Client(), log, RuntimeOpts{
 		PingInterval: time.Second,
 		ReadWatchdog: 2 * time.Second,
-	}.withDefaults(), 0, "", queue, busySem, &dispatchWG, nil, nil)
+	}.withDefaults(), 0, "", queue, busySem, nil, &dispatchWG, nil, nil)
 	dispatchWG.Wait()
 	if err != nil {
 		t.Fatalf("expected nil on context cancel during dispatchQueue backpressure, got %v", err)
@@ -744,7 +744,7 @@ func TestHandleDispatchTraceR2EdgesAndUploads(t *testing.T) {
 	}
 
 	// Direct unit test of newR2ArtifactSink malformed base64 decode error branch.
-	badSink := newR2ArtifactSink(hubSrv.Client(), cfg, "j", "n", "transient", 1024, time.Second, log)
+	badSink := newR2ArtifactSink(context.Background(), hubSrv.Client(), cfg, "j", "n", "transient", 1024, time.Second, log)
 	decFail := badSink(0, crawl.Result{ID: "bad-b64", Body: "!!!not-base64!!!", BodyEncoding: "base64"})
 	if !decFail.BodyOmitted || !strings.Contains(decFail.ArtifactError, "decode body:") {
 		t.Fatalf("expected decode body error on malformed base64, got %+v", decFail)
@@ -849,5 +849,68 @@ func TestHandleDispatchTraceR2EdgesAndUploads(t *testing.T) {
 
 	if errString(nil) != "" || errString(io.EOF) != "eof" || errString(errors.New("boom")) != "boom" {
 		t.Fatal("errString mismatch")
+	}
+}
+
+func TestR2ArtifactSinkHonorsJobContextCancellation(t *testing.T) {
+	log := slog.New(slog.NewJSONHandler(io.Discard, nil))
+
+	var uploads atomic.Int32
+	uploadStarted := make(chan struct{}, 1)
+	releaseStall := make(chan struct{})
+	stallSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		uploads.Add(1)
+		select {
+		case uploadStarted <- struct{}{}:
+		default:
+		}
+		select {
+		case <-r.Context().Done():
+		case <-releaseStall:
+		}
+	}))
+	defer func() {
+		close(releaseStall)
+		stallSrv.Close()
+	}()
+
+	cfg := Config{HubURL: stallSrv.URL, AgentToken: "tok", SiteID: "s1", UserAgent: "UA"}
+
+	// 1. Pre-canceled job context returns immediately with BodyOmitted=true and makes no upload request.
+	preCanceled, cancelPre := context.WithCancel(context.Background())
+	cancelPre()
+	sinkPre := newR2ArtifactSink(preCanceled, stallSrv.Client(), cfg, "j1", "n1", "transient", 4096, 5*time.Second, log)
+	gotPre := sinkPre(0, crawl.Result{ID: "r-pre", Body: "hello world"})
+	if !gotPre.BodyOmitted || gotPre.Body != "" || gotPre.Artifact != nil || gotPre.ArtifactError == "" {
+		t.Fatalf("expected omitted result with error on canceled jobCtx, got %+v", gotPre)
+	}
+	if uploads.Load() != 0 {
+		t.Fatalf("expected 0 upload requests for already-canceled jobCtx, got %d", uploads.Load())
+	}
+
+	// 2. Canceling jobCtx mid-upload aborts the in-flight upload promptly rather than waiting uploadTimeout.
+	liveCtx, cancelLive := context.WithCancel(context.Background())
+	sinkLive := newR2ArtifactSink(liveCtx, stallSrv.Client(), cfg, "j2", "n2", "transient", 4096, 10*time.Second, log)
+	doneCh := make(chan crawl.Result, 1)
+	start := time.Now()
+	go func() {
+		doneCh <- sinkLive(0, crawl.Result{ID: "r-live", Body: "hello world"})
+	}()
+	select {
+	case <-uploadStarted:
+	case <-time.After(2 * time.Second):
+		t.Fatal("timed out waiting for artifact upload to start")
+	}
+	cancelLive()
+	select {
+	case gotLive := <-doneCh:
+		if elapsed := time.Since(start); elapsed > 2*time.Second {
+			t.Fatalf("expected mid-upload cancellation to abort promptly, took %v", elapsed)
+		}
+		if !gotLive.BodyOmitted || gotLive.Body != "" || gotLive.Artifact != nil || gotLive.ArtifactError == "" {
+			t.Fatalf("expected omitted result on mid-upload cancel, got %+v", gotLive)
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("timed out waiting for canceled artifact upload to return")
 	}
 }

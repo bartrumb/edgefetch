@@ -229,6 +229,11 @@ func TestAddressClass(t *testing.T) {
 		{"printer.local", "", "non_public"},
 		{"db.internal", "", "non_public"},
 		{"203.0.113.7", "", "non_public"},
+		{"2606:4700:4700::1111%eth0", "", "non_public"},
+		{"[2606:4700:4700::1111%eth0]", "", "non_public"},
+		{"fe80::1%eth0", "", "link_local"},
+		{"[::1%eth0]", "", "loopback"},
+		{"2606:4700:4700::1111", "", ""},
 		{"example.com", "hub.example.com", ""},
 		{"8.8.8.8", "", ""},
 	}

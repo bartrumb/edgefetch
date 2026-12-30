@@ -557,7 +557,7 @@ func NewCrawler(transport http.RoundTripper, allow func(*url.URL) error, userAge
 	r := browser.NewRenderer("", allow, userAgent, 2, log)
 	r.CheckRobots = func(ctx context.Context, rawURL string) error {
 		host := hostOf(rawURL)
-		if !c.shouldCheckRobots(ctx, host, Options{}) {
+		if !c.shouldCheckRobots(ctx, host, Options{RespectRobots: Bool(robotsEnabledFromContext(ctx))}) {
 			return nil
 		}
 		hs := c.hostStateFor(host)
@@ -741,6 +741,24 @@ func (c *Crawler) Capabilities() []string {
 }
 
 type jobRobotsBypassCtxKey struct{}
+
+type robotsEnabledCtxKey struct{}
+
+func withRobotsEnabled(ctx context.Context, enabled bool) context.Context {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	return context.WithValue(ctx, robotsEnabledCtxKey{}, enabled)
+}
+
+func robotsEnabledFromContext(ctx context.Context) bool {
+	if ctx != nil {
+		if v, ok := ctx.Value(robotsEnabledCtxKey{}).(bool); ok {
+			return v
+		}
+	}
+	return true
+}
 
 func normalizeRobotsBypassRule(raw string) string {
 	if strings.TrimSpace(raw) == "*" {
@@ -1043,6 +1061,25 @@ func (c *Crawler) RunWithSink(ctx context.Context, reqs []Request, opts Options,
 						}
 						if retainedBodyBytes.CompareAndSwap(cur, cur+encodedLen) {
 							break
+						}
+					}
+				}
+				if len(res.JavascriptReturns) > 0 {
+					if rawJS, mErr := json.Marshal(res.JavascriptReturns); mErr == nil && len(rawJS) > 0 {
+						encodedLen := int64(len(rawJS))
+						for {
+							cur := retainedBodyBytes.Load()
+							if cur+encodedLen > int64(opts.MaxTotalBytes) {
+								res.JavascriptReturns = nil
+								res.Truncated = true
+								if res.Problem == "" {
+									res.Problem = fmt.Sprintf("javascript returns exceed batch total body budget (%d bytes)", opts.MaxTotalBytes)
+								}
+								break
+							}
+							if retainedBodyBytes.CompareAndSwap(cur, cur+encodedLen) {
+								break
+							}
 						}
 					}
 				}
@@ -1680,6 +1717,9 @@ func (c *Crawler) onceWithPDFStreamTimed(ctx context.Context, r Request, accept 
 		ctLower := strings.ToLower(resp.Header.Get("content-type"))
 		if strings.Contains(ctLower, "application/pdf") || extract.IsPDFBytes(prefix) {
 			pdfMax := resolveMaxStreamingPDFBytes(opts)
+			if r.MaxBytes >= 1024 && r.MaxBytes < pdfMax {
+				pdfMax = r.MaxBytes
+			}
 			if cl := resp.ContentLength; cl > int64(pdfMax) {
 				phases()
 				return resp.StatusCode, resp.Header, nil, true, pdfMax, nil, tm, botSigned, nil

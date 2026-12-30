@@ -45,8 +45,15 @@ func TestCapJSONArraysStreamMatchesInMemoryCrop(t *testing.T) {
 
 func TestCapJSONArraysStreamRejects(t *testing.T) {
 	for name, raw := range map[string]string{
-		"empty": "", "truncated": `{"a": [1, 2`, "open string": `{"a": "b`, "mismatch": `{"a": 1]`, "extra close": `{}}`,
-		"too deep": strings.Repeat("[", MaxJSONDepth+1) + strings.Repeat("]", MaxJSONDepth+1),
+		"empty":           "",
+		"spaces only":     "   ",
+		"whitespace only": " \n\t\r  ",
+		"bom whitespace":  "\ufeff  \n\t ",
+		"truncated":       `{"a": [1, 2`,
+		"open string":     `{"a": "b`,
+		"mismatch":        `{"a": 1]`,
+		"extra close":     `{}}`,
+		"too deep":        strings.Repeat("[", MaxJSONDepth+1) + strings.Repeat("]", MaxJSONDepth+1),
 	} {
 		if err := CapJSONArraysStream(&bytes.Buffer{}, strings.NewReader(raw), 1<<20); err == nil {
 			t.Errorf("%s: accepted", name)
@@ -55,8 +62,18 @@ func TestCapJSONArraysStreamRejects(t *testing.T) {
 	if err := CapJSONArraysStream(&bytes.Buffer{}, strings.NewReader(`{"a":"`+strings.Repeat("x", 100)+`"}`), 50); !errors.Is(err, ErrJSONStreamTooLarge) {
 		t.Errorf("over maxOut: got %v", err)
 	}
-	var out bytes.Buffer
-	if err := CapJSONArraysStream(&out, strings.NewReader("1 2"), 50); err == nil && json.Valid(out.Bytes()) {
-		t.Errorf("fused two values into %q", out.String())
+	// Leading whitespace must not be emitted or counted against maxOut.
+	var leadingOut bytes.Buffer
+	if err := CapJSONArraysStream(&leadingOut, strings.NewReader(strings.Repeat(" \n\t\r", 40)+`{"a":1}`), 7); err != nil {
+		t.Fatalf("leading whitespace should not count against maxOut: %v", err)
+	}
+	if leadingOut.String() != `{"a":1}` {
+		t.Fatalf("leading whitespace output = %q, want %q", leadingOut.String(), `{"a":1}`)
+	}
+	for _, raw := range []string{"1 2", "   \n\t 1 2"} {
+		var out bytes.Buffer
+		if err := CapJSONArraysStream(&out, strings.NewReader(raw), 50); err == nil && json.Valid(out.Bytes()) {
+			t.Errorf("fused two values for %q into %q", raw, out.String())
+		}
 	}
 }

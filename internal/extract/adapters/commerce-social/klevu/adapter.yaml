@@ -10,7 +10,7 @@ universalEngine: true
 auth_mode: page-key
 requires_page_key_opt_in: true
 exampleUrls:
-  - https://eucs15v2.ksearchnet.com/cs/v2/search
+  - https://eucs15v2.ksearchnet.com/cs/v2/search?apiKey=YOUR_KLEVU_API_KEY&term=bag
 routes:
   - match:
       hostSubdomain:
@@ -18,13 +18,32 @@ routes:
         param: clusterHost
       pathEquals:
         - /cs/v2/search
+      queryParams:
+        - names:
+            - apiKey
+            - api_key
+            - klevuApiKey
+          param: apiKey
+          charset: alnum_dash
+          minLen: 6
+          maxLen: 80
+        - names:
+            - term
+            - q
+            - query
+          param: term
+          charset: cpsc_query_term
+          minLen: 1
+          maxLen: 120
+          optional: true
+          default: "*"
     twin:
-      fetchUrl: "{requestUrl}"
+      fetchUrl: "https://{host}/cs/v2/search"
       kind: json
       accept: application/json
       method: POST
       contentType: application/json
-      requestBody: '{"context":{"apiKeys":["klevu-156925593843210765"]},"recordQueries":[{"id":"productList","typeOfRequest":"SEARCH","settings":{"query":{"term":"bag"},"limit":10}}]}'
+      requestBody: '{"context":{"apiKeys":["{apiKey}"]},"recordQueries":[{"id":"productList","typeOfRequest":"SEARCH","settings":{"query":{"term":"{term}"},"limit":10}}]}'
       requires_page_key_opt_in: true
       auth_mode: page-key
     dslV2:

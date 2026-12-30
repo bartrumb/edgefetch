@@ -97,7 +97,8 @@ func (b schemaBuilder) addUses(f formatters) {
 			}
 		}
 		self := newObject().set("type", "string").set("pattern", "^self/[a-z0-9][a-z0-9_.-]{0,95}$")
-		return []any{newObject().set("enum", sortedNames(names)), self}
+		shared := newObject().set("type", "string").set("pattern", "^shared/[a-z0-9][a-z0-9_.-]{0,95}$")
+		return []any{newObject().set("enum", sortedNames(names)), self, shared}
 	}
 	b.defs.set("RouteUsesRef", newObject().set("type", "string").set("pattern", usesPattern).
 		set("oneOf", named(f.twins, f.pages)).set("description", usesAbout))

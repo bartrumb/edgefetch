@@ -11,7 +11,7 @@ import (
 //
 // The rules of internal/extract apply whenever a manifest is loaded. The ones here apply only to the repository's own
 // manifests: they need the files on disk or the other manifests, or they catch a mistake that does no harm at run time.
-func (p *problems) checkManifest(root string, claims *extract.ManifestClaims) *object {
+func (p *problems) checkManifest(root string, fmts formatters, claims *extract.ManifestClaims) *object {
 	tree, err := decodeTree(p.file.Manifest)
 	if err != nil {
 		p.add("", "%v", err)
@@ -24,7 +24,7 @@ func (p *problems) checkManifest(root string, claims *extract.ManifestClaims) *o
 	}
 	p.checkIdentity(m)
 	p.checkDomains(m)
-	p.checkRoutes(root, m)
+	p.checkRoutes(root, fmts, m)
 	if p.any() {
 		return m
 	}
@@ -67,7 +67,7 @@ func (p *problems) checkDomains(m *object) {
 	}
 }
 
-func (p *problems) checkRoutes(root string, m *object) {
+func (p *problems) checkRoutes(root string, fmts formatters, m *object) {
 	routes, pages := m.objects("routes"), m.objects("htmlRoutes")
 	// A dslV2 beside routes is the spec of every route that sets none of its own. Any of the other route keys at the top
 	// makes the manifest itself a single route.
@@ -80,19 +80,19 @@ func (p *problems) checkRoutes(root string, m *object) {
 		if !m.has("match") || !m.has("twin") {
 			p.add("", "single-route manifest must specify match, twin, and one of extract, dslV2, or uses")
 		}
-		p.checkTwinRoute(root, "", m, m, false)
+		p.checkTwinRoute(root, "", fmts, m, m, false)
 	} else {
 		p.checkSpec("dslV2", m.child("dslV2"), false)
 	}
 	for i, r := range routes {
-		p.checkTwinRoute(root, indexed("routes", i), m, r, sharesSpec)
+		p.checkTwinRoute(root, indexed("routes", i), fmts, m, r, sharesSpec)
 	}
 	for i, r := range pages {
-		p.checkPageRoute(root, indexed("htmlRoutes", i), m, r, sharesSpec)
+		p.checkPageRoute(root, indexed("htmlRoutes", i), fmts, m, r, sharesSpec)
 	}
 }
 
-func (p *problems) checkTwinRoute(root, path string, m, r *object, sharesSpec bool) {
+func (p *problems) checkTwinRoute(root, path string, fmts formatters, m, r *object, sharesSpec bool) {
 	var set []string
 	for _, k := range words("extract dslV2 uses") {
 		if r.has(k) {
@@ -105,13 +105,13 @@ func (p *problems) checkTwinRoute(root, path string, m, r *object, sharesSpec bo
 	case len(set) == 0 && !sharesSpec:
 		p.add(path, "must specify one of extract, dslV2, or uses")
 	}
-	p.checkUses(root, path, m, r)
+	p.checkUses(root, path, fmts, "twin", m, r)
 	p.checkSpec(joinPath(path, "dslV2"), r.child("dslV2"), false)
 	p.checkExtract(joinPath(path, "extract"), r.child("extract"))
 	p.checkTwin(joinPath(path, "twin"), r.child("twin"))
 }
 
-func (p *problems) checkPageRoute(root, path string, m, r *object, sharesSpec bool) {
+func (p *problems) checkPageRoute(root, path string, fmts formatters, m, r *object, sharesSpec bool) {
 	switch {
 	case r.has("mode") && r.has("uses"):
 		p.add(path, "cannot set both mode and uses (mutual exclusion)")
@@ -123,15 +123,17 @@ func (p *problems) checkPageRoute(root, path string, m, r *object, sharesSpec bo
 		p.add(path, "missing required key %q", "match")
 	case r.text("mode") == "dsl_v2" && !r.has("dslV2") && !sharesSpec:
 		p.add(path, `dslV2 is required when mode is "dsl_v2"`)
+	case r.has("mode") && r.text("mode") != "dsl_v2" && r.has("dslV2"):
+		p.add(path, `dslV2 is only allowed when mode is "dsl_v2"`)
 	}
-	p.checkUses(root, path, m, r)
+	p.checkUses(root, path, fmts, "html", m, r)
 	p.checkSpec(joinPath(path, "dslV2"), r.child("dslV2"), false)
 	p.checkLabels(joinPath(path, "bullets"), r)
 	p.checkExtract(joinPath(path, "extract"), r.child("extract"))
 }
 
 // checkUses checks that the formatter named by `uses:` exists.
-func (p *problems) checkUses(root, path string, m, r *object) {
+func (p *problems) checkUses(root, path string, fmts formatters, stage string, m, r *object) {
 	if !r.has("uses") {
 		if r.has("params") || r.has("justification") {
 			p.add(path, "params/justification require uses")
@@ -144,6 +146,16 @@ func (p *problems) checkUses(root, path string, m, r *object) {
 		p.add(at, "%q requires a non-empty justification explaining why DSL v2 cannot express it", uses)
 	}
 	switch kind {
+	case "legacy":
+		var known []string
+		if stage == "html" {
+			known = fmts.pages
+		} else {
+			known = fmts.twins
+		}
+		if len(known) > 0 && !slices.Contains(known, name) {
+			p.add(at, "legacy %s %q names no Go formatter%s", stage, name, didYouMean(name, known))
+		}
 	case "shared":
 		if !exists(root, "internal", "extract", "formatters", name) {
 			p.add(at, `shared formatter directory "internal/extract/formatters/%s" does not exist on disk`, name)

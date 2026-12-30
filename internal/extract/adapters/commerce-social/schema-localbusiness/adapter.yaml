@@ -138,7 +138,8 @@ htmlRoutes:
         coordinates: { whenVars: [ latitude, longitude ], template: "{latitude}, {longitude}" }
         ratingValue: { paths: [ 'lb[0].aggregateRating.ratingValue' ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 10 } ] }
         ratingCount: { paths: [ 'lb[0].aggregateRating.ratingCount', 'lb[0].aggregateRating.reviewCount' ], pathTypes: [ string, number ], steps: [ { op: plainField, maxChars: 12 } ] }
-        rating: { whenVars: [ ratingValue ], template: "{ratingValue} ({ratingCount} reviews)" }
+        ratingWithCount: { whenVars: [ ratingValue, ratingCount ], template: "{ratingValue} ({ratingCount} reviews)" }
+        rating: { coalesceVars: [ ratingWithCount, ratingValue ] }
         dayHours:
           paths: [ 'lb[0].openingHoursSpecification' ]
           pathTypes: [ array ]

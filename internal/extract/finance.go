@@ -149,8 +149,10 @@ func financeFormatSECXBRLFramesJSON(parsed any, origURL string) (*DeclarativeFor
 			return nil, false
 		}
 		totalPts := len(dataArr)
-		if pts, ok := financeFloatVal(obj["pts"]); ok && int(pts) > totalPts {
-			totalPts = int(pts)
+		if pts, ok := financeFloatVal(obj["pts"]); ok {
+			if n, okN := safeFloatToInt(pts); okN && n > totalPts {
+				totalPts = n
+			}
 		}
 		title := fmt.Sprintf("%s (%s) — SEC XBRL Frame %s", financeFirstNonEmpty(label, tag, "XBRL Frame"), tag, ccp)
 		title = strings.TrimSpace(title)
@@ -465,7 +467,7 @@ func financeFormatSECCompanyFactsStream(trimmed []byte, origURL string) (*Declar
 			if dec.Decode(&v) != nil {
 				return nil, false
 			}
-			if financePlain(v, 128) != "" {
+			if hasTruthyJSONErrorValue(v) {
 				return nil, false
 			}
 		case "data", "units":
@@ -504,8 +506,25 @@ func financeFormatSECCompanyFactsStream(trimmed []byte, origURL string) (*Declar
 					goto doneStream
 				}
 				if cd, okCD := cTok.(json.Delim); !okCD || cd != '{' {
-					if financeSkipJSONValue(dec) != nil {
-						goto doneStream
+					if okCD {
+						if cd != '[' {
+							goto doneStream
+						}
+						depth := 1
+						for depth > 0 {
+							t, errT := dec.Token()
+							if errT != nil {
+								goto doneStream
+							}
+							if d, isD := t.(json.Delim); isD {
+								switch d {
+								case '{', '[':
+									depth++
+								case '}', ']':
+									depth--
+								}
+							}
+						}
 					}
 					continue
 				}

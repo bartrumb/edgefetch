@@ -68,11 +68,11 @@ export async function queryHostGapRadar(params: {
            AVG(COALESCE(duration_ms, 0)) AS avgDurationMs,
            MAX(fetched_at) AS lastSeenAt
          FROM fetches
-         WHERE fetched_at >= ?1 AND final_host != ''
+         WHERE fetched_at >= ? AND final_host != ''
          GROUP BY final_host
          HAVING browserFallbacks > 0 OR nonOkCount >= 2
          ORDER BY browserMsTotal DESC, browserFallbacks DESC, nonOkCount DESC, totalFetches DESC
-         LIMIT ?2`,
+         LIMIT ?`,
       )
       .bind(asked.sinceMs, asked.mostRows)
       .all<Record<string, unknown>>();

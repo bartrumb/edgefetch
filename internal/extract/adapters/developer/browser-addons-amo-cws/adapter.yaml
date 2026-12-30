@@ -58,21 +58,22 @@ dslV2:
       steps:
         - { op: stripTags }
         - { op: trim }
-        - { op: truncate, maxChars: 1200 }
+        - { op: truncate, maxChars: 1200, ellipsis: "…" }
     descRaw:
       paths: [ "description.en-US", "description.en", description ]
       steps:
         - { op: stripTags }
         - { op: trim }
-        - { op: truncate, maxChars: 1200 }
+        - { op: truncate, maxChars: 1200, ellipsis: "…" }
     desc:
       template: "{descRaw}"
-      excludeEquals: "{summary}"
+      steps:
+        - { op: when, when: { op: notEquals, valueVar: summary }, else: "" }
     descMetaSrc:
       coalesceVars: [ summary, descRaw ]
     descMeta:
       template: "{descMetaSrc}"
-      steps: [ { op: truncate, maxChars: 260 } ]
+      steps: [ { op: truncate, maxChars: 260, ellipsis: "…" } ]
     addonUrl:
       paths: [ url ]
       requireHttps: true

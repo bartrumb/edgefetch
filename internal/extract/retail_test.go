@@ -72,7 +72,7 @@ func TestRetailManifestSchemasAndRouting(t *testing.T) {
 		t.Fatalf("bestbuy route failed: ok=%v match=%+v", ok, m)
 	}
 
-	if m, ok := retailTestResolveManifest(t, parsed["ebay"], "https://www.ebay.com/itm/133000133001"); !ok || m.FetchURL != "https://api.ebay.com/buy/browse/v1/item/v1|133000133001|0" {
+	if m, ok := retailTestResolveManifest(t, parsed["ebay"], "https://www.ebay.com/itm/133000133001"); !ok || m.FetchURL != "https://api.ebay.com/buy/browse/v1/item/v1%7C133000133001%7C0" {
 		t.Fatalf("ebay route failed: ok=%v match=%+v", ok, m)
 	}
 

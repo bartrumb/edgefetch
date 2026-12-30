@@ -443,15 +443,19 @@ func snakEntityID(s wdSnak) string {
 func snakTime(s wdSnak) (int, int, bool) {
 	var v struct {
 		Time      string `json:"time"`
-		Precision int    `json:"precision"`
+		Precision *int   `json:"precision"`
 	}
 	if json.Unmarshal(s.Datavalue.Value, &v) != nil {
 		return 0, 0, false
 	}
-	return parseWDTime(v.Time)
+	prec := 11
+	if v.Precision != nil {
+		prec = *v.Precision
+	}
+	return parseWDTime(v.Time, prec)
 }
 
-func parseWDTime(t string) (int, int, bool) {
+func parseWDTime(t string, precision int) (int, int, bool) {
 	if strings.HasPrefix(t, "-") {
 		return 0, 0, false
 	}
@@ -465,6 +469,14 @@ func parseWDTime(t string) (int, int, bool) {
 	d, e3 := strconv.Atoi(parts[2][:2])
 	if e1 != nil || e2 != nil || e3 != nil || y <= 0 || y > 9999 {
 		return 0, 0, false
+	}
+	if m < 0 || m > 12 || d < 0 || d > 31 {
+		return 0, 0, false
+	}
+	if precision <= 9 {
+		m, d = 0, 0
+	} else if precision == 10 {
+		d = 0
 	}
 	return y, y*10000 + m*100 + d, true
 }

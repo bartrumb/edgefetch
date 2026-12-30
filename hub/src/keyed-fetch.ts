@@ -96,11 +96,15 @@ export async function fetchWithOfficialApiKey(params: KeyedRequest): Promise<Key
     if (!robots.allowed) {
       return refuse(422, robots.dnsNotFound ? 'dns_not_found' : 'robots_disallowed', scrubSecretFromText(robots.reason, secrets));
     }
-    const remainingMs = timeoutMs - (Date.now() - startedAt);
-    if (remainingMs <= 0) {
+    const remainingBeforeWait = timeoutMs - (Date.now() - startedAt);
+    if (remainingBeforeWait <= 0) {
       return refuse(504, 'upstream_timeout', 'Official API request timed out during robots.txt check');
     }
     await waitForTurn(rules, params.sleepFn);
+    const remainingMs = timeoutMs - (Date.now() - startedAt);
+    if (remainingMs <= 0) {
+      return refuse(504, 'upstream_timeout', 'Official API request timed out while waiting for host pacing turn');
+    }
 
     const signal = AbortSignal.timeout(remainingMs);
     try {
@@ -153,11 +157,12 @@ async function refuseRedirect(reply: Response, url: URL): Promise<KeyedReply> {
 
 async function readReply(reply: Response, url: URL, maxBytes: number, signal: AbortSignal, secrets: string[]): Promise<KeyedReply> {
   const finalUrl = redactUrl(url.toString());
-  const { text, truncated } = await readLimitedText(reply.body, maxBytes, signal);
   const { status } = reply;
   if (!reply.ok) {
+    await reply.body?.cancel().catch(() => undefined);
     return callCoreWasm<KeyedReply>('official_api_error', { kind: 'upstream_http', status, finalUrl, secrets });
   }
+  const { text, truncated } = await readLimitedText(reply.body, maxBytes, signal);
   // Some APIs repeat the key in their reply, for example in the address of the next page.
   const body = redactSecretsInBody(text, secrets);
   return { ok: true, status, contentType: reply.headers.get('content-type') ?? 'application/json', body, finalUrl, truncated };
@@ -240,35 +245,66 @@ function recordKeyedFetch(host: string, atMs: number): void {
 
 const REDACT_CHUNK_CHARS = 1_000_000;
 const REDACT_BOUNDARY_CHARS = 6_144;
+const utf8Encoder = new TextEncoder();
 
 /**
  * Replaces every secret in a reply with `[redacted]`, also where it is URL-encoded. Go takes a limited amount of text at
- * a time, so a long body goes in chunks, and the text around each cut is checked for a secret that the cut would split.
+ * a time, so a long body goes in chunks with an overlapping unchanged tail carried into the next chunk so no secret
+ * (raw or URL-encoded) can ever be cleaved across a chunk boundary.
  */
 export function redactSecretsInBody(body: string, secrets: readonly string[]): string {
   if (!body || secrets.length === 0) return body;
+  let maxSecretLen = 0;
+  for (const s of secrets) {
+    if (!s || s.length < 4) continue;
+    const encodedMax = utf8Encoder.encode(s).byteLength * 3;
+    if (encodedMax > maxSecretLen) maxSecretLen = encodedMax;
+  }
+  if (maxSecretLen === 0) return body;
+
   const meta = { secrets };
   const redact = (text: string) => callCoreWasmRawString('redact_secrets_in_body', meta, text);
+  if (body.length <= REDACT_CHUNK_CHARS) return redact(body);
+
+  const overlap = Math.min(Math.floor(REDACT_CHUNK_CHARS / 4), Math.max(REDACT_BOUNDARY_CHARS, maxSecretLen));
   let out = '';
+  let carry = '';
   let pos = 0;
   while (pos < body.length) {
-    let end = Math.min(body.length, pos + REDACT_CHUNK_CHARS);
-    if (end < body.length) {
-      const last = body.charCodeAt(end - 1);
-      if (last >= 0xd800 && last <= 0xdbff) end--;
-      const from = Math.max(pos, end - REDACT_BOUNDARY_CHARS);
-      const to = Math.min(body.length, end + REDACT_BOUNDARY_CHARS);
-      const around = body.slice(from, to);
-      const redacted = redact(around);
-      if (redacted !== around) {
-        if (from > pos) out += redact(body.slice(pos, from));
-        out += redacted;
-        pos = to;
-        continue;
+    let nextPos = Math.min(body.length, pos + Math.max(1, REDACT_CHUNK_CHARS - carry.length));
+    if (nextPos < body.length) {
+      const last = body.charCodeAt(nextPos - 1);
+      if (last >= 0xd800 && last <= 0xdbff && nextPos > pos + 1) nextPos--;
+    }
+    const input = carry ? carry + body.slice(pos, nextPos) : body.slice(pos, nextPos);
+    const redacted = redact(input);
+    if (nextPos >= body.length) {
+      out += redacted;
+      break;
+    }
+    let commonSuffix = 0;
+    const maxCheck = Math.min(overlap, input.length, redacted.length);
+    while (
+      commonSuffix < maxCheck &&
+      input.charCodeAt(input.length - 1 - commonSuffix) === redacted.charCodeAt(redacted.length - 1 - commonSuffix)
+    ) {
+      commonSuffix++;
+    }
+    let cut = redacted.length - commonSuffix;
+    if (cut > 0 && commonSuffix > 0) {
+      const prev = redacted.charCodeAt(cut - 1);
+      const curr = redacted.charCodeAt(cut);
+      if (prev >= 0xd800 && prev <= 0xdbff && curr >= 0xdc00 && curr <= 0xdfff) {
+        if (input.length - 1 - commonSuffix >= 0 && input.charCodeAt(input.length - 1 - commonSuffix) === prev) {
+          cut--;
+        } else {
+          cut++;
+        }
       }
     }
-    out += redact(body.slice(pos, end));
-    pos = end;
+    out += redacted.slice(0, cut);
+    carry = redacted.slice(cut);
+    pos = nextPos;
   }
   return out;
 }

@@ -103,8 +103,10 @@ func Build(ctx context.Context, req Request, fetch Fetchers) (BuiltProfile, erro
 			}
 		},
 		func() {
-			if in.GitHubOrgJSON == "" {
-				in.GitHubOrgJSON = fetch.json(ctx, next.GitHubOrgURL)
+			if next.GitHubOrgURL != "" && (in.GitHubOrgJSON == "" || next.GitHubOrgURL != urls["github_org"]) {
+				if body := fetch.json(ctx, next.GitHubOrgURL); body != "" {
+					in.GitHubOrgJSON = body
+				}
 			}
 		},
 		func() {
@@ -133,55 +135,72 @@ func Build(ctx context.Context, req Request, fetch Fetchers) (BuiltProfile, erro
 // robots.txt-allowed English Wikipedia articles, then fetches Special:EntityData/<QID>.json (explicitly
 // allowed by www.wikidata.org/robots.txt) when /w/api.php is disallowed.
 func (f Fetchers) wikidataEntityFromAllowedPages(ctx context.Context, in *MergeInput, plan PlanOutput) EntityFollowups {
-	var qids []string
 	seen := map[string]bool{}
-	addHTML := func(html string) {
-		for _, q := range ExtractWikidataQIDsFromHTML(html) {
-			if !seen[q] && len(qids) < maxSearchCandidates {
-				seen[q] = true
-				qids = append(qids, q)
+	collectQIDs := func(htmls ...string) []string {
+		var out []string
+		for _, html := range htmls {
+			for _, q := range ExtractWikidataQIDsFromHTML(html) {
+				if !seen[q] && len(out) < maxSearchCandidates {
+					seen[q] = true
+					out = append(out, q)
+				}
 			}
 		}
+		return out
 	}
-	if in.Homepage != nil {
-		addHTML(in.Homepage.HTML)
-	}
-	if in.About != nil {
-		addHTML(in.About.HTML)
-	}
-	if len(qids) == 0 {
-		wikiURLs := WikipediaCandidateURLs(plan.Name, plan.Domain)
-		pages := make([]*HomepageInput, len(wikiURLs))
-		fns := make([]func(), len(wikiURLs))
-		for i, wu := range wikiURLs {
-			i, wu := i, wu
-			fns[i] = func() { pages[i] = f.page(ctx, wu) }
+	tryQIDs := func(qids []string) (EntityFollowups, bool) {
+		if len(qids) == 0 {
+			return EntityFollowups{}, false
 		}
-		parallel(fns...)
-		for _, p := range pages {
-			if p != nil {
-				addHTML(p.HTML)
-			}
+		entities := f.wikidataEntityBatch(ctx, qids, maxSearchCandidates)
+		if entities == "" {
+			return EntityFollowups{}, false
+		}
+		pick := PickWikidataEntity(PickInput{
+			EntityJSONs: []string{entities}, Domain: in.Domain, Name: in.Name,
+		})
+		if !pick.OK || pick.QID == "" {
+			return EntityFollowups{}, false
+		}
+		in.WikidataID, in.WikidataEntityJSON = pick.QID, entities
+		if pick.Followups == nil {
+			return EntityFollowups{}, true
+		}
+		return *pick.Followups, true
+	}
+
+	var pageHTMLs []string
+	for _, p := range []*HomepageInput{in.Homepage, in.About} {
+		if p == nil {
+			continue
+		}
+		if in.Domain != "" && p.FinalURL != "" && !urlMatchesDomain(p.FinalURL, in.Domain) {
+			continue
+		}
+		pageHTMLs = append(pageHTMLs, p.HTML)
+	}
+	if followups, ok := tryQIDs(collectQIDs(pageHTMLs...)); ok {
+		return followups
+	}
+
+	wikiURLs := WikipediaCandidateURLs(plan.Name, plan.Domain)
+	pages := make([]*HomepageInput, len(wikiURLs))
+	fns := make([]func(), len(wikiURLs))
+	for i, wu := range wikiURLs {
+		i, wu := i, wu
+		fns[i] = func() { pages[i] = f.page(ctx, wu) }
+	}
+	parallel(fns...)
+	var wikiHTMLs []string
+	for _, p := range pages {
+		if p != nil {
+			wikiHTMLs = append(wikiHTMLs, p.HTML)
 		}
 	}
-	if len(qids) == 0 {
-		return EntityFollowups{}
+	if followups, ok := tryQIDs(collectQIDs(wikiHTMLs...)); ok {
+		return followups
 	}
-	entities := f.wikidataEntityBatch(ctx, qids, maxSearchCandidates)
-	if entities == "" {
-		return EntityFollowups{}
-	}
-	pick := PickWikidataEntity(PickInput{
-		EntityJSONs: []string{entities}, Domain: in.Domain, Name: in.Name,
-	})
-	if !pick.OK || pick.QID == "" {
-		return EntityFollowups{}
-	}
-	in.WikidataID, in.WikidataEntityJSON = pick.QID, entities
-	if pick.Followups == nil {
-		return EntityFollowups{}
-	}
-	return *pick.Followups
+	return EntityFollowups{}
 }
 
 func (f Fetchers) wikidataEntityBatch(ctx context.Context, qids []string, limit int) string {

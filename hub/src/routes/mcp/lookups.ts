@@ -39,14 +39,18 @@ export function jobsTool(c: RouteContext): NonNullable<McpServerDeps['executeJob
 
 export function companyTool(c: RouteContext): NonNullable<McpServerDeps['executeCompany']> {
   return async ({ args, principal, userId }) => {
-    return makeVerticalExecutors(c, `mcp:${principal}`, userId).company(args);
+    return inPlaces(takePlaces(SCRAPE_LIMIT, userId), SCRAPE_LIMIT.message, () =>
+      makeVerticalExecutors(c, `mcp:${principal}`, userId).company(args),
+    );
   };
 }
 
 export function salariesTool(c: RouteContext): NonNullable<McpServerDeps['executeSalaries']> {
   return async ({ args, principal, userId }) => {
     const t0 = Date.now();
-    const out = await makeVerticalExecutors(c, `mcp:${principal}`, userId).salaries(args);
+    const out = await inPlaces(takePlaces(SCRAPE_LIMIT, userId), SCRAPE_LIMIT.message, () =>
+      makeVerticalExecutors(c, `mcp:${principal}`, userId).salaries(args),
+    );
     return { status: out.status, body: { via: 'hub', durationMs: Math.max(0, Date.now() - t0), ...out.body } };
   };
 }

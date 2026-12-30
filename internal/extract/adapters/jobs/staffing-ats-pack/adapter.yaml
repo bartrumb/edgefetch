@@ -1365,7 +1365,8 @@ htmlRoutes:
           steps:
             - op: regex
               mode: match
-              pattern: crelate\.com|jobdiva\.com|ceipal\.com
+              ignoreCase: true
+              pattern: (?:^|\.)(?:crelate|jobdiva|ceipal)\.com$
         vTok:
           regexExtract:
             source: markup

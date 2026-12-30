@@ -328,7 +328,7 @@ func (found *distilledRecordsResultHydrate) readPaging(parent map[string]any) {
 	for _, source := range []map[string]any{parent, paging} {
 		for _, key := range []string{"total", "totalCount", "total_count", "totalHits", "nbHits", "totalResults", "count", "found"} {
 			if number, ok := finiteNumberSchema(source[key]); ok {
-				if total := int(math.Floor(number)); total >= found.returned && total <= 10_000_000 {
+				if total, okT := safeFloatToInt(math.Floor(number)); okT && total >= found.returned && total <= 10_000_000 {
 					found.total, found.hasTotal = total, true
 					break
 				}

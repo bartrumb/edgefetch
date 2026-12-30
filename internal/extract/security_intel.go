@@ -38,7 +38,9 @@ func secStringVal(v any) string {
 			return ""
 		}
 		if tv == math.Trunc(tv) {
-			return strconv.FormatInt(int64(tv), 10)
+			if n, ok := safeFloatToInt64(tv); ok {
+				return strconv.FormatInt(n, 10)
+			}
 		}
 		return strconv.FormatFloat(tv, 'f', -1, 64)
 	case int:
@@ -460,15 +462,18 @@ func secFormatMitreAttackSTIXBundle(rawBody, origURL string) (*DeclarativeFormat
 	}
 
 	trunc := sawTruncated || !reachedArrayEnd
-	return &DeclarativeFormattedDoc{
+	doc := &DeclarativeFormattedDoc{
 		Title:         title,
 		Description:   colDesc,
 		PublishedTime: colModified,
 		Markdown:      md.String(),
 		Links:         links,
 		Records:       records,
-		Total:         secIntPtr(len(records)),
 		Returned:      secIntPtr(len(records)),
 		Truncated:     secBoolPtr(trunc),
-	}, true
+	}
+	if !trunc {
+		doc.Total = secIntPtr(len(records))
+	}
+	return doc, true
 }

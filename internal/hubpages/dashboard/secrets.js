@@ -1,8 +1,9 @@
 async function loadSecretsCard() {
   const { status, out } = await adminApi('GET', '/admin/api/secrets');
+  if (status === 401) { location.reload(); return; }
   const tbody = el('secrets-tbody');
   if (status !== 200 || !out.ok) {
-    tbody.innerHTML = '<tr><td colspan="6" class="muted">' + esc(out.error || ('HTTP ' + status)) + '</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="6" class="muted">' + esc(apiErr(status, out)) + '</td></tr>';
     return;
   }
   el('secrets-vault-banner').style.display = out.vaultConfigured ? 'none' : 'block';
@@ -39,15 +40,17 @@ el('secrets-tbody').addEventListener('click', async (ev) => {
     const inp = document.querySelector('[data-secret-input="' + CSS.escape(name) + '"]');
     const value = inp ? inp.value : '';
     if (!value.trim()) { el('secrets-status').textContent = 'Enter a value for ' + name + ' first.'; return; }
-    const { out } = await adminApi('POST', '/admin/api/secrets', { name, value });
+    const { status, out } = await adminApi('POST', '/admin/api/secrets', { name, value });
+    if (status === 401) { location.reload(); return; }
     if (inp) inp.value = '';
-    el('secrets-status').textContent = out.ok ? (name + ' saved (fingerprint ' + out.fingerprint + ').') : ('Error: ' + (out.message || out.error));
+    el('secrets-status').textContent = (status >= 200 && status < 400 && out.ok) ? (name + ' saved (fingerprint ' + out.fingerprint + ').') : ('Error: ' + apiErr(status, out));
     loadSecretsCard();
   } else if (clearBtn) {
     const name = clearBtn.getAttribute('data-secret-clear');
     if (!confirm('Clear the override for ' + name + '? The deployment env value (if any) applies again.')) return;
-    const { out } = await adminApi('DELETE', '/admin/api/secrets/' + encodeURIComponent(name));
-    el('secrets-status').textContent = out.ok ? (name + ' override cleared.') : ('Error: ' + (out.message || out.error));
+    const { status, out } = await adminApi('DELETE', '/admin/api/secrets/' + encodeURIComponent(name));
+    if (status === 401) { location.reload(); return; }
+    el('secrets-status').textContent = (status >= 200 && status < 400 && out.ok) ? (name + ' override cleared.') : ('Error: ' + apiErr(status, out));
     loadSecretsCard();
   }
 });

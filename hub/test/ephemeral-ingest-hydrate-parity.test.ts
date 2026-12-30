@@ -15,6 +15,8 @@ import './stubs/cf-storage-mocks';
 import { finishRun, startRun, type RunHost } from '../src/agent-run';
 import { startOrExecuteAgentCall } from '../src/agent-runner';
 import { hydrateReplyBodiesFromR2, resetDecodedArtifactsForTests, storeReplyBodies } from '../src/artifact-hydrate';
+import { readArtifactPage } from '../src/artifact-read';
+import { handleAgentArtifactUpload, resetRecentArtifactUploadsForTests } from '../src/artifact-upload';
 import { bytesToBase64, sha256Base64Url } from '../src/bytes';
 import { executeIngestPipeline, verifyStoredArtifact } from '../src/ingest';
 import { createAskNode, type NodeCall, type NodeRelayStub } from '../src/node-processing';
@@ -32,7 +34,15 @@ import {
 import { sealConsent } from '../src/oauth/consent';
 import { resolveValidSecContact } from '../src/routes/vertical-executors';
 import { D1FtsSearchIndex } from '../src/search-index';
-import { r2ArtifactKey, readVerifiedObject, storeMarkdown, writeArtifactToR2 } from '../src/storage';
+import {
+  MAX_ARTIFACT_CONTENT_BYTES,
+  r2ArtifactKey,
+  r2DerivedKey,
+  readVerifiedObject,
+  SCRAPE_PIPELINE_VERSION,
+  storeMarkdown,
+  writeArtifactToR2,
+} from '../src/storage';
 import { deriveMarkdownDocument, renderStoredPage } from '../src/stored-pages';
 import { MAX_WASM_INPUT_BYTES } from '../src/wasm-bridge';
 import { createSqliteD1Tracker } from './helpers/d1-sqlite';
@@ -930,4 +940,122 @@ test('scrubFalseClaimantRows skips fetches UPDATE when sameHashAsRecorded is tru
   } finally {
     sqlite.close();
   }
+});
+
+test('artifact-upload scopes recent upload cache per R2Bucket and artifact-read caps oversized derived markdown objects', async () => {
+  resetRecentArtifactUploadsForTests();
+  const bucketA = createMemoryR2();
+  const bucketB = createMemoryR2();
+
+  const content = new TextEncoder().encode('# Separate Bucket Artifact\n\nScoped upload cache test.');
+  const gz = new Uint8Array(gzipSync(content));
+  const blobSha = sha256(gz);
+  const contentSha = sha256(content);
+  const uploadNow = 1_700_000_100_000;
+
+  const makeUploadReq = () =>
+    new Request(`https://hub.example.com/agent/artifacts/${blobSha}`, {
+      method: 'PUT',
+      headers: {
+        'content-length': String(gz.byteLength),
+        'x-content-sha256': contentSha,
+        'x-content-bytes': String(content.byteLength),
+        'x-artifact-retention': 'stored',
+        'x-job-id': 'job_bucket_scope',
+        'x-job-nonce': 'nonce_bucket_scope',
+        'x-request-id': 'req_bucket_scope',
+      },
+      body: gz,
+    });
+
+  const resA = await handleAgentArtifactUpload({
+    request: makeUploadReq(),
+    blobSha256: blobSha,
+    siteId: 's1',
+    bucket: bucketA.bucket,
+    authorizeJobUpload: async () => ({ ok: true }),
+    now: uploadNow,
+  });
+  assert.equal(resA.status, 200);
+  assert.equal(bucketA.puts.length, 1);
+
+  // Without resetting module caches, uploading the exact same blob to a distinct R2Bucket must still write to bucketB.
+  const resB = await handleAgentArtifactUpload({
+    request: makeUploadReq(),
+    blobSha256: blobSha,
+    siteId: 's1',
+    bucket: bucketB.bucket,
+    authorizeJobUpload: async () => ({ ok: true }),
+    now: uploadNow + 1_000,
+  });
+  assert.equal(resB.status, 200);
+  const jsonB = (await resB.json()) as { ok: boolean; stored: boolean; deduplicated: boolean };
+  assert.equal(jsonB.stored, true, 'distinct R2Bucket must not inherit recentUploads cache from bucketA');
+  assert.equal(jsonB.deduplicated, false);
+  assert.equal(bucketB.puts.length, 1);
+
+  // artifact-read: oversized derived markdown object (`obj.size > MAX_ARTIFACT_CONTENT_BYTES`) must be rejected
+  // without invoking arrayBuffer() and must cancel its R2 body stream.
+  const mdSha = 'b'.repeat(64);
+  const derivedKey = r2DerivedKey(SCRAPE_PIPELINE_VERSION, 'markdown', mdSha);
+  let arrayBufferCalled = false;
+  let bodyCancelled = false;
+  const oversizedBucket = {
+    async get(key: string) {
+      if (key !== derivedKey) return null;
+      return {
+        size: MAX_ARTIFACT_CONTENT_BYTES + 1,
+        customMetadata: { pipelineVersion: String(SCRAPE_PIPELINE_VERSION) },
+        body: new ReadableStream<Uint8Array>({
+          pull(controller) {
+            controller.enqueue(new Uint8Array(1024));
+          },
+          cancel() {
+            bodyCancelled = true;
+          },
+        }),
+        async arrayBuffer() {
+          arrayBufferCalled = true;
+          return new ArrayBuffer(0);
+        },
+      };
+    },
+  } as unknown as R2Bucket;
+
+  const overSizeRes = await readArtifactPage({ bucket: oversizedBucket, blobSha256: `md:${mdSha}` });
+  assert.equal(overSizeRes.ok, false);
+  assert.equal(overSizeRes.status, 404);
+  assert.equal(arrayBufferCalled, false, 'oversized derived markdown must never call arrayBuffer()');
+  assert.equal(bodyCancelled, true, 'oversized derived markdown must cancel its R2 body stream');
+
+  // When obj.size is omitted, streaming > MAX_ARTIFACT_CONTENT_BYTES must abort via readCapped without buffering all chunks.
+  let pulledChunks = 0;
+  let streamCancelled = false;
+  const chunkSize = 2 << 20; // 2 MiB chunks
+  const streamingOverCapBucket = {
+    async get(key: string) {
+      if (key !== derivedKey) return null;
+      return {
+        customMetadata: { pipelineVersion: String(SCRAPE_PIPELINE_VERSION) },
+        body: new ReadableStream<Uint8Array>({
+          pull(controller) {
+            pulledChunks++;
+            controller.enqueue(new Uint8Array(chunkSize));
+          },
+          cancel() {
+            streamCancelled = true;
+          },
+        }),
+        async arrayBuffer() {
+          throw new Error('arrayBuffer must not be used when body stream is present');
+        },
+      };
+    },
+  } as unknown as R2Bucket;
+
+  const overStreamRes = await readArtifactPage({ bucket: streamingOverCapBucket, blobSha256: `md:${mdSha}` });
+  assert.equal(overStreamRes.ok, false);
+  assert.equal(overStreamRes.status, 404);
+  assert.ok(pulledChunks <= 10, `readCapped must stop shortly after 16 MiB cap (pulled ${pulledChunks} x 2 MiB chunks)`);
+  assert.equal(streamCancelled, true, 'readCapped must cancel stream on TooLarge');
 });

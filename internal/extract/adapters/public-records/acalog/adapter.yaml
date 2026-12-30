@@ -135,12 +135,14 @@ htmlRoutes:
           lower: true
           steps:
             - op: regex
+              ignoreCase: true
               pattern: (?:/ajax/|/portfolio\.php|/search_advanced\.php)
         _urlSignal:
           template: "{requestUrl}"
           lower: true
           steps:
             - op: regex
+              ignoreCase: true
               pattern: (?:\.acalog\.com|preview_course|preview_program|content\.php\?[^#\s]*catoid=\d)
         _domSignal:
           regexExtract:

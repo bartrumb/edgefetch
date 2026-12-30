@@ -25,12 +25,12 @@ Formats robots.txt-allowed keyless public job feeds (We Work Remotely RSS, Himal
 | `twin` | `weworkremotely-feed` | hosts: `weworkremotely.com, www.weworkremotely.com` | Pure Data (`DSL v1`, `text` twin) | - |
 | `twin` | `weworkremotely-feed` | hosts: `weworkremotely.com, www.weworkremotely.com`, equals: `/remote-jobs, /remote-jobs/` | Pure Data (`DSL v1`, `text` twin) | - |
 | `twin` | `himalayas-feed` | hosts: `himalayas.app, www.himalayas.app`, prefix: `/jobs/api` | Pure Data (`DSL v1`, `json` twin) | - |
-| `twin` | `himalayas-feed` | hosts: `himalayas.app, www.himalayas.app`, prefix: `/jobs` | Pure Data (`DSL v1`, `json` twin) | - |
+| `twin` | `himalayas-feed` | hosts: `himalayas.app, www.himalayas.app`, equals: `/jobs, /jobs/` | Pure Data (`DSL v1`, `json` twin) | - |
 | `twin` | `workingnomads-feed` | hosts: `www.workingnomads.com, workingnomads.com`, prefix: `/api/exposed_jobs` | Pure Data (`DSL v1`, `json` twin) | - |
 | `twin` | `workingnomads-feed` | hosts: `www.workingnomads.com, workingnomads.com`, equals: `/jobs, /jobs/` | Pure Data (`DSL v1`, `json` twin) | - |
 | `twin` | `themuse-feed` | hosts: `www.themuse.com, themuse.com`, prefix: `/api/public/jobs` | Pure Data (`DSL v1`, `json` twin) | - |
 | `twin` | `jobicy-feed` | hosts: `jobicy.com`, prefix: `/api/v2/remote-jobs` | Pure Data (`DSL v1`, `json` twin) | - |
-| `twin` | `jobicy-feed` | hosts: `jobicy.com`, equals: `/jobs-rss-feed, /jobs-rss-feed/` \| hosts: `jobicy.com`, prefix: `/remote-` | Pure Data (`DSL v1`, `json` twin) | - |
+| `twin` | `jobicy-feed` | hosts: `jobicy.com`, equals: `/jobs-rss-feed, /jobs-rss-feed/, /remote-jobs, /remote-jobs/` | Pure Data (`DSL v1`, `json` twin) | - |
 | `twin` | `arbeitnow-feed` | hosts: `www.arbeitnow.com, arbeitnow.com`, prefix: `/api/job-board-api` | Pure Data (`DSL v1`, `json` twin) | - |
 | `twin` | `arbeitnow-feed` | hosts: `www.arbeitnow.com, arbeitnow.com`, equals: `/jobs, /jobs/` | Pure Data (`DSL v1`, `json` twin) | - |
 | `twin` | `remoteok-feed` | hosts: `remoteok.com` \| hosts: `remoteok.com`, `/api` \| hosts: `remoteok.com`, prefix: `/remote-`, `/{catTag}` \| hosts: `remoteok.com`, prefix: `/remote-`, `/{catTag}` | Pure Data (`DSL v1`, `json` twin) | - |

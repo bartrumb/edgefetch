@@ -18,7 +18,7 @@ Extracts Saleor Storefront bounded /graphql/ product queries (including EditorJS
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `saleor` | equals: `/graphql, /graphql/` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `saleor` | hosts: `demo.saleor.io, storefront1.saleor.cloud, *.saleor.cloud`, equals: `/graphql, /graphql/` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
 | `html` | `saleor` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing

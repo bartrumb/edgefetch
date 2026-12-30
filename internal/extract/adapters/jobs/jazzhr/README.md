@@ -17,7 +17,7 @@ Upgrades <org>.applytojob.com boards to app.jazz.co/feeds/export/jobs/<org> XML 
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `jazzhr` | host: `*.applytojob.com` | Pure Data (`DSL v1`, `text` twin) | - |
+| `twin` | `jazzhr` | host: `*.applytojob.com`, equals: `, /, /apply, /apply/` | Pure Data (`DSL v1`, `text` twin) | - |
 
 ## Fixtures & Testing
 

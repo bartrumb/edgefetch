@@ -12,13 +12,13 @@ Opt-in page-key adapter for Klevu v2 POST search JSON endpoints; defaults OFF an
 
 ## Example URLs
 
-- `https://eucs15v2.ksearchnet.com/cs/v2/search`
+- `https://eucs15v2.ksearchnet.com/cs/v2/search?apiKey=YOUR_KLEVU_API_KEY&term=bag`
 
 ## Routes
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `klevu` | host: `*.ksearchnet.com`, equals: `/cs/v2/search` | Pure Data (`DSL v2`, `json` twin) | - |
+| `twin` | `klevu` | host: `*.ksearchnet.com`, equals: `/cs/v2/search`, query: `apiKey, term` | Pure Data (`DSL v2`, `json` twin) | - |
 | `html` | `klevu` | `*` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
@@ -27,5 +27,5 @@ Opt-in page-key adapter for Klevu v2 POST search JSON endpoints; defaults OFF an
 
 ```bash
 npm --prefix hub run adapter:test -- klevu
-./edgefetch adapter-where https://eucs15v2.ksearchnet.com/cs/v2/search
+./edgefetch adapter-where https://eucs15v2.ksearchnet.com/cs/v2/search?apiKey=YOUR_KLEVU_API_KEY&term=bag
 ```

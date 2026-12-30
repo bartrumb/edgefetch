@@ -18,12 +18,16 @@ Upgrades reporter.nih.gov/project-details/<applId> URLs to api.reporter.nih.gov/
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `nih-reporter#twin-0` | hosts: `api.reporter.nih.gov`, prefix: `/v2/projects/` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
-| `twin` | `nih-reporter#twin-1` | hosts: `reporter.nih.gov`, `/project-details/{applId}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `nih-reporter#twin-0` | hosts: `api.reporter.nih.gov`, equals: `/v2/projects/search, /v2/projects/search/`, query: `q, limit` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `nih-reporter#twin-1` | hosts: `api.reporter.nih.gov`, equals: `/v2/projects/search, /v2/projects/search/`, query: `appl_id` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `nih-reporter#twin-2` | hosts: `api.reporter.nih.gov`, equals: `/v2/projects/search, /v2/projects/search/`, query: `project_num, limit` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `nih-reporter#twin-3` | hosts: `reporter.nih.gov`, `/project-details/{applId}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
 | `html` | `nih-reporter` | hosts: `reporter.nih.gov` | Pure Data (DSL v2) | - |
 
 ## Fixtures & Testing
 
+- [`fixtures/api-search-appl.json`](./fixtures/api-search-appl.json)
+- [`fixtures/api-search-query.json`](./fixtures/api-search-query.json)
 - [`fixtures/api-search.json`](./fixtures/api-search.json)
 - [`fixtures/default.json`](./fixtures/default.json)
 - [`fixtures/html-fallback.json`](./fixtures/html-fallback.json)

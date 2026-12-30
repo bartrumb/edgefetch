@@ -14,7 +14,7 @@ Keyed OAuth Bearer official tracking APIs for USPS (/tracking/), UPS (/api/track
 
 - `https://apis.usps.com/tracking/v3/tracking/9400111899223344556677`
 - `https://onlinetools.ups.com/api/track/v1/details/1Z999AA10123456784`
-- `https://apis.fedex.com/track/v1/trackingnumbers`
+- `https://apis.fedex.com/track/v1/trackingnumbers?trackingNumber=784592018372`
 
 ## Routes
 

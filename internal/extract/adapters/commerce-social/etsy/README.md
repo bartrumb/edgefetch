@@ -11,8 +11,8 @@ Extracts Etsy listing title, converted price, SKU, quantity, state, and shop sea
 
 ## Example URLs
 
-- `https://www.etsy.com/listing/134000134/walnut-desk-tray`
 - `https://openapi.etsy.com/v3/application/listings/134000134`
+- `https://www.etsy.com/listing/134000134/walnut-desk-tray`
 
 ## Routes
 
@@ -28,5 +28,5 @@ Extracts Etsy listing title, converted price, SKU, quantity, state, and shop sea
 
 ```bash
 npm --prefix hub run adapter:test -- etsy
-./edgefetch adapter-where https://www.etsy.com/listing/134000134/walnut-desk-tray
+./edgefetch adapter-where https://openapi.etsy.com/v3/application/listings/134000134
 ```

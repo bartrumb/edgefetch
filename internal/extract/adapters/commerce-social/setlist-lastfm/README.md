@@ -11,9 +11,9 @@ Official keyed Setlist.fm REST 1.0 (SETLISTFM_API_KEY) and Last.fm Audioscrobble
 
 ## Example URLs
 
-- `https://www.setlist.fm/setlist/motionless-in-white/2023/mobile-civic-center-mobile-al-3ba45068.html`
 - `https://api.setlist.fm/rest/1.0/setlist/3ba45068`
 - `https://ws.audioscrobbler.com/2.0/?method=artist.getinfo&artist=Cher&format=json`
+- `https://www.setlist.fm/setlist/motionless-in-white/2023/mobile-civic-center-mobile-al-3ba45068.html`
 
 ## Routes
 
@@ -36,5 +36,5 @@ Official keyed Setlist.fm REST 1.0 (SETLISTFM_API_KEY) and Last.fm Audioscrobble
 
 ```bash
 npm --prefix hub run adapter:test -- setlist-lastfm
-./edgefetch adapter-where https://www.setlist.fm/setlist/motionless-in-white/2023/mobile-civic-center-mobile-al-3ba45068.html
+./edgefetch adapter-where https://api.setlist.fm/rest/1.0/setlist/3ba45068
 ```

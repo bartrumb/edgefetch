@@ -42,8 +42,11 @@ export function agentTool(c: RouteContext): NonNullable<McpServerDeps['executeAg
 async function existingRun({ env }: RouteContext, plan: McpAgentPlan, userId: string): Promise<HubReply> {
   const { runId: id, isMember } = plan;
   if (plan.cancel) {
-    const { ok, status, visibility } = await cancelAgentRun(id, env.META, userId);
-    return { status, body: markPrivate({ ok, id, status: 'cancelled' }, isMember || visibility === 'private') };
+    const { ok, status, runStatus, visibility } = await cancelAgentRun(id, env.META, userId);
+    const body = ok
+      ? { ok: true, id, status: runStatus ?? 'cancelled' }
+      : { ok: false, id, error: status === 503 ? 'storage_unavailable' : 'agent_not_found' };
+    return { status, body: markPrivate(body, isMember || visibility === 'private') };
   }
   const run = await loadAgentRun(id, env.META, userId);
   if (!run) return { status: 404, body: markPrivate({ ok: false, error: 'agent_not_found' }, isMember) };

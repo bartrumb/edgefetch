@@ -24,9 +24,19 @@ blob() { git rev-parse --verify --quiet "$1:$2" || echo absent; }
 bad=()
 while IFS= read -r f; do
   [ -n "$f" ] || continue
-  if [ "$(blob "$head" "$f")" != "$(blob "$base" "$f")" ]; then
-    bad+=("$f")
+  head_blob="$(blob "$head" "$f")"
+  if [ "$head_blob" = "$(blob "$base" "$f")" ]; then
+    continue
   fi
+  # Deleting an adapter directory removes its generated README.md alongside adapter.yaml.
+  case "$f" in
+    internal/extract/adapters/*/README.md|internal/extract/adapters/*/*/README.md)
+      if [ "$head_blob" = "absent" ] && [ "$(blob "$head" "$(dirname "$f")/adapter.yaml")" = "absent" ]; then
+        continue
+      fi
+      ;;
+  esac
+  bad+=("$f")
 done < <(git diff --name-only "$mb" "$head" -- "${specs[@]}")
 
 if [ "${#bad[@]}" -gt 0 ]; then

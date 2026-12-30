@@ -152,6 +152,44 @@ type pausedRequest struct {
 
 // handleRequestPaused decides what happens to a paused request: blocked as a tracker, continued as it is, or continued
 // with the caller's headers. Caller headers may hold credentials, so every doubt about where a request comes from or
+// handleOOPIFRequestPaused enforces tracker blocking on cross-origin iframe (OOPIF) subresources
+// without ever injecting main-origin custom headers into child iframe sessions.
+func (s *retainedSession) handleOOPIFRequestPaused(cdp *cdpConn, childSID string, rawParams json.RawMessage) {
+	var req pausedRequest
+	if json.Unmarshal(rawParams, &req) != nil || req.RequestID == "" {
+		return
+	}
+	isDoc := strings.EqualFold(req.ResourceType, "Document")
+	isSubresource := !isDoc && req.ResourceType != ""
+	s.mu.Lock()
+	blocked := isSubresource && s.isBlockedTrackerLocked(req.Request.URL)
+	if blocked {
+		s.stepBlockedTrackers++
+	}
+	s.mu.Unlock()
+	if blocked {
+		go replyToPausedRequest(cdp, childSID, "Fetch.failRequest", map[string]any{
+			"requestId":   req.RequestID,
+			"errorReason": "BlockedByClient",
+		})
+		return
+	}
+	go func() {
+		if isDoc && s.renderer != nil {
+			if err := s.renderer.checkStandaloneDocumentRequest(req.Request.URL); err != nil {
+				replyToPausedRequest(cdp, childSID, "Fetch.failRequest", map[string]any{
+					"requestId":   req.RequestID,
+					"errorReason": "BlockedByClient",
+				})
+				return
+			}
+		}
+		replyToPausedRequest(cdp, childSID, "Fetch.continueRequest", map[string]any{
+			"requestId": req.RequestID,
+		})
+	}()
+}
+
 // goes to means it gets none.
 func (s *retainedSession) handleRequestPaused(cdp *cdpConn, rawParams json.RawMessage) {
 	var req pausedRequest

@@ -61,6 +61,9 @@ export async function checkRobotsTxt(
   deadlineAt: number,
   selfHost = '',
 ): Promise<RobotsVerdict> {
+  if (page.pathname === '/robots.txt') {
+    return { allowed: true };
+  }
   const now = Date.now();
   const state = getRobotsState(fetchFn);
   const cacheKey = page.origin.toLowerCase();

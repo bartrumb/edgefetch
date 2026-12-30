@@ -23,7 +23,7 @@
       "description": "RESOLVED (nobody) in Web Compatibility - Interventions.",
       "markdown": "# Add an intervention for a book-a-service page\n\n- **Status**: RESOLVED FIXED\n- **Product**: Web Compatibility\n- **Component**: Interventions\n\n## Summary\n\nRESOLVED (nobody) in Web Compatibility - Interventions.\n\n### Comment 0\n\nThe \"choose dealer\" buttons are broken.\n\n### Comment 1\n\nAwesome bug number!"
     },
-    "damaged": "0ddec201bc01c026"
+    "damaged": "d2b4da966747a1d6"
   },
   {
     "fixture": "bmo-status-and-comments.json",
@@ -88,7 +88,7 @@
       "description": "Detailed Bugzilla report for WebGPU buffer validation.",
       "markdown": "# Improve WebGPU buffer validation\n\n- **Status**: RESOLVED FIXED\n- **Product**: Core\n- **Component**: Graphics: WebGPU\n\n## Summary\n\nDetailed Bugzilla report for WebGPU buffer validation.\n\n### Comment 0\n\nInitial report: add bounds checks on staging buffer copies."
     },
-    "damaged": "eb2143d6fac701bc"
+    "damaged": "fe21a0af0d8990a2"
   },
   {
     "fixture": "default.json",

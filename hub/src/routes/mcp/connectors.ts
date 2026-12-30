@@ -1,5 +1,6 @@
 /** MCP tools that reach other MCP servers. */
 import type { McpServerDeps } from '../../mcp-call';
+import { resolveOperatorUserAgent } from '../../keyed-fetch';
 import { executeFederatedMcpQuery, type QueryMcpCallInput } from '../../mcp-federation';
 import { discoverMcps } from '../../mcp-registry';
 import type { RouteContext } from '../context';
@@ -23,9 +24,10 @@ export function discoverMcpsTool(c: RouteContext): NonNullable<McpServerDeps['di
 export function queryMcpTool(c: RouteContext): NonNullable<McpServerDeps['executeQueryMcp']> {
   const { vaultStore, federationPolicyOpts, env, apiKeyVaultStore, safePublicFetch, url } = c;
 
-  return ({ args, userId }) =>
+  return ({ args, userId, scopes }) =>
     executeFederatedMcpQuery({
       userId,
+      scopes,
       input: args as QueryMcpCallInput,
       vaultStore,
       ...federationPolicyOpts(),
@@ -33,5 +35,6 @@ export function queryMcpTool(c: RouteContext): NonNullable<McpServerDeps['execut
       apiKeyVaultStore,
       fetchFn: safePublicFetch,
       selfHost: url.hostname,
+      ...(resolveOperatorUserAgent(env) ? { userAgent: resolveOperatorUserAgent(env) } : {}),
     });
 }

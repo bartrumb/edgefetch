@@ -163,7 +163,7 @@ func (h *RouteHandler) callExternalSpaFallback(ctx context.Context, targetURL, p
 	var parsed map[string]any
 	_ = json.Unmarshal(b, &parsed)
 	md, title := extractSpaFallbackMarkdown(parsed)
-	md = strings.TrimSpace(extract.SanitizeScrapedMarkdown(md))
+	md = strings.TrimSpace(extract.SanitizeScrapedMarkdown(extract.NormalizeMarkdownFencesAndHTML(md)))
 	if md == "" {
 		span.End(false, "empty_markdown")
 		return "", "", "", false
@@ -184,10 +184,12 @@ type answerSource struct {
 // the cache and maxChars, in that order. The cache gets the whole page. It returns the refusal of a page that fails the
 // check.
 func (h *RouteHandler) finishScrape(ctx context.Context, out map[string]any, src answerSource, req ScrapeRequest, opts scrapeOptions, u, ownerID, originETag string) map[string]any {
-	if req.CheckPromptInjection {
-		if refusal := promptInjectionRefusal(out, src); refusal != nil {
-			return refusal
+	if found := detectScrapePromptInjection(out, src); found.Detected {
+		if req.CheckPromptInjection {
+			return promptInjectionRefusalFrom(out, found)
 		}
+		out["promptInjectionSuspected"] = true
+		out["promptInjectionTriggers"] = found.Triggers
 	}
 	keepPage(ctx, out, req.RedactPII)
 	focusOnQuery(out, req.Query, src.recordChunks)

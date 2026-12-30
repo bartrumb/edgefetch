@@ -93,9 +93,9 @@ func Finish(call State, outcome Outcome, body json.RawMessage) Answer {
 	case outcome.Thrown != nil:
 		f.failed = true
 		if slices.Contains([]string{"list_agents", "fetch_url", "fetch_batch"}, call.Name) {
-			f.replace(object{"error": "hub_unavailable", "message": *outcome.Thrown})
+			f.replace(object{"ok": false, "error": "hub_unavailable", "retryable": true, "via": "hub", "message": *outcome.Thrown})
 		} else {
-			f.replace(object{"ok": false, "error": "tool_execution_error", "message": *outcome.Thrown})
+			f.replace(object{"ok": false, "error": "tool_execution_error", "retryable": false, "via": "hub", "message": *outcome.Thrown})
 		}
 	case outcome.Text != nil:
 		f.text = outcome.Text
@@ -113,6 +113,7 @@ func Finish(call State, outcome Outcome, body json.RawMessage) Answer {
 type finishing struct {
 	State
 	failed     bool
+	replaced   bool
 	body       object  // what the answer is judged by
 	text       *string // nil: the hub fills in the body
 	structured any
@@ -124,7 +125,7 @@ type finishing struct {
 // replace answers with another body than the tool's.
 func (f *finishing) replace(body object) {
 	text := indented(body)
-	f.body, f.text = body, &text
+	f.body, f.text, f.replaced = body, &text, true
 }
 
 // read decides how the body of a tool is shown.
@@ -191,7 +192,7 @@ func (f *finishing) read(status int, raw json.RawMessage) {
 		}
 	case "interact":
 		f.dropStoredScreenshots()
-		f.remove = append(f.remove, "actionResults", "records")
+		f.remove = append(f.remove, "actionResults", "records", "returned", "total")
 		if !f.failed {
 			if u, _ := f.body["url"].(string); strings.TrimSpace(u) == "" {
 				if fu, _ := f.body["finalUrl"].(string); strings.TrimSpace(fu) != "" {
@@ -266,7 +267,7 @@ func (f *finishing) read(status int, raw json.RawMessage) {
 		}
 	case "search_collection":
 		if f.failed {
-			f.replace(object{"error": f.body["error"]})
+			f.replace(object{"ok": false, "error": f.body["error"], "retryable": false, "via": "hub"})
 		} else {
 			f.set = f.Echo
 		}
@@ -372,7 +373,9 @@ func publicFleet(fleet object) object {
 		}
 		capabilities, _ := node["capabilities"].([]any)
 		if node["browserSandbox"] == "off" && slices.Contains(capabilities, any("browser-v1")) {
-			node["browserConfinement"] = "container-mac+loopback-proxy"
+			if conf, _ := node["browserConfinement"].(string); strings.TrimSpace(conf) == "" {
+				node["browserConfinement"] = "unverified+loopback-proxy"
+			}
 		}
 	}
 	pins := []any{}
@@ -410,7 +413,7 @@ func (f *finishing) untrusted(raw json.RawMessage) {
 	payload, ok := parsed.(mcpfed.OrderedObject)
 	if err != nil || !ok {
 		f.failed = true
-		f.replace(object{"ok": false, "error": "invalid_reply"})
+		f.replace(object{"ok": false, "error": "invalid_reply", "retryable": false, "via": "hub"})
 		return
 	}
 	report := readCleaning(f.body)
@@ -494,6 +497,32 @@ func (f *finishing) answer(durationMs int64) Answer {
 	}
 	if f.structured != nil {
 		result["structuredContent"] = f.structured
+	}
+	if f.failed && f.replaced {
+		// Ensure every f.replace() failure envelope carries ok:false, via, retryable, and durationMs
+		// without clobbering pass-through f.fill responses whose raw reply already carries floored durationMs.
+		patched := maps.Clone(f.body)
+		if patched == nil {
+			patched = object{}
+		}
+		if patched["ok"] == nil {
+			patched["ok"] = false
+		}
+		if patched["via"] == nil {
+			patched["via"] = "hub"
+		}
+		if patched["retryable"] == nil {
+			patched["retryable"] = false
+		}
+		if patched["durationMs"] == nil {
+			patched["durationMs"] = durationMs
+		}
+		text := indented(patched)
+		f.body, f.text = patched, &text
+		content[0] = object{"type": "text", "text": text}
+		if f.structured != nil {
+			f.structured = patched
+		}
 	}
 	if f.failed {
 		result["isError"] = true

@@ -51,8 +51,13 @@ func ParseReply(id string, in Input, status int, retryAfter string, body []byte)
 		if f := spec.Response.RetryAfterBodyField; f != "" {
 			var doc any
 			if json.Unmarshal(body, &doc) == nil {
-				if n, ok := lookupPath(doc, f).(float64); ok && n > 0 && !math.IsInf(n, 0) {
-					ms = min(MaxRateLimitCooldownMs, int(math.Round(n*1000)))
+				if n, ok := lookupPath(doc, f).(float64); ok && n > 0 && !math.IsNaN(n) && !math.IsInf(n, 0) {
+					msF := math.Round(n * 1000)
+					if msF >= MaxRateLimitCooldownMs {
+						ms = MaxRateLimitCooldownMs
+					} else {
+						ms = int(msF)
+					}
 				}
 			}
 		}

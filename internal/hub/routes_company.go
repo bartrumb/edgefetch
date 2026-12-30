@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -133,6 +134,9 @@ func (h *RouteHandler) ExecuteCompany(ctx context.Context, payload map[string]an
 		return map[string]any{"ok": false, "error": "internal_error"}, status
 	}
 	out["ok"] = true
+	if payload["includeMarkdown"] == false {
+		delete(out, "markdown")
+	}
 	return out, status
 }
 
@@ -332,10 +336,15 @@ func (h *RouteHandler) ExecuteSalaries(ctx context.Context, payload map[string]a
 	}
 	stored := func() []jobs.SalaryObservation { return h.salaries.Read(req.Query.TitleFamily, req.SinceMs) }
 	answer, needsSearch := req.Answer(stored(), false)
+	var refreshErr string
+	var refreshStatus int
 	if needsSearch {
 		// ExecuteJobs records the ranges it finds.
-		if _, st := h.ExecuteJobs(ctx, req.RefreshJobsPayload(), hdr, ownerID); st == http.StatusOK {
+		if body, st := h.ExecuteJobs(ctx, req.RefreshJobsPayload(), hdr, ownerID); st == http.StatusOK {
 			answer, _ = req.Answer(stored(), true)
+		} else {
+			refreshStatus = st
+			refreshErr = firstNonEmpty(strField(body["message"]), strField(body["error"]), fmt.Sprintf("HTTP %d", st))
 		}
 	}
 	out := map[string]any{}
@@ -346,6 +355,19 @@ func (h *RouteHandler) ExecuteSalaries(ctx context.Context, payload map[string]a
 	if err != nil {
 		status = http.StatusInternalServerError
 		return map[string]any{"ok": false, "error": "internal_error"}, status
+	}
+	if refreshErr != "" {
+		if n, _ := out["matched"].(float64); n == 0 {
+			out["ok"] = false
+			out["error"] = "refresh_failed"
+			out["message"] = refreshErr
+			status = firstPositiveStatus(refreshStatus, http.StatusBadGateway)
+		} else {
+			out["refreshError"] = refreshErr
+		}
+	}
+	if payload["includeMarkdown"] == false {
+		delete(out, "markdown")
 	}
 	return out, status
 }

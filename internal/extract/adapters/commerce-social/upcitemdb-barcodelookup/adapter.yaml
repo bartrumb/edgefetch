@@ -332,7 +332,7 @@ dslV2:
             - title
             - gtin
       each:
-        template: 1	{title}	{gtin}	{brand}	{model}	{category}	{lp}	{hp}
+        template: "1\t{title}\t{gtin}\t{brand}\t{model}\t{category}\t{lp}\t{hp}"
         whenVars:
           - rowOk
     firstTuple:
@@ -1535,7 +1535,7 @@ routes:
                 - title
                 - gtin
           each:
-            template: 1	{title}	{gtin}	{formats}	{brand}	{mpn}	{category}
+            template: "1\t{title}\t{gtin}\t{formats}\t{brand}\t{mpn}\t{category}"
             whenVars:
               - rowOk
         firstTuple:

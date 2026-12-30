@@ -474,13 +474,19 @@ func (t *pipeCDPTransport) close() error {
 }
 
 // cdpConn multiplexes Chrome DevTools Protocol JSON-RPC 2.0 calls and async events over a pipe or WebSocket transport.
+type cdpSub struct {
+	ch     chan cdpEvent
+	keep   func(cdpEvent) bool
+	onDrop func()
+}
+
 type cdpConn struct {
 	tr     cdpTransport
 	nextID atomic.Int64
 
 	mu      sync.Mutex
 	pending map[int64]chan cdpEnvelope
-	subs    map[int]chan cdpEvent
+	subs    map[int]cdpSub
 	nextSub int
 	closed  bool
 	closeCh chan struct{}
@@ -495,7 +501,7 @@ func newCDPConn(tr cdpTransport) *cdpConn {
 	c := &cdpConn{
 		tr:      tr,
 		pending: make(map[int64]chan cdpEnvelope),
-		subs:    make(map[int]chan cdpEvent),
+		subs:    make(map[int]cdpSub),
 		closeCh: make(chan struct{}),
 	}
 	go c.readLoop()
@@ -624,24 +630,41 @@ func (c *cdpConn) readLoop() {
 		}
 		if env.Method != "" {
 			ev := cdpEvent{SessionID: env.SessionID, Method: env.Method, Params: env.Params}
+			var dropped []func()
 			c.mu.Lock()
 			for _, sub := range c.subs {
+				if sub.keep != nil && !sub.keep(ev) {
+					continue
+				}
 				select {
-				case sub <- ev:
+				case sub.ch <- ev:
 				default:
+					if sub.onDrop != nil {
+						dropped = append(dropped, sub.onDrop)
+					}
 				}
 			}
 			c.mu.Unlock()
+			for _, fn := range dropped {
+				fn()
+			}
 		}
 	}
 }
 
 func (c *cdpConn) subscribe() (<-chan cdpEvent, func()) {
-	ch := make(chan cdpEvent, 64)
+	return c.subscribeFiltered(64, nil, nil)
+}
+
+func (c *cdpConn) subscribeFiltered(bufSize int, keep func(cdpEvent) bool, onDrop func()) (<-chan cdpEvent, func()) {
+	if bufSize <= 0 {
+		bufSize = 256
+	}
+	ch := make(chan cdpEvent, bufSize)
 	c.mu.Lock()
 	id := c.nextSub
 	c.nextSub++
-	c.subs[id] = ch
+	c.subs[id] = cdpSub{ch: ch, keep: keep, onDrop: onDrop}
 	c.mu.Unlock()
 	return ch, func() {
 		c.mu.Lock()

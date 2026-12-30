@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -209,23 +210,71 @@ func (r *Renderer) sessionByTarget(targetID string) *retainedSession {
 	return sess
 }
 
+func (r *Renderer) sessionByContext(browserContextID string) *retainedSession {
+	if r == nil || browserContextID == "" {
+		return nil
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	for _, sess := range r.activeByTarget {
+		if sess != nil && sess.browserContextID == browserContextID {
+			return sess
+		}
+	}
+	return nil
+}
+
+func (r *Renderer) noteBrowserGuardOverflow() {
+	if r == nil {
+		return
+	}
+	err := errors.New("browser document guard event queue overflowed; failing closed")
+	r.mu.Lock()
+	sessions := make([]*retainedSession, 0, len(r.activeByTarget))
+	for _, s := range r.activeByTarget {
+		if s != nil {
+			sessions = append(sessions, s)
+		}
+	}
+	r.mu.Unlock()
+	for _, s := range sessions {
+		s.setRobotsBlocked(err)
+	}
+}
+
 // enableBrowserDocumentGuardLocked installs browser-level CDP target discovery and Document request interception
 // on a freshly launched Chromium process. It blocks unsolicited popup targets (e.g. target="_blank" links) before
 // they can send network requests and checks cross-origin iframe (OOPIF) Document requests against SSRF and robots.txt.
-func (r *Renderer) enableBrowserDocumentGuardLocked(ctx context.Context, cdp *cdpConn) {
+func (r *Renderer) enableBrowserDocumentGuardLocked(ctx context.Context, cdp *cdpConn) error {
 	if r == nil || cdp == nil {
-		return
+		return nil
 	}
-	events, unsub := cdp.subscribe()
+	events, unsub := cdp.subscribeFiltered(
+		1024,
+		func(ev cdpEvent) bool {
+			if ev.SessionID != "" {
+				return false
+			}
+			return ev.Method == "Target.targetCreated" || ev.Method == "Target.targetDestroyed" || ev.Method == "Fetch.requestPaused"
+		},
+		r.noteBrowserGuardOverflow,
+	)
 	gctx, gcancel := context.WithTimeout(ctx, 2*time.Second)
 	defer gcancel()
-	_ = cdp.call(gctx, "", "Target.setDiscoverTargets", map[string]any{"discover": true}, nil)
-	_ = cdp.call(gctx, "", "Fetch.enable", map[string]any{
+	if err := cdp.call(gctx, "", "Target.setDiscoverTargets", map[string]any{"discover": true}, nil); err != nil {
+		unsub()
+		return fmt.Errorf("enable browser target discovery: %w", err)
+	}
+	if err := cdp.call(gctx, "", "Fetch.enable", map[string]any{
 		"patterns": []map[string]any{
 			{"urlPattern": "*", "resourceType": "Document", "requestStage": "Request"},
 		},
-	}, nil)
+	}, nil); err != nil {
+		unsub()
+		return fmt.Errorf("enable browser document guard: %w", err)
+	}
 	go r.runBrowserDocumentGuard(cdp, events, unsub)
+	return nil
 }
 
 func (r *Renderer) runBrowserDocumentGuard(cdp *cdpConn, events <-chan cdpEvent, unsub func()) {
@@ -247,30 +296,46 @@ func (r *Renderer) runBrowserDocumentGuard(cdp *cdpConn, events <-chan cdpEvent,
 			case "Target.targetCreated":
 				var tc struct {
 					TargetInfo struct {
-						TargetID string `json:"targetId"`
-						Type     string `json:"type"`
-						URL      string `json:"url"`
-						OpenerID string `json:"openerId"`
+						TargetID         string `json:"targetId"`
+						Type             string `json:"type"`
+						URL              string `json:"url"`
+						OpenerID         string `json:"openerId"`
+						BrowserContextID string `json:"browserContextId"`
 					} `json:"targetInfo"`
 				}
 				if json.Unmarshal(ev.Params, &tc) != nil || tc.TargetInfo.TargetID == "" {
 					continue
 				}
-				if tc.TargetInfo.Type != "page" || tc.TargetInfo.OpenerID == "" {
+				if tc.TargetInfo.Type != "page" {
+					continue
+				}
+				openerID := tc.TargetInfo.OpenerID
+				var openerSess *retainedSession
+				if openerID != "" {
+					openerSess = r.sessionByTarget(openerID)
+				}
+				if ctxSess := r.sessionByContext(tc.TargetInfo.BrowserContextID); ctxSess != nil && ctxSess.targetID != "" && tc.TargetInfo.TargetID != ctxSess.targetID {
+					if openerID == "" {
+						openerID = ctxSess.targetID
+					}
+					if openerSess == nil {
+						openerSess = ctxSess
+					}
+				}
+				if openerID == "" {
 					continue
 				}
 				mu.Lock()
 				if len(popupOpeners) >= 256 {
 					clear(popupOpeners)
 				}
-				popupOpeners[tc.TargetInfo.TargetID] = tc.TargetInfo.OpenerID
+				popupOpeners[tc.TargetInfo.TargetID] = openerID
 				prevErr, hasPrevErr := recentBlockErr[tc.TargetInfo.TargetID]
 				if hasPrevErr {
 					delete(recentBlockErr, tc.TargetInfo.TargetID)
 				}
 				mu.Unlock()
 
-				openerSess := r.sessionByTarget(tc.TargetInfo.OpenerID)
 				if hasPrevErr {
 					if openerSess != nil {
 						openerSess.setRobotsBlocked(prevErr)

@@ -56,8 +56,9 @@ type domainSearch struct {
 	tried  []string
 	found  []*DiscoveredATSBoard
 	// challenged are guessed boards that answered with a bot challenge: neither a board nor proof that there is none.
-	challenged []string
-	overBudget bool
+	challenged   []string
+	overBudget   bool
+	searchFailed bool
 }
 
 type boardGuess struct{ platform, slug, url string }
@@ -264,6 +265,13 @@ func (d *domainSearch) searchBoards() {
 			`site:jobs.lever.co OR site:apply.workable.com OR site:jobs.smartrecruiters.com OR site:icims.com) "` + d.slug + `"`,
 		MaxResults: 10, Mode: d.opts.SearchMode,
 	})
+	if reply.backendDown() {
+		d.searchFailed = true
+		if !slices.Contains(d.sourceWarnings, FallbackSearchWarningBackendUnavailable) {
+			d.sourceWarnings = append(d.sourceWarnings, FallbackSearchWarningBackendUnavailable)
+		}
+		return
+	}
 	var links []string
 	for _, h := range reply.Hits {
 		if u := trimSpaceJS(h.URL); strings.HasPrefix(u, "https://") {
@@ -298,6 +306,9 @@ func (d *domainSearch) reportNotFound() {
 	case len(d.challenged) > 0:
 		d.note(fmt.Sprintf(`No ATS job board confirmed for "%s": %d of %d candidates answered with a bot challenge, so a board may exist there.`,
 			d.domain, len(d.challenged), len(d.tried)))
+	case d.searchFailed:
+		d.note(fmt.Sprintf(`No ATS job board confirmed for "%s": the ATS web search backend was unavailable after probing %d candidates.`,
+			d.domain, len(d.tried)))
 	default:
 		d.note(fmt.Sprintf(`No ATS job board discovered for "%s" after probing %d candidates.`, d.domain, len(d.tried)))
 	}

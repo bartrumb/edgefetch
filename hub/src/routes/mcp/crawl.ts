@@ -28,6 +28,7 @@ export function crawlTool(c: RouteContext): NonNullable<McpServerDeps['executeCr
           crawlId: plan.existingId,
           userId: userId ?? '',
           visibility: cRes.visibility ?? '',
+          crawlStatus: cRes.crawlStatus ?? '',
         });
       }
       const st = await getCrawlJobStatus({

@@ -56,6 +56,7 @@ export async function connectAgentMcps(params: {
   selfHost: string | undefined;
   accessPolicy: AccessPolicyStore | undefined;
   accessPolicyCacheKey: string | object | undefined;
+  userAgent?: string;
 }): Promise<AgentMcps> {
   const { wishes, userId, vaultStore, selfHost, accessPolicy, accessPolicyCacheKey: cacheKey } = params;
   let rows: StoredMcpServerRow[] = [];
@@ -106,6 +107,7 @@ export async function connectAgentMcps(params: {
     vaultMasterKey: params.vaultMasterKey,
     fetchFn: params.fetchFn,
     ...(selfHost ? { selfHost } : {}),
+    ...(params.userAgent ? { userAgent: params.userAgent } : {}),
     ...(accessPolicy ? { accessPolicy, ...(cacheKey !== undefined ? { accessPolicyCacheKey: cacheKey } : {}) } : {}),
   });
   return { servers, routed, query, scrape };

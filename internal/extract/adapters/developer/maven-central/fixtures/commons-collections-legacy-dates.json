@@ -1,0 +1,6 @@
+{
+  "adapterId": "maven-central",
+  "mode": "twin",
+  "inputUrl": "https://central.sonatype.com/artifact/commons-collections/commons-collections",
+  "mockPayload": "{\"responseHeader\":{\"status\":0},\"response\":{\"numFound\":18,\"start\":0,\"docs\":[{\"id\":\"commons-collections:commons-collections:20040616\",\"g\":\"commons-collections\",\"a\":\"commons-collections\",\"v\":\"20040616\",\"p\":\"jar\",\"timestamp\":1131484214000,\"ec\":[\".jar\",\".pom\"]},{\"id\":\"commons-collections:commons-collections:20031027.000000\",\"g\":\"commons-collections\",\"a\":\"commons-collections\",\"v\":\"20031027.000000\",\"p\":\"jar\",\"timestamp\":1131484100000,\"ec\":[\".jar\",\".pom\"]},{\"id\":\"commons-collections:commons-collections:4.0-alpha1\",\"g\":\"commons-collections\",\"a\":\"commons-collections\",\"v\":\"4.0-alpha1\",\"p\":\"jar\",\"timestamp\":1370000000000,\"ec\":[\".jar\",\".pom\"]},{\"id\":\"commons-collections:commons-collections:3.2.2\",\"g\":\"commons-collections\",\"a\":\"commons-collections\",\"v\":\"3.2.2\",\"p\":\"jar\",\"timestamp\":1447349593000,\"ec\":[\"-sources.jar\",\"-javadoc.jar\",\".jar\",\".pom\"]}]}}"
+}

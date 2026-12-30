@@ -366,7 +366,10 @@ test('read_artifact gives the same 404 for a missing artifact everywhere', async
   );
   const mcpMissRpc = (await mcpMissRes.json()) as { result: { isError?: boolean; content: Array<{ text: string }> } };
   assert.equal(mcpMissRpc.result.isError, true);
-  assert.deepEqual(JSON.parse(mcpMissRpc.result.content[0]!.text), {
+  const mcpMissBody = JSON.parse(mcpMissRpc.result.content[0]!.text) as Record<string, unknown>;
+  assert.equal(typeof mcpMissBody.durationMs, 'number');
+  delete mcpMissBody.durationMs;
+  assert.deepEqual(mcpMissBody, {
     ok: false,
     status: 404,
     via: 'hub',

@@ -97,7 +97,8 @@ func (g gitHubSource) document(text, pageURL string) *extract.FormattedPayloadDo
 	ext := strings.TrimPrefix(strings.ToLower(path.Ext(g.title)), ".")
 	switch ext {
 	case "md", "mdx", "markdown":
-		return &extract.FormattedPayloadDoc{Title: g.title, Markdown: text}
+		title, desc, body := extract.OriginMarkdown(text)
+		return &extract.FormattedPayloadDoc{Title: firstNonEmpty(title, g.title), Description: desc, Markdown: body}
 	case "ipynb", "json":
 		body := strings.TrimPrefix(text, "\ufeff")
 		for _, format := range []func(string, string) *extract.FormattedPayloadDoc{extract.FormatJupyterNotebookToMarkdown, extract.FormatOpenAPISpecToMarkdown} {
@@ -158,7 +159,7 @@ func (h *RouteHandler) gitHubAnswer(ctx context.Context, r scrapeRun) *scrapeAns
 	out := map[string]any{
 		"ok": true, "cached": false, "pipelineVersion": scrapePipelineVersion, "url": r.u, "finalUrl": r.u,
 		"sourceUsed": "adapter_twin", "sourceUrl": src.url,
-		"status": res.Status, "via": via, "markdown": md, "text": extract.SanitizeScrapedMarkdown(text), "metadata": meta,
+		"status": res.Status, "via": via, "markdown": md, "text": md, "metadata": meta,
 		"contentSha256": sha256HexStr(text),
 	}
 	return finishedAnswer(h.finishScrape(ctx, out, answerSource{rawBody: text}, r.req, r.opts, r.u, r.ownerID, ""), via, "")

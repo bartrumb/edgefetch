@@ -16,10 +16,10 @@ domains:
   - www.canecreek.com
 auth_mode: html
 exampleUrls:
-  - "https://www.wolftoothcomponents.com/collections/chainrings"
-  - "https://www.ohlins.com/en-us/bicycle"
-  - "https://www.pushindustries.com/products/elevensix"
   - "https://www.canecreek.com/collections/headsets"
+  - "https://www.pushindustries.com/products/elevensix"
+  - "https://www.ohlins.com/en-us/bicycle"
+  - "https://www.wolftoothcomponents.com/collections/chainrings"
 
 htmlRoutes:
   - id: suspension-cockpit-compat

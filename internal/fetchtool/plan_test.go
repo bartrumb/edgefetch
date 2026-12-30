@@ -55,6 +55,9 @@ func TestKindAndAccept(t *testing.T) {
 	if p := planURL(map[string]any{"url": "https://example.com/a", "kind": "json", "accept": "anything"}); p.Problem != "" || p.Requests[0].Accept != "" {
 		t.Errorf("json ignores accept: %+v", p)
 	}
+	if p := planURL(map[string]any{"url": "https://api.github.com/repos/a/b", "kind": "json", "accept": "application/vnd.github+json"}); p.Problem != "" || p.Requests[0].Accept != "application/vnd.github+json" {
+		t.Errorf("json forwards json-family accept: %+v", p)
+	}
 }
 
 func TestRefusedCalls(t *testing.T) {

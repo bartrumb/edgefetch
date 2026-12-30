@@ -129,6 +129,14 @@ export async function handleOwnerTokenLogin(c: AdminSignInContext): Promise<Resp
         ownerSecret: ownerSecret ?? '',
         clientIp,
       });
+      const locked = await deps.oauthStore.checkAuthLockout(
+        `admin:${clientIp}`,
+        now,
+        oauthLimits().maxFailedLogins,
+      );
+      if (!locked.allowed) {
+        return renderRefusal(pageRefusal('login', 'rate_limited', locked.retryAfterSec), locked.retryAfterSec);
+      }
       if (!decision.ok) {
         if (decision.recordFailure) {
           const lock = await deps.oauthStore.recordAuthFailure(decision.bucket!, now, decision.windowMs!, decision.maxFailures!);
@@ -137,6 +145,7 @@ export async function handleOwnerTokenLogin(c: AdminSignInContext): Promise<Resp
         return renderRefusal(decision.refusal!);
       }
 
+      // Lockout is checked before clearing so a locked-out IP cannot bypass 429 or oracle-probe tokens.
       await deps.oauthStore.clearAuthFailures(decision.bucket!);
       const minted = await createAdminSessionValue(signingSecret);
       const headers = new Headers({

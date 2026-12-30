@@ -1,0 +1,12 @@
+{
+  "adapterId": "artifact-hub",
+  "mode": "twin",
+  "inputUrl": "https://artifacthub.io/packages/helm/ingress-nginx/ingress-nginx/4.15.1",
+  "expectedFetchUrl": "https://artifacthub.io/api/v1/packages/helm/ingress-nginx/ingress-nginx/4.15.1",
+  "mockPayload": "{\"package_id\":\"625a0f57-5ab0-44ea-91ac-5e8cd8234ad0\",\"name\":\"ingress-nginx\",\"normalized_name\":\"ingress-nginx\",\"category\":5,\"category_display_name\":\"Networking\",\"is_operator\":false,\"description\":\"Ingress controller for Kubernetes using NGINX as a reverse proxy and load balancer\",\"logo_image_id\":\"282abebe-66ad-46f7-991d-abdb72ca01b7\",\"keywords\":[\"ingress\",\"nginx\"],\"home_url\":\"https://github.com/kubernetes/ingress-nginx\",\"links\":[{\"url\":\"https://github.com/kubernetes/ingress-nginx\",\"name\":\"source\"}],\"security_report_created_at\":1798552377,\"data\":{\"type\":\"\",\"apiVersion\":\"v2\",\"kubeVersion\":\">=1.21.0-0\"},\"version\":\"4.15.1\",\"app_version\":\"1.15.1\",\"digest\":\"3eff0bd18151d6e6b1c441463410571443dda1ac78292cb189346628de784f0c\",\"deprecated\":false,\"contains_security_updates\":false,\"prerelease\":false,\"signed\":false,\"containers_images\":[{\"name\":\"\",\"image\":\"registry.k8s.io/ingress-nginx/controller:v1.15.1@sha256:594ceea76b01c592858f803f9ff4d2cb40542cae2060410b2c95f75907d659e1\",\"whitelisted\":false}],\"all_containers_images_whitelisted\":false,\"has_values_schema\":false,\"has_changelog\":true,\"changes\":[{\"description\":\"Update Ingress-Nginx version controller-v1.15.1\"}],\"ts\":1773954977,\"repository\":{\"repository_id\":\"e4472a48-5830-41fb-987b-73e06c7f9b3c\",\"name\":\"ingress-nginx\",\"display_name\":\"ingress-nginx\",\"url\":\"https://kubernetes.github.io/ingress-nginx\",\"private\":false,\"kind\":0,\"verified_publisher\":false,\"official\":false,\"scanner_disabled\":false,\"organization_name\":\"kubernetes\",\"organization_display_name\":\"Kubernetes\"},\"stats\":{\"subscriptions\":462,\"webhooks\":52},\"production_organizations_count\":24,\"readme\":\"# ingress-nginx\\n\\nIngress controller for Kubernetes using NGINX.\"}",
+  "expectTitleIncludes": "ingress-nginx",
+  "expectMarkdownIncludes": [
+    "ingress-nginx",
+    "4.15.1"
+  ]
+}

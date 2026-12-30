@@ -69,12 +69,8 @@ function openConnectPanel(opts) {
   }
 
   if (opts.remoteUrl && oauthBanner) {
-    fetch('/admin/api/mcp/probe', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-csrf-token': CSRF },
-      body: JSON.stringify({ remoteUrl: opts.remoteUrl }),
-    }).then((r) => r.json()).then((probe) => {
-      if (probe && probe.supported) {
+    adminApi('POST', '/admin/api/mcp/probe', { remoteUrl: opts.remoteUrl }).then(({ status, out: probe }) => {
+      if (status < 400 && probe && probe.supported) {
         oauthBanner.style.display = 'flex';
       }
     }).catch(() => {});
@@ -99,40 +95,32 @@ el('mcp-form-close-btn').addEventListener('click', () => { el('mcp-connect-panel
 
 el('mc-test-btn').addEventListener('click', async () => {
   el('mc-status').textContent = 'Testing initialize + tools/list...';
-  const res = await fetch('/admin/api/mcp/test', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', 'x-csrf-token': CSRF },
-    body: JSON.stringify({
-      remoteUrl: el('mc-url').value.trim(),
-      transport: el('mc-transport').value,
-      bearerToken: el('mc-bearer').value.trim() || undefined,
-      headers: collectSecretHeadersFromForm(),
-    }),
+  const { status, out } = await adminApi('POST', '/admin/api/mcp/test', {
+    remoteUrl: el('mc-url').value.trim(),
+    transport: el('mc-transport').value,
+    bearerToken: el('mc-bearer').value.trim() || undefined,
+    headers: collectSecretHeadersFromForm(),
   });
-  const out = await res.json();
+  if (status === 401) { location.reload(); return; }
   el('mc-test-out').style.display = 'block';
   el('mc-test-out').textContent = JSON.stringify(out, null, 2);
-  el('mc-status').textContent = out.ok ? ('Verified ' + out.toolCount + ' tools!') : ('Error: ' + (out.message || out.error));
+  el('mc-status').textContent = status < 400 && out.ok ? ('Verified ' + out.toolCount + ' tools!') : ('Error: ' + (out.message || out.error || ('HTTP ' + status)));
 });
 
 el('mcp-connect-form').addEventListener('submit', async (ev) => {
   ev.preventDefault();
   el('mc-status').textContent = 'Encrypting & verifying...';
-  const res = await fetch('/admin/api/mcp/connect', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', 'x-csrf-token': CSRF },
-    body: JSON.stringify({
-      name: el('mc-name').value.trim(),
-      slug: el('mc-slug').value.trim(),
-      remoteUrl: el('mc-url').value.trim(),
-      transport: el('mc-transport').value,
-      domains: el('mc-domains').value.split(',').map((s) => s.trim()).filter(Boolean),
-      bearerToken: el('mc-bearer').value.trim() || undefined,
-      headers: collectSecretHeadersFromForm(),
-    }),
+  const { status, out } = await adminApi('POST', '/admin/api/mcp/connect', {
+    name: el('mc-name').value.trim(),
+    slug: el('mc-slug').value.trim(),
+    remoteUrl: el('mc-url').value.trim(),
+    transport: el('mc-transport').value,
+    domains: el('mc-domains').value.split(',').map((s) => s.trim()).filter(Boolean),
+    bearerToken: el('mc-bearer').value.trim() || undefined,
+    headers: collectSecretHeadersFromForm(),
   });
-  const out = await res.json();
-  if (out.ok) {
+  if (status === 401) { location.reload(); return; }
+  if (status < 400 && out.ok) {
     el('mc-bearer').value = '';
     el('mc-hdr-val').value = '';
     el('mcp-connect-panel').style.display = 'none';
@@ -145,21 +133,23 @@ el('mcp-connect-form').addEventListener('submit', async (ev) => {
 el('mcp-conn-tbody').addEventListener('click', async (ev) => {
   const disc = ev.target.closest('[data-mcp-disconnect]');
   if (disc) {
-    await fetch('/admin/api/mcp/disconnect', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-csrf-token': CSRF },
-      body: JSON.stringify({ slug: disc.getAttribute('data-mcp-disconnect') }),
-    });
+    const { status, out } = await adminApi('POST', '/admin/api/mcp/disconnect', { slug: disc.getAttribute('data-mcp-disconnect') });
+    if (status === 401) { location.reload(); return; }
+    if (status >= 400) {
+      el('mc-status').textContent = out.message || out.error || ('Disconnect failed (HTTP ' + status + ')');
+      return;
+    }
     await connectorsChanged();
     return;
   }
   const retest = ev.target.closest('[data-mcp-retest]');
   if (retest) {
-    await fetch('/admin/api/mcp/test', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-csrf-token': CSRF },
-      body: JSON.stringify({ slug: retest.getAttribute('data-mcp-retest') }),
-    });
+    const { status, out } = await adminApi('POST', '/admin/api/mcp/test', { slug: retest.getAttribute('data-mcp-retest') });
+    if (status === 401) { location.reload(); return; }
+    if (status >= 400) {
+      el('mc-status').textContent = out.message || out.error || ('Retest failed (HTTP ' + status + ')');
+      return;
+    }
     await loadState();
     return;
   }
@@ -185,9 +175,9 @@ async function searchMcpRegistry() {
   const remOnly = el('mcp-reg-remote').checked;
   const grid = el('mcp-reg-grid');
   grid.innerHTML = '<div class="muted">Searching Official MCP Registry &amp; Glama...</div>';
-  const res = await fetch('/admin/api/mcp/registry?q=' + encodeURIComponent(q) + '&remoteOnly=' + (remOnly ? 'true' : 'false'));
-  const out = await res.json();
-  lastRegistryResults = out.servers || [];
+  const { status, out } = await adminApi('GET', '/admin/api/mcp/registry?q=' + encodeURIComponent(q) + '&remoteOnly=' + (remOnly ? 'true' : 'false'));
+  if (status === 401) { location.reload(); return; }
+  lastRegistryResults = Array.isArray(out.servers) ? out.servers : [];
   const glamaNote = out.sourceStatus && out.sourceStatus.glama === 'disabled'
     ? '<div class="muted" style="grid-column:1/-1;font-size:0.76rem">Glama directory not searched: set the GLAMA_API_KEY secret to include it.</div>'
     : '';

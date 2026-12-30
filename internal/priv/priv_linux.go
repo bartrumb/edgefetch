@@ -256,12 +256,13 @@ func prepareHubDataDirWith(
 		if oErr != nil {
 			return oErr
 		}
-		if exists {
-			lErr := lockDownFDWithOwner(cleanHub, hfd, openSt, nonrootUID, nonrootUID, 0o700, chownFn, chmodFn)
-			_ = syscall.Close(hfd)
-			if lErr != nil {
-				return lErr
-			}
+		if !exists {
+			return fmt.Errorf("hub data directory %s vanished after mkdir", cleanHub)
+		}
+		lErr := lockDownFDWithOwner(cleanHub, hfd, openSt, nonrootUID, nonrootUID, 0o700, chownFn, chmodFn)
+		_ = syscall.Close(hfd)
+		if lErr != nil {
+			return lErr
 		}
 		return nil
 	}
@@ -286,6 +287,15 @@ func prepareHubDataDirWith(
 				return fmt.Errorf("chown %s: %w", cleanHub, cErr)
 			}
 		}
+		if hst.Mode&0o777 != 0o700 {
+			if chmodFn != nil {
+				if cErr := chmodFn(cleanHub, 0o700); cErr != nil {
+					return fmt.Errorf("chmod %s: %w", cleanHub, cErr)
+				}
+			} else if cErr := os.Chmod(cleanHub, 0o700); cErr != nil {
+				return fmt.Errorf("chmod %s: %w", cleanHub, cErr)
+			}
+		}
 		return nil
 	}
 
@@ -298,14 +308,12 @@ func prepareHubDataDirWith(
 	if oErr != nil {
 		return oErr
 	}
-	if exists {
-		lErr := lockDownFDWithOwner(cleanHub, hfd, openSt, nonrootUID, nonrootUID, 0o700, chownFn, chmodFn)
-		_ = syscall.Close(hfd)
-		if lErr != nil {
-			return lErr
-		}
+	if !exists {
+		return fmt.Errorf("hub data directory %s vanished before lockdown", cleanHub)
 	}
-	return nil
+	lErr := lockDownFDWithOwner(cleanHub, hfd, openSt, nonrootUID, nonrootUID, 0o700, chownFn, chmodFn)
+	_ = syscall.Close(hfd)
+	return lErr
 }
 
 func lockDownSecretPathsWith(
@@ -419,10 +427,24 @@ func DropRoot() error {
 
 func dropRootWith(d privDeps) error {
 	if d.geteuid() != 0 {
+		if d.getegid() == 0 || d.getgid() == 0 {
+			return errors.New("refusing to run as non-root UID with root GID/EGID 0")
+		}
+		if groups, gErr := d.getgroups(); gErr == nil {
+			for _, g := range groups {
+				if g == 0 {
+					return errors.New("refusing to run as non-root UID with supplementary group 0")
+				}
+			}
+		}
 		// Best-effort hardening when started directly as unprivileged UID (e.g. USER 65532 or su-exec 65532:65532);
-		// ignores ENOTSUP when running under `go test -race` (CGO_ENABLED=1).
-		_ = d.setNoNewPrivs()
-		_ = d.setDumpableZero()
+		// ignores ENOTSUP/EOPNOTSUPP when running under `go test -race` (CGO_ENABLED=1).
+		if errno := d.setNoNewPrivs(); errno != 0 && errno != syscall.ENOTSUP && errno != syscall.EOPNOTSUPP {
+			return fmt.Errorf("prctl(PR_SET_NO_NEW_PRIVS): %w", errno)
+		}
+		if errno := d.setDumpableZero(); errno != 0 && errno != syscall.ENOTSUP && errno != syscall.EOPNOTSUPP {
+			return fmt.Errorf("prctl(PR_SET_DUMPABLE): %w", errno)
+		}
 		return nil
 	}
 	// Prevent any future `execve` across ALL Go runtime OS threads from gaining privileges via setuid/file-cap bits.

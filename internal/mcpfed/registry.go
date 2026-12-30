@@ -2,6 +2,7 @@ package mcpfed
 
 import (
 	"encoding/json"
+	"errors"
 	stdhtml "html"
 	"sort"
 	"strings"
@@ -10,6 +11,8 @@ import (
 
 	"github.com/bartrumb/edgefetch/v2/internal/htmlquote"
 )
+
+var errUnexpectedRegistryPayload = errors.New("unexpected registry payload format")
 
 const (
 	// OfficialMCPRegistryURL is the upstream Official Model Context Protocol Registry v0 endpoint.
@@ -336,8 +339,9 @@ func parsePackagesArray(rawPackages any) []MCPPackageSpec {
 }
 
 func extractServerListFromPayload(rawJSON json.RawMessage) ([]any, error) {
-	if len(strings.TrimSpace(string(rawJSON))) == 0 || strings.TrimSpace(string(rawJSON)) == "null" {
-		return []any{}, nil
+	trimmed := strings.TrimSpace(string(rawJSON))
+	if trimmed == "" || trimmed == "null" {
+		return nil, nil
 	}
 	parsedAny, err := ParseOrderedJSON(rawJSON, 32)
 	if err != nil {
@@ -350,8 +354,9 @@ func extractServerListFromPayload(rawJSON json.RawMessage) ([]any, error) {
 		if arr, hasSrv := obj.GetArray("servers"); hasSrv {
 			return arr, nil
 		}
+		return nil, errUnexpectedRegistryPayload
 	}
-	return []any{}, nil
+	return nil, errUnexpectedRegistryPayload
 }
 
 func extractSafeRepoURL(srv OrderedObject, selfHost string) string {
@@ -791,6 +796,16 @@ func ParsePulseMCPRegistryPayload(rawBody string, selfHost string) ([]Normalized
 
 	// HTML directory fallback (`https://www.pulsemcp.com/servers`)
 	anchors := extractPulseMCPAnchors(trimmed, 250)
+	if len(anchors) == 0 {
+		lowBody := strings.ToLower(trimmed)
+		if !strings.Contains(lowBody, "<html") && !strings.Contains(lowBody, "<!doctype html") && !strings.Contains(lowBody, "<a ") {
+			return nil, errUnexpectedRegistryPayload
+		}
+		if !strings.Contains(lowBody, "pulsemcp") {
+			return nil, errUnexpectedRegistryPayload
+		}
+		return []NormalizedMCPRegistryEntry{}, nil
+	}
 	entries := make([]NormalizedMCPRegistryEntry, 0, min(len(anchors), 100))
 	seenSlugs := make(map[string]bool, 64)
 	for _, m := range anchors {
@@ -803,20 +818,14 @@ func ParsePulseMCPRegistryPayload(rawBody string, selfHost string) ([]Normalized
 		if slug == "" || seenSlugs[slug] {
 			continue
 		}
-		inner := stripHTMLTagsQuoteAware(m[1])
-		inner = stdhtml.UnescapeString(inner)
-		inner = cleanPulseMCPCardText(inner)
-		title := truncatePulseTitle(SanitizeManifestString(inner, 280), 140)
-		if title == "" {
-			title = rawSlug
-		}
+		title, desc := extractPulseMCPCardTitleAndDesc(m[1], rawSlug)
 		seenSlugs[slug] = true
 		entries = append(entries, NormalizedMCPRegistryEntry{
 			ID:          rawSlug,
 			Slug:        slug,
 			Name:        rawSlug,
 			Title:       title,
-			Description: "",
+			Description: desc,
 			WebsiteURL:  PulseMCPWebDirectoryURL + "/" + rawSlug,
 			Sources:     []string{"pulsemcp"},
 			TrustTier:   "community",
@@ -833,6 +842,96 @@ func ParsePulseMCPRegistryPayload(rawBody string, selfHost string) ([]Normalized
 	return entries, nil
 }
 
+var (
+	pulseHeadingTagRe = newLazyRegexp(`(?is)<h[2-4]\b[^>]*>(.*?)</h[2-4]>`)
+	pulseRepoLineRe   = newLazyRegexp(`(?i)^(?:https?://)?(?:github\.com|gitlab\.com|npmjs\.com)/[a-z0-9_.-]+(?:/[a-z0-9_.-]+)?$`)
+	pulseHostLineRe   = newLazyRegexp(`(?i)^(?:https?://)?[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+/?$`)
+)
+
+func extractPulseParagraphs(src string, limit int) []string {
+	var out []string
+	low := strings.ToLower(src)
+	pos := 0
+	for pos < len(src) && len(out) < limit {
+		rel := strings.Index(low[pos:], "<p")
+		if rel < 0 {
+			break
+		}
+		openIdx := pos + rel
+		after := openIdx + 2
+		if after < len(src) && src[after] != '>' && src[after] != ' ' && src[after] != '\t' && src[after] != '\n' && src[after] != '\r' && src[after] != '/' {
+			pos = after
+			continue
+		}
+		gtIdx := findTagEnd(src, openIdx)
+		if gtIdx < 0 {
+			break
+		}
+		closeRel := strings.Index(low[gtIdx+1:], "</p>")
+		if closeRel < 0 {
+			break
+		}
+		closeIdx := gtIdx + 1 + closeRel
+		out = append(out, src[gtIdx+1:closeIdx])
+		pos = closeIdx + 4
+	}
+	return out
+}
+
+// extractPulseMCPCardTitleAndDesc splits a PulseMCP directory card's HTML into its heading title and prose
+// description, dropping the bottom stats section and repo-owner subtitle lines before falling back to stripped text.
+func extractPulseMCPCardTitleAndDesc(cardHTML, fallbackSlug string) (string, string) {
+	headerHTML := cardHTML
+	low := strings.ToLower(headerHTML)
+	if cut := strings.Index(low, "<!-- bottom stats section"); cut >= 0 {
+		headerHTML = headerHTML[:cut]
+	} else if cut := strings.Index(low, "border-t border-gray"); cut >= 0 {
+		if divStart := strings.LastIndex(headerHTML[:cut], "<div"); divStart >= 0 {
+			headerHTML = headerHTML[:divStart]
+		}
+	}
+
+	cleanText := func(raw string) string {
+		return cleanPulseMCPCardText(stdhtml.UnescapeString(stripHTMLTagsQuoteAware(raw)))
+	}
+
+	title := ""
+	if hm := pulseHeadingTagRe.FindStringSubmatch(headerHTML); len(hm) >= 2 {
+		title = truncatePulseTitle(SanitizeManifestString(cleanText(hm[1]), 280), 140)
+	}
+
+	desc := ""
+	if paras := extractPulseParagraphs(headerHTML, 6); len(paras) > 0 {
+		var fallbackRepo string
+		for _, rawP := range paras {
+			cand := SanitizeManifestString(cleanText(rawP), 360)
+			if cand == "" || strings.EqualFold(cand, title) {
+				continue
+			}
+			if pulseRepoLineRe.MatchString(cand) || pulseHostLineRe.MatchString(cand) {
+				if fallbackRepo == "" {
+					fallbackRepo = cand
+				}
+				continue
+			}
+			desc = cand
+			break
+		}
+		if desc == "" && title != "" {
+			desc = fallbackRepo
+		}
+	}
+
+	if title == "" {
+		inner := cleanText(headerHTML)
+		title = truncatePulseTitle(SanitizeManifestString(inner, 280), 140)
+	}
+	if title == "" {
+		title = fallbackSlug
+	}
+	return title, desc
+}
+
 var pulseStimulusTokenRe = newLazyRegexp(`(?i)\b[a-z0-9_-]+(?:->[a-z0-9_-]+)?#[a-z][a-z0-9_]*\b`)
 
 // cleanPulseMCPCardText strips leaked StimulusJS action descriptors (e.g. `info-box#pointerEnter`) and collapses spaces.
@@ -841,9 +940,17 @@ func cleanPulseMCPCardText(raw string) string {
 	return strings.Join(strings.Fields(cleaned), " ")
 }
 
-// findTagEnd returns the index of the closing '>' of an HTML tag starting at openIdx, respecting quoted
-// attribute values via htmlquote.OpensValue so '->' inside StimulusJS data-action attributes never ends the tag early.
+// findTagEnd returns the index of the closing '>' of an HTML tag or comment starting at openIdx,
+// handling `<!-- ... -->` comments directly and respecting quoted attribute values via htmlquote.OpensValue
+// so '->' inside StimulusJS data-action attributes never ends a tag early.
 func findTagEnd(src string, openIdx int) int {
+	if strings.HasPrefix(src[openIdx:], "<!--") {
+		end := strings.Index(src[openIdx+4:], "-->")
+		if end < 0 {
+			return -1
+		}
+		return openIdx + 4 + end + 2
+	}
 	var quote byte
 	for i := openIdx + 1; i < len(src); i++ {
 		c := src[i]
@@ -900,8 +1007,8 @@ func stripHTMLTagsQuoteAware(src string) string {
 	return b.String()
 }
 
-// extractPulseMCPAnchors scans HTML in linear time for `<a ... href=".../servers/<slug>">...</a>` anchors,
-// honoring quoted attributes in the opening `<a>` tag so `->` inside `data-action="..."` never corrupts the inner body.
+// extractPulseMCPAnchors scans HTML in strict O(N) linear time for `<a ... href=".../servers/<slug>">...</a>` anchors,
+// skipping HTML comments and non-anchor quoted attributes cleanly and terminating on unclosed anchors instead of rescanning.
 func extractPulseMCPAnchors(src string, limit int) [][2]string {
 	var out [][2]string
 	i := 0
@@ -911,18 +1018,25 @@ func extractPulseMCPAnchors(src string, limit int) [][2]string {
 			break
 		}
 		tagStart := i + lt
-		if tagStart+2 >= len(src) {
+		if tagStart+1 >= len(src) {
 			break
 		}
 		c1 := src[tagStart+1]
-		c2 := src[tagStart+2]
-		if (c1 != 'a' && c1 != 'A') || (c2 != ' ' && c2 != '\t' && c2 != '\n' && c2 != '\r' && c2 != '\f' && c2 != '>') {
+		if !((c1 >= 'a' && c1 <= 'z') || (c1 >= 'A' && c1 <= 'Z') || c1 == '/' || c1 == '!' || c1 == '?') {
 			i = tagStart + 1
 			continue
 		}
 		tagEnd := findTagEnd(src, tagStart)
 		if tagEnd < 0 {
 			break
+		}
+		if tagStart+2 >= len(src) {
+			break
+		}
+		c2 := src[tagStart+2]
+		if (c1 != 'a' && c1 != 'A') || (c2 != ' ' && c2 != '\t' && c2 != '\n' && c2 != '\r' && c2 != '\f' && c2 != '>') {
+			i = tagEnd + 1
+			continue
 		}
 		openTag := src[tagStart : tagEnd+1]
 		i = tagEnd + 1
@@ -934,7 +1048,7 @@ func extractPulseMCPAnchors(src string, limit int) [][2]string {
 		if slug == "" {
 			slug = m[2]
 		}
-		// Scan for the closing `</a>` tag while skipping over any nested tags (quote-aware).
+		// Scan for the closing `</a>` tag while skipping over any nested tags/comments.
 		bodyStart := i
 		closePos := -1
 		for scan := bodyStart; scan < len(src); {
@@ -971,7 +1085,8 @@ func extractPulseMCPAnchors(src string, limit int) [][2]string {
 			scan = nextEnd + 1
 		}
 		if closePos < 0 {
-			continue
+			// No closing `</a>` exists anywhere in the remainder of src; stop instead of rescanning O(N^2).
+			break
 		}
 		out = append(out, [2]string{slug, src[bodyStart:closePos]})
 	}

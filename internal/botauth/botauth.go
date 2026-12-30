@@ -9,6 +9,7 @@
 package botauth
 
 import (
+	"bytes"
 	"crypto/ed25519"
 	"crypto/rand"
 	"crypto/sha256"
@@ -93,7 +94,11 @@ func ParsePrivateKey(encoded string) (ed25519.PrivateKey, error) {
 	case ed25519.SeedSize:
 		return ed25519.NewKeyFromSeed(raw), nil
 	case ed25519.PrivateKeySize:
-		return ed25519.PrivateKey(raw), nil
+		derived := ed25519.NewKeyFromSeed(raw[:ed25519.SeedSize])
+		if !bytes.Equal(derived, raw) {
+			return nil, errors.New("botauth: Ed25519 private key public portion does not match seed")
+		}
+		return derived, nil
 	default:
 		return nil, fmt.Errorf("botauth: expected 32-byte seed or 64-byte Ed25519 private key, got %d bytes", len(raw))
 	}

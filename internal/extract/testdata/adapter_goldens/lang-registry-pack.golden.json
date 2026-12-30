@@ -50,7 +50,7 @@
       "returned": 1,
       "truncated": false
     },
-    "damaged": "901986da4915bf96"
+    "damaged": "0705e03c3e15cbab"
   },
   {
     "fixture": "anaconda-page.json",
@@ -79,7 +79,7 @@
       "returned": 1,
       "truncated": false
     },
-    "damaged": "3207f9b618044f2f"
+    "damaged": "ba35b35f17828259"
   },
   {
     "fixture": "anaconda-prerelease-only.json",
@@ -244,6 +244,32 @@
     "fixture": "default.json",
     "case": "negative:empty-json-object",
     "ok": false
+  },
+  {
+    "fixture": "pub-dev-pinned.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "http 1.2.0 (Dart pub.dev)",
+      "description": "A composable, multi-platform, Future-based API for HTTP requests.",
+      "publishedTime": "2024-01-16T22:46:38.816321Z",
+      "markdown": "# http 1.2.0 (Dart pub.dev)\n\n- **Install**: `dart pub add http:1.2.0`\n- **Version**: `1.2.0`\n- **Published**: 2024-01-16T22:46:38.816321Z\n- **Repository**: https://github.com/dart-lang/http/tree/master/pkgs/http\n\nA composable, multi-platform, Future-based API for HTTP requests.",
+      "links": [
+        "https://pub.dev/packages/http/versions/1.2.0",
+        "https://github.com/dart-lang/http/tree/master/pkgs/http"
+      ],
+      "records": [
+        {
+          "ecosystem": "pub.dev",
+          "name": "http",
+          "publishedAt": "2024-01-16T22:46:38.816321Z",
+          "source": "lang-registry-pack",
+          "url": "https://pub.dev/packages/http/versions/1.2.0",
+          "version": "1.2.0"
+        }
+      ]
+    },
+    "damaged": "e667f01c1ccfc016"
   },
   {
     "fixture": "pubdev-api.json",

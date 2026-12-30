@@ -2,10 +2,13 @@ package hubstore
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"io"
+	"maps"
 	"net/http"
+	"net/url"
 	"slices"
 	"strings"
 	"time"
@@ -186,7 +189,24 @@ func (cfg SearchConfig) askProvider(ctx context.Context, client *http.Client, c 
 		}
 		return outcome{Failure: c.Provider + what}
 	}
-	req, err := http.NewRequestWithContext(ctx, c.Method, c.URL, strings.NewReader(c.Body))
+	targetURL := c.URL
+	parsedURL, parseErr := url.Parse(targetURL)
+	hasCreds := false
+	if parseErr == nil && parsedURL.User != nil {
+		hasCreds = true
+		user := parsedURL.User.Username()
+		pass, _ := parsedURL.User.Password()
+		parsedURL.User = nil
+		targetURL = parsedURL.String()
+		if _, exists := c.Headers["Authorization"]; !exists {
+			c.Headers = maps.Clone(c.Headers)
+			if c.Headers == nil {
+				c.Headers = map[string]string{}
+			}
+			c.Headers["Authorization"] = "Basic " + base64.StdEncoding.EncodeToString([]byte(user+":"+pass))
+		}
+	}
+	req, err := http.NewRequestWithContext(ctx, c.Method, targetURL, strings.NewReader(c.Body))
 	if err != nil {
 		return fail("_request_build_error")
 	}
@@ -194,8 +214,10 @@ func (cfg SearchConfig) askProvider(ctx context.Context, client *http.Client, c 
 		req.Header.Set(k, v)
 	}
 	doClient := client
-	if c.SecretEnv != "" {
-		req.Header.Set(c.SecretHeader, c.SecretPrefix+cfg.secret(c.SecretEnv))
+	if c.SecretEnv != "" || hasCreds || req.Header.Get("Authorization") != "" {
+		if c.SecretEnv != "" {
+			req.Header.Set(c.SecretHeader, c.SecretPrefix+cfg.secret(c.SecretEnv))
+		}
 		doClient = noRedirectHTTPClient(client)
 	}
 	resp, err := doClient.Do(req)

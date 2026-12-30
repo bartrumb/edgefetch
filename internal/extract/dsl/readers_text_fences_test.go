@@ -1,11 +1,17 @@
 package dsl
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestNormalizeBlankLineBeforeFences(t *testing.T) {
 	cases := []struct{ name, in, want string }{
 		{"no fences", "a\nb", "a\nb"},
 		{"fence after paragraph", "Run:\n```sh\nls\n```\nafter", "Run:\n\n```sh\nls\n```\nafter"},
+		{"fence after heading", "# Install\n```html\n<script src=\"lodash.js\"></script>\n```", "# Install\n\n```html\n<script src=\"lodash.js\"></script>\n```"},
+		{"jsx inside paragraph-preceded fence", "Example:\n```jsx\n<App />\n```", "Example:\n\n```jsx\n<App />\n```"},
+		{"blockquote-preceded fence is not split", "> quote\n```html\n<script>x</script>\n```", "> quote\n```html\n<script>x</script>\n```"},
 		{"already blank", "Run:\n\n```\nx\n```", "Run:\n\n```\nx\n```"},
 		{"fence at start", "```\nx\n```", "```\nx\n```"},
 		{"tilde fence", "Text\n~~~json\n{}\n~~~", "Text\n\n~~~json\n{}\n~~~"},
@@ -17,28 +23,40 @@ func TestNormalizeBlankLineBeforeFences(t *testing.T) {
 		{"CRLF", "Run:\r\n```\r\nx\r\n```", "Run:\n\n```\nx\n```"},
 	}
 	for _, tc := range cases {
-		if got := normalizeBlankLineBeforeFences(tc.in); got != tc.want {
+		if got := NormalizeBlankLineBeforeFences(tc.in); got != tc.want {
 			t.Errorf("%s:\n got %q\nwant %q", tc.name, got, tc.want)
 		}
 	}
 }
 
-// Readers that do not opt in see the body unchanged.
-func TestTextSourceBlankLineBeforeFencesIsOptIn(t *testing.T) {
-	body := "# T\n\nRun:\n```sh\nls\n```\n"
-	off, ok := readTextSource(Input{Body: body}, &TextSourceSpec{}, EmitSpec{}, nil)
-	if !ok || off.directDoc == nil {
-		t.Fatalf("plain read failed: %+v", off)
+// Markdown text modes normalize paragraph-interrupting fences by default; non-Markdown code files stay untouched.
+func TestTextSourceNormalizesMarkdownFencesByDefault(t *testing.T) {
+	body := "# T\n\nRun:\n```html\n<script src=\"lodash.js\"></script>\n```\n"
+	defDoc, ok := readTextSource(Input{Body: body}, &TextSourceSpec{}, EmitSpec{}, nil)
+	if !ok || defDoc.directDoc == nil {
+		t.Fatalf("default markdown read failed: %+v", defDoc)
 	}
-	on, ok := readTextSource(Input{Body: body}, &TextSourceSpec{BlankLineBeforeFences: true}, EmitSpec{}, nil)
-	if !ok || on.directDoc == nil {
-		t.Fatalf("opt-in read failed: %+v", on)
+	want := "# T\n\nRun:\n\n```html\n<script src=\"lodash.js\"></script>\n```"
+	if defDoc.directDoc.Markdown != want {
+		t.Fatalf("default markdown read did not preserve fence:\n got: %q\nwant: %q", defDoc.directDoc.Markdown, want)
 	}
-	if off.directDoc.Markdown == on.directDoc.Markdown {
-		t.Fatalf("opt-in should differ from the default:\n%s", on.directDoc.Markdown)
+	nilSpecDoc, ok := readTextSource(Input{Body: body}, nil, EmitSpec{}, nil)
+	if !ok || nilSpecDoc.directDoc == nil || nilSpecDoc.directDoc.Markdown != defDoc.directDoc.Markdown {
+		t.Fatalf("nil spec must match empty spec")
 	}
-	plainWant, _ := readTextSource(Input{Body: body}, nil, EmitSpec{}, nil)
-	if plainWant.directDoc.Markdown != off.directDoc.Markdown {
-		t.Fatalf("an empty spec must match a nil spec")
+
+	codeSrc := "package main\n// Example:\n// ```go\n// fmt.Println()\n// ```\n"
+	codeDoc, ok := readTextSource(
+		Input{Body: codeSrc, Params: map[string]string{"path": "main.go"}},
+		&TextSourceSpec{Mode: "code_or_markdown_by_path", PathParam: "path"},
+		EmitSpec{TitleTemplate: "{path}"},
+		nil,
+	)
+	if !ok || codeDoc.directDoc == nil {
+		t.Fatalf("code read failed: %+v", codeDoc)
+	}
+	if codeDoc.directDoc.Markdown != "# main.go\n\n```go\npackage main\n// Example:\n// ```go\n// fmt.Println()\n// ```\n```" &&
+		!strings.Contains(codeDoc.directDoc.Markdown, "// Example:\n// ```go") {
+		t.Fatalf("code file should not be altered: %q", codeDoc.directDoc.Markdown)
 	}
 }

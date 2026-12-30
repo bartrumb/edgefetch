@@ -47,9 +47,9 @@ func TestCompiledManifestMatchOrderUnchanged(t *testing.T) {
 		htmlRoutes += len(m.HTMLRoutes)
 	}
 
-	// 663 = 674 after removing the 16 broken/blocked/robots adapters recorded in docs/adapters/removed-adapters.json (net -11 twin routes).
-	if twinRoutes != 663 {
-		t.Fatalf("expected 663 twin routes in compiled.json, got %d", twinRoutes)
+	// 668 = 663 + 5 pinned-version package-registry twin routes (crates-io, hex-pm, lang-registry-pack, npm-registry, packagist, rubygems).
+	if twinRoutes != 668 {
+		t.Fatalf("expected 668 twin routes in compiled.json, got %d", twinRoutes)
 	}
 	// 385 = 400 after removing the 16 broken/blocked/robots adapters recorded in docs/adapters/removed-adapters.json (net -15 html routes).
 	if htmlRoutes != 385 {
@@ -160,6 +160,8 @@ func TestCompiledManifestMatchOrderUnchanged(t *testing.T) {
 		// new github-repo adapter resolves GitHub repository and issue pages to api.github.com.
 		"https://github.com/bartrumb/edgefetch": "github-repo",
 		"https://github.com/golang/go/issues/1": "github-repo",
+		// pinned-version Hex.pm route resolves /packages/{pkg}/{ver} to hex.pm/api/packages/{pkg}/releases/{ver}.
+		"https://hex.pm/packages/phoenix/1.7.10": "hex-pm",
 	}
 	// Reviewed twin removals since v2.8.42: these example URLs must now resolve to no twin; the rest of the match is
 	// unchanged.

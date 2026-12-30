@@ -142,8 +142,12 @@ func jsonObjectOf(doc *docformat.Doc, rawBody string) map[string]any {
 	if doc == nil || doc.Kind != docformat.KindJSON {
 		return nil
 	}
+	trimmed := strings.TrimPrefix(rawBody, "\ufeff")
+	if len(trimmed) > jobs.MaxChunkJSONBytes {
+		return nil
+	}
 	var obj map[string]any
-	_ = json.Unmarshal([]byte(strings.TrimPrefix(rawBody, "\ufeff")), &obj)
+	_ = json.Unmarshal([]byte(trimmed), &obj)
 	return obj
 }
 

@@ -91,6 +91,7 @@ func record(ctx context.Context, transport http.RoundTripper, id, pageURL string
 		req = crawl.Request{
 			ID: "record", URL: twin.FetchURL, Kind: twin.Kind, Accept: twin.Accept, Method: twin.Method,
 			RequestBody: twin.RequestBody, ContentType: twin.ContentType, Headers: twin.Headers,
+			UserAgentProfile: twin.UserAgentProfile, MinIntervalMs: twin.MinIntervalMs,
 		}
 	}
 	reply := crawl.ExecuteCall(ctx, crawler, crawl.FetchCall{

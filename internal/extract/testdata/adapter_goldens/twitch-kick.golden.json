@@ -409,7 +409,7 @@
     "doc": {
       "title": "streamer",
       "description": "Bio with [brackets] | pipe and a newline long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long",
-      "markdown": "# streamer\n\n- **Platform**: Kick\n- **Channel**: `streamer`\n- **Followers**: 3\n- **Live Stream**: Live now \\[HD\\] | 4K\n- **Viewers**: 77\n- **URL**: https://kick.com/streamer\n\nBio with [brackets] | pipe and a newline long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long lon…",
+      "markdown": "# streamer\n\n- **Platform**: Kick\n- **Channel**: `streamer`\n- **Followers**: 3\n- **Live Stream**: Live now \\[HD\\] | 4K\n- **Viewers**: 77\n- **URL**: https://kick.com/streamer\n\nBio with [brackets] | pipe and a newline long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long…",
       "links": [
         "https://kick.com/streamer"
       ],
@@ -427,7 +427,7 @@
       "returned": 1,
       "truncated": false
     },
-    "damaged": "d7c6fff9e7a0811f"
+    "damaged": "a86de3a871262509"
   },
   {
     "fixture": "kick-public.json",

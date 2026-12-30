@@ -52,6 +52,12 @@ func distillRecords(root any, baseURL string, maxRecords int) *distilledRecordsR
 	}
 	found := &distilledRecordsResultHydrate{records: records, returned: len(records)}
 	found.readPaging(search.parent)
+	if search.rawLen > len(search.items) {
+		found.truncated = true
+		if !found.hasTotal || search.rawLen > found.total {
+			found.total, found.hasTotal = search.rawLen, true
+		}
+	}
 	found.markdown = table.markdown() + found.pagingNote()
 	return found
 }
@@ -62,6 +68,7 @@ type recordSearch struct {
 	visited    int
 
 	score  int
+	rawLen int
 	items  []map[string]any
 	parent map[string]any // object that holds the array, which may carry paging data
 }
@@ -96,7 +103,7 @@ func (s *recordSearch) consider(items []any, parent map[string]any, key string) 
 	if !ok || s.items != nil && score <= s.score {
 		return
 	}
-	s.score, s.parent = score, parent
+	s.score, s.parent, s.rawLen = score, parent, len(items)
 	s.items = unwrapRecords(items[:min(len(items), s.maxRecords)])
 }
 
@@ -112,7 +119,7 @@ func unwrapRecords(items []any) []map[string]any {
 
 // scoreRecordList judges a sample of the array. Records have a title, and most also have a link or some metadata.
 func scoreRecordList(items []any, key string) (score int, ok bool) {
-	if len(items) < 3 || len(items) > 500 || reNavContainerKeyHydrate.MatchString(key) {
+	if len(items) < 3 || reNavContainerKeyHydrate.MatchString(key) {
 		return 0, false
 	}
 	sampleCount := min(len(items), 25)
@@ -121,7 +128,7 @@ func scoreRecordList(items []any, key string) (score int, ok bool) {
 		return 0, false
 	}
 
-	titles, links, withMeta, titleChars, maxKeys := 0, 0, 0, 0, 0
+	titles, links, withMeta, withSubstantive, titleChars, maxKeys := 0, 0, 0, 0, 0, 0
 	for _, item := range sample {
 		keys := 0
 		for k := range item {
@@ -145,9 +152,17 @@ func scoreRecordList(items []any, key string) (score int, ok bool) {
 		if meta := readCaseInsensitiveScalarHydrate(item, recordMetaKeysHydrate); meta != "" && meta != rawTitle {
 			withMeta++
 		}
+		if hasSubstantiveRecordContent(item, rawTitle) {
+			withSubstantive++
+		}
 	}
 	size := float64(len(sample))
 	if float64(titles)/size < 0.8 || float64(max(links, withMeta))/size < 0.6 {
+		return 0, false
+	}
+	// Linkless arrays (for example Jira field definitions or Confluence editor macros with {id, name, type})
+	// only count as records when most items carry real content fields (date, price, location, or prose summary).
+	if links == 0 && float64(withSubstantive)/size < 0.6 {
 		return 0, false
 	}
 
@@ -201,8 +216,35 @@ func readRecordRow(item map[string]any, baseURL string) (recordRow, bool) {
 	if row.summary == row.title {
 		row.summary = ""
 	}
-	row.id = read(80, "id", "jobId", "reqId", "sku", "version")
+	row.id = readRecordIdentifier(item, 160, "id", "jobId", "reqId", "sku", "version")
 	return row, true
+}
+
+func hasSubstantiveRecordContent(item map[string]any, rawTitle string) bool {
+	if readCaseInsensitiveScalarHydrate(item, []string{"price", "salary", "compensation", "location", "locationName", "city", "workplaceType", "publishedAt", "published_at", "date", "postedAt", "createdAt", "created_at", "updatedAt"}) != "" {
+		return true
+	}
+	summary := strings.TrimSpace(readCaseInsensitiveScalarHydrate(item, []string{"summary", "description", "excerpt", "snippet", "answer"}))
+	return len(summary) >= 24 && summary != strings.TrimSpace(rawTitle)
+}
+
+// sanitizeExactToken extracts an exact identifier or opaque cursor without entity decoding, HTML escaping, or ellipsis
+// truncation. Set maxSpaces < 0 to allow arbitrary spaces.
+func sanitizeExactToken(raw string, maxLen, maxSpaces int) string {
+	raw = strings.TrimSpace(StripInvisibleSmugglingChars(raw))
+	if raw == "" || len(raw) > maxLen || strings.ContainsAny(raw, "\r\n\t<>") {
+		return ""
+	}
+	if maxSpaces >= 0 && strings.Count(raw, " ") > maxSpaces {
+		return ""
+	}
+	return raw
+}
+
+// readRecordIdentifier extracts an exact identifier without ever truncating it with an ellipsis. Overlong or
+// multi-word prose values are omitted rather than emitted mangled.
+func readRecordIdentifier(item map[string]any, maxLen int, keys ...string) string {
+	return sanitizeExactToken(readCaseInsensitiveScalarHydrate(item, keys), maxLen, 1)
 }
 
 func (r recordRow) record() map[string]any {
@@ -248,7 +290,15 @@ func (t *recordTable) markdown() string {
 	show(t.hasLocation, "Location", 1)
 	show(t.hasInfo, "Info", 2)
 	show(t.hasSummary, "Summary", 3)
-	show(len(columns) == 1, "Details", 3) // a table needs two columns
+	if len(columns) == 1 {
+		lines := make([]string, 0, len(t.rows))
+		for _, row := range t.rows {
+			if row[0] != "" {
+				lines = append(lines, "- "+row[0])
+			}
+		}
+		return strings.Join(lines, "\n")
+	}
 	rows := make([][]string, len(t.rows))
 	for i, row := range t.rows {
 		cells := make([]string, len(columns))
@@ -285,9 +335,11 @@ func (found *distilledRecordsResultHydrate) readPaging(parent map[string]any) {
 			}
 		}
 		for _, key := range []string{"nextCursor", "next_cursor", "endCursor", "nextPageToken"} {
-			if cursor, ok := source[key].(string); ok && strings.TrimSpace(cursor) != "" && len(cursor) <= 256 {
-				found.nextCursor = SanitizeSchemaPlainField(cursor, 256)
-				break
+			if cursor, ok := source[key].(string); ok {
+				if tok := sanitizeExactToken(cursor, 256, -1); tok != "" && !strings.ContainsRune(tok, '`') {
+					found.nextCursor = tok
+					break
+				}
 			}
 		}
 		for _, key := range []string{"hasNextPage", "hasMore"} {

@@ -9,6 +9,7 @@ import (
 	"encoding/ascii85"
 	"errors"
 	"io"
+	"math"
 	"strconv"
 )
 
@@ -326,7 +327,15 @@ func (l *lexer) hex() []byte {
 }
 
 func decodeHex(b []byte) []byte {
-	out, high := make([]byte, 0, len(b)/2+1), -1
+	return decodeHexLimited(b, maxStringBytes)
+}
+
+func decodeHexLimited(b []byte, limit int) []byte {
+	if limit <= 0 {
+		return nil
+	}
+	capHint := min(len(b)/2+1, limit)
+	out, high := make([]byte, 0, capHint), -1
 	for _, c := range b {
 		v := unhex(c)
 		switch {
@@ -335,9 +344,12 @@ func decodeHex(b []byte) []byte {
 			high = v
 		default:
 			out, high = append(out, byte(high<<4|v)), -1
+			if len(out) >= limit {
+				return out
+			}
 		}
 	}
-	if high >= 0 {
+	if high >= 0 && len(out) < limit {
 		out = append(out, byte(high<<4))
 	}
 	return out
@@ -473,12 +485,21 @@ func objectNumber(b []byte) (int, bool) {
 	return n, err == nil
 }
 
+func finiteInt(v float64, minV, maxV int) (int, bool) {
+	if math.IsNaN(v) || math.IsInf(v, 0) || v < float64(minV) || v > float64(maxV) {
+		return 0, false
+	}
+	return int(v), true
+}
+
 // streamEnd uses the stated length if the stream really ends there, and looks for "endstream" if not.
 func streamEnd(b []byte, start int, d dict) int {
-	if n, ok := d["Length"].(float64); ok && n >= 0 && start+int(n) <= len(b) {
-		end := start + int(n)
-		if bytes.HasPrefix(bytes.TrimLeft(b[end:min(end+20, len(b))], "\r\n \t"), []byte("endstream")) {
-			return end
+	if n, ok := d["Length"].(float64); ok {
+		if length, valid := finiteInt(n, 0, len(b)-start); valid {
+			end := start + length
+			if bytes.HasPrefix(bytes.TrimLeft(b[end:min(end+20, len(b))], "\r\n \t"), []byte("endstream")) {
+				return end
+			}
 		}
 	}
 	if j := bytes.Index(b[start:], []byte("endstream")); j >= 0 {
@@ -493,34 +514,44 @@ func (f *file) unpack(s stream) {
 		return
 	}
 	data := f.data(s)
-	first, n := int(f.num(s.dict["First"])), int(f.num(s.dict["N"]))
-	if first <= 0 || first > len(data) {
+	first, okFirst := finiteInt(f.num(s.dict["First"]), 1, len(data))
+	if !okFirst {
 		return
 	}
-	if n > maxObjects {
-		n = maxObjects
+	n, okN := finiteInt(f.num(s.dict["N"]), 0, maxObjects)
+	if !okN {
+		if fv := f.num(s.dict["N"]); !math.IsNaN(fv) && !math.IsInf(fv, 0) && fv > maxObjects {
+			n = maxObjects
+		} else {
+			return
+		}
 	}
 	head := &lexer{b: data[:first], budget: f.budget}
 	byOff := map[int]any{}
 	for ; n > 0 && len(f.objs) < maxObjects && f.budget.ok(); n-- {
 		num, err1 := head.next(0)
 		at, err2 := head.next(0)
-		id, ok1 := num.(float64)
-		off, ok2 := at.(float64)
-		if err1 != nil || err2 != nil || !ok1 || !ok2 || off < 0 || first+int(off) >= len(data) {
+		idF, ok1 := num.(float64)
+		offF, ok2 := at.(float64)
+		if err1 != nil || err2 != nil || !ok1 || !ok2 {
 			return
 		}
-		pos := first + int(off)
+		id, okID := finiteInt(idF, 0, 1<<30)
+		off, okOff := finiteInt(offF, 0, len(data)-first-1)
+		if !okID || !okOff {
+			return
+		}
+		pos := first + off
 		if v, seen := byOff[pos]; seen {
 			if v != nil {
-				f.objs[int(id)] = v
+				f.objs[id] = v
 			}
 			continue
 		}
 		v, _ := (&lexer{b: data, i: pos, budget: f.budget}).next(0)
 		byOff[pos] = v
 		if v != nil {
-			f.objs[int(id)] = v
+			f.objs[id] = v
 		}
 	}
 }
@@ -553,20 +584,50 @@ func (f *file) num(v any) float64 { n, _ := f.get(v).(float64); return n }
 
 // data undoes the compression of a stream. It returns nil for pictures and for kinds it does not know.
 func (f *file) data(s stream) []byte {
+	if !f.budget.ok() {
+		return nil
+	}
 	filters, params := f.arr(s.dict["Filter"]), f.arr(s.dict["DecodeParms"])
 	if n, ok := f.get(s.dict["Filter"]).(name); ok {
 		filters, params = []any{n}, []any{s.dict["DecodeParms"]}
 	}
+	if len(filters) > 8 {
+		return nil
+	}
 	b := s.raw
+	if len(filters) == 0 {
+		limit := min(maxStreamSize, maxInflated-f.inflated)
+		if limit <= 0 {
+			return nil
+		}
+		if len(b) > limit {
+			b = b[:limit]
+		}
+		f.inflated += len(b)
+		if !f.budget.chargeBytes(len(b)) {
+			return nil
+		}
+		return b
+	}
 	for i, flt := range filters {
-		var r io.Reader
+		if !f.budget.ok() {
+			return nil
+		}
+		limit := min(maxStreamSize, maxInflated-f.inflated)
+		if limit <= 0 {
+			return nil
+		}
+		var (
+			r  io.Reader
+			zr io.ReadCloser
+		)
 		switch f.get(flt) {
 		case name("FlateDecode"), name("Fl"):
-			zr, err := zlib.NewReader(bytes.NewReader(b))
+			z, err := zlib.NewReader(bytes.NewReader(b))
 			if err != nil {
 				return nil
 			}
-			r = zr
+			zr, r = z, z
 		case name("ASCII85Decode"), name("A85"):
 			b = bytes.TrimPrefix(bytes.TrimSpace(b), []byte("<~"))
 			if end := bytes.IndexByte(b, '~'); end >= 0 {
@@ -574,14 +635,23 @@ func (f *file) data(s stream) []byte {
 			}
 			r = ascii85.NewDecoder(bytes.NewReader(b))
 		case name("ASCIIHexDecode"), name("AHx"):
-			b = decodeHex(b)
+			b = decodeHexLimited(b, limit)
+			f.inflated += len(b)
+			if !f.budget.chargeBytes(len(b)) {
+				return nil
+			}
 			continue
 		default:
 			return nil
 		}
-		limit := min(maxStreamSize, maxInflated-f.inflated)
 		b, _ = io.ReadAll(io.LimitReader(r, int64(limit))) // a stream that was cut still has a readable start
+		if zr != nil {
+			_ = zr.Close()
+		}
 		f.inflated += len(b)
+		if !f.budget.chargeBytes(len(b)) {
+			return nil
+		}
 		if i < len(params) {
 			b = f.unpredict(b, f.dict(params[i]))
 		}
@@ -591,17 +661,27 @@ func (f *file) data(s stream) []byte {
 
 // unpredict undoes the PNG row filters that object streams often use.
 func (f *file) unpredict(b []byte, p dict) []byte {
-	if f.num(p["Predictor"]) < 10 {
+	if f.num(p["Predictor"]) < 10 || len(b) == 0 {
 		return b
 	}
-	or := func(v any, d int) int {
-		if n := int(f.num(v)); n > 0 && n < 1<<16 {
-			return n
-		}
-		return d
+	cols := 1
+	if n, ok := finiteInt(f.num(p["Columns"]), 1, (1<<16)-1); ok {
+		cols = n
 	}
-	bpp := max(1, or(p["Colors"], 1)*or(p["BitsPerComponent"], 8)/8)
-	width := (or(p["Columns"], 1)*or(p["Colors"], 1)*or(p["BitsPerComponent"], 8) + 7) / 8
+	colors := 1
+	if n, ok := finiteInt(f.num(p["Colors"]), 1, 4); ok {
+		colors = n
+	}
+	bpc := 8
+	if n, ok := finiteInt(f.num(p["BitsPerComponent"]), 1, 16); ok && (n == 1 || n == 2 || n == 4 || n == 8 || n == 16) {
+		bpc = n
+	}
+	bpp := max(1, colors*bpc/8)
+	width64 := (int64(cols)*int64(colors)*int64(bpc) + 7) / 8
+	if width64 <= 0 || width64 >= int64(len(b)) || width64 > maxStreamSize {
+		return b
+	}
+	width := int(width64)
 	out, prev := make([]byte, 0, len(b)), make([]byte, width)
 	for ; len(b) > width; b = b[width+1:] {
 		row := bytes.Clone(b[1 : width+1])

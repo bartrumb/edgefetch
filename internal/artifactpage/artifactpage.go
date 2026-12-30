@@ -162,9 +162,9 @@ func OpenHTTP(req HTTPRequest) HTTPPlan {
 		return refuse(400, "invalid_blob_sha256")
 	}
 	retention := oneOf("retention", "stored", "transient")
-	format := oneOf("content", "markdown")
+	format := oneOf("content", "markdown", "raw")
 	if format == "" {
-		format = oneOf("format", "markdown")
+		format = oneOf("format", "markdown", "raw")
 	}
 	wantsJSON := req.Query["format"] == "json" || strings.Contains(strings.ToLower(req.Accept), "application/json")
 	parseNum := func(name string) *float64 {

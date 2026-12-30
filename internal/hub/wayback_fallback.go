@@ -116,22 +116,35 @@ func (h *RouteHandler) waybackAnswer(ctx context.Context, r scrapeRun) *scrapeAn
 	if snap == nil {
 		return nil
 	}
-	doc := extract.ExtractHTMLDocumentFull(snap.body, extract.FullExtractOptions{
-		BaseURL: r.u, OnlyMainContent: r.opts.onlyMain, IncludeImages: r.opts.includeImages,
-		IncludeTags: r.opts.includeTags, ExcludeTags: r.opts.excludeTags,
-	})
-	md := extract.SanitizeScrapedMarkdown(firstNonEmpty(strings.TrimSpace(doc.Markdown), strings.TrimSpace(snap.body)))
+	var md, text, docTitle, docDesc string
+	var docLinks []string
+	if extract.IsRawMarkdownTextReply(r.u, snap.contentType) {
+		t, d, body := extract.OriginMarkdown(snap.body)
+		md = strings.TrimSpace(extract.SanitizeMarkdown(body, r.u))
+		text, docTitle, docDesc = md, t, d
+	} else {
+		doc := extract.ExtractHTMLDocumentFull(snap.body, extract.FullExtractOptions{
+			BaseURL: r.u, OnlyMainContent: r.opts.onlyMain, IncludeImages: r.opts.includeImages,
+			IncludeTags: r.opts.includeTags, ExcludeTags: r.opts.excludeTags,
+		})
+		md = strings.TrimSpace(extract.SanitizeScrapedMarkdown(doc.Markdown))
+		text = firstNonEmpty(strings.TrimSpace(extract.SanitizeScrapedMarkdown(doc.Text)), md)
+		docTitle, docDesc, docLinks = doc.Title, doc.Description, doc.Links
+	}
+	if md == "" {
+		return nil
+	}
 	meta := map[string]any{"wordCount": countWords(md), "contentType": snap.contentType}
-	if title := extract.SanitizeScrapedMeta(doc.Title); title != "" {
+	if title := extract.SanitizeScrapedMeta(docTitle); title != "" {
 		meta["title"] = title
 	}
-	if desc := extract.SanitizeScrapedMeta(doc.Description); desc != "" {
+	if desc := extract.SanitizeScrapedMeta(docDesc); desc != "" {
 		meta["description"] = desc
 	}
 	out := map[string]any{
 		"ok": true, "cached": false, "pipelineVersion": scrapePipelineVersion, "url": r.u, "finalUrl": r.u, "status": http.StatusOK,
 		"via": snap.via, "contentSource": "wayback", "waybackSnapshotUrl": snap.url, "waybackTimestamp": snap.timestamp,
-		"markdown": md, "text": firstNonEmpty(extract.SanitizeScrapedMarkdown(doc.Text), md), "links": nonNilStrings(doc.Links), "metadata": meta,
+		"markdown": md, "text": text, "links": nonNilStrings(docLinks), "metadata": meta,
 	}
 	return finishedAnswer(h.finishScrape(ctx, out, answerSource{rawBody: snap.body, noCache: true}, r.req, r.opts, r.u, r.ownerID, ""), snap.via, "")
 }

@@ -75,8 +75,8 @@ test('adapter:dev --once prints colored and plain unified diffs when titleTempla
   try {
     const origYaml = readFileSync(resolveManifestPath('rubygems', repoRoot), 'utf8');
     const modifiedYaml = origYaml
-      .replace(/titleTemplate:\s*['"]?\{name\} \{version\} \(RubyGem\)['"]?/, 'titleTemplate: "{name} v{version} — Ruby Gem"')
-      .replace(/template:\s*['"]?`gem install \{name\}`['"]?/, 'template: "`bundle add {name}`"');
+      .replace(/titleTemplate:\s*['"]?\{name\} \{version\} \(RubyGem\)['"]?/g, 'titleTemplate: "{name} v{version} — Ruby Gem"')
+      .replace(/template:\s*['"]?`gem install \{name\}`['"]?/g, 'template: "`bundle add {name}`"');
 
     const tempManifestPath = join(tmpDir, 'rubygems-modified.yaml');
     writeFileSync(tempManifestPath, modifiedYaml, 'utf8');
@@ -202,8 +202,10 @@ test('adapter:dev --once reports exact file:line:col and Levenshtein "did you me
       /  fetchUrl:\s*['"]?https:\/\/rubygems\.org\/api\/v1\/gems\/\{gem\}\.json['"]?/,
       '  fetch_url: https://rubygems.org/api/v1/gems/{gem}.json',
     );
+    const typoLine = typoYaml.split('\n').find((line) => line.includes('fetch_url:')) ?? '';
     const expectedLine = typoYaml.split('\n').findIndex((line) => line.includes('fetch_url:')) + 1;
-    assert.ok(expectedLine > 0, 'Expected fetch_url replacement in rubygems YAML');
+    const expectedCol = typoLine.indexOf('fetch_url:') + 1;
+    assert.ok(expectedLine > 0 && expectedCol > 0, 'Expected fetch_url replacement in rubygems YAML');
     const typoManifestPath = join(tmpDir, 'rubygems-typo.yaml');
     writeFileSync(typoManifestPath, typoYaml, 'utf8');
 
@@ -220,7 +222,7 @@ test('adapter:dev --once reports exact file:line:col and Levenshtein "did you me
     assert.match(
       res.output,
       new RegExp(
-        `rubygems-typo\\.yaml:${expectedLine}:3: unknown or case-mismatched schema key "fetch_url" in twin \\(did you mean "fetchUrl"\\?\\)`,
+        `rubygems-typo\\.yaml:${expectedLine}:${expectedCol}: unknown or case-mismatched schema key "fetch_url" in (?:routes\\[\\d+\\]\\.)?twin \\(did you mean "fetchUrl"\\?\\)`,
       ),
     );
 
@@ -234,7 +236,7 @@ test('adapter:dev --once reports exact file:line:col and Levenshtein "did you me
       },
     );
     assert.equal(cliProc.status, 1);
-    assert.match(cliProc.stdout, new RegExp(`rubygems-typo\\.yaml:${expectedLine}:3:.*did you mean "fetchUrl"\\?`));
+    assert.match(cliProc.stdout, new RegExp(`rubygems-typo\\.yaml:${expectedLine}:${expectedCol}:.*did you mean "fetchUrl"\\?`));
   } finally {
     rmSync(tmpDir, { recursive: true, force: true });
   }

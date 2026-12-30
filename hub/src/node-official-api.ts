@@ -5,7 +5,7 @@
 import { type KeyedApi, keyedApiForPage } from './adapters';
 import type { ApiKeyVaultStore } from './api-key-store';
 import { officialApiCompanions, type ResolvedApiKey, resolveOfficialApiKey } from './api-keys';
-import { fetchWithOfficialApiKey } from './keyed-fetch';
+import { fetchWithOfficialApiKey, resolveOperatorUserAgent } from './keyed-fetch';
 import type { McpVaultStore } from './mcp-vault';
 import type { RelayRequestBody } from './node-relay';
 import { validatePublicHttpsTargetUrl } from './public-url';
@@ -78,7 +78,7 @@ async function findKey(rawUrl: unknown, payload: Record<string, unknown>, caller
   }
 
   const ask = async () => {
-    const answer = await sendWithKey(api, key, payload, env, selfHost);
+    const answer = await sendWithKey(api, key, payload, env, selfHost, url.normalized);
     if (answer.ok) {
       const { status, contentType, body, truncated } = answer;
       return { answer: { url: api.fetchUrl, status, contentType, body, ...(truncated ? { truncated: true } : {}) } };
@@ -105,6 +105,7 @@ async function sendWithKey(
   payload: Record<string, unknown>,
   env: OptionalStorageBindings,
   selfHost: string | undefined,
+  robotsPageUrl?: string,
 ) {
   const envVars = env as unknown as Record<string, unknown>;
   const companions = await officialApiCompanions({
@@ -115,12 +116,7 @@ async function sendWithKey(
     ...(api.headers ? { baseHeaders: api.headers } : {}),
   });
   const fetchFn = env.SAFE_PUBLIC_FETCH ?? env.SAFE_FETCH;
-  const userAgent =
-    typeof envVars.USER_AGENT === 'string' && envVars.USER_AGENT.trim()
-      ? envVars.USER_AGENT.trim()
-      : typeof envVars.EDGEFETCH_USER_AGENT === 'string' && envVars.EDGEFETCH_USER_AGENT.trim()
-        ? envVars.EDGEFETCH_USER_AGENT.trim()
-        : undefined;
+  const userAgent = resolveOperatorUserAgent(envVars);
   return fetchWithOfficialApiKey({
     url: api.fetchUrl,
     apiKey,
@@ -133,6 +129,7 @@ async function sendWithKey(
     extraSecrets: companions.secrets,
     ...(typeof envVars.USAJOBS_USER_AGENT === 'string' ? { keyOwner: envVars.USAJOBS_USER_AGENT } : {}),
     ...(userAgent ? { userAgent } : {}),
+    ...(robotsPageUrl ? { robotsPageUrl } : {}),
     ...(fetchFn ? { fetchFn } : {}),
     ...(selfHost ? { selfHost } : {}),
     maxBytes: api.maxBytes,

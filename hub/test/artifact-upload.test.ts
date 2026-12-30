@@ -123,3 +123,46 @@ test('a member\'s bodies go to their own place, and can be left out of the reply
   assert.equal(out.results[0].body, undefined);
   assert.deepEqual([...objects.keys()].map((key) => key.startsWith('private/gh_1/tmp/')), [true]);
 });
+
+test('ordinary upload checks confirm() result and skips confirm() on failed R2 put', async () => {
+  const { bucket } = hub();
+  const makeReq = () =>
+    new Request(`https://hub.example.com/agent/artifacts/${blobSha256}`, {
+      method: 'PUT',
+      headers: {
+        'content-length': String(gzip.byteLength), 'x-content-sha256': sha256(content), 'x-content-bytes': String(content.byteLength),
+        'x-artifact-retention': 'transient', 'x-job-id': 'j', 'x-job-nonce': 'n', 'x-request-id': 'r',
+      },
+      body: new Uint8Array(gzip),
+    });
+
+  // Confirm failure after R2 put must return the refusal status, never 200.
+  resetRecentArtifactUploadsForTests();
+  const deniedConfirm = await handleAgentArtifactUpload({
+    request: makeReq(), blobSha256, siteId: 's', bucket,
+    authorizeJobUpload: async (a) => (a.confirmOnly ? { ok: false, status: 409, error: 'job_finished' } : { ok: true }),
+  });
+  assert.equal(deniedConfirm.status, 409);
+  assert.equal(((await deniedConfirm.json()) as { error: string }).error, 'job_finished');
+
+  // R2 put failure must never call confirm().
+  resetRecentArtifactUploadsForTests();
+  let confirmCalls = 0;
+  const failingBucket = {
+    list: async () => ({ objects: [] }),
+    head: async () => null,
+    put: async () => {
+      throw new Error('r2 down');
+    },
+  } as unknown as R2Bucket;
+  const failedPut = await handleAgentArtifactUpload({
+    request: makeReq(), blobSha256, siteId: 's', bucket: failingBucket,
+    authorizeJobUpload: async (a) => {
+      if (a.confirmOnly) confirmCalls++;
+      return { ok: true };
+    },
+  });
+  assert.equal(failedPut.status, 409);
+  assert.equal(((await failedPut.json()) as { error: string }).error, 'r2_upload_failed');
+  assert.equal(confirmCalls, 0);
+});

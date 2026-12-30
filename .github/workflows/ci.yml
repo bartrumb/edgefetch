@@ -87,17 +87,17 @@ jobs:
               raise SystemExit(0)
 
           doc_re = re.compile(
-              r"^(README\.md|SECURITY\.md|LICENSE|CHANGELOG\.md|addon/CHANGELOG\.md|hub/LICENSE|"
+              r"^(?!.*\.go$)(README\.md|SECURITY\.md|LICENSE|CHANGELOG\.md|addon/CHANGELOG\.md|hub/LICENSE|"
               r"hub/migrations/README\.md|"
               r"docs/(?!openapi\.json$|mcp-tools\.json$|adapters/adapter\.schema\.json$).*|"
               r"bench/.*|extensions/.*|\.github/.*\.md)$"
           )
           docs_only = bool(files) and all(doc_re.match(f) for f in files)
-          go_code = any(re.match(r"^(cmd/|internal/|go\.mod$|go\.sum$|Makefile$|scripts/)", f) for f in files)
+          go_code = any(re.match(r"^(cmd/|internal/|go\.mod$|go\.sum$|Makefile$|scripts/|.*\.go$)", f) for f in files)
           adapters = any(re.match(r"^(internal/extract/adapters/|internal/websearch/providers/|internal/adaptercompile/|hub/scripts/compile-adapters\.mjs$|scripts/generate\.sh$)", f) for f in files)
           hub = any(re.match(r"^(hub/|docs/openapi\.json$|docs/mcp-tools\.json$|server\.json$|addon/config\.yaml$|telemetry/|sdk/|test/|internal/|cmd/edgefetch/)", f) for f in files)
           if event == "pull_request":
-              docker = any(re.match(r"^(deploy/|addon/|cmd/|internal/priv/|internal/fallbackroots/|internal/browser/|go\.mod$|go\.sum$|Makefile$|scripts/all-in-one-entrypoint\.sh$)", f) for f in files)
+              docker = any(re.match(r"^(deploy/|addon/|cmd/|internal/(priv|fallbackroots|browser|hub|agent|crawl)/|go\.mod$|go\.sum$|Makefile$|scripts/all-in-one-entrypoint\.sh$)", f) for f in files)
           else:
               docker = any(re.match(r"^(deploy/|addon/|cmd/|internal/|go\.mod$|go\.sum$|scripts/all-in-one-entrypoint\.sh$)", f) for f in files)
           browser = event != "pull_request" or any(re.match(r"^(internal/browser/|internal/crawl/|cmd/edgefetch/|go\.mod$|go\.sum$)", f) for f in files)
@@ -210,7 +210,7 @@ jobs:
         # rule applied. Fail on any tracked .env or wrangler .dev.vars file; only *.example templates belong in git.
         run: |
           set -euo pipefail
-          tracked="$(git ls-files | grep -E '(^|/)(\.env(\.[^/]*)?|\.dev\.vars)$' | grep -vE '\.example$' || true)"
+          tracked="$(git ls-files | grep -E '(^|/)(\.env(\.[^/]*)?|\.dev\.vars(\.[^/]*)?)$' | grep -vE '\.example$' || true)"
           if [ -n "$tracked" ]; then
             echo "::error::Tracked env files (they hold secrets; remove with git rm --cached):"
             echo "$tracked"
@@ -306,7 +306,7 @@ jobs:
         run: go vet ./...
 
       # -race with -coverprofile forces covermode=atomic, which multiplies runtime across every package and pushes
-      # CPU-budget tests past their ceilings. Run -race without coverage instrumentation here, run the 41 CPU-budget
+      # CPU-budget tests past their ceilings. Run -race without coverage instrumentation here, run the 40 CPU-budget
       # tests with -race below (uninstrumented for coverage), run the 22 single-threaded pure-data catalog/scanner
       # sweeps in parallel in go-extra on pull requests, and collect full non-race coverage on pushes to main
       # (matching the hub job's push-only parity run). Staticcheck, govulncheck, and check-unused-go also run in

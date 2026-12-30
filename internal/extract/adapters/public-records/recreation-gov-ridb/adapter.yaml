@@ -8,6 +8,7 @@ domains:
   - ridb.recreation.gov
   - www.recreation.gov
   - recreation.gov
+completeOutput: true
 auth_mode: key
 strict_robots: true
 min_interval_ms: 10000
@@ -767,6 +768,9 @@ htmlRoutes:
               - field: text
                 op: lenGte
                 num: 20
+          dedupeBy:
+            keyPaths:
+              - text
           limit: 12
       vars:
         hasAngle:
@@ -1137,6 +1141,7 @@ htmlRoutes:
         sections:
           - textVar: desc
             whenVar: desc
+            unlessVar: paraBlock
           - textVar: paraBlock
             whenVar: paraBlock
         linkTemplates:

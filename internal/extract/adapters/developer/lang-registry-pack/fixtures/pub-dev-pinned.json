@@ -1,0 +1,11 @@
+{
+  "adapterId": "lang-registry-pack",
+  "mode": "twin",
+  "inputUrl": "https://pub.dev/packages/http/versions/1.2.0",
+  "expectedFetchUrl": "https://pub.dev/api/packages/http/versions/1.2.0",
+  "mockPayload": "{\"version\":\"1.2.0\",\"pubspec\":{\"name\":\"http\",\"version\":\"1.2.0\",\"repository\":\"https://github.com/dart-lang/http/tree/master/pkgs/http\",\"description\":\"A composable, multi-platform, Future-based API for HTTP requests.\",\"environment\":{\"sdk\":\"^3.2.0\"},\"dependencies\":{\"web\":\">=0.3.0 <0.5.0\",\"meta\":\"^1.3.0\",\"async\":\"^2.5.0\",\"http_parser\":\"^4.0.0\"},\"dev_dependencies\":{\"test\":\"^1.16.0\",\"shelf\":\"^1.1.0\",\"fake_async\":\"^1.2.0\",\"stream_channel\":\"^2.1.0\",\"dart_flutter_team_lints\":\"^2.0.0\",\"http_client_conformance_tests\":{\"path\":\"../http_client_conformance_tests/\"}}},\"archive_url\":\"https://pub.dev/api/archives/http-1.2.0.tar.gz\",\"archive_sha256\":\"a2bbf9d017fcced29139daa8ed2bba4ece450ab222871df93ca9eec6f80c34ba\",\"published\":\"2024-01-16T22:46:38.816321Z\"}",
+  "expectTitleIncludes": "http",
+  "expectMarkdownIncludes": [
+    "1.2.0"
+  ]
+}

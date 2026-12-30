@@ -91,7 +91,7 @@ func parseSquarespaceMoney(raw map[string]any, fallbackCents any) (*float64, *st
 			}
 		}
 		if val := raw["value"]; val != nil {
-			if f, ok := jsonNumberToFloatCommerce(val); ok && f >= 0 {
+			if f, ok := jsonNumberToFloatCommerce(val); ok && !math.IsNaN(f) && !math.IsInf(f, 0) && f >= 0 {
 				return &f, cur
 			}
 			if s, ok := val.(string); ok {
@@ -109,7 +109,7 @@ func parseSquarespaceMoney(raw map[string]any, fallbackCents any) (*float64, *st
 		}
 	}
 	if fallbackCents != nil {
-		if f, ok := jsonNumberToFloatCommerce(fallbackCents); ok && f >= 0 {
+		if f, ok := jsonNumberToFloatCommerce(fallbackCents); ok && !math.IsNaN(f) && !math.IsInf(f, 0) && f >= 0 {
 			scaled := math.Round(f) / 100.0
 			return &scaled, nil
 		}
@@ -122,8 +122,11 @@ func sanitizeSquarespaceTimestamp(raw any) *string {
 		return nil
 	}
 	if f, ok := jsonNumberToFloatCommerce(raw); ok && f > 1e11 {
-		ts := time.UnixMilli(int64(f)).UTC().Format(time.RFC3339)
-		return &ts
+		if ms, okM := finiteUnixMilli(f); okM {
+			ts := time.UnixMilli(ms).UTC().Format(time.RFC3339)
+			return &ts
+		}
+		return nil
 	}
 	return SanitizeCommerceTimestamp(raw, 96)
 }
@@ -236,10 +239,11 @@ func normalizeSquarespaceItemRecord(rawItem map[string]any, origin string, pageU
 					t := true
 					avail = &t
 				} else if qf, okQ := jsonNumberToFloatCommerce(st["quantity"]); okQ {
-					qi := int(math.Trunc(qf))
-					invQty = &qi
-					b := qi > 0
-					avail = &b
+					if qi, okI := finiteInt(math.Trunc(qf)); okI {
+						invQty = &qi
+						b := qi > 0
+						avail = &b
+					}
 				}
 			}
 
@@ -326,10 +330,11 @@ func normalizeSquarespaceItemRecord(rawItem map[string]any, origin string, pageU
 				t := true
 				avail = &t
 			} else if qf, okQ := jsonNumberToFloatCommerce(st["quantity"]); okQ {
-				qi := int(math.Trunc(qf))
-				invQty = &qi
-				b := qi > 0
-				avail = &b
+				if qi, okI := finiteInt(math.Trunc(qf)); okI {
+					invQty = &qi
+					b := qi > 0
+					avail = &b
+				}
 			}
 		}
 		vSKU := sanitizeCommerceSKU(sc["sku"])

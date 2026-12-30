@@ -29,6 +29,10 @@ htmlRoutes:
             # Invision Community, vBulletin 3/4 (tables or list items), vBulletin 5, phpBB 3.
             posts:
               css: 'article.cPost, .cPost.ipsComment, table[id^="post"], li[id^="post_"], .b-post, div.post[id^="p"]'
+              excludeCss:
+                - 'li[id^="post_"] div.post[id^="p"]'
+                - 'article.cPost article.cPost'
+                - '.b-post .b-post'
               maxItems: 100
               fields:
                 domId: { cssAttr: { selector: ':scope', attr: id } }

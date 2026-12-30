@@ -497,14 +497,14 @@ htmlRoutes:
                   cssText:
                     - :scope
             pMain:
-              css: main p, main article
+              css: main p
               maxItems: 80
               fields:
                 text:
                   cssText:
                     - :scope
             pAll:
-              css: p, article
+              css: p
               maxItems: 80
               fields:
                 text:

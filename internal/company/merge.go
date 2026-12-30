@@ -205,14 +205,18 @@ func (m *merger) mergeWebsite() {
 		if website == "" {
 			continue
 		}
+		u, err := url.Parse(website)
+		if err != nil {
+			continue
+		}
+		d, err := NormalizeDomain(u.Hostname())
+		if err != nil {
+			continue
+		}
 		m.p.Website = website
 		m.set("website", SourceWikidata)
-		if u, err := url.Parse(website); err == nil {
-			if d, err := NormalizeDomain(u.Hostname()); err == nil {
-				m.p.Domain = d
-				m.set("domain", SourceWikidata)
-			}
-		}
+		m.p.Domain = d
+		m.set("domain", SourceWikidata)
 		return
 	}
 }
@@ -357,10 +361,14 @@ func (m *merger) wikidataEmployees() *Employees {
 		return nil
 	}
 	n, ok := snakQuantity(c.Mainsnak)
-	if !ok || n <= 0 || n >= 1e8 {
+	if !ok {
 		return nil
 	}
-	e := &Employees{Count: int64(n)}
+	count, ok := finiteInt64(n)
+	if !ok || count <= 0 || n >= 1e8 {
+		return nil
+	}
+	e := &Employees{Count: count}
 	for _, q := range c.Qualifiers["P585"] {
 		if y, key, ok := snakTime(q); ok {
 			e.AsOf = formatDateKey(y, key)

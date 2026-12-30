@@ -160,7 +160,7 @@ var (
 		"type", "status", "author", "version", "downloads", "stars", "stargazers_count",
 	}
 
-	reNavContainerKeyHydrate = newLazyRegexp(`(?i)^(?:nav|navigation|navbar|menu|menus|menuitems|header|footer|breadcrumbs?|social|sociallinks|locales?|languages?|tabs|routes|icons?|themes?|shortcuts)$`)
+	reNavContainerKeyHydrate = newLazyRegexp(`(?i)^(?:nav|navigation|navbar|menu|menus|menuitems|header|footer|breadcrumbs?|social|sociallinks|locales?|languages?|tabs|routes|icons?|themes?|shortcuts|fields|fieldconfig|fieldconfigs|customfields|issuetypes|macros|macrometadata|editor|toolbar|permissions|translations|i18n|messages|strings|labels|columns|headers|filters|facets|actions|buttons|plugins|modules)$`)
 	reRecordBonusKeyHydrate  = newLazyRegexp(`(?i)^(?:items|results|records|jobs|postings|posts|articles|products|hits|nodes|edges|entries|listings|packages|models|datasets|events|questions|threads|topics|rows)$`)
 	reUUIDPrefixHydrate      = newLazyRegexp(`(?i)^[0-9a-f]{8}-[0-9a-f]{4}-`)
 	reSlugLikeURLHydrate     = newLazyRegexp(`(?i)^[a-z0-9][a-z0-9/_-]{2,120}$`)
@@ -1738,7 +1738,7 @@ func preEscapeUntrustedInlineHydrate(val any, maxLen int) string {
 	safe = strings.ReplaceAll(safe, "<", "&lt;")
 	safe = strings.Join(strings.Fields(safe), " ")
 	if maxLen > 0 && utf16UnitsLenSchema(safe) > maxLen {
-		safe = strings.TrimSpace(sliceRunesMax(safe, maxLen))
+		safe = truncateProseUTF16WordEllipsis(safe, maxLen)
 	}
 	return safe
 }

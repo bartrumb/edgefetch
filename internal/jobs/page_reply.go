@@ -175,5 +175,9 @@ func wholeNumber(v any) *int {
 	if !ok {
 		return nil
 	}
-	return intPtr(int(f))
+	n, ok := finiteInt(f)
+	if !ok {
+		return nil
+	}
+	return intPtr(n)
 }

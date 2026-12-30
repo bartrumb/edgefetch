@@ -525,13 +525,5 @@ func ApplySecurityHeaders(w http.ResponseWriter, isHTTPS bool) {
 
 // ParseRedirectAllowlist splits a comma/whitespace OAUTH_REDIRECT_ALLOWLIST env value.
 func ParseRedirectAllowlist(raw string) []string {
-	var out []string
-	for _, f := range strings.FieldsFunc(raw, func(r rune) bool {
-		return r == ',' || r == ' ' || r == '\t' || r == '\r' || r == '\n'
-	}) {
-		if s := strings.TrimSpace(f); s != "" {
-			out = append(out, s)
-		}
-	}
-	return out
+	return hubrules.ParseRedirectAllowlist(raw)
 }

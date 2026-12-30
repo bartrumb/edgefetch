@@ -19,6 +19,7 @@ func TestBotDocument(t *testing.T) {
 		`"http402":"reported-never-auto-paid"`,
 		`"antiBotChallenges":"halt-immediately-never-bypass"`,
 		`"contentSignals":"honored (ai-input)"`,
+		`"keyScope":"per-hub-deployment"`,
 		`"directorySelfSigned":false`,
 		`"activeKeyIds":[]`,
 	} {

@@ -15,9 +15,9 @@ export interface NodeFetch extends ManifestResultItem {
 
 export async function recordNodeFetches(
   deps: { env: OptionalStorageBindings; recordEvents?: ((events: HubEventInput[]) => Promise<void>) | undefined },
-  answer: { fetches: NodeFetch[]; via: string; siteId: string; source: string; isPrivate: boolean },
+  answer: { fetches: NodeFetch[]; via: string; siteId: string; source: string; isPrivate: boolean; ephemeral?: boolean },
 ): Promise<void> {
-  const { fetches, via, siteId, source, isPrivate } = answer;
+  const { fetches, via, siteId, source, isPrivate, ephemeral = false } = answer;
   if (fetches.length === 0) return;
   const replyText = JSON.stringify({ results: fetches });
 
@@ -25,6 +25,11 @@ export async function recordNodeFetches(
   const parent = tracer?.getTraceHeaders()['x-span-id'];
   if (tracer && parent) {
     tracer.recordSpans(fetchSpans({ traceId: tracer.traceId, parentSpanId: parent, via, endTimeMs: Date.now(), replyText }));
+  }
+
+  if (ephemeral) {
+    // Ephemeral requests leave zero record in activity events or META D1 fetch history.
+    return;
   }
 
   const events = replyEvents({ source, target: 'agent', via, httpStatus: 200 }, replyText);

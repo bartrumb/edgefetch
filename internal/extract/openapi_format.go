@@ -43,7 +43,7 @@ func formatOpenAPISpec(parsed any, jsonBytes []byte) *FormattedPayloadDoc {
 		title = "API Specification"
 	}
 	description := trimmedText(info, "description")
-	summary := truncateUTF8Safe(strings.Join(strings.Fields(stripMarkdownLinksToLabelsLinearFmt(description)), " "), 300)
+	summary := truncateProseUTF16WordEllipsis(strings.Join(strings.Fields(stripMarkdownLinksToLabelsLinearFmt(description)), " "), 300)
 
 	var sections []string
 	add := func(heading, body string) {
@@ -217,7 +217,7 @@ func operationSummary(fields map[string]any) string {
 		text, _, _ = strings.Cut(description, "\n")
 	}
 	text = strings.ReplaceAll(strings.Join(strings.Fields(text), " "), "|", `\|`)
-	return escapeDeclMarkdownBrackets(truncateUTF8Safe(text, 120))
+	return escapeDeclMarkdownBrackets(truncateProseUTF16WordEllipsis(text, 120))
 }
 
 func (op openAPIOperation) tableRow() string {
@@ -315,7 +315,7 @@ func (s openAPISpec) responses(op openAPIOperation) string {
 			part += " → " + inlineCode(kind)
 		}
 		description, _ := response["description"].(string)
-		if description = truncateUTF8Safe(strings.Join(strings.Fields(description), " "), 80); description != "" {
+		if description = truncateProseUTF16WordEllipsis(strings.Join(strings.Fields(description), " "), 80); description != "" {
 			part += " (" + escapeDeclMarkdownBrackets(description) + ")"
 		}
 		parts = append(parts, part)

@@ -7,7 +7,7 @@
   "expectTitleIncludes": "Filesystem MCP Server",
   "expectMarkdownIncludes": [
     "Filesystem MCP Server",
-    "official",
+    "registry",
     "1.0.2"
   ],
   "negativeCases": [

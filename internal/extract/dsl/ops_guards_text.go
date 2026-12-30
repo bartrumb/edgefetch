@@ -143,7 +143,18 @@ func checkNegativeHTMLShell(rawHTML, rawURL string, genericTitles, extraNotFound
 		h1 = ""
 	}
 
-	if title != "" && isNegativeTitleOrHeading(title, genericTitles, extraNotFound) {
+	// Server-rendered apps such as Jira Data Center sometimes keep a placeholder <title>Loading...</title> in <head>
+	// even when the issue body and a substantive <h1> (or <h2>, as on Jira Data Center's #summary-val) are already
+	// present in the HTML. Treat a loading placeholder title as negative only when the page lacks a real non-negative
+	// heading.
+	isLoadingPlaceholderTitle := title == "loading" || title == "loading." || title == "loading.." || title == "loading..."
+	hasSubstantiveHeading := h1 != "" && !navigationHeadings[h1] && !isNegativeTitleOrHeading(h1, genericTitles, extraNotFound)
+	if isLoadingPlaceholderTitle && !hasSubstantiveHeading {
+		rawH2, _ := findElementInnerLinear(head, "h2", nil, 0)
+		h2 := asciiLowerString(strings.TrimSpace(stripTagsInlineLinear(rawH2)))
+		hasSubstantiveHeading = h2 != "" && !navigationHeadings[h2] && !isNegativeTitleOrHeading(h2, genericTitles, extraNotFound)
+	}
+	if title != "" && !(isLoadingPlaceholderTitle && hasSubstantiveHeading) && isNegativeTitleOrHeading(title, genericTitles, extraNotFound) {
 		return true
 	}
 	// An adapter's generic titles are often its site's own name, which is also the first <h1> of good pages. They count
@@ -728,6 +739,53 @@ func TrimSuffixOp(s, suffix string, ignoreCase bool) string {
 	return s[:sPos]
 }
 
+// trimTruncatedToWordBoundary trims a truncated prefix back to the last ASCII word boundary within the backtrack
+// window so prose cuts do not end mid-word.
+func trimTruncatedToWordBoundary(prefix string, maxChars int) string {
+	trimmed := strings.TrimRight(prefix, " \t\n")
+	if maxChars < 24 || trimmed == "" {
+		return trimmed
+	}
+	backtrack := min(16, maxChars/5)
+	minIdx := max(1, len(trimmed)-backtrack)
+	for i := len(trimmed) - 1; i >= minIdx; i-- {
+		if trimmed[i] == ' ' || trimmed[i] == '\t' || trimmed[i] == '\n' {
+			return strings.TrimRight(trimmed[:i], " \t\n")
+		}
+	}
+	return trimmed
+}
+
+// TruncateProseUTF16WordEllipsis caps `s` at `maxUnits` UTF-16 code units, snapping back to a word boundary when
+// `maxUnits >= 24` and appending "…" whenever characters were dropped.
+func TruncateProseUTF16WordEllipsis(s string, maxUnits int) string {
+	if maxUnits <= 0 || s == "" {
+		return s
+	}
+	sliced := sliceUTF16UnitsMax(s, maxUnits)
+	if len(sliced) == len(s) {
+		return s
+	}
+	if maxUnits < 2 {
+		return strings.TrimSpace(sliced)
+	}
+	cut := sliceUTF16UnitsMax(s, maxUnits-1)
+	if maxUnits >= 24 && len(cut) > 0 && len(cut) < len(s) &&
+		cut[len(cut)-1] != ' ' && cut[len(cut)-1] != '\t' && cut[len(cut)-1] != '\n' &&
+		s[len(cut)] != ' ' && s[len(cut)] != '\t' && s[len(cut)] != '\n' {
+		btMax := maxUnits - 1
+		if maxUnits == 24 {
+			btMax = 24
+		}
+		cut = trimTruncatedToWordBoundary(cut, btMax)
+	}
+	cut = strings.TrimSpace(cut)
+	if cut == "" {
+		return strings.TrimSpace(sliced)
+	}
+	return cut + "…"
+}
+
 // TruncateRunesUTF8 truncates `s` to at most `maxChars` UTF-8 runes, appending `ellipsis` when truncated.
 func TruncateRunesUTF8(s string, maxChars int, ellipsis string) string {
 	if maxChars <= 0 || s == "" {
@@ -736,15 +794,17 @@ func TruncateRunesUTF8(s string, maxChars int, ellipsis string) string {
 	count := 0
 	for byteIdx := range s {
 		if count == maxChars {
-			return strings.TrimRight(s[:byteIdx], " \t") + ellipsis
+			cut := s[:byteIdx]
+			if ellipsis != "" && byteIdx < len(s) && s[byteIdx] != ' ' && s[byteIdx] != '\t' {
+				cut = trimTruncatedToWordBoundary(cut, maxChars)
+			} else {
+				cut = strings.TrimRight(cut, " \t")
+			}
+			return cut + ellipsis
 		}
 		count++
 	}
 	return s
-}
-
-func truncateRunesMax(s string, maxRunes int) string {
-	return TruncateRunesUTF8(s, maxRunes, "")
 }
 
 // sliceUTF16UnitsMax matches `sliceRunesMax` in `declarative.go` (UTF-16 code unit count for exact JS/v1 parity).

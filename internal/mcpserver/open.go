@@ -477,13 +477,15 @@ func (o *opening) check(call *Call, runnable bool) *Outcome {
 
 func (o *opening) checkQuery(call *Call, args object) object {
 	action, named := args["action"].(string)
-	if !named {
+	if !named || strings.TrimSpace(action) == "" {
 		action = "list_connected"
-		call.Args = maps.Clone(call.Args)
-		call.Args["action"] = rawOf(action)
+	} else {
+		action = strings.TrimSpace(action)
 	}
+	call.Args = maps.Clone(call.Args)
+	call.Args["action"] = rawOf(action)
 	call.State.Action = action
-	if (action == "call_tool" || action == "list_tools") && !slices.Contains(o.Caller.Scopes, scopeMCP) {
+	if action != "list_connected" && !slices.Contains(o.Caller.Scopes, scopeMCP) {
 		return object{"ok": false, "error": "insufficient_scope", "message": `OAuth scope mcp:call is required for action="` + action + `"`}
 	}
 	if _, ok, code, message := mcpfed.ParseAllowedMCPTools(call.Args["allowedMcpTools"]); !ok {

@@ -371,7 +371,7 @@ routes:
                   - op: plainField
                     maxChars: 120
             each:
-              template: 1	{gtin}	{company}	{brand}	{gln}	{prefix}	{status}	{gpc}	{desc}
+              template: "1\t{gtin}\t{company}\t{brand}\t{gln}\t{prefix}\t{status}\t{gpc}\t{desc}"
               whenAnyVars:
                 - gtin
                 - company

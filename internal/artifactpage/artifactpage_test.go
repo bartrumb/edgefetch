@@ -90,6 +90,25 @@ func TestOpenHTTPAndDownloadHeaders(t *testing.T) {
 	if !plan.OK || plan.Format != "markdown" || plan.Retention != "stored" || !plan.WantsJSON || plan.Offset == nil || *plan.Offset != 10 || plan.Limit == nil || *plan.Limit != 50 {
 		t.Fatalf("plan=%+v", plan)
 	}
+	rawPlan := OpenHTTP(HTTPRequest{
+		BlobSHA256: "md:" + sha,
+		Query:      map[string]string{"format": "raw"},
+		Accept:     "application/json",
+		UserID:     "owner",
+		HasBucket:  true,
+	})
+	if !rawPlan.OK || rawPlan.Format != "raw" || !rawPlan.WantsJSON {
+		t.Fatalf("rawPlan=%+v", rawPlan)
+	}
+	contentRawPlan := OpenHTTP(HTTPRequest{
+		BlobSHA256: "md:" + sha,
+		Query:      map[string]string{"content": "raw", "format": "json"},
+		UserID:     "owner",
+		HasBucket:  true,
+	})
+	if !contentRawPlan.OK || contentRawPlan.Format != "raw" || !contentRawPlan.WantsJSON {
+		t.Fatalf("contentRawPlan=%+v", contentRawPlan)
+	}
 	next := 60
 	hdrs := DownloadHeaders(DownloadHeadersInput{
 		BlobSHA256: "md:" + sha, CacheControl: "private, no-store", TotalBytes: 120, TotalChars: 100, HasMore: true, SourceTruncated: true, NextOffset: &next,

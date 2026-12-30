@@ -2,7 +2,7 @@
 import { findRelevantAdapters } from '../../agent-runner';
 import { handleMcpRequest, isMcpRootRequest } from '../../mcp';
 import { getActiveCallerAuthContext } from '../../oauth';
-import { parseHostAllowlist } from '../../robots-bypass';
+import { parseRedirectAllowlist } from '../../oauth/rules';
 import { HUB_VERSION } from '../../update-check';
 import { callCoreWasm } from '../../wasm-bridge';
 import type { RouteContext } from '../context';
@@ -32,7 +32,7 @@ export async function handleMcp(c: RouteContext): Promise<Response | null> {
       oauthStore,
       activity,
       selfHost: url.hostname,
-      allowedOrigins: parseHostAllowlist(env.OAUTH_REDIRECT_ALLOWLIST),
+      allowedOrigins: parseRedirectAllowlist(env.OAUTH_REDIRECT_ALLOWLIST),
       ...(trackedCtx?.waitUntil ? { scheduleBackground: (p: Promise<unknown>) => trackedCtx.waitUntil(p) } : {}),
       getRobotsBypassAllowlist: resolveEffectiveBypassAllowlist,
       listFleet: async () => {

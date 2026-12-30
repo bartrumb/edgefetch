@@ -26,12 +26,13 @@ htmlRoutes:
               css: '[data-models], .ft-metadata-value, .model-badge'
               maxItems: 20
               fields: { models: { cssAttr: { selector: ':scope', attr: data-models } }, text: { cssText: [ ':scope' ] } }
-            crumbsFluid: { css: '.ft-breadcrumb a, .ft-breadcrumb span', maxItems: 24, fields: { text: { cssText: [ ':scope' ] } } }
+            crumbsFluid: { css: '.ft-breadcrumb a, .ft-breadcrumb span', excludeCss: [ '.ft-breadcrumb a span', '.ft-breadcrumb span a', '.ft-breadcrumb span span' ], maxItems: 24, fields: { text: { cssText: [ ':scope' ] } } }
             crumbsNav:
               css: 'nav[aria-label*="breadcrumb" i] a, nav[aria-label*="breadcrumb" i] li, nav[aria-label*="breadcrumb" i] span'
+              excludeCss: [ 'nav[aria-label*="breadcrumb" i] li a', 'nav[aria-label*="breadcrumb" i] li span', 'nav[aria-label*="breadcrumb" i] a span', 'nav[aria-label*="breadcrumb" i] span a' ]
               maxItems: 24
               fields: { text: { cssText: [ ':scope' ] } }
-            crumbsList: { css: '.breadcrumb a, .breadcrumb li', maxItems: 24, fields: { text: { cssText: [ ':scope' ] } } }
+            crumbsList: { css: '.breadcrumb a, .breadcrumb li', excludeCss: [ '.breadcrumb li a' ], maxItems: 24, fields: { text: { cssText: [ ':scope' ] } } }
             pdfAnchors:
               css: 'a[href*=".pdf" i]'
               maxItems: 300

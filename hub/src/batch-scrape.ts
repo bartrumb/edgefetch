@@ -50,7 +50,7 @@ export async function startOrExecuteBatchScrape(params: {
   executeScrape: (scrapePayload: Record<string, unknown>) => Promise<{ status: number; body: Record<string, unknown> }>;
   waitUntil?: (p: Promise<unknown>) => void;
   tracer?: RequestTracer | TraceContext;
-}): Promise<{ ok: true; status: number; syncRequested: boolean; job: BatchScrapeJobRecord } | { ok: false; status: number; error: string; message: string }> {
+}): Promise<{ ok: true; status: number; syncRequested: boolean; job: BatchScrapeJobRecord } | { ok: false; status: number; error: string; message: string; job?: BatchScrapeJobRecord }> {
   const { payload, selfHost, executeScrape, waitUntil } = params;
   const effectiveUserId = userOf(params.userId);
   const isMemberCaller = isMember(effectiveUserId);
@@ -78,30 +78,39 @@ export async function startOrExecuteBatchScrape(params: {
   inMemoryBatchJobs.set(job.id, job);
 
   const runBatchCore = async () => {
-    for (let i = 0; i < urls.length && job.status !== 'cancelled'; i += concurrency) {
-      const chunk = urls.slice(i, i + concurrency);
-      const answers = await Promise.all(
-        chunk.map((url) => {
-          const runOne = () => executeScrape({ ...item, url });
-          return activeTracer ? activeTracer.run(runOne) : runOne();
-        }),
-      );
-      const { problems } = callCoreWasm<{ problems: string[] }>('job_problems', {
-        answers: answers.map(({ status, body }) => ({
-          status, body: { ok: body.ok, problem: body.problem, message: body.message, error: body.error },
-        })),
-      });
-      problems.forEach((error, n) => {
-        if (error) job.errors.push({ url: chunk[n]!, error });
-        else job.data.push(answers[n]!.body);
-      });
-      job.completed = job.data.length;
-      job.failed = job.errors.length;
-      job.updatedAt = Date.now();
-    }
-    if (job.status !== 'cancelled') {
-      job.status = 'completed';
-      job.updatedAt = Date.now();
+    try {
+      for (let i = 0; i < urls.length && job.status !== 'cancelled'; i += concurrency) {
+        const chunk = urls.slice(i, i + concurrency);
+        const answers = await Promise.all(
+          chunk.map((url) => {
+            const runOne = () => executeScrape({ ...item, url });
+            return activeTracer ? activeTracer.run(runOne) : runOne();
+          }),
+        );
+        const { problems } = callCoreWasm<{ problems: string[] }>('job_problems', {
+          answers: answers.map(({ status, body }) => ({
+            status, body: { ok: body.ok, problem: body.problem, message: body.message, error: body.error },
+          })),
+        });
+        problems.forEach((error, n) => {
+          if (error) job.errors.push({ url: chunk[n]!, error });
+          else job.data.push(answers[n]!.body);
+        });
+        job.completed = job.data.length;
+        job.failed = job.errors.length;
+        job.updatedAt = Date.now();
+      }
+      if (job.status !== 'cancelled') {
+        job.status = job.completed === 0 && job.failed > 0 ? 'failed' : 'completed';
+        job.updatedAt = Date.now();
+      }
+    } catch (err) {
+      if (job.status !== 'cancelled') {
+        job.status = 'failed';
+        job.errors.push({ url: urls[0] ?? '', error: err instanceof Error ? err.message : String(err) });
+        job.failed = job.errors.length;
+        job.updatedAt = Date.now();
+      }
     }
   };
   const runBatch = () => (activeTracer ? activeTracer.run(runBatchCore) : runBatchCore());

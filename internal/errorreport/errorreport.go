@@ -15,6 +15,7 @@ import (
 	"sync"
 
 	"github.com/bartrumb/edgefetch/v2/internal/extract"
+	"github.com/bartrumb/edgefetch/v2/internal/publichost"
 )
 
 // DefaultURL is the collector of the EdgeFetch project.
@@ -79,10 +80,15 @@ func isTelemetryExplicitOff(value string) bool {
 
 // ResolveState computes the effective opt-in error telemetry state from DO_NOT_TRACK, admin setting, and env vars.
 func ResolveState(doNotTrack, setting, envEnabled, configuredURL, configuredEndpoint string) State {
-	endpoint := cmp.Or(strings.TrimSpace(configuredURL), strings.TrimSpace(configuredEndpoint), DefaultURL)
+	rawEndpoint := cmp.Or(strings.TrimSpace(configuredURL), strings.TrimSpace(configuredEndpoint))
+	endpoint := DefaultURL
+	if rawEndpoint != "" {
+		// An explicitly configured invalid collector URL fails closed; never redirect reports to DefaultURL.
+		endpoint = Endpoint(rawEndpoint)
+	}
 	makeState := func(source string) State {
 		return State{
-			Enabled:    source == "admin_opt_in" || source == "env",
+			Enabled:    endpoint != "" && (source == "admin_opt_in" || source == "env"),
 			Source:     source,
 			DoNotTrack: source == "do_not_track",
 			Endpoint:   endpoint,
@@ -115,11 +121,19 @@ func Endpoint(configured string) string {
 		return ""
 	}
 	if ip, err := netip.ParseAddr(u.Hostname()); err == nil {
-		ip = ip.Unmap()
-		isShared := netip.MustParsePrefix("100.64.0.0/10").Contains(ip)
-		if !ip.IsLoopback() && (ip.IsPrivate() || ip.IsLinkLocalUnicast() || ip.IsUnspecified() || isShared) {
+		if ip.Zone() != "" {
 			return ""
 		}
+		ip = ip.Unmap()
+		if !ip.IsLoopback() && !publichost.PublicAddr(ip) {
+			return ""
+		}
+	} else if public, isAddr := publichost.Address(u.Hostname()); isAddr {
+		if !public {
+			return ""
+		}
+	} else if !publichost.Name(u.Hostname()) {
+		return ""
 	}
 	u.RawQuery = ""
 	if u.Path = strings.TrimRight(u.Path, "/"); u.Path == "" {
@@ -175,6 +189,7 @@ var (
 )
 
 var (
+	runtimes         = []string{"workers", "node", "deno", "go"}
 	operatingSystems = []string{"linux", "darwin", "windows", "freebsd", "openbsd", "netbsd", "android", "aix", "cloudflare"}
 	architectures    = []string{"amd64", "arm64", "arm", "386", "riscv64", "ppc64", "ppc64le", "s390x", "v8"}
 	modes            = []string{"hub", "agent", "server", "serve", "mcp", "desktop", "cli"}
@@ -283,7 +298,7 @@ func reportOf(span Span, from Sender) (Report, bool) {
 	return Report{
 		SchemaVersion: 1,
 		Version:       versionOf(from.Version),
-		Runtime:       from.Runtime,
+		Runtime:       oneOf(runtimes, from.Runtime, "go"),
 		OS:            oneOf(operatingSystems, from.OS, "unknown"),
 		Arch:          oneOf(architectures, from.Arch, "unknown"),
 		Mode:          oneOf(modes, from.Mode, "server"),

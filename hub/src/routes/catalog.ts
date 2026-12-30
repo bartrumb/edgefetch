@@ -25,13 +25,21 @@ export const handleCatalogRecords = callerRoute(
   { path: '/v1/catalog/:id/records', methods: { GET: 'read' }, span: 'edgefetch.catalog', op: 'records' },
   ({ id, userId }, c) => {
     const query = c.url.searchParams;
+    const minPriceRaw = query.get('minPrice');
+    const maxPriceRaw = query.get('maxPrice');
     return getCatalogRecords({
       offset: query.get('offset') ?? 0,
       limit: query.get('limit') ?? undefined,
+      cursor: query.get('cursor') ?? undefined,
       vendor: query.getAll('vendor'),
       productType: query.getAll('productType'),
+      tag: query.getAll('tag'),
       availableOnly: query.get('availableOnly') ?? undefined,
+      inStockOnly: query.get('inStockOnly') ?? undefined,
+      minPrice: minPriceRaw !== null && minPriceRaw !== '' ? Number(minPriceRaw) : undefined,
+      maxPrice: maxPriceRaw !== null && maxPriceRaw !== '' ? Number(maxPriceRaw) : undefined,
       query: query.get('query') ?? query.get('q') ?? undefined,
+      queryFields: query.getAll('queryFields'),
       fields: query.get('fields') ?? undefined,
       catalogId: id,
       userId,

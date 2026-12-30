@@ -244,15 +244,20 @@ func crawlCancel(payload json.RawMessage) (any, error) {
 		UserID      string `json:"userId"`
 		OptionsJSON string `json:"optionsJson"`
 		Found       bool   `json:"found"`
+		Status      string `json:"status"`
 	}
 	if err := json.Unmarshal(payload, &p); err != nil {
 		return nil, err
 	}
 	if !p.Found {
-		return map[string]any{"ok": false, "status": 404}, nil
+		return map[string]any{"ok": false, "status": 404, "error": "crawl_not_found"}, nil
 	}
 	opts := crawljob.ParseStoredOptions(p.OptionsJSON, p.UserID)
-	out := map[string]any{"ok": true, "status": 200}
+	crawlStatus := p.Status
+	if crawlStatus == "" {
+		crawlStatus = "cancelled"
+	}
+	out := map[string]any{"ok": true, "status": 200, "crawlStatus": crawlStatus}
 	if opts.Private {
 		out["visibility"] = "private"
 	}
@@ -294,7 +299,7 @@ func crawlMCPPlan(payload json.RawMessage) (any, error) {
 	}
 	switch p.Action {
 	case "cancel":
-		status, body := crawljob.FormatMCPCancel(p.OK, p.Status, p.CrawlID, p.UserID, p.Visibility)
+		status, body := crawljob.FormatMCPCancel(p.OK, p.Status, p.CrawlID, p.UserID, p.Visibility, p.CrawlStatus)
 		return map[string]any{"status": status, "body": body}, nil
 	case "should_wait":
 		return map[string]any{"wait": crawljob.ShouldWaitSync(p.Async, p.Limit)}, nil

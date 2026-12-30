@@ -56,7 +56,7 @@ func runAgentOnly(ctx context.Context, args []string, deps mainDeps, hubTr *http
 	attachBrowserEgress(crawler, egressProxy)
 	crawler.SetRobotsBypassHosts(mcpfed.NormalizeRobotsBypassHosts(cfg.RobotsBypassHosts))
 	crawler.SetAllowNoSandboxBrowser(cfg.AllowNoSandboxBrowser)
-	crawler.SetDisableInteractJS(cfg.DisableInteractJS || hasFlag(args, "--disable-interact-js"))
+	crawler.SetDisableInteractJS(cfg.DisableInteractJS || resolveDisableInteractJS(deps.getenv, args))
 	crawler.SetOtelExporter(otel.NewExporterFromEnv(deps.getenv, "edgefetch-agent-"+cfg.SiteID, agent.Version, hubTr))
 	warmCtx, cancelWarm := context.WithTimeout(ctx, 6*time.Second)
 	_ = crawler.WarmUp(warmCtx)

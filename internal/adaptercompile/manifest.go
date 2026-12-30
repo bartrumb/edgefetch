@@ -155,8 +155,7 @@ func (p *problems) checkUses(root, path string, m, r *object) {
 		}
 	case "self":
 		category, id := m.text("category"), m.text("id")
-		if exists(root, "internal", "extract", "adapters", category, id) &&
-			!exists(root, "internal", "extract", "adapters", category, id, "formatter.go") {
+		if root != "" && !exists(root, "internal", "extract", "adapters", category, id, "formatter.go") {
 			p.add(at, `%q needs "internal/extract/adapters/%s/%s/formatter.go", which does not exist on disk`, uses, category, id)
 		}
 	}

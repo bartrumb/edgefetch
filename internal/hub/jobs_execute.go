@@ -58,7 +58,7 @@ func (h *RouteHandler) ExecuteJobs(ctx context.Context, payload map[string]any, 
 	}
 	payload, named := jobsPayload(payload)
 	pages := h.allowedPages(named)
-	if len(named) == 1 && len(pages) == 0 {
+	if len(named) > 0 && len(pages) == 0 {
 		status = http.StatusBadRequest
 		return map[string]any{"ok": false, "error": "bad_url"}, status
 	}

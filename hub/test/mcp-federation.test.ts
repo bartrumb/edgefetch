@@ -145,7 +145,7 @@ test('the official and Glama registries are merged, filtered and may fail one by
       return Response.json({ servers: [] });
     }
     if (u.startsWith('https://www.pulsemcp.com/servers')) {
-      return new Response('<!doctype html><html><body></body></html>', {
+      return new Response('<!doctype html><html><head><title>PulseMCP</title></head><body></body></html>', {
         status: 200,
         headers: { 'content-type': 'text/html' },
       });
@@ -1788,7 +1788,7 @@ test('Glama is skipped without GLAMA_API_KEY and a rejected key is reported clea
       return capturedFixtureResponse('mcp-official-registry-servers-api');
     }
     if (u.startsWith('https://registry.smithery.ai/')) return Response.json({ servers: [] });
-    return new Response('<!doctype html><html><body></body></html>', {
+    return new Response('<!doctype html><html><head><title>PulseMCP</title></head><body></body></html>', {
       status: 200,
       headers: { 'content-type': 'text/html' },
     });
@@ -1825,4 +1825,27 @@ test('Glama is skipped without GLAMA_API_KEY and a rejected key is reported clea
   await discoverMcps({ query: 'remote', fetchFn: mcpDirectoryGlamaKeyGateProtocolFetch });
   const keyedAfter = await discoverMcps({ query: 'remote', fetchFn: mcpDirectoryGlamaKeyGateProtocolFetch, glamaApiKey: 'bad-key' });
   assert.equal(keyedAfter.cached, false);
+});
+
+test('executeFederatedMcpQuery enforces mcp:call scope including padded action names', async () => {
+  const vaultStore = createMemoryMcpVaultStore();
+  for (const action of ['call_tool', ' call_tool', 'list_tools']) {
+    const out = await executeFederatedMcpQuery({
+      userId: 'gh_42',
+      scopes: ['crawl:read'],
+      input: {
+        action: action as 'call_tool',
+        server: 'acme',
+        tool: 'ping',
+      },
+      vaultStore,
+      vaultMasterKey: TEST_VAULT_KEY,
+      fetchFn: async () => {
+        throw new Error('must not fetch upstream when mcp:call scope is missing');
+      },
+      selfHost: 'hub.edgefetch.dev',
+    });
+    assert.equal(out.status, 403, `action=${JSON.stringify(action)} should return 403`);
+    assert.equal(out.body.error, 'insufficient_scope', `action=${JSON.stringify(action)} should report insufficient_scope`);
+  }
 });

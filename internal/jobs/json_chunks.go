@@ -549,44 +549,48 @@ func readBoundedObjectArray(dec *json.Decoder, maxRecords int, drainRest bool) (
 	return items, true, nil
 }
 
-// extractBoundedChunkRecords streams top-level JSON arrays or known record-array container keys without materializing
-// giant objects or oversized record arrays into map[string]any / []any.
-func extractBoundedChunkRecords(trimmed string, maxRecords int) ([]json.RawMessage, string, bool) {
+// extractBoundedChunkRecordsWithKey streams top-level JSON arrays or known record-array container keys without
+// materializing giant objects or oversized record arrays into map[string]any / []any.
+// For a top-level array containerKey is "".
+func extractBoundedChunkRecordsWithKey(trimmed string, maxRecords int) ([]json.RawMessage, string, string, bool) {
+	if len(trimmed) == 0 || len(trimmed) > MaxChunkJSONBytes {
+		return nil, "", "", false
+	}
 	dec := json.NewDecoder(strings.NewReader(trimmed))
 	first, err := dec.Token()
 	if err != nil {
-		return nil, "", false
+		return nil, "", "", false
 	}
 	delim, ok := first.(json.Delim)
 	if !ok {
-		return nil, "", false
+		return nil, "", "", false
 	}
 	switch delim {
 	case '[':
 		items, valid, err := readBoundedObjectArray(dec, maxRecords, false)
 		if err != nil || !valid {
-			return nil, "", false
+			return nil, "", "", false
 		}
 		if _, err := dec.Token(); err != io.EOF {
-			return nil, "", false
+			return nil, "", "", false
 		}
-		return items, "JSON Records", true
+		return items, "", "JSON Records", true
 	case '{':
 		containerTitle := "JSON Records"
 		candidates := make(map[string][]json.RawMessage, len(recordArrayContainerKeys))
 		for dec.More() {
 			kTok, err := dec.Token()
 			if err != nil {
-				return nil, "", false
+				return nil, "", "", false
 			}
 			key, ok := kTok.(string)
 			if !ok {
-				return nil, "", false
+				return nil, "", "", false
 			}
 			if key == "organizationName" {
 				var raw json.RawMessage
 				if err := dec.Decode(&raw); err != nil {
-					return nil, "", false
+					return nil, "", "", false
 				}
 				var name string
 				if json.Unmarshal(raw, &name) == nil && name != "" {
@@ -597,49 +601,56 @@ func extractBoundedChunkRecords(trimmed string, maxRecords int) ([]json.RawMessa
 			if isRecordContainerKey(key) {
 				vTok, err := dec.Token()
 				if err != nil {
-					return nil, "", false
+					return nil, "", "", false
 				}
 				if d, ok := vTok.(json.Delim); ok {
 					switch d {
 					case '[':
 						items, valid, err := readBoundedObjectArray(dec, maxRecords, true)
 						if err != nil {
-							return nil, "", false
+							return nil, "", "", false
 						}
 						if valid {
 							candidates[key] = items
 						}
 					case '{':
 						if err := skipJSONDepth(dec, 1); err != nil {
-							return nil, "", false
+							return nil, "", "", false
 						}
 					default:
-						return nil, "", false
+						return nil, "", "", false
 					}
 				}
 				continue
 			}
 			if err := skipJSONValue(dec); err != nil {
-				return nil, "", false
+				return nil, "", "", false
 			}
 		}
 		endTok, err := dec.Token()
 		if err != nil {
-			return nil, "", false
+			return nil, "", "", false
 		}
 		if d, ok := endTok.(json.Delim); !ok || d != '}' {
-			return nil, "", false
+			return nil, "", "", false
 		}
 		if _, err := dec.Token(); err != io.EOF {
-			return nil, "", false
+			return nil, "", "", false
 		}
 		for _, key := range recordArrayContainerKeys {
 			if items, found := candidates[key]; found && len(items) > 0 {
-				return items, containerTitle, true
+				return items, key, containerTitle, true
 			}
 		}
 	}
-	return nil, "", false
+	return nil, "", "", false
+}
+
+// extractBoundedChunkRecords streams top-level JSON arrays or known record-array container keys without materializing
+// giant objects or oversized record arrays into map[string]any / []any.
+func extractBoundedChunkRecords(trimmed string, maxRecords int) ([]json.RawMessage, string, bool) {
+	items, _, title, ok := extractBoundedChunkRecordsWithKey(trimmed, maxRecords)
+	return items, title, ok
 }
 
 func orderedMapKeys(m map[string]any) []string {

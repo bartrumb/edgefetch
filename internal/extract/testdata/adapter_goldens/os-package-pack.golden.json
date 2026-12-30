@@ -503,7 +503,7 @@
       "returned": 1,
       "truncated": false
     },
-    "damaged": "3b5b4a0d1ec5f985"
+    "damaged": "d6c971ec30d363af"
   },
   {
     "fixture": "winget-run-prerelease-only.json",
@@ -528,7 +528,7 @@
       "returned": 1,
       "truncated": false
     },
-    "damaged": "fdc91b10bd9fd33a"
+    "damaged": "1146e2401233ead7"
   },
   {
     "fixture": "winget-version-field.json",

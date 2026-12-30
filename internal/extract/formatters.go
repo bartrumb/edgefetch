@@ -588,7 +588,7 @@ func FormatInertiaPagePropsToMarkdown(props map[string]any, pageURL string) *For
 							}
 							desc := strings.Join(strings.Fields(rawDesc), " ")
 							if lbl != "" && desc != "" {
-								itemLines = append(itemLines, "- **"+lbl+"**: "+truncateUTF8Safe(desc, 400))
+								itemLines = append(itemLines, "- **"+lbl+"**: "+truncateProseUTF16WordEllipsis(desc, 400))
 							} else if lbl != "" {
 								itemLines = append(itemLines, "- "+lbl)
 							}
@@ -1333,7 +1333,7 @@ func FormatICalendarToMarkdown(raw string) *FormattedPayloadDoc {
 			bullets = append(bullets, "- **URL**: "+escapeDeclMarkdownBrackets(evURL))
 		}
 		if desc != "" {
-			bullets = append(bullets, "- **Details**: "+escapeDeclMarkdownBrackets(truncateUTF8Safe(desc, 600)))
+			bullets = append(bullets, "- **Details**: "+escapeDeclMarkdownBrackets(truncateProseUTF16WordEllipsis(desc, 600)))
 		}
 		evLines := append([]string{"## " + escapeDeclMarkdownBrackets(evTitle)}, bullets...)
 		eventSections = append(eventSections, strings.Join(evLines, "\n"))
@@ -1608,7 +1608,7 @@ func FormatSourceCodeURLToMarkdown(raw, urlStr, contentType string) *FormattedPa
 		if m := reTomlDescFmt.FindStringSubmatch(trimmed); len(m) >= 4 {
 			rawPkgDesc := firstNonEmptyString(m[1], m[2], m[3])
 			rawPkgDesc = strings.Join(strings.Fields(rawPkgDesc), " ")
-			pkgDesc = truncateUTF8Safe(rawPkgDesc, 220)
+			pkgDesc = truncateProseUTF16WordEllipsis(rawPkgDesc, 220)
 		}
 		var summaryParts []string
 		if pkgName != "" && pkgVer != "" {
@@ -2515,7 +2515,7 @@ func TryParseJSONPayloadForScrape(raw, urlStr string) *FormattedPayloadDoc {
 				matchJSONStringFieldInSliceFmt(head, "summary"),
 			)
 			if descCand != "" {
-				description = truncateUTF8Safe(descCand, 500)
+				description = truncateProseUTF16WordEllipsis(descCand, 500)
 			}
 		}
 		cleanTitle := SanitizeScrapedMetadataField(title, 512)
@@ -2575,7 +2575,7 @@ func TryParseJSONPayloadForScrape(raw, urlStr string) *FormattedPayloadDoc {
 		}
 		descCand := firstNonEmptyString(strField(obj, "description"), strField(nested, "summary"), strField(nested, "description"))
 		if descCand != "" {
-			description = truncateUTF8Safe(descCand, 500)
+			description = truncateProseUTF16WordEllipsis(descCand, 500)
 		}
 	}
 

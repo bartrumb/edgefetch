@@ -179,12 +179,11 @@ test('standalone hub/ directory bundles src/index.ts with no parent repo files a
     if (!existsSync(compiledPath)) {
       writeFileSync(compiledPath, '{"version":2,"manifests":[]}\n');
     }
-    const esbuildBin = join(hubRoot, 'node_modules', 'esbuild', 'bin', 'esbuild');
+    const esbuildBin = join(hubRoot, 'node_modules', '.bin', process.platform === 'win32' ? 'esbuild.cmd' : 'esbuild');
     const outFile = join(work, 'worker.mjs');
     execFileSync(
-      process.execPath,
+      esbuildBin,
       [
-        esbuildBin,
         join(isolated, 'src', 'index.ts'),
         '--bundle',
         '--format=esm',
@@ -198,7 +197,7 @@ test('standalone hub/ directory bundles src/index.ts with no parent repo files a
         '--external:oauth4webapi',
         `--outfile=${outFile}`,
       ],
-      { cwd: isolated, stdio: 'pipe' },
+      { cwd: isolated, stdio: 'pipe', shell: process.platform === 'win32' },
     );
     assert.ok(existsSync(outFile) && readFileSync(outFile).byteLength > 0);
   } finally {

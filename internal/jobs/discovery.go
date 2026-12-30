@@ -120,6 +120,9 @@ func ClassifyATSBoardStatus(params ClassifyBoardStatusParams) ATSBoardStatus {
 	if params.HTTPStatus == 404 || params.HTTPStatus == 410 || params.ContentState == "soft_404" {
 		return BoardStatusWrongSlug
 	}
+	if params.ContentState == "temporarily_unavailable" || params.ContentState == "login_wall" || params.ContentState == "closed_posting" {
+		return BoardStatusBlockedOrDown
+	}
 	if params.HTTPStatus == 401 || params.HTTPStatus == 403 || params.HTTPStatus == 422 || params.HTTPStatus == 429 || params.HTTPStatus >= 500 || params.HTTPStatus == 0 {
 		return BoardStatusBlockedOrDown
 	}

@@ -143,9 +143,34 @@ func (h *RouteHandler) HandleCatalogRecords(w http.ResponseWriter, r *http.Reque
 	q := r.URL.Query()
 	offset, _ := strconv.Atoi(q.Get("offset"))
 	limit, _ := strconv.Atoi(q.Get("limit"))
+	parseOptFloat := func(raw string) *float64 {
+		raw = strings.TrimSpace(raw)
+		if raw == "" {
+			return nil
+		}
+		if f, err := strconv.ParseFloat(raw, 64); err == nil {
+			return &f
+		}
+		return nil
+	}
+	splitCSVQuery := func(vals []string) []string {
+		var out []string
+		for _, v := range vals {
+			for _, part := range strings.Split(v, ",") {
+				if s := strings.TrimSpace(part); s != "" {
+					out = append(out, s)
+				}
+			}
+		}
+		return out
+	}
+	availOnly := q.Get("availableOnly") == "true" || q.Get("availableOnly") == "1" ||
+		q.Get("inStockOnly") == "true" || q.Get("inStockOnly") == "1"
 	out, status := h.catalogRecords(catalogID, catalog.CatalogRecordFilter{
-		Offset: offset, Limit: limit, Vendors: q["vendor"], ProductTypes: q["productType"], Fields: q.Get("fields"),
-		AvailableOnly: q.Get("availableOnly") == "true" || q.Get("availableOnly") == "1", Query: firstNonEmpty(q.Get("query"), q.Get("q")),
+		Offset: offset, Cursor: q.Get("cursor"), Limit: limit,
+		Vendors: q["vendor"], ProductTypes: q["productType"], Tags: q["tag"],
+		AvailableOnly: availOnly, MinPrice: parseOptFloat(q.Get("minPrice")), MaxPrice: parseOptFloat(q.Get("maxPrice")),
+		Fields: q.Get("fields"), Query: firstNonEmpty(q.Get("query"), q.Get("q")), QueryFields: splitCSVQuery(q["queryFields"]),
 	}, p)
 	writeJSON(w, status, out)
 }

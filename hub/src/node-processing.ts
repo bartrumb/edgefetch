@@ -198,7 +198,14 @@ export function createAskNode(deps: NodeDeps): AskNode {
       if (call.keepNothing || !Array.isArray(reply.fetches)) return;
       const logged = recordNodeFetches(
         { env, recordEvents: deps.recordEvents },
-        { fetches: reply.fetches, via: `agent:${siteId}`, siteId, source: call.source, isPrivate: isPrivate || plan.privateFetches },
+        {
+          fetches: reply.fetches,
+          via: `agent:${siteId}`,
+          siteId,
+          source: call.source,
+          isPrivate: isPrivate || plan.privateFetches,
+          ephemeral: payload.ephemeral === true || call.keepNothing,
+        },
       );
       if (deps.waitUntil) deps.waitUntil(logged);
       else await logged;
@@ -208,7 +215,9 @@ export function createAskNode(deps: NodeDeps): AskNode {
       if (!plan.browserIfProblem || !first.reply.fetches?.some((f) => f.problem === plan.browserIfProblem)) return null;
       for (const shard of deps.shardsFor(payload.url)) {
         const result = await relayTraced(shard, envelope, { ...options, needsBrowser: true }, call.source, true).catch(() => null);
-        if (result?.reply.status !== 200) continue;
+        if (!result || relayReplyError(result.reply) === 'relay_node_busy') continue;
+        const status = result.reply.status;
+        if (status >= 500) continue;
         await logFetches(first);
         return result;
       }
@@ -298,7 +307,7 @@ export function createAskNode(deps: NodeDeps): AskNode {
         else if (shaped.deleteSession) delete body.sessionId;
         if (shaped.deleteActionResults) delete body.actionResults;
         if (shaped.setUrl) body.url = shaped.setUrl;
-        if (shaped.deleteRecords && 'records' in body) {
+        if (shaped.deleteRecords) {
           delete body.records;
           if (typeof body.returned === 'number' && typeof body.total === 'number') {
             delete body.returned;

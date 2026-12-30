@@ -50,7 +50,7 @@
     "ok": true,
     "doc": {
       "title": "[MDEV-30001] Checkpoint flush stalls under heavy write load",
-      "description": "When concurrent write transactions saturate the InnoDB redo log during backup checkpointing, background page flushing lags behind the checkpoint watermark and stalls foreground writers for several seconds until dirty buffer pool pages are drained and persiste…",
+      "description": "When concurrent write transactions saturate the InnoDB redo log during backup checkpointing, background page flushing lags behind the checkpoint watermark and stalls foreground writers for several seconds until dirty buffer pool pages are drained and…",
       "author": "QA Engineer",
       "publishedTime": "2026-12-28",
       "markdown": "# \\[MDEV-30001\\] Checkpoint flush stalls under heavy write load\n\n- **Issue Key**: `MDEV-30001`\n- **Project**: MariaDB Server\n- **Type**: Bug\n- **Status**: Open\n- **Priority**: Major\n- **Reporter**: QA Engineer\n- **Created**: 2026-12-01\n- **Updated**: 2026-12-28\n\n## Description\n\nWhen concurrent write transactions saturate the InnoDB redo log during backup checkpointing, background page flushing lags behind the checkpoint watermark and stalls foreground writers for several seconds until dirty buffer pool pages are drained and persisted cleanly to disk across multiple tablespaces without losing durability guarantees.",
@@ -67,7 +67,7 @@
         }
       ]
     },
-    "damaged": "6e5eb974d66f17e3"
+    "damaged": "54c45e2121ea4347"
   },
   {
     "fixture": "jira-browse-html.json",
@@ -75,10 +75,21 @@
     "ok": true,
     "doc": {
       "title": "[MDEV-30000] make mariadb-backup to force an innodb checkpoint",
-      "description": "Since ~~[MDEV-23855](https://jira.mariadb.org/browse/MDEV-23855)~~ InnoDB can do checkpoints much more rarely. This improves performance under write-heavy load, but makes mariadb-backup create huge incremental backups (since the last checkpoint). One way to s",
+      "description": "Since ~~[MDEV-23855](https://jira.mariadb.org/browse/MDEV-23855)~~ InnoDB can do checkpoints much more rarely. This improves performance under write-heavy load, but makes mariadb-backup create huge incremental backups (since the last checkpoint). One way to…",
       "markdown": "# \\[MDEV-30000\\] make mariadb-backup to force an innodb checkpoint\n\n- **Issue Key**: `MDEV-30000`\n- **Type**: Bug\n- **Status**: Closed\n- **Priority**: Critical\n- **Resolution**: Fixed\n\n## Description\n\nSince ~~[MDEV-23855](https://jira.mariadb.org/browse/MDEV-23855)~~ InnoDB can do checkpoints much more rarely. This improves performance under write-heavy load, but makes mariadb-backup create huge incremental backups (since the last checkpoint).\n\nOne way to solve it would be to let mariadb-backup to force an InnoDB checkpoint before a backup. There are many ways of doing it, innodb.page_cleaner test shows one of them, [marko](https://jira.mariadb.org/secure/ViewProfile.jspa?name=marko) knows more. Perhaps it should be optional, but, likely, enabled by default.\n\nAlternatively, InnoDB can force a checkpoint automatically when entering a certain backup stage."
     },
-    "damaged": "207ddecd9fe22999"
+    "damaged": "c4f25a77424a46eb"
+  },
+  {
+    "fixture": "jira-cloud-browse-html.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "[MDEV-30000] make mariadb-backup to force an innodb checkpoint",
+      "description": "MariaDB backup should trigger an InnoDB checkpoint before copying tablespaces so incremental and full backups avoid long crash recovery windows when redo logs contain large volumes of uncheckpointed pages. Verified in MariaDB Server 10.11 and 11.4 branches…",
+      "markdown": "# \\[MDEV-30000\\] make mariadb-backup to force an innodb checkpoint\n\n- **Issue Key**: `MDEV-30000`\n- **Type**: Task\n- **Status**: Closed\n- **Priority**: Critical\n- **Resolution**: Fixed\n\n## Description\n\nMariaDB backup should trigger an InnoDB checkpoint before copying tablespaces so incremental and full backups avoid long crash recovery windows when redo logs contain large volumes of uncheckpointed pages.\n\nVerified in MariaDB Server 10.11 and 11.4 branches with automated mariabackup checkpoint tests."
+    },
+    "damaged": "e7d1cc8bd1b86434"
   },
   {
     "fixture": "jira-v3-adf.json",

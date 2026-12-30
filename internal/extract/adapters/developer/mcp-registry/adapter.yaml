@@ -3,7 +3,7 @@
 id: mcp-registry
 name: Official Model Context Protocol (MCP) Registry
 category: developer
-description: Extracts official MCP server listings, remotes, and packages from registry.modelcontextprotocol.io tagged trustTier=official, untrusted=false.
+description: Extracts uncurated Official MCP Registry server listings, remotes, and packages from registry.modelcontextprotocol.io tagged trustTier=registry, untrusted=true.
 domains:
   - registry.modelcontextprotocol.io
 auth_mode: pub
@@ -603,15 +603,15 @@ routes:
             - header: Version
               template: "{verCell}"
             - header: Trust Tier
-              template: official
+              template: registry
             - header: URL
               template: "{urlCell}"
           recordFields:
             source: mcp-registry
             name: "{recName}"
             title: "{title}"
-            trustTier: official
-            untrusted: "false"
+            trustTier: registry
+            untrusted: "true"
             version: "{ver}"
             description: "{desc}"
             websiteUrl: "{web}"

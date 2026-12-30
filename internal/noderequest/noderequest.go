@@ -216,7 +216,7 @@ func Read(payload map[string]any, caller Caller) Plan {
 		}
 	}
 	mode := strings.ToLower(callerinput.Text(payload["renderMode"]))
-	if caller.Path == "/v1/scrape" && len(p.PageURLs) == 1 && p.Site == "" && !p.NeedsBrowser && (mode == "" || mode == "auto") {
+	if (caller.Path == "/v1/scrape" || caller.Path == "/v1/extract") && len(p.PageURLs) == 1 && p.Site == "" && !p.NeedsBrowser && (mode == "" || mode == "auto") {
 		p.BrowserIfProblem = fleet.NoBrowserProblem
 	}
 	return p
@@ -267,12 +267,38 @@ func namesHost(payload map[string]any, host string) bool {
 	if host == "" {
 		return false
 	}
-	urls, _ := payload["urls"].([]any)
-	return slices.ContainsFunc(append([]any{payload["url"]}, urls...), func(raw any) bool {
+	matchesHost := func(raw any) bool {
 		text, _ := raw.(string)
-		u, ok := weburl.Parse(text, "")
-		return ok && strings.TrimRight(strings.ToLower(u.Hostname()), ".") == host
-	})
+		text = strings.TrimSpace(text)
+		if text == "" {
+			return false
+		}
+		if u, ok := weburl.Parse(text, ""); ok && strings.TrimRight(strings.ToLower(u.Hostname()), ".") == host {
+			return true
+		}
+		// Handle bare hostnames/domains (e.g., boardUrl, domain, domains[] without scheme).
+		if !strings.Contains(text, "://") {
+			if u, ok := weburl.Parse("https://"+text, ""); ok && strings.TrimRight(strings.ToLower(u.Hostname()), ".") == host {
+				return true
+			}
+		}
+		return false
+	}
+	candidates := []any{payload["url"], payload["boardUrl"], payload["domain"]}
+	if urls, ok := payload["urls"].([]any); ok {
+		candidates = append(candidates, urls...)
+	}
+	if domains, ok := payload["domains"].([]any); ok {
+		candidates = append(candidates, domains...)
+	}
+	if actions, ok := payload["actions"].([]any); ok {
+		for _, a := range actions {
+			if m, ok := a.(map[string]any); ok && m["url"] != nil {
+				candidates = append(candidates, m["url"])
+			}
+		}
+	}
+	return slices.ContainsFunc(candidates, matchesHost)
 }
 
 func needsBrowser(payload map[string]any) bool {
@@ -306,10 +332,13 @@ func SearchMode(configured []string) string {
 	if slices.Contains(configured, "SERPER_API_KEY") {
 		return "serper"
 	}
-	for _, name := range []string{"BRAVE_API_KEY", "TAVILY_API_KEY", "SEARXNG_URL", "SEARCH"} {
+	for _, name := range []string{"BRAVE_API_KEY", "TAVILY_API_KEY", "SEARXNG_URL", "CERAMIC_API_KEY", "AI", "SEARCH"} {
 		if slices.Contains(configured, name) {
 			return "any"
 		}
+	}
+	if slices.Contains(configured, "CLOUDFLARE_ACCOUNT_ID") && slices.Contains(configured, "CLOUDFLARE_WEBSEARCH_API_TOKEN") {
+		return "any"
 	}
 	return ""
 }

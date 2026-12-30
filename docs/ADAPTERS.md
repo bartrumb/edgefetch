@@ -1,6 +1,6 @@
 # Site adapters
 
-EdgeFetch ships nearly 500 site adapters. Each one teaches it to read a site better than generic HTML extraction does:
+EdgeFetch ships 442 site adapters. Each one teaches it to read a site better than generic HTML extraction does:
 by fetching the public API or feed behind a page, or by reading the structured data in the page itself. They cover
 package registries and developer sites, AI model hubs, job boards, finance, public records, health and research, and
 commerce. Adapters are MIT licensed.
@@ -66,7 +66,7 @@ Adapter requests and reports of broken adapters are welcome as GitHub issues. Co
 
 ## What an adapter may do
 
-- Adapters use public sources that need no key. If the only good source needs an account, there is no adapter.
+- Keyless adapters (`auth_mode: pub` or `html`) use public sources that need no key. Adapters that call key-gated official APIs declare `auth_mode: key` (requiring a user-supplied API key) or `auth_mode: page-key` (opt-in page-key extraction) and remain fixture-tested in CI.
 - An adapter's request is an ordinary fetch. `robots.txt`, pacing and address checks apply to it on every redirect.
 - The request goes to the adapter's own domain, or to a host on a short list that is reviewed in code.
 - The engine has no network access and no scripting. Body size, rows, steps and text length are bounded, and regular

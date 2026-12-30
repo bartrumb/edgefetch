@@ -101,14 +101,18 @@ func ScaleShorthandAnnualAmount(val *float64, period PayPeriod) *float64 {
 }
 
 func formatNumberCommas(n float64) string {
-	rounded := int64(math.Round(n))
-	neg := rounded < 0
-	if neg {
-		rounded = -rounded
+	if math.IsNaN(n) || math.IsInf(n, 0) {
+		return "0"
 	}
-	digits := strconv.FormatInt(rounded, 10)
+	neg := n < 0
+	var digits string
+	if rounded, ok := finiteInt64(math.Round(math.Abs(n))); ok && rounded >= 0 {
+		digits = strconv.FormatInt(rounded, 10)
+	} else {
+		digits = strconv.FormatFloat(math.Round(math.Abs(n)), 'f', 0, 64)
+	}
 	if len(digits) <= 3 {
-		if neg {
+		if neg && digits != "0" {
 			return "-" + digits
 		}
 		return digits

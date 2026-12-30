@@ -9,6 +9,7 @@ import {
   type AccessPolicyStore,
   createSqliteAccessPolicyStore,
   type McpServerShareRow,
+  purgeMcpServerShares,
 } from './access-policy';
 import {
   ACTIVITY_SQLITE_SCHEMA,
@@ -340,6 +341,7 @@ export class AgentHubDO extends DurableObject<Env> {
         version: headers.get('x-agent-version'),
         browserVersion: headers.get('x-agent-browser-version'),
         browserSandbox: headers.get('x-agent-browser-sandbox'),
+        browserConfinement: headers.get('x-agent-browser-confinement'),
         publicIp: headers.get('x-verified-ip') ?? headers.get('cf-connecting-ip'),
         capabilities: headers.get('x-agent-capabilities')?.split(',') ?? null,
         maxJobs: headers.get('x-agent-max-jobs'),
@@ -599,7 +601,11 @@ export class AgentHubDO extends DurableObject<Env> {
     return await this.mcpVault.resealServerSecret(params);
   }
   async vaultDeleteServer(userId: string, slug: string): Promise<boolean> {
-    return await this.mcpVault.deleteServer(userId, slug);
+    const deleted = await this.mcpVault.deleteServer(userId, slug);
+    if (deleted) {
+      await purgeMcpServerShares(this.accessPolicy, { ownerUserId: userId, slug });
+    }
+    return deleted;
   }
   async vaultPutOAuthState(row: PendingMcpOAuthStateRow): Promise<void> {
     await this.mcpVault.putOAuthState(row);

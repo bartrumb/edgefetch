@@ -3,6 +3,7 @@ package websearch
 import (
 	"cmp"
 	"encoding/json"
+	"fmt"
 	"maps"
 	"math"
 	"net/url"
@@ -724,6 +725,7 @@ func (s *Search) askProvider(id string, slot int, now int64, act *SearchAction) 
 	}
 	c := &openCall{Kind: toProvider, Slot: slot, StartedAt: now, Provider: id, Request: req}
 	if failure := s.send(c, req.Replicas[0].URL, req.Replicas[0].Body, now, act); failure != "" {
+		s.health.releaseProbe(id)
 		s.record(slot).Code = ErrorCode(failure)
 	}
 }
@@ -777,11 +779,13 @@ func (s *Search) sendQueued(now int64, act *SearchAction) {
 		c.Queued = nil
 		if s.until() > 0 && now >= s.until() {
 			delete(s.Open, id)
+			s.health.releaseProbe(c.Provider)
 			s.record(c.Slot).Code = ErrorCode("timeout")
 			continue
 		}
 		if failure := s.health.cooling(c.Provider, now); failure != "" {
 			delete(s.Open, id)
+			s.health.releaseProbe(c.Provider)
 			s.record(c.Slot).Code = ErrorCode(failure)
 			continue
 		}
@@ -915,7 +919,11 @@ func (s *Search) siteMapReplied(c *openCall, ev SearchEvent) {
 		s.MapErrors = append(s.MapErrors, ProviderError{"edge-map:" + c.SiteMap, "unavailable"})
 		return
 	}
-	if ev.Status == statusOK && len(ev.Entries) > 0 {
+	if ev.Status != statusOK {
+		s.MapErrors = append(s.MapErrors, ProviderError{"edge-map:" + c.SiteMap, fmt.Sprintf("http_%d", ev.Status)})
+		return
+	}
+	if len(ev.Entries) > 0 {
 		s.Maps[c.Slot] = List{Provider: "edge-map:" + ev.Via, Items: ShapeEdgeMapEntries(ev.Entries, s.Plan.EdgeMap, s.Plan.HasExternal, c.SiteMap)}
 	}
 }

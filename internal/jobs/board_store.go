@@ -174,7 +174,15 @@ func (s *MemoryBoardStore) SaveKnownBoards(_ context.Context, company string, bo
 	}
 	s.companies[company] = rows
 	for len(s.companies) > memoryBoardMaxCompanies {
-		dropOldest(s.companies, func(rows []memoryKnownBoard) time.Time { return rows[len(rows)-1].last })
+		dropOldest(s.companies, func(rows []memoryKnownBoard) time.Time {
+			var latest time.Time
+			for _, r := range rows {
+				if r.last.After(latest) {
+					latest = r.last
+				}
+			}
+			return latest
+		})
 	}
 }
 

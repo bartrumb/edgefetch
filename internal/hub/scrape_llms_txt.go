@@ -31,26 +31,49 @@ func (h *RouteHandler) addLlmsTxt(ctx context.Context, out map[string]any, res c
 	if found == nil {
 		return
 	}
-	if r.req.MaxChars > 0 && r.req.MaxChars <= 2000 {
-		const tightLinksCap = 5
-		switch v := found.(type) {
-		case *extract.LlmsDiscovery:
-			if len(v.RelatedLinks) > tightLinksCap {
-				cp := *v
-				cp.RelatedLinks = append([]extract.LlmsLink(nil), v.RelatedLinks[:tightLinksCap]...)
-				found = &cp
-			}
-		case map[string]any:
-			if links, ok := v["relatedLinks"].([]extract.LlmsLink); ok && len(links) > tightLinksCap {
-				cp := cloneMap(v)
-				cp["relatedLinks"] = links[:tightLinksCap]
-				found = cp
-			}
-		}
-	}
 	out["llms"] = found
 	if asked {
 		out["llmsTxt"] = found
+	}
+	capLlmsLinksForMaxChars(out, r.req.MaxChars)
+}
+
+// capLlmsLinksForMaxChars trims llms/llmsTxt relatedLinks to 5 entries when maxChars is tight (<= 2000).
+func capLlmsLinksForMaxChars(out map[string]any, maxChars int) {
+	if out == nil || maxChars <= 0 || maxChars > 2000 {
+		return
+	}
+	const tightLinksCap = 5
+	capOne := func(found any) any {
+		switch v := found.(type) {
+		case *extract.LlmsDiscovery:
+			if v != nil && len(v.RelatedLinks) > tightLinksCap {
+				cp := *v
+				cp.RelatedLinks = append([]extract.LlmsLink(nil), v.RelatedLinks[:tightLinksCap]...)
+				return &cp
+			}
+		case map[string]any:
+			switch links := v["relatedLinks"].(type) {
+			case []extract.LlmsLink:
+				if len(links) > tightLinksCap {
+					cp := cloneMap(v)
+					cp["relatedLinks"] = append([]extract.LlmsLink(nil), links[:tightLinksCap]...)
+					return cp
+				}
+			case []any:
+				if len(links) > tightLinksCap {
+					cp := cloneMap(v)
+					cp["relatedLinks"] = append([]any(nil), links[:tightLinksCap]...)
+					return cp
+				}
+			}
+		}
+		return found
+	}
+	for _, k := range []string{"llms", "llmsTxt"} {
+		if v, ok := out[k]; ok && v != nil {
+			out[k] = capOne(v)
+		}
 	}
 }
 

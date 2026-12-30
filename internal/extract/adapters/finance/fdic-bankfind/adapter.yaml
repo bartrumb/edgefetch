@@ -1100,6 +1100,7 @@ htmlRoutes:
                   sliceMax: 300
               itemTemplate: "**{key}**: {v}"
             - textVar: desc
+              unlessVar: paraCount
             - arrayPath: paraRows
               itemVars:
                 para:

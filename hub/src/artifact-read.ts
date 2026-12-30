@@ -241,7 +241,13 @@ export async function readArtifactPage(
     const { base, text, totalChars, totalBytes, contentSha256, retention } = set;
     const { start, end, ...place } = pageBounds(text, base, totalChars, offset, limit);
     const content = text.slice(start - base, end - base);
-    const kind = { format: 'raw', bodyEncoding: 'utf-8' } as const;
+    const kind = {
+      format: 'raw' as const,
+      bodyEncoding: 'utf-8' as const,
+      ...(params.format === 'markdown'
+        ? { requestedFormat: 'markdown' as const, formatFallback: 'raw_no_derived_markdown' as const }
+        : {}),
+    };
     const clamp = offset > totalChars ? { requestedOffset: offset, offsetClamped: true as const } : {};
     return { ok: true, page: { blobSha256: `set:${asked.sha}`, contentSha256, retention, ...kind, totalChars, totalBytes, ...place, ...clamp, content } };
   }
@@ -449,7 +455,7 @@ export async function handleArtifactGetRequest(params: {
     cacheControl: string;
     visibility?: ArtifactVisibility;
     retention?: ArtifactRetention;
-    format?: 'markdown';
+    format?: 'markdown' | 'raw';
     wantsJson: boolean;
     offset?: number;
     limit?: number;

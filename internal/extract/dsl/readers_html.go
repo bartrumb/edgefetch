@@ -590,7 +590,7 @@ func evalHTMLSelectAll(doc *htmlDoc, spec HTMLSelectAllSpec, hctx *htmlReadConte
 			return []any{}
 		}
 	}
-	nodes := scopeNode.selectNodesExcluding(spec.CSS, spec.ExcludeCSS, capItems)
+	nodes := scopeNode.selectNodesExcludingOpts(spec.CSS, spec.ExcludeCSS, capItems, spec.SkipDescendants)
 	if len(nodes) == 0 {
 		return []any{}
 	}
@@ -3561,6 +3561,10 @@ func (n *htmlNode) selectNodes(selector string, limit int) []*htmlNode {
 }
 
 func (n *htmlNode) selectNodesExcluding(selector string, exclude []string, limit int) []*htmlNode {
+	return n.selectNodesExcludingOpts(selector, exclude, limit, false)
+}
+
+func (n *htmlNode) selectNodesExcludingOpts(selector string, exclude []string, limit int, skipDescendants bool) []*htmlNode {
 	if n == nil || n.node == nil || limit <= 0 || n.budget == nil || n.budget.remaining <= 0 {
 		return nil
 	}
@@ -3572,37 +3576,44 @@ func (n *htmlNode) selectNodesExcluding(selector string, exclude []string, limit
 	if !ok {
 		return nil
 	}
-	var skip map[*domNodeDOM]bool
-	if len(exclude) > 0 {
-		skip = make(map[*domNodeDOM]bool)
-		for _, ex := range exclude {
-			for _, hit := range n.selectNodes(ex, maxSelectLimitDOM) {
-				if hit.node != n.node {
-					skip[hit.node] = true
-				}
+	var excludeChains [][]selectorStepDOM
+	for _, ex := range exclude {
+		if exChains, exOK := parseSelectorDOM(ex); exOK {
+			excludeChains = append(excludeChains, exChains...)
+		}
+	}
+	makeMemos := func(cs [][]selectorStepDOM) []chainMemoDOM {
+		memos := make([]chainMemoDOM, len(cs))
+		for g, c := range cs {
+			stepMaps := make([]map[*domNodeDOM]bool, len(c))
+			ancMaps := make([]map[*domNodeDOM]bool, len(c))
+			for sIdx := range c {
+				stepMaps[sIdx] = make(map[*domNodeDOM]bool)
+				ancMaps[sIdx] = make(map[*domNodeDOM]bool)
 			}
+			memos[g] = chainMemoDOM{step: stepMaps, anc: ancMaps}
 		}
+		return memos
 	}
-	memosByChain := make([]chainMemoDOM, len(chains))
-	for g, c := range chains {
-		stepMaps := make([]map[*domNodeDOM]bool, len(c))
-		ancMaps := make([]map[*domNodeDOM]bool, len(c))
-		for sIdx := range c {
-			stepMaps[sIdx] = make(map[*domNodeDOM]bool)
-			ancMaps[sIdx] = make(map[*domNodeDOM]bool)
-		}
-		memosByChain[g] = chainMemoDOM{step: stepMaps, anc: ancMaps}
-	}
+	excludeMemos := makeMemos(excludeChains)
+	memosByChain := makeMemos(chains)
 	results := make([]*htmlNode, 0, 8)
 	walkSubtreeElementsDOM(n.node, n.budget, func(el *domNodeDOM) walkDirectiveDOM {
-		if skip[el] {
-			return walkSkipDOM
+		if el != n.node {
+			for g, steps := range excludeChains {
+				if matchesChainAtStepDOM(el, steps, len(steps)-1, n.node, &excludeMemos[g]) {
+					return walkSkipDOM
+				}
+			}
 		}
 		for g, steps := range chains {
 			if matchesChainAtStepDOM(el, steps, len(steps)-1, n.node, &memosByChain[g]) {
 				results = append(results, &htmlNode{tag: el.name, node: el, budget: n.budget})
 				if len(results) >= cappedLimit {
 					return walkStopDOM
+				}
+				if skipDescendants {
+					return walkSkipDOM
 				}
 				break
 			}

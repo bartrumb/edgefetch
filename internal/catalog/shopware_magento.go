@@ -445,7 +445,7 @@ func ExtractShopware6ProductHTML(rawURL, rawHTML, _ string, extractorID string) 
 		bodyMD = strings.TrimSpace(stripNonPublicMarkdownImages(ConvertCommerceHTMLFragmentToMD(descHTML, rawURL)))
 	} else if prodLD != nil {
 		if ds, okD := prodLD["description"].(string); okD {
-			bodyMD = SanitizeCommerceField(StripTagsInlineCommerce(ds), 1200)
+			bodyMD = sanitizeShopwareProse(StripTagsInlineCommerce(ds), 4000)
 		}
 	}
 
@@ -508,11 +508,31 @@ func ExtractShopware6ProductHTML(rawURL, rawHTML, _ string, extractorID string) 
 		ExtractorID: extractorID,
 		Title:       title,
 		Author:      brand,
-		Description: sliceUTF16Safe(bodyMD, 260),
+		Description: truncateWordBoundaryEllipsis(bodyMD, 260),
 		Markdown:    strings.Join(sections, "\n\n"),
 		Links:       []string{u.String()},
 		Records:     []CatalogRecord{rec},
 	}
+}
+
+func sanitizeShopwareProse(raw string, maxUnits int) string {
+	clean := SanitizeCommerceField(raw, maxUnits+64)
+	return truncateWordBoundaryEllipsis(clean, maxUnits)
+}
+
+func truncateWordBoundaryEllipsis(s string, maxUnits int) string {
+	if maxUnits <= 0 || extract.UTF16Len(s) <= maxUnits {
+		return s
+	}
+	cut := sliceUTF16Safe(s, maxUnits-1)
+	if sp := strings.LastIndexAny(cut, " \t\n"); sp >= len(cut)/2 {
+		cut = cut[:sp]
+	}
+	cut = strings.TrimRight(cut, " \t\n,;:-")
+	if cut == "" {
+		return sliceUTF16Safe(s, maxUnits)
+	}
+	return cut + "…"
 }
 
 // ExtractShopwareOrMagentoHTML dispatches post-fetch HTML extraction to Magento 2 or Shopware 6

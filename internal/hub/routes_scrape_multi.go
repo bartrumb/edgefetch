@@ -181,11 +181,13 @@ func (h *RouteHandler) executeMultiScrapeAnswer(ctx context.Context, req ScrapeR
 				mdCap = markdownShare(item, itemCap, opts)
 			}
 			hasListsOrJSON := item["records"] != nil || item["jobs"] != nil || item["chunks"] != nil || item["jsonText"] != nil
+			didCutToMaxChars := false
 			if wantsInlineText && it.len > mdCap {
 				if isArtifactSetScrapeItem(item) {
 					trimMultiScrapeArtifactSet(item, rawStarts[it.idx], hasRawStarts[it.idx], mdCap)
 				} else {
 					h.cutToMaxChars(ctx, item, cutReq, ownerID)
+					didCutToMaxChars = true
 					if wantsText {
 						h.cutMultiScrapeText(ctx, item, cutReq, mdCap, ownerID)
 					}
@@ -196,6 +198,9 @@ func (h *RouteHandler) executeMultiScrapeAnswer(ctx context.Context, req ScrapeR
 					room -= utf16Len(strField(item["markdown"]))
 				}
 				h.cutListsAndJSON(ctx, item, cutReq, room, ownerID)
+			}
+			if !didCutToMaxChars && req.MaxChars > 0 && opts.wants("html", "rawHtml") {
+				h.cutHTMLFields(ctx, item, cutReq, opts, ownerID)
 			}
 			projectScrapeFormats(item, opts.formats)
 			if tracking != nil && !tracking.KeepsText {
@@ -293,7 +298,13 @@ func trimMultiScrapeArtifactSet(item map[string]any, rawStart string, hasRawStar
 	if hasRawStart {
 		hiUnits := min(mdCap, utf16Len(rawStart))
 		next := byteOffsetAtMostUTF16(rawStart, hiUnits)
-		sanitized := extract.SanitizeScrapedMarkdown(rawStart[:next])
+		normalize := func(s string) string {
+			if strField(item["contentSource"]) == "origin-markdown" || extract.IsRawMarkdownTextReply(strField(item["finalUrl"]), strField(item["contentType"])) {
+				s = extract.NormalizeMarkdownFencesAndHTML(s)
+			}
+			return extract.SanitizeScrapedMarkdown(s)
+		}
+		sanitized := normalize(rawStart[:next])
 		if utf16Len(sanitized) > mdCap {
 			lo, hi := 0, hiUnits
 			bestNext := 0
@@ -301,7 +312,7 @@ func trimMultiScrapeArtifactSet(item map[string]any, rawStart string, hasRawStar
 			for lo+1 < hi {
 				mid := lo + (hi-lo)/2
 				midBytes := byteOffsetAtMostUTF16(rawStart[:next], mid)
-				cand := extract.SanitizeScrapedMarkdown(rawStart[:midBytes])
+				cand := normalize(rawStart[:midBytes])
 				if utf16Len(cand) <= mdCap {
 					lo = mid
 					bestNext = midBytes

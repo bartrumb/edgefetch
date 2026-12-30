@@ -85,7 +85,14 @@ const ingest = callerRoute(
     });
     if (!finished.ok && finished.refusal) return refusal(finished.refusal.status, finished.refusal.error, finished.refusal.message);
 
-    await env.ARTIFACTS?.put(finished.r2Key, markdown, { httpMetadata: { contentType: 'text/markdown; charset=utf-8' } }).catch(() => undefined);
+    if (env.ARTIFACTS) {
+      try {
+        await env.ARTIFACTS.put(finished.r2Key, markdown, { httpMetadata: { contentType: 'text/markdown; charset=utf-8' } });
+      } catch (err) {
+        console.warn(JSON.stringify({ msg: 'edgefetch.ingest_tab_r2_failed', error: err instanceof Error ? err.message : String(err) }));
+        return refusal(503, 'storage_unavailable', 'Failed to persist clipped tab content to artifact storage.');
+      }
+    }
 
     let indexedChunks = 0;
     if (env.SEARCH) {

@@ -574,3 +574,20 @@ test('EdgeFetchClient scrape and extract serialize current v2.9.4 schema options
   assert.equal(ext.target, 'agent');
   assert.equal(ext.visibility, 'private');
 });
+
+test('EdgeFetchClient default globalThis.fetch does not pass the client instance as `this`', async () => {
+  const originalFetch = globalThis.fetch;
+  let seenThis: unknown = 'unset';
+  globalThis.fetch = function (this: unknown) {
+    seenThis = this;
+    return Promise.resolve(makeJsonResponse(200, { ok: true }));
+  } as typeof fetch;
+  try {
+    const client = new EdgeFetchClient({ token: 'tok', baseUrl: 'https://hub.example.com' });
+    const out = await client.capabilities();
+    assert.equal(out.ok, true);
+    assert.notEqual(seenThis, client);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});

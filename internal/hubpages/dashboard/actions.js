@@ -1,7 +1,11 @@
 async function loadState() {
-  const res = await fetch('/admin/api/state', { headers: { 'accept': 'application/json' } });
-  if (res.status === 401) { location.reload(); return; }
-  renderState(await res.json());
+  const { status, out } = await adminApi('GET', '/admin/api/state');
+  if (status === 401) { location.reload(); return; }
+  if (status >= 400 || !out || typeof out !== 'object') {
+    if (el('last-poll')) el('last-poll').textContent = 'Refresh failed (HTTP ' + status + ')';
+    return;
+  }
+  renderState(out);
 }
 
 el('toggle-ip-btn').addEventListener('click', () => {
@@ -30,11 +34,18 @@ el('log-box').addEventListener('click', (ev) => {
   row.classList.toggle('open');
 });
 
-el('clear-events-btn').addEventListener('click', async () => {
-  await fetch('/admin/api/events/clear', { method: 'POST', headers: { 'content-type': 'application/json', 'x-csrf-token': CSRF }, body: '{}' });
-  openEventIds.clear();
-  await loadState();
-});
+if (el('clear-events-btn')) {
+  el('clear-events-btn').addEventListener('click', async () => {
+    const { status, out } = await adminApi('POST', '/admin/api/events/clear', {});
+    if (status === 401) { location.reload(); return; }
+    if (status >= 400) {
+      if (el('last-poll')) el('last-poll').textContent = 'Clear log failed: ' + (out.message || out.error || ('HTTP ' + status));
+      return;
+    }
+    openEventIds.clear();
+    await loadState();
+  });
+}
 
 el('copy-mcp-btn').addEventListener('click', async () => {
   await navigator.clipboard.writeText(el('mcp-cmd').textContent);
@@ -70,11 +81,12 @@ if (el('tracker-refresh-btn')) {
     btn.disabled = true;
     btn.textContent = 'Refreshing...';
     try {
-      await fetch('/admin/api/tracker-list/refresh', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', 'x-csrf-token': CSRF },
-        body: '{}',
-      });
+      const { status, out } = await adminApi('POST', '/admin/api/tracker-list/refresh', {});
+      if (status === 401) { location.reload(); return; }
+      if (status >= 400) {
+        if (el('last-poll')) el('last-poll').textContent = 'Tracker refresh failed: ' + (out.message || out.error || ('HTTP ' + status));
+        return;
+      }
       await loadState();
     } finally {
       btn.disabled = false;
@@ -83,27 +95,37 @@ if (el('tracker-refresh-btn')) {
   });
 }
 
-el('telemetry-toggle-btn').addEventListener('click', async () => {
-  const btn = el('telemetry-toggle-btn');
-  if (btn.disabled) return;
-  const nextEnabled = btn.getAttribute('data-next-enabled') === 'true';
-  btn.disabled = true;
-  try {
-    await fetch('/admin/api/telemetry', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-csrf-token': CSRF },
-      body: JSON.stringify({ enabled: nextEnabled }),
-    });
-    await loadState();
-  } finally {
-    btn.disabled = false;
-  }
-});
+if (el('telemetry-toggle-btn')) {
+  el('telemetry-toggle-btn').addEventListener('click', async () => {
+    const btn = el('telemetry-toggle-btn');
+    if (btn.disabled) return;
+    const nextEnabled = btn.getAttribute('data-next-enabled') === 'true';
+    btn.disabled = true;
+    try {
+      const { status, out } = await adminApi('POST', '/admin/api/telemetry', { enabled: nextEnabled });
+      if (status === 401) { location.reload(); return; }
+      if (status >= 400) {
+        if (el('last-poll')) el('last-poll').textContent = 'Telemetry update failed: ' + (out.message || out.error || ('HTTP ' + status));
+        return;
+      }
+      await loadState();
+    } finally {
+      btn.disabled = false;
+    }
+  });
+}
 
-el('clear-affinity-btn').addEventListener('click', async () => {
-  await fetch('/admin/api/affinity/clear', { method: 'POST', headers: { 'content-type': 'application/json', 'x-csrf-token': CSRF }, body: '{}' });
-  await loadState();
-});
+if (el('clear-affinity-btn')) {
+  el('clear-affinity-btn').addEventListener('click', async () => {
+    const { status, out } = await adminApi('POST', '/admin/api/affinity/clear', {});
+    if (status === 401) { location.reload(); return; }
+    if (status >= 400) {
+      if (el('last-poll')) el('last-poll').textContent = 'Clear cooldowns failed: ' + (out.message || out.error || ('HTTP ' + status));
+      return;
+    }
+    await loadState();
+  });
+}
 
 el('grants-tbody').addEventListener('click', async (ev) => {
   const btn = ev.target.closest('[data-revoke]');
@@ -122,21 +144,17 @@ el('fetch-form').addEventListener('submit', async (ev) => {
   btn.disabled = true;
   btn.textContent = 'Fetching...';
   try {
-    const res = await fetch('/admin/api/fetch', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-csrf-token': CSRF },
-      body: JSON.stringify({
-        url: el('f-url').value,
-        kind: el('f-kind').value,
-        target: el('f-target').value,
-        site: el('f-site').value || undefined,
-        pauseMs: Number(el('f-pause').value || 1500),
-        pauseJitterMs: Number(el('f-jitter').value || 750),
-        respectRobots: el('f-robots').checked,
-        includeBody: el('f-body').checked,
-      }),
+    const { status, out } = await adminApi('POST', '/admin/api/fetch', {
+      url: el('f-url').value,
+      kind: el('f-kind').value,
+      target: el('f-target').value,
+      site: el('f-site').value || undefined,
+      pauseMs: Number(el('f-pause').value || 1500),
+      pauseJitterMs: Number(el('f-jitter').value || 750),
+      respectRobots: el('f-robots').checked,
+      includeBody: el('f-body').checked,
     });
-    const out = await res.json();
+    if (status === 401) { location.reload(); return; }
     el('fetch-result').style.display = 'block';
     const r = out.reply?.results?.[0];
     const t = r?.timing || {};

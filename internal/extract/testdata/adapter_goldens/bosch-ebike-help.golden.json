@@ -7,7 +7,7 @@
       "title": "How long does it take to charge the rechargeable battery?",
       "markdown": "# How long does it take to charge the rechargeable battery?\n\n**Charging time for 50% charge and 100% charge respectively:**\n\n- PowerPack 300: 1 hour and 2.5 hours\n- PowerTube 625: 2.1 hours and 4.9 hours\n- DualBattery 1250: 4.2 hours and 9.8 hours\n\nThe charging times apply to the 4 A Standard Charger from Bosch. Charging times can be reduced with the Fast Charger."
     },
-    "damaged": "0aad5a224ddca399"
+    "damaged": "12eb0b94c08432b6"
   },
   {
     "fixture": "bosch-ebike-help-breadcrumbs.json",
@@ -49,7 +49,7 @@
         "https://help.bosch-ebike.com/en/manuals/archive"
       ]
     },
-    "damaged": "3f0254e4526c8339"
+    "damaged": "9e129c93348cf7d7"
   },
   {
     "fixture": "bosch-ebike-help-orphan-slots.json",
@@ -94,7 +94,7 @@
     "doc": {
       "title": "Bosch eBike error code 6A0004",
       "description": "Temperature error. Undertemperature detected.",
-      "markdown": "# Bosch eBike error code 6A0004\n\n| Generation | Code | Severity | Component | Description | Remedy |\n| --- | --- | --- | --- | --- | --- |\n| BES2 (eBike Connect / Gen 2-4) | 6A0004 | ERROR | - | Temperature error. Undertemperature detected. | Allow the battery to slowly warm up to room temperature. Save diagnostic report, delete error code, restart the system. If the problem persists, please contact the Bosch eBike Ser… |\n| BES3 (smart system) | 6A0004 | CRITICAL_ERROR | Battery | Your eBike is not designed for operation with a PowerMore battery. | Remove the PowerMore battery and restart your eBike. If the problem persists, please contact your specialist dealer. |\n\n## BES2 (eBike Connect / Gen 2-4): Temperature error. Undertemperature detected.\n\n- **Code**: 6A0004\n- **Severity**: ERROR\n- **Release**: BES2\n\n**Description**: Temperature error. Undertemperature detected.\n\n**Solution steps**: Allow the battery to slowly warm up to room temperature. Save diagnostic report, delete error code, restart the system. If the problem persists, please contact the Bosch eBike Service hotline and send a report from the DiagnosticTool in advance.\n\n## BES3 (smart system): Your eBike is not PowerMore-ready.\n\n- **Code**: 6A0004\n- **Severity**: CRITICAL_ERROR\n- **Component**: Battery\n- **Release**: MY24.0\n\n**Description**: Your eBike is not designed for operation with a PowerMore battery.\n\n**Solution steps**: Remove the PowerMore battery and restart your eBike. If the problem persists, please contact your specialist dealer.",
+      "markdown": "# Bosch eBike error code 6A0004\n\n| Generation | Code | Severity | Component | Description | Remedy |\n| --- | --- | --- | --- | --- | --- |\n| BES2 (eBike Connect / Gen 2-4) | 6A0004 | ERROR | - | Temperature error. Undertemperature detected. | Allow the battery to slowly warm up to room temperature. Save diagnostic report, delete error code, restart the system. If the problem persists, please contact the Bosch eBike… |\n| BES3 (smart system) | 6A0004 | CRITICAL_ERROR | Battery | Your eBike is not designed for operation with a PowerMore battery. | Remove the PowerMore battery and restart your eBike. If the problem persists, please contact your specialist dealer. |\n\n## BES2 (eBike Connect / Gen 2-4): Temperature error. Undertemperature detected.\n\n- **Code**: 6A0004\n- **Severity**: ERROR\n- **Release**: BES2\n\n**Description**: Temperature error. Undertemperature detected.\n\n**Solution steps**: Allow the battery to slowly warm up to room temperature. Save diagnostic report, delete error code, restart the system. If the problem persists, please contact the Bosch eBike Service hotline and send a report from the DiagnosticTool in advance.\n\n## BES3 (smart system): Your eBike is not PowerMore-ready.\n\n- **Code**: 6A0004\n- **Severity**: CRITICAL_ERROR\n- **Component**: Battery\n- **Release**: MY24.0\n\n**Description**: Your eBike is not designed for operation with a PowerMore battery.\n\n**Solution steps**: Remove the PowerMore battery and restart your eBike. If the problem persists, please contact your specialist dealer.",
       "links": [
         "https://help.bosch-ebike.com/en/help-center/error/6A0004"
       ],
@@ -125,7 +125,7 @@
       ],
       "returned": 2
     },
-    "damaged": "9a301e16bb357150"
+    "damaged": "9c9485f748c6f4d1"
   },
   {
     "fixture": "default.json",

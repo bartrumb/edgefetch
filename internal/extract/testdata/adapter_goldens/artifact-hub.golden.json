@@ -90,5 +90,30 @@
     "fixture": "docs-page-html.json",
     "case": "negative:generic-shell",
     "ok": false
+  },
+  {
+    "fixture": "pinned-version.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "ingress-nginx",
+      "description": "Ingress controller for Kubernetes using NGINX as a reverse proxy and load balancer",
+      "author": "Kubernetes",
+      "markdown": "# ingress-nginx\n\n- **Package**: `ingress-nginx` (`625a0f57-5ab0-44ea-91ac-5e8cd8234ad0`)\n- **Version**: `4.15.1`\n- **App Version**: `1.15.1`\n- **Category**: Networking\n- **Repository**: Kubernetes / ingress-nginx\n\n## Description\n\nIngress controller for Kubernetes using NGINX as a reverse proxy and load balancer\n\n## README Excerpt\n\n# ingress-nginx Ingress controller for Kubernetes using NGINX.",
+      "links": [
+        "https://github.com/kubernetes/ingress-nginx",
+        "https://kubernetes.github.io/ingress-nginx"
+      ],
+      "records": [
+        {
+          "appVersion": "1.15.1",
+          "name": "ingress-nginx",
+          "packageId": "625a0f57-5ab0-44ea-91ac-5e8cd8234ad0",
+          "repository": "ingress-nginx",
+          "version": "4.15.1"
+        }
+      ]
+    },
+    "damaged": "171de61d94c589d6"
   }
 ]

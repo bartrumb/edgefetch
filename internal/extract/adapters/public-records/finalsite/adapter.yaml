@@ -87,7 +87,12 @@ htmlRoutes:
                     selector: :scope
                     attr: href
             paras:
-              css: main p, main article, p, article
+              css: p
+              excludeCss:
+                - header p
+                - nav p
+                - footer p
+                - aside p
               maxItems: 30
               fields:
                 txt:

@@ -285,7 +285,7 @@ func firstProseParagraph(md string) string {
 	for _, block := range strings.Split(md, "\n\n") {
 		block = strings.TrimSpace(block)
 		if len(block) >= minLen && !reProseBlockSkipFmt.MatchString(block) {
-			return truncateUTF8Safe(strings.Join(strings.Fields(stripMarkdownLinksToLabelsLinearFmt(block)), " "), maxLen)
+			return truncateProseUTF16WordEllipsis(strings.Join(strings.Fields(stripMarkdownLinksToLabelsLinearFmt(block)), " "), maxLen)
 		}
 	}
 	return ""

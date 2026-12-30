@@ -1012,7 +1012,7 @@
   },
   {
     "name": "interact",
-    "description": "Opens a page in an isolated headless browser (confined via OS sandbox or container MAC + loopback proxy) and executes interactive steps (observe, click, fill, type, press, select, hover, scroll, wait, navigate, screenshot), returning rendered Markdown, per-action URL/DOM change telemetry in `actions`, warnings when clicks have no effect, optional screenshots, and a sessionId when keepSession is true.",
+    "description": "Opens a page in an isolated headless browser (confined via OS sandbox or runtime-measured host confinement + loopback CONNECT proxy) and executes interactive steps (observe, click, fill, type, press, select, hover, scroll, wait, navigate, screenshot), returning rendered Markdown, per-action URL/DOM change telemetry in `actions`, warnings when clicks have no effect, optional screenshots, and a sessionId when keepSession is true.",
     "annotations": {
       "title": "Interact with Page in Sandboxed Headless Browser",
       "readOnlyHint": false,
@@ -1203,7 +1203,7 @@
             "markdown",
             "image"
           ],
-          "description": "Optional output format (\"raw\" returns stored bytes as-is with no Markdown fence; \"markdown\" reads derived clean Markdown when available, escaping raw `<` outside fenced code blocks as `&lt;` — including inline code spans, to prevent CommonMark renderer XSS disagreements; pass format: \"raw\" on an artifactId when you need unescaped inline generics or HTML tags; \"image\" returns a native MCP image content block for PNG/JPEG/GIF/WebP artifacts up to 4 MiB, and omitting format at offset 0 auto-returns native image blocks for images up to 2 MiB)."
+          "description": "Optional output format (\"raw\" returns stored bytes as-is with no Markdown fence; \"markdown\" reads derived clean Markdown when available, escaping raw `<` outside fenced code blocks as `&lt;` — including inline code spans, to prevent CommonMark renderer XSS disagreements; pass format: \"raw\" on an artifactId when you need unescaped inline generics or HTML tags; \"image\" returns a native MCP image content block for PNG/JPEG/GIF/WebP artifacts up to 4 MiB, and omitting format at offset 0 auto-returns native image blocks for images up to 4 MiB)."
         },
         "retention": {
           "type": "string",
@@ -1714,6 +1714,10 @@
           "minimum": 0,
           "description": "Record offset when paging an existing catalogId."
         },
+        "cursor": {
+          "type": "string",
+          "description": "Opaque pagination cursor returned by a previous page when paging an existing catalogId."
+        },
         "limit": {
           "type": "integer",
           "minimum": 1,
@@ -1748,9 +1752,35 @@
           ],
           "description": "Optional productType filter when paging catalogId records."
         },
+        "tag": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          ],
+          "description": "Optional product tag filter when paging catalogId records."
+        },
         "availableOnly": {
           "type": "boolean",
           "description": "When true, keep only products with at least one in-stock variant."
+        },
+        "inStockOnly": {
+          "type": "boolean",
+          "description": "Alias for availableOnly when paging catalogId records."
+        },
+        "minPrice": {
+          "type": "number",
+          "description": "Optional minimum product price filter when paging catalogId records."
+        },
+        "maxPrice": {
+          "type": "number",
+          "description": "Optional maximum product price filter when paging catalogId records."
         },
         "query": {
           "type": "string",

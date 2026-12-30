@@ -132,10 +132,17 @@ func (f CatalogRecordFilter) limit() int {
 // nonQueryMatcher returns the non-query predicates that a product must pass.
 func (f CatalogRecordFilter) nonQueryMatcher() func(CatalogRecord) bool {
 	vendors, types, tags := lowered(f.Vendors), lowered(f.ProductTypes), lowered(f.Tags)
+	hasPrice := f.MinPrice != nil || f.MaxPrice != nil
 	return func(r CatalogRecord) bool {
-		return containsAny(vendors, deref(r.Vendor)) && containsAny(types, deref(r.ProductType)) && containsAny(tags, r.Tags...) &&
-			(!f.AvailableOnly || slices.ContainsFunc(r.Variants, isAvailable)) &&
-			((f.MinPrice == nil && f.MaxPrice == nil) || slices.ContainsFunc(r.Variants, f.isPriced))
+		if !containsAny(vendors, deref(r.Vendor)) || !containsAny(types, deref(r.ProductType)) || !containsAny(tags, r.Tags...) {
+			return false
+		}
+		if f.AvailableOnly || hasPrice {
+			return slices.ContainsFunc(r.Variants, func(v CatalogVariantRecord) bool {
+				return (!f.AvailableOnly || isAvailable(v)) && (!hasPrice || f.isPriced(v))
+			})
+		}
+		return true
 	}
 }
 

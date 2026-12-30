@@ -3,6 +3,8 @@ package extract
 import (
 	"strconv"
 	"strings"
+
+	"github.com/bartrumb/edgefetch/v2/internal/extract/dsl"
 )
 
 // runDomRouteDeclHTML reads a page with a `mode: dom` route: it evaluates the route's variables from JSON-LD, embedded
@@ -376,6 +378,9 @@ func (p *domRoutePage) markdown(title string) string {
 	body := ""
 	if route.BodyVar != "" {
 		body = strings.TrimSpace(p.lookup(route.BodyVar))
+		if body != "" {
+			body = ConvertEmbeddedHTMLInMarkdownDoc(dsl.NormalizeBlankLineBeforeFences(body))
+		}
 	}
 	heading := ""
 	if title != "" {

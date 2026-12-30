@@ -51,7 +51,8 @@ export function createMinimalWasiImports(getMemory) {
       return 0;
     },
     fd_close: () => 0,
-    fd_fdstat_get(_fd, statPtr) {
+    fd_fdstat_get(fd, statPtr) {
+      if (fd < 0 || fd > 2) return 8;
       const buf = getMemory().buffer;
       new Uint8Array(buf, statPtr, 24).fill(0);
       new DataView(buf).setUint8(statPtr, 2);
@@ -62,13 +63,22 @@ export function createMinimalWasiImports(getMemory) {
     fd_prestat_dir_name: () => 8,
     fd_seek: () => 70,
     path_open: () => 44,
-    poll_oneoff: () => 0,
+    path_filestat_get: () => 44,
+    poll_oneoff(_inPtr, _outPtr, _nsub, neventsPtr) {
+      new DataView(getMemory().buffer).setUint32(neventsPtr, 0, true);
+      return 0;
+    },
     proc_exit(code) {
       throw new Error(`edgefetch-core.wasm exited with code ${code}`);
     },
     random_get(bufPtr, bufLen) {
-      const out = new Uint8Array(getMemory().buffer, bufPtr, bufLen);
-      crypto.getRandomValues(out);
+      const target = new Uint8Array(getMemory().buffer, bufPtr, bufLen);
+      let off = 0;
+      while (off < bufLen) {
+        const chunk = Math.min(65_536, bufLen - off);
+        crypto.getRandomValues(target.subarray(off, off + chunk));
+        off += chunk;
+      }
       return 0;
     },
     sched_yield: () => 0,

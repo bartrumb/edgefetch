@@ -50,15 +50,17 @@ async function ensureHubHostPermission(hubUrl) {
   const parsed = new URL(hubUrl);
   const host = parsed.hostname.toLowerCase();
   const isLoopback = host === '127.0.0.1' || host === 'localhost' || host === '[::1]' || host === '::1';
-  if (parsed.protocol.toLowerCase() !== 'https:' || isLoopback) {
+  if (parsed.protocol.toLowerCase() === 'http:' && isLoopback) {
     return;
   }
   if (!chrome?.permissions?.request) {
     return;
   }
-  const granted = await chrome.permissions.request({ origins: [`${parsed.origin}/*`] });
+  const bareHost = host.startsWith('[') ? host : parsed.hostname;
+  const originPattern = `${parsed.protocol}//${bareHost}/*`;
+  const granted = await chrome.permissions.request({ origins: [originPattern] });
   if (!granted) {
-    throw new Error(`Host permission for ${parsed.origin} was not granted.`);
+    throw new Error(`Host permission for ${originPattern} was not granted.`);
   }
 }
 
@@ -112,7 +114,13 @@ els.clipBtn.addEventListener('click', async () => {
         collectionId: cfg.collectionId,
       }),
     });
-    const out = await res.json();
+    const rawText = await res.text();
+    let out = {};
+    try {
+      out = rawText ? JSON.parse(rawText) : {};
+    } catch {
+      out = { ok: false, error: rawText.slice(0, 200) || `http_${res.status}` };
+    }
     if (!res.ok || !out.ok) {
       showStatus(`Error (${res.status}): ${out.error || out.message || 'failed'}`);
       return;

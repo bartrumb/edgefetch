@@ -38,3 +38,29 @@ func TestStoredJobsAreLimited(t *testing.T) {
 		t.Fatalf("%d jobs outlived their day", len(s.state.Jobs))
 	}
 }
+
+func TestCancelledJobCannotBeOverwrittenAndUpdatesPayload(t *testing.T) {
+	s, err := NewStore("", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.PutJob("agent", "agt_cancel", "alice", map[string]any{
+		"status":  "processing",
+		"payload": map[string]any{"id": "agt_cancel", "status": "processing"},
+	})
+	cancelled, ok := s.DeleteOrCancelJob("agent", "agt_cancel", "alice")
+	if !ok || cancelled["status"] != "cancelled" {
+		t.Fatalf("expected cancelled job, got ok=%v data=%+v", ok, cancelled)
+	}
+	if payload, _ := cancelled["payload"].(map[string]any); payload["status"] != "cancelled" {
+		t.Fatalf("expected nested payload.status=cancelled, got %+v", cancelled["payload"])
+	}
+	s.PutJob("agent", "agt_cancel", "alice", map[string]any{
+		"status":  "completed",
+		"payload": map[string]any{"id": "agt_cancel", "status": "completed"},
+	})
+	got, ok := s.GetJob("agent", "agt_cancel", "alice")
+	if !ok || got["status"] != "cancelled" {
+		t.Fatalf("PutJob overwrote terminal cancelled status: %+v", got)
+	}
+}

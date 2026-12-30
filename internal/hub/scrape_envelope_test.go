@@ -119,7 +119,7 @@ func TestBuildExtractedScrapeOutputRecordsFormatAndAdapterPreservation(t *testin
 	}
 
 	// 1. Generic list records are computed only when formats includes "records".
-	mdOnly, _ := h.buildExtractedScrapeOutput(
+	mdOnly, _, _, _ := h.buildExtractedScrapeOutput(
 		context.Background(), "https://jobs.example/openings", res, listHTML, "node-1", ScrapeRequest{URL: "https://jobs.example/openings", Formats: []any{"markdown"}}.options(),
 		ScrapeRequest{URL: "https://jobs.example/openings", Formats: []any{"markdown"}}, http.Header{}, "owner",
 	)
@@ -128,7 +128,7 @@ func TestBuildExtractedScrapeOutputRecordsFormatAndAdapterPreservation(t *testin
 		t.Fatalf("expected no generic records when only markdown requested, got %v", mdOnly["records"])
 	}
 
-	withRecs, _ := h.buildExtractedScrapeOutput(
+	withRecs, _, _, _ := h.buildExtractedScrapeOutput(
 		context.Background(), "https://jobs.example/openings", res, listHTML, "node-1", ScrapeRequest{URL: "https://jobs.example/openings", Formats: []any{"markdown", "records"}}.options(),
 		ScrapeRequest{URL: "https://jobs.example/openings", Formats: []any{"markdown", "records"}}, http.Header{}, "owner",
 	)
@@ -144,7 +144,7 @@ func TestBuildExtractedScrapeOutputRecordsFormatAndAdapterPreservation(t *testin
 	// 2. Adapter records remain in the Go hub response even when "records" was not requested (Cloudflare hub parity).
 	adapterRes := res
 	adapterRes.Records = []map[string]any{{"title": "Adapter Job", "url": "https://jobs.example/jobs/99"}}
-	adapterOut, _ := h.buildExtractedScrapeOutput(
+	adapterOut, _, _, _ := h.buildExtractedScrapeOutput(
 		context.Background(), "https://jobs.example/openings", adapterRes, listHTML, "node-1", ScrapeRequest{URL: "https://jobs.example/openings", Formats: []any{"markdown"}}.options(),
 		ScrapeRequest{URL: "https://jobs.example/openings", Formats: []any{"markdown"}}, http.Header{}, "owner",
 	)

@@ -254,22 +254,32 @@ async function perform(call: RunCall, host: RunHost): Promise<RunReply> {
   if (op === 'scrape' && reply.status === 200 && !call.keepNothing && !body.markdownArtifactId && !body.artifactId) {
     const markdown = typeof body.markdown === 'string' ? body.markdown : '';
     if (markdown && env.ARTIFACTS) {
-      body.markdownArtifactId = await storeMarkdown({ bucket: env.ARTIFACTS, userId, privateOnly: false, markdown }).catch(() => undefined);
+      const privateOnly = body.visibility === 'private' || payload.visibility === 'private';
+      body.markdownArtifactId = await storeMarkdown({ bucket: env.ARTIFACTS, userId, privateOnly, markdown }).catch(() => undefined);
     }
   }
   return { status: reply.status, via: reply.via, body };
 }
 
 async function searchCollection(payload: Json, { env, userId, tracer }: RunHost): Promise<RunReply> {
-  const found = resolveUserCollectionId(String(payload.collectionId), userId, payload.visibility === 'private' ? 'private' : 'public');
+  const requested = String(payload.collectionId);
+  const found = resolveUserCollectionId(requested, userId, payload.visibility === 'private' ? 'private' : 'public');
   if (!found.ok) return { status: found.status, body: { ok: false, error: found.error, message: found.message } };
-  const hits = await new D1FtsSearchIndex(env.SEARCH!).searchCollection({
+  const rawHits = await new D1FtsSearchIndex(env.SEARCH!).searchCollection({
     collectionId: found.scopedId,
     query: String(payload.query),
     limit: Number(payload.limit),
     ...(tracer ? { tracer } : {}),
   });
-  return { status: 200, body: { hits } };
+  const prefix = `private:${userId ?? 'owner'}:`;
+  const hits = rawHits.map((h) => {
+    const rec = h as unknown as Record<string, unknown>;
+    if (typeof rec.collectionId === 'string' && rec.collectionId.startsWith(prefix)) {
+      return { ...rec, collectionId: rec.collectionId.slice(prefix.length) };
+    }
+    return h;
+  });
+  return { status: 200, body: { collectionId: requested, hits } };
 }
 
 async function readStored({ op, payload }: RunCall, { env, userId }: RunHost): Promise<RunReply> {

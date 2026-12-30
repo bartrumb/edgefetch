@@ -334,7 +334,7 @@ func (h *RouteHandler) scrapeRequestRefusal(ctx context.Context, r scrapeRun) *s
 		return nil
 	}
 	if reason, msg := validateTargetURL(r.u, h.allowURL); reason != "" {
-		return refuse(reason, "invalid_url", msg)
+		return &scrapeAnswer{body: targetURLRefusalBody(r.u, reason, "invalid_url", msg), via: "hub", status: http.StatusBadRequest, problem: reason}
 	}
 	if tooBig, msg := extract.CheckUnboundedTwinEndpointGuard(r.u); tooBig {
 		return &scrapeAnswer{
@@ -399,6 +399,7 @@ func (h *RouteHandler) scrapeAllowed(ctx context.Context, r scrapeRun, span *ote
 				hit["durationMs"] = time.Since(started).Milliseconds()
 				keepPage(ctx, hit, false)
 				h.indexScrapeCollection(ctx, hit, r.req, r.u, r.ownerID)
+				capLlmsLinksForMaxChars(hit, r.req.MaxChars)
 				h.cutToMaxChars(ctx, hit, r.req, r.ownerID)
 				if !r.req.skipFormatProjection {
 					projectScrapeFormats(hit, r.opts.formats)
@@ -456,6 +457,9 @@ func (h *RouteHandler) scrapeAllowed(ctx context.Context, r scrapeRun, span *ote
 	// Text and data files over the byte cap are kept as artifact sets, except for a private scrape, which stores nothing.
 	if r.respectRobots && strings.TrimSpace(r.req.Visibility) != "private" && !r.req.Ephemeral {
 		ctx = withSetOwner(ctx, r.ownerID)
+	}
+	if r.req.Ephemeral {
+		ctx = withSuppressHistory(ctx)
 	}
 	if h.deps.DispatchFetch == nil {
 		return &scrapeAnswer{body: map[string]any{"ok": false, "error": "hub_unavailable"}, via: "hub", status: http.StatusServiceUnavailable, problem: "dispatch_not_configured"}
@@ -602,6 +606,7 @@ func (h *RouteHandler) scrapePage(ctx context.Context, r scrapeRun, known map[st
 		}
 		keepPage(ctx, body, false)
 		h.indexScrapeCollection(ctx, body, r.req, r.u, r.ownerID)
+		capLlmsLinksForMaxChars(body, r.req.MaxChars)
 		h.cutToMaxChars(ctx, body, r.req, r.ownerID)
 		return &scrapeAnswer{body: body, via: "cache:r2-d1", status: http.StatusOK}
 	}
@@ -672,7 +677,7 @@ func (h *RouteHandler) scrapePage(ctx context.Context, r scrapeRun, known map[st
 		}
 	}
 
-	out, finalVia := h.buildExtractedScrapeOutput(ctx, u, res, rawBody, via, r.opts, r.req, r.hdr, r.ownerID)
+	out, src, originETag, finalVia := h.buildExtractedScrapeOutput(ctx, u, res, rawBody, via, r.opts, r.req, r.hdr, r.ownerID)
 	out["durationMs"] = time.Since(started).Milliseconds()
 	if len(res.Trace) > 0 {
 		out["trace"] = res.Trace
@@ -686,12 +691,56 @@ func (h *RouteHandler) scrapePage(ctx context.Context, r scrapeRun, known map[st
 	if res.Outcome != classify.OutcomeOK && out["renderedVia"] == nil {
 		return h.failedPageAnswer(ctx, r, res, rawBody, finalVia)
 	}
+	if res.Status != 0 && (res.Status < http.StatusOK || res.Status >= http.StatusMultipleChoices) && out["renderedVia"] == nil {
+		out["ok"] = false
+		out["error"] = "non_2xx_status"
+		out["outcome"] = "non_2xx_status"
+		out["upstreamStatus"] = res.Status
+		return &scrapeAnswer{body: out, via: finalVia, status: http.StatusUnprocessableEntity, problem: "non_2xx_status", outcome: "non_2xx_status", adapterID: strField(out["extractorId"])}
+	}
 	if r.req.interactSpec == nil {
 		delete(out, "_backendSessionId")
 	}
 	if refused := explainFailedSource(r, out, res, finalVia); refused != nil {
 		return refused
 	}
+	hasNonEmptySlice := func(v any) bool {
+		switch s := v.(type) {
+		case []string:
+			return len(s) > 0
+		case []any:
+			return len(s) > 0
+		case []map[string]any:
+			return len(s) > 0
+		}
+		return false
+	}
+	hasAltFormat := r.opts.wants("html", "rawHtml", "rawBase64", "screenshot", "branding", "json") ||
+		len(r.opts.attributes) > 0 ||
+		(r.opts.wants("links") && hasNonEmptySlice(out["links"])) ||
+		(r.opts.wants("images") && hasNonEmptySlice(out["images"]))
+	hasNoBrowserWarning := func(v any) bool {
+		switch ws := v.(type) {
+		case []string:
+			return slices.ContainsFunc(ws, func(w string) bool { return w == noBrowserForThin || w == noBrowserHere })
+		case []any:
+			return slices.ContainsFunc(ws, func(w any) bool { s, _ := w.(string); return s == noBrowserForThin || s == noBrowserHere })
+		}
+		return false
+	}
+	if out["ok"] == true &&
+		(r.opts.wants("markdown") || r.opts.wants("text")) &&
+		!hasAltFormat &&
+		!hasNoBrowserWarning(out["warnings"]) &&
+		r.req.interactSpec == nil &&
+		strings.TrimSpace(strField(out["markdown"])) == "" &&
+		out["records"] == nil && out["chunks"] == nil {
+		out["ok"] = false
+		out["error"] = "empty_content"
+		out["outcome"] = "empty_content"
+		return &scrapeAnswer{body: out, via: finalVia, status: http.StatusUnprocessableEntity, problem: "empty_content", outcome: "empty_content", adapterID: strField(out["extractorId"])}
+	}
+	out = h.finishScrape(ctx, out, src, r.req, r.opts, u, r.ownerID, originETag)
 	if _, relayed := relayCallerOf(ctx); !relayed && !r.req.Ephemeral {
 		shotVis := r.req.Visibility
 		if r.req.interactSpec != nil || len(r.req.Actions) > 0 {
@@ -856,7 +905,11 @@ func largeTextScrapeOutput(u string, res crawl.Result, start, via string, maxCha
 		for next = maxChars; next > 0 && !utf8.RuneStart(start[next]); next-- {
 		}
 	}
-	md := extract.SanitizeScrapedMarkdown(start[:next])
+	md := start[:next]
+	if res.ContentSource == "origin-markdown" || extract.IsRawMarkdownTextReply(firstNonEmpty(res.FinalURL, res.URL, u), res.ContentType) {
+		md = extract.NormalizeMarkdownFencesAndHTML(md)
+	}
+	md = extract.SanitizeScrapedMarkdown(md)
 	out := map[string]any{
 		"ok": true, "cached": false, "url": u, "finalUrl": firstNonEmpty(res.FinalURL, res.URL, u), "via": via,
 		"status": res.Status, "outcome": res.Outcome, "rendered": false, "timing": res.Timing,
@@ -879,17 +932,25 @@ func largeTextScrapeOutput(u string, res crawl.Result, start, via string, maxCha
 // or PDF document, or the reading of a node that kept a large body to itself.
 func (h *RouteHandler) buildExtractedScrapeOutput(
 	ctx context.Context, u string, res crawl.Result, rawBody, via string, opts scrapeOptions, req ScrapeRequest, hdr http.Header, ownerID string,
-) (map[string]any, string) {
+) (map[string]any, answerSource, string, string) {
 	finalURL := firstNonEmpty(res.FinalURL, res.URL, u)
 	run := scrapeRun{req: req, opts: opts, u: u, hdr: hdr, ownerID: ownerID, respectRobots: req.respectsRobots()}
 	_, relayed := relayCallerOf(ctx)
 	companion := res.Llms != nil && res.Llms.UsedCompanionMd
-	if res.ContentSource == "origin-markdown" || companion {
-		title, description, body := extract.OriginMarkdown(res.Markdown)
-		res.Markdown = body
-		res.Title, res.Description = firstNonEmpty(res.Title, title), firstNonEmpty(res.Description, description)
+	rawMarkdownText := extract.IsRawMarkdownTextReply(finalURL, res.ContentType)
+	if res.ContentSource == "origin-markdown" || companion || rawMarkdownText {
+		srcMD := res.Markdown
+		if srcMD == "" && rawMarkdownText {
+			srcMD = rawBody
+		}
+		if srcMD != "" {
+			title, description, body := extract.OriginMarkdown(srcMD)
+			res.Markdown = body
+			res.Text = body
+			res.Title, res.Description = firstNonEmpty(res.Title, title), firstNonEmpty(res.Description, description)
+		}
 	}
-	isHTML := docformat.LooksLikeHTML(rawBody, res.ContentType) && res.ContentSource != "origin-markdown"
+	isHTML := docformat.LooksLikeHTML(rawBody, res.ContentType) && res.ContentSource != "origin-markdown" && !rawMarkdownText
 	isPDF := isPDFReply(res, finalURL) && !isHTML
 	if isPDF || (opts.wantsRawBytes() && !utf8.ValidString(rawBody)) {
 		rawBody = "" // bytes, not a page to read
@@ -943,7 +1004,7 @@ func (h *RouteHandler) buildExtractedScrapeOutput(
 			}
 		}
 	}
-	if len(records) == 0 && opts.wants("records") && isHTML {
+	if len(records) == 0 && opts.wants("records") && isHTML && !extract.IsSiteSpecificExtractorID(extractorID) {
 		records = extract.ListRecordsToMaps(extract.ExtractListRecords(rawBody, finalURL))
 	}
 
@@ -1074,7 +1135,7 @@ func (h *RouteHandler) buildExtractedScrapeOutput(
 	}
 	addInteraction(out, res, rawBody, req, opts)
 	if res.Outcome != classify.OutcomeOK && in.RenderedVia == "" {
-		return out, in.Via // the caller answers with the error
+		return out, src, "", in.Via // the caller answers with the error
 	}
 	doc := extract.ExtractedDocumentFull{
 		Title: in.Title, Description: in.Description, Markdown: in.Markdown, Text: in.Text, Language: in.Language, CanonicalURL: firstNonEmpty(in.CanonicalURL, finalURL),
@@ -1105,7 +1166,7 @@ func (h *RouteHandler) buildExtractedScrapeOutput(
 			src.hiddenText = page.hiddenText()
 		}
 	}
-	return h.finishScrape(ctx, out, src, req, opts, u, ownerID, originETag), in.Via
+	return out, src, originETag, in.Via
 }
 
 // describeNodeReading fills in what a node, or the formatter of a data document, read from a body that is not an HTML page

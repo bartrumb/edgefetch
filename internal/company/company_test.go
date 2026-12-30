@@ -190,8 +190,8 @@ func TestPlan(t *testing.T) {
 	if !ids["about"].Optional || ids["about"].URL != "https://acmewidgets.com/about" {
 		t.Errorf("about %+v", ids["about"])
 	}
-	if want := "https://www.wikidata.org/w/api.php?action=wbsearchentities&format=json&language=en&type=item&limit=5&search=Acme+Widgets%2C+Inc."; ids["wikidata_search"].URL != want {
-		t.Errorf("search url %q", ids["wikidata_search"].URL)
+	if want := "https://en.wikipedia.org/wiki/Acme_Widgets"; ids["wikidata_search"].URL != want || ids["wikidata_search"].Kind != "html" {
+		t.Errorf("search req %+v, want %q html", ids["wikidata_search"], want)
 	}
 	if ids["github_org"].URL != "https://api.github.com/orgs/acmewidgets" || out.GitHubSlug != "acmewidgets" {
 		t.Errorf("github %+v", ids["github_org"])
@@ -234,7 +234,10 @@ func TestURLBuilders(t *testing.T) {
 	if WikidataEntityURL("Q95") != "https://www.wikidata.org/wiki/Special:EntityData/Q95.json" || WikidataEntityURL("Q0") != "" || WikidataEntityURL("../x") != "" {
 		t.Error("entity url")
 	}
-	if got := WikidataEntitiesURL([]string{"Q1", "bad", "Q2"}, true); got != "https://www.wikidata.org/w/api.php?action=wbgetentities&format=json&languages=en&props=labels&ids=Q1%7CQ2" {
+	if got := WikidataEntitiesURL([]string{"bad", "Q1", "Q2"}, true); got != "https://www.wikidata.org/wiki/Special:EntityData/Q1.json" {
+		t.Error(got)
+	}
+	if got := WikidataEntitiesURL([]string{"bad", "Q0"}, true); got != "" {
 		t.Error(got)
 	}
 }
@@ -270,8 +273,15 @@ func TestPickWikidataEntity(t *testing.T) {
 	if got.Followups.HomepageURL != "" || got.Followups.GitHubOrgURL != "https://api.github.com/orgs/acmewidgets" {
 		t.Errorf("followups homepage/github %+v", got.Followups)
 	}
-	if len(got.Followups.LabelIDs) != 5 || !strings.Contains(got.Followups.LabelsURL, "props=labels") {
+	if len(got.Followups.LabelIDs) != 5 || len(got.Followups.LabelURLs) != 5 ||
+		got.Followups.LabelsURL != "https://www.wikidata.org/wiki/Special:EntityData/"+got.Followups.LabelIDs[0]+".json" {
 		t.Errorf("label ids %+v", got.Followups)
+	}
+	for i, id := range got.Followups.LabelIDs {
+		want := "https://www.wikidata.org/wiki/Special:EntityData/" + id + ".json"
+		if got.Followups.LabelURLs[i] != want {
+			t.Errorf("label url[%d] = %q, want %q", i, got.Followups.LabelURLs[i], want)
+		}
 	}
 }
 

@@ -866,7 +866,8 @@ func (m *DeclarativeTwinMatch) formatTextTwinWithExt(rawBody string, ext Declara
 	}
 	fallbackTitle := strings.TrimSpace(expandTemplate(ext.TitleTemplate, func(k string) string { return m.params[k] }))
 	safeHeadingTitle := escapeDeclMarkdownBrackets(SanitizeScrapedMeta(fallbackTitle))
-	md := strings.TrimSpace(SanitizeScrapedMarkdown(stripInvisibleAndNUL(rawBody)))
+	prepared := ConvertEmbeddedHTMLInMarkdownDoc(dsl.NormalizeBlankLineBeforeFences(stripInvisibleAndNUL(rawBody)))
+	md := strings.TrimSpace(SanitizeScrapedMarkdown(prepared))
 	if md == "" {
 		return nil, false
 	}
@@ -1112,6 +1113,60 @@ func extractGitlabBlobPlainSource(raw any) string {
 }
 
 // isSECodePrecedingLine reports whether a line allows an immediately following 4-space/tab
+// parseSELanguageHint parses a Stack Exchange language hint comment such as
+// `<!-- language: lang-c++ -->` or `<!-- language-all: lang-java -->`, returning a
+// sanitized Markdown fence info string and true when the line is a language hint comment.
+func parseSELanguageHint(line string) (string, bool) {
+	tr := strings.TrimSpace(line)
+	if !strings.HasPrefix(tr, "<!--") || !strings.HasSuffix(tr, "-->") || len(tr) < 7 {
+		return "", false
+	}
+	inner := strings.TrimSpace(tr[4 : len(tr)-3])
+	low := strings.ToLower(inner)
+	var raw string
+	switch {
+	case strings.HasPrefix(low, "language-all:"):
+		raw = strings.TrimSpace(low[len("language-all:"):])
+	case strings.HasPrefix(low, "language:"):
+		raw = strings.TrimSpace(low[len("language:"):])
+	default:
+		return "", false
+	}
+	raw = strings.TrimPrefix(raw, "lang-")
+	raw = strings.TrimPrefix(raw, "prettify-")
+	switch raw {
+	case "c++":
+		return "cpp", true
+	case "c#":
+		return "csharp", true
+	case "f#":
+		return "fsharp", true
+	case "js":
+		return "javascript", true
+	case "py":
+		return "python", true
+	case "rb":
+		return "ruby", true
+	case "sh", "bsh":
+		return "bash", true
+	case "vb":
+		return "vbnet", true
+	case "", "none", "default":
+		return "", true
+	}
+	if len(raw) > 24 {
+		return "", true
+	}
+	for i := 0; i < len(raw); i++ {
+		c := raw[i]
+		if !((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_' || c == '+' || c == '.' || c == '-') {
+			return "", true
+		}
+	}
+	return raw, true
+}
+
+// isSECodePrecedingLine reports whether a line can legally precede a 4-space/tab
 // indented line to open a Stack Exchange code block (blank line, HTML comment like
 // `<!-- language: lang-c++ -->`, or a standalone closing/void HTML block tag).
 func isSECodePrecedingLine(line string) bool {
@@ -1142,6 +1197,7 @@ func cleanStackExchangeMarkdown(raw any) string {
 	inFence := false
 	inIndented := false
 	canStartIndented := true
+	pendingLang := ""
 	closeIndented := func() {
 		if !inIndented {
 			return
@@ -1161,8 +1217,20 @@ func cleanStackExchangeMarkdown(raw any) string {
 	for _, line := range lines {
 		tr := strings.TrimLeft(line, " \t")
 		isBlank := strings.TrimSpace(line) == ""
+		if !inFence {
+			if lang, isHint := parseSELanguageHint(line); isHint {
+				closeIndented()
+				pendingLang = lang
+				canStartIndented = true
+				continue
+			}
+		}
 		if !inIndented && (strings.HasPrefix(tr, "```") || strings.HasPrefix(tr, "~~~")) {
+			if !inFence && len(out) > 0 && strings.TrimSpace(out[len(out)-1]) != "" {
+				out = append(out, "")
+			}
 			inFence = !inFence
+			pendingLang = ""
 			out = append(out, line)
 			canStartIndented = false
 			continue
@@ -1189,9 +1257,16 @@ func cleanStackExchangeMarkdown(raw any) string {
 				continue
 			}
 			closeIndented()
+			if len(out) > 0 && strings.TrimSpace(out[len(out)-1]) != "" {
+				out = append(out, "")
+			}
 		} else if isIndented && canStartIndented {
 			inIndented = true
-			out = append(out, "```")
+			if len(out) > 0 && strings.TrimSpace(out[len(out)-1]) != "" {
+				out = append(out, "")
+			}
+			out = append(out, "```"+pendingLang)
+			pendingLang = ""
 			if strings.HasPrefix(line, "    ") {
 				out = append(out, line[4:])
 			} else {
@@ -1202,6 +1277,9 @@ func cleanStackExchangeMarkdown(raw any) string {
 		}
 		for _, tag := range []string{"<sub>", "</sub>", "<sup>", "</sup>", "<kbd>", "</kbd>"} {
 			line = strings.ReplaceAll(line, tag, "")
+		}
+		if !isBlank {
+			pendingLang = ""
 		}
 		out = append(out, line)
 		canStartIndented = isSECodePrecedingLine(line)

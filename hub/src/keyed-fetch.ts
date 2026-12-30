@@ -33,6 +33,8 @@ export interface KeyedRequest {
   keyOwner?: string;
   /** Optional operator-configured fallback User-Agent. */
   userAgent?: string;
+  /** Optional original page URL whose robots.txt must also allow fetching before calling a keyed twin API. */
+  robotsPageUrl?: string;
   maxBytes?: number;
   timeoutMs?: number;
 }
@@ -43,6 +45,17 @@ export type KeyedReply =
   | { ok: false; status: number; error: string; message: string };
 
 const refuse = (status: number, error: string, message: string): KeyedReply => ({ ok: false, status, error, message });
+
+/** Resolves the operator-configured fallback User-Agent from worker env bindings. */
+export function resolveOperatorUserAgent(env: unknown): string | undefined {
+  if (!env || typeof env !== 'object') return undefined;
+  const rec = env as Record<string, unknown>;
+  for (const key of ['USER_AGENT', 'EDGEFETCH_USER_AGENT'] as const) {
+    const val = rec[key];
+    if (typeof val === 'string' && val.trim()) return val.trim();
+  }
+  return undefined;
+}
 
 export async function fetchWithOfficialApiKey(params: KeyedRequest): Promise<KeyedReply> {
   const { secrets: secretHeaders } = callCoreWasm<{ secrets: string[] }>('official_api_sensitive_headers', { headers: params.extraHeaders });
@@ -63,7 +76,16 @@ export async function fetchWithOfficialApiKey(params: KeyedRequest): Promise<Key
   const release = await lockHost(rules.host);
   try {
     const fetchFn = params.fetchFn ?? fetch;
-    const robots = await checkRobotsTxt(url, rules.userAgent, fetchFn, Date.now() + Math.min(timeoutMs, 5_000), params.selfHost ?? '');
+    const robotsDeadline = Date.now() + Math.min(timeoutMs, 5_000);
+    if (params.robotsPageUrl) {
+      const pageParsed = isSafePublicHttpsUrl(params.robotsPageUrl, params.selfHost);
+      if (!pageParsed.ok) return refuse(400, 'invalid_url', scrubSecretFromText(pageParsed.reason, secrets));
+      const pageRobots = await checkRobotsTxt(pageParsed.url, rules.userAgent, fetchFn, robotsDeadline, params.selfHost ?? '');
+      if (!pageRobots.allowed) {
+        return refuse(422, pageRobots.dnsNotFound ? 'dns_not_found' : 'robots_disallowed', scrubSecretFromText(pageRobots.reason, secrets));
+      }
+    }
+    const robots = await checkRobotsTxt(url, rules.userAgent, fetchFn, robotsDeadline, params.selfHost ?? '');
     if (!robots.allowed) {
       return refuse(422, robots.dnsNotFound ? 'dns_not_found' : 'robots_disallowed', scrubSecretFromText(robots.reason, secrets));
     }

@@ -13,7 +13,7 @@
         }
       ]
     },
-    "damaged": "65028c9b1e96c045"
+    "damaged": "6cac3a5c0fa218d7"
   },
   {
     "fixture": "api-community.json",
@@ -41,7 +41,7 @@
         }
       ]
     },
-    "damaged": "44ff485e742ca02a"
+    "damaged": "b31fc2300647e5d1"
   },
   {
     "fixture": "api-post.json",
@@ -89,7 +89,7 @@
         }
       ]
     },
-    "damaged": "5284e0d9fd551391"
+    "damaged": "349471104b3f6b90"
   },
   {
     "fixture": "community-view.json",
@@ -117,7 +117,7 @@
         }
       ]
     },
-    "damaged": "3722eda76cc2e7a8"
+    "damaged": "f27a23ebace3ff58"
   },
   {
     "fixture": "default.json",

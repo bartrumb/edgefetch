@@ -232,7 +232,7 @@ func (p *inertiaPage) labelList(objects []map[string]any) string {
 			text, _ = object["description"].(string)
 		}
 		if description := strings.Join(strings.Fields(p.richText(text)), " "); description != "" {
-			lines = append(lines, fmt.Sprintf("- **%s**: %s", label, sliceRunesMax(description, 400)))
+			lines = append(lines, fmt.Sprintf("- **%s**: %s", label, truncateProseUTF16WordEllipsis(description, 400)))
 		} else {
 			lines = append(lines, "- "+label)
 		}

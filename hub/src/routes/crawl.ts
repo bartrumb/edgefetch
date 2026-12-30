@@ -41,8 +41,9 @@ export const handleCrawlJob = callerRoute(
   { path: '/v1/crawl/:id', methods: { GET: 'read', DELETE: 'fetch' }, span: 'edgefetch.crawl' },
   async ({ method, id, userId }, { env, url }) => {
     if (method === 'DELETE') {
-      const { ok, status, visibility } = await cancelCrawlJob(id, env.META, userId);
-      return { status, body: { ok, id, status: 'cancelled' }, isPrivate: visibility === 'private' };
+      const { ok, status, crawlStatus, error, visibility } = await cancelCrawlJob(id, env.META, userId);
+      if (!ok) return refusal(status, error ?? (status === 503 ? 'storage_unavailable' : 'crawl_not_found'));
+      return { status, body: { ok: true, id, status: crawlStatus ?? 'cancelled' }, isPrivate: visibility === 'private' };
     }
     const offsetStr = url.searchParams.get('offset') ?? undefined;
     const limitStr = url.searchParams.get('limit') ?? undefined;

@@ -700,3 +700,26 @@ test('maxCredits and maxSteps end a question with one final call and partial: tr
     }
   });
 });
+
+test('set-part upload does not call confirm() when R2 put fails', async () => {
+  const set = makeSet(rows(12_000));
+  const block = set.blocks[0]!;
+  let confirmCalls = 0;
+  const failingBucket = {
+    put: async () => {
+      throw new Error('r2 down');
+    },
+  } as unknown as R2Bucket;
+  const res = await handleAgentArtifactUpload({
+    request: putRequest(block, { jobId: 'j1', jobNonce: 'n1', requestId: 'r1' }),
+    blobSha256: block.blob,
+    siteId: SITE,
+    bucket: failingBucket,
+    authorizeJobUpload: async (a) => {
+      if (a.confirmOnly) confirmCalls++;
+      return { ok: true };
+    },
+  });
+  assert.equal(res.status, 503);
+  assert.equal(confirmCalls, 0);
+});

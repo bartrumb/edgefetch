@@ -36,6 +36,9 @@ func Parse(raw, base string) (*url.URL, bool) {
 		} else if strings.HasSuffix(ref.Host, ":") {
 			ref.Host = strings.TrimSuffix(ref.Host, ":")
 		}
+		if ref.Host == "" {
+			return nil, false
+		}
 		if ref.Path == "" {
 			ref.Path, ref.RawPath = "/", ""
 		}

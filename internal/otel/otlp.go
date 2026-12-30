@@ -383,11 +383,15 @@ func NewStandbyDevTelemetryExporter(getenv func(string) string, defaultService, 
 	e := &Exporter{
 		serviceName:    svc,
 		serviceVersion: version,
-		client:         &http.Client{Transport: transport, Timeout: 5 * time.Second},
-		tickInterval:   time.Second,
-		ch:             make(chan Span, 256),
-		stopCh:         make(chan struct{}),
-		getenv:         getenv,
+		client: &http.Client{
+			Transport:     transport,
+			Timeout:       5 * time.Second,
+			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+		},
+		tickInterval: time.Second,
+		ch:           make(chan Span, 256),
+		stopCh:       make(chan struct{}),
+		getenv:       getenv,
 	}
 	e.wg.Add(1)
 	go e.loop()
@@ -428,8 +432,9 @@ func newExporterFromEnv(
 		version = "2.9.32"
 	}
 	client := &http.Client{
-		Transport: transport,
-		Timeout:   5 * time.Second,
+		Transport:     transport,
+		Timeout:       5 * time.Second,
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 	}
 	var stdoutWriter io.Writer
 	if wantStdout {

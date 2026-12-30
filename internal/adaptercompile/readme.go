@@ -43,9 +43,13 @@ func renderReadme(root string, m *object, f formatters) string {
 	lines = append(lines, rows...)
 	lines = append(lines, "", "## Fixtures & Testing", "")
 	lines = append(lines, fixtureLinks(root, category, id)...)
+	cmd := "./edgefetch adapter-where"
+	if len(examples) > 0 {
+		cmd += " " + examples[0]
+	}
 	lines = append(lines, "", "```bash",
 		"npm --prefix hub run adapter:test -- "+id,
-		"./edgefetch adapter-where "+examples[0],
+		cmd,
 		"```", "")
 	return strings.Join(lines, "\n")
 }

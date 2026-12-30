@@ -128,6 +128,17 @@ type StoredCrawlOptions struct {
 	ErrorStatus      *int             `json:"errorStatus,omitempty"`
 }
 
+func clamp32(f float64) int {
+	f = math.Floor(f)
+	if f <= math.MinInt32 {
+		return math.MinInt32
+	}
+	if f >= math.MaxInt32 {
+		return math.MaxInt32
+	}
+	return int(f)
+}
+
 // ParseStoredOptions decodes crawls.options_json and computes privacy and the allowed R2 key prefix.
 func ParseStoredOptions(rawJSON, userID string) StoredCrawlOptions {
 	user := tenant.User(userID)
@@ -140,10 +151,10 @@ func ParseStoredOptions(rawJSON, userID string) StoredCrawlOptions {
 		out.Visibility, _ = raw["visibility"].(string)
 		out.CollectionID, _ = raw["collectionId"].(string)
 		if n, ok := callerinput.Number(raw["limit"]); ok && !math.IsNaN(n) && !math.IsInf(n, 0) {
-			out.Limit = int(math.Floor(n))
+			out.Limit = clamp32(n)
 		}
 		if n, ok := callerinput.Number(raw["maxDepth"]); ok && !math.IsNaN(n) && !math.IsInf(n, 0) {
-			d := int(math.Floor(n))
+			d := clamp32(n)
 			out.MaxDepth = &d
 		}
 		if tr, ok := raw["trace"].([]any); ok && len(tr) > 0 {
@@ -154,7 +165,7 @@ func ParseStoredOptions(rawJSON, userID string) StoredCrawlOptions {
 			}
 		}
 		if es, ok := raw["errorStatus"].(float64); ok && !math.IsNaN(es) && !math.IsInf(es, 0) {
-			v := int(es)
+			v := clamp32(es)
 			out.ErrorStatus = &v
 		}
 	}
@@ -170,16 +181,6 @@ func ParseStoredOptions(rawJSON, userID string) StoredCrawlOptions {
 // ParseRangeQuery parses optional raw query-string offset/limit values before passing them to PageRange, clamping
 // parsed floats to signed 32-bit int bounds so wasip1/wasm never overflows negative on large values.
 func ParseRangeQuery(offsetStr, limitStr string, offsetNum, limitNum *float64) (int, int) {
-	clamp32 := func(f float64) int {
-		f = math.Floor(f)
-		if f <= math.MinInt32 {
-			return math.MinInt32
-		}
-		if f >= math.MaxInt32 {
-			return math.MaxInt32
-		}
-		return int(f)
-	}
 	read := func(s string, n *float64, fallback int) int {
 		if n != nil && !math.IsNaN(*n) && !math.IsInf(*n, 0) {
 			return clamp32(*n)
@@ -304,9 +305,20 @@ func ShouldWaitSync(async bool, limit int) bool {
 }
 
 // FormatMCPCancel builds the cancel reply for the MCP crawl tool.
-func FormatMCPCancel(ok bool, status int, crawlID, userID, visibility string) (int, map[string]any) {
+func FormatMCPCancel(ok bool, status int, crawlID, userID, visibility string, crawlStatus ...string) (int, map[string]any) {
 	isPrivate := tenant.User(userID) != "owner" || visibility == "private"
-	body := map[string]any{"ok": ok, "crawlId": crawlID, "status": "cancelled"}
+	body := map[string]any{"ok": ok, "crawlId": crawlID}
+	if ok {
+		cs := "cancelled"
+		if len(crawlStatus) > 0 && crawlStatus[0] != "" {
+			cs = crawlStatus[0]
+		}
+		body["status"] = cs
+	} else if status == 503 {
+		body["error"] = "storage_unavailable"
+	} else {
+		body["error"] = "crawl_not_found"
+	}
 	if isPrivate {
 		body["visibility"] = "private"
 	}

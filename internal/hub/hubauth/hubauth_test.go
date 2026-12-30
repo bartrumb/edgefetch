@@ -413,6 +413,15 @@ func TestAdminLockoutLogoutCSRFBodyCapVaultAndPersistence(t *testing.T) {
 	}
 	_ = lockRes.Body.Close()
 
+	// Locked-out IP must still receive 429 even when presenting the valid owner token (no oracle/bypass).
+	validLockedReq, _ := http.NewRequest(http.MethodPost, srv.URL+"/admin/login", strings.NewReader("token="+url.QueryEscape(cfg.CallerToken)))
+	validLockedReq.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	validLockedRes, _ := noRedir.Do(validLockedReq)
+	if validLockedRes.StatusCode != http.StatusTooManyRequests {
+		t.Fatalf("expected 429 for valid token from locked-out IP, got %d", validLockedRes.StatusCode)
+	}
+	_ = validLockedRes.Body.Close()
+
 	// Logout revokes cookie immediately -> /admin/api/state returns 401 even after Manager reload from disk!
 	outReq, _ := http.NewRequest(http.MethodPost, srv.URL+"/admin/logout", strings.NewReader("csrf="+url.QueryEscape(csrf)))
 	outReq.Header.Set("Cookie", cookieHdr)
@@ -1168,3 +1177,77 @@ func TestGeminiConfidentialOAuthLifecycle(t *testing.T) {
 		t.Fatalf("expected A2 revoked after out-of-window replay")
 	}
 }
+
+func TestCIMDRefusesLoopbackAndRedirects(t *testing.T) {
+	hits := 0
+	target := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hits++
+		if r.URL.Path == "/redirect.json" {
+			http.Redirect(w, r, "https://other.example/client.json", http.StatusFound)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"client_id":"https://client.example/client.json","client_name":"Test","redirect_uris":["https://client.example/cb"]}`))
+	}))
+	defer target.Close()
+
+	mgr, err := NewManager(Config{CallerToken: "ef_caller_secret_token_for_tests_12345"})
+	if err != nil {
+		t.Fatalf("NewManager: %v", err)
+	}
+	// Default CIMD dialer must reject loopback even if called directly.
+	if _, err := mgr.cimdClient.Get(target.URL + "/client.json"); err == nil {
+		t.Fatalf("expected default cimdClient to reject loopback target")
+	}
+	if got := mgr.findClient(context.Background(), "https://127.0.0.1/client.json", "https://hub.example"); got != nil {
+		t.Fatalf("expected loopback client_id literal to be rejected, got %+v", got)
+	}
+	if got := mgr.findClient(context.Background(), "https://10.0.0.1/client.json", "https://hub.example"); got != nil {
+		t.Fatalf("expected private client_id literal to be rejected, got %+v", got)
+	}
+	if hits != 0 {
+		t.Fatalf("expected zero loopback requests, got %d", hits)
+	}
+
+	// Custom test CIMDHTTPClient must not follow redirects.
+	redirectHits := 0
+	rt := func(r *http.Request) (*http.Response, error) {
+		redirectHits++
+		if r.URL.Host == "client.example" && r.URL.Path == "/redirect.json" {
+			return &http.Response{
+				StatusCode: http.StatusFound,
+				Header:     http.Header{"Location": {"https://other.example/client.json"}},
+				Body:       io.NopCloser(strings.NewReader("")),
+				Request:    r,
+			}, nil
+		}
+		return &http.Response{
+			StatusCode: http.StatusOK,
+			Header:     http.Header{"Content-Type": {"application/json"}},
+			Body:       io.NopCloser(strings.NewReader(`{"client_id":"https://client.example/redirect.json","client_name":"Test","redirect_uris":["https://client.example/cb"]}`)),
+			Request:    r,
+		}, nil
+	}
+	redirectMgr, err := NewManager(Config{
+		CallerToken:       "ef_caller_secret_token_for_tests_12345",
+		RedirectAllowlist: []string{"client.example"},
+		CIMDHTTPClient:    &http.Client{Transport: roundTripFunc(rt)},
+	})
+	if err != nil {
+		t.Fatalf("NewManager redirect: %v", err)
+	}
+	if got := redirectMgr.findClient(context.Background(), "https://client.example/redirect.json", "https://hub.example"); got != nil {
+		t.Fatalf("expected redirected CIMD fetch to be rejected, got %+v", got)
+	}
+	if redirectHits != 1 {
+		t.Fatalf("expected exactly 1 HTTP request without following redirect, got %d", redirectHits)
+	}
+	// Verify default cimdClient sets Proxy: nil.
+	if tr, ok := mgr.cimdClient.Transport.(*http.Transport); !ok || tr.Proxy != nil {
+		t.Fatalf("expected default cimdClient transport to disable Proxy")
+	}
+}
+
+type roundTripFunc func(*http.Request) (*http.Response, error)
+
+func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }

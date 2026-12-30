@@ -579,7 +579,12 @@ func (s *Store) HostGaps(sinceMs int64) []hostgaps.Host {
 func (s *Store) PutJob(kind, id, ownerID string, data map[string]any) {
 	if kind != "" && id != "" {
 		s.mu.Lock()
-		s.state.Jobs[kind+"\x00"+id] = &jobRecord{kind, id, strings.TrimSpace(ownerID), cloneMap(data), time.Now().UnixMilli()}
+		key := kind + "\x00" + id
+		if existing, ok := s.state.Jobs[key]; ok && existing.Data != nil && existing.Data["status"] == "cancelled" && data["status"] != "cancelled" {
+			s.mu.Unlock()
+			return
+		}
+		s.state.Jobs[key] = &jobRecord{kind, id, strings.TrimSpace(ownerID), cloneMap(data), time.Now().UnixMilli()}
 		s.dropOldJobsLocked(time.Now())
 		_ = s.saveStateLocked()
 		s.mu.Unlock()
@@ -626,6 +631,9 @@ func (s *Store) DeleteOrCancelJob(kind, id, callerOwnerID string) (map[string]an
 		return cloneMap(rec.Data), true
 	}
 	rec.Data["status"], rec.Data["cancelled"], rec.UpdatedAt = "cancelled", true, time.Now().UnixMilli()
+	if payload, ok := rec.Data["payload"].(map[string]any); ok {
+		payload["status"] = "cancelled"
+	}
 	_ = s.saveStateLocked()
 	return cloneMap(rec.Data), true
 }

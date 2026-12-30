@@ -239,12 +239,16 @@ func TestChooseEmptySiteIDAndHelloVersionEdgeCases(t *testing.T) {
 	if h.Arch != "amd64" || h.MaxJobs != 3 || !reflect.DeepEqual(h.Capabilities, []string{"browser-v1", "artifacts-v1"}) {
 		t.Fatalf("unexpected ParseHello result with string capabilities + mistyped version: %+v", h)
 	}
-	h2, err := ParseHello([]byte(`{"version":"2.9.4","capabilities":["browser-v1",123,"artifacts-v1"],"browserSandbox":1}`))
+	h2, err := ParseHello([]byte(`{"version":"2.9.4","capabilities":["browser-v1",123,"artifacts-v1"],"browserSandbox":1,"browserConfinement":"AppArmor:edgefetch+seccomp+loopback-proxy"}`))
 	if err != nil {
 		t.Fatalf("ParseHello failed on mixed-type capabilities array: %v", err)
 	}
-	if !h2.Relay || !reflect.DeepEqual(h2.Capabilities, []string{"browser-v1", "artifacts-v1"}) || h2.BrowserSandbox != "" {
+	if !h2.Relay || !reflect.DeepEqual(h2.Capabilities, []string{"browser-v1", "artifacts-v1"}) || h2.BrowserSandbox != "" || h2.BrowserConfinement != "apparmor:edgefetch+seccomp+loopback-proxy" {
 		t.Fatalf("unexpected ParseHello result with mixed-type capabilities + numeric sandbox: %+v", h2)
+	}
+	hBadConf, err := ParseHello([]byte(`{"version":"2.9.4","browserConfinement":"<script>alert(1)</script>"}`))
+	if err != nil || hBadConf.BrowserConfinement != "" {
+		t.Fatalf("invalid browserConfinement must be dropped, got %+v err=%v", hBadConf, err)
 	}
 }
 

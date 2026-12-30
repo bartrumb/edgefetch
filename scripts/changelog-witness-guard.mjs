@@ -195,15 +195,18 @@ function hasGoPackageWitness(pkg, witnessFiles) {
   return false;
 }
 
-function hasAdapterWitness(adapterId, witnessFiles) {
+function hasAdapterWitness(adapterId, witnessFiles, witnessContents = null) {
   const lower = adapterId.toLowerCase();
+  const under = lower.replace(/-/g, '_');
   return witnessFiles.some((f) => {
     const lf = f.toLowerCase();
-    if (lf.startsWith('internal/extract/testdata/adapter_goldens/') && lf.includes(lower)) return true;
+    if (lf.startsWith('internal/extract/testdata/adapter_goldens/') && (lf.includes(lower) || lf.includes(under))) return true;
     if (lf.includes(`/${lower}/fixtures/`)) return true;
-    if (/^internal\/extract\/.*_test\.go$/i.test(f)) return true;
-    if (lf.startsWith('hub/test/')) return true;
-    return false;
+    const isTestFile = /^internal\/extract\/.*_test\.go$/i.test(f) || lf.startsWith('hub/test/') || /^cmd\/edgefetch\/.*_test\.go$/i.test(f);
+    if (!isTestFile) return false;
+    if (lf.includes(lower) || lf.includes(under)) return true;
+    const diffText = witnessContents && typeof witnessContents[f] === 'string' ? witnessContents[f].toLowerCase() : '';
+    return diffText !== '' && (diffText.includes(lower) || diffText.includes(under));
   });
 }
 
@@ -212,6 +215,7 @@ export function evaluateChangelogWitness({
   changelogText,
   addedLineNumbers,
   pathExists,
+  witnessContents = null,
 }) {
   if (!changedFiles.includes('CHANGELOG.md')) {
     return { ok: true, checkedBullets: 0, errors: [], message: 'No CHANGELOG.md changes.' };
@@ -289,9 +293,9 @@ export function evaluateChangelogWitness({
     // Check cited changed adapter IDs.
     for (const adapterId of changedAdapters) {
       if (!tokens.has(adapterId)) continue;
-      if (!hasAdapterWitness(adapterId, witnessFiles)) {
+      if (!hasAdapterWitness(adapterId, witnessFiles, witnessContents)) {
         errors.push(
-          `CHANGELOG.md:${bullet.line}: cites changed adapter \`${adapterId}\` with no golden, fixture, extract test, or hub test changed.`,
+          `CHANGELOG.md:${bullet.line}: cites changed adapter \`${adapterId}\` with no golden, fixture, or test referencing \`${adapterId}\` changed.`,
         );
       }
     }
@@ -357,7 +361,18 @@ export function runGuard(base, head, cwd = process.cwd()) {
     }
   };
 
-  return evaluateChangelogWitness({ changedFiles, changelogText, addedLineNumbers, pathExists });
+  const witnessContents = {};
+  for (const wf of changedFiles.filter(isWitnessFile)) {
+    if (/^internal\/extract\/.*_test\.go$/i.test(wf) || wf.toLowerCase().startsWith('hub/test/') || /^cmd\/edgefetch\/.*_test\.go$/i.test(wf)) {
+      try {
+        witnessContents[wf] = git(['diff', '-U0', mb, head, '--', wf], cwd);
+      } catch {
+        // Ignore deleted/unreadable diff targets.
+      }
+    }
+  }
+
+  return evaluateChangelogWitness({ changedFiles, changelogText, addedLineNumbers, pathExists, witnessContents });
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {

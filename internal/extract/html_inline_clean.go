@@ -1289,6 +1289,14 @@ func extractBalancedRoleMainHTML(rawHTML string) (string, bool) {
 	return matched, found
 }
 
+func isAriaHiddenStrippedTag(tagLower string) bool {
+	switch tagLower {
+	case "span", "i", "bdi", "p":
+		return true
+	}
+	return false
+}
+
 func shouldStripSubtreeOpenTag(tagLower, attrStr string) bool {
 	if attrStr == "" || tagLower == "html" || tagLower == "body" || tagLower == "main" || tagLower == "article" {
 		return false
@@ -1315,7 +1323,7 @@ func shouldStripSubtreeOpenTag(tagLower, attrStr string) bool {
 	if roleVal := strings.ToLower(strings.TrimSpace(attrs["role"])); nonContentRoles[roleVal] {
 		return true
 	}
-	if (tagLower == "span" || tagLower == "i" || tagLower == "bdi" || tagLower == "p") && strings.EqualFold(strings.TrimSpace(attrs["aria-hidden"]), "true") {
+	if isAriaHiddenStrippedTag(tagLower) && strings.EqualFold(strings.TrimSpace(attrs["aria-hidden"]), "true") {
 		return true
 	}
 	if classVal := strings.TrimSpace(attrs["class"]); classVal != "" {

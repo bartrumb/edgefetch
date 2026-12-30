@@ -1,4 +1,5 @@
 /** Role changes, disabling and deletion of hub users. The rules are in Go (`internal/hubrules/userchange.go`). */
+import { purgeMcpServerShares } from '../access-policy';
 import { mirrorUserToD1, settingsForRules } from '../github-auth';
 import type { HubUserRecord, UserRole } from '../oauth';
 import { callCoreWasm } from '../wasm-bridge';
@@ -50,9 +51,58 @@ async function disableUser(c: AdminSessionContext, change: UserChange, user: Hub
   if (saved.mutationAborted) return checkUserChange(change, saved, saved.disableFailedReason ?? 'not_found');
   await mirrorUserToD1(deps.metaDb, saved);
   if (deps.vaultStore) {
-    const servers = await Promise.resolve(deps.vaultStore.listServers(user.userId)).catch(() => []);
-    for (const s of servers) {
-      await Promise.resolve(deps.vaultStore.deleteServer(user.userId, s.slug)).catch(() => false);
+    try {
+      const servers = await deps.vaultStore.listServers(user.userId);
+      const failedSlugs: string[] = [];
+      for (const s of servers) {
+        try {
+          await deps.vaultStore.deleteServer(user.userId, s.slug);
+        } catch (err) {
+          failedSlugs.push(s.slug);
+          console.warn('admin_disable_delete_connector_failed', {
+            userId: user.userId,
+            slug: s.slug,
+            error: err instanceof Error ? err.message : String(err),
+          });
+        }
+      }
+      if (failedSlugs.length > 0 && deps.onEvent) {
+        await Promise.resolve(
+          deps.onEvent({
+            level: 'warn',
+            category: 'admin',
+            event: 'connector_purge_failed',
+            summary: `Failed to purge ${failedSlugs.length} MCP connector(s) for disabled user ${user.userId}`,
+            details: { userId: user.userId, failedSlugs },
+          }),
+        ).catch(() => undefined);
+      }
+    } catch (err) {
+      console.warn('admin_disable_list_connectors_failed', {
+        userId: user.userId,
+        error: err instanceof Error ? err.message : String(err),
+      });
+    }
+  }
+  if (deps.accessPolicyStore) {
+    await purgeMcpServerShares(deps.accessPolicyStore, { userId: user.userId }).catch((err) => {
+      console.warn('admin_disable_purge_shares_failed', {
+        userId: user.userId,
+        error: err instanceof Error ? err.message : String(err),
+      });
+    });
+  }
+  if (deps.apiKeyVaultStore) {
+    try {
+      const keys = await deps.apiKeyVaultStore.listUserKeys(user.userId);
+      for (const k of keys) {
+        await deps.apiKeyVaultStore.deleteUserKey(user.userId, k.provider);
+      }
+    } catch (err) {
+      console.warn('admin_disable_purge_api_keys_failed', {
+        userId: user.userId,
+        error: err instanceof Error ? err.message : String(err),
+      });
     }
   }
   return null;

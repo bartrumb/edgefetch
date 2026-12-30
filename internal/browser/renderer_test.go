@@ -78,8 +78,10 @@ func TestOriginScopedExtraHeadersViaCDPFetchAndWarmBrowserRecycle(t *testing.T) 
 				send(map[string]any{"id": req.ID, "sessionId": req.SessionID, "result": map[string]any{}})
 
 			case "Fetch.enable":
-				fetchEnabled = pausesRequests(req.Params)
-				fetchEnableCalls.Add(1)
+				if req.SessionID != "" {
+					fetchEnabled = pausesRequests(req.Params)
+					fetchEnableCalls.Add(1)
+				}
 				send(map[string]any{"id": req.ID, "sessionId": req.SessionID, "result": map[string]any{}})
 
 			case "Fetch.continueRequest":

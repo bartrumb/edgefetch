@@ -21,7 +21,10 @@ export const USERS_LEGACY_COLUMN_MIGRATIONS: ReadonlyArray<{ column: string; alt
   { column: 'encrypted_gh_token', alterSql: 'ALTER TABLE users ADD COLUMN encrypted_gh_token TEXT' },
   { column: 'org_verified_at', alterSql: 'ALTER TABLE users ADD COLUMN org_verified_at INTEGER' },
 ];
-const USERS_PROMOTED_BY_MIGRATION = USERS_LEGACY_COLUMN_MIGRATIONS.slice(0, 1);
+/** Ensures the D1 `users` table and all legacy columns exist before reads or updates. */
+export async function ensureUsersTable(metaDb: D1Database): Promise<void> {
+  await ensureTable(metaDb, 'users', { create: CREATE_USERS_TABLE, columns: USERS_LEGACY_COLUMN_MIGRATIONS });
+}
 
 export interface GitHubAuthEnv {
   SESSION_SECRET?: string;
@@ -107,7 +110,7 @@ export async function reconcileUpgradedFounderOwners(params: {
   if (!pinnedOwnerId) return;
   await params.store?.enforcePinnedFounderOwners(pinnedOwnerId);
   if (params.metaDb) {
-    await ensureTable(params.metaDb, 'users', { columns: USERS_PROMOTED_BY_MIGRATION });
+    await ensureUsersTable(params.metaDb);
     await params.metaDb
       .prepare(
         `UPDATE users
@@ -116,12 +119,14 @@ export async function reconcileUpgradedFounderOwners(params: {
                 session_epoch = COALESCE(session_epoch, 1) + 1
           WHERE user_id != 'owner'
             AND role = 'owner'
-            AND COALESCE(github_id, '') != ?1
-            AND COALESCE(promoted_by_owner_id, '') NOT IN (?1, 'owner')`,
+            AND COALESCE(github_id, '') != ?
+            AND COALESCE(promoted_by_owner_id, '') NOT IN (?, 'owner')`,
       )
-      .bind(pinnedOwnerId)
+      .bind(pinnedOwnerId, pinnedOwnerId)
       .run()
-      .catch(() => undefined);
+      .catch((err) => {
+        console.warn('github_owner_demote_d1_failed', err instanceof Error ? err.message : String(err));
+      });
   }
 }
 
@@ -146,7 +151,7 @@ const CREATE_USERS_TABLE = `CREATE TABLE IF NOT EXISTS users (
 export async function mirrorUserToD1(metaDb: D1Database | undefined, user: HubUserRecord): Promise<void> {
   if (!metaDb) return;
   try {
-    await ensureTable(metaDb, 'users', { create: CREATE_USERS_TABLE, columns: USERS_LEGACY_COLUMN_MIGRATIONS });
+    await ensureUsersTable(metaDb);
     await metaDb.prepare(USER_UPSERT_SQL).bind(...userValues(user)).run();
   } catch {
     // The sign-in or the change is already stored.

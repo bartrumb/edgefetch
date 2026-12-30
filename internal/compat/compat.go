@@ -264,7 +264,16 @@ func find(method, rest string, isTavily bool) (found route, id string, ok bool) 
 
 func decodeID(escaped string) (string, bool) {
 	id, err := url.PathUnescape(escaped)
-	return id, err == nil && strings.ToValidUTF8(id, "") == id
+	if err != nil || strings.ToValidUTF8(id, "") != id {
+		return "", false
+	}
+	if id == "" {
+		return "", true
+	}
+	if id == "." || id == ".." || strings.ContainsFunc(id, func(r rune) bool { return r == '/' || r == '\\' || r < 0x20 || r == 0x7f }) {
+		return "", false
+	}
+	return id, true
 }
 
 func paging(query string) (offset, limit int) {

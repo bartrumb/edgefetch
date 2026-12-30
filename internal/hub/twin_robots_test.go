@@ -91,4 +91,33 @@ func TestPreFetchTwinsCarryRobotsPageURLAndStopOnPageRefusal(t *testing.T) {
 			t.Fatalf("unexpected ATS URL: %q", seen[0].URL)
 		}
 	})
+
+	t.Run("twinAnswer treats robots_page on adapter with fallbackFetchUrl as final refusal", func(t *testing.T) {
+		pageURL := "https://www.npmjs.com/package/react"
+		var seen []crawl.Request
+		h := NewRouteHandler(RouteDeps{
+			AllowURL: func(*url.URL) error { return nil },
+			DispatchFetch: func(_ context.Context, call crawl.FetchCall, _, _ string, _ http.Header) (crawl.FetchReply, string, int, error) {
+				req := call.Requests[0]
+				seen = append(seen, req)
+				return crawl.FetchReply{Results: []crawl.Result{{
+					ID:           req.ID,
+					URL:          req.URL,
+					Outcome:      classify.OutcomeError,
+					BlockedPhase: "robots_page",
+					Problem:      "disallowed by /robots.txt: /package/react",
+				}}}, "fake", http.StatusOK, nil
+			},
+		})
+		ans := h.twinAnswer(context.Background(), scrapeRun{u: pageURL, respectRobots: true, opts: scrapeOptions{onlyMain: true}, failed: &failedSource{}})
+		if ans == nil {
+			t.Fatal("expected final refusal scrapeAnswer from twinAnswer on robots_page, got nil")
+		}
+		if ans.status != http.StatusUnprocessableEntity || ans.body["ok"] != false {
+			t.Fatalf("expected 422 ok=false refusal, got status=%d body=%+v", ans.status, ans.body)
+		}
+		if len(seen) != 1 {
+			t.Fatalf("expected exactly 1 fetch (no fallbackFetchUrl retry on robots_page), got %d: %+v", len(seen), seen)
+		}
+	})
 }

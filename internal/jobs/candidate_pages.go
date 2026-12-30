@@ -129,9 +129,7 @@ func (c *call) readCandidate(url string, r *PageReply) {
 		})
 	}
 	switch r.ContentState {
-	case "temporarily_unavailable":
-		return // a maintenance page says nothing about the board
-	case "closed_posting", "soft_404", "login_wall":
+	case "temporarily_unavailable", "closed_posting", "soft_404", "login_wall":
 		board.BoardStatus = statusWith(r.ContentState, 0)
 		return
 	}
@@ -280,13 +278,18 @@ func (c *call) readMoreWorkday(url string, b *boardPages) {
 		}
 		r := c.page(c.plainPage(edited.String(), "markdown"))
 		if r.Status != 200 || len(r.Jobs) == 0 {
-			// Without a total, a page that failed after it returned rows still counts as "more to read".
-			b.cut = len(r.Jobs) > 0
-			if b.total != nil {
-				b.cut = *b.total > start+len(b.rows)
-			}
-			if b.cut {
-				b.next = strconv.Itoa(start + len(b.rows))
+			// A failed subsequent page leaves unread rows unknown; preserve b.cut = true and b.next so the caller
+			// does not mistake a partial read for a complete board. A 200 empty page stops unless b.total says more remain.
+			if r.Status != 200 {
+				b.cut = true
+				if b.next == "" {
+					b.next = strconv.Itoa(start + len(b.rows))
+				}
+			} else {
+				b.cut = b.total != nil && *b.total > start+len(b.rows)
+				if b.cut {
+					b.next = strconv.Itoa(start + len(b.rows))
+				}
 			}
 			return
 		}

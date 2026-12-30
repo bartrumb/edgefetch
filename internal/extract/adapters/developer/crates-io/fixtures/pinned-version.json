@@ -1,0 +1,12 @@
+{
+  "adapterId": "crates-io",
+  "mode": "twin",
+  "inputUrl": "https://crates.io/crates/serde/1.0.150",
+  "expectedFetchUrl": "https://crates.io/api/v1/crates/serde/1.0.150",
+  "mockPayload": "{\"version\":{\"id\":681082,\"crate\":\"serde\",\"num\":\"1.0.150\",\"dl_path\":\"/api/v1/crates/serde/1.0.150/download\",\"readme_path\":\"/api/v1/crates/serde/1.0.150/readme\",\"updated_at\":\"2022-12-12T00:25:28.357747Z\",\"created_at\":\"2022-12-12T00:25:28.357747Z\",\"downloads\":1323008,\"features\":{\"alloc\":[],\"default\":[\"std\"],\"derive\":[\"serde_derive\"],\"rc\":[],\"std\":[],\"unstable\":[]},\"yanked\":false,\"yank_message\":null,\"lib_links\":null,\"license\":\"MIT OR Apache-2.0\",\"links\":{\"dependencies\":\"/api/v1/crates/serde/1.0.150/dependencies\",\"version_downloads\":\"/api/v1/crates/serde/1.0.150/downloads\",\"authors\":\"/api/v1/crates/serde/1.0.150/authors\"},\"crate_size\":76864,\"published_by\":{\"id\":3618,\"login\":\"dtolnay\",\"name\":\"David Tolnay\",\"avatar\":\"https://avatars.githubusercontent.com/u/1940490?v=4\",\"url\":\"https://github.com/dtolnay\",\"github_username_matches\":true,\"created_at\":\"2012-07-09T03:55:40Z\"},\"audit_actions\":[{\"action\":\"publish\",\"user\":{\"id\":3618,\"login\":\"dtolnay\",\"name\":\"David Tolnay\",\"avatar\":\"https://avatars.githubusercontent.com/u/1940490?v=4\",\"url\":\"https://github.com/dtolnay\",\"github_username_matches\":true,\"created_at\":\"2012-07-09T03:55:40Z\"},\"time\":\"2022-12-12T00:25:28.357747Z\"}],\"checksum\":\"e326c9ec8042f1b5da33252c8a37e9ffbd2c9bef0155215b6e6c80c790e05f91\",\"rust_version\":\"1.13\",\"has_lib\":true,\"bin_names\":[],\"edition\":null,\"description\":\"A generic serialization/deserialization framework\",\"homepage\":\"https://serde.rs\",\"documentation\":\"https://docs.serde.rs/serde/\",\"repository\":\"https://github.com/serde-rs/serde\",\"trustpub_data\":null,\"linecounts\":{\"languages\":{\"Rust\":{\"code_lines\":10283,\"comment_lines\":216,\"files\":21}},\"total_code_lines\":10283,\"total_comment_lines\":216},\"notable_files\":{\"build\":{\"path\":\"build.rs\"},\"lib\":{\"path\":\"src/lib.rs\",\"name\":\"serde\"},\"readme\":{\"path\":\"crates-io.md\"}}}}",
+  "expectTitleIncludes": "serde v1.0.150 (Rust Crate)",
+  "expectMarkdownIncludes": [
+    "`cargo add serde@1.0.150`",
+    "https://docs.rs/serde/1.0.150"
+  ]
+}

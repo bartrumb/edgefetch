@@ -250,28 +250,29 @@ func FinishRun(in FinishRunInput) (FinishRunOutput, error) {
 	if fields != "" && summary["fields"] == nil {
 		summary["fields"] = fields
 	}
+	summaryProducts := func() int {
+		if n, ok := summary["products"].(float64); ok {
+			if p, okP := finiteInt(n); okP && p >= 0 {
+				return p
+			}
+			return 0
+		}
+		if n, ok := summary["products"].(int); ok && n >= 0 {
+			return n
+		}
+		return 0
+	}
 	stRunStr, _ := summary["status"].(string)
 	isCompleteRun := stRunStr == string(StatusComplete) || summary["status"] == StatusComplete
 	if in.BeforeProducts != nil && isCompleteRun {
-		nowProducts := 0
-		if n, ok := summary["products"].(float64); ok {
-			nowProducts = int(n)
-		} else if n, ok := summary["products"].(int); ok {
-			nowProducts = n
-		}
-		if warning, prev, shrunk := EvaluateShrinkGuard(*in.BeforeProducts, nowProducts); shrunk {
+		if warning, prev, shrunk := EvaluateShrinkGuard(*in.BeforeProducts, summaryProducts()); shrunk {
 			summary["warning"] = warning
 			summary["previousProducts"] = prev
 		}
 	}
 	summary["diff"] = nil
 	if summary["emptyReason"] == nil {
-		nowProducts := 0
-		if n, ok := summary["products"].(float64); ok {
-			nowProducts = int(n)
-		} else if n, ok := summary["products"].(int); ok {
-			nowProducts = n
-		}
+		nowProducts := summaryProducts()
 		stStr, _ := summary["status"].(string)
 		platStr, _ := summary["platform"].(string)
 		reasonStr, _ := summary["reason"].(string)

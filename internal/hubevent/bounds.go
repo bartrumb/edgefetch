@@ -3,6 +3,7 @@ package hubevent
 import (
 	"encoding/json"
 	"maps"
+	"math"
 	"slices"
 )
 
@@ -44,12 +45,22 @@ func (e Event) Bounded() Event {
 	e.Name, e.Summary = cut(e.Name, maxNameBytes), cut(e.Summary, maxSummaryBytes)
 	details := make(map[string]any, len(e.Details))
 	for key, value := range e.Details {
-		switch value.(type) {
-		case nil, string, bool, int, int64, float64:
+		switch v := value.(type) {
+		case nil, string, bool, int, int64:
 			details[key] = value
+		case float64:
+			if math.IsNaN(v) || math.IsInf(v, 0) {
+				details[key] = vString(v)
+			} else {
+				details[key] = v
+			}
 		default:
-			text, _ := json.Marshal(value) // only for the dashboard to show
-			details[key] = cut(string(text), maxNestedBytes)
+			text, err := json.Marshal(value) // only for the dashboard to show
+			if err != nil {
+				details[key] = "[unmarshalable]"
+			} else {
+				details[key] = cut(string(text), maxNestedBytes)
+			}
 		}
 	}
 	for size(details) > maxDetailsBytes {
@@ -69,7 +80,21 @@ func (e Event) Bounded() Event {
 	return e
 }
 
+func vString(v float64) string {
+	switch {
+	case math.IsNaN(v):
+		return "NaN"
+	case math.IsInf(v, 1):
+		return "+Inf"
+	default:
+		return "-Inf"
+	}
+}
+
 func size(value any) int {
-	text, _ := json.Marshal(value)
+	text, err := json.Marshal(value)
+	if err != nil {
+		return maxDetailsBytes + 1
+	}
 	return len(text)
 }

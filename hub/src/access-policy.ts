@@ -301,6 +301,26 @@ export async function deleteMcpServerShare(params: {
   return { ok: true, deleted: Boolean(deleted) };
 }
 
+/** Removes shares for one server (`slug` given) or all shares owned by / granted to a user, and invalidates the cache. */
+export async function purgeMcpServerShares(
+  store: AccessPolicyStore,
+  match: { ownerUserId?: string; slug?: string; userId?: string },
+): Promise<number> {
+  const owner = match.ownerUserId !== undefined ? (match.ownerUserId.trim() || 'owner') : undefined;
+  const slug = match.slug !== undefined ? match.slug.trim().toLowerCase() : undefined;
+  const uid = match.userId !== undefined ? match.userId.trim() : undefined;
+  const shares = (await store.listMcpServerShares()).filter((s) => {
+    if (uid && (s.ownerUserId === uid || s.subject === uid)) return true;
+    if (owner !== undefined && slug !== undefined && s.ownerUserId === owner && s.slug === slug) return true;
+    return false;
+  });
+  for (const s of shares) {
+    await store.deleteMcpServerShare(s.ownerUserId, s.slug, s.subject);
+  }
+  if (shares.length > 0) invalidateAccessPolicyCache();
+  return shares.length;
+}
+
 // ---------------------------------------------------------------------------------------------------------------
 // Shared-server resolution for federation (credentials stay in the owner's vault)
 // ---------------------------------------------------------------------------------------------------------------

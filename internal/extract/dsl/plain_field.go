@@ -116,15 +116,7 @@ func evalEscapeMarkdownPlainField(in string, maxChars int) string {
 	if s == "" {
 		return ""
 	}
-	if sliced := sliceUTF16UnitsMax(s, maxChars); len(sliced) < len(s) {
-		if maxChars >= 2 {
-			s = strings.TrimSpace(sliceUTF16UnitsMax(s, maxChars-1)) + "…"
-		} else {
-			s = strings.TrimSpace(sliced)
-		}
-	} else {
-		s = strings.TrimSpace(sliced)
-	}
+	s = strings.TrimSpace(TruncateProseUTF16WordEllipsis(s, maxChars))
 	if s == "" {
 		return ""
 	}
@@ -168,7 +160,11 @@ func evalPlainFieldStep(in string, maxChars int, hooks *SanitizerHooks) string {
 	s := stripTagsInlineLinear(stripInvisibleSmugglingChars(in))
 	if r := []rune(s); len(r) > maxChars {
 		if maxChars >= 2 {
-			s = strings.TrimSpace(string(r[:maxChars-1])) + "…"
+			cut := string(r[:maxChars-1])
+			if r[maxChars-1] != ' ' && r[maxChars-1] != '\t' {
+				cut = trimTruncatedToWordBoundary(cut, maxChars-1)
+			}
+			s = strings.TrimSpace(cut) + "…"
 		} else {
 			s = strings.TrimSpace(string(r[:maxChars]))
 		}

@@ -122,7 +122,9 @@ export function ensureCoreWasmBuilt() {
           '-e',
           'bash',
           '-lc',
-          `export PATH="/usr/local/go/bin:$HOME/go/bin:$PATH" && cd "${wslRepo}" && GOOS=wasip1 GOARCH=wasm CGO_ENABLED=0 go list -deps ./cmd/edgefetch-wasm`,
+          'export PATH="/usr/local/go/bin:$HOME/go/bin:$PATH" && cd "$1" && GOOS=wasip1 GOARCH=wasm CGO_ENABLED=0 go list -deps ./cmd/edgefetch-wasm',
+          '_',
+          wslRepo,
         ],
         { encoding: 'utf8' },
       );
@@ -133,13 +135,12 @@ export function ensureCoreWasmBuilt() {
           '-e',
           'bash',
           '-lc',
-          `export PATH="/usr/local/go/bin:$HOME/go/bin:$PATH" && cd "${wslRepo}" && GOOS=wasip1 GOARCH=wasm CGO_ENABLED=0 go build -buildmode=c-shared -trimpath -ldflags="-s -w" -o hub/src/edgefetch-core.wasm ./cmd/edgefetch-wasm`,
+          'export PATH="/usr/local/go/bin:$HOME/go/bin:$PATH" && cd "$1" && GOOS=wasip1 GOARCH=wasm CGO_ENABLED=0 go build -buildmode=c-shared -trimpath -ldflags="-s -w" -o hub/src/edgefetch-core.wasm ./cmd/edgefetch-wasm',
+          '_',
+          wslRepo,
         ],
         { stdio: 'inherit' },
       );
-      return outWasmPath;
-    }
-    if (existsSync(outWasmPath) && statSync(outWasmPath).size > 100_000) {
       return outWasmPath;
     }
     throw nativeErr;

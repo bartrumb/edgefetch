@@ -280,6 +280,7 @@ var dslV2RoutesWithoutRecordedPayload = map[string]string{
 	"twin:fred":               "has its own test",
 	"twin:ncua-credit-unions": "robots.txt disallows /CreditUnionDetails and /api",
 	"twin:market-quotes-pack": "remaining routes (polygon, tiingo) require API keys",
+	"twin:ckan":               "additional CKAN portal host routes share the top-level dslV2 spec exercised by default.json and canada-dataset.json",
 	// Companion no-op HTML routes: they never emit by design, so no payload can be positive.
 	// TestDSLV2CompanionNoOpHTMLRoutes covers them instead.
 	"html:aem":                  companionNoOpReason,

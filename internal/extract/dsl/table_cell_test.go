@@ -12,6 +12,9 @@ func TestCutTableCell(t *testing.T) {
 	for name, tc := range map[string]struct{ in, want string }{
 		"short":                   {"plain", "plain"},
 		"plain text":              {words, words[:179] + "…"},
+		"plain mid-word":          {strings.Repeat("word ", 35) + "encyclopedia", strings.Repeat("word ", 34) + "word…"},
+		"mid-word after link":     {"[L](" + long + ") " + strings.Repeat("word ", 34) + "encyclopedia", "[L](" + long + ") " + strings.Repeat("word ", 33) + "word…"},
+		"trailing space at cut":   {strings.Repeat("word ", 35) + "ab cdefgh", strings.Repeat("word ", 35) + "ab…"},
 		"short label, long URL":   {"[Label](" + long + ")", "[Label](" + long + ")"},
 		"long label":              {"[" + strings.Repeat("b", 181) + "](" + long + ")", "[" + strings.Repeat("b", 179) + "…](" + long + ")"},
 		"text after a link":       {"[L](" + long + ") and more", "[L](" + long + ") and more"},

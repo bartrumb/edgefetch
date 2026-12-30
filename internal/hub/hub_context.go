@@ -66,7 +66,7 @@ func (p AuthPrincipal) EffectiveOwnerID() string {
 // MaySeeFleet reports whether the caller runs this hub. Host statistics and the node list cover every tenant, so a
 // signed-in member (and a member's OAuth client) must not see them.
 func (p AuthPrincipal) MaySeeFleet() bool {
-	return p.EffectiveOwnerID() == "owner" || p.Role == "owner"
+	return p.Authenticated && (p.Role == "owner" || p.IsOwner)
 }
 
 type principalCtxKey struct{}

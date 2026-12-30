@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/bartrumb/edgefetch/v2/internal/agent"
+	"github.com/bartrumb/edgefetch/v2/internal/classify"
 	"github.com/bartrumb/edgefetch/v2/internal/crawl"
 	"github.com/bartrumb/edgefetch/v2/internal/fleet"
 	"github.com/bartrumb/edgefetch/v2/internal/nodecall"
@@ -35,15 +36,16 @@ type nodeDispatch struct {
 	started  time.Time
 	deadline time.Time
 
-	tried          [][]string // per request: node site IDs that must not get it again
-	askedNodes     bool
-	hasNodes       bool
-	problem        string // why the last node gave no answer
-	canceled       bool
-	busyTimedOut   bool
-	allCooling     bool
-	coolingUntil   time.Time
-	overBudgetWait time.Duration
+	tried             [][]string // per request: node site IDs that must not get it again
+	askedNodes        bool
+	hasNodes          bool
+	problem           string // why the last node gave no answer
+	canceled          bool
+	busyTimedOut      bool
+	allCooling        bool
+	coolingUntil      time.Time
+	overBudgetWait    time.Duration
+	overBudgetCooling bool
 	// pending are the requests that somebody else may still answer.
 	pending []int
 	// notBefore is when each host of the pending requests may be asked again.
@@ -62,13 +64,14 @@ type claimedBatch struct {
 }
 
 type roundPlan struct {
-	claimed        []claimedBatch
-	hasNodes       bool
-	anyBusy        bool
-	allCooling     bool
-	coolingUntil   time.Time
-	waitUntil      time.Time
-	overBudgetWait time.Duration
+	claimed           []claimedBatch
+	hasNodes          bool
+	anyBusy           bool
+	allCooling        bool
+	coolingUntil      time.Time
+	waitUntil         time.Time
+	overBudgetWait    time.Duration
+	overBudgetCooling bool
 }
 
 func newNodeDispatch(ctx context.Context, s *Server, call crawl.FetchCall, site string, trace map[string]string, usePeers bool) *nodeDispatch {
@@ -109,10 +112,26 @@ func (d *nodeDispatch) run(target string, hdr http.Header) (crawl.FetchReply, st
 		indices := d.unanswered()
 		if until, _ := d.waitForLocalHosts(indices); !until.IsZero() {
 			if d.canceled {
-				refusal := (nodecall.Unanswered{Reason: nodecall.NoNodes, Site: d.site, NeedsBrowser: d.needsBrowser()}).Refusal()
+				refusal := (nodecall.Unanswered{Reason: nodecall.Busy, Site: d.site, NeedsBrowser: d.needsBrowser()}).Refusal()
 				return crawl.FetchReply{}, "hub", refusal.Status, refusal
 			}
-			refusal := (nodecall.Unanswered{Reason: nodecall.Cooling, WaitMs: max(int64(1), until.Sub(d.s.clock()).Milliseconds())}).Refusal()
+			now := d.s.clock()
+			rateLimited := false
+			d.s.mu.Lock()
+			for _, idx := range indices {
+				if idx >= 0 && idx < len(d.requests) {
+					if h := d.requests[idx].Host; h != "" && now.Before(d.s.hostWaits[h]) && !d.s.isPoliteOnlyWaitLocked(h) {
+						rateLimited = true
+						break
+					}
+				}
+			}
+			d.s.mu.Unlock()
+			if !rateLimited {
+				refusal := (nodecall.Unanswered{Reason: nodecall.TimedOut, Problem: "host politeness pause exceeds remaining request budget"}).Refusal()
+				return crawl.FetchReply{}, "hub", refusal.Status, refusal
+			}
+			refusal := (nodecall.Unanswered{Reason: nodecall.Cooling, WaitMs: max(int64(1), until.Sub(now).Milliseconds())}).Refusal()
 			return crawl.FetchReply{}, "hub", refusal.Status, refusal
 		}
 		ctx := d.ctx
@@ -123,7 +142,7 @@ func (d *nodeDispatch) run(target string, hdr http.Header) (crawl.FetchReply, st
 		localCall.Options.PauseMs = int(nodecall.EffectivePauseMs(localCall.Options.PauseMs))
 		reply := crawl.ExecuteCallWithTrace(ctx, local, localCall, hdr, crawl.CallLogger(d.s.log, hdr), nil)
 		judged, retry := d.takeBatch(indices, reply, nil, "local-hub")
-		d.s.rememberVerdicts(nil, d.requests, indices, judged)
+		d.s.rememberVerdicts(nil, d.requests, indices, reply.Results, judged)
 		ran := make(map[int]bool, len(indices))
 		for _, idx := range indices {
 			ran[idx] = true
@@ -160,7 +179,9 @@ func (d *nodeDispatch) noNode() (crawl.FetchReply, string, int, error) {
 	why := nodecall.Unanswered{Reason: nodecall.NoNodes, Site: d.site, NeedsBrowser: d.needsBrowser(), Problem: d.problem}
 	if d.anyUnansweredTried() {
 		why.Reason = nodecall.Failed
-	} else if d.askedNodes && !d.canceled {
+	} else if d.canceled {
+		why.Reason = nodecall.Busy
+	} else if d.askedNodes {
 		var wait time.Duration
 		if !d.busyTimedOut && d.site == "" {
 			if d.allCooling {
@@ -168,12 +189,15 @@ func (d *nodeDispatch) noNode() (crawl.FetchReply, string, int, error) {
 					wait = w
 				}
 			}
-			if d.overBudgetWait > wait {
+			if d.overBudgetWait > wait && d.overBudgetCooling {
 				wait = d.overBudgetWait
 			}
 		}
 		if wait > 0 && d.site == "" {
 			why.Reason, why.WaitMs = nodecall.Cooling, max(int64(1), wait.Milliseconds())
+		} else if d.overBudgetWait > 0 && !d.allCooling && !d.overBudgetCooling && d.site == "" {
+			why.Reason = nodecall.TimedOut
+			why.Problem = "host politeness pause exceeds remaining request budget"
 		} else if d.busyTimedOut || d.hasNodes {
 			why.Reason = nodecall.Busy
 		}
@@ -197,7 +221,7 @@ func (d *nodeDispatch) askNodes(waitWhenBusy bool) {
 	var effectiveNow time.Time
 	rounds := 0
 	for rounds < nodecall.MaxRounds && len(d.pending) > 0 {
-		plan := d.s.assignRound(d.requests, d.pending, d.tried, d.site, d.deadline, d.notBefore, effectiveNow)
+		plan := d.s.assignRound(d.requests, d.pending, d.tried, d.site, d.deadline, d.notBefore, effectiveNow, d.call.Options.PauseMs)
 		d.hasNodes = d.hasNodes || plan.hasNodes
 		if len(plan.claimed) == 0 {
 			if !plan.waitUntil.IsZero() {
@@ -208,6 +232,7 @@ func (d *nodeDispatch) askNodes(waitWhenBusy bool) {
 			}
 			if plan.overBudgetWait > 0 {
 				d.overBudgetWait = plan.overBudgetWait
+				d.overBudgetCooling = d.overBudgetCooling || plan.overBudgetCooling
 			}
 			if plan.allCooling {
 				d.allCooling = true
@@ -260,6 +285,8 @@ func (d *nodeDispatch) askNodes(waitWhenBusy bool) {
 			if out.err != nil {
 				d.problem = out.err.Error()
 				d.s.unpinHosts(out.cb.sess.siteID, d.requests, out.cb.batch.Requests)
+				// Enforce per-host politeness spacing before another node retries after a transport error.
+				d.s.recordHostPacing(d.requests, out.cb.batch.Requests, time.Duration(nodecall.EffectivePauseMs(d.call.Options.PauseMs))*time.Millisecond)
 				if d.site == "" && d.ctx.Err() == nil {
 					nextPending = append(nextPending, out.cb.batch.Requests...)
 				}
@@ -269,7 +296,7 @@ func (d *nodeDispatch) askNodes(waitWhenBusy bool) {
 				d.s.hydrateArtifacts(&out.reply)
 			}
 			judged, retry := d.takeBatch(out.cb.batch.Requests, out.reply, out.rawRetry, "agent:"+out.cb.sess.siteID)
-			d.s.rememberVerdicts(out.cb.sess, d.requests, out.cb.batch.Requests, judged)
+			d.s.rememberVerdicts(out.cb.sess, d.requests, out.cb.batch.Requests, out.reply.Results, judged)
 			if out.cb.sess.publicIP != "" {
 				ipKey := nodecall.AddressKey(out.cb.sess.publicIP)
 				for n, idx := range out.cb.batch.Requests {
@@ -319,13 +346,14 @@ func (d *nodeDispatch) waitForIdleRound(effectiveNow time.Time) roundPlan {
 			}
 			return roundPlan{}
 		case <-ticker.C:
-			plan := d.s.assignRound(d.requests, d.pending, d.tried, d.site, d.deadline, d.notBefore, effectiveNow)
+			plan := d.s.assignRound(d.requests, d.pending, d.tried, d.site, d.deadline, d.notBefore, effectiveNow, d.call.Options.PauseMs)
 			d.hasNodes = d.hasNodes || plan.hasNodes
 			if len(plan.claimed) > 0 || !plan.waitUntil.IsZero() {
 				return plan
 			}
 			if plan.overBudgetWait > 0 {
 				d.overBudgetWait = plan.overBudgetWait
+				d.overBudgetCooling = d.overBudgetCooling || plan.overBudgetCooling
 				return plan
 			}
 			if plan.allCooling {
@@ -614,7 +642,7 @@ func (d *nodeDispatch) askPeers() {
 		}
 		judged, retry := d.takeBatch(indices, reply, nil, "peer:"+host)
 		d.pending = retry
-		d.s.rememberVerdicts(&agentSession{siteID: name}, d.requests, indices, judged)
+		d.s.rememberVerdicts(&agentSession{siteID: name}, d.requests, indices, reply.Results, judged)
 	}
 }
 
@@ -712,6 +740,7 @@ func (s *Server) assignRound(
 	deadline time.Time,
 	localNotBefore map[string]time.Time,
 	effectiveNow time.Time,
+	pauseMs int,
 ) roundPlan {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -719,6 +748,7 @@ func (s *Server) assignRound(
 	now := later(s.clock(), effectiveNow)
 	maps.DeleteFunc(s.cooldowns, func(_ string, until time.Time) bool { return !now.Before(until) })
 	maps.DeleteFunc(s.hostWaits, func(_ string, until time.Time) bool { return !now.Before(until) })
+	maps.DeleteFunc(s.hostPaceOnly, func(_ string, until time.Time) bool { return !now.Before(until) })
 	maps.DeleteFunc(s.affinities, func(_ string, aff affinityEntry) bool { return !now.Before(aff.expiresAt) })
 
 	needsBrowser := slices.ContainsFunc(pending, func(i int) bool {
@@ -755,9 +785,20 @@ func (s *Server) assignRound(
 	}
 	pins := map[string]string{}
 	if onlySite == "" {
+		for _, r := range requests {
+			if r.Host == "" {
+				continue
+			}
+			key := nodecall.CanonicalStickyHost(r.Host)
+			if aff, ok := s.affinities[key]; ok && now.Before(aff.expiresAt) {
+				pins[r.Host] = aff.siteID
+			}
+		}
 		for host, aff := range s.affinities {
 			if now.Before(aff.expiresAt) {
-				pins[host] = aff.siteID
+				if _, exists := pins[host]; !exists {
+					pins[host] = aff.siteID
+				}
 			}
 		}
 	}
@@ -811,6 +852,15 @@ func (s *Server) assignRound(
 				if rem := waitUntil.Sub(now); rem > plan.overBudgetWait {
 					plan.overBudgetWait = rem
 				}
+				for _, host := range b.Hosts {
+					if host == "" {
+						continue
+					}
+					if now.Before(localNotBefore[host]) || (now.Before(s.hostWaits[host]) && !s.isPoliteOnlyWaitLocked(host)) {
+						plan.overBudgetCooling = true
+						break
+					}
+				}
 			} else if plan.waitUntil.IsZero() || waitUntil.Before(plan.waitUntil) {
 				plan.waitUntil = waitUntil
 			}
@@ -831,8 +881,40 @@ func (s *Server) assignRound(
 
 		if onlySite == "" {
 			for _, host := range b.Hosts {
-				if pin := assigned.Pins[host]; host != "" && pin != "" {
-					s.affinities[host] = affinityEntry{siteID: pin, expiresAt: now.Add(pinTTL)}
+				if host == "" {
+					continue
+				}
+				key := nodecall.CanonicalStickyHost(host)
+				pin := assigned.Pins[key]
+				if pin == "" {
+					pin = assigned.Pins[host]
+				}
+				if pin != "" {
+					s.affinities[key] = affinityEntry{siteID: pin, expiresAt: now.Add(pinTTL)}
+				}
+			}
+		}
+		// Record dispatch-time pacing across all nodes so concurrent requests for the same host do not fire in
+		// parallel at 0 ms spacing while the first node is still in flight (matching hub/src/fetch-dispatch.ts).
+		if !deadline.IsZero() {
+			dispatchPause := time.Duration(nodecall.EffectivePauseMs(pauseMs)) * time.Millisecond
+			for _, host := range b.Hosts {
+				if host == "" {
+					continue
+				}
+				until := now.Add(dispatchPause)
+				if s.hostWaits == nil {
+					s.hostWaits = make(map[string]time.Time)
+				}
+				if s.hostPaceOnly == nil {
+					s.hostPaceOnly = make(map[string]time.Time)
+				}
+				prev := s.hostWaits[host]
+				if until.After(prev) {
+					s.hostWaits[host] = until
+					if prev.IsZero() || s.isPoliteOnlyWaitLocked(host) {
+						s.hostPaceOnly[host] = until
+					}
 				}
 			}
 		}
@@ -919,26 +1001,75 @@ func (s *Server) unpinHosts(siteID string, requests []nodecall.Request, indices 
 	defer s.mu.Unlock()
 	for _, i := range indices {
 		if i >= 0 && i < len(requests) {
-			if host := requests[i].Host; host != "" && s.affinities[host].siteID == siteID {
-				delete(s.affinities, host)
+			if key := nodecall.CanonicalStickyHost(requests[i].Host); key != "" && s.affinities[key].siteID == siteID {
+				delete(s.affinities, key)
+			}
+		}
+	}
+}
+
+// isPoliteOnlyWaitLocked reports whether host's current s.hostWaits entry comes strictly from local politeness
+// spacing (no origin 429 Retry-After or direct test-injected rate-limit wait). Caller must hold s.mu.
+func (s *Server) isPoliteOnlyWaitLocked(host string) bool {
+	paceUntil := s.hostPaceOnly[host]
+	waitUntil := s.hostWaits[host]
+	return !paceUntil.IsZero() && !waitUntil.IsZero() && !waitUntil.After(paceUntil)
+}
+
+// recordHostPacing enforces cross-node politeness spacing after a transport error.
+func (s *Server) recordHostPacing(requests []nodecall.Request, indices []int, pause time.Duration) {
+	if pause <= 0 {
+		return
+	}
+	now := s.clock()
+	until := now.Add(pause)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.hostWaits == nil {
+		s.hostWaits = make(map[string]time.Time)
+	}
+	if s.hostPaceOnly == nil {
+		s.hostPaceOnly = make(map[string]time.Time)
+	}
+	for _, i := range indices {
+		if i < 0 || i >= len(requests) {
+			continue
+		}
+		if host := requests[i].Host; host != "" {
+			s.hostWaits[host] = later(s.hostWaits[host], until)
+			if !s.hostWaits[host].After(until) {
+				s.hostPaceOnly[host] = until
 			}
 		}
 	}
 }
 
 // rememberVerdicts keeps what the results of a node or peer mean for its next jobs.
-func (s *Server) rememberVerdicts(sess *agentSession, requests []nodecall.Request, indices []int, judged []nodecall.Judged) {
+func (s *Server) rememberVerdicts(sess *agentSession, requests []nodecall.Request, indices []int, results []crawl.Result, judged []nodecall.Judged) {
 	now := s.clock()
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	maps.DeleteFunc(s.cooldowns, func(_ string, until time.Time) bool { return !now.Before(until) })
 	maps.DeleteFunc(s.hostWaits, func(_ string, until time.Time) bool { return !now.Before(until) })
+	maps.DeleteFunc(s.hostPaceOnly, func(_ string, until time.Time) bool { return !now.Before(until) })
 	for n, i := range indices {
 		if n >= len(judged) || i < 0 || i >= len(requests) {
 			continue
 		}
 		host, verdict := requests[i].Host, judged[n]
 		if host == "" {
+			continue
+		}
+		if verdict.CoolNodeMs == 0 && n < len(results) && results[n].Status == 0 {
+			if s.isPoliteOnlyWaitLocked(host) {
+				delete(s.hostWaits, host)
+				delete(s.hostPaceOnly, host)
+			}
+			if sess != nil && verdict.Unpin {
+				if key := nodecall.CanonicalStickyHost(host); s.affinities[key].siteID == sess.siteID {
+					delete(s.affinities, key)
+				}
+			}
 			continue
 		}
 		if verdict.CoolNodeMs > 0 {
@@ -956,10 +1087,33 @@ func (s *Server) rememberVerdicts(sess *agentSession, requests []nodecall.Reques
 					s.hostWaits = make(map[string]time.Time)
 				}
 				s.hostWaits[host] = later(s.hostWaits[host], now.Add(time.Duration(verdict.HostWaitMs)*time.Millisecond))
+				delete(s.hostPaceOnly, host)
+			}
+		} else if verdict.HostWaitMs > 0 {
+			if n < len(results) && results[n].Status == 0 {
+				// Nobody reached the origin host (e.g. dial failure / not_tried); do not impose a host pause.
+			} else {
+				waitMs := verdict.HostWaitMs
+				if n < len(results) && results[n].Outcome == classify.OutcomeChallenge && waitMs > nodecall.DefaultPauseMs {
+					waitMs = nodecall.DefaultPauseMs
+				}
+				until := now.Add(time.Duration(waitMs) * time.Millisecond)
+				if s.hostWaits == nil {
+					s.hostWaits = make(map[string]time.Time)
+				}
+				if s.hostPaceOnly == nil {
+					s.hostPaceOnly = make(map[string]time.Time)
+				}
+				s.hostWaits[host] = later(s.hostWaits[host], until)
+				if !s.hostWaits[host].After(until) {
+					s.hostPaceOnly[host] = until
+				}
 			}
 		}
-		if sess != nil && verdict.Unpin && s.affinities[host].siteID == sess.siteID {
-			delete(s.affinities, host)
+		if sess != nil && verdict.Unpin {
+			if key := nodecall.CanonicalStickyHost(host); s.affinities[key].siteID == sess.siteID {
+				delete(s.affinities, key)
+			}
 		}
 	}
 }

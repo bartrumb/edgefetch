@@ -46,8 +46,9 @@ export const handleAgentRun = callerRoute(
   { path: '/v1/agent/:id', methods: { GET: 'read', DELETE: 'fetch' }, span: 'edgefetch.agent' },
   async ({ method, id, userId }, { env }) => {
     if (method === 'DELETE') {
-      const { ok, status, visibility } = await cancelAgentRun(id, env.META, userId);
-      return { status, body: { ok, id, status: 'cancelled' }, isPrivate: visibility === 'private' };
+      const { ok, status, runStatus, visibility } = await cancelAgentRun(id, env.META, userId);
+      if (!ok) return refusal(status, status === 503 ? 'storage_unavailable' : 'agent_not_found');
+      return { status, body: { ok: true, id, status: runStatus ?? 'cancelled' }, isPrivate: visibility === 'private' };
     }
     const run = await loadAgentRun(id, env.META, userId);
     return run ? { body: formatPublicAgentResponse(run, false), isPrivate: run.visibility === 'private' } : refusal(404, 'agent_not_found');

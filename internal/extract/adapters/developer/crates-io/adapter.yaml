@@ -3,131 +3,247 @@
 id: crates-io
 name: Rust Crates.io
 category: developer
-description: "Upgrades crates.io pages to the v1 JSON API with Cargo install command, MSRV, Cargo features, downloads, and release history."
+dsl: 2
+description: "Upgrades crates.io pages to the v1 JSON API with Cargo install command, MSRV, Cargo features, downloads, and release history (supports pinned /crates/<name>/<version> URLs)."
 auth_mode: pub
 domains:
   - crates.io
   - www.crates.io
 exampleUrls:
   - "https://crates.io/crates/serde"
+  - "https://crates.io/crates/serde/1.0.150"
 
-# Matches /crates/<crateName> (allowing optional version/subpath suffixes)
-match:
-  exactSegments: false
-  pathSegments:
-    - crates
-    - param: crateName
-      charset: alnum_dash
-      minLen: 1
-      maxLen: 64
-
-twin:
-  fetchUrl: "https://crates.io/api/v1/crates/{crateName}"
-  kind: json
-  accept: application/json
-
-extract:
-  requireFields:
-    - "crate.name"
-  vars:
-    name:
-      paths:
-        - "crate.name"
-    ver:
-      paths:
-        - "crate.max_stable_version"
-        - "crate.max_version"
-        - "versions.0.num"
-    desc:
-      paths:
-        - "crate.description"
-      trim: true
-    license:
-      paths:
-        - "versions.0.license"
-    msrv:
-      paths:
-        - "versions.0.rust_version"
-    repo:
-      paths:
-        - "crate.repository"
-    docs:
-      paths:
-        - "crate.documentation"
-      fallbackTemplate: "https://docs.rs/{name}"
-    downloads:
-      paths:
-        - "crate.downloads"
-      format: int_comma
-    features:
-      paths:
-        - "versions.0.features"
-      format: object_keys
-      limit: 14
-      itemWrap: "`"
-      join: ", "
-    categories:
-      paths:
-        - categories
-      subField: category
-      join: ", "
-    keywords:
-      paths:
-        - keywords
-      subField: keyword
-      join: ", "
-  titleTemplate: "{name} v{ver} (Rust Crate)"
-  titleWhenVar: ver
-  titleFallbackTemplate: "{name} (Rust Crate)"
-  descriptionVar: desc
-  introVar: desc
-  bullets:
-    - label: Cargo
-      template: "`cargo add {name}`"
-    - label: Version
-      template: "`{ver}`"
-      whenVar: ver
-    - label: MSRV
-      template: "Rust `{msrv}`"
-      whenVar: msrv
-    - label: License
-      template: "{license}"
-      whenVar: license
-    - label: Downloads
-      template: "{downloads}"
-      whenVar: downloads
-    - label: API Docs
-      template: "{docs}"
-      whenVar: docs
-    - label: Repository
-      template: "{repo}"
-      whenVar: repo
-    - label: Cargo Features
-      template: "{features}"
-      whenVar: features
-    - label: Categories
-      template: "{categories}"
-      whenVar: categories
-    - label: Keywords
-      template: "{keywords}"
-      whenVar: keywords
-  sections:
-    - heading: Recent Releases
-      arrayPath: versions
-      minItems: 2
-      limit: 6
-      columns:
-        - header: Version
+routes:
+  # Route 1: Pinned crate version /crates/<crateName>/<ver>
+  - match:
+      exactSegments: true
+      pathSegments:
+        - crates
+        - param: crateName
+          charset: alnum_dash
+          minLen: 1
+          maxLen: 64
+        - param: ver
+          charset: pkg
+          reserved:
+            - versions
+            - dependencies
+            - reverse_dependencies
+            - owners
+            - settings
+            - range_reverse_dependencies
+          minLen: 1
+          maxLen: 64
+    twin:
+      fetchUrl: "https://crates.io/api/v1/crates/{crateName}/{ver}"
+      kind: json
+      accept: application/json
+    dslV2:
+      source:
+        kind: json
+      guard:
+        rejectJsonError: true
+        requireVars:
+          - name
+          - ver
+      vars:
+        name:
           paths:
-            - num
-          code: true
-        - header: Published
+            - "version.crate"
+        ver:
           paths:
-            - created_at
+            - "version.num"
+        license:
+          paths:
+            - "version.license"
+        msrv:
+          paths:
+            - "version.rust_version"
+        published:
+          paths:
+            - "version.created_at"
           sliceMax: 10
-        - header: MSRV
+        downloads:
           paths:
-            - rust_version
-  linksVars:
-    - docs
-    - repo
+            - "version.downloads"
+          format: int_comma
+        docs:
+          template: "https://docs.rs/{name}/{ver}"
+        features:
+          paths:
+            - "version.features"
+          format: object_keys
+          limit: 14
+          itemWrap: "`"
+          join: ", "
+      emit:
+        titleTemplate: "{name} v{ver} (Rust Crate)"
+        bullets:
+          - label: Cargo
+            template: "`cargo add {name}@{ver}`"
+          - label: Version
+            template: "`{ver}`"
+          - label: Published
+            template: "{published}"
+            whenVar: published
+          - label: MSRV
+            template: "Rust `{msrv}`"
+            whenVar: msrv
+          - label: License
+            template: "{license}"
+            whenVar: license
+          - label: Downloads
+            template: "{downloads}"
+            whenVar: downloads
+          - label: API Docs
+            template: "{docs}"
+            whenVar: docs
+          - label: Cargo Features
+            template: "{features}"
+            whenVar: features
+        linksVars:
+          - docs
+
+  # Route 2: Unversioned crate page /crates/<crateName>
+  - match:
+      exactSegments: true
+      pathSegments:
+        - crates
+        - param: crateName
+          charset: alnum_dash
+          minLen: 1
+          maxLen: 64
+    twin:
+      fetchUrl: "https://crates.io/api/v1/crates/{crateName}"
+      kind: json
+      accept: application/json
+    dslV2:
+      source:
+        kind: json
+      guard:
+        rejectJsonError: true
+        requireVars:
+          - name
+      collections:
+        stableVersions:
+          arrayPath: versions
+          filter:
+            all:
+              - field: yanked
+                op: truthy
+                not: true
+              - field: num
+                op: prerelease
+                not: true
+          sort:
+            - field: num
+              dir: desc
+              type: version
+          limit: 1
+      vars:
+        name:
+          paths:
+            - "crate.name"
+        ver:
+          paths:
+            - "crate.max_stable_version"
+            - "stableVersions[0].num"
+            - "crate.max_version"
+            - "versions.0.num"
+        desc:
+          paths:
+            - "crate.description"
+          trim: true
+        license:
+          paths:
+            - "stableVersions[0].license"
+            - "versions.0.license"
+        msrv:
+          paths:
+            - "stableVersions[0].rust_version"
+            - "versions.0.rust_version"
+        repo:
+          paths:
+            - "crate.repository"
+        docs:
+          paths:
+            - "crate.documentation"
+          fallbackTemplate: "https://docs.rs/{name}"
+        downloads:
+          paths:
+            - "crate.downloads"
+          format: int_comma
+        features:
+          paths:
+            - "stableVersions[0].features"
+            - "versions.0.features"
+          format: object_keys
+          limit: 14
+          itemWrap: "`"
+          join: ", "
+        categories:
+          paths:
+            - categories
+          subField: category
+          join: ", "
+        keywords:
+          paths:
+            - keywords
+          subField: keyword
+          join: ", "
+      emit:
+        titleTemplate: "{name} v{ver} (Rust Crate)"
+        titleWhenVar: ver
+        titleFallbackTemplate: "{name} (Rust Crate)"
+        descriptionVar: desc
+        introVar: desc
+        bullets:
+          - label: Cargo
+            template: "`cargo add {name}`"
+          - label: Version
+            template: "`{ver}`"
+            whenVar: ver
+          - label: MSRV
+            template: "Rust `{msrv}`"
+            whenVar: msrv
+          - label: License
+            template: "{license}"
+            whenVar: license
+          - label: Downloads
+            template: "{downloads}"
+            whenVar: downloads
+          - label: API Docs
+            template: "{docs}"
+            whenVar: docs
+          - label: Repository
+            template: "{repo}"
+            whenVar: repo
+          - label: Cargo Features
+            template: "{features}"
+            whenVar: features
+          - label: Categories
+            template: "{categories}"
+            whenVar: categories
+          - label: Keywords
+            template: "{keywords}"
+            whenVar: keywords
+        sections:
+          - heading: Recent Releases
+            arrayPath: versions
+            minItems: 2
+            limit: 6
+            columns:
+              - header: Version
+                paths:
+                  - num
+                code: true
+              - header: Published
+                paths:
+                  - created_at
+                sliceMax: 10
+              - header: MSRV
+                paths:
+                  - rust_version
+        linksVars:
+          - docs
+          - repo

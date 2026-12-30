@@ -7,6 +7,7 @@ description: "Extracts HCL/IBM WebSphere Commerce /wcs/resources/store/<id>/prod
 domains:
   - www.childrensplace.com
 universalEngine: true
+completeOutput: true
 auth_mode: pub
 exampleUrls:
   - "https://www.childrensplace.com/us/p/Girls-Basic-Super-Skinny-Jeans-3044219-33C4"

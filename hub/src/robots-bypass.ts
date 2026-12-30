@@ -139,7 +139,6 @@ export async function setRobotsBypassSettings(params: {
 export const robotsBypassEvent = (change: { actor: string; problem: string } | { actor: string; adminHosts: string[]; effective: number }) =>
   callCoreWasm<HubEventInput>('robots_bypass_event', change);
 
-export const parseHostAllowlist = (raw = ''): string[] => (raw.trim() ? viewOf(raw, '').envHosts : []);
 
 /** Whether a request may read its sites without robots.txt. Only the sites in `allowlist` may be. */
 export function validateCallRobotsPolicy(

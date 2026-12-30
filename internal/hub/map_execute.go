@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/bartrumb/edgefetch/v2/internal/callerinput"
+	"github.com/bartrumb/edgefetch/v2/internal/classify"
 	"github.com/bartrumb/edgefetch/v2/internal/crawl"
 	"github.com/bartrumb/edgefetch/v2/internal/extract"
 	"github.com/bartrumb/edgefetch/v2/internal/otel"
@@ -248,6 +249,13 @@ func (m *siteMap) answer(items []*mapEntry) (map[string]any, string, int) {
 			"url":     m.rootURL, "sources": m.sources,
 		}, m.via, http.StatusServiceUnavailable
 	}
+	if failCode, failStatus, failed := m.allLiveSourcesFailed(); failed {
+		return map[string]any{
+			"ok": false, "error": failCode, "retryable": failStatus == http.StatusServiceUnavailable,
+			"message": "All live map discovery sources failed.",
+			"url":     m.rootURL, "links": []string{}, "entries": []mapEntry{}, "total": 0, "sources": m.sources,
+		}, m.via, failStatus
+	}
 	discovered := len(items)
 	if len(items) > m.opts.limit {
 		items = items[:m.opts.limit]
@@ -289,6 +297,47 @@ func (m *siteMap) nothingTried() bool {
 		}
 	}
 	return live > 0
+}
+
+// allLiveSourcesFailed returns true when every live source failed with a hard origin/network outcome (never
+// fabricating the root URL as a discovered link for NXDOMAIN or total WAF/error failures).
+func (m *siteMap) allLiveSourcesFailed() (string, int, bool) {
+	live, okCount, dnsCount := 0, 0, 0
+	for _, s := range m.sources {
+		if s.Cached {
+			continue
+		}
+		live++
+		switch s.Outcome {
+		case string(classify.OutcomeOK), string(classify.OutcomeNotFound), string(classify.OutcomeGone):
+			if s.Outcome == string(classify.OutcomeOK) {
+				okCount++
+			}
+		case string(classify.OutcomeDNSNotFound):
+			dnsCount++
+		case string(classify.OutcomeChallenge), string(classify.OutcomeStop), string(classify.OutcomeRateLimited),
+			string(classify.OutcomePaymentRequired), string(classify.OutcomeError), string(classify.OutcomeBlockedSSRF):
+		default:
+			okCount++
+		}
+	}
+	if live == 0 || okCount > 0 {
+		return "", 0, false
+	}
+	if dnsCount == live {
+		return "dns_not_found", http.StatusUnprocessableEntity, true
+	}
+	allNotFound := true
+	for _, s := range m.sources {
+		if !s.Cached && s.Outcome != string(classify.OutcomeNotFound) && s.Outcome != string(classify.OutcomeGone) {
+			allNotFound = false
+			break
+		}
+	}
+	if allNotFound {
+		return "", 0, false
+	}
+	return "map_sources_failed", http.StatusBadGateway, true
 }
 
 func (m *siteMap) trace() []crawl.TraceStep {

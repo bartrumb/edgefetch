@@ -71,7 +71,7 @@ func TestPlanStorageReadsTheCall(t *testing.T) {
 		HasIngest: true,
 		Source:    longSrc,
 	})
-	if refusal2 != nil || plan2.TenantUserID != "gh_user_9" || !plan2.IsPrivateTenant || !plan2.DeferPersist || len(plan2.TraceSource) != 64 {
+	if refusal2 != nil || plan2.TenantUserID != "gh_user_9_3688de7ce3c89ed7" || !plan2.IsPrivateTenant || !plan2.DeferPersist || len(plan2.TraceSource) != 64 {
 		t.Fatalf("unexpected RawUserID/DeferPersist/TraceSource plan: %+v, err=%v", plan2, refusal2)
 	}
 	planCrawl, _ := PlanStorage(`{"requests":[{}],"options":{"includeBody":true}}`, StorageAsk{

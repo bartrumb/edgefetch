@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+
+	"github.com/bartrumb/edgefetch/v2/internal/extract/dsl"
 )
 
 // formatJSONBytesTwin renders a JSON answer with an adapter's `extract` rules. It returns false when the answer does not
@@ -313,6 +315,8 @@ func (p *jsonTwinPage) blocks() []string {
 		body = strings.TrimSpace(p.lookup(ext.BodyVar))
 		if p.isPlainText(ext.BodyVar) && !p.isComposed(ext.BodyVar) {
 			body = escapeDeclPlainTextPreservingNewlines(body)
+		} else if body != "" {
+			body = ConvertEmbeddedHTMLInMarkdownDoc(dsl.NormalizeBlankLineBeforeFences(body))
 		}
 	}
 	var blocks []string

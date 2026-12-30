@@ -229,7 +229,7 @@ test('adapter:dev rebuilds after an edit within a second and prints the differen
 
     // Edit titleTemplate in the pure-data YAML manifest and measure wall-clock time to completed diff output.
     const originalYaml = readFileSync(manifestCopy, 'utf8');
-    const editedYaml = originalYaml.replace(
+    const editedYaml = originalYaml.replaceAll(
       'titleTemplate: "{name} {version} (RubyGem)"',
       'titleTemplate: "{name} v{version} [LIVE-EDIT]"',
     );

@@ -67,8 +67,10 @@ func (p *page) sectionHeading(sec *SectionSpec, counts map[string]string) string
 func (p *page) sectionText(name string) string {
 	text := strings.TrimSpace(p.lookup(name))
 	switch {
-	case text == "" || p.isComposed(name) || p.isMarkdown(nil, name):
-		return text
+	case text == "":
+		return ""
+	case p.isComposed(name) || p.isMarkdown(nil, name):
+		return normalizeBlankLineBeforeFences(text)
 	case p.isPlainText(name):
 		return escapePlainTextPreservingNewlines(text)
 	}

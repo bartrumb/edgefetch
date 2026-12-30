@@ -15,6 +15,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 )
 
 func TestValidateServerSecurity(t *testing.T) {
@@ -657,4 +658,19 @@ func TestEgressProxyPreservesOriginHTTP11Settings(t *testing.T) {
 		tr.TLSClientConfig == nil || len(tr.TLSClientConfig.NextProtos) != 1 || tr.TLSClientConfig.NextProtos[0] != "http/1.1" {
 		t.Fatalf("applyEgressProxy altered HTTP/1.1 transport settings: %+v", tr)
 	}
+}
+
+// truncateUTF8Safe slices a UTF-8 string cleanly at `maxRunes` characters without ever splitting a multi-byte UTF-8 rune.
+func truncateUTF8Safe(s string, maxRunes int) string {
+	if maxRunes <= 0 || utf8.RuneCountInString(s) <= maxRunes {
+		return s
+	}
+	count := 0
+	for idx := range s {
+		if count == maxRunes {
+			return s[:idx]
+		}
+		count++
+	}
+	return s
 }

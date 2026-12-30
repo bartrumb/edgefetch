@@ -148,10 +148,20 @@ func (r *requestRun) render(ctx context.Context, paced bool) (Result, bool) {
 	} else {
 		r.noteRobotsBypass(host, 0)
 	}
-	nextFloor := r.withJitter(r.minPause)
-	hs.RecordOutcome(c.Now(), nextFloor, 0, http.StatusOK, false, false)
+	nextFloor := r.withJitter(r.pauseFor(host))
 	hs.Release()
-	return r.logged(ctx, c.runBrowserStep(ctx, r.req, r.opts, r.started)), false
+	res := c.runBrowserStep(ctx, r.req, r.opts, r.started)
+	if err := hs.Acquire(context.Background()); err == nil {
+		throttled := res.Outcome == classify.OutcomeRateLimited || res.Outcome == classify.OutcomeChallenge || res.Status == http.StatusTooManyRequests
+		transient := res.Status >= 500 && res.Status <= 599
+		var ra time.Duration
+		if res.RetryAfterMs > 0 {
+			ra = time.Duration(res.RetryAfterMs) * time.Millisecond
+		}
+		hs.RecordOutcome(c.Now(), nextFloor, ra, res.Status, throttled, transient)
+		hs.Release()
+	}
+	return r.logged(ctx, res), false
 }
 
 // fetch requests the page over HTTP and follows its redirects. Each hop passes the same checks as the first.

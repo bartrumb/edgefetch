@@ -61,14 +61,29 @@ func fetchCallFor(plan fetchtool.Plan) crawl.FetchCall {
 	return call
 }
 
-// storeHiddenText stores each text that the reply leaves out or cuts, so that the client can page through it. It returns
-// the artifact IDs, by the index of the result.
+// storeHiddenText stores each text or base64 binary body that the reply leaves out or cuts, so that the client can page
+// through it. It returns the artifact IDs, by the index of the result.
 func (h *RouteHandler) storeHiddenText(ctx context.Context, owner string, plan fetchtool.Plan, results []crawl.Result) map[int]string {
 	ids := map[int]string{}
 	for i, r := range results {
 		shown := plan.IncludeBody && len(r.Body) <= plan.InlineChars
-		if h.deps.StoreText == nil || shown || r.Body == "" || r.BodyEncoding == "base64" || r.Truncated ||
-			r.Outcome != classify.OutcomeOK || r.ArtifactSet != nil {
+		if shown || r.Body == "" || r.Truncated || r.Outcome != classify.OutcomeOK || r.ArtifactSet != nil {
+			continue
+		}
+		if r.BodyEncoding == "base64" {
+			if h.deps.PersistRawArtifact == nil {
+				continue
+			}
+			vis := "public"
+			if owner != "owner" {
+				vis = "private"
+			}
+			if id, err := h.deps.PersistRawArtifact(ctx, r.Body, owner, vis); err == nil && id != "" {
+				ids[i] = id
+			}
+			continue
+		}
+		if h.deps.StoreText == nil {
 			continue
 		}
 		if id, err := h.deps.StoreText(ctx, owner, r.ContentType, r.Body); err == nil {

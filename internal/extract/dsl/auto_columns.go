@@ -442,8 +442,8 @@ func resolveAutoColumnKeysWithTuple(src AutoColumnsKeySource, rows []map[string]
 	return ordered
 }
 
-// autoColumnsCellPlain renders one Markdown table cell as single-line plain text, appending an ellipsis when
-// maxChars actually truncates the cell so statute or data values are never cut silently.
+// autoColumnsCellPlain renders one Markdown table cell as single-line plain text, truncating on a word boundary
+// with an ellipsis when maxChars actually truncates the cell so statute or data values are never cut silently.
 func autoColumnsCellPlain(v any, maxChars int) string {
 	s := ScalarToString(v)
 	if s == "" {
@@ -451,9 +451,7 @@ func autoColumnsCellPlain(v any, maxChars int) string {
 	}
 	s = stripTagsInlineLinear(s)
 	if maxChars > 0 {
-		if cut := sliceUTF16UnitsMax(s, maxChars); len(cut) < len(s) {
-			return strings.TrimSpace(sliceUTF16UnitsMax(s, max(1, maxChars-1))) + "…"
-		}
+		return TruncateProseUTF16WordEllipsis(s, maxChars)
 	}
 	return s
 }
@@ -591,6 +589,9 @@ func resolveAutoColumnsWithTuple(ac *AutoColumnsSpec, rows []map[string]any, roo
 		}
 		if h == "" {
 			h = strings.TrimSpace(stripInvisibleSmugglingChars(k))
+			if headerMax > 0 {
+				h = TruncateProseUTF16WordEllipsis(h, headerMax)
+			}
 		}
 		rawHeaders[i] = h
 		headers[i] = escapeMarkdownBrackets(h)
@@ -681,6 +682,7 @@ func (t autoColumnsTable) addRecordFields(ac *AutoColumnsSpec, row map[string]an
 		maxChars = defaultAutoColumnsCellChars
 	}
 	if r.Keys == "headers" || r.Keys == "headersSnake" {
+		seenKeys := make(map[string]int, len(t.keys))
 		for i, k := range t.keys {
 			recKey := ""
 			if i == 0 && r.Col0Key != "" {
@@ -704,6 +706,19 @@ func (t autoColumnsTable) addRecordFields(ac *AutoColumnsSpec, row map[string]an
 			if recKey == "" || recKey == "__proto__" || recKey == "constructor" || recKey == "prototype" {
 				continue
 			}
+			if n := seenKeys[recKey]; n > 0 {
+				base := recKey
+				for {
+					n++
+					cand := base + "_" + strconv.Itoa(n)
+					if seenKeys[cand] == 0 {
+						seenKeys[base] = n
+						recKey = cand
+						break
+					}
+				}
+			}
+			seenKeys[recKey] = 1
 			rawVal, hasKey := row[k]
 			v := autoColumnsCellPlain(rawVal, maxChars)
 			if v != "" || (r.KeepEmptyValues && hasKey) {

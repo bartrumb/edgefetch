@@ -1400,3 +1400,35 @@ func TestAmpChainAndCommentHardening(t *testing.T) {
 		}
 	}
 }
+
+func TestSanitizeMarkdownStripsAriaHiddenTags(t *testing.T) {
+	in := strings.Join([]string{
+		`Visible intro`,
+		`<p aria-hidden="true">hidden-paragraph</p>`,
+		`<bdi aria-hidden="true">hidden-bdi</bdi>`,
+		`<span aria-hidden="true">hidden-span</span>`,
+		`<i aria-hidden="true">hidden-i</i>`,
+		`<p aria-hidden="false">kept-paragraph</p>`,
+		`<bdi aria-hidden="false">kept-bdi</bdi>`,
+		`Visible outro`,
+	}, " ")
+	got := SanitizeMarkdown(in, "https://example.com/")
+	for _, stripped := range []string{"hidden-paragraph", "hidden-bdi", "hidden-span", "hidden-i"} {
+		if strings.Contains(got, stripped) {
+			t.Fatalf("SanitizeMarkdown kept %q in %q", stripped, got)
+		}
+	}
+	for _, kept := range []string{"Visible intro", "kept-paragraph", "kept-bdi", "Visible outro"} {
+		if !strings.Contains(got, kept) {
+			t.Fatalf("SanitizeMarkdown dropped %q from %q", kept, got)
+		}
+	}
+	for _, tag := range []string{"span", "i", "bdi", "p"} {
+		if !shouldStripSubtreeOpenTag(tag, ` aria-hidden="true"`) {
+			t.Fatalf("shouldStripSubtreeOpenTag(%q, aria-hidden=true) = false", tag)
+		}
+		if shouldStripSubtreeOpenTag(tag, ` aria-hidden="false"`) {
+			t.Fatalf("shouldStripSubtreeOpenTag(%q, aria-hidden=false) = true", tag)
+		}
+	}
+}

@@ -365,6 +365,9 @@ func CancelRunRecord(rec *AgentRunRecord, nowMs int64) (mutated bool, reply map[
 		mutated = true
 	}
 	reply = map[string]any{"ok": true, "status": 200}
+	if rec.Status != StatusCancelled {
+		reply["runStatus"] = string(rec.Status)
+	}
 	if rec.Visibility == "private" {
 		reply["visibility"] = "private"
 	}

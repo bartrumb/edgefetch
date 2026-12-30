@@ -2851,6 +2851,9 @@ htmlRoutes:
                 # value right after it, so only the description stays. A value without a label is the description.
                 arts:
                   css: article.article--details, main, article
+                  excludeCss:
+                    - main article
+                    - article article
                   maxItems: 4
                   fields:
                     b:

@@ -191,8 +191,9 @@ func (o *bigCommerceOffer) readAttributes(attributes map[string]any, page *url.U
 		o.Available = &purchasable
 	}
 	if stock, ok := jsonNumberToFloatCommerce(attributes["stock"]); ok {
-		quantity := int(stock)
-		o.InventoryQuantity = &quantity
+		if quantity, okQ := finiteInt(stock); okQ {
+			o.InventoryQuantity = &quantity
+		}
 	}
 	if prices, ok := attributes["price"].(map[string]any); ok {
 		price, _ := prices["without_tax"].(map[string]any)

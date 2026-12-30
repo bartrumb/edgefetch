@@ -422,6 +422,12 @@ export async function executeCatalogCall(params: Caller & {
       span?.setAttribute('edgefetch.catalog.status', run.summary.status);
       span?.setAttribute('edgefetch.catalog.pages_read', run.summary.pagesRead);
       span?.setAttribute('edgefetch.catalog.products', run.summary.products);
+    } catch (err) {
+      run.summary.ok = false;
+      run.summary.status = 'partial';
+      run.summary.reason = err instanceof Error ? err.message.slice(0, 200) : 'catalog_pull_failed';
+      run.summary.updatedAt = new Date().toISOString();
+      await saveRun(env, run).catch(() => undefined);
     } finally {
       ACTIVE.delete(slot);
     }

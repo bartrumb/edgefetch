@@ -378,7 +378,10 @@ func (m *Manager) writeUserLocked(w hubrules.UserWrite, holders []GitHubUser) *G
 		}
 	}
 	m.st.Users[w.UserID] = *written.User
-	_ = m.saveLocked()
+	if err := m.saveLocked(); err != nil {
+		m.logSaveFailed("save_github_user", err)
+		return nil
+	}
 	return written.User
 }
 

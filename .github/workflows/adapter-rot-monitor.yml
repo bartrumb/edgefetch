@@ -2,12 +2,20 @@ name: Weekly Adapter Live Health Monitor
 
 on:
   workflow_dispatch:
+    inputs:
+      auto_heal:
+        description: "Run automated adapter self-healing and open/auto-merge PR"
+        required: false
+        default: true
+        type: boolean
   schedule:
     - cron: "17 6 * * 1"
 
 permissions:
-  contents: read
+  contents: write
+  pull-requests: write
   issues: write
+  models: read
 
 concurrency:
   group: adapter-rot-monitor
@@ -17,16 +25,19 @@ jobs:
   monitor:
     name: Probe All Adapters & Update Health Issue
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
 
       - name: Detect sweep mode (Hub + residential nodes when configured)
         id: mode
         env:
           HAS_HUB_URL: ${{ secrets.EDGEFETCH_URL != '' }}
+          HAS_MAINTAINER_PAT: ${{ secrets.MAINTAINER_AUTOHEAL_PAT != '' }}
+          RUN_AUTO_HEAL: ${{ github.event_name == 'schedule' || inputs.auto_heal != false }}
         run: |
           if [ "$HAS_HUB_URL" = "true" ]; then
             echo "use_hub=true" >> "$GITHUB_OUTPUT"
@@ -37,9 +48,10 @@ jobs:
             echo "report_mode=cli" >> "$GITHUB_OUTPUT"
             echo "EDGEFETCH_URL secret not set; falling back to local CLI"
           fi
+          echo "has_pat=${HAS_MAINTAINER_PAT}" >> "$GITHUB_OUTPUT"
+          echo "run_auto_heal=${RUN_AUTO_HEAL}" >> "$GITHUB_OUTPUT"
 
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        if: steps.mode.outputs.use_hub != 'true'
         with:
           go-version-file: go.mod
           cache: true
@@ -47,6 +59,13 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "22"
+          cache: "npm"
+          cache-dependency-path: hub/package-lock.json
+
+      - name: Install hub script dependencies (for adapter manifest compilation)
+        if: steps.mode.outputs.run_auto_heal == 'true'
+        working-directory: hub
+        run: npm ci --ignore-scripts --no-audit --no-fund --loglevel=error
 
       - name: Build edgefetch CLI
         if: steps.mode.outputs.use_hub != 'true'
@@ -93,10 +112,202 @@ jobs:
             --run-url "$RUN_URL"
           cat /tmp/adapter-rot-report.md >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Fetch existing rolling health issue body (for streak state)
+        id: prev_issue
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          TITLE="Adapter Live Health Report (Weekly Automated Sweep)"
+          LABEL="adapter-health"
+          ISSUE_NUM=$(gh issue list --repo "$REPO" --state open --label "$LABEL" --json number,title --jq ".[] | select(.title == \"$TITLE\") | .number" | head -n 1)
+          echo "issue_num=${ISSUE_NUM}" >> "$GITHUB_OUTPUT"
+          if [ -n "$ISSUE_NUM" ]; then
+            gh issue view "$ISSUE_NUM" --repo "$REPO" --json body --jq '.body // ""' > /tmp/prev-issue-body.md
+          else
+            : > /tmp/prev-issue-body.md
+          fi
+
+      - name: Run automated adapter self-healing
+        if: steps.mode.outputs.run_auto_heal == 'true'
+        id: autoheal
+        env:
+          EDGEFETCH_URL: ${{ secrets.EDGEFETCH_URL }}
+          CALLER_TOKEN: ${{ secrets.EDGEFETCH_CALLER_TOKEN }}
+          GITHUB_MODELS_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          AUTOHEAL_LLM_API_KEY: ${{ secrets.AUTOHEAL_LLM_API_KEY }}
+        run: |
+          set -euo pipefail
+          CLI_ARGS=""
+          if [ "${{ steps.mode.outputs.use_hub }}" != "true" ]; then
+            CLI_ARGS="--cli ./edgefetch"
+          fi
+          node scripts/adapter-auto-heal.mjs \
+            --sweep /tmp/live-status.json \
+            --prev-issue-body /tmp/prev-issue-body.md \
+            --out-report /tmp/auto-heal-report.json \
+            --max-repairs 5 \
+            --blocked-threshold 2 \
+            $CLI_ARGS
+          CHANGED=$(node -e "const r = JSON.parse(require('fs').readFileSync('/tmp/auto-heal-report.json','utf8')); console.log(r.changedCount || 0);")
+          echo "changed=${CHANGED}" >> "$GITHUB_OUTPUT"
+
+      - name: Open verified auto-heal PR (and auto-merge + regen if PAT configured)
+        if: steps.mode.outputs.run_auto_heal == 'true' && steps.autoheal.outputs.changed != '' && steps.autoheal.outputs.changed != '0'
+        id: autoheal_pr
+        env:
+          GH_TOKEN: ${{ secrets.MAINTAINER_AUTOHEAL_PAT || secrets.GITHUB_TOKEN }}
+          HAS_PAT: ${{ steps.mode.outputs.has_pat }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          # Restore tracked generated pathspecs that still exist on disk (never resurrect quarantined adapter READMEs).
+          mapfile -t specs < <(bash scripts/generate.sh --list)
+          for spec in "${specs[@]}"; do
+            [ -n "$spec" ] || continue
+            if [[ "$spec" == ":(glob)"* ]]; then
+              while IFS= read -r changed_path; do
+                [ -n "$changed_path" ] || continue
+                case "$changed_path" in
+                  internal/extract/adapters/*/README.md|internal/extract/adapters/*/*/README.md)
+                    dir="$(dirname "$changed_path")"
+                    if [ -f "$dir/adapter.yaml" ]; then
+                      git checkout -- "$changed_path" || true
+                    fi
+                    ;;
+                esac
+              done < <(git diff --name-only --diff-filter=MD -- 'internal/extract/adapters/**/README.md')
+            else
+              git checkout -- "$spec" || true
+            fi
+          done
+          rm -f ./edgefetch hub/src/edgefetch-core.wasm
+
+          # Enforce strict auto-heal path allowlist before staging anything.
+          bad_paths=""
+          while IFS= read -r line; do
+            [ -n "$line" ] || continue
+            p="${line:3}"
+            # Handle rename lines ("old -> new")
+            p="${p##* -> }"
+            case "$p" in
+              internal/extract/adapters/*|internal/extract/testdata/adapter_goldens/*|docs/adapters/live-status.json|docs/adapters/removed-adapters.json|README.md)
+                ;;
+              *)
+                bad_paths="${bad_paths}${bad_paths:+$'\n'}${p}"
+                ;;
+            esac
+          done < <(git status --porcelain --untracked-files=all)
+
+          if [ -n "$bad_paths" ]; then
+            echo "::error::Adapter auto-heal modified paths outside strict allowlist:"
+            printf '%s\n' "$bad_paths"
+            exit 1
+          fi
+
+          if [ -z "$(git status --porcelain --untracked-files=all)" ]; then
+            echo "No remaining changes after restoring generated files."
+            echo "pr_url=" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          node hub/scripts/fixture-secret-redactor.mjs
+
+          BRANCH="fix/adapter-auto-heal-$(date -u +%Y%m%d)-${RUN_ID}"
+          git checkout -b "$BRANCH"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git add -A -- internal/extract/adapters internal/extract/testdata/adapter_goldens docs/adapters/live-status.json docs/adapters/removed-adapters.json README.md
+          git commit -s -m "fix(adapters): automated adapter health repairs" \
+            -m "Verified by scripts/adapter-auto-heal.mjs (compile, golden/hostile/invariant Go tests, fixture secret redactor, and live probe)."
+
+          bash scripts/generated-guard.sh origin/main HEAD
+
+          AUTH_HEADER="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 | tr -d '\n')"
+          git -c "http.https://github.com/.extraheader=${AUTH_HEADER}" push origin "HEAD:refs/heads/${BRANCH}"
+
+          node -e '
+            const fs = require("node:fs");
+            const r = JSON.parse(fs.readFileSync("/tmp/auto-heal-report.json", "utf8"));
+            const lines = [
+              "## Automated Adapter Self-Healing",
+              "",
+              "Verified locally in CI with manifest compilation, golden/hostile/invariant Go tests, fixture secret redactor, and live probe verification.",
+              "",
+              "| Adapter | Action | Details |",
+              "|---|---|---|",
+            ];
+            for (const a of (r.actions || []).filter((x) => x.applied)) {
+              lines.push(`| \`${a.id}\` | \`${a.action}\` | ${a.explanation || a.reason || a.workingUrl || ""} |`);
+            }
+            lines.push("");
+            fs.writeFileSync("/tmp/auto-heal-pr-body.md", lines.join("\n"));
+          '
+
+          PR_URL=$(gh pr create --repo "$REPO" --base main --head "$BRANCH" \
+            --title "fix(adapters): automated adapter health repairs ($(date -u +%Y-%m-%d))" \
+            --body-file /tmp/auto-heal-pr-body.md)
+          echo "Opened auto-heal PR: ${PR_URL}"
+          echo "pr_url=${PR_URL}" >> "$GITHUB_OUTPUT"
+
+          if [ "$HAS_PAT" = "true" ]; then
+            if ! gh pr merge "$PR_URL" --auto --squash --delete-branch; then
+              echo "::warning::Failed to enable auto-merge on ${PR_URL}; leaving PR open for manual merge."
+            fi
+            # Wait up to 15 minutes for CI checks + auto-merge, then open & auto-merge chore/regen-*.
+            api_errs=0
+            for _ in $(seq 1 45); do
+              if ! STATE=$(gh pr view "$PR_URL" --repo "$REPO" --json state --jq '.state'); then
+                api_errs=$((api_errs + 1))
+                echo "::warning::gh pr view failed for ${PR_URL} (attempt ${api_errs}/3)"
+                if [ "$api_errs" -ge 3 ]; then
+                  echo "::warning::Stopping auto-merge wait after 3 consecutive gh pr view failures."
+                  break
+                fi
+                sleep 20
+                continue
+              fi
+              api_errs=0
+              if [ "$STATE" = "MERGED" ]; then
+                echo "Auto-heal PR merged; running scripts/regen-pr.sh..."
+                REGEN_OUT=$(GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0="http.https://github.com/.extraheader" GIT_CONFIG_VALUE_0="${AUTH_HEADER}" bash scripts/regen-pr.sh)
+                echo "$REGEN_OUT"
+                REGEN_URL=$(printf '%s\n' "$REGEN_OUT" | grep -Eo 'https://github\.com/[^[:space:]]+/pull/[0-9]+' | tail -n 1 || true)
+                if [ -n "$REGEN_URL" ]; then
+                  if ! gh pr merge "$REGEN_URL" --auto --squash --delete-branch; then
+                    echo "::warning::Failed to enable auto-merge on ${REGEN_URL}; leaving regen PR open for manual merge."
+                  fi
+                fi
+                break
+              fi
+              if [ "$STATE" = "CLOSED" ]; then
+                echo "Auto-heal PR closed without merge; skipping regen."
+                break
+              fi
+              sleep 20
+            done
+          fi
+
+      - name: Append auto-heal summary & streak state to report
+        if: steps.mode.outputs.run_auto_heal == 'true'
+        run: |
+          if [ -f /tmp/auto-heal-report.json ]; then
+            node scripts/adapter-auto-heal.mjs \
+              --render-issue-footer \
+              --report /tmp/auto-heal-report.json \
+              --out-md /tmp/adapter-rot-report.md \
+              --pr-url "${{ steps.autoheal_pr.outputs.pr_url }}" \
+              --has-pat "${{ steps.mode.outputs.has_pat }}"
+          fi
+
       - name: Update rolling GitHub health issue
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPO: ${{ github.repository }}
+          ISSUE_NUM: ${{ steps.prev_issue.outputs.issue_num }}
         run: |
           set -euo pipefail
           TITLE="Adapter Live Health Report (Weekly Automated Sweep)"
@@ -107,7 +318,6 @@ jobs:
           BROKEN=$(node -e "const s = JSON.parse(require('fs').readFileSync('/tmp/adapter-rot-summary.json','utf8')); console.log(s.brokenCount || 0);")
           ROBOTS=$(node -e "const s = JSON.parse(require('fs').readFileSync('/tmp/adapter-rot-summary.json','utf8')); console.log(s.robotsCount || 0);")
           REGR=$(node -e "const s = JSON.parse(require('fs').readFileSync('/tmp/adapter-rot-summary.json','utf8')); console.log(s.regressionsCount || 0);")
-          ISSUE_NUM=$(gh issue list --repo "$REPO" --state open --label "$LABEL" --json number,title --jq ".[] | select(.title == \"$TITLE\") | .number" | head -n 1 || true)
 
           if [ "$BROKEN" -gt 0 ] || [ "$ROBOTS" -gt 0 ] || [ "$REGR" -gt 0 ]; then
             if [ -n "$ISSUE_NUM" ]; then

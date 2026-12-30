@@ -225,7 +225,7 @@ func (r *Research) findExtractors(args map[string]any) *ToolResultInput {
 	ids := make([]string, len(matches))
 	for i, m := range matches {
 		ids[i] = m.ID
-		r.route(m.ID)
+		r.routeCandidate(m.ID)
 	}
 	input := map[string]any{"query": query}
 	if category != "" {
@@ -334,7 +334,7 @@ func (r *Research) readSearch(body, preview map[string]any) string {
 		}
 	}
 	for _, m := range FindRelevantAdapters(FindRelevantAdaptersInput{Query: r.In.Prompt, URLs: urls, Limit: 5, Routing: true}) {
-		r.route(m.ID)
+		r.routeCandidate(m.ID)
 	}
 	preview["resultCount"], preview["topUrls"] = len(hits), urls[:min(5, len(urls))]
 	if r.In.LLM == nil {
@@ -359,6 +359,10 @@ func (r *Research) readJobs(body, preview map[string]any) string {
 func (r *Research) readPage(out *ToolResultInput, call ResearchCall, reply ResearchReply, input, preview map[string]any) {
 	target, _ := call.Payload["url"].(string)
 	body := reply.Body
+	if final := stringArg(body, "finalUrl", "url"); final != "" && !r.allowed(final) {
+		out.OK, out.Content = false, compactJSON(map[string]any{"error": "url_outside_strict_constraint", "allowedUrls": r.In.SeedURLs})
+		return
+	}
 	page := stringArg(body, "markdown")
 	title, adapter := pageTitle(body), stringArg(body, "extractorId")
 	preview["status"], preview["chars"] = reply.Status, utf8.RuneCountInString(page)

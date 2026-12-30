@@ -2430,6 +2430,9 @@ routes:
     dslV2:
       defaults:
         collections:
+          verLatest:
+            arrayPath: Latest.Version
+            scalarRows: true
           verHead:
             arrayPath: Versions
             scalarRows: true
@@ -2437,9 +2440,11 @@ routes:
               all:
                 - field: _value
                   op: truthy
-            limit: 100
+            limit: 500
           verCands:
             arrayPath: verHead
+            concat:
+              - verLatest
             filter:
               all:
                 - field: _value
@@ -2615,6 +2620,9 @@ routes:
     dslV2:
       defaults:
         collections:
+          verLatest:
+            arrayPath: Latest.Version
+            scalarRows: true
           verHead:
             arrayPath: Versions
             scalarRows: true
@@ -2622,9 +2630,11 @@ routes:
               all:
                 - field: _value
                   op: truthy
-            limit: 100
+            limit: 500
           verCands:
             arrayPath: verHead
+            concat:
+              - verLatest
             filter:
               all:
                 - field: _value

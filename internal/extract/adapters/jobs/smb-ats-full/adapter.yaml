@@ -2645,6 +2645,11 @@ htmlRoutes:
               selectAll:
                 cards:
                   css: .job-list-item, .vacancy-item, .job-opening, li.job, tr.jobRow
+                  excludeCss:
+                    - 'li.job .job-opening'
+                    - 'tr.jobRow .job-opening'
+                    - '.job-list-item li.job'
+                    - '.vacancy-item li.job'
                   maxItems: 50
                   keepEmpty: true
                   fields:

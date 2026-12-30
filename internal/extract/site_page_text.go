@@ -67,19 +67,26 @@ func adapterOutputIsComplete(id string) bool {
 	return m != nil && m.CompleteOutput
 }
 
-// withoutRepeatedBlocks drops the blank-line-separated blocks of page that siteMD already contains, ignoring
-// whitespace. Short blocks stay, because a word or two can match by chance, and a fenced code block counts as one.
+// withoutRepeatedBlocks drops blank-line-separated blocks of page that siteMD already contains (after normalizing
+// whitespace and inline Markdown punctuation) as well as link-heavy nav/menu/footer blocks. Short blocks stay, because
+// a word or two can match by chance, and a fenced code block counts as one.
 func withoutRepeatedBlocks(page, siteMD string) string {
-	site := " " + strings.Join(strings.Fields(siteMD), " ") + " "
+	site := " " + normalizeBlockForDedupe(siteMD) + " "
 	var kept, block []string
 	fence := ""
-	flush := func() {
-		words := strings.Fields(strings.Join(block, " "))
-		if len(words) > 0 && (len(words) < minRepeatedBlockWords || !strings.Contains(site, " "+strings.Join(words, " ")+" ")) {
-			kept = append(kept, strings.Join(block, "\n"))
-		}
+	flush := func(isFence bool) {
+		joined := strings.Join(block, "\n")
 		block = block[:0]
+		if !isFence && isLinkHeavyMarkdownBlock(joined) {
+			return
+		}
+		norm := normalizeBlockForDedupe(joined)
+		words := strings.Fields(norm)
+		if len(words) > 0 && (len(words) < minRepeatedBlockWords || !strings.Contains(site, " "+norm+" ")) {
+			kept = append(kept, joined)
+		}
 	}
+	blockIsFence := false
 	for line := range strings.SplitSeq(page, "\n") {
 		trimmed := strings.TrimSpace(line)
 		switch {
@@ -89,12 +96,99 @@ func withoutRepeatedBlocks(page, siteMD string) string {
 			}
 		case strings.HasPrefix(trimmed, "```") || strings.HasPrefix(trimmed, "~~~"):
 			fence = trimmed[:len(trimmed)-len(strings.TrimLeft(trimmed, trimmed[:1]))]
+			blockIsFence = true
 		case trimmed == "":
-			flush()
+			flush(blockIsFence)
+			blockIsFence = false
 			continue
 		}
 		block = append(block, line)
 	}
-	flush()
+	flush(blockIsFence)
 	return strings.Join(kept, "\n\n")
+}
+
+// normalizeBlockForDedupe strips Markdown links to their labels and replaces inline formatting punctuation with spaces
+// so adapter-reformatted bullets, tables, bold spans, and links match the generic page text.
+func normalizeBlockForDedupe(s string) string {
+	var sb strings.Builder
+	sb.Grow(len(s))
+	for i := 0; i < len(s); {
+		if s[i] == '[' {
+			if label, next, ok := readMarkdownInlineLink(s, i); ok {
+				sb.WriteByte(' ')
+				sb.WriteString(label)
+				sb.WriteByte(' ')
+				i = next
+				continue
+			}
+		}
+		switch s[i] {
+		case '*', '_', '`', '|', '#':
+			sb.WriteByte(' ')
+		default:
+			sb.WriteByte(s[i])
+		}
+		i++
+	}
+	return strings.Join(strings.Fields(sb.String()), " ")
+}
+
+// isLinkHeavyMarkdownBlock reports whether strictly more than half of the block's words sit inside `[label](url)` links.
+func isLinkHeavyMarkdownBlock(block string) bool {
+	if !strings.Contains(block, "](") {
+		return false
+	}
+	linkWords, totalWords := 0, 0
+	var outside strings.Builder
+	for i := 0; i < len(block); {
+		if block[i] == '[' && (i == 0 || block[i-1] != '!') {
+			if label, next, ok := readMarkdownInlineLink(block, i); ok {
+				lw := countTextWords(label)
+				linkWords += lw
+				totalWords += lw
+				outside.WriteByte(' ')
+				i = next
+				continue
+			}
+		}
+		outside.WriteByte(block[i])
+		i++
+	}
+	if linkWords == 0 {
+		return false
+	}
+	totalWords += countTextWords(outside.String())
+	return linkWords*2 > totalWords
+}
+
+// readMarkdownInlineLink reads a non-nested `[label](url)` inline link starting at s[start] == '['.
+func readMarkdownInlineLink(s string, start int) (label string, end int, ok bool) {
+	closeBracket := strings.IndexByte(s[start+1:], ']')
+	if closeBracket < 0 {
+		return "", 0, false
+	}
+	rb := start + 1 + closeBracket
+	if rb+1 >= len(s) || s[rb+1] != '(' {
+		return "", 0, false
+	}
+	label = s[start+1 : rb]
+	if strings.ContainsAny(label, "\n[") {
+		return "", 0, false
+	}
+	depth := 1
+	for j := rb + 2; j < len(s); j++ {
+		switch s[j] {
+		case '\n':
+			return "", 0, false
+		case '(':
+			depth++
+		case ')':
+			depth--
+			if depth == 0 {
+				return label, j + 1, true
+			}
+		}
+	}
+	return "", 0, false
 }

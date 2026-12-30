@@ -2233,7 +2233,8 @@ test('list_agents names the browser sandbox, Wikipedia has an hourly limit, and 
   const unexpectedExecuteFetchSentinel = async () => {
     throw new Error('list_agents must not invoke executeFetch');
   };
-  // 5. `list_agents` surfaces `browserConfinement: "container-mac+loopback-proxy"` when `browser-v1` + `browserSandbox: "off"`
+  // 5. `list_agents` preserves runtime-measured `browserConfinement` and falls back to
+  // `"unverified+loopback-proxy"` (never hardcoded `"container-mac+loopback-proxy"`) for older `browserSandbox: "off"` nodes.
   const listAgentsResp = await handleMcpRequest(
     new Request('https://hub.example/mcp', {
       method: 'POST',
@@ -2252,16 +2253,27 @@ test('list_agents names the browser sandbox, Wikipedia has an hourly limit, and 
       defaultTarget: 'auto',
       executeFetch: unexpectedExecuteFetchSentinel,
       listFleet: async () => ({
-        connected: 1,
+        connected: 2,
         agents: [
           {
             siteId: 'site-x86',
             arch: 'amd64',
-            version: '2.7.7',
+            version: '2.9.32',
             browserSandbox: 'off',
+            browserConfinement: 'apparmor:docker-default+seccomp+loopback-proxy',
             capabilities: ['artifacts-v1', 'browser-v1', 'pdf-v1'],
             connectedAt: 1000,
             jobsOk: 10,
+            jobsErr: 0,
+          },
+          {
+            siteId: 'site-legacy',
+            arch: 'arm64',
+            version: '2.9.32',
+            browserSandbox: 'off',
+            capabilities: ['artifacts-v1', 'browser-v1', 'pdf-v1'],
+            connectedAt: 1000,
+            jobsOk: 5,
             jobsErr: 0,
           },
         ],
@@ -2273,7 +2285,9 @@ test('list_agents names the browser sandbox, Wikipedia has an hourly limit, and 
     agents: Array<{ browserSandbox?: string; browserConfinement?: string }>;
   };
   assert.equal(fleetOut.agents[0]?.browserSandbox, 'off');
-  assert.equal(fleetOut.agents[0]?.browserConfinement, 'container-mac+loopback-proxy');
+  assert.equal(fleetOut.agents[0]?.browserConfinement, 'apparmor:docker-default+seccomp+loopback-proxy');
+  assert.equal(fleetOut.agents[1]?.browserSandbox, 'off');
+  assert.equal(fleetOut.agents[1]?.browserConfinement, 'unverified+loopback-proxy');
 });
 }
 

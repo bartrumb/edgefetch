@@ -451,7 +451,14 @@ func MakePlan(in PlanInput) Plan {
 	applyHealthAndBudgets(&out, in)
 	out.CacheTTLMs = ClassTTLMs(out.Class)
 	if p.CacheTTL != nil && !math.IsNaN(float64(*p.CacheTTL)) && !math.IsInf(float64(*p.CacheTTL), 0) {
-		out.CacheTTLMs = min(MaxCacheTTLMs, max(0, int64(float64(*p.CacheTTL)*1000)))
+		ttlMs := float64(*p.CacheTTL) * 1000
+		if ttlMs <= 0 {
+			out.CacheTTLMs = 0
+		} else if ttlMs >= float64(MaxCacheTTLMs) {
+			out.CacheTTLMs = MaxCacheTTLMs
+		} else {
+			out.CacheTTLMs = int64(ttlMs)
+		}
 	}
 	out.CacheKeys = map[string]string{}
 	for _, ph := range append(slices.Clone(out.Phases), out.Fallback) {
@@ -465,7 +472,14 @@ func MakePlan(in PlanInput) Plan {
 	if p.NoCache != nil && *p.NoCache {
 		out.CacheMaxAgeMs = 0
 	} else if v := firstFlexFloat(p.MaxAgeMsSnake, p.MaxAgeMs); v != nil && !math.IsNaN(*v) && !math.IsInf(*v, 0) {
-		out.CacheMaxAgeMs = max(0, int64(math.Floor(*v)))
+		f := math.Floor(*v)
+		if f <= 0 {
+			out.CacheMaxAgeMs = 0
+		} else if f >= float64(math.MaxInt64) {
+			out.CacheMaxAgeMs = math.MaxInt64
+		} else {
+			out.CacheMaxAgeMs = int64(f)
+		}
 	}
 
 	// Unhonored options.

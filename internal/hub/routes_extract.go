@@ -77,7 +77,7 @@ func (h *RouteHandler) ExecuteExtract(ctx context.Context, payload map[string]an
 	for _, rawU := range urls {
 		if reason, msg := validateTargetURL(rawU, h.allowURL); reason != "" {
 			statusOut = http.StatusBadRequest
-			return map[string]any{"ok": false, "error": "invalid_urls", "message": msg}, "hub", statusOut
+			return targetURLRefusalBody(rawU, reason, "invalid_urls", msg), "hub", statusOut
 		}
 	}
 	colID := strings.TrimSpace(strField(payload["collectionId"]))
@@ -88,6 +88,9 @@ func (h *RouteHandler) ExecuteExtract(ctx context.Context, payload map[string]an
 		}
 	}
 	pageReq := extractPageRequest(payload)
+	if pageReq.Ephemeral {
+		ctx = withSuppressHistory(ctx)
+	}
 	respectRobots := !(payload["respectRobots"] == false || payload["robots"] == false)
 	if !respectRobots {
 		effBypass := h.effectiveRobotsBypassHosts(ctx)
@@ -130,7 +133,7 @@ func (h *RouteHandler) ExecuteExtract(ctx context.Context, payload map[string]an
 		}
 		via = firstNonEmpty(via, page.via)
 		md := strings.TrimSpace(strField(page.out["markdown"]))
-		if colID != "" && md != "" {
+		if colID != "" && !pageReq.Ephemeral && md != "" {
 			scMeta, _ := page.out["metadata"].(map[string]any)
 			h.ingestCollectionDoc(ctx, CollectionDocInput{
 				CollectionID: colID, OwnerID: ownerID, Visibility: firstNonEmpty(strField(payload["visibility"]), "public"),

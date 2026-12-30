@@ -406,7 +406,7 @@ func runDoctor(args []string, stdout, stderr io.Writer, deps cliDeps) int {
 		checks = append(checks, doctorCheck{
 			Name:   "chromium",
 			Status: "optional",
-			Detail: "not installed (HTTP/2 + Markdown + pure-Go PDF active; use ghcr.io/bartrumb/edgefetch-agent:latest for JS rendering)",
+			Detail: "not installed (HTTP/1.1 + Markdown + pure-Go PDF active; use ghcr.io/bartrumb/edgefetch-agent:latest for JS rendering)",
 		})
 	}
 
@@ -659,28 +659,37 @@ func runScrapeCLI(ctx context.Context, args []string, stdout, stderr io.Writer, 
 	formatStandaloneDataDoc(&res)
 	sanitizeStandaloneCrawlResult(&res)
 	if maxChars > 0 && len(res.Markdown) > maxChars {
-		cut := maxChars
-		for cut > 0 && !utf8.RuneStart(res.Markdown[cut]) {
-			cut--
-		}
-		res.Markdown = res.Markdown[:cut]
-		sanitizeStandaloneCrawlResult(&res)
+		sliced, _ := extract.SliceMarkdown(res.Markdown, 0, maxChars)
+		res.Markdown = sliced
 	}
+	isNon2xx := res.Status != 0 && (res.Status < 200 || res.Status >= 300)
+	isEmptyMD := res.Outcome == classify.OutcomeOK && !isNon2xx && strings.TrimSpace(res.Markdown) == ""
 
 	if jsonOut {
 		enc := json.NewEncoder(stdout)
 		enc.SetIndent("", "  ")
 		_ = enc.Encode(res)
-		if res.Outcome != classify.OutcomeOK {
+		if res.Outcome != classify.OutcomeOK || isNon2xx || isEmptyMD {
 			return 1
 		}
 		return 0
 	}
 
-	if res.Outcome != classify.OutcomeOK {
+	if res.Outcome != classify.OutcomeOK || isNon2xx || isEmptyMD {
+		if isEmptyMD && res.Outcome == classify.OutcomeOK && !isNon2xx {
+			_, _ = fmt.Fprintln(stderr, firstNonEmpty(thinPageNote(res, render), "The page has no text."))
+			return 1
+		}
 		msg := res.Problem
 		if msg == "" {
-			msg = fmt.Sprintf("outcome=%s status=%d", res.Outcome, res.Status)
+			switch {
+			case isNon2xx:
+				msg = fmt.Sprintf("non_2xx_status status=%d", res.Status)
+			case isEmptyMD:
+				msg = "empty_content"
+			default:
+				msg = fmt.Sprintf("outcome=%s status=%d", res.Outcome, res.Status)
+			}
 		}
 		_, _ = fmt.Fprintf(stderr, "scrape failed (%s): %s\n", res.Outcome, msg)
 		if hint := failureHint(res, render); hint != "" {
@@ -792,15 +801,16 @@ func sanitizeStandaloneCrawlResult(res *crawl.Result) {
 	if res == nil || res.Markdown == "" {
 		return
 	}
-	isRawOriginOrCompanion := res.ContentSource == "origin-markdown" ||
-		(res.Llms != nil && res.Llms.UsedCompanionMd) ||
-		strings.Contains(strings.ToLower(res.ContentType), "text/plain")
-	if !isRawOriginOrCompanion {
-		return
-	}
 	baseURL := res.FinalURL
 	if baseURL == "" {
 		baseURL = res.URL
+	}
+	isRawOriginOrCompanion := res.ContentSource == "origin-markdown" ||
+		(res.Llms != nil && res.Llms.UsedCompanionMd) ||
+		strings.Contains(strings.ToLower(res.ContentType), "text/plain") ||
+		extract.IsRawMarkdownTextReply(baseURL, res.ContentType)
+	if !isRawOriginOrCompanion {
+		return
 	}
 	title, description, body := extract.OriginMarkdown(res.Markdown)
 	if res.Title == "" {
@@ -1114,8 +1124,10 @@ func runCrawlCLI(ctx context.Context, args []string, stdout, stderr io.Writer, d
 			}
 			rep := crawl.ExecuteCall(ctx, crawler, call, silentLog)
 			for _, r := range rep.Results {
+				formatStandaloneDataDoc(&r)
+				sanitizeStandaloneCrawlResult(&r)
 				pages = append(pages, r)
-				if r.Outcome != classify.OutcomeOK {
+				if r.Outcome != classify.OutcomeOK || (r.Status != 0 && (r.Status < 200 || r.Status >= 300)) {
 					continue
 				}
 				if outDir != "" && r.Markdown != "" {

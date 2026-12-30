@@ -5,8 +5,7 @@ import { isGitHubAuthConfigured } from '../github-auth';
 import type { HubSecretsStore } from '../hub-secrets';
 import type { NodeTokenStore } from '../node-tokens';
 import { handleOAuthRoute } from '../oauth';
-import { type EventSink, writeAudit } from '../oauth/rules';
-import { parseHostAllowlist } from '../robots-bypass';
+import { type EventSink, parseRedirectAllowlist, writeAudit } from '../oauth/rules';
 import {
   buildTrackerListWsFrames,
   getTrackerListAdminStatus,
@@ -26,7 +25,7 @@ export async function handleOAuth(c: RouteContext): Promise<Response | null> {
     githubAuthEnabled: isGitHubAuthConfigured(env),
     githubAuthEnv: env,
     serviceName: 'EdgeFetch Hub',
-    redirectAllowlist: parseHostAllowlist(env.OAUTH_REDIRECT_ALLOWLIST),
+    redirectAllowlist: parseRedirectAllowlist(env.OAUTH_REDIRECT_ALLOWLIST),
     logRegisterRejections: /^(1|true|yes|on)$/i.test((env.EDGEFETCH_OAUTH_REGISTER_LOG ?? '').trim()),
     safePublicFetch,
     onEvent: (ev) => activity.recordEvent(ev),

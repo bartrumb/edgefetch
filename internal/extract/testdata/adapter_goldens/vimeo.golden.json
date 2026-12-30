@@ -28,7 +28,7 @@
       "returned": 1,
       "truncated": false
     },
-    "damaged": "c57b43dde7c76692"
+    "damaged": "bd77d57df2b806a2"
   },
   {
     "fixture": "default.json",
@@ -120,7 +120,7 @@
       "returned": 1,
       "truncated": false
     },
-    "damaged": "d1b8421dbbe90032"
+    "damaged": "b7054a23ea66d67a"
   },
   {
     "fixture": "route-2.json",
@@ -151,6 +151,6 @@
       "returned": 1,
       "truncated": false
     },
-    "damaged": "d1b8421dbbe90032"
+    "damaged": "b7054a23ea66d67a"
   }
 ]

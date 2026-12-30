@@ -1,6 +1,6 @@
 # EdgeFetch Home Assistant Add-on
 
-`EdgeFetch` runs a single static Go binary (`CGO_ENABLED=0`), **streaming Poppler `pdftotext`** (`pdf-v1`, up to 256 MiB PDFs), optional **Headless Chromium** (`browser-v1`), and **all built-in keyless YAML site adapters** inside an AppArmor-confined, privilege-dropped (`65532:65532`, `NoNewPrivs=1`, `PR_SET_DUMPABLE=0`) Alpine container (~15 MB steady-state RAM).
+`EdgeFetch` runs a single static Go binary (`CGO_ENABLED=0`), **streaming Poppler `pdftotext`** (`pdf-v1`, 64 MiB default PDFs, up to 256 MiB max override), optional **Headless Chromium** (`browser-v1`), and **all built-in keyless YAML site adapters** inside an AppArmor-confined, privilege-dropped (`65532:65532`, `NoNewPrivs=1`, `PR_SET_DUMPABLE=0`) Alpine container (~15 MB steady-state RAM).
 
 ## Operating Modes (`mode: worker | hub`)
 
@@ -15,6 +15,7 @@ Connects outbound over `wss://` to an external EdgeFetch Hub (such as a Cloudfla
 - **`agent_token`:** Required (`>= 24` characters). On a Cloudflare Hub, generate one for this node's `site_id` in the dashboard (**Fleet → Node Tokens**), or add it to the `AGENT_TOKENS` secret. A dashboard token works only together with the site ID it was generated for, so set `site_id` to that same value.
 - **`site_id`:** Lowercase node identifier (default `site-ha-1`).
 - **`max_jobs`:** Jobs the node runs at once, `1`-`4` (default `3`). Jobs for the same site always run one after another, and one slot stays free of page renders. Set `1` on a machine with little memory.
+- **`disable_interact_js`:** Optional boolean (default `false`). Set `true` to disable `executeJavascript` steps inside `interact` browser sessions while keeping DOM click/fill/type/observe actions enabled.
 
 ### 2. `hub` Mode (Self-Hosted Local Hub + Supervisor Auto-Discovery)
 
@@ -52,7 +53,7 @@ In `v2.7.2`, the add-on slug changed from `edgefetch_fat` to `edgefetch`. Becaus
 
 ## Home Assistant OS Browser Sandbox Policy (Fail-Closed by Default, Opt-In Toggle)
 
-On Home Assistant OS, Home Assistant Supervisor prohibits custom per-add-on seccomp profiles and blocks unprivileged user namespaces (`CLONE_NEWUSER`) required by Chromium's Linux process sandbox. By default, EdgeFetch keeps Chromium rendering **off (fail-closed)** (`allow_no_sandbox_browser: false`) while running HTTP/2 scraping, `pdf-v1`, `artifacts-v1`, and all built-in keyless YAML adapters locally at full speed.
+On Home Assistant OS, Home Assistant Supervisor prohibits custom per-add-on seccomp profiles and blocks unprivileged user namespaces (`CLONE_NEWUSER`) required by Chromium's Linux process sandbox. By default, EdgeFetch keeps Chromium rendering **off (fail-closed)** (`allow_no_sandbox_browser: false`) while running HTTP/1.1 scraping (opt-in HTTP/2), `pdf-v1`, `artifacts-v1`, and all built-in keyless YAML adapters locally at full speed.
 
 - **Option A — Enable on Home Assistant OS (`allow_no_sandbox_browser: true`):** In the add-on **Configuration** tab, enable **Enable Headless Chromium under HAOS AppArmor** (`allow_no_sandbox_browser: true`) and restart the add-on. Chromium will advertise `browser-v1` (`interact` and `renderMode: "always"`/`"auto"`) while still confined by Home Assistant OS AppArmor, irreversible `65532:65532` privilege drop (`NoNewPrivs=1`), and the loopback `SSRFProxy`.
 - **Option B — Full OS Process Sandbox on Docker / Linux / macOS / Windows:** Pair a standard `edgefetch-agent` worker running with `--security-opt seccomp=chromium-sandbox.json` (from `deploy/seccomp/chromium-sandbox.json`), where Chromium runs with its full OS user/PID/network namespace + seccomp-BPF sandbox enabled (`sandbox: "on"`).
@@ -60,12 +61,12 @@ On Home Assistant OS, Home Assistant Supervisor prohibits custom per-add-on secc
 ## Capabilities Advertised to Hub
 
 - `artifacts-v1` — Direct streaming gzip uploads to Hub artifact storage (`PUT /agent/artifacts/<blobSha256>`).
-- `pdf-v1` — Layout-preserving UTF-8 PDF text extraction via `pdftotext -layout` over `stdin`/`stdout` (zero temp files on disk).
+- `pdf-v1` — Layout-preserving UTF-8 PDF text extraction via `pdftotext -layout` streaming through a temporary file on disk (64 MiB default, up to 256 MiB max override).
 - `browser-v1` — Advertised automatically when Chromium's OS process sandbox initializes cleanly (`sandbox: "on"`), or on Home Assistant OS when `allow_no_sandbox_browser: true` is enabled in add-on configuration.
 
 ## Defense-in-Depth Isolation
 
 1. **Privilege Drop & Secret Lockdown:** At startup, `/data/options.json` (`0600`) is locked to `root:root` via `O_NOFOLLOW` file descriptors (with `/data` locked to `0700` `root:root` in `worker` mode, or `0710` `0:65532` traverse-only with `/data/hub` at `0700` `65532:65532` in `hub` mode) before all Go runtime threads irreversibly drop to `65532:65532` with `PR_SET_NO_NEW_PRIVS=1` and `PR_SET_DUMPABLE=0`.
 2. **Pre-Fetch & Pre-Render `robots.txt` Gate:** Every URL (and every `interact` `navigate` action on browser-capable workers) checks `/robots.txt` and per-host rate limits before dialing.
-3. **Home LAN & Supervisor SSRF Guard (`PublicHTTPS`, `RejectNonPublicPeer` & `SSRFProxy`):** Both the Go HTTP/2 dialer and Chromium's `CONNECT` tunnel (`--proxy-server=http://127.0.0.1:<port>`, `--proxy-bypass-list=<-loopback>`, `--host-resolver-rules="MAP * ~NOTFOUND , EXCLUDE 127.0.0.1"`, `--disable-quic`) block `supervisor`, `homeassistant:8123`, `172.30.32.0/23`, RFC 1918 LANs, loopback, link-local/metadata IPs, IPv6 ULA, `.local`, and `.home.arpa` on initial URLs, redirects, and DNS answers.
+3. **Home LAN & Supervisor SSRF Guard (`PublicHTTPS`, `RejectNonPublicPeer` & `SSRFProxy`):** Both the Go HTTP/1.1 dialer (opt-in HTTP/2) and Chromium's `CONNECT` tunnel (`--proxy-server=http://127.0.0.1:<port>`, `--proxy-bypass-list=<-loopback>`, `--host-resolver-rules="MAP * ~NOTFOUND , EXCLUDE 127.0.0.1"`, `--disable-quic`) block `supervisor`, `homeassistant:8123`, `172.30.32.0/23`, RFC 1918 LANs, loopback, link-local/metadata IPs, IPv6 ULA, `.local`, and `.home.arpa` on initial URLs, redirects, and DNS answers.
 4. **Anti-Challenge Stop:** If a page displays a CAPTCHA or anti-bot challenge, EdgeFetch halts immediately (`outcome: "challenge"`) and never attempts to solve, click through, or wait out challenges.

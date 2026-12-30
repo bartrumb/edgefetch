@@ -345,7 +345,7 @@ func jobsPublicLinearHTMLToText(rawHTMLOrText string, maxChars int) string {
 	joined := strings.TrimSpace(strings.Join(cleaned, "\n"))
 	md := strings.TrimSpace(SanitizeScrapedMarkdown(joined))
 	if md != "" {
-		return sliceRunesMax(md, maxChars)
+		return truncateProseUTF16WordEllipsis(md, maxChars)
 	}
 	return SanitizeSchemaPlainField(joined, maxChars)
 }
@@ -366,7 +366,7 @@ func jobsPublicRichText(rawHTMLOrText string, baseURL string, maxChars int) stri
 		})
 		md := strings.TrimSpace(SanitizeScrapedMarkdown(ext.Markdown))
 		if md != "" {
-			return sliceRunesMax(md, maxChars)
+			return truncateProseUTF16WordEllipsis(md, maxChars)
 		}
 	}
 	return SanitizeSchemaPlainField(stripTagsInlineLinear(trimmed), maxChars)

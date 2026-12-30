@@ -11,6 +11,20 @@ import (
 	"sync"
 )
 
+// ParseRedirectAllowlist splits a comma/whitespace OAUTH_REDIRECT_ALLOWLIST env value without
+// applying robots_bypass_hosts PSL/shared-hosting restrictions (so hosts like *.pages.dev and *.workers.dev stay allowed).
+func ParseRedirectAllowlist(raw string) []string {
+	var out []string
+	for _, f := range strings.FieldsFunc(raw, func(r rune) bool {
+		return r == ',' || r == ' ' || r == '\t' || r == '\r' || r == '\n'
+	}) {
+		if s := strings.TrimSpace(f); s != "" {
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
 // Scopes that an OAuth client can ask for. DefaultScopes are what it gets without asking.
 var (
 	SupportedScopes = []string{"crawl:read", "crawl:fetch", "mcp:call"}

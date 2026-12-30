@@ -136,3 +136,16 @@ test('fixture-secret-redactor: redacts hyphenated New Relic license keys and Sen
   assert.equal(scanTextForSecrets(res.redacted).length, 0);
   assert.equal(redactFixtureSecrets(res.redacted).totalRedacted, 0);
 });
+
+test('fixture-secret-redactor: catches and redacts Datadog RUM public client tokens', () => {
+  const ddToken = 'pub' + 'a1b2c3d4'.repeat(4);
+  const payload = JSON.stringify({ clientToken: ddToken });
+  const hits = scanTextForSecrets(payload);
+  assert.equal(hits.length, 1);
+  assert.equal(hits[0].kind, 'datadog_rum_client_token');
+  const res = redactFixtureSecrets(payload);
+  assert.equal(res.counts.datadog_rum_client_token, 1);
+  assert.equal(res.redacted.length, payload.length);
+  assert.equal(res.redacted.includes(ddToken), false);
+  assert.equal(scanTextForSecrets(res.redacted).length, 0);
+});

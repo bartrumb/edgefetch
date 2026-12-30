@@ -5,6 +5,8 @@ import (
 	"path"
 	"strings"
 	"unicode"
+
+	"github.com/bartrumb/edgefetch/v2/internal/extract/dsl"
 )
 
 // maxLeadChromeBytes bounds how much text before a page's first heading can be judged as navigation.
@@ -227,14 +229,39 @@ func stripHackerNewsChrome(rawHTML, baseURL string) string {
 	}, maxHTMLScanChars, 8192)
 }
 
+// NormalizeMarkdownFencesAndHTML separates paragraph-interrupting code fences and converts
+// safe embedded HTML blocks/inline tags to Markdown before downstream fail-closed sanitization.
+func NormalizeMarkdownFencesAndHTML(md string) string {
+	return ConvertEmbeddedHTMLInMarkdownDoc(dsl.NormalizeBlankLineBeforeFences(md))
+}
+
 // OriginMarkdown prepares Markdown that a site serves itself. Sites put the page title in YAML front matter, which is
-// not shown to readers, so the title is returned and also becomes the heading when the text has none.
+// not shown to readers, so the title is returned and also becomes the heading when the text has none. Paragraph-
+// interrupting code fences are normalized and convertible embedded HTML blocks/inline tags are rendered to Markdown
+// before downstream fail-closed sanitization.
 func OriginMarkdown(md string) (title, description, body string) {
 	title, description, body = ParseMarkdownFrontmatter(md)
 	title = SanitizeScrapedMetadataField(title, 512)
 	description = SanitizeScrapedMetadataField(description, 2000)
+	body = NormalizeMarkdownFencesAndHTML(body)
 	if title != "" && strings.TrimSpace(body) != "" && firstH1Offset(body) < 0 {
 		body = "# " + title + "\n\n" + strings.TrimLeft(body, "\r\n")
 	}
 	return title, description, body
+}
+
+// IsRawMarkdownTextReply reports whether rawURL and contentType identify a raw Markdown document served as text/plain
+// or with no content type (such as raw.githubusercontent.com README.md or /llms.txt).
+func IsRawMarkdownTextReply(rawURL, contentType string) bool {
+	ct := strings.ToLower(strings.TrimSpace(contentType))
+	if ct != "" && !strings.Contains(ct, "text/plain") && !strings.Contains(ct, "markdown") {
+		return false
+	}
+	u, err := url.Parse(strings.TrimSpace(rawURL))
+	if err != nil {
+		return false
+	}
+	p := strings.ToLower(strings.TrimSpace(u.Path))
+	return strings.HasSuffix(p, ".md") || strings.HasSuffix(p, ".mdx") || strings.HasSuffix(p, ".markdown") ||
+		strings.HasSuffix(p, "/llms.txt") || strings.HasSuffix(p, "/llms-full.txt")
 }

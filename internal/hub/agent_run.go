@@ -110,14 +110,31 @@ func (h *RouteHandler) runAgentLater(ctx context.Context, run agentRun) (map[str
 	run.hdr = run.hdr.Clone()
 	run.onStart = func(rec agentloop.AgentRunRecord) { reply(agentloop.StartedReply(rec), http.StatusAccepted) }
 	runCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), maxJobRuntime)
-	if !h.jobs.add() {
+	key := "agent:" + run.id
+	job := &liveJob{
+		rec:    AsyncJobRecord{Kind: "agent", ID: run.id, OwnerID: run.p.EffectiveOwnerID(), Status: jobProcessing},
+		cancel: cancel,
+		done:   make(chan struct{}),
+	}
+	h.jobs.mu.Lock()
+	if h.jobs.ctx.Err() != nil {
+		h.jobs.mu.Unlock()
 		cancel()
 		h.agents.end(run.id)
 		return map[string]any{"ok": false, "error": "hub_unavailable"}, http.StatusServiceUnavailable
 	}
+	h.jobs.live[key] = job
+	h.jobs.wg.Add(1)
+	h.jobs.mu.Unlock()
 	stopWatch := context.AfterFunc(h.jobs.ctx, cancel)
 	go func() {
 		defer h.jobs.wg.Done()
+		defer func() {
+			h.jobs.mu.Lock()
+			delete(h.jobs.live, key)
+			h.jobs.mu.Unlock()
+			close(job.done)
+		}()
 		defer cancel()
 		defer stopWatch()
 		defer h.agents.end(run.id)
@@ -143,6 +160,9 @@ func (h *RouteHandler) runAgentLater(ctx context.Context, run agentRun) (map[str
 // runAgent runs to the end and tells the webhook.
 func (h *RouteHandler) runAgent(ctx context.Context, run agentRun) (*agentloop.AgentRunRecord, *agentloop.AgentRefusal) {
 	owner := run.p.EffectiveOwnerID()
+	if run.plan.Private {
+		ctx = withSuppressHistory(ctx)
+	}
 	var hook *crawljob.Webhook
 	if w := run.plan.Webhook; w != nil {
 		hook = &crawljob.Webhook{URL: w.URL, Secret: w.Secret}
@@ -152,6 +172,18 @@ func (h *RouteHandler) runAgent(ctx context.Context, run agentRun) (*agentloop.A
 	}
 	hasBegun := false
 	store := func(rec *agentloop.AgentRunRecord) {
+		if j := h.jobs.find("agent", rec.ID, owner); j != nil {
+			if !j.update(func(r *AsyncJobRecord) {
+				r.Status = string(rec.Status)
+				r.Total = rec.MaxSteps
+				r.Completed = rec.StepsUsed
+				r.Payload = structToMap(rec)
+				r.CreatedAtMs = rec.CreatedAt
+				r.UpdatedAtMs = rec.UpdatedAt
+			}) {
+				rec.Status = agentloop.StatusCancelled
+			}
+		}
 		if !rec.ZeroDataRetention {
 			h.storeAgentRun(ctx, rec, owner)
 		}
@@ -227,7 +259,11 @@ func (h *RouteHandler) agentCall(ctx context.Context, c agentloop.ResearchCall, 
 		// The model reads a long page on from its stored copy.
 		md := strField(body["markdown"])
 		if status == http.StatusOK && !req.Ephemeral && md != "" && strField(body["markdownArtifactId"]) == "" && strField(body["artifactId"]) == "" {
-			body["markdownArtifactId"] = h.persistArtifact(ctx, md, ownerID, "public")
+			vis := "public"
+			if strField(body["visibility"]) == "private" || req.Visibility == "private" || ownerID != "owner" {
+				vis = "private"
+			}
+			body["markdownArtifactId"] = h.persistArtifact(ctx, md, ownerID, vis)
 		}
 		return reply(body, via, status)
 	case "interact":
@@ -280,6 +316,9 @@ func (h *RouteHandler) agentRun(ctx context.Context, id, ownerID string) (*agent
 	b, err := json.Marshal(job.Payload)
 	if err != nil || json.Unmarshal(b, &rec) != nil {
 		return nil, false
+	}
+	if job.Status == string(agentloop.StatusCancelled) {
+		rec.Status = agentloop.StatusCancelled
 	}
 	if (rec.Status == agentloop.StatusProcessing || rec.Status == agentloop.StatusQueued) && !h.agents.has(id) {
 		rec.Status, rec.StopReason, rec.Error = agentloop.StatusFailed, agentloop.StopFailed, interruptedJobErrorText

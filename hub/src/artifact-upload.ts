@@ -230,23 +230,25 @@ export async function handleAgentArtifactUpload(params: {
     times.done('r2');
     return times.addTo(res);
   }
-  await confirm();
-  times.done('confirm');
 
   const key = r2ArtifactKey(retention, blobSha256);
-  const stored = (copy: StoredCopy, step: string, isNew = false): Response => {
+  // Confirm with the job DO only after R2 dedupe/put succeeds, and always honor its refusal so failed puts never record state.
+  const finishStored = async (copy: StoredCopy, step: string, isNew = false): Promise<Response> => {
+    times.done(step);
+    const confirmed = await confirm();
+    times.done('confirm');
+    if (!confirmed.ok) return refuse(confirmed);
     if (copy.uploadedAt !== undefined) recentUploads.set(copy.key, copy.uploadedAt);
     rememberDecodedArtifact(bucket, { retention: copy.retention, blobSha256, contentSha256, bytes: content }, now);
-    times.done(step);
     return times.addTo(Response.json({ ok: true, stored: isNew, deduplicated: !isNew, key: copy.key }));
   };
 
   const uploadedAt = recentUploads.get(key);
-  if (uploadedAt !== undefined && now - uploadedAt < claim.rewriteAfterMs[retention]) return stored({ key, retention, uploadedAt }, 'cache');
+  if (uploadedAt !== undefined && now - uploadedAt < claim.rewriteAfterMs[retention]) return finishStored({ key, retention, uploadedAt }, 'cache');
   const row = await rowLookup;
   if (metaDb) times.done('meta');
   const copy = await findCopy(bucket, row, blobSha256, claim, now);
-  if (copy.fresh) return stored(copy.fresh, 'r2head');
+  if (copy.fresh) return finishStored(copy.fresh, 'r2head');
 
   try {
     const put = await bucket.put(key, gzip, {
@@ -256,7 +258,7 @@ export async function handleAgentArtifactUpload(params: {
       customMetadata: { contentSha256, contentBytes: String(contentBytes), retention },
     });
     // Null: the object was there after all, of unknown age.
-    return stored({ key, retention, ...(put ? { uploadedAt: now } : {}) }, 'r2', put !== null);
+    return finishStored({ key, retention, ...(put ? { uploadedAt: now } : {}) }, 'r2', put !== null);
   } catch (e) {
     const putErr = callCoreWasm<{ checksumMismatch: boolean; status: number; code: string; message: string }>('upload_put_error', {
       message: (e instanceof Error ? e.message : String(e)).slice(0, 1024),
@@ -264,7 +266,7 @@ export async function handleAgentArtifactUpload(params: {
     if (putErr.checksumMismatch) return Response.json({ error: putErr.code, message: putErr.message }, { status: putErr.status });
     // Two nodes may write the same object at once. If one of them managed, both are done.
     const other = await headQuietly(bucket, key);
-    if (other) return stored({ key, retention, uploadedAt: other.uploaded.getTime() }, 'r2head');
+    if (other) return finishStored({ key, retention, uploadedAt: other.uploaded.getTime() }, 'r2head');
     return Response.json({ error: putErr.code, message: putErr.message }, { status: putErr.status });
   }
 }
@@ -292,26 +294,25 @@ async function storeSetPart(p: {
     if (!index.ok) return Response.json({ error: index.error, message: index.message }, { status: index.status });
     part = { setIndex: { summary: index.summary, blocks: index.blockTuples } };
   }
-  // The job records a block before it can be listed, and accepts an index only when it recorded every block in it.
-  const confirmed = await p.confirm({ setPart: kind, ...part });
-  if (!confirmed.ok) return Response.json({ error: confirmed.error }, { status: confirmed.status });
-
   const key = r2SetPartKey(kind, retention, blobSha256, p.userId);
   // Its own entry: for an ordinary artifact the time is when it was last seen, not when it was last written.
   const writtenKey = `set-part:${key}`;
   const writtenAt = recentUploads.get(writtenKey);
-  if (writtenAt !== undefined && now - writtenAt < rewriteAfterMs[retention]) {
-    return Response.json({ ok: true, stored: false, deduplicated: true });
+  const fresh = writtenAt !== undefined && now - writtenAt < rewriteAfterMs[retention];
+  if (!fresh) {
+    try {
+      await bucket.put(key, p.gzip, {
+        sha256: blobSha256,
+        httpMetadata: { contentType: 'application/gzip' },
+        customMetadata: { contentSha256, contentBytes: String(content.byteLength), retention },
+      });
+    } catch {
+      return Response.json({ error: 'r2_put_failed' }, { status: 503 });
+    }
+    recentUploads.set(writtenKey, now);
   }
-  try {
-    await bucket.put(key, p.gzip, {
-      sha256: blobSha256,
-      httpMetadata: { contentType: 'application/gzip' },
-      customMetadata: { contentSha256, contentBytes: String(content.byteLength), retention },
-    });
-  } catch {
-    return Response.json({ error: 'r2_put_failed' }, { status: 503 });
-  }
-  recentUploads.set(writtenKey, now);
-  return Response.json({ ok: true, stored: true, deduplicated: false });
+  // Confirm with the job DO only after R2 holds the object, so a failed put never registers missing blocks/sets.
+  const confirmed = await p.confirm({ setPart: kind, ...part });
+  if (!confirmed.ok) return Response.json({ error: confirmed.error }, { status: confirmed.status });
+  return Response.json({ ok: true, stored: !fresh, deduplicated: fresh });
 }

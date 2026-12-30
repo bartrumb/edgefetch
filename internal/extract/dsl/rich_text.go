@@ -56,6 +56,9 @@ func readRichTextField(nd *htmlNode, spec CSSRichTextSpec, hctx *htmlReadContext
 	if hasHTMLTagProbe(trimmed) && hctx.htmlToMDNoImages != nil {
 		md, _ := hctx.htmlToMDNoImages(trimmed, hctx.baseURL)
 		if md = strings.TrimSpace(md); md != "" {
+			if maxChars >= 24 {
+				return TruncateProseUTF16WordEllipsis(md, maxChars)
+			}
 			return sliceUTF16UnitsMax(md, maxChars)
 		}
 	}

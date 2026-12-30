@@ -23,6 +23,7 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/classify"
 	"github.com/bartrumb/edgefetch/v2/internal/crawl"
 	"github.com/bartrumb/edgefetch/v2/internal/extract"
+	"github.com/bartrumb/edgefetch/v2/internal/fleet"
 	"github.com/bartrumb/edgefetch/v2/internal/nodecall"
 	"github.com/coder/websocket"
 )
@@ -58,7 +59,7 @@ func (s *Server) pickAgent(job agent.JobShape, host, preferredSite string, needs
 	if len(exclude) > 0 {
 		tried = [][]string{slices.Collect(maps.Keys(exclude))}
 	}
-	plan := s.assignRound([]nodecall.Request{req}, []int{0}, tried, preferredSite, time.Time{}, nil, time.Time{})
+	plan := s.assignRound([]nodecall.Request{req}, []int{0}, tried, preferredSite, time.Time{}, nil, time.Time{}, 0)
 	if len(plan.claimed) == 0 {
 		return nil, nil
 	}
@@ -1238,13 +1239,14 @@ func TestTargetAgentWaitsForBusyNodeWhenFallbackCrawlerConfigured(t *testing.T) 
 	}
 
 	// Sub-case B: target="auto" with FallbackCrawler configured still spills over immediately to local-hub when all nodes are busy.
-	// A 1s context timeout with MaxSeconds=10 ensures any accidental 10s busy-wait expires autoCtx before local runs.
+	// A 3s context timeout with MaxSeconds=10 allows the 1s cross-call politeness pause from Sub-case A while ensuring any
+	// accidental 10s busy-wait expires autoCtx before local runs.
 	sess1.mu.Lock()
 	sess1.running = append(sess1.running, busy1)
 	sess1.mu.Unlock()
 	defer sess1.release(busy1)
 
-	autoCtx, cancelAuto := context.WithTimeout(context.Background(), time.Second)
+	autoCtx, cancelAuto := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancelAuto()
 	replyAuto, viaAuto, statusAuto, errAuto := h.DispatchOrFallback(autoCtx, crawl.FetchCall{
 		MaxSeconds: 10,
@@ -1269,5 +1271,78 @@ func TestNodeDispatchFloorsPauseMsAtDefault(t *testing.T) {
 	part := d.partFor([]int{0})
 	if part.Options.PauseMs != int(nodecall.DefaultPauseMs) {
 		t.Fatalf("partFor PauseMs = %d, want %d", part.Options.PauseMs, nodecall.DefaultPauseMs)
+	}
+}
+
+func TestAssignRoundRecordsDispatchPacingAndClearsOnUnreached(t *testing.T) {
+	now := time.Unix(1_700_000_000, 0)
+	h := &Server{
+		agents:       map[string]*agentSession{},
+		cooldowns:    map[string]time.Time{},
+		hostWaits:    map[string]time.Time{},
+		hostPaceOnly: map[string]time.Time{},
+		affinities:   map[string]affinityEntry{},
+		siteStats:    map[string]fleet.Stats{},
+		now:          func() time.Time { return now },
+	}
+	sess := &agentSession{siteID: "one", maxJobs: 4}
+	h.agents["one"] = sess
+
+	reqs := []nodecall.Request{{Host: "shop.example.com"}}
+	plan1 := h.assignRound(reqs, []int{0}, nil, "", now.Add(10*time.Second), nil, now, 0)
+	if len(plan1.claimed) != 1 {
+		t.Fatalf("first assignRound claimed %d batches, want 1", len(plan1.claimed))
+	}
+	// Release slot so plan2 proves dispatch-time hostWaits (not slot busyness) paces the second request.
+	sess.release(plan1.claimed[0].slot)
+	// Dispatch-time pacing must block a second concurrent request to the same host even before the first replies.
+	plan2 := h.assignRound(reqs, []int{0}, nil, "", now.Add(10*time.Second), nil, now, 0)
+	if len(plan2.claimed) != 0 || plan2.waitUntil.IsZero() || !plan2.waitUntil.After(now) {
+		t.Fatalf("second concurrent assignRound should wait on hostWaits, got claimed=%d waitUntil=%v", len(plan2.claimed), plan2.waitUntil)
+	}
+	// A dial/transport failure (Status == 0, never reached the origin) must clear the dispatch-time polite-only pause.
+	h.rememberVerdicts(sess, reqs, []int{0}, []crawl.Result{{Status: 0, Outcome: classify.OutcomeError}}, []nodecall.Judged{{Verdict: nodecall.Verdict{Unpin: true}}})
+	planAfter := h.assignRound(reqs, []int{0}, nil, "", now.Add(10*time.Second), nil, now, 0)
+	if len(planAfter.claimed) != 1 {
+		t.Fatalf("assignRound after unreached Status=0 failure should proceed immediately, got claimed=%d waitUntil=%v", len(planAfter.claimed), planAfter.waitUntil)
+	}
+}
+
+func TestAssignRoundStickyAffinitySharedAcrossWWWAndRespectsPauseMs(t *testing.T) {
+	now := time.Unix(1_700_000_000, 0)
+	h := &Server{
+		agents:       map[string]*agentSession{},
+		cooldowns:    map[string]time.Time{},
+		hostWaits:    map[string]time.Time{},
+		hostPaceOnly: map[string]time.Time{},
+		affinities:   map[string]affinityEntry{},
+		siteStats:    map[string]fleet.Stats{},
+		now:          func() time.Time { return now },
+	}
+	h.agents["node-a"] = &agentSession{siteID: "node-a", maxJobs: 4, publicIP: "198.51.100.1"}
+	h.agents["node-b"] = &agentSession{siteID: "node-b", maxJobs: 4, publicIP: "198.51.100.2"}
+
+	// First request to www.shop.example.com with pauseMs=3000 must populate canonical apex affinity and record 3s hostWaits.
+	plan1 := h.assignRound([]nodecall.Request{{Host: "www.shop.example.com"}}, []int{0}, nil, "", now.Add(10*time.Second), nil, now, 3000)
+	if len(plan1.claimed) != 1 {
+		t.Fatalf("first assignRound claimed %d batches, want 1", len(plan1.claimed))
+	}
+	pinnedSite := plan1.claimed[0].sess.siteID
+	if got := h.affinities["shop.example.com"].siteID; got != pinnedSite {
+		t.Fatalf("affinities[shop.example.com] = %q, want %q", got, pinnedSite)
+	}
+	if gotWait := h.hostWaits["www.shop.example.com"].Sub(now); gotWait != 3*time.Second {
+		t.Fatalf("hostWaits[www.shop.example.com] = %v, want 3s", gotWait)
+	}
+	plan1.claimed[0].sess.release(plan1.claimed[0].slot)
+
+	// Mark pinnedSite as more recently used so without sticky affinity the other node would be picked.
+	h.siteStats[pinnedSite] = fleet.Stats{LastJobAt: now.Add(time.Minute).UnixMilli()}
+	plan2 := h.assignRound([]nodecall.Request{{Host: "shop.example.com"}}, []int{0}, nil, "", now.Add(10*time.Second), nil, now, 0)
+	if len(plan2.claimed) != 1 {
+		t.Fatalf("second assignRound claimed %d batches, want 1", len(plan2.claimed))
+	}
+	if got := plan2.claimed[0].sess.siteID; got != pinnedSite {
+		t.Fatalf("apex shop.example.com routed to %q, want sticky pinned node %q", got, pinnedSite)
 	}
 }

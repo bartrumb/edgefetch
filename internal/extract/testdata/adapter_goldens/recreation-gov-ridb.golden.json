@@ -91,7 +91,7 @@
     "doc": {
       "title": "Upper Pines Campground",
       "description": "Upper Pines Campground sits in the heart of Yosemite Valley at 4,000 feet elevation.",
-      "markdown": "# Upper Pines Campground\n\n- **Fee / Price**: 36.00 USD\n- **Rating**: 4.8 (642 reviews)\n- **Coordinates**: 37.7369, -119.5644\n\nUpper Pines Campground sits in the heart of Yosemite Valley at 4,000 feet elevation.\n\nReservations are required year-round for all campsites in Yosemite Valley.",
+      "markdown": "# Upper Pines Campground\n\n- **Fee / Price**: 36.00 USD\n- **Rating**: 4.8 (642 reviews)\n- **Coordinates**: 37.7369, -119.5644\n\nReservations are required year-round for all campsites in Yosemite Valley.",
       "links": [
         "https://www.recreation.gov/camping/gateways/2592"
       ],
@@ -108,7 +108,7 @@
       "returned": 1,
       "truncated": false
     },
-    "damaged": "fc6f3ccd6a7a76e1"
+    "damaged": "edc7f315fe2efff3"
   },
   {
     "fixture": "html-fallback.json",

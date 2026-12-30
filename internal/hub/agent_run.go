@@ -9,6 +9,7 @@ import (
 
 	"github.com/bartrumb/edgefetch/v2/internal/agentloop"
 	"github.com/bartrumb/edgefetch/v2/internal/crawljob"
+	"github.com/bartrumb/edgefetch/v2/internal/mcpfed"
 	"github.com/bartrumb/edgefetch/v2/internal/otel"
 )
 
@@ -66,7 +67,8 @@ func (h *RouteHandler) ExecuteAgent(
 		h.agents.end(id)
 		return agentloop.RefusalReply(*refusal), refusal.Status
 	}
-	run := agentRun{id: id, plan: plan, hdr: hdr, p: p, onEvent: onEvent}
+	keepsNothing := boolField(payload["ephemeral"]) || boolField(payload["zeroDataRetention"])
+	run := agentRun{id: id, plan: plan, hdr: hdr, p: p, ephemeral: keepsNothing, onEvent: onEvent}
 	if plan.Answer == "later" {
 		return h.runAgentLater(ctx, run)
 	}
@@ -88,13 +90,31 @@ func (h *RouteHandler) checkAgentURL(raw string) agentloop.PublicURLCheckResult 
 
 // agentRun is one run of a checked request.
 type agentRun struct {
-	id      string
-	plan    agentloop.AgentPlan
-	hdr     http.Header
-	p       AuthPrincipal
-	onEvent func(string, map[string]any)
+	id        string
+	plan      agentloop.AgentPlan
+	hdr       http.Header
+	p         AuthPrincipal
+	ephemeral bool
+	onEvent   func(string, map[string]any)
 	// onStart is called once, with the record of a run that has begun.
 	onStart func(agentloop.AgentRunRecord)
+}
+
+type agentRunMCP struct {
+	wishes  agentloop.MCPWishes
+	servers []mcpfed.StoredMCPServerRow
+	enabled bool
+}
+
+func (m *agentRunMCP) serverIDSet() map[string]bool {
+	if m == nil || len(m.servers) == 0 {
+		return nil
+	}
+	out := make(map[string]bool, len(m.servers))
+	for _, s := range m.servers {
+		out[s.ID] = true
+	}
+	return out
 }
 
 // runAgentLater answers with the ID of the run as soon as it has begun. The run outlives its request and ends when it is
@@ -111,10 +131,14 @@ func (h *RouteHandler) runAgentLater(ctx context.Context, run agentRun) (map[str
 	run.onStart = func(rec agentloop.AgentRunRecord) { reply(agentloop.StartedReply(rec), http.StatusAccepted) }
 	runCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), maxJobRuntime)
 	key := "agent:" + run.id
+	keepNothing := run.ephemeral ||
+		(run.plan.Question != nil && run.plan.Question.ZeroDataRetention) ||
+		(run.plan.Research != nil && run.plan.Research.ZeroDataRetention)
 	job := &liveJob{
-		rec:    AsyncJobRecord{Kind: "agent", ID: run.id, OwnerID: run.p.EffectiveOwnerID(), Status: jobProcessing},
-		cancel: cancel,
-		done:   make(chan struct{}),
+		rec:         AsyncJobRecord{Kind: "agent", ID: run.id, OwnerID: run.p.EffectiveOwnerID(), Status: jobProcessing},
+		cancel:      cancel,
+		done:        make(chan struct{}),
+		keepNothing: keepNothing,
 	}
 	h.jobs.mu.Lock()
 	if h.jobs.ctx.Err() != nil {
@@ -160,9 +184,10 @@ func (h *RouteHandler) runAgentLater(ctx context.Context, run agentRun) (map[str
 // runAgent runs to the end and tells the webhook.
 func (h *RouteHandler) runAgent(ctx context.Context, run agentRun) (*agentloop.AgentRunRecord, *agentloop.AgentRefusal) {
 	owner := run.p.EffectiveOwnerID()
-	if run.plan.Private {
+	if run.plan.Private || run.ephemeral {
 		ctx = withSuppressHistory(ctx)
 	}
+	ctx = WithPrincipal(ctx, run.p)
 	var hook *crawljob.Webhook
 	if w := run.plan.Webhook; w != nil {
 		hook = &crawljob.Webhook{URL: w.URL, Secret: w.Secret}
@@ -184,7 +209,7 @@ func (h *RouteHandler) runAgent(ctx context.Context, run agentRun) (*agentloop.A
 				rec.Status = agentloop.StatusCancelled
 			}
 		}
-		if !rec.ZeroDataRetention {
+		if !rec.ZeroDataRetention && !run.ephemeral {
 			h.storeAgentRun(ctx, rec, owner)
 		}
 		if hasBegun {
@@ -202,12 +227,27 @@ func (h *RouteHandler) runAgent(ctx context.Context, run agentRun) (*agentloop.A
 	if run.plan.LLM != nil {
 		transport = h.llmTransportFor(ctx, *run.plan.LLM)
 	}
+	var runMCP *agentRunMCP
+	if run.plan.Research != nil && run.plan.MCP != nil && len(run.plan.MCP.Selectors) > 0 {
+		runMCP = &agentRunMCP{wishes: *run.plan.MCP, enabled: true}
+		if h.deps.ListConnectedMcp != nil && run.p.HasScope("mcp:call") {
+			if connected, err := h.deps.ListConnectedMcp(ctx, owner); err == nil && len(connected) > 0 {
+				rows := h.connectedRows(connected, owner)
+				selected, routed := agentloop.ServersForRun(rows, *run.plan.MCP, owner, run.plan.Research.Prompt, run.plan.Research.SeedURLs)
+				runMCP.servers = selected
+				var specs []agentloop.ConnectedMCPServerSpec
+				convertJSON(selected, &specs)
+				run.plan.Research.ConnectedMCPs = specs
+				run.plan.Research.RoutedMCPs = routed
+			}
+		}
+	}
 	var rec *agentloop.AgentRunRecord
 	var refusal *agentloop.AgentRefusal
 	host := agentloop.ResearchHost{
 		LLMConfig: run.plan.LLM, LLMTransport: transport, OnPersist: store, OnEvent: run.onEvent,
 		Call: func(ctx context.Context, c agentloop.ResearchCall) agentloop.ResearchReply {
-			return h.agentCall(ctx, c, run.hdr, run.p)
+			return h.agentCallWithRun(ctx, c, run.hdr, run.p, runMCP, run.ephemeral)
 		},
 		IsCancelled: h.agentCancelled(ctx, run.id, owner),
 	}
@@ -234,8 +274,7 @@ func (h *RouteHandler) runAgent(ctx context.Context, run agentRun) (*agentloop.A
 	return rec, nil
 }
 
-// agentCall performs one request of a run. Bodies pass through JSON, so the run sees what a caller of /v1 would.
-func (h *RouteHandler) agentCall(ctx context.Context, c agentloop.ResearchCall, hdr http.Header, p AuthPrincipal) agentloop.ResearchReply {
+func (h *RouteHandler) agentCallWithRun(ctx context.Context, c agentloop.ResearchCall, hdr http.Header, p AuthPrincipal, runMCP *agentRunMCP, ephemeral bool) agentloop.ResearchReply {
 	ownerID := p.EffectiveOwnerID()
 	reply := func(body any, via string, status int) agentloop.ResearchReply {
 		return agentloop.ResearchReply{Status: status, Via: via, Body: structToMap(body)}
@@ -249,13 +288,67 @@ func (h *RouteHandler) agentCall(ctx context.Context, c agentloop.ResearchCall, 
 	}
 
 	switch c.Op {
+	case "query_mcp":
+		argsJSON, _ := json.Marshal(c.Payload)
+		var servers []mcpfed.StoredMCPServerRow
+		enabled := false
+		if runMCP != nil {
+			servers, enabled = runMCP.servers, runMCP.enabled
+		}
+		q := agentloop.AskServers(argsJSON, servers, ownerID, enabled)
+		if q.Server != nil && h.deps.ListConnectedMcp != nil {
+			currentServers, _ := h.deps.ListConnectedMcp(ctx, ownerID)
+			currentRows := h.connectedRows(currentServers, ownerID)
+			stillLive := false
+			for _, row := range currentRows {
+				if row.UserID == q.Server.OwnerID && strings.EqualFold(row.Slug, q.Server.Slug) && row.ID == q.Server.ID && row.Enabled {
+					stillLive = true
+					break
+				}
+			}
+			if !stillLive {
+				return agentloop.ResearchReply{Status: http.StatusOK, MCP: q.Gone}
+			}
+		}
+		if q.Answer != nil {
+			return agentloop.ResearchReply{Status: http.StatusOK, MCP: q.Answer}
+		}
+		callPayload := map[string]any{
+			"action": q.Call.Action,
+			"server": q.Call.Server,
+			"tool":   q.Call.Tool,
+		}
+		if len(q.Call.Arguments) > 0 {
+			var argsObj map[string]any
+			if json.Unmarshal(q.Call.Arguments, &argsObj) == nil && argsObj != nil {
+				callPayload["arguments"] = argsObj
+			}
+		}
+		if runMCP != nil && len(runMCP.wishes.AllowedTools) > 0 {
+			callPayload["allowedMcpTools"] = runMCP.wishes.AllowedTools
+		}
+		qReply := h.queryConnectedServers(ctx, callPayload, p, "")
+		rawBody, _ := mcpfed.MarshalUnescapedJSON(qReply.Body)
+		ans := agentloop.ServerAnswered(*q.Server, *q.Call, qReply.Status, rawBody)
+		return agentloop.ResearchReply{Status: qReply.Status, MCP: &ans}
 	case "scrape":
 		var req ScrapeRequest
 		b, _ := json.Marshal(c.Payload)
 		if err := json.Unmarshal(b, &req); err != nil {
 			return reply(map[string]any{"ok": false, "error": "invalid_request", "message": err.Error()}, "", http.StatusBadRequest)
 		}
-		body, via, status := h.ExecuteScrape(ctx, req, hdr, ownerID)
+		if ephemeral || c.KeepNothing {
+			req.Ephemeral = true
+		}
+		if runMCP != nil && len(runMCP.servers) > 0 {
+			if page, ok := h.tryScrapeViaConnectedMcp(ctx, p, req.URL, firstNonEmpty(c.Query, req.Query), runMCP.wishes.PreferMCP, runMCP.serverIDSet(), runMCP.wishes.AllowedTools); ok {
+				ans := agentloop.ServerReadPage(req.URL, *page)
+				return agentloop.ResearchReply{Status: http.StatusOK, Via: page.Via, MCP: &ans}
+			}
+		}
+		disableAutoMCP := false
+		req.UseConnectedMcp = &disableAutoMCP
+		body, via, status := h.ExecuteScrape(WithPrincipal(ctx, p), req, hdr, ownerID)
 		// The model reads a long page on from its stored copy.
 		md := strField(body["markdown"])
 		if status == http.StatusOK && !req.Ephemeral && md != "" && strField(body["markdownArtifactId"]) == "" && strField(body["artifactId"]) == "" {

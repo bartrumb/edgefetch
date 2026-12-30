@@ -49,14 +49,15 @@ func inputProblem(code, message string) map[string]any {
 }
 
 var (
-	reURLScheme    = newLazyRegexp(`(?i)^https?://`)
-	rePathOnward   = newLazyRegexp(`/.*$`)
-	reDomainName   = newLazyRegexp(`(?i)^[a-z0-9.-]+\.[a-z]{2,}$`)
-	reIcimsCursor  = newLazyRegexp(`(?i)^pr=([0-9]+)$`)
-	reBoardCursor  = newLazyRegexp(`(?i)^board:([0-9]+)$`)
-	reMatchCursor  = newLazyRegexp(`(?i)^match:([0-9]+)$`)
-	reOnlyDigits   = newLazyRegexp(`^[0-9]+$`)
-	remoteLocation = map[string]bool{"remote": true, "anywhere": true, "work from home": true, "wfh": true}
+	reURLScheme        = newLazyRegexp(`(?i)^https?://`)
+	rePathOnward       = newLazyRegexp(`/.*$`)
+	reDomainName       = newLazyRegexp(`(?i)^[a-z0-9.-]+\.[a-z]{2,}$`)
+	reIcimsCursor      = newLazyRegexp(`(?i)^pr=([0-9]+)$`)
+	reBoardMatchCursor = newLazyRegexp(`(?i)^board:([0-9]+):match:([0-9]+)$`)
+	reBoardCursor      = newLazyRegexp(`(?i)^board:([0-9]+)$`)
+	reMatchCursor      = newLazyRegexp(`(?i)^match:([0-9]+)$`)
+	reOnlyDigits       = newLazyRegexp(`^[0-9]+$`)
+	remoteLocation     = map[string]bool{"remote": true, "anywhere": true, "work from home": true, "wfh": true}
 )
 
 // boundedText reads a text field. ok is false when it is too long.
@@ -168,6 +169,12 @@ func (in *callInput) readPosition(payload map[string]any) {
 	if f, isNum := number(payload["boardOffset"]); isNum && f >= 0 {
 		in.boardOffset = int(min(10000, math.Floor(f)))
 		in.hasBoardOffset = true
+	} else if m := reBoardMatchCursor.FindStringSubmatch(cursor); m != nil {
+		n, err := strconv.Atoi(m[1])
+		if err != nil {
+			n = 10000
+		}
+		in.boardOffset = min(10000, n)
 	} else if m := reBoardCursor.FindStringSubmatch(cursor); m != nil {
 		n, err := strconv.Atoi(m[1])
 		if err != nil {
@@ -183,6 +190,12 @@ func (in *callInput) readPosition(payload map[string]any) {
 	}
 	if f, isNum := number(payload["offset"]); isNum && f >= 0 {
 		in.offset = int(min(10000, math.Floor(f)))
+	} else if m := reBoardMatchCursor.FindStringSubmatch(cursor); m != nil {
+		n, err := strconv.Atoi(m[2])
+		if err != nil {
+			n = 10000
+		}
+		in.offset = min(10000, n)
 	} else if m := reMatchCursor.FindStringSubmatch(cursor); m != nil {
 		n, err := strconv.Atoi(m[1])
 		if err != nil {

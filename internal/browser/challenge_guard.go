@@ -53,10 +53,10 @@ func fetchPatterns(withRequests, signDocs bool) []map[string]any {
 func (s *retainedSession) ensureChallengeGuard(ctx context.Context, cdp *cdpConn) error {
 	s.startEventObserver(cdp)
 	s.mu.Lock()
-	on := s.fetchEnabled || s.challengeGuardOn
+	pauseDocReqs := s.renderer != nil && (s.renderer.signsDocuments() || s.renderer.CheckRobots != nil)
+	on := s.fetchEnabled || (s.challengeGuardOn && (!pauseDocReqs || s.docRequestGuardOn))
 	s.challengeGuardOn = true
 	cdpSID := s.cdpSessionID
-	pauseDocReqs := s.renderer != nil && (s.renderer.signsDocuments() || s.renderer.CheckRobots != nil)
 	if pauseDocReqs {
 		s.docRequestGuardOn = true
 	}
@@ -84,7 +84,7 @@ func (s *retainedSession) ensureActionDocumentRobotsGuard(ctx context.Context, c
 	}
 	s.startEventObserver(cdp)
 	s.mu.Lock()
-	already := s.fetchEnabled || s.docRequestGuardOn || s.renderer.signsDocuments()
+	already := s.fetchEnabled || s.docRequestGuardOn
 	cdpSID := s.cdpSessionID
 	s.mu.Unlock()
 	if already {
@@ -374,7 +374,9 @@ func (r *Renderer) runBrowserDocumentGuard(cdp *cdpConn, events <-chan cdpEvent,
 					ResponseStatusCode  int    `json:"responseStatusCode"`
 					ResponseErrorReason string `json:"responseErrorReason"`
 					Request             struct {
-						URL string `json:"url"`
+						URL     string         `json:"url"`
+						Method  string         `json:"method"`
+						Headers map[string]any `json:"headers"`
 					} `json:"request"`
 				}
 				if json.Unmarshal(ev.Params, &paused) != nil || paused.RequestID == "" {
@@ -388,7 +390,8 @@ func (r *Renderer) runBrowserDocumentGuard(cdp *cdpConn, events <-chan cdpEvent,
 				openerID, isPopup := popupOpeners[paused.FrameID]
 				mu.Unlock()
 				mainSess := r.sessionByTarget(paused.FrameID)
-				go func(reqID, frameID, reqURL, opener string, popup bool, sess *retainedSession) {
+				isDoc := paused.ResourceType == "" || strings.EqualFold(paused.ResourceType, "Document")
+				go func(reqID, frameID, reqURL, reqMethod string, reqHeaders map[string]any, docReq bool, opener string, popup bool, sess *retainedSession) {
 					if popup {
 						if err := r.checkStandaloneDocumentRequest(reqURL); err != nil {
 							if osess := r.sessionByTarget(opener); osess != nil {
@@ -412,7 +415,11 @@ func (r *Renderer) runBrowserDocumentGuard(cdp *cdpConn, events <-chan cdpEvent,
 							})
 							return
 						}
-						replyToPausedRequest(cdp, "", "Fetch.continueRequest", map[string]any{"requestId": reqID})
+						params := map[string]any{"requestId": reqID}
+						if docReq {
+							params = r.signedDocumentContinueParams(reqID, reqMethod, reqURL, reqHeaders)
+						}
+						replyToPausedRequest(cdp, "", "Fetch.continueRequest", params)
 						return
 					}
 					// Child iframe, OOPIF, or a popup whose Target.targetCreated has not yet been processed.
@@ -436,8 +443,12 @@ func (r *Renderer) runBrowserDocumentGuard(cdp *cdpConn, events <-chan cdpEvent,
 						})
 						return
 					}
-					replyToPausedRequest(cdp, "", "Fetch.continueRequest", map[string]any{"requestId": reqID})
-				}(paused.RequestID, paused.FrameID, paused.Request.URL, openerID, isPopup, mainSess)
+					params := map[string]any{"requestId": reqID}
+					if docReq {
+						params = r.signedDocumentContinueParams(reqID, reqMethod, reqURL, reqHeaders)
+					}
+					replyToPausedRequest(cdp, "", "Fetch.continueRequest", params)
+				}(paused.RequestID, paused.FrameID, paused.Request.URL, paused.Request.Method, paused.Request.Headers, isDoc, openerID, isPopup, mainSess)
 			}
 		}
 	}

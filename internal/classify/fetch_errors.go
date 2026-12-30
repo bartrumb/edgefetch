@@ -3,6 +3,8 @@ package classify
 import (
 	"net/netip"
 	"strings"
+
+	"github.com/bartrumb/edgefetch/v2/internal/publichost"
 )
 
 // What callers are told when a page could not be fetched for one of these reasons.
@@ -18,7 +20,7 @@ var (
 	reSpaces            = newLazyRegexp(`(?i)\s{2,}`)
 	reRedirectDowngrade = newLazyRegexp(`(?i)https-to-http\s+redirect\s+downgrade|scheme_downgrade|redirect\s+downgrade\s+to\s+cleartext\s+http`)
 	reNotPublicTarget   = newLazyRegexp(`(?i)\b(?:blocked_ssrf|ssrf)\b|non-public(?:\s+ip|\s+peer|\s+address)?|metadata\s+(?:ip|endpoint|address|service)|private\s+(?:ip|network|address)|loopback\s+(?:ip|address)|link-local\s+(?:ip|address)|disallowed_url|disallowed\s+redirect\s+target|forbidden\s+redirect\s+target|resolved\s+to\s+(?:a\s+)?(?:private|loopback|link-local|reserved|non-public|internal)`)
-	reIPLiteral         = newLazyRegexp(`(?:\b(?:\d{1,3}\.){3}\d{1,3}\b|\[[0-9a-fA-F:]+\]|(?:[0-9a-fA-F]{0,4}:){2,7}[0-9a-fA-F]{0,4})`)
+	reIPLiteral         = newLazyRegexp(`(?:\[[0-9a-fA-F:.]+\]|\b(?:\d{1,3}\.){3}\d{1,3}\b|(?:[0-9a-fA-F]{0,4}:){2,7}[0-9a-fA-F]{0,4})`)
 	cgnatPrefix         = netip.MustParsePrefix("100.64.0.0/10")
 )
 
@@ -56,6 +58,8 @@ func SSRFAddressClass(message string) string {
 			return "link_local"
 		case addr.Is4() && cgnatPrefix.Contains(addr):
 			return "cgnat"
+		case publichost.IsCloudMetadataAddr(addr):
+			return "link_local"
 		case addr.Is4() && addr.IsPrivate():
 			return "private_rfc1918"
 		case addr.Is6() && addr.IsPrivate():
@@ -70,17 +74,19 @@ func SSRFAddressClass(message string) string {
 	switch {
 	case strings.Contains(lower, "unspecified"):
 		return "unspecified"
-	case strings.Contains(lower, "loopback"):
+	case strings.Contains(lower, "loopback") || strings.Contains(lower, "localhost"):
 		return "loopback"
 	case strings.Contains(lower, "link-local") || strings.Contains(lower, "link_local") || strings.Contains(lower, "metadata"):
 		return "link_local"
 	case strings.Contains(lower, "cgnat"):
 		return "cgnat"
+	case strings.Contains(lower, "multicast"):
+		return "multicast"
 	case strings.Contains(lower, "unique_local"):
 		return "unique_local_ipv6"
 	case strings.Contains(lower, "private_rfc1918") || strings.Contains(lower, "private"):
 		return "private_rfc1918"
-	case strings.Contains(lower, "non-public") || strings.Contains(lower, "non_public"):
+	case strings.Contains(lower, "non-public") || strings.Contains(lower, "non_public") || strings.Contains(lower, "disallowed hostname"):
 		return "non_public"
 	}
 	return ""

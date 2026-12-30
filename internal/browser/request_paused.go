@@ -131,6 +131,8 @@ type pausedRequest struct {
 	FrameID             string `json:"frameId"`
 	ResourceType        string `json:"resourceType"`
 	RedirectedRequestID string `json:"redirectedRequestId"`
+	ResponseStatusCode  int    `json:"responseStatusCode"`
+	ResponseErrorReason string `json:"responseErrorReason"`
 	Initiator           *struct {
 		Type string `json:"type,omitempty"`
 		URL  string `json:"url,omitempty"`
@@ -150,13 +152,31 @@ type pausedRequest struct {
 	loaderID     string // the document it belongs to, when already known
 }
 
+// signedDocumentContinueParams builds Fetch.continueRequest parameters for a Document request,
+// attaching RFC 9421 Web Bot Auth signature headers when document signing is active.
+func (r *Renderer) signedDocumentContinueParams(requestID, method, rawURL string, existingHeaders map[string]any) map[string]any {
+	params := map[string]any{"requestId": requestID}
+	if r != nil && r.signsDocuments() {
+		if sig := r.botSignatureHeaders(method, rawURL); len(sig) > 0 {
+			params["headers"] = mergeCDPRequestHeaders(existingHeaders, sig)
+		}
+	}
+	return params
+}
+
 // handleRequestPaused decides what happens to a paused request: blocked as a tracker, continued as it is, or continued
 // with the caller's headers. Caller headers may hold credentials, so every doubt about where a request comes from or
-// handleOOPIFRequestPaused enforces tracker blocking on cross-origin iframe (OOPIF) subresources
-// without ever injecting main-origin custom headers into child iframe sessions.
+// handleOOPIFRequestPaused enforces tracker blocking, SSRF/robots checks, and Web Bot Auth signing on cross-origin
+// iframe (OOPIF) sessions without ever injecting main-origin custom headers into child iframe sessions.
 func (s *retainedSession) handleOOPIFRequestPaused(cdp *cdpConn, childSID string, rawParams json.RawMessage) {
 	var req pausedRequest
 	if json.Unmarshal(rawParams, &req) != nil || req.RequestID == "" {
+		return
+	}
+	if req.ResponseStatusCode != 0 || req.ResponseErrorReason != "" {
+		go replyToPausedRequest(cdp, childSID, "Fetch.continueRequest", map[string]any{
+			"requestId": req.RequestID,
+		})
 		return
 	}
 	isDoc := strings.EqualFold(req.ResourceType, "Document")
@@ -183,6 +203,8 @@ func (s *retainedSession) handleOOPIFRequestPaused(cdp *cdpConn, childSID string
 				})
 				return
 			}
+			replyToPausedRequest(cdp, childSID, "Fetch.continueRequest", s.renderer.signedDocumentContinueParams(req.RequestID, req.Request.Method, req.Request.URL, req.Request.Headers))
+			return
 		}
 		replyToPausedRequest(cdp, childSID, "Fetch.continueRequest", map[string]any{
 			"requestId": req.RequestID,

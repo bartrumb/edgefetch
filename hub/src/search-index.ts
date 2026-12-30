@@ -156,6 +156,14 @@ export class D1FtsSearchIndex {
     // The first batch also deletes the page's old passages, so that a search never finds both.
     for (let offset = 0; offset === 0 || offset < chunks.length; offset += SEARCH_BATCH_INSERT_LIMIT) {
       if (this.lastKnownDbSizeBytes >= this.maxBytes) {
+        if (offset > 0) {
+          // Roll back partial chunks written in earlier batches so a multi-batch page is never left half-indexed.
+          await this.db
+            .prepare('DELETE FROM chunks WHERE collection_id = ? AND page_id = ?')
+            .bind(collectionId, pageId)
+            .run()
+            .catch(() => undefined);
+        }
         return { status: 'capacity_reached', error: 'search_capacity_reached', dbSizeBytes: this.lastKnownDbSizeBytes };
       }
       const statements = chunks.slice(offset, offset + SEARCH_BATCH_INSERT_LIMIT).map((ch) =>
@@ -181,6 +189,15 @@ export class D1FtsSearchIndex {
       for (const { meta } of await this.db.batch(statements)) {
         rowsWritten += meta?.rows_written ?? 0;
         this.observeMeta(meta);
+      }
+      // Re-check capacity immediately after each non-final batch in a multi-batch write.
+      if (offset + SEARCH_BATCH_INSERT_LIMIT < chunks.length && this.lastKnownDbSizeBytes >= this.maxBytes) {
+        await this.db
+          .prepare('DELETE FROM chunks WHERE collection_id = ? AND page_id = ?')
+          .bind(collectionId, pageId)
+          .run()
+          .catch(() => undefined);
+        return { status: 'capacity_reached', error: 'search_capacity_reached', dbSizeBytes: this.lastKnownDbSizeBytes };
       }
     }
     return {

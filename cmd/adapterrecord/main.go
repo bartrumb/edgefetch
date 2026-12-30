@@ -12,8 +12,10 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"os/signal"
+	"regexp"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -142,7 +144,79 @@ func record(ctx context.Context, transport http.RoundTripper, id, pageURL string
 			break
 		}
 	}
+	fx = scrubFixtureSecrets(fx)
+	markdown = scrubRecordedSecrets(markdown)
 	return fx, markdown, nil
+}
+
+var (
+	reAuthHeaderSecret = regexp.MustCompile(`(?i)((?:authorization|proxy-authorization)["']?\s*[:=]\s*["']?(?:bearer|basic|token)\s+)[A-Za-z0-9._~+/=-]{8,}`)
+	reBearerToken      = regexp.MustCompile(`(?i)\b(Bearer\s+)[A-Za-z0-9._~+/=-]{16,}`)
+	reCookieHeader     = regexp.MustCompile(`(?i)((?:set-cookie|cookie)["']?\s*[:=]\s*["']?)([^"'\r\n;]{6,})`)
+	reKnownAPIKey      = regexp.MustCompile(`\b(?:sk-[A-Za-z0-9_-]{16,}|ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|glpat-[A-Za-z0-9_-]{20,}|AKIA[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{35}|xox[baprs]-[A-Za-z0-9-]{10,}|eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,})\b`)
+	reKVSecret         = regexp.MustCompile(`(?i)("?(?:api[_-]?key|access[_-]?token|refresh[_-]?token|client[_-]?secret|auth[_-]?token|private[_-]?key|session[_-]?token|session[_-]?id|x-api-key|password|passwd|secret)"?\s*[:=]\s*"?)([^"'\s,&}\]]{8,})`)
+)
+
+var secretQueryKeys = map[string]bool{
+	"api_key": true, "apikey": true, "key": true, "token": true,
+	"access_token": true, "refresh_token": true, "auth": true, "auth_token": true,
+	"secret": true, "client_secret": true, "sig": true, "signature": true,
+	"password": true, "passwd": true, "session": true, "session_id": true,
+	"cookie": true, "jwt": true, "bearer": true, "x-api-key": true,
+}
+
+func scrubFixtureSecrets(fx fixture) fixture {
+	fx.InputURL = scrubURLSecrets(fx.InputURL)
+	fx.ExpectedFetchURL = scrubURLSecrets(fx.ExpectedFetchURL)
+	fx.MockPayload = scrubRecordedSecrets(fx.MockPayload)
+	fx.ExpectTitleIncludes = scrubRecordedSecrets(fx.ExpectTitleIncludes)
+	for i, s := range fx.ExpectMarkdownIncludes {
+		fx.ExpectMarkdownIncludes[i] = scrubRecordedSecrets(s)
+	}
+	return fx
+}
+
+func scrubURLSecrets(raw string) string {
+	if raw == "" {
+		return ""
+	}
+	u, err := url.Parse(raw)
+	if err != nil {
+		return scrubRecordedSecrets(raw)
+	}
+	changed := false
+	if u.User != nil {
+		u.User = nil
+		changed = true
+	}
+	if u.RawQuery != "" {
+		q := u.Query()
+		for k := range q {
+			if secretQueryKeys[strings.ToLower(k)] {
+				q.Set(k, "REDACTED")
+				changed = true
+			}
+		}
+		if changed {
+			u.RawQuery = q.Encode()
+		}
+	}
+	if !changed {
+		return raw
+	}
+	return u.String()
+}
+
+func scrubRecordedSecrets(s string) string {
+	if s == "" {
+		return ""
+	}
+	s = reAuthHeaderSecret.ReplaceAllString(s, "${1}[REDACTED]")
+	s = reBearerToken.ReplaceAllString(s, "${1}[REDACTED]")
+	s = reCookieHeader.ReplaceAllString(s, "${1}[REDACTED]")
+	s = reKnownAPIKey.ReplaceAllString(s, "[REDACTED]")
+	s = reKVSecret.ReplaceAllString(s, "${1}[REDACTED]")
+	return s
 }
 
 // cut shortens s to at most n bytes without splitting a character.

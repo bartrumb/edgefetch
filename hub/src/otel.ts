@@ -179,7 +179,7 @@ export class RequestTracer {
     if (!suppress && opts?.suppressWhenUnsampledHealth && (methodUpper === 'GET' || methodUpper === 'HEAD')) {
       try {
         const pathname = new URL(request.url).pathname;
-        if (pathname === '/health' || pathname === '/readyz') suppress = true;
+        if (pathname === '/health' || pathname === '/healthz' || pathname === '/readyz') suppress = true;
       } catch {
         // ignore invalid URL
       }

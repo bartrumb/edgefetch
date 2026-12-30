@@ -51,16 +51,68 @@ export interface HubUserRecord {
 
 export type OAuthAdmissionQuotaTier = 'owner' | 'allowlist' | 'open';
 
+export const OAUTH_QUOTA_EXCEEDED_PREFIX = '[OAUTH_QUOTA_EXCEEDED]';
+export const DEFAULT_OAUTH_QUOTA_RETRY_AFTER_SEC = 60;
+
 export class OAuthQuotaExceededError extends Error {
   readonly status: number;
   readonly code: string;
-  constructor(message = '') {
+  readonly retryAfterSec: number;
+  constructor(message = '', retryAfterSec = DEFAULT_OAUTH_QUOTA_RETRY_AFTER_SEC) {
     const refusal = quotaRefusal(message);
-    super(refusal.description ?? message);
+    const desc = (refusal.description ?? message).trim();
+    const safeRetry =
+      Number.isFinite(retryAfterSec) && retryAfterSec > 0 ? Math.floor(retryAfterSec) : DEFAULT_OAUTH_QUOTA_RETRY_AFTER_SEC;
+    const tagged = desc.startsWith(OAUTH_QUOTA_EXCEEDED_PREFIX)
+      ? desc
+      : `${OAUTH_QUOTA_EXCEEDED_PREFIX}${desc ? ` ${desc}` : ''}`;
+    super(tagged);
     this.status = refusal.status;
     this.code = refusal.code;
+    this.retryAfterSec = safeRetry;
     this.name = 'OAuthQuotaExceededError';
   }
+}
+
+export interface ParsedOAuthQuotaExceeded {
+  message: string;
+  retryAfterSec: number;
+}
+
+/**
+ * Duck-typed detector for `OAuthQuotaExceededError`, safe across Durable Object RPC boundaries where `Error`
+ * subclasses lose their prototype chain and `instanceof` fails.
+ */
+export function isOAuthQuotaExceededError(
+  err: unknown,
+): err is { name?: string; message?: string; retryAfterSec?: number } {
+  if (!err || typeof err !== 'object') return false;
+  if (err instanceof OAuthQuotaExceededError) return true;
+  const rec = err as { name?: unknown; message?: unknown };
+  if (rec.name === 'OAuthQuotaExceededError') return true;
+  return typeof rec.message === 'string' && rec.message.startsWith(OAUTH_QUOTA_EXCEEDED_PREFIX);
+}
+
+/** Extracts clean description and bounded `retryAfterSec` (default `60`) from a local or DO-RPC-serialized quota error. */
+export function parseOAuthQuotaExceededError(err: unknown): ParsedOAuthQuotaExceeded {
+  const rec = (err && typeof err === 'object' ? err : {}) as { message?: unknown; retryAfterSec?: unknown };
+  const rawMessage = typeof rec.message === 'string' ? rec.message : '';
+  let message = rawMessage.startsWith(OAUTH_QUOTA_EXCEEDED_PREFIX)
+    ? rawMessage.slice(OAUTH_QUOTA_EXCEEDED_PREFIX.length).trim()
+    : rawMessage.trim();
+  let retryAfterSec = DEFAULT_OAUTH_QUOTA_RETRY_AFTER_SEC;
+  const propRetry = Number(rec.retryAfterSec);
+  if (Number.isFinite(propRetry) && propRetry > 0) {
+    retryAfterSec = Math.floor(propRetry);
+  } else {
+    const match = /^\[retryAfter=(\d+)\]\s*/i.exec(message);
+    if (match) {
+      const parsed = Number(match[1]);
+      if (Number.isFinite(parsed) && parsed > 0) retryAfterSec = Math.floor(parsed);
+      message = message.slice(match[0].length).trim();
+    }
+  }
+  return { message, retryAfterSec };
 }
 
 export interface AdminPrincipal {

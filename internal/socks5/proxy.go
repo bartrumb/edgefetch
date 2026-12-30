@@ -8,6 +8,8 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+
+	"github.com/bartrumb/edgefetch/v2/internal/publichost"
 )
 
 // DefaultPort is the IANA-registered SOCKS port used when a proxy URL omits one.
@@ -63,6 +65,9 @@ func Parse(raw string) (*Proxy, error) {
 	}
 	if strings.ContainsAny(host, " \t\r\n%") {
 		return nil, errors.New("proxy URL host is invalid")
+	}
+	if publichost.IsCloudMetadataHost(host) {
+		return nil, errors.New("proxy URL host must not be a cloud metadata address")
 	}
 	port := u.Port()
 	if port == "" {

@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/ed25519"
 	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net"
@@ -193,4 +194,244 @@ func TestLiveChromiumSignsDocumentRequestsIfInstalled(t *testing.T) {
 	const origin = "https://sign-live.example.com"
 	check("guard-only session", Task{URL: origin + "/start", WaitForMs: 500})
 	check("origin-scoped headers", Task{URL: origin + "/start", Headers: map[string]string{"X-Test": "1"}, WaitForMs: 500})
+}
+
+type autoAckCDPTransport struct {
+	*filterTestCDPTransport
+}
+
+func (a *autoAckCDPTransport) writeFrame(ctx context.Context, payload []byte) error {
+	if err := a.filterTestCDPTransport.writeFrame(ctx, payload); err != nil {
+		return err
+	}
+	var req struct {
+		ID int64 `json:"id"`
+	}
+	if json.Unmarshal(payload, &req) == nil && req.ID > 0 {
+		resp, _ := json.Marshal(map[string]any{"id": req.ID, "result": map[string]any{}})
+		a.mu.Lock()
+		if !a.closed {
+			a.inCh <- resp
+		}
+		a.mu.Unlock()
+	}
+	return nil
+}
+
+func newTestBotSigner(t *testing.T) *botauth.Signer {
+	t.Helper()
+	kp, err := botauth.GenerateKeyPair()
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, err := botauth.NewSigner(kp.PrivateKeySeedB64URL, "https://hub.example.com/.well-known/http-message-signatures-directory")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return s
+}
+
+func waitForWrittenFrame(t *testing.T, tr *filterTestCDPTransport, match func(cdpRequest) bool) cdpRequest {
+	t.Helper()
+	deadline := time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) {
+		tr.mu.Lock()
+		frames := append([]string(nil), tr.written...)
+		tr.mu.Unlock()
+		for _, raw := range frames {
+			var req cdpRequest
+			if json.Unmarshal([]byte(raw), &req) == nil && match(req) {
+				return req
+			}
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	tr.mu.Lock()
+	defer tr.mu.Unlock()
+	t.Fatalf("timed out waiting for matching CDP frame; saw %v", tr.written)
+	return cdpRequest{}
+}
+
+func headerMapFromContinue(t *testing.T, req cdpRequest) map[string]string {
+	t.Helper()
+	b, _ := json.Marshal(req.Params)
+	var params struct {
+		Headers []fetchHeaderEntry `json:"headers"`
+	}
+	if err := json.Unmarshal(b, &params); err != nil {
+		t.Fatalf("unmarshal continue params: %v", err)
+	}
+	out := make(map[string]string, len(params.Headers))
+	for _, h := range params.Headers {
+		out[h.Name] = h.Value
+	}
+	return out
+}
+
+func TestActionDocumentGuardEnablesFetchWhenSigningActiveWithoutDocGuard(t *testing.T) {
+	base := newFilterTestCDPTransport()
+	tr := &autoAckCDPTransport{filterTestCDPTransport: base}
+	conn := newCDPConn(tr)
+	defer func() { _ = conn.close() }()
+
+	r := NewRenderer("", func(*url.URL) error { return nil }, "EdgeFetch/1.0", 1, nil)
+	r.SetBotSigner(newTestBotSigner(t))
+	r.CheckRobots = func(context.Context, string) error { return nil }
+
+	sess := &retainedSession{
+		renderer:     r,
+		cdpSessionID: "main-sid",
+		// Challenge guard previously enabled without docRequestGuardOn; signing alone must NOT skip Fetch.enable.
+		challengeGuardOn:  true,
+		docRequestGuardOn: false,
+	}
+	defer sess.stopFetch()
+
+	if err := sess.ensureActionDocumentRobotsGuard(context.Background(), conn); err != nil {
+		t.Fatalf("ensureActionDocumentRobotsGuard: %v", err)
+	}
+	req := waitForWrittenFrame(t, base, func(q cdpRequest) bool {
+		return q.SessionID == "main-sid" && q.Method == "Fetch.enable"
+	})
+	rawParams, _ := json.Marshal(req.Params)
+	if !strings.Contains(string(rawParams), `"requestStage":"Request"`) {
+		t.Fatalf("expected Request-stage Document pattern in Fetch.enable, got %s", rawParams)
+	}
+	sess.mu.Lock()
+	guardOn := sess.docRequestGuardOn
+	sess.mu.Unlock()
+	if !guardOn {
+		t.Fatal("expected docRequestGuardOn=true after ensureActionDocumentRobotsGuard")
+	}
+}
+
+func TestOOPIFAndBrowserDocumentGuardSignAllowedDocuments(t *testing.T) {
+	base := newFilterTestCDPTransport()
+	tr := &autoAckCDPTransport{filterTestCDPTransport: base}
+	conn := newCDPConn(tr)
+	defer func() { _ = conn.close() }()
+
+	r := NewRenderer("", func(*url.URL) error { return nil }, "EdgeFetch/1.0", 1, nil)
+	r.SetBotSigner(newTestBotSigner(t))
+	r.CheckRobots = func(_ context.Context, rawURL string) error {
+		if strings.Contains(rawURL, "/blocked") {
+			return errors.New("robots.txt disallowed /blocked")
+		}
+		return nil
+	}
+
+	sess := &retainedSession{
+		renderer:     r,
+		targetID:     "main-target",
+		cdpSessionID: "main-sid",
+	}
+	defer sess.stopFetch()
+	r.mu.Lock()
+	r.activeByTarget["main-target"] = sess
+	r.mu.Unlock()
+
+	// 1. OOPIF attach with signsDocuments() active enables child Fetch even without tracker blocking or fetchEnabled.
+	sess.startEventObserver(conn)
+	attachEv, _ := json.Marshal(map[string]any{
+		"sessionId": "main-sid",
+		"method":    "Target.attachedToTarget",
+		"params": map[string]any{
+			"sessionId": "child-oopif-sid",
+			"targetInfo": map[string]any{
+				"targetId": "child-target",
+				"type":     "iframe",
+			},
+		},
+	})
+	base.inCh <- attachEv
+	waitForWrittenFrame(t, base, func(q cdpRequest) bool {
+		return q.SessionID == "child-oopif-sid" && q.Method == "Fetch.enable"
+	})
+
+	// 2. handleOOPIFRequestPaused signs allowed Document requests, blocks disallowed ones, and does not sign subresources or responses.
+	docPaused, _ := json.Marshal(map[string]any{
+		"requestId":    "oopif-doc-ok",
+		"resourceType": "Document",
+		"request": map[string]any{
+			"url":     "https://embed.example.com/frame",
+			"method":  "GET",
+			"headers": map[string]any{"Accept": "text/html"},
+		},
+	})
+	sess.handleOOPIFRequestPaused(conn, "child-oopif-sid", docPaused)
+	contDoc := waitForWrittenFrame(t, base, func(q cdpRequest) bool {
+		if q.SessionID != "child-oopif-sid" || q.Method != "Fetch.continueRequest" {
+			return false
+		}
+		b, _ := json.Marshal(q.Params)
+		return strings.Contains(string(b), `"oopif-doc-ok"`)
+	})
+	hdrs := headerMapFromContinue(t, contDoc)
+	if hdrs["Signature"] == "" || hdrs["Signature-Input"] == "" || hdrs["Signature-Agent"] == "" || hdrs["Accept"] != "text/html" {
+		t.Fatalf("expected signed headers merged with Accept on OOPIF Document, got %v", hdrs)
+	}
+
+	docBlocked, _ := json.Marshal(map[string]any{
+		"requestId":    "oopif-doc-blocked",
+		"resourceType": "Document",
+		"request":      map[string]any{"url": "https://embed.example.com/blocked", "method": "GET"},
+	})
+	sess.handleOOPIFRequestPaused(conn, "child-oopif-sid", docBlocked)
+	waitForWrittenFrame(t, base, func(q cdpRequest) bool {
+		if q.SessionID != "child-oopif-sid" || q.Method != "Fetch.failRequest" {
+			return false
+		}
+		b, _ := json.Marshal(q.Params)
+		return strings.Contains(string(b), `"oopif-doc-blocked"`)
+	})
+
+	subPaused, _ := json.Marshal(map[string]any{
+		"requestId":    "oopif-script",
+		"resourceType": "Script",
+		"request":      map[string]any{"url": "https://embed.example.com/app.js", "method": "GET"},
+	})
+	sess.handleOOPIFRequestPaused(conn, "child-oopif-sid", subPaused)
+	contSub := waitForWrittenFrame(t, base, func(q cdpRequest) bool {
+		if q.SessionID != "child-oopif-sid" || q.Method != "Fetch.continueRequest" {
+			return false
+		}
+		b, _ := json.Marshal(q.Params)
+		return strings.Contains(string(b), `"oopif-script"`)
+	})
+	if len(headerMapFromContinue(t, contSub)) != 0 {
+		t.Fatalf("subresource must not be signed: %+v", contSub.Params)
+	}
+
+	// 3. runBrowserDocumentGuard signs allowed Document requests on both main-frame and standalone OOPIF frames.
+	guardCh := make(chan cdpEvent, 8)
+	go r.runBrowserDocumentGuard(conn, guardCh, func() {})
+	for _, tc := range []struct {
+		reqID, frameID, rawURL string
+	}{
+		{"browser-main-doc", "main-target", "https://site.example.com/page"},
+		{"browser-oopif-doc", "standalone-oopif", "https://embed.example.com/widget"},
+	} {
+		params, _ := json.Marshal(map[string]any{
+			"requestId":    tc.reqID,
+			"frameId":      tc.frameID,
+			"resourceType": "Document",
+			"request": map[string]any{
+				"url":     tc.rawURL,
+				"method":  "GET",
+				"headers": map[string]any{"Accept": "text/html"},
+			},
+		})
+		guardCh <- cdpEvent{Method: "Fetch.requestPaused", Params: params}
+		cont := waitForWrittenFrame(t, base, func(q cdpRequest) bool {
+			if q.SessionID != "" || q.Method != "Fetch.continueRequest" {
+				return false
+			}
+			b, _ := json.Marshal(q.Params)
+			return strings.Contains(string(b), `"`+tc.reqID+`"`)
+		})
+		h := headerMapFromContinue(t, cont)
+		if h["Signature"] == "" || h["Signature-Input"] == "" || h["Signature-Agent"] == "" {
+			t.Fatalf("%s: expected Web Bot Auth signature headers in browser guard continueRequest, got %v", tc.reqID, h)
+		}
+	}
 }

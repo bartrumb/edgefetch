@@ -129,7 +129,49 @@ func (c *Conn) WriteText(s string) error {
 	return c.conn.Write(ctx, websocket.MessageText, []byte(s))
 }
 
-// ReadText reads the next message with `readTimeout`, mapping any peer WebSocket close frame cleanly to `io.EOF`.
+// ErrPolicyViolation is wrapped by CloseError when the remote closes the WebSocket with RFC 6455 status 1008.
+var ErrPolicyViolation = errors.New("websocket closed with policy violation (1008)")
+
+// CloseError preserves a non-normal WebSocket close status code and reason from the peer.
+type CloseError struct {
+	Code   websocket.StatusCode
+	Reason string
+}
+
+func (e *CloseError) Error() string {
+	if e.Reason != "" {
+		return fmt.Sprintf("websocket closed (%d): %s", e.Code, e.Reason)
+	}
+	return fmt.Sprintf("websocket closed (%d)", e.Code)
+}
+
+func (e *CloseError) Unwrap() error {
+	if e.Code == websocket.StatusPolicyViolation {
+		return ErrPolicyViolation
+	}
+	return nil
+}
+
+// IsPolicyViolation reports whether err represents an RFC 6455 1008 Policy Violation close.
+func IsPolicyViolation(err error) bool {
+	return errors.Is(err, ErrPolicyViolation)
+}
+
+// ReconnectBackoff computes a bounded reconnect delay, applying a much longer cooldown on permanent
+// auth/policy rejections (WebSocket 1008) instead of tight-loop reconnecting.
+func ReconnectBackoff(attempt int, err error) time.Duration {
+	if attempt < 0 {
+		attempt = 0
+	}
+	shift := min(attempt, 6)
+	if IsPolicyViolation(err) {
+		return min(5*time.Minute, 30*time.Second<<shift)
+	}
+	return min(30*time.Second, time.Second<<shift)
+}
+
+// ReadText reads the next message with `readTimeout`, mapping normal peer close frames to `io.EOF` while
+// preserving RFC 6455 `1008` policy-violation close codes so callers can back off cleanly.
 func (c *Conn) ReadText(readTimeout time.Duration) (string, error) {
 	ctx := context.Background()
 	var cancel context.CancelFunc
@@ -139,7 +181,18 @@ func (c *Conn) ReadText(readTimeout time.Duration) (string, error) {
 	}
 	_, data, err := c.conn.Read(ctx)
 	if err != nil {
-		if websocket.CloseStatus(err) != -1 || errors.Is(err, io.EOF) {
+		if code := websocket.CloseStatus(err); code != -1 {
+			if code == websocket.StatusPolicyViolation {
+				var ce websocket.CloseError
+				reason := ""
+				if errors.As(err, &ce) {
+					reason = ce.Reason
+				}
+				return "", &CloseError{Code: code, Reason: reason}
+			}
+			return "", io.EOF
+		}
+		if errors.Is(err, io.EOF) {
 			return "", io.EOF
 		}
 		return "", err

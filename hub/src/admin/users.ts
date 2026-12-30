@@ -1,5 +1,5 @@
 /** Role changes, disabling and deletion of hub users. The rules are in Go (`internal/hubrules/userchange.go`). */
-import { purgeMcpServerShares } from '../access-policy';
+import { purgeMcpServerShares, purgeUserAccessPolicyRules } from '../access-policy';
 import { mirrorUserToD1, settingsForRules } from '../github-auth';
 import type { HubUserRecord, UserRole } from '../oauth';
 import { callCoreWasm } from '../wasm-bridge';
@@ -87,6 +87,12 @@ async function disableUser(c: AdminSessionContext, change: UserChange, user: Hub
   if (deps.accessPolicyStore) {
     await purgeMcpServerShares(deps.accessPolicyStore, { userId: user.userId }).catch((err) => {
       console.warn('admin_disable_purge_shares_failed', {
+        userId: user.userId,
+        error: err instanceof Error ? err.message : String(err),
+      });
+    });
+    await purgeUserAccessPolicyRules(deps.accessPolicyStore, user.userId).catch((err) => {
+      console.warn('admin_disable_purge_policies_failed', {
         userId: user.userId,
         error: err instanceof Error ? err.message : String(err),
       });

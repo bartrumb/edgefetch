@@ -5,8 +5,10 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -41,7 +43,8 @@ func readFormatters(root string) (formatters, error) {
 		if err != nil {
 			return f, err
 		}
-		for _, function := range f.functions {
+		for _, name := range slices.Sorted(maps.Keys(f.functions)) {
+			function := f.functions[name]
 			if bytes.Contains(src, []byte("\nfunc "+function+"(")) {
 				f.files[function] = e.Name()
 			}

@@ -3,7 +3,7 @@
  * through WASM (`search_step`). It picks the sources, the order and the pace, and writes the reply. This file makes the
  * calls it asks for and reports how each one ended. The self-hosted hub runs the same machine.
  */
-import { sha256Hex } from './bytes';
+import { bytesToBase64, sha256Hex } from './bytes';
 import { cookiesRefused, isPrivateRequestPayload } from './caller-input';
 import { detectPromptInjection } from './markdown-checks';
 import type { AskNode, NodeCall } from './node-processing';
@@ -20,7 +20,7 @@ import {
   writeSearchTelemetry,
 } from './search-store';
 import type { OptionalStorageBindings } from './storage';
-import { callCoreWasm, resetWasmReactor } from './wasm-bridge';
+import { callCoreWasm, resetWasmReactor, WasmInputBudgetExceededError } from './wasm-bridge';
 
 type Json = Record<string, unknown>;
 
@@ -141,13 +141,21 @@ export async function executeSearchCall(params: SearchParams): Promise<SearchRep
   if (refused) return { status: 400, via: 'hub', body: refused };
   const tracer = getActiveRequestTracer(params.tracer);
   const host: SearchHost = { ...params, source, userId, span: tracer, pages: new Map() };
-  return tracer ? tracer.run(() => search(host)) : search(host);
+  try {
+    return await (tracer ? tracer.run(() => search(host)) : search(host));
+  } catch (err) {
+    if (err instanceof WasmInputBudgetExceededError) {
+      return { status: 413, via: 'hub', body: { ok: false, error: 'payload_too_large', message: err.message } };
+    }
+    throw err;
+  }
 }
 
 const searchStep = (payload: Json) => callCoreWasm<SearchStep>('search_step', payload);
 
 async function search(host: SearchHost): Promise<SearchReply> {
   const { env } = host;
+  const ephemeral = (host.payload as { ephemeral?: unknown }).ephemeral === true;
   let { state, action } = searchStep({ start: await searchInput(host) });
   const open = new Map<number, Promise<Json & { id: number }>>();
   while (!action.reply) {
@@ -163,13 +171,13 @@ async function search(host: SearchHost): Promise<SearchReply> {
     open.delete(event.id);
     ({ state, action } = searchStep({ state, event: { ...event, nowMs: Date.now() } }));
     const { store, storeFused } = action;
-    if (store && env.META) await writeCachedList(env.META, await sha256Hex(store.key), store.items, Date.now(), store.ttlMs);
-    if (storeFused && env.META) await writeCachedList(env.META, await sha256Hex(storeFused.key), [storeFused.snapshot], Date.now(), storeFused.ttlMs);
+    if (!ephemeral && store && env.META) await writeCachedList(env.META, await sha256Hex(store.key), store.items, Date.now(), store.ttlMs);
+    if (!ephemeral && storeFused && env.META) await writeCachedList(env.META, await sha256Hex(storeFused.key), [storeFused.snapshot], Date.now(), storeFused.ttlMs);
   }
 
   const { status, via, body, attributes = {}, telemetry, query = '', spend = [], operatorHint } = action.reply;
   for (const [name, value] of Object.entries(attributes)) host.span?.setAttribute(name, value as string | number | boolean);
-  if (env.META) await writeSearchTelemetry(env.META, spend, telemetry && { ...telemetry, queryHash: await sha256Hex(query.toLowerCase()) });
+  if (!ephemeral && env.META) await writeSearchTelemetry(env.META, spend, telemetry && { ...telemetry, queryHash: await sha256Hex(query.toLowerCase()) });
   for (const result of Array.isArray(body.results) ? (body.results as Json[]) : []) {
     const { rawContent, chunks } = host.pages.get(result.url) ?? {};
     if (typeof rawContent === 'string') result.rawContent = rawContent;
@@ -253,29 +261,39 @@ async function perform(call: Call, host: SearchHost): Promise<Json> {
   try {
     const headers = { Authorization: `Bearer ${env.OPENROUTER_API_KEY?.trim()}`, 'Content-Type': 'application/json' };
     const resp = await fetchFn(endpoint, { method: 'POST', headers, body, redirect: 'manual', signal: AbortSignal.timeout(timeoutMs) });
-    return { status: resp.status, body: await readResponseTextCapped(resp, 4 * 1024 * 1024) };
+    return { status: resp.status, body: await readResponseTextCapped(resp, MAX_SEARCH_UPSTREAM_BYTES) };
   } catch (err) {
     return { failure: err instanceof Error && err.name === 'TimeoutError' ? 'timeout' : 'request_failed' };
   }
 }
+
+/** Keeps upstream provider/rerank response bodies well below the 4 MiB WASM input budget after JSON state wrapping. */
+const MAX_SEARCH_UPSTREAM_BYTES = 2 * 1024 * 1024;
+const basicAuthEncoder = new TextEncoder();
 
 async function readResponseTextCapped(resp: Response, maxBytes: number): Promise<string> {
   if (!resp.body) return (await resp.text()).slice(0, maxBytes);
   const reader = resp.body.getReader();
   const chunks: Uint8Array[] = [];
   let total = 0;
+  let reachedEof = false;
   try {
     while (total < maxBytes) {
       const { done, value } = await reader.read();
-      if (done) break;
+      if (done) {
+        reachedEof = true;
+        break;
+      }
       if (!value || value.byteLength === 0) continue;
       const keep = Math.min(value.byteLength, maxBytes - total);
       chunks.push(keep === value.byteLength ? value : value.subarray(0, keep));
       total += keep;
       if (keep < value.byteLength) {
-        await reader.cancel().catch(() => undefined);
         break;
       }
+    }
+    if (!reachedEof) {
+      await reader.cancel().catch(() => undefined);
     }
   } finally {
     reader.releaseLock();
@@ -328,7 +346,7 @@ async function askProvider(call: ProviderCall, { env, span, providerFetchFn: fet
         parsed.password = '';
         url = parsed.toString();
         if (!Object.keys(headers).some((k) => k.toLowerCase() === 'authorization')) {
-          headers.Authorization = `Basic ${btoa(`${user}:${pass}`)}`;
+          headers.Authorization = `Basic ${bytesToBase64(basicAuthEncoder.encode(`${user}:${pass}`))}`;
         }
       }
     } catch {
@@ -354,7 +372,7 @@ async function askProvider(call: ProviderCall, { env, span, providerFetchFn: fet
           ...(hasSecret ? { redirect: 'manual' as const } : {}),
           signal: AbortSignal.timeout(call.timeoutMs),
         });
-    return { status: resp.status, retryAfter: resp.headers.get('retry-after') ?? '', body: await readResponseTextCapped(resp, 4 * 1024 * 1024) };
+    return { status: resp.status, retryAfter: resp.headers.get('retry-after') ?? '', body: await readResponseTextCapped(resp, MAX_SEARCH_UPSTREAM_BYTES) };
   };
   if (!span) return send();
   const attributes = { 'search.provider': provider, 'http.request.method': method, 'url.full': binding ? `binding:${binding}` : url };

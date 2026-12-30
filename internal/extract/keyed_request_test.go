@@ -126,6 +126,27 @@ func TestDecideOfficialAPIOutcomeFormatErrorAndSanitizeStoredMarkdown(t *testing
 	if !wm.Refuse || wm.Status != 502 || wm.Body["adapter"] != "walmart" {
 		t.Fatalf("walmart=%+v", wm)
 	}
+	rpByErr := DecideOfficialAPIOutcome(OfficialAPIDecisionInput{
+		Phase: "fetch", AdapterID: "fred", APIURL: "https://api.stlouisfed.org/x", PageURL: "https://fred.stlouisfed.org/series/GDP",
+		Status: 422, Error: "robots_page_disallowed", Message: "robots.txt disallowed /series/GDP",
+	})
+	if !rpByErr.Refuse || !rpByErr.HasPage || rpByErr.Status != 422 || rpByErr.Body["blockedBy"] != "robots_page" {
+		t.Fatalf("robots_page_disallowed must force Refuse even when hasPage=true: %+v", rpByErr)
+	}
+	rpByField := DecideOfficialAPIOutcome(OfficialAPIDecisionInput{
+		Phase: "fetch", AdapterID: "fred", APIURL: "https://api.stlouisfed.org/x", PageURL: "https://fred.stlouisfed.org/series/GDP",
+		Status: 422, Error: "robots_disallowed", BlockedBy: "robots_page", Message: "robots.txt disallowed /series/GDP",
+	})
+	if !rpByField.Refuse || !rpByField.HasPage || rpByField.Status != 422 || rpByField.Body["blockedBy"] != "robots_page" {
+		t.Fatalf("blockedBy=robots_page must force Refuse even when hasPage=true: %+v", rpByField)
+	}
+	apiOnlyRobots := DecideOfficialAPIOutcome(OfficialAPIDecisionInput{
+		Phase: "fetch", AdapterID: "fred", APIURL: "https://api.stlouisfed.org/x", PageURL: "https://fred.stlouisfed.org/series/GDP",
+		Status: 422, Error: "robots_disallowed", Message: "robots.txt disallowed /x",
+	})
+	if apiOnlyRobots.Refuse || !apiOnlyRobots.HasPage {
+		t.Fatalf("API-host-only robots refusal must still allow HTML page fallback: %+v", apiOnlyRobots)
+	}
 	origErr := FormatKeyedFetchError("origin_pin_mismatch", 0, "", nil, nil)
 	if origErr.Status != 403 || origErr.Error != "origin_pin_mismatch" {
 		t.Fatalf("origErr=%+v", origErr)
@@ -145,5 +166,48 @@ func TestDecideOfficialAPIOutcomeFormatErrorAndSanitizeStoredMarkdown(t *testing
 	md2, _, _ := SanitizeStoredMarkdown("```html\n<script>1</script>\n```\n<img onerror=1>", true, 64)
 	if strings.Contains(md2, "<img") {
 		t.Fatalf("SanitizeStoredMarkdown fenced must sanitize prose: %q", md2)
+	}
+}
+
+func TestResolveValidSECContactParity(t *testing.T) {
+	rejected := []string{
+		"",
+		"   ",
+		"MyBot",
+		"bot@edgefetch.dev",
+		"BOT@EDGEFETCH.DEV",
+		"EdgeFetch (bot@edgefetch.dev)",
+		"you@example.com",
+		"user@example.com",
+		"email@example.com",
+		"name@example.com",
+		"your@example.com",
+		"your-email@yourdomain.com",
+		"placeholder@example.com",
+		"changeme@acme.io",
+		"ops@yourcompany.com",
+		"ops@localhost",
+		"ops@sub.localhost",
+		"ops@foo.invalid",
+		"ops@example.123",
+		"ops@example.com\r\nX-Injected: 1",
+		"ops@example.com\n",
+		"mailto:bot@edgefetch.dev",
+	}
+	for _, raw := range rejected {
+		if got := ResolveValidSECContact(raw); got != "" {
+			t.Errorf("ResolveValidSECContact(%q) = %q, want empty", raw, got)
+		}
+	}
+
+	accepted := map[string]string{
+		"ops@example.com":                "ops@example.com",
+		"AcmeBot (sec@acme.io)":          "sec@acme.io",
+		"mailto:sec-filings@acme-co.org": "sec-filings@acme-co.org",
+	}
+	for raw, want := range accepted {
+		if got := ResolveValidSECContact(raw); got != want {
+			t.Errorf("ResolveValidSECContact(%q) = %q, want %q", raw, got, want)
+		}
 	}
 }

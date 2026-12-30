@@ -33,10 +33,11 @@ func jobIsActive(status string) bool {
 // liveJob is a job this process is working on. The stored record is written when it starts and when it ends, so
 // progress is read from here.
 type liveJob struct {
-	mu     sync.Mutex
-	rec    AsyncJobRecord
-	cancel context.CancelFunc
-	done   chan struct{}
+	mu          sync.Mutex
+	rec         AsyncJobRecord
+	cancel      context.CancelFunc
+	done        chan struct{}
+	keepNothing bool
 }
 
 // update changes the record unless the job was cancelled, and reports whether it may go on.
@@ -132,7 +133,9 @@ func (h *RouteHandler) runJob(ctx context.Context, rec AsyncJobRecord, wait bool
 	b.live[key] = job
 	b.wg.Add(1)
 	b.mu.Unlock()
-	h.putJob(ctx, rec)
+	if !job.keepNothing {
+		h.putJob(ctx, rec)
+	}
 
 	run := func() {
 		defer b.wg.Done()
@@ -149,7 +152,9 @@ func (h *RouteHandler) runJob(ctx context.Context, rec AsyncJobRecord, wait bool
 					}
 				}
 			})
-			h.putJob(context.WithoutCancel(ctx), job.snapshot())
+			if !job.keepNothing {
+				h.putJob(context.WithoutCancel(ctx), job.snapshot())
+			}
 			b.mu.Lock()
 			delete(b.live, key)
 			b.mu.Unlock()
@@ -218,6 +223,13 @@ func (h *RouteHandler) cancelJob(ctx context.Context, kind, id, ownerID string) 
 			}
 		})
 		j.cancel()
+		persistCtx := context.WithoutCancel(ctx)
+		if !j.keepNothing && !h.cancelStoredJob(persistCtx, kind, id, ownerID) {
+			snap := j.snapshot()
+			if snap.Kind != "agent" || (!boolField(snap.Payload["zeroDataRetention"]) && !boolField(snap.Payload["ephemeral"])) {
+				h.putJob(persistCtx, snap)
+			}
+		}
 		return true
 	}
 	return h.cancelStoredJob(ctx, kind, id, ownerID)

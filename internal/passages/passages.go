@@ -12,9 +12,15 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf16"
+	"unicode/utf8"
 
+	"github.com/bartrumb/edgefetch/v2/internal/extract"
 	"github.com/bartrumb/edgefetch/v2/internal/jobs"
 )
+
+func init() {
+	extract.RegisterPassageReranker(RerankDocument)
+}
 
 const (
 	// DefaultChunkChars is the target chunk size, in characters.
@@ -894,4 +900,61 @@ func Rank(chunks []Chunk, query string, topK int) []Chunk {
 func round4(x float64) float64 {
 	v, _ := strconv.ParseFloat(strconv.FormatFloat(x, 'f', 4, 64), 64)
 	return v
+}
+
+// RerankDocument splits long Markdown or text into heading-aware passages, ranks them with BM25
+// (including heading boost, plural stemming, boilerplate down-weighting, and uncovered-term novelty),
+// and reassembles the top passages in original reading order within maxChars bytes.
+func RerankDocument(doc, query string, maxChars int) string {
+	query = strings.TrimSpace(query)
+	if query == "" || len(doc) == 0 {
+		return doc
+	}
+	if maxChars <= 0 {
+		maxChars = 12_000
+	}
+	truncateUTF8 := func(s string, limit int) string {
+		if len(s) <= limit {
+			return s
+		}
+		cut := limit
+		for cut > 0 && !utf8.RuneStart(s[cut]) {
+			cut--
+		}
+		return s[:cut]
+	}
+	terms := QueryTerms(query)
+	if len(terms) == 0 {
+		return truncateUTF8(doc, maxChars)
+	}
+	target := min(DefaultChunkChars, max(200, maxChars/2))
+	chunks := Split(doc, target, 0)
+	if len(chunks) <= 1 {
+		return truncateUTF8(doc, maxChars)
+	}
+	ranked := Rank(chunks, query, min(20, len(chunks)))
+	var selected []Chunk
+	used := 0
+	for _, c := range ranked {
+		if c.Score <= 0 && len(selected) > 0 {
+			break
+		}
+		if used+len(c.Text)+2 > maxChars && len(selected) > 0 {
+			continue
+		}
+		selected = append(selected, c)
+		used += len(c.Text) + 2
+		if used >= maxChars {
+			break
+		}
+	}
+	if len(selected) == 0 {
+		return truncateUTF8(ranked[0].Text, maxChars)
+	}
+	sort.Slice(selected, func(i, j int) bool { return selected[i].Ordinal < selected[j].Ordinal })
+	parts := make([]string, len(selected))
+	for i, c := range selected {
+		parts[i] = c.Text
+	}
+	return truncateUTF8(strings.Join(parts, "\n\n"), maxChars)
 }

@@ -9,7 +9,19 @@ export async function handlePublicRoutes(c: HubContext): Promise<Response | null
   const { request, url, env } = c;
 
   if (request.method === 'GET' && url.pathname === '/health') {
-    return Response.json({ ok: true });
+    return Response.json({ ok: true }, { status: 200, headers: { 'cache-control': 'no-store' } });
+  }
+  if (
+    (request.method === 'GET' || request.method === 'HEAD') &&
+    (url.pathname === '/health' || url.pathname === '/healthz' || url.pathname === '/readyz')
+  ) {
+    if (request.method === 'HEAD') {
+      return new Response(null, {
+        status: 200,
+        headers: { 'content-type': 'application/json', 'cache-control': 'no-store' },
+      });
+    }
+    return Response.json({ ok: true }, { status: 200, headers: { 'cache-control': 'no-store' } });
   }
   const openApiRes = handleOpenApiRoute(request, url, HUB_VERSION);
   if (openApiRes) return openApiRes;

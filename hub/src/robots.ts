@@ -14,6 +14,7 @@ export type RobotsVerdict = { allowed: true } | { allowed: false; reason: string
 interface RobotsStep {
   ask?: true;
   again?: true;
+  upgradedNext?: string;
   read?: true;
   allowed?: true;
   refusal?: string;
@@ -167,9 +168,19 @@ async function readRobotsEntry(
 ): Promise<CachedRobots> {
   let url = new URL('/robots.txt', page.origin).href;
   let retried = false;
+  const visited = new Set<string>([url]);
   /** What to do next, decided in Go (`politeness.RobotsAnswer`). */
   const step = (status: number, next: string) =>
-    callCoreWasm<RobotsStep>('robots_step', { status, next, redirects: progress.redirects, retried, remainingMs: deadlineAt - Date.now(), selfHost });
+    callCoreWasm<RobotsStep>('robots_step', {
+      status,
+      current: status === 0 ? '' : url,
+      next,
+      visited: status === 0 ? [] : [...visited],
+      redirects: progress.redirects,
+      retried,
+      remainingMs: deadlineAt - Date.now(),
+      selfHost,
+    });
   for (let todo = step(0, url); ; ) {
     if (todo.refusal) {
       return { kind: 'verdict', verdict: { allowed: false, reason: todo.refusal }, expiresAt: Date.now() + CACHE_TTL_DISTRESSED_MS };
@@ -196,7 +207,8 @@ async function readRobotsEntry(
       await new Promise((resolve) => setTimeout(resolve, RETRY_DELAY_MS));
     } else if (todo.ask) {
       progress.redirects++;
-      url = next;
+      url = todo.upgradedNext ?? next;
+      visited.add(url);
     }
   }
 }

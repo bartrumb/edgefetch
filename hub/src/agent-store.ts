@@ -144,6 +144,16 @@ export async function persistAgentRun(record: AgentRunRecord, metaDb?: D1Databas
   if (written?.meta?.changes === 0) {
     inMemoryAgentRuns.delete(record.id);
     stopAgentRun(record.id);
+    // Sync terminal status from D1 (most commonly `cancelled` by another isolate) so callers do not fire completion webhooks.
+    const existing = await metaDb
+      .prepare('SELECT status FROM agent_runs WHERE id = ? LIMIT 1')
+      .bind(record.id)
+      .first<{ status: string }>()
+      .catch(() => null);
+    if (!existing || existing.status === 'cancelled') {
+      record.status = 'cancelled';
+      record.stopReason = 'cancelled';
+    }
     return;
   }
   if (!isGoingOn(record.status)) keepInMemory(record);

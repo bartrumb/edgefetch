@@ -74,7 +74,7 @@ export function handleOpenApiRoute(
   const corsHeaders: Record<string, string> = {
     'access-control-allow-origin': '*',
     'access-control-allow-methods': 'GET, HEAD, OPTIONS',
-    'access-control-allow-headers': 'Accept, Authorization, Content-Type',
+    'access-control-allow-headers': 'Accept, Authorization, Content-Type, X-API-Key',
     'x-content-type-options': 'nosniff',
   };
 

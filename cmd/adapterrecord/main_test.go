@@ -51,3 +51,20 @@ func TestRecordRefuses(t *testing.T) {
 		}
 	}
 }
+
+func TestRecordScrubsSecretsFromFixture(t *testing.T) {
+	const page = "https://crates.io/crates/itoa?api_key=supersecretkey123"                                                                                                                                                                                                                                 // gitleaks:allow
+	secretCrate := `{"crate":{"id":"itoa","name":"itoa","max_version":"1.0.19","max_stable_version":"1.0.19","description":"Uses Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.signature12345 and sk-live-abcdef1234567890"},"versions":[{"num":"1.0.19","created_at":"2026-11-09T01:42:29Z"}]}` // gitleaks:allow
+	fx, markdown, err := record(t.Context(), site{"/api/v1/crates/itoa": secretCrate}, "crates-io", page)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, leaked := range []string{"supersecretkey123", "eyJhbGciOiJIUzI1NiJ9", "sk-live-abcdef1234567890"} { // gitleaks:allow
+		if strings.Contains(fx.InputURL, leaked) || strings.Contains(fx.MockPayload, leaked) || strings.Contains(markdown, leaked) {
+			t.Fatalf("expected %q to be scrubbed from fixture and markdown; fx=%+v md=%q", leaked, fx, markdown)
+		}
+	}
+	if !strings.Contains(fx.MockPayload, "[REDACTED]") {
+		t.Fatalf("expected [REDACTED] marker in scrubbed MockPayload: %s", fx.MockPayload)
+	}
+}

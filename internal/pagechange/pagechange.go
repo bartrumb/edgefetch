@@ -64,10 +64,14 @@ type Changes struct {
 
 // Compare compares the lines of two versions of a page. Without an earlier version the page is new.
 func Compare(previous *string, next string) Changes {
+	after := clean(next)
 	if previous == nil {
-		return Changes{Status: "new", AddedCount: strings.Count(next, "\n") + 1}
+		if after == "" {
+			return Changes{Status: "new", AddedCount: 0}
+		}
+		return Changes{Status: "new", AddedCount: strings.Count(after, "\n") + 1}
 	}
-	before, after := clean(*previous), clean(next)
+	before := clean(*previous)
 	if before == after {
 		return Changes{Status: "same"}
 	}

@@ -325,7 +325,10 @@ class LegacySseSession {
       return null;
     }
     this.x.remainingBytes -= chunk.value.byteLength;
-    if (this.x.remainingBytes <= 0) return failed('too_large');
+    if (this.x.remainingBytes <= 0) {
+      await this.reader.cancel().catch(() => undefined);
+      return failed('too_large');
+    }
     this.text += this.decoder.decode(chunk.value, { stream: true });
     return null;
   }
@@ -366,7 +369,13 @@ class LegacySseSession {
         }
         if (parsed.consumed > 0) this.text = this.text.slice(parsed.consumed);
         if (parsed.rpc) {
-          return { ok: true, rpc: parsed.rpc, ...(opts.call ? { call: sanitizeCallReply(parsed.rpc, opts.call, x.secret) } : {}) };
+          if (!opts.call) return { ok: true, rpc: parsed.rpc };
+          try {
+            return { ok: true, rpc: parsed.rpc, call: sanitizeCallReply(parsed.rpc, opts.call, x.secret) };
+          } catch (err) {
+            if (err instanceof WasmInputBudgetExceededError) return failed('too_large');
+            throw err;
+          }
         }
       }
       if (this.ended) return failed('no_reply');
@@ -414,12 +423,17 @@ interface RemoteMcpToolList {
 
 /** Reads the answers to initialize and, when the server was asked, to tools/list. */
 function readToolList(x: RemoteMcpExchange, initialized: RemoteMcpReply, listed: RemoteMcpReply | null): RemoteMcpToolList | RemoteMcpFailure {
-  const { problem, ...list } = callCoreWasmRaw<Omit<RemoteMcpToolList, 'ok'> & { problem?: Omit<RemoteMcpFailure, 'ok'> }>(
-    'mcp_server_tools',
-    { initialized: initialized.rpc, origin: x.origin, secret: x.secret },
-    JSON.stringify(listed?.rpc ?? null),
-  );
-  return problem ? { ok: false, ...problem } : { ok: true, ...list };
+  try {
+    const { problem, ...list } = callCoreWasmRaw<Omit<RemoteMcpToolList, 'ok'> & { problem?: Omit<RemoteMcpFailure, 'ok'> }>(
+      'mcp_server_tools',
+      { initialized: initialized.rpc, origin: x.origin, secret: x.secret },
+      JSON.stringify(listed?.rpc ?? null),
+    );
+    return problem ? { ok: false, ...problem } : { ok: true, ...list };
+  } catch (err) {
+    if (err instanceof WasmInputBudgetExceededError) return failed('too_large');
+    throw err;
+  }
 }
 
 /** Finishes the handshake that `initialized` began, and lists the tools. */

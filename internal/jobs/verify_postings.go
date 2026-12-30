@@ -167,14 +167,23 @@ func (c *call) readOpenBoard(url, platform string, r *PageReply) *openBoard {
 			}
 		}
 	}
+	boardInfo := ClassifyFullBoardKey(url)
+	uniquePostingLinks := map[string]struct{}{}
 	for _, l := range r.Links {
-		b.links = append(b.links, strings.ToLower(l))
+		low := strings.ToLower(l)
+		b.links = append(b.links, low)
+		if isBoardPostingLink(l, platform, boardInfo) {
+			uniquePostingLinks[low] = struct{}{}
+		}
 	}
 	for _, role := range b.roles {
-		b.links = append(b.links, strings.ToLower(role.URL))
+		low := strings.ToLower(role.URL)
+		b.links = append(b.links, low)
+		uniquePostingLinks[low] = struct{}{}
 	}
+	postingLinkCount := max(len(b.roles), len(uniquePostingLinks))
 	b.status = ClassifyATSBoardStatus(ClassifyBoardStatusParams{
-		HTTPStatus: r.Status, RequestedURL: url, FinalURL: r.FinalURL, ContentState: r.ContentState, JobCount: max(len(b.roles), len(r.Links)),
+		HTTPStatus: r.Status, RequestedURL: url, FinalURL: r.FinalURL, ContentState: r.ContentState, JobCount: postingLinkCount,
 	})
 	if b.status == BoardStatusWrongSlug {
 		b.problem = "unresolved_slug"
@@ -184,14 +193,36 @@ func (c *call) readOpenBoard(url, platform string, r *PageReply) *openBoard {
 	if id := firstNonEmpty(adapterOf(url, r), platform); id != "" {
 		c.adapters.add(id)
 	}
-	uniqueLinks := map[string]struct{}{}
-	for _, l := range b.links {
-		uniqueLinks[l] = struct{}{}
-	}
-	linkCount := max(len(b.roles), len(uniqueLinks))
-	allLinked := r.Total != nil && linkCount >= *r.Total && r.ExtractorID != "workday-board" && r.ExtractorID != "icims"
+	allLinked := r.Total != nil && postingLinkCount >= *r.Total && r.ExtractorID != "workday-board" && r.ExtractorID != "icims"
 	b.partial = r.Truncated && !allLinked
 	return b
+}
+
+var genericATSNavSlugs = map[string]bool{
+	"about": true, "accessibility": true, "application": true, "apply": true, "blog": true,
+	"careers": true, "contact": true, "cookie-policy": true, "cookies": true, "faq": true,
+	"feed": true, "help": true, "home": true, "jobs": true, "legal": true, "login": true,
+	"logout": true, "press": true, "privacy": true, "privacy-policy": true, "rss": true,
+	"search": true, "security": true, "sign-in": true, "sign-up": true, "signin": true,
+	"signup": true, "sitemap": true, "status": true, "support": true, "terms": true,
+	"terms-of-service": true,
+}
+
+func isBoardPostingLink(link, boardPlatform string, boardInfo *FullBoardKeyInfo) bool {
+	id := ParseATSPostingIdentity(link)
+	if id == nil {
+		return false
+	}
+	if boardPlatform != "" && id.Platform != boardPlatform {
+		return false
+	}
+	if boardInfo != nil && boardInfo.Slug != "" && !strings.EqualFold(id.Slug, boardInfo.Slug) {
+		return false
+	}
+	if genericATSNavSlugs[strings.ToLower(strings.TrimSpace(id.PostingID))] {
+		return false
+	}
+	return true
 }
 
 var (

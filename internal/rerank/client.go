@@ -11,9 +11,15 @@ import (
 	"time"
 )
 
+const defaultHTTPClientTimeout = 15 * time.Second
+
 // Send sends the request for the self-hosted hub. Failure says why there is no reply; see ReadReply for the rest.
 func Send(ctx context.Context, client *http.Client, apiKey string, r *Request) (status int, body []byte, failure string) {
-	ctx, cancel := context.WithTimeout(ctx, time.Duration(r.TimeoutMs)*time.Millisecond)
+	timeout := time.Duration(r.TimeoutMs) * time.Millisecond
+	if timeout <= 0 {
+		timeout = Timeout
+	}
+	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, r.Endpoint, strings.NewReader(r.Body))
 	if err != nil {
@@ -21,11 +27,13 @@ func Send(ctx context.Context, client *http.Client, apiKey string, r *Request) (
 	}
 	req.Header.Set("Authorization", "Bearer "+strings.TrimSpace(apiKey))
 	req.Header.Set("Content-Type", "application/json")
-	base := http.DefaultClient
+	var noRedir http.Client
 	if client != nil {
-		base = client
+		noRedir = *client
 	}
-	noRedir := *base
+	if noRedir.Timeout <= 0 {
+		noRedir.Timeout = defaultHTTPClientTimeout
+	}
 	noRedir.CheckRedirect = func(*http.Request, []*http.Request) error {
 		return http.ErrUseLastResponse
 	}
@@ -33,10 +41,16 @@ func Send(ctx context.Context, client *http.Client, apiKey string, r *Request) (
 	if err != nil {
 		return 0, nil, failureOf(err)
 	}
-	defer func() { _ = resp.Body.Close() }()
-	body, err = io.ReadAll(io.LimitReader(resp.Body, maxResponseBytes))
+	defer func() {
+		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
+		_ = resp.Body.Close()
+	}()
+	body, err = io.ReadAll(io.LimitReader(resp.Body, maxResponseBytes+1))
 	if err != nil {
 		return 0, nil, failureOf(err)
+	}
+	if len(body) > maxResponseBytes {
+		return resp.StatusCode, nil, "response_too_large"
 	}
 	return resp.StatusCode, body, ""
 }

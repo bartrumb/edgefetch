@@ -263,6 +263,7 @@ func (s *retainedSession) ensureFetchInterceptionEnabled(ctx context.Context, cd
 
 func (s *retainedSession) enableFetchOnOOPIFs(ctx context.Context, cdp *cdpConn) {
 	s.mu.Lock()
+	signDocs := s.docRequestGuardOn || (s.renderer != nil && s.renderer.signsDocuments())
 	oopifs := make([]string, 0, len(s.oopifSessions))
 	for _, sid := range s.oopifSessions {
 		if sid != "" {
@@ -272,7 +273,7 @@ func (s *retainedSession) enableFetchOnOOPIFs(ctx context.Context, cdp *cdpConn)
 	s.mu.Unlock()
 	for _, childSID := range oopifs {
 		_ = cdp.call(ctx, childSID, "Fetch.enable", map[string]any{
-			"patterns": fetchPatterns(true, false),
+			"patterns": fetchPatterns(true, signDocs),
 		}, nil)
 	}
 }
@@ -317,11 +318,12 @@ func (s *retainedSession) startEventObserver(cdp *cdpConn) {
 					if json.Unmarshal(ev.Params, &att) == nil && att.SessionID != "" && att.TargetInfo.TargetID != "" && att.TargetInfo.Type == "iframe" {
 						s.noteOOPIFAttached(att.TargetInfo.TargetID, att.SessionID)
 						s.mu.Lock()
-						enableChildFetch := s.blockTrackersStep || s.fetchEnabled
+						signChildDocs := s.docRequestGuardOn || (s.renderer != nil && s.renderer.signsDocuments())
+						enableChildFetch := s.blockTrackersStep || s.fetchEnabled || (s.renderer != nil && s.renderer.signsDocuments())
 						childUA := s.activeUserAgent
 						childLang := s.activeAcceptLanguage
 						s.mu.Unlock()
-						go func(childSID string, childFetch bool, ua, lang string) {
+						go func(childSID string, childFetch, signDocs bool, ua, lang string) {
 							ectx, ecancel := context.WithTimeout(context.Background(), 2*time.Second)
 							defer ecancel()
 							_ = cdp.call(ectx, childSID, "Page.enable", nil, nil)
@@ -336,7 +338,7 @@ func (s *retainedSession) startEventObserver(cdp *cdpConn) {
 							if childFetch {
 								_ = cdp.call(ectx, childSID, "Network.enable", nil, nil)
 								_ = cdp.call(ectx, childSID, "Fetch.enable", map[string]any{
-									"patterns": fetchPatterns(true, false),
+									"patterns": fetchPatterns(true, signDocs),
 								}, nil)
 							}
 							_ = cdp.call(ectx, childSID, "Target.setAutoAttach", map[string]any{
@@ -344,7 +346,7 @@ func (s *retainedSession) startEventObserver(cdp *cdpConn) {
 								"waitForDebuggerOnStart": false,
 								"flatten":                true,
 							}, nil)
-						}(att.SessionID, enableChildFetch, childUA, childLang)
+						}(att.SessionID, enableChildFetch, signChildDocs, childUA, childLang)
 					}
 					continue
 				}

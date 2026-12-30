@@ -299,7 +299,7 @@ func dispatchWasmRawRPCWithDiagnostics(metaBytes []byte, rawStr string) (any, er
 	var req struct {
 		Diagnostics bool `json:"diagnostics"`
 	}
-	if !bytes.Contains(metaBytes, []byte(`"diagnostics":true`)) || json.Unmarshal(metaBytes, &req) != nil || !req.Diagnostics {
+	if !bytes.Contains(metaBytes, []byte(`"diagnostics"`)) || json.Unmarshal(metaBytes, &req) != nil || !req.Diagnostics {
 		return dispatchWasmRawRPC(metaBytes, rawStr)
 	}
 	var found []extract.AdapterDiagnostic
@@ -323,26 +323,26 @@ func dispatchWasmRawRPC(metaBytes []byte, rawStr string) (any, error) {
 	switch env.Op {
 	case "slice_checkpoints":
 		var p struct {
-			StepChars int `json:"stepChars"`
+			StepChars float64 `json:"stepChars"`
 		}
 		if len(env.Meta) > 0 {
 			_ = json.Unmarshal(env.Meta, &p)
 		}
 		return map[string]any{
-			"checkpoints": extract.ComputeMarkdownSliceCheckpoints(rawStr, p.StepChars),
+			"checkpoints": extract.ComputeMarkdownSliceCheckpoints(rawStr, clampInt32(p.StepChars)),
 		}, nil
 
 	case "clean_stored_markdown":
 		var p struct {
-			Cleaned   bool `json:"cleaned"`
-			StepChars int  `json:"stepChars"`
+			Cleaned   bool    `json:"cleaned"`
+			StepChars float64 `json:"stepChars"`
 		}
 		if len(env.Meta) > 0 {
 			if err := json.Unmarshal(env.Meta, &p); err != nil {
 				return nil, err
 			}
 		}
-		text, byteLength, checkpoints := extract.SanitizeStoredMarkdown(rawStr, p.Cleaned, p.StepChars)
+		text, byteLength, checkpoints := extract.SanitizeStoredMarkdown(rawStr, p.Cleaned, clampInt32(p.StepChars))
 		return map[string]any{
 			"text":        text,
 			"byteLength":  byteLength,
@@ -415,7 +415,7 @@ func dispatchWasmRPC(rawReq []byte) (any, error) {
 func sanitizeSlice(payload json.RawMessage) (any, error) {
 	var p struct {
 		FullMD      string                            `json:"fullMd"`
-		SafeOffset  int                               `json:"safeOffset"`
+		SafeOffset  float64                           `json:"safeOffset"`
 		SliceInput  string                            `json:"sliceInput"`
 		Checkpoints []extract.MarkdownSliceCheckpoint `json:"checkpoints"`
 	}
@@ -423,7 +423,7 @@ func sanitizeSlice(payload json.RawMessage) (any, error) {
 		return nil, err
 	}
 	return map[string]any{
-		"out": extract.SanitizeMarkdownPageSliceUTF16(p.FullMD, p.SafeOffset, p.SliceInput, false, p.Checkpoints),
+		"out": extract.SanitizeMarkdownPageSliceUTF16(p.FullMD, max(0, clampInt32(p.SafeOffset)), p.SliceInput, false, p.Checkpoints),
 	}, nil
 }
 

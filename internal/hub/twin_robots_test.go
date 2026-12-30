@@ -38,7 +38,7 @@ func TestPreFetchTwinsCarryRobotsPageURLAndStopOnPageRefusal(t *testing.T) {
 		}
 	})
 
-	t.Run("gitHubAnswer blob and commit set RobotsPageURL", func(t *testing.T) {
+	t.Run("gitHubAnswer blob and commit set RobotsPageURL and return final refusal with zero page fetches", func(t *testing.T) {
 		cases := []string{
 			"https://github.com/org/private-repo/blob/main/README.md",
 			"https://github.com/org/private-repo/commit/1234567890abcdef",
@@ -50,24 +50,29 @@ func TestPreFetchTwinsCarryRobotsPageURLAndStopOnPageRefusal(t *testing.T) {
 				DispatchFetch: func(_ context.Context, call crawl.FetchCall, _, _ string, _ http.Header) (crawl.FetchReply, string, int, error) {
 					seen = append(seen, call.Requests[0])
 					return crawl.FetchReply{Results: []crawl.Result{{
-						ID:           call.Requests[0].ID,
-						URL:          call.Requests[0].URL,
-						Outcome:      classify.OutcomeError,
-						BlockedPhase: "robots_page",
-						Problem:      "disallowed by /robots.txt",
+						ID:            call.Requests[0].ID,
+						URL:           call.Requests[0].URL,
+						Outcome:       classify.OutcomeError,
+						BlockedReason: "robots",
+						BlockedPhase:  "robots_page",
+						Problem:       "robots.txt disallowed " + pageURL,
 					}}}, "fake", http.StatusOK, nil
 				},
 			})
-			if ans := h.gitHubAnswer(context.Background(), scrapeRun{u: pageURL, respectRobots: true, opts: scrapeOptions{onlyMain: true}}); ans != nil {
-				t.Fatalf("expected nil from gitHubAnswer on refusal for %s, got %+v", pageURL, ans)
+			ans := h.executeScrapeAnswer(context.Background(), ScrapeRequest{URL: pageURL}, nil, "owner")
+			if ans == nil || ans.status != http.StatusUnprocessableEntity || ans.body["ok"] != false {
+				t.Fatalf("expected immediate 422 refusal on robots_page for %s, got %+v", pageURL, ans)
 			}
 			if len(seen) != 1 || seen[0].RobotsPageURL != pageURL {
-				t.Fatalf("for %s expected 1 request with RobotsPageURL=%q, got %+v", pageURL, pageURL, seen)
+				t.Fatalf("for %s expected exactly 1 twin request (zero page fallback fetches) with RobotsPageURL=%q, got %+v", pageURL, pageURL, seen)
+			}
+			if seen[0].URL == pageURL {
+				t.Fatalf("expected zero direct page fetches for %s, got %+v", pageURL, seen)
 			}
 		}
 	})
 
-	t.Run("atsAnswer sets RobotsPageURL", func(t *testing.T) {
+	t.Run("atsAnswer returns final refusal on robots_page and falls back to HTML on API-host-only robots refusal", func(t *testing.T) {
 		pageURL := "https://boards.greenhouse.io/acme/jobs/12345"
 		var seen []crawl.Request
 		h := NewRouteHandler(RouteDeps{
@@ -75,20 +80,43 @@ func TestPreFetchTwinsCarryRobotsPageURLAndStopOnPageRefusal(t *testing.T) {
 			DispatchFetch: func(_ context.Context, call crawl.FetchCall, _, _ string, _ http.Header) (crawl.FetchReply, string, int, error) {
 				seen = append(seen, call.Requests[0])
 				return crawl.FetchReply{Results: []crawl.Result{{
-					ID:           call.Requests[0].ID,
-					URL:          call.Requests[0].URL,
-					Outcome:      classify.OutcomeError,
-					BlockedPhase: "robots_page",
-					Problem:      "disallowed by /robots.txt",
+					ID:            call.Requests[0].ID,
+					URL:           call.Requests[0].URL,
+					Outcome:       classify.OutcomeError,
+					BlockedReason: "robots",
+					BlockedPhase:  "robots_page",
+					Problem:       "robots.txt disallowed /acme/jobs/12345",
 				}}}, "fake", http.StatusOK, nil
 			},
 		})
-		_ = h.atsAnswer(context.Background(), scrapeRun{u: pageURL, respectRobots: true, opts: scrapeOptions{onlyMain: true}, req: ScrapeRequest{}})
+		ans := h.executeScrapeAnswer(context.Background(), ScrapeRequest{URL: pageURL}, nil, "owner")
+		if ans == nil || ans.status != http.StatusUnprocessableEntity || ans.body["ok"] != false {
+			t.Fatalf("expected final 422 refusal from atsAnswer on robots_page, got %+v", ans)
+		}
 		if len(seen) != 1 || seen[0].RobotsPageURL != pageURL {
-			t.Fatalf("expected 1 ATS request with RobotsPageURL=%q, got %+v", pageURL, seen)
+			t.Fatalf("expected exactly 1 ATS request (zero page requests) with RobotsPageURL=%q, got %+v", pageURL, seen)
 		}
 		if !strings.Contains(seen[0].URL, "greenhouse.io") {
 			t.Fatalf("unexpected ATS URL: %q", seen[0].URL)
+		}
+
+		// API-host-only robots.txt refusal (boards-api.greenhouse.io != boards.greenhouse.io and not robots_page)
+		// must return nil from atsAnswer so the HTML page can still be read rather than returning goneATSAnswer.
+		hAPIOnly := NewRouteHandler(RouteDeps{
+			AllowURL: func(*url.URL) error { return nil },
+			DispatchFetch: func(_ context.Context, call crawl.FetchCall, _, _ string, _ http.Header) (crawl.FetchReply, string, int, error) {
+				return crawl.FetchReply{Results: []crawl.Result{{
+					ID:            call.Requests[0].ID,
+					URL:           call.Requests[0].URL,
+					Status:        http.StatusNotFound,
+					Outcome:       classify.OutcomeError,
+					BlockedReason: "robots",
+					Problem:       "robots.txt disallowed /v1/boards/acme/jobs/12345",
+				}}}, "fake", http.StatusOK, nil
+			},
+		})
+		if apiOnlyAns := hAPIOnly.atsAnswer(context.Background(), scrapeRun{u: pageURL, respectRobots: true, opts: scrapeOptions{onlyMain: true}, req: ScrapeRequest{}}); apiOnlyAns != nil {
+			t.Fatalf("expected nil fallback on API-host-only robots refusal, got %+v", apiOnlyAns)
 		}
 	})
 

@@ -119,7 +119,8 @@ async function readLastAttemptAt(bucket: TrackerBucketLike): Promise<number> {
 }
 
 async function writeLastAttemptAt(bucket: TrackerBucketLike, ts: number): Promise<void> {
-  memoryAttemptByBucket.set(bucket, ts);
+  if (ts > 0) memoryAttemptByBucket.set(bucket, ts);
+  else memoryAttemptByBucket.delete(bucket);
   await bucket.put(R2_TRACKER_ATTEMPT_KEY, JSON.stringify({ lastAttemptAt: ts })).catch(() => undefined);
 }
 
@@ -266,10 +267,9 @@ async function storeTrackerList(
     previousVersion: existing?.meta.version ?? '',
     previousSha256: existing?.meta.sha256 ?? '',
   });
-  await Promise.all([
-    bucket.put(R2_TRACKER_HOSTS_GZ_KEY, gzBytes),
-    bucket.put(R2_TRACKER_META_KEY, JSON.stringify(meta)),
-  ]);
+  // Write hosts payload BEFORE meta pointer so concurrent readers never observe meta pointing at a missing/old gzip object.
+  await bucket.put(R2_TRACKER_HOSTS_GZ_KEY, gzBytes);
+  await bucket.put(R2_TRACKER_META_KEY, JSON.stringify(meta));
   const stored = { meta, hostsGzipB64: bytesToBase64(gzBytes) };
   memoryCacheByBucket.set(bucket, stored);
   return { stored, updated };
@@ -313,8 +313,14 @@ export async function refreshHubTrackerList(params: RefreshTrackerListParams): P
   );
   if (!list.ok) return reject(list.reason);
 
-  const { stored: current, updated } = await storeTrackerList(bucket, list, download, now, existing);
-  return { ok: true, updated, notModified: false, current };
+  try {
+    const { stored: current, updated } = await storeTrackerList(bucket, list, download, now, existing);
+    return { ok: true, updated, notModified: false, current };
+  } catch (err) {
+    // R2 write failed: release the attempt lock so the next scheduled/admin refresh can retry without a 6-hour lockout.
+    await writeLastAttemptAt(bucket, lastAttempt);
+    return reject(err instanceof Error ? err.message : String(err));
+  }
 }
 
 export async function getTrackerListAdminStatus(params: {

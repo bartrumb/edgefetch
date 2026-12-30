@@ -277,10 +277,11 @@ func (a answer) isNodeFailure(request Request) bool {
 var timeoutWords = []string{"context deadline exceeded", "client.timeout", "timeout awaiting response headers",
 	"context canceled"} // Nodes up to 2.8.63 report their own timer on a site feed like this.
 
-// IsSourceTimeout reports that an adapter's source (a request with the ID "twin-…") timed out at the site. Another node
-// would wait for the same slow site, and the scrape reads the page itself instead.
+// IsSourceTimeout reports that an adapter's source (a request with the ID "twin-…", "ats-…", "source-…", or "github-…")
+// timed out at the site. Another node would wait for the same slow site, and the scrape reads the page itself instead.
 func IsSourceTimeout(id, problem string) bool {
-	if !strings.HasPrefix(id, "twin-") {
+	if !strings.HasPrefix(id, "twin-") && !strings.HasPrefix(id, "ats-") &&
+		!strings.HasPrefix(id, "source-") && !strings.HasPrefix(id, "github-") {
 		return false
 	}
 	problem = strings.ToLower(problem)

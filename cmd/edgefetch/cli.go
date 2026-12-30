@@ -26,6 +26,7 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/crawl"
 	"github.com/bartrumb/edgefetch/v2/internal/docformat"
 	"github.com/bartrumb/edgefetch/v2/internal/extract"
+	"github.com/bartrumb/edgefetch/v2/internal/hub"
 	"github.com/bartrumb/edgefetch/v2/internal/otel"
 	"github.com/bartrumb/edgefetch/v2/internal/otlp"
 	"github.com/bartrumb/edgefetch/v2/internal/politeness"
@@ -403,10 +404,14 @@ func runDoctor(args []string, stdout, stderr io.Writer, deps cliDeps) int {
 			Detail: detail,
 		})
 	} else {
+		detail := "not installed (HTTP/1.1 + Markdown + pure-Go PDF active; use ghcr.io/bartrumb/edgefetch-agent:latest for JS rendering)"
+		if sel.PreferredMissing {
+			detail = "the chosen browser " + sel.Preferred + " is not installed; " + detail
+		}
 		checks = append(checks, doctorCheck{
 			Name:   "chromium",
 			Status: "optional",
-			Detail: "not installed (HTTP/1.1 + Markdown + pure-Go PDF active; use ghcr.io/bartrumb/edgefetch-agent:latest for JS rendering)",
+			Detail: detail,
 		})
 	}
 
@@ -645,8 +650,9 @@ func runScrapeCLI(ctx context.Context, args []string, stdout, stderr io.Writer, 
 		otel.InjectHeaders(traceHdr, tc, tc.SpanID)
 	}
 	res, twinOK := crawl.Result{}, false
+	var failedTwin *hub.PreFetchTwinDoc
 	if !render {
-		res, twinOK = standaloneTwinResult(ctx, "cli-1", targetURL, query, crawler, deps.allow, otelExp)
+		res, twinOK, failedTwin = tryStandaloneTwinScrape(ctx, "cli-1", targetURL, query, crawler, deps.allow, otelExp)
 	}
 	if !twinOK {
 		reply := crawl.ExecuteCallWithTrace(ctx, crawler, call, traceHdr, silentLog, nil)
@@ -658,6 +664,9 @@ func runScrapeCLI(ctx context.Context, args []string, stdout, stderr io.Writer, 
 	}
 	formatStandaloneDataDoc(&res)
 	sanitizeStandaloneCrawlResult(&res)
+	if !twinOK {
+		applyStandaloneAdapterUnavailable(&res, failedTwin)
+	}
 	if maxChars > 0 && len(res.Markdown) > maxChars {
 		sliced, _ := extract.SliceMarkdown(res.Markdown, 0, maxChars)
 		res.Markdown = sliced
@@ -747,6 +756,16 @@ func thinPageNote(res crawl.Result, rendered bool) string {
 func failureHint(res crawl.Result, rendered bool) string {
 	switch {
 	case strings.Contains(res.Problem, "robots_unreachable"):
+		if info := classify.RefineBlockedInfoMap(classify.RefineBlockedMapInput{
+			URL:     firstNonEmpty(res.FinalURL, res.URL),
+			Outcome: string(res.Outcome),
+			Problem: res.Problem,
+			Status:  res.Status,
+		}); info != nil {
+			if sug, _ := info["suggestion"].(string); sug != "" {
+				return "The site's robots.txt could not be read: " + sug
+			}
+		}
 		return "The site's robots.txt could not be read, so EdgeFetch does not know whether it may read this page. Try again later."
 	case strings.Contains(res.Problem, "robots.txt"):
 		return "The site asks automated readers not to read this page, and EdgeFetch follows that. Look for an API or a feed of the site."

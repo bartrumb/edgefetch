@@ -321,6 +321,18 @@ export async function purgeMcpServerShares(
   return shares.length;
 }
 
+/** Removes all per-user `access_policies` rules targeting `userId` and invalidates the isolate snapshot cache. */
+export async function purgeUserAccessPolicyRules(store: AccessPolicyStore, userId: string): Promise<number> {
+  const uid = userId.trim();
+  if (!uid || uid === '*') return 0;
+  const rules = (await store.listAccessPolicyRules()).filter((r) => r.subject === uid);
+  for (const r of rules) {
+    await store.deleteAccessPolicyRule(r.subject, r.resource);
+  }
+  if (rules.length > 0) invalidateAccessPolicyCache();
+  return rules.length;
+}
+
 // ---------------------------------------------------------------------------------------------------------------
 // Shared-server resolution for federation (credentials stay in the owner's vault)
 // ---------------------------------------------------------------------------------------------------------------

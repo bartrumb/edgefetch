@@ -17,7 +17,7 @@ var reTranscriptHeading = regexp.MustCompile(`(?im)^#{2,3}\s*Transcript\b`)
 // interactPageRequest is the page request an interact call makes, with the output and wait options of its payload.
 func interactPageRequest(payload map[string]any) ScrapeRequest {
 	opts := map[string]any{}
-	for _, k := range []string{"formats", "blockTrackers", "waitForMs", "waitSelector", "visibility", "target"} {
+	for _, k := range []string{"formats", "blockTrackers", "waitForMs", "waitSelector", "visibility", "target", "ephemeral"} {
 		if v, ok := payload[k]; ok {
 			opts[k] = v
 		}

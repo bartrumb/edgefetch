@@ -3,6 +3,8 @@ package passages
 import (
 	"strings"
 	"testing"
+
+	"github.com/bartrumb/edgefetch/v2/internal/extract"
 )
 
 func TestSplitKeepsSectionsAndHeadings(t *testing.T) {
@@ -307,5 +309,25 @@ func TestStemTokenAndHighTermCountNovelty(t *testing.T) {
 		if hits[i-1].Score < hits[i].Score {
 			t.Fatalf("scores not monotonic for >16 terms: %+v", hits)
 		}
+	}
+}
+
+func TestRerankDocumentAndRegisteredExtractScorer(t *testing.T) {
+	doc := strings.Join([]string{
+		"# Intro",
+		strings.Repeat("General overview prose without relevant keywords. ", 8),
+		"",
+		"## Rear Axle Spec",
+		"Tighten the rear axle torque to 120 Nm using a calibrated wrench.",
+		"",
+		"## Legal Notice",
+		"All rights reserved. Cookie preferences and privacy policy | terms apply everywhere.",
+	}, "\n")
+	got := extract.RerankPassages(doc, "rear axle torque", 240)
+	if !strings.Contains(got, "120 Nm") {
+		t.Fatalf("expected registered passage scorer to select torque section, got %q", got)
+	}
+	if len(got) > 240 {
+		t.Fatalf("expected output <= 240 bytes, got %d", len(got))
 	}
 }

@@ -3,6 +3,7 @@ package weburl
 
 import (
 	"net/url"
+	"strconv"
 	"strings"
 )
 
@@ -11,6 +12,9 @@ import (
 func Parse(raw, base string) (*url.URL, bool) {
 	raw = strings.TrimFunc(raw, func(r rune) bool { return r <= 0x20 })
 	raw = strings.NewReplacer("\t", "", "\n", "", "\r", "").Replace(raw)
+	if strings.ContainsFunc(raw, func(r rune) bool { return r < 0x20 || r == 0x7f }) {
+		return nil, false
+	}
 	ref, err := url.Parse(raw)
 	if err != nil {
 		return nil, false
@@ -31,12 +35,26 @@ func Parse(raw, base string) (*url.URL, bool) {
 			return nil, false
 		}
 		ref.Host = strings.ToLower(ref.Host)
-		if (ref.Scheme == "https" && strings.HasSuffix(ref.Host, ":443")) || (ref.Scheme == "http" && strings.HasSuffix(ref.Host, ":80")) {
-			ref.Host = ref.Host[:strings.LastIndexByte(ref.Host, ':')]
-		} else if strings.HasSuffix(ref.Host, ":") {
-			ref.Host = strings.TrimSuffix(ref.Host, ":")
+		hostPart, portPart, hasPort := splitHostPortRaw(ref.Host)
+		if hostPart == "" {
+			return nil, false
 		}
-		if ref.Host == "" {
+		if hasPort {
+			if portPart == "" {
+				ref.Host = hostPart
+			} else {
+				portNum, ok := parseValidPort(portPart)
+				if !ok {
+					return nil, false
+				}
+				if (ref.Scheme == "https" && portNum == 443) || (ref.Scheme == "http" && portNum == 80) {
+					ref.Host = hostPart
+				} else {
+					ref.Host = hostPart + ":" + strconv.Itoa(portNum)
+				}
+			}
+		}
+		if ref.Host == "" || ref.Hostname() == "" {
 			return nil, false
 		}
 		if ref.Path == "" {
@@ -44,6 +62,48 @@ func Parse(raw, base string) (*url.URL, bool) {
 		}
 	}
 	return ref, true
+}
+
+func splitHostPortRaw(host string) (hostPart, portPart string, hasPort bool) {
+	if strings.HasPrefix(host, "[") {
+		end := strings.IndexByte(host, ']')
+		if end < 0 {
+			return "", "", false
+		}
+		rest := host[end+1:]
+		if rest == "" {
+			return host, "", false
+		}
+		if rest[0] != ':' {
+			return "", "", false
+		}
+		return host[:end+1], rest[1:], true
+	}
+	colon := strings.LastIndexByte(host, ':')
+	if colon < 0 {
+		return host, "", false
+	}
+	// Multiple colons outside brackets are malformed.
+	if strings.IndexByte(host, ':') != colon {
+		return "", "", false
+	}
+	return host[:colon], host[colon+1:], true
+}
+
+func parseValidPort(port string) (int, bool) {
+	if len(port) == 0 || len(port) > 5 {
+		return 0, false
+	}
+	for i := 0; i < len(port); i++ {
+		if port[i] < '0' || port[i] > '9' {
+			return 0, false
+		}
+	}
+	n, err := strconv.Atoi(port)
+	if err != nil || n < 1 || n > 65535 {
+		return 0, false
+	}
+	return n, true
 }
 
 // Path is the path of u as it is written in the address.

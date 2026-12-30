@@ -244,7 +244,14 @@ func MakePlan(in PlanInput) Plan {
 	out := Plan{OK: true, Query: query, MaxResults: DefaultMaxResults, Inputs: map[string]Input{}}
 	if v := firstFlexFloat(p.MaxResultsSnake, p.MaxResults, p.Limit); v != nil {
 		if !math.IsNaN(*v) && !math.IsInf(*v, 0) {
-			out.MaxResults = min(MaxMaxResults, max(1, int(math.Floor(*v))))
+			f := math.Floor(*v)
+			if f < 1 {
+				out.MaxResults = 1
+			} else if f > float64(MaxMaxResults) {
+				out.MaxResults = MaxMaxResults
+			} else {
+				out.MaxResults = int(f)
+			}
 		}
 	}
 	out.IncludeDomains = normalizeDomainList(firstNonNil(p.IncludeDomainsSnake, p.IncludeDomains))
@@ -439,15 +446,23 @@ func MakePlan(in PlanInput) Plan {
 	out.Diversity = p.Diversity == nil || *p.Diversity
 	detail, _ := p.Detail.(string)
 	out.Detail = NormalizeDetail(detail)
-	if p.TimeoutMs != nil && *p.TimeoutMs > 0 && !math.IsInf(float64(*p.TimeoutMs), 0) {
-		out.TimeoutMs = int(min(60_000, max(1_000, float64(*p.TimeoutMs))))
+	if p.TimeoutMs != nil && !math.IsNaN(float64(*p.TimeoutMs)) && !math.IsInf(float64(*p.TimeoutMs), 0) && *p.TimeoutMs > 0 {
+		f := math.Floor(float64(*p.TimeoutMs))
+		if f < 1_000 {
+			out.TimeoutMs = 1_000
+		} else if f > 60_000 {
+			out.TimeoutMs = 60_000
+		} else {
+			out.TimeoutMs = int(f)
+		}
 	}
-	if p.BudgetUSD != nil && *p.BudgetUSD >= 0 && !math.IsInf(float64(*p.BudgetUSD), 0) {
+	if p.BudgetUSD != nil && !math.IsNaN(float64(*p.BudgetUSD)) && !math.IsInf(float64(*p.BudgetUSD), 0) && *p.BudgetUSD >= 0 {
 		out.BudgetUSD = float64(*p.BudgetUSD)
 		if out.BudgetUSD == 0 {
 			out.BudgetUSD = 1e-12 // a zero budget allows only free providers
 		}
 	}
+	out.HasExternal = len(out.Phases) > 0 || len(out.Fallback) > 0
 	applyHealthAndBudgets(&out, in)
 	out.CacheTTLMs = ClassTTLMs(out.Class)
 	if p.CacheTTL != nil && !math.IsNaN(float64(*p.CacheTTL)) && !math.IsInf(float64(*p.CacheTTL), 0) {
@@ -475,7 +490,7 @@ func MakePlan(in PlanInput) Plan {
 		f := math.Floor(*v)
 		if f <= 0 {
 			out.CacheMaxAgeMs = 0
-		} else if f >= float64(math.MaxInt64) {
+		} else if f >= 9223372036854774784.0 {
 			out.CacheMaxAgeMs = math.MaxInt64
 		} else {
 			out.CacheMaxAgeMs = int64(f)

@@ -87,6 +87,7 @@ func TestPlanAgentRunAnswer(t *testing.T) {
 		{`{"prompt":"p","async":true,"stream":true}`, nil, "stream"},
 		{`{"prompt":"p"}`, stream, "stream"},
 		{`{"prompt":"p","async":true,"zeroDataRetention":true}`, nil, "wait"}, // nothing is stored that could be asked for later
+		{`{"prompt":"p","async":true,"ephemeral":true}`, nil, "wait"},
 	} {
 		if plan, _ := planOf(t, tc.body, tc.change); plan.Answer != tc.want {
 			t.Errorf("%s = %q, want %q", tc.body, plan.Answer, tc.want)
@@ -94,6 +95,9 @@ func TestPlanAgentRunAnswer(t *testing.T) {
 	}
 	if plan, _ := planOf(t, `{"prompt":"p","threadId":"t","zeroDataRetention":true}`, nil); plan.ThreadID != "" {
 		t.Error("a run that keeps nothing reads no earlier run")
+	}
+	if plan, _ := planOf(t, `{"prompt":"p","threadId":"t","ephemeral":true}`, nil); plan.ThreadID != "" || !plan.Research.ZeroDataRetention {
+		t.Errorf("ephemeral run must not read prior thread and must set ZeroDataRetention: %+v", plan)
 	}
 	if plan, _ := planOf(t, `{"prompt":"p"}`, func(r *AgentRequest) { r.UserID = "gh_7" }); !plan.Private || !plan.Research.Private {
 		t.Error("the run of a member is private")

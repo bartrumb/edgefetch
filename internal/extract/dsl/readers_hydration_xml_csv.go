@@ -875,7 +875,7 @@ func readXMLSource(input Input, spec *XMLFeedSpec, opts ExecuteOptions) (*stage1
 		return &stage1Result{
 			rootObj: map[string]any{},
 			directDoc: &Document{
-				Title:    TruncateRunesUTF8(title, 512, "…"),
+				Title:    TruncateProseUTF16WordEllipsis(title, 512),
 				Markdown: strings.Join(sections, "\n\n"),
 			},
 		}, true

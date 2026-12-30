@@ -167,3 +167,39 @@ func TestReadLimit1MiBAndTimeoutBehavior(t *testing.T) {
 		t.Fatal("expected parse error")
 	}
 }
+
+func TestPolicyViolationClose1008PreservedAndBackoffApplied(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		sc, err := websocket.Accept(w, r, nil)
+		if err != nil {
+			return
+		}
+		defer sc.CloseNow()
+		_ = sc.Close(websocket.StatusPolicyViolation, "token revoked")
+	}))
+	defer srv.Close()
+
+	conn, err := Dial(context.Background(), srv.URL, "EdgeFetchTest/1.0", nil)
+	if err != nil {
+		t.Fatalf("Dial: %v", err)
+	}
+	defer conn.CloseNow()
+
+	_, err = conn.ReadText(2 * time.Second)
+	if err == nil || errors.Is(err, io.EOF) {
+		t.Fatalf("expected 1008 policy violation error, got %v", err)
+	}
+	if !IsPolicyViolation(err) {
+		t.Fatalf("IsPolicyViolation(%v) = false, want true", err)
+	}
+	var ce *CloseError
+	if !errors.As(err, &ce) || ce.Code != websocket.StatusPolicyViolation || ce.Reason != "token revoked" {
+		t.Fatalf("unexpected CloseError: %+v", ce)
+	}
+	if d := ReconnectBackoff(0, err); d < 30*time.Second {
+		t.Fatalf("policy violation backoff too short: %v", d)
+	}
+	if d := ReconnectBackoff(0, io.EOF); d != time.Second {
+		t.Fatalf("transient backoff = %v, want 1s", d)
+	}
+}

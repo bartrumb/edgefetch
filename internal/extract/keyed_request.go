@@ -94,6 +94,7 @@ type OfficialAPIDecisionInput struct {
 	Status    int            `json:"status"`
 	Outcome   string         `json:"outcome"`
 	Error     string         `json:"error"`
+	BlockedBy string         `json:"blockedBy,omitempty"`
 	Provider  string         `json:"provider"`
 	Message   string         `json:"message"`
 	Extra     map[string]any `json:"extra"`
@@ -143,20 +144,25 @@ func DecideOfficialAPIOutcome(in OfficialAPIDecisionInput) OfficialAPIDecision {
 		return OfficialAPIDecision{HasPage: false, Refuse: true, Status: in.Status, Body: body}
 	case "fetch":
 		status := KeyedRefusalStatus(in.Status)
-		if hasPage {
+		robotsPageBlocked := in.BlockedBy == "robots_page" || in.Error == "robots_page_disallowed"
+		if hasPage && !robotsPageBlocked {
 			return OfficialAPIDecision{HasPage: true, Refuse: false, Status: status}
 		}
+		body := map[string]any{
+			"ok":      false,
+			"success": false,
+			"error":   in.Error,
+			"adapter": in.AdapterID,
+			"message": in.Message,
+		}
+		if robotsPageBlocked {
+			body["blockedBy"] = "robots_page"
+		}
 		return OfficialAPIDecision{
-			HasPage: false,
+			HasPage: hasPage,
 			Refuse:  true,
 			Status:  status,
-			Body: map[string]any{
-				"ok":      false,
-				"success": false,
-				"error":   in.Error,
-				"adapter": in.AdapterID,
-				"message": in.Message,
-			},
+			Body:    body,
 		}
 	default:
 		return OfficialAPIDecision{HasPage: hasPage}

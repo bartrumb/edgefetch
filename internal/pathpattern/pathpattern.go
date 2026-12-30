@@ -7,6 +7,7 @@ import (
 	"regexp"
 	"strings"
 	"unicode/utf16"
+	"unicode/utf8"
 )
 
 const (
@@ -19,6 +20,28 @@ const (
 type Set struct {
 	prefixes []string
 	regexps  []*regexp.Regexp
+}
+
+func utf16LenExceeds(s string, maxUnits int) bool {
+	units := 0
+	for _, r := range s {
+		units += utf16.RuneLen(r)
+		if units > maxUnits {
+			return true
+		}
+	}
+	return false
+}
+
+func truncateUTF8Bytes(s string, maxBytes int) string {
+	if len(s) <= maxBytes {
+		return s
+	}
+	cut := maxBytes
+	for cut > 0 && !utf8.RuneStart(s[cut]) {
+		cut--
+	}
+	return s[:cut]
 }
 
 // Validate returns the patterns in raw, the value of the request field called field, without surrounding spaces. When
@@ -38,7 +61,7 @@ func Validate(raw any, field string) (patterns []string, msg string, ok bool) {
 	for i, item := range list {
 		s, _ := item.(string)
 		p := strings.TrimSpace(s)
-		if p == "" || len(utf16.Encode([]rune(s))) > maxPatternUnits {
+		if p == "" || utf16LenExceeds(s, maxPatternUnits) {
 			return nil, fmt.Sprintf("%s[%d] must be a non-empty pattern string up to %d characters", field, i, maxPatternUnits), false
 		}
 		if !isPrefix(p) {
@@ -51,14 +74,14 @@ func Validate(raw any, field string) (patterns []string, msg string, ok bool) {
 	return patterns, "", true
 }
 
-// Compile prepares patterns that Validate returned.
+// Compile prepares patterns that Validate returned. Invalid regex patterns are safely skipped instead of panicking.
 func Compile(patterns []string) Set {
 	var s Set
 	for _, p := range patterns {
 		if isPrefix(p) {
 			s.prefixes = append(s.prefixes, p)
-		} else {
-			s.regexps = append(s.regexps, regexp.MustCompile(p))
+		} else if re, err := regexp.Compile(p); err == nil {
+			s.regexps = append(s.regexps, re)
 		}
 	}
 	return s
@@ -69,7 +92,7 @@ func (s Set) Empty() bool { return len(s.prefixes) == 0 && len(s.regexps) == 0 }
 
 // Match reports whether any pattern matches subject.
 func (s Set) Match(subject string) bool {
-	subject = subject[:min(len(subject), maxSubjectBytes)]
+	subject = truncateUTF8Bytes(subject, maxSubjectBytes)
 	for _, p := range s.prefixes {
 		if strings.HasPrefix(subject, p) {
 			return true

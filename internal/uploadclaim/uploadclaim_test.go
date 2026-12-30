@@ -81,4 +81,13 @@ func TestReadWithBlobPlanCopyAndClassifyPutError(t *testing.T) {
 	if cls := ClassifyPutError(longUTF8); cls.ChecksumMismatch || cls.Status != 409 || len([]rune(cls.Message)) != 180 {
 		t.Fatalf("longUTF8 cls=%+v runeLen=%d", cls, len([]rune(cls.Message)))
 	}
+	// Nil header func must return a clean refusal instead of panicking.
+	if _, ref := Read(nil); ref == nil || ref.Status != 400 {
+		t.Fatalf("Read(nil) = %+v, want 400 refusal", ref)
+	}
+	// Checksum keyword past 180 chars must still classify as mismatch while keeping Message bounded.
+	longMismatch := strings.Repeat("x", 200) + " sha-256 digest mismatch"
+	if cls := ClassifyPutError(longMismatch); !cls.ChecksumMismatch || cls.Status != 400 || len(cls.Message) != 180 {
+		t.Fatalf("longMismatch cls=%+v", cls)
+	}
 }

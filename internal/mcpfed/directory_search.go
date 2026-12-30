@@ -224,14 +224,80 @@ func (s DirectorySearch) ReadAnswer(source, body string) ([]NormalizedMCPRegistr
 		return nil, fmt.Errorf("unknown directory %q", source)
 	}
 	d := directories[i]
+	trimmed := strings.TrimSpace(body)
+	if trimmed == "" {
+		return nil, fmt.Errorf("empty response body from %s", d.label)
+	}
+	expectsHTML := slices.ContainsFunc(d.pages, func(p directoryPage) bool { return p.html })
+	if !expectsHTML && looksLikeHTMLOrChallenge(trimmed) {
+		return nil, fmt.Errorf("unexpected HTML or challenge response from %s", d.label)
+	}
+	if isWAFChallengeBody(trimmed) {
+		return nil, fmt.Errorf("challenge response from %s", d.label)
+	}
 	entries, err := d.parse(body, s.SelfHost)
 	if err != nil {
 		return nil, err
+	}
+	if len(entries) == 0 && isSoftBlockedHTMLBody(trimmed) {
+		return nil, fmt.Errorf("blocked HTML response from %s", d.label)
 	}
 	if d.looseSearch {
 		entries = s.onlyMatching(entries)
 	}
 	return entries, nil
+}
+
+func looksLikeHTMLOrChallenge(trimmed string) bool {
+	if trimmed == "" {
+		return false
+	}
+	if trimmed[0] == '<' {
+		return true
+	}
+	return isWAFChallengeBody(trimmed)
+}
+
+func isWAFChallengeBody(trimmed string) bool {
+	low := strings.ToLower(trimmed)
+	for _, marker := range []string{
+		"cdn-cgi/challenge-platform",
+		"cf-browser-verification",
+		"cf_chl_opt",
+		"attention required! | cloudflare",
+		"checking your browser before accessing",
+		"enable javascript and cookies to continue",
+		"verify you are human",
+		"<title>just a moment",
+		"ddos-guard",
+		"px-captcha",
+		"_incapsula_resource",
+	} {
+		if strings.Contains(low, marker) {
+			return true
+		}
+	}
+	return false
+}
+
+func isSoftBlockedHTMLBody(trimmed string) bool {
+	low := strings.ToLower(trimmed)
+	if !strings.Contains(low, "<html") && !strings.Contains(low, "<!doctype html") && !strings.Contains(low, "<title") {
+		return false
+	}
+	for _, marker := range []string{
+		"<title>access denied",
+		"<title>403 forbidden",
+		"<title>429 too many requests",
+		"<title>rate limit",
+		"request blocked",
+		"sorry, you have been blocked",
+	} {
+		if strings.Contains(low, marker) {
+			return true
+		}
+	}
+	return false
 }
 
 // onlyMatching drops servers that do not mention the query. A short list that matches nowhere is kept: the directory

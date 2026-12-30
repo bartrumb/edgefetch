@@ -164,13 +164,13 @@ func handleNodeRequestRPC(op string, payload json.RawMessage) (any, bool, error)
 	case "inline_bodies":
 		var p struct {
 			Results      []inlinebody.Result `json:"results"`
-			BudgetBytes  int                 `json:"budgetBytes"`
-			PerItemBytes int                 `json:"perItemBytes"`
+			BudgetBytes  float64             `json:"budgetBytes"`
+			PerItemBytes float64             `json:"perItemBytes"`
 		}
 		if err := read(&p); err != nil {
 			return nil, true, err
 		}
-		load, omitted, left := inlinebody.PlanHydrate(p.Results, p.BudgetBytes, p.PerItemBytes)
+		load, omitted, left := inlinebody.PlanHydrate(p.Results, max(0, clampInt32(p.BudgetBytes)), max(0, clampInt32(p.PerItemBytes)))
 		return map[string]any{"load": load, "omitted": omitted, "left": left}, true, nil
 	case "inline_bodies_store":
 		var p struct {

@@ -11,7 +11,7 @@ import type { RouteContext } from './context';
 const CORS = {
   'access-control-allow-origin': '*',
   'access-control-allow-methods': 'POST, OPTIONS',
-  'access-control-allow-headers': 'Authorization, Content-Type, X-EdgeFetch-Clipper',
+  'access-control-allow-headers': 'Authorization, Content-Type, X-API-Key, X-EdgeFetch-Clipper',
 };
 
 interface TabRefusal {
@@ -95,6 +95,7 @@ const ingest = callerRoute(
     }
 
     let indexedChunks = 0;
+    const warnings: string[] = [];
     if (env.SEARCH) {
       const indexed = await new D1FtsSearchIndex(env.SEARCH).replacePageChunks({
         collectionId: plan.collection.key,
@@ -105,10 +106,20 @@ const ingest = callerRoute(
         markdown,
         fetchedAt: Date.now(),
       });
-      if (indexed.status === 'indexed') indexedChunks = indexed.chunkCount;
+      if (indexed.status === 'indexed') {
+        indexedChunks = indexed.chunkCount;
+        if (indexed.capacityWarning) {
+          warnings.push('search_capacity_warning: collection search index is approaching capacity.');
+        }
+      } else if (indexed.status === 'capacity_reached') {
+        console.warn(
+          JSON.stringify({ msg: 'edgefetch.ingest_tab_capacity_reached', collectionId: plan.collection.key, error: indexed.error }),
+        );
+        warnings.push('search_capacity_reached: collection search index is full and this page was not indexed.');
+      }
     }
     setActiveSpanAttribute('edgefetch.ingest_tab.indexed_chunks', indexedChunks);
-    return { body: { ...finished.body, indexedChunks, markdown } };
+    return { body: { ...finished.body, indexedChunks, ...(warnings.length > 0 ? { warnings } : {}), markdown } };
   },
 );
 

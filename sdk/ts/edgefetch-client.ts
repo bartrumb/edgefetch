@@ -182,16 +182,79 @@ export interface InteractParams {
   site?: string;
 }
 
+export interface EdgeFetchErrorOptions {
+  retryAfter?: number | null;
+  retryable?: boolean;
+  details?: Record<string, unknown>;
+}
+
 export class EdgeFetchError extends Error {
   public readonly status: number;
   public readonly code: string;
+  public readonly retryAfter: number | null;
+  public readonly retryable: boolean;
+  public readonly details?: Record<string, unknown>;
 
-  constructor(status: number, code: string, message: string) {
+  constructor(status: number, code: string, message: string, options?: EdgeFetchErrorOptions) {
     super(message);
     this.name = 'EdgeFetchError';
     this.status = status;
     this.code = code;
+    this.retryAfter = options?.retryAfter ?? null;
+    this.retryable =
+      options?.retryable ?? (status === 429 || status === 502 || status === 503 || status === 504);
+    if (options?.details !== undefined) {
+      this.details = options.details;
+    }
   }
+}
+
+export class EdgeFetchRateLimitError extends EdgeFetchError {
+  constructor(status: number, code: string, message: string, options?: EdgeFetchErrorOptions) {
+    super(status, code, message, { ...options, retryable: options?.retryable ?? true });
+    this.name = 'EdgeFetchRateLimitError';
+  }
+}
+
+export class EdgeFetchAuthError extends EdgeFetchError {
+  constructor(status: number, code: string, message: string, options?: EdgeFetchErrorOptions) {
+    super(status, code, message, { ...options, retryable: options?.retryable ?? false });
+    this.name = 'EdgeFetchAuthError';
+  }
+}
+
+function parseRetryAfterSeconds(headerValue: string | null, json: Record<string, unknown>): number | null {
+  if (headerValue) {
+    const asNum = Number(headerValue);
+    if (Number.isFinite(asNum) && asNum >= 0) {
+      return Math.ceil(asNum);
+    }
+    const parsedDate = Date.parse(headerValue);
+    if (Number.isFinite(parsedDate)) {
+      return Math.max(0, Math.ceil((parsedDate - Date.now()) / 1000));
+    }
+  }
+  const directCandidates = [json.retryAfter, json.retryAfterSec, json.retryAfterSeconds];
+  for (const cand of directCandidates) {
+    if (typeof cand === 'number' && Number.isFinite(cand) && cand >= 0) {
+      return Math.ceil(cand);
+    }
+    if (typeof cand === 'string' && cand.trim() !== '') {
+      const n = Number(cand);
+      if (Number.isFinite(n) && n >= 0) return Math.ceil(n);
+    }
+  }
+  if (typeof json.retryAfterMs === 'number' && Number.isFinite(json.retryAfterMs) && json.retryAfterMs >= 0) {
+    return Math.ceil(json.retryAfterMs / 1000);
+  }
+  const blocked = json.blocked;
+  if (blocked && typeof blocked === 'object' && !Array.isArray(blocked)) {
+    const bSec = (blocked as Record<string, unknown>).retryAfterSeconds;
+    if (typeof bSec === 'number' && Number.isFinite(bSec) && bSec >= 0) {
+      return Math.ceil(bSec);
+    }
+  }
+  return null;
 }
 
 const TRACEPARENT_RE = /^00-([0-9a-f]{32})-([0-9a-f]{16})-([0-9a-f]{2})$/i;
@@ -273,6 +336,32 @@ export interface ArtifactSet {
   blocks: number;
   retention?: 'transient' | 'stored';
   visibility?: 'private';
+}
+
+export interface CatalogParams {
+  url: string;
+  platform?: 'auto' | 'shopify' | 'woocommerce';
+  maxPages?: number;
+  pauseMs?: number;
+  sync?: boolean;
+  visibility?: 'public' | 'private';
+  [key: string]: unknown;
+}
+
+export interface CatalogRecordsFilter {
+  offset?: number;
+  limit?: number;
+  cursor?: string;
+  vendor?: string | string[];
+  productType?: string | string[];
+  tag?: string | string[];
+  availableOnly?: boolean;
+  inStockOnly?: boolean;
+  minPrice?: number;
+  maxPrice?: number;
+  query?: string;
+  queryFields?: string | string[];
+  fields?: string;
 }
 
 /** Pass exactly one of `text`, `pattern` (RE2) or `filter` (`jsonFilter` syntax). */
@@ -360,12 +449,22 @@ export class EdgeFetchClient {
       this.captureTraceHeaders(res.headers as HeaderLike);
       const rawJson: unknown = await res.json().catch(() => ({}));
       if (!res.ok) {
-        const json = rawJson !== null && typeof rawJson === 'object' ? (rawJson as Record<string, unknown>) : {};
-        const efErr = new EdgeFetchError(
-          res.status,
-          typeof json.error === 'string' ? json.error : `http_${res.status}`,
-          typeof json.message === 'string' ? json.message : `EdgeFetch HTTP ${res.status}`,
-        );
+        const json = rawJson !== null && typeof rawJson === 'object' && !Array.isArray(rawJson) ? (rawJson as Record<string, unknown>) : {};
+        const code = typeof json.error === 'string' ? json.error : `http_${res.status}`;
+        const message = typeof json.message === 'string' ? json.message : `EdgeFetch HTTP ${res.status}`;
+        const retryAfter = parseRetryAfterSeconds(readHeader(res.headers as HeaderLike, 'retry-after'), json);
+        const retryable = typeof json.retryable === 'boolean' ? json.retryable : undefined;
+        const errOpts: EdgeFetchErrorOptions = {
+          retryAfter,
+          ...(retryable !== undefined ? { retryable } : {}),
+          ...(Object.keys(json).length > 0 ? { details: json } : {}),
+        };
+        const efErr =
+          res.status === 429
+            ? new EdgeFetchRateLimitError(res.status, code, message, errOpts)
+            : res.status === 401 || res.status === 403
+              ? new EdgeFetchAuthError(res.status, code, message, errOpts)
+              : new EdgeFetchError(res.status, code, message, errOpts);
         // Fail over to next standby controller on 502 / 503 / 504 gateway/hub unavailability.
         if (res.status === 502 || res.status === 503 || res.status === 504) {
           lastError = efErr;
@@ -525,6 +624,55 @@ export class EdgeFetchClient {
     return this.requestJson(
       'GET',
       `/v1/artifacts/${encodeURIComponent(blobSha256)}/search?${params.toString()}`,
+      undefined,
+      requestOptions,
+    );
+  }
+
+  catalog(params: CatalogParams, requestOptions?: EdgeFetchRequestOptions): Promise<Record<string, unknown>> {
+    return this.requestJson('POST', '/v1/catalog', params, requestOptions);
+  }
+
+  getCatalog(catalogId: string, requestOptions?: EdgeFetchRequestOptions): Promise<Record<string, unknown>> {
+    return this.requestJson('GET', `/v1/catalog/${encodeURIComponent(catalogId)}`, undefined, requestOptions);
+  }
+
+  getCatalogRecords(
+    catalogId: string,
+    filter?: CatalogRecordsFilter,
+    requestOptions?: EdgeFetchRequestOptions,
+  ): Promise<Record<string, unknown>> {
+    const params = new URLSearchParams();
+    const appendMulti = (key: string, val?: string | string[]) => {
+      if (val === undefined) return;
+      if (Array.isArray(val)) {
+        for (const item of val) {
+          if (item !== undefined && item !== '') params.append(key, item);
+        }
+      } else if (val !== '') {
+        params.append(key, val);
+      }
+    };
+    if (filter) {
+      if (filter.offset !== undefined) params.set('offset', String(filter.offset));
+      if (filter.limit !== undefined) params.set('limit', String(filter.limit));
+      if (filter.cursor !== undefined && filter.cursor !== '') params.set('cursor', filter.cursor);
+      appendMulti('vendor', filter.vendor);
+      appendMulti('productType', filter.productType);
+      appendMulti('tag', filter.tag);
+      if (filter.availableOnly !== undefined) params.set('availableOnly', String(filter.availableOnly));
+      if (filter.inStockOnly !== undefined) params.set('inStockOnly', String(filter.inStockOnly));
+      if (filter.minPrice !== undefined && Number.isFinite(filter.minPrice)) params.set('minPrice', String(filter.minPrice));
+      if (filter.maxPrice !== undefined && Number.isFinite(filter.maxPrice)) params.set('maxPrice', String(filter.maxPrice));
+      if (filter.query !== undefined && filter.query !== '') params.set('query', filter.query);
+      appendMulti('queryFields', filter.queryFields);
+      if (filter.fields !== undefined && filter.fields !== '') params.set('fields', filter.fields);
+    }
+    const qs = params.toString();
+    const suffix = qs ? `?${qs}` : '';
+    return this.requestJson(
+      'GET',
+      `/v1/catalog/${encodeURIComponent(catalogId)}/records${suffix}`,
       undefined,
       requestOptions,
     );

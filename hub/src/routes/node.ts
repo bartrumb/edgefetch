@@ -1,5 +1,5 @@
 /** Routes that only connected nodes call. Each checks the node token first, then that the job belongs to that node. */
-import { TooLarge } from '../bytes';
+import { bytesToBase64, TooLarge } from '../bytes';
 import { type AuthorizeArtifactUploadResult, readAgentReplyBody } from '../agent-hub';
 import type { AgentHubDO } from '../agent-hub-do';
 import { MAX_RELAY_REPLY_BYTES, readGzipJson, type RelayReplyBody } from '../node-relay';
@@ -113,10 +113,24 @@ export async function handleNodeRelayReply(c: HubContext): Promise<Response | nu
     const waiting = await findShard(c, (shard) => shard.hasPendingRelay(jobId, jobNonce, siteId));
     if (!waiting) return refuseNode(request, 404, 'unknown_job');
     let parsed: unknown;
+    const failPendingRelay = async (status: number, errorCode: string): Promise<void> => {
+      const bodyB64 = bytesToBase64(new TextEncoder().encode(JSON.stringify({ ok: false, error: errorCode })));
+      await waiting
+        .deliverRelayReply(jobId, jobNonce, siteId, {
+          status,
+          headers: { 'content-type': 'application/json' },
+          bodyB64,
+        })
+        .catch(() => false);
+    };
     try {
       parsed = await readGzipJson(request, MAX_RELAY_REPLY_BYTES);
     } catch (e) {
-      return Response.json({ error: e instanceof TooLarge ? 'reply_too_large' : 'bad_reply' }, { status: 400 });
+      const isTooLarge = e instanceof TooLarge;
+      const errorCode = isTooLarge ? 'reply_too_large' : 'bad_reply';
+      const callbackStatus = isTooLarge ? 413 : 400;
+      await failPendingRelay(isTooLarge ? 413 : 502, errorCode);
+      return Response.json({ error: errorCode }, { status: callbackStatus });
     }
     const reply = parsed as RelayReplyBody;
     const rawStatus = (parsed as { status?: unknown } | null)?.status;
@@ -125,6 +139,7 @@ export async function handleNodeRelayReply(c: HubContext): Promise<Response | nu
       status: typeof rawStatus === 'number' ? rawStatus : null,
     });
     if (!validReply) {
+      await failPendingRelay(502, 'bad_reply');
       return Response.json({ error: 'bad_reply' }, { status: 400 });
     }
     const delivered = await waiting.deliverRelayReply(jobId, jobNonce, siteId, reply);

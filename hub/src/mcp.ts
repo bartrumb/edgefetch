@@ -113,9 +113,10 @@ async function callTool(call: NonNullable<Step['call']>, caller: Caller, deps: M
   const elapsedMs = Math.max(0, Date.now() - startedAt);
   let normalizedBody = body;
   if (body && typeof body === 'object' && !Array.isArray(body)) {
-    const next: Message = { ...body };
-    for (const internalKey of ['_etag', '_llmsProbed', '_originEtag', '_backendSessionId', '_rawStart']) {
-      delete next[internalKey];
+    const next: Message = {};
+    for (const [key, value] of Object.entries(body)) {
+      if (key.startsWith('_') && key !== '_mcpImageData' && key !== '_mcpImageMimeType') continue;
+      next[key] = value;
     }
     if (typeof next.via !== 'string' || next.via.trim() === '') next.via = 'hub';
     if (typeof next.durationMs !== 'number' || !Number.isFinite(next.durationMs) || next.durationMs < 0) {
@@ -133,7 +134,7 @@ async function callTool(call: NonNullable<Step['call']>, caller: Caller, deps: M
     const src = normalizedBody ?? {};
     const shown: Record<string, unknown> = {};
     for (const [field, value] of Object.entries(src)) {
-      if (field === '_mcpImageData' || field === '_mcpImageMimeType') continue;
+      if (field.startsWith('_')) continue;
       if (answer.rename?.[field]) continue;
       if (!answer.remove?.includes(field)) shown[field] = value;
     }

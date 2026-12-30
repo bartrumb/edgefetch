@@ -65,11 +65,14 @@ func TestCheckOutboundRobotsFollowsRedirectsAndCaches(t *testing.T) {
 	if err := h2.checkOutboundRobots(context.Background(), errTarget, "EdgeFetch (bot@edgefetch.dev)"); err == nil || !strings.Contains(err.Error(), "robots_unreachable") {
 		t.Fatalf("expected 503 robots.txt to fail closed, got err=%v", err)
 	}
+	if n := errHits.Load(); n != 2 {
+		t.Fatalf("expected 503 robots.txt to attempt once + 1 transient 502-504 retry, got %d fetches", n)
+	}
 	if err := h2.checkOutboundRobots(context.Background(), errTarget, "EdgeFetch (bot@edgefetch.dev)"); err == nil || !strings.Contains(err.Error(), "robots_unreachable") {
 		t.Fatalf("expected cached distressed state to fail closed, got err=%v", err)
 	}
-	if n := errHits.Load(); n != 1 {
-		t.Fatalf("expected distressed 503 robots.txt to be cached, got %d fetches", n)
+	if n := errHits.Load(); n != 2 {
+		t.Fatalf("expected distressed 503 robots.txt to be cached (0 extra fetches on second call), got %d fetches", n)
 	}
 }
 

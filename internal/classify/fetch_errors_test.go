@@ -100,3 +100,25 @@ func TestRefineBlockedInfoMapKeepsWhatIsKnown(t *testing.T) {
 		t.Errorf("other fields: %v", got)
 	}
 }
+
+func TestSSRFAddressClassCoversMetadataLocalhostAndHostnames(t *testing.T) {
+	cases := []struct {
+		msg, want string
+	}{
+		{"dial tcp 168.63.129.16:80: non-public peer blocked", "link_local"},
+		{"dial tcp [fd00:ec2::254]:80: non-public peer blocked", "link_local"},
+		{"dial tcp [64:ff9b::169.254.169.254]:80: non-public peer blocked", "link_local"},
+		{"disallowed hostname: localhost", "loopback"},
+		{"disallowed hostname: printer.local", "non_public"},
+		{"multicast address blocked", "multicast"},
+	}
+	for _, tc := range cases {
+		got := SSRFAddressClass(tc.msg)
+		if got != tc.want {
+			t.Errorf("SSRFAddressClass(%q) = %q, want %q", tc.msg, got, tc.want)
+		}
+		if strings.ContainsAny(got, "0123456789") {
+			t.Errorf("SSRFAddressClass(%q) leaked digits: %q", tc.msg, got)
+		}
+	}
+}

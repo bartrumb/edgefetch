@@ -53,6 +53,9 @@ var reID = sync.OnceValue(func() *regexp.Regexp { return regexp.MustCompile(`^[A
 
 // Read reads a claim from the headers of an upload, which header returns by their lower-case names.
 func Read(header func(name string) string) (Claim, *Refusal) {
+	if header == nil {
+		return Claim{}, &Refusal{Status: 400, Code: "missing_headers"}
+	}
 	get := func(name string) string { return strings.TrimSpace(header(name)) }
 	refuse := func(status int, code string) (Claim, *Refusal) { return Claim{}, &Refusal{status, code} }
 
@@ -187,13 +190,17 @@ type PutErrorClassification struct {
 // ClassifyPutError bounds an R2 error message and classifies checksum/digest failures separately from race failures.
 func ClassifyPutError(raw string) PutErrorClassification {
 	msg := cutUTF16(raw, 180)
-	if rePutChecksum().MatchString(msg) {
+	scan := cutUTF16(raw, 4096)
+	if rePutChecksum().MatchString(scan) {
 		return PutErrorClassification{ChecksumMismatch: true, Status: 400, Error: "blob_sha256_mismatch", Message: msg}
 	}
 	return PutErrorClassification{ChecksumMismatch: false, Status: 409, Error: "r2_upload_failed", Message: msg}
 }
 
 func cutUTF16(s string, maxUnits int) string {
+	if maxUnits <= 0 || s == "" {
+		return ""
+	}
 	if len(s) <= maxUnits {
 		return s
 	}

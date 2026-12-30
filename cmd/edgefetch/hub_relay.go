@@ -143,8 +143,12 @@ func newLocalHubRelay(crawler *crawl.Crawler, allow func(*url.URL) error, log *s
 func officialAPIResults(answers []agent.RelayOfficialAPI) map[string]crawl.Result {
 	out := make(map[string]crawl.Result, len(answers))
 	for _, a := range answers {
+		outcome := classify.OutcomeOK
+		if a.Truncated {
+			outcome = classify.OutcomeTooLarge
+		}
 		out[a.URL] = crawl.Result{
-			ID: "twin-1", URL: a.URL, FinalURL: a.URL, Outcome: classify.OutcomeOK, Status: a.Status, ContentType: a.ContentType,
+			ID: "twin-1", URL: a.URL, FinalURL: a.URL, Outcome: outcome, Status: a.Status, ContentType: a.ContentType,
 			Body: a.Body, Bytes: len(a.Body), Truncated: a.Truncated,
 		}
 	}

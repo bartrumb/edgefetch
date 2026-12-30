@@ -319,6 +319,11 @@ func Run(
 		if ceil > maxReconnectBackoff {
 			ceil = maxReconnectBackoff
 		}
+		if ws.IsPolicyViolation(err) {
+			if pb := ws.ReconnectBackoff(attempt, err); pb > ceil {
+				ceil = pb
+			}
+		}
 		wait := crawler.Jitter(ceil)
 		if wait < 250*time.Millisecond {
 			wait = 250 * time.Millisecond

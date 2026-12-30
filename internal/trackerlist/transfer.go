@@ -76,12 +76,17 @@ func (a Answer) Next() (string, error) {
 	return "", nil
 }
 
-// ReadStored splits a persisted newline-delimited host list and verifies its count is within [MinHosts, MaxHosts].
+// ReadStored splits a persisted newline-delimited host list and verifies its byte size and host count are bounded.
 func ReadStored(raw string) ([]string, error) {
-	lines := strings.Split(strings.TrimSpace(raw), "\n")
-	hosts := make([]string, 0, len(lines))
-	for _, line := range lines {
+	if len(raw) > MaxBytes {
+		return nil, fmt.Errorf("stored host list exceeds maximum size (%d > %d bytes)", len(raw), MaxBytes)
+	}
+	hosts := make([]string, 0, min(MaxHosts, 1024))
+	for line := range strings.Lines(raw) {
 		if h := strings.TrimSpace(line); h != "" {
+			if len(hosts) >= MaxHosts {
+				return nil, fmt.Errorf("stored host count exceeds maximum %d", MaxHosts)
+			}
 			hosts = append(hosts, h)
 		}
 	}

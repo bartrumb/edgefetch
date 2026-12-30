@@ -46,7 +46,7 @@ type Answer struct {
 
 // viewedFields are the fields of a body that Finish looks at.
 var viewedFields = []string{
-	"ok", "status", "outcome", "error", "message", "problem", "blocked", "retryable", "visibility", "nextOffset", "nextCursor", "matches",
+	"ok", "status", "outcome", "error", "message", "problem", "blocked", "waf", "retryable", "visibility", "nextOffset", "nextCursor", "matches",
 	"reason", "emptyReason",
 	"screenshotArtifactId", "screenshotNote", "actionScreenshots", "actionScreenshotArtifacts",
 	"coverage", "unverifiedLeads", "fallbackSearch", "fallbackRan", "leadsDropped", "leadsDroppedReasons",
@@ -298,8 +298,9 @@ func (f *finishing) read(status int, raw json.RawMessage) {
 			if n, ok := f.body["status"].(float64); ok {
 				originStatus = int(n)
 			}
-			retryable := status == 429 || status == 502 || status == 503 || status == 504 ||
-				originStatus == 502 || originStatus == 503 || originStatus == 504
+			isChallenge := strOf(f.body["outcome"]) == "challenge" || f.body["waf"] != nil
+			retryable := !isChallenge && (status == 429 || status == 502 || status == 503 || status == 504 ||
+				originStatus == 502 || originStatus == 503 || originStatus == 504)
 			if blocked, ok := f.body["blocked"].(map[string]any); ok {
 				if r, ok := blocked["retryable"].(bool); ok {
 					retryable = r
@@ -565,7 +566,7 @@ func (a *Answer) FillIn(body map[string]any) {
 	}
 	shown := object{}
 	for name, value := range body {
-		if name == "_mcpImageData" || name == "_mcpImageMimeType" {
+		if strings.HasPrefix(name, "_") {
 			continue
 		}
 		if _, renamed := a.Rename[name]; renamed {

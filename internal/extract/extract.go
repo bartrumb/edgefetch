@@ -99,6 +99,9 @@ func PlainText(rawHTML string) string {
 // RerankPassages splits long Markdown or PDF text into semantic paragraphs/sections and selects the top chunks matching
 // `query` via BM25-style term scoring + exact-phrase boost while preserving original document reading order.
 func RerankPassages(doc, query string, maxChars int) string {
+	if fn := registeredPassageReranker.Load(); fn != nil && *fn != nil {
+		return (*fn)(doc, query, maxChars)
+	}
 	query = strings.TrimSpace(query)
 	if query == "" || len(doc) == 0 {
 		return doc

@@ -42,8 +42,21 @@ func ensureMCPEnvelope(ctx context.Context, reply mcpToolReply, started time.Tim
 	if reply.body == nil {
 		return reply
 	}
-	for _, internalKey := range []string{"_etag", "_llmsProbed", "_originEtag", "_backendSessionId", "_rawStart"} {
-		delete(reply.body, internalKey)
+	for k := range reply.body {
+		if strings.HasPrefix(k, "_") && k != "_mcpImageData" && k != "_mcpImageMimeType" {
+			delete(reply.body, k)
+		}
+	}
+	if results, ok := reply.body["results"].([]map[string]any); ok {
+		for _, item := range results {
+			stripInternalFields(item)
+		}
+	} else if results, ok := reply.body["results"].([]any); ok {
+		for _, raw := range results {
+			if item, ok := raw.(map[string]any); ok {
+				stripInternalFields(item)
+			}
+		}
 	}
 	if strField(reply.body["via"]) == "" {
 		reply.body["via"] = "hub"
@@ -112,8 +125,8 @@ func (h *RouteHandler) dispatchMCPTool(
 	case "scrape":
 		var req ScrapeRequest
 		convertJSON(args, &req)
-		out, _, status = h.ExecuteScrape(ctx, req, hdr, owner)
-		delete(out, "_etag")
+		out, _, status = h.ExecuteScrape(WithPrincipal(ctx, p), req, hdr, owner)
+		stripInternalFields(out)
 	case "extract", "map":
 		run := h.ExecuteMap
 		if call.Name == "extract" {

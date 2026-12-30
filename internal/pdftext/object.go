@@ -177,7 +177,7 @@ func (l *lexer) next(depth int) (any, error) {
 	}
 	w := l.word()
 	if c := w[0]; c == '+' || c == '-' || c == '.' || c >= '0' && c <= '9' {
-		if f, err := strconv.ParseFloat(string(w), 64); err == nil {
+		if f, err := strconv.ParseFloat(string(w), 64); err == nil && !math.IsNaN(f) && !math.IsInf(f, 0) {
 			return f, nil
 		}
 		return 0.0, nil
@@ -197,7 +197,9 @@ func (l *lexer) next(depth int) (any, error) {
 func reduceRef(vals []any) []any {
 	if n := len(vals); n >= 3 && vals[n-1] == op("R") {
 		if num, ok := vals[n-3].(float64); ok {
-			return append(vals[:n-3], ref(num))
+			if id, valid := finiteInt(num, 0, 1<<30); valid {
+				return append(vals[:n-3], ref(id))
+			}
 		}
 	}
 	return vals
@@ -494,10 +496,15 @@ func finiteInt(v float64, minV, maxV int) (int, bool) {
 
 // streamEnd uses the stated length if the stream really ends there, and looks for "endstream" if not.
 func streamEnd(b []byte, start int, d dict) int {
+	if start < 0 || start >= len(b) {
+		return len(b)
+	}
 	if n, ok := d["Length"].(float64); ok {
-		if length, valid := finiteInt(n, 0, len(b)-start); valid {
+		maxLen := len(b) - start
+		if length, valid := finiteInt(n, 0, maxLen); valid {
 			end := start + length
-			if bytes.HasPrefix(bytes.TrimLeft(b[end:min(end+20, len(b))], "\r\n \t"), []byte("endstream")) {
+			peek := end + min(20, len(b)-end)
+			if bytes.HasPrefix(bytes.TrimLeft(b[end:peek], "\r\n \t"), []byte("endstream")) {
 				return end
 			}
 		}

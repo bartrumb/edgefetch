@@ -69,6 +69,11 @@ func TestRefusals(t *testing.T) {
 	if p := read(t, `{"url":"https://other.hub.test/"}`, self); p.Refusal != nil {
 		t.Errorf("another host: %+v", p.Refusal)
 	}
+	selfRefusal := read(t, `{"url":"https://HUB.test./x"}`, self)
+	blk, _ := selfRefusal.Refusal.Body["blocked"].(map[string]any)
+	if blk["phase"] != "target" || blk["addressClass"] != "self" || blk["reason"] != "ssrf" {
+		t.Fatalf("expected structured blocked target/self on self-host refusal, got %+v", selfRefusal.Refusal.Body)
+	}
 }
 
 func TestWhichNode(t *testing.T) {

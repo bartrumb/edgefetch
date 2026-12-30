@@ -241,8 +241,8 @@ func TestJobsMoreMatchesPrecedesBoardCutAndBoardOffsetStaysSeparate(t *testing.T
 	if res.Status != 200 {
 		t.Fatalf("status=%d body=%#v", res.Status, res.Body)
 	}
-	if res.Body["matchedTotal"] != 5 || res.Body["nextCursor"] != "match:2" {
-		t.Fatalf("expected match pagination before raw board cursor: matchedTotal=%v nextCursor=%v", res.Body["matchedTotal"], res.Body["nextCursor"])
+	if res.Body["matchedTotal"] != 5 || res.Body["nextCursor"] != "board:10:match:2" {
+		t.Fatalf("expected composite board+match cursor: matchedTotal=%v nextCursor=%v", res.Body["matchedTotal"], res.Body["nextCursor"])
 	}
 	if res.Body["truncated"] != true || res.Body["complete"] != false {
 		t.Fatalf("expected truncated=true complete=false, got %v / %v", res.Body["truncated"], res.Body["complete"])
@@ -252,6 +252,29 @@ func TestJobsMoreMatchesPrecedesBoardCutAndBoardOffsetStaysSeparate(t *testing.T
 	}
 	if _, hasOffset := res.Body["offset"]; hasOffset {
 		t.Fatalf("boardOffset must not overwrite offset, got offset=%v", res.Body["offset"])
+	}
+
+	// Following the composite cursor preserves boardOffset=10 and advances match offset to 2 without skipping or duplicating.
+	res2 := ExecuteCall(t.Context(), CallOptions{
+		Scrape:  scrape,
+		Cache:   NewPageCache(),
+		Payload: map[string]any{"company": "Synthcut", "query": "Engineer", "limit": 2, "cursor": "board:10:match:2"},
+	})
+	if res2.Status != 200 || res2.Body["boardOffset"] != 10 || res2.Body["offset"] != 2 || res2.Body["nextCursor"] != "board:10:match:4" {
+		t.Fatalf("composite page 2 unexpected: status=%d body=%#v", res2.Status, res2.Body)
+	}
+	jobs2, _ := res2.Body["jobs"].([]StructuredJobRecord)
+	if len(jobs2) != 2 || jobs2[0].Title != "Backend Engineer 3" || jobs2[1].Title != "Backend Engineer 4" {
+		t.Fatalf("composite page 2 jobs = %+v", jobs2)
+	}
+	// Final page within board slice advances to raw board cursor "15".
+	res3 := ExecuteCall(t.Context(), CallOptions{
+		Scrape:  scrape,
+		Cache:   NewPageCache(),
+		Payload: map[string]any{"company": "Synthcut", "query": "Engineer", "limit": 2, "cursor": "board:10:match:4"},
+	})
+	if res3.Status != 200 || res3.Body["nextCursor"] != "15" {
+		t.Fatalf("composite page 3 expected raw board nextCursor=15, got status=%d body=%#v", res3.Status, res3.Body)
 	}
 }
 
@@ -305,5 +328,30 @@ func TestJobsBasisOnlyStrictPayEmitsExcludedCountsAndPartial(t *testing.T) {
 	})
 	if callRes.Body["strictPay"] != true || callRes.Body["payUnknownExcludedCount"] != 1 || callRes.Body["payBasisExcludedCount"] != 1 {
 		t.Fatalf("expected basis-only strictPay counts in response body, got %#v", callRes.Body)
+	}
+
+	// strictPay with omitted basis or basis="all" still excludes postings without published compensation.
+	for _, basis := range []string{"", "all"} {
+		resStrict := FilterAndRankJobs(FilterAndRankParams{
+			Collected: items, Query: "Account Executive", Basis: basis, StrictPay: true, Limit: 10,
+		})
+		if len(resStrict.FinalJobs) != 2 || resStrict.PayUnknownExcludedCount != 1 {
+			t.Fatalf("basis=%q strictPay=true: kept=%d excluded=%d, want 2/1", basis, len(resStrict.FinalJobs), resStrict.PayUnknownExcludedCount)
+		}
+	}
+
+	// minBase compared against hourly pay sets payBasisMismatch=true.
+	hourlyItems := []StructuredJobRecord{
+		{
+			Title: "Site Reliability Engineer", Company: "Acme", URL: "https://boards.greenhouse.io/acme/jobs/20",
+			Locations: []string{"Remote"},
+			Pay:       &NormalizedPay{Min: ptrF64(90), Max: ptrF64(110), Currency: "USD", Period: PayPeriodHour, Basis: PayBasisBase},
+		},
+	}
+	resHourly := FilterAndRankJobs(FilterAndRankParams{
+		Collected: hourlyItems, Query: "Site Reliability Engineer", MinBase: ptrF64(150000), Limit: 10,
+	})
+	if len(resHourly.FinalJobs) != 1 || !resHourly.FinalJobs[0].PayBasisMismatch {
+		t.Fatalf("hourly pay compared against annual minBase should set payBasisMismatch=true, got %+v", resHourly.FinalJobs)
 	}
 }

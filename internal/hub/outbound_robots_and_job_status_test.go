@@ -28,6 +28,7 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/hub/hubstore"
 	"github.com/bartrumb/edgefetch/v2/internal/jobs"
 	"github.com/bartrumb/edgefetch/v2/internal/nodecall"
+	"github.com/bartrumb/edgefetch/v2/internal/politeness"
 )
 
 func TestOutboundRobotsFailClosedAndLineTerminators(t *testing.T) {
@@ -86,16 +87,32 @@ func TestOutboundRobotsFailClosedAndLineTerminators(t *testing.T) {
 		}
 	})
 
-	t.Run("Do timeout with live caller ctx fails closed as tarpit", func(t *testing.T) {
+	t.Run("Do pre-header timeout with live caller ctx proceeds with 60s distress TTL", func(t *testing.T) {
 		h := NewRouteHandler(RouteDeps{})
+		hits := 0
 		h.pubCli = &http.Client{
 			Transport: roundTripFunc(func(*http.Request) (*http.Response, error) {
+				hits++
 				return nil, context.DeadlineExceeded
 			}),
 		}
-		target, _ := url.Parse("https://tarpit.example/page")
-		if err := h.checkOutboundRobots(context.Background(), target, "EdgeFetch"); err == nil || !strings.Contains(err.Error(), "robots_unreachable") {
-			t.Fatalf("expected robots_unreachable on timeout, got %v", err)
+		target, _ := url.Parse("https://slow-robots.example/page")
+		if err := h.checkOutboundRobots(context.Background(), target, "EdgeFetch"); err != nil {
+			t.Fatalf("expected pre-header timeout to proceed per robots parity contract, got %v", err)
+		}
+		key := outboundRobotsCacheKey(target, "EdgeFetch")
+		ent, cached := h.getCachedOutboundRobots(key, time.Now())
+		if !cached || !ent.allowAll {
+			t.Fatalf("expected cached allowAll entry after pre-header timeout, got cached=%v entry=%+v", cached, ent)
+		}
+		if ttl := time.Until(ent.expiresAt); ttl <= 0 || ttl > outboundRobotsDistressTTL+time.Second {
+			t.Fatalf("expected ~60s distress TTL, got %v", ttl)
+		}
+		if err := h.checkOutboundRobots(context.Background(), target, "EdgeFetch"); err != nil {
+			t.Fatalf("expected cached allowAll hit, got %v", err)
+		}
+		if hits != 1 {
+			t.Fatalf("expected 1 fetch due to distress TTL cache, got %d", hits)
 		}
 	})
 
@@ -118,7 +135,7 @@ func TestOutboundRobotsFailClosedAndLineTerminators(t *testing.T) {
 		}
 	})
 
-	t.Run("trimToCompleteLines handles all Unicode line terminators", func(t *testing.T) {
+	t.Run("TrimToCompleteRobotsLines handles all Unicode line terminators", func(t *testing.T) {
 		for _, tc := range []struct {
 			name, in, want string
 		}{
@@ -130,8 +147,8 @@ func TestOutboundRobotsFailClosedAndLineTerminators(t *testing.T) {
 			{"no terminator", "partial-only", ""},
 			{"split multi-byte terminator", "a\nb\xe2\x80", "a\n"},
 		} {
-			if got := trimToCompleteLines(tc.in); got != tc.want {
-				t.Errorf("%s: trimToCompleteLines(%q) = %q, want %q", tc.name, tc.in, got, tc.want)
+			if got := politeness.TrimToCompleteRobotsLines(tc.in); got != tc.want {
+				t.Errorf("%s: TrimToCompleteRobotsLines(%q) = %q, want %q", tc.name, tc.in, got, tc.want)
 			}
 		}
 	})

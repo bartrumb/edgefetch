@@ -61,11 +61,15 @@ func (h *RouteHandler) ExecuteCompany(ctx context.Context, payload map[string]an
 	defer func() { span.End(status < 400, "") }()
 
 	c, relayed := relayCallerOf(ctx)
-	rawSECContact := strings.TrimSpace(firstNonEmpty(c.SECContact, h.getenv("SEC_CONTACT")))
-	secEmail := extract.ExtractSafeContactEmail(rawSECContact)
+	ephemeral := boolField(payload["ephemeral"])
+	if ephemeral {
+		ctx = withSuppressHistory(ctx)
+	}
+	rawSECContact := firstNonEmpty(c.SECContact, h.getenv("SEC_CONTACT"))
+	secEmail := extract.ResolveValidSECContact(rawSECContact)
 	fetch := company.Fetchers{
 		Page: func(ctx context.Context, pageURL string) *company.HomepageInput {
-			return h.companyPage(ctx, pageURL, hdr, ownerID)
+			return h.companyPage(ctx, pageURL, hdr, ownerID, ephemeral)
 		},
 		JSON: func(ctx context.Context, apiURL string) string {
 			return h.companyAPI(ctx, apiURL, secEmail)
@@ -74,6 +78,9 @@ func (h *RouteHandler) ExecuteCompany(ctx context.Context, payload map[string]an
 			args := map[string]any{"company": name, "limit": 50}
 			if domain != "" {
 				args["domains"] = []any{domain}
+			}
+			if ephemeral {
+				args["ephemeral"] = true
 			}
 			out, st := h.ExecuteJobs(ctx, args, hdr, ownerID)
 			if st != http.StatusOK {
@@ -90,7 +97,7 @@ func (h *RouteHandler) ExecuteCompany(ctx context.Context, payload map[string]an
 		fetch.Places = func(ctx context.Context, query string) string { return h.searchPlaces(ctx, key, query) }
 	}
 	secDisabledReason := ""
-	if rawSECContact == "" {
+	if secEmail == "" {
 		secDisabledReason = "sec_contact_not_configured"
 	}
 	profile, err := company.Build(ctx, company.Request{
@@ -147,9 +154,9 @@ func optionalBool(v any) *bool {
 	return nil
 }
 
-func (h *RouteHandler) companyPage(ctx context.Context, pageURL string, hdr http.Header, ownerID string) *company.HomepageInput {
+func (h *RouteHandler) companyPage(ctx context.Context, pageURL string, hdr http.Header, ownerID string, ephemeral bool) *company.HomepageInput {
 	out, _, status := h.ExecuteScrape(ctx, ScrapeRequest{
-		URL: pageURL, Formats: []any{"markdown", "rawHtml"}, RenderMode: "auto", skipRouteSpan: true,
+		URL: pageURL, Formats: []any{"markdown", "rawHtml"}, RenderMode: "auto", Ephemeral: ephemeral, skipRouteSpan: true,
 	}, hdr, ownerID)
 	if status != http.StatusOK || out["ok"] == false {
 		return nil
@@ -339,8 +346,13 @@ func (h *RouteHandler) ExecuteSalaries(ctx context.Context, payload map[string]a
 	var refreshErr string
 	var refreshStatus int
 	if needsSearch {
-		// ExecuteJobs records the ranges it finds.
-		if body, st := h.ExecuteJobs(ctx, req.RefreshJobsPayload(), hdr, ownerID); st == http.StatusOK {
+		// ExecuteJobs records the ranges it finds unless ephemeral.
+		refreshPayload := req.RefreshJobsPayload()
+		if boolField(payload["ephemeral"]) {
+			ctx = withSuppressHistory(ctx)
+			refreshPayload["ephemeral"] = true
+		}
+		if body, st := h.ExecuteJobs(ctx, refreshPayload, hdr, ownerID); st == http.StatusOK {
 			answer, _ = req.Answer(stored(), true)
 		} else {
 			refreshStatus = st

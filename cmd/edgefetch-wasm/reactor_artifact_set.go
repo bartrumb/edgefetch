@@ -80,8 +80,8 @@ func handleArtifactSetRawRPC(op string, meta json.RawMessage, raw string) (any, 
 	var m struct {
 		SHA       string         `json:"sha"`
 		Retention string         `json:"retention"`
-		Offset    int            `json:"offset"`
-		Limit     int            `json:"limit"`
+		Offset    float64        `json:"offset"`
+		Limit     float64        `json:"limit"`
 		Args      map[string]any `json:"args"`
 		Scope     string         `json:"scope"`
 	}
@@ -94,8 +94,9 @@ func handleArtifactSetRawRPC(op string, meta json.RawMessage, raw string) (any, 
 
 	case "artifact_set_page":
 		// One unit more on each side, so the Worker never splits a surrogate pair at the edge of a page.
-		off := min(m.Offset, artifactset.MaxBytes)
-		span := x.Covering(max(0, off-1), m.Limit+2, true)
+		off := max(0, min(clampInt32(m.Offset), artifactset.MaxBytes))
+		lim := max(0, min(clampInt32(m.Limit), artifactset.MaxBytes))
+		span := x.Covering(max(0, off-1), lim+2, true)
 		return map[string]any{
 			"ok": true, "totalChars": x.Chars, "totalBytes": x.Bytes, "contentSha256": x.SHA256,
 			"offset": span.Offset, "blocks": x.Blocks[span.First : span.First+span.Count],

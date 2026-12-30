@@ -241,12 +241,13 @@ type Server struct {
 	sleep            func(context.Context, time.Duration) error
 	now              func() time.Time
 
-	store      *hubstore.Store
-	colIndex   *hubstore.CollectionIndex
-	trackerMgr *hubstore.TrackerManager
-	bgCancel   context.CancelFunc
-	authMgr    *hubauth.Manager
-	routes     *RouteHandler
+	store       *hubstore.Store
+	searchState *hubstore.SearchState
+	colIndex    *hubstore.CollectionIndex
+	trackerMgr  *hubstore.TrackerManager
+	bgCancel    context.CancelFunc
+	authMgr     *hubauth.Manager
+	routes      *RouteHandler
 
 	// authInitErr is set when authMgr could not be built; the hub then refuses every request that needs a caller.
 	authInitErr error
@@ -670,7 +671,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	ownerOnly := r.URL.Path == "/fetch" || r.URL.Path == "/agents"
+	ownerOnly := r.URL.Path == "/fetch" || r.URL.Path == "/fetch/batch" || r.URL.Path == "/agents"
 	allowMcpTok := !ownerOnly
 	reqScope := ""
 	if r.URL.Path == "/v1/capabilities" || r.URL.Path == "/v1/extractors" {
@@ -744,7 +745,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		s.handleCallerExtractors(w, r)
 		sp.End(true, "")
 
-	case r.URL.Path == "/fetch" && r.Method == http.MethodPost:
+	case (r.URL.Path == "/fetch" || r.URL.Path == "/fetch/batch") && r.Method == http.MethodPost:
 		s.withCallerConcurrencyGate(w, r, s.handleCallerFetch)
 
 	case s.routes != nil && (r.URL.Path == "/mcp" || r.URL.Path == "/mcp/"):
@@ -1503,8 +1504,13 @@ func (s *Server) handleCallerFetch(w http.ResponseWriter, r *http.Request) {
 	}
 	query := r.URL.Query()
 	raw, refusal := fetchtool.ReadRaw(fetchtool.RawAsk{
-		Target: query.Get("target"), Site: query.Get("site"), OwnCrawler: true,
-		HasCookie: strings.TrimSpace(r.Header.Get("Cookie")+r.Header.Get("Cookie2")) != "",
+		Batch:      r.URL.Path == "/fetch/batch",
+		Target:     query.Get("target"),
+		Site:       query.Get("site"),
+		Artifacts:  query.Get("artifacts"),
+		Hydrate:    query.Get("hydrate"),
+		OwnCrawler: s.cfg.FallbackCrawler != nil,
+		HasCookie:  strings.TrimSpace(r.Header.Get("Cookie")+r.Header.Get("Cookie2")) != "",
 	}, string(body), time.Now())
 	if refusal != nil {
 		if refusal.RetryAfterSec > 0 {
@@ -1515,8 +1521,12 @@ func (s *Server) handleCallerFetch(w http.ResponseWriter, r *http.Request) {
 	}
 	target, site := raw.Target, raw.Site
 
+	callBody := body
+	if raw.Body != "" {
+		callBody = []byte(raw.Body)
+	}
 	var call crawl.FetchCall
-	if err := json.Unmarshal(body, &call); err != nil {
+	if err := json.Unmarshal(callBody, &call); err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "bad_json", "message": err.Error()})
 		return
 	}
@@ -1619,7 +1629,9 @@ func randomHex(n int) string {
 
 func writeJSON(w http.ResponseWriter, status int, v any) {
 	w.Header().Set("Content-Type", "application/json")
-	w.Header().Set("Cache-Control", "no-store")
+	if w.Header().Get("Cache-Control") == "" {
+		w.Header().Set("Cache-Control", "no-store")
+	}
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(v)
 }

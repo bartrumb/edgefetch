@@ -94,11 +94,14 @@ export async function hydrateReplyBodiesFromR2(
   const reply = parseReply(replyText);
   if (!reply || !reply.results.some((r) => Boolean(r?.artifact?.blobSha256))) return replyText;
 
+  const perItemBytes = Number.isFinite(maxPerItemBytes) && maxPerItemBytes > 0 ? maxPerItemBytes : 0;
   const { load, omitted, left } = callCoreWasm<{ load: number[]; omitted: number[]; left: number }>('inline_bodies', {
     budgetBytes,
-    perItemBytes: Number.isFinite(maxPerItemBytes) ? maxPerItemBytes : 0,
+    perItemBytes,
     results: reply.results.map((r) => ({
-      bytes: typeof r?.body === 'string' ? utf8Length(r.body) : 0,
+      bytes:
+        (typeof r?.body === 'string' ? utf8Length(r.body) : 0) +
+        (typeof r?.bodyBase64 === 'string' ? r.bodyBase64.length : 0),
       hasArtifactBlob: Boolean(r?.artifact?.blobSha256),
       hasBodyString: typeof r?.body === 'string',
       hasBodyBase64: typeof r?.bodyBase64 === 'string' && r.bodyBase64.length > 0,
@@ -110,10 +113,11 @@ export async function hydrateReplyBodiesFromR2(
   if (omitted.length === 0) return replyText;
   for (const i of omitted) reply.results[i]!.bodyOmitted = true;
 
-  let room = left;
+  let room = Math.max(0, left);
   for (const i of load) {
     const r = reply.results[i] as ReplyResult & { artifact: ReplyArtifact & { blobSha256: string } };
     const { artifact } = r;
+    const whole = r?.kind === 'binary' || (r?.id !== undefined && Boolean(wholeBodyIds?.has(r.id)));
     let bytes = recallDecoded(bucket, artifact);
     if (!bytes) {
       const loaded = await readVerifiedArtifactFromR2({
@@ -128,9 +132,10 @@ export async function hydrateReplyBodiesFromR2(
       }
       ({ bytes } = loaded);
     }
+    if (!whole && perItemBytes > 0 && bytes.byteLength > perItemBytes) continue;
     const encoded = encodeBodyForWire(bytes);
     const size = encoded.bodyEncoding === 'base64' ? encoded.body.length : bytes.byteLength;
-    if (size > room) continue;
+    if (size > room || (!whole && perItemBytes > 0 && size > perItemBytes)) continue;
     Object.assign(r, encoded);
     delete r.bodyOmitted;
     room -= size;
@@ -168,25 +173,73 @@ export async function storeReplyBodies(
     keepBodies: Boolean(tenant?.keepBodies),
   });
   if (plan.store.length === 0) return replyText;
+  const storeSet = new Set(plan.store);
+  let inlineBudget = INLINE_HYDRATION_BUDGET_BYTES;
+  for (let idx = 0; idx < reply.results.length; idx++) {
+    if (storeSet.has(idx)) continue;
+    const other = reply.results[idx];
+    if (typeof other?.body === 'string') inlineBudget -= utf8Length(other.body);
+    if (typeof other?.bodyBase64 === 'string') inlineBudget -= other.bodyBase64.length;
+  }
+  inlineBudget = Math.max(0, inlineBudget);
+
   let changed = false;
   for (const i of plan.store) {
     const r = reply.results[i]!;
     const body = r.body as string;
+    const bodyWireBytes = r.bodyEncoding === 'base64' ? body.length : utf8Length(body);
+    let storedOk = false;
     try {
       const rawBytes = r.bodyEncoding === 'base64' ? base64ToBytes(body) : new TextEncoder().encode(body);
-      if (rawBytes.byteLength > plan.maxContentBytes) continue;
+      if (rawBytes.byteLength > plan.maxContentBytes) {
+        if (r.artifact) {
+          delete r.artifact;
+          changed = true;
+        }
+        if (plan.stripBody || bodyWireBytes > inlineBudget) {
+          delete r.body;
+          delete r.bodyBase64;
+          delete r.bodyEncoding;
+          r.bodyOmitted = true;
+          r.artifactError = 'storage_failed';
+          changed = true;
+        } else {
+          inlineBudget -= bodyWireBytes;
+        }
+        continue;
+      }
       const stored = await writeArtifactToR2({
         bucket, rawBytes, retention, ...(tenant ? { userId: tenant.userId, privateOnly: true } : {}),
       });
       r.artifact = { ...stored, contentBytes: rawBytes.byteLength, ...plan.artifactMeta };
       changed = true;
+      storedOk = true;
     } catch {
-      continue; // The result keeps its body, only without an ID.
+      // Never leave unscoped/unverified node-claimed artifact metadata when R2 storage fails.
+      if (r.artifact) {
+        delete r.artifact;
+      }
+      r.artifactError = 'storage_failed';
+      changed = true;
+      if (plan.stripBody || bodyWireBytes > inlineBudget) {
+        delete r.body;
+        delete r.bodyBase64;
+        delete r.bodyEncoding;
+        r.bodyOmitted = true;
+      } else {
+        inlineBudget -= bodyWireBytes;
+      }
+      continue;
     }
-    if (plan.stripBody) {
-      delete r.body;
-      delete r.bodyEncoding;
-      r.bodyOmitted = true;
+    if (storedOk) {
+      if (plan.stripBody) {
+        delete r.body;
+        delete r.bodyBase64;
+        delete r.bodyEncoding;
+        r.bodyOmitted = true;
+      } else {
+        inlineBudget = Math.max(0, inlineBudget - bodyWireBytes);
+      }
     }
   }
   return changed ? JSON.stringify(reply) : replyText;

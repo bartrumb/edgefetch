@@ -30,7 +30,7 @@ const (
 // plan turns a tool call of the model into a request for the host, or into its result when nothing has to be asked or
 // the rules refuse it.
 func (r *Research) plan(tc LLMToolCall) (*ResearchCall, *ToolResultInput) {
-	call := &ResearchCall{Tool: tc.Name, KeepNothing: r.In.ZeroDataRetention}
+	call := &ResearchCall{Tool: tc.Name, KeepNothing: r.private()}
 	args := tc.Arguments
 	refuse := func(body map[string]any) (*ResearchCall, *ToolResultInput) {
 		return nil, &ToolResultInput{ToolName: tc.Name, Content: compactJSON(body)}
@@ -153,6 +153,9 @@ func (r *Research) plan(tc LLMToolCall) (*ResearchCall, *ToolResultInput) {
 		}
 
 	case "search_collection":
+		if r.In.StrictConstrainToURLs {
+			return refuse(map[string]any{"error": "strictConstrainToURLs is active; search_collection is disabled."})
+		}
 		if !r.In.HasSearchCollection {
 			return refuse(map[string]any{"error": "unknown_tool"})
 		}
@@ -193,6 +196,9 @@ func (r *Research) plan(tc LLMToolCall) (*ResearchCall, *ToolResultInput) {
 	}
 	if r.private() && call.Op != "query_mcp" {
 		call.Payload["visibility"] = "private"
+		if call.Op == "scrape" || call.Op == "map" || call.Op == "interact" || call.Op == "jobs" || call.Op == "search" {
+			call.Payload["ephemeral"] = true
+		}
 	}
 	return call, nil
 }
@@ -490,8 +496,9 @@ func (r *Research) closeSession() {
 	payload := map[string]any{"sessionId": r.Session.ID, "closeSession": true}
 	if r.private() {
 		payload["visibility"] = "private"
+		payload["ephemeral"] = true
 	}
-	r.action.Close = append(r.action.Close, ResearchCall{Op: "interact", Tool: "interact_browser", Payload: payload, KeepNothing: r.In.ZeroDataRetention})
+	r.action.Close = append(r.action.Close, ResearchCall{Op: "interact", Tool: "interact_browser", Payload: payload, KeepNothing: r.private()})
 	r.Session = nil
 }
 

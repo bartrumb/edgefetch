@@ -79,6 +79,7 @@ type mapOptions struct {
 	search                 string
 	limit                  int
 	target, site           string
+	ephemeral              bool
 }
 
 // siteMap is the state of one map request.
@@ -129,6 +130,9 @@ func (h *RouteHandler) executeMap(ctx context.Context, payload map[string]any, h
 	opts, refused := h.readMapOptions(ctx, root, payload)
 	if refused != nil {
 		return refused, "hub", http.StatusBadRequest
+	}
+	if opts.ephemeral {
+		ctx = withSuppressHistory(ctx)
 	}
 	if h.deps.DispatchFetch == nil {
 		return map[string]any{"ok": false, "error": "hub_unavailable"}, "hub", http.StatusServiceUnavailable
@@ -192,6 +196,7 @@ func (h *RouteHandler) readMapOptions(ctx context.Context, root *url.URL, payloa
 		opts.target = t
 	}
 	opts.site = strings.TrimSpace(strField(payload["site"]))
+	opts.ephemeral = boolField(payload["ephemeral"])
 	return opts, nil
 }
 

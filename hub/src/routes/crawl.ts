@@ -55,6 +55,8 @@ export const handleCrawlJob = callerRoute(
       ...(limitStr !== undefined ? { limitStr } : {}),
       userId,
     });
-    return found.ok ? { body: { ok: true, ...found.crawl } } : refusal(found.status, found.error);
+    return found.ok
+      ? { body: { ok: true, ...found.crawl, ...(found.blocked && !found.crawl.blocked ? { blocked: found.blocked } : {}) } }
+      : refusal(found.status, found.error);
   },
 );

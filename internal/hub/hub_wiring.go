@@ -97,6 +97,7 @@ func (w *hubWiring) openStores() {
 		store, _ = hubstore.NewStore("", s.maxBlobCap)
 	}
 	s.store = store
+	s.searchState = hubstore.NewSearchState(w.dataDir)
 	s.hubID = resolveOrInitHubID(store)
 
 	if !s.cfg.NoLocalCollections {

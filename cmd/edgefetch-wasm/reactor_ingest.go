@@ -60,7 +60,12 @@ func handleIngestRPC(op string, payload json.RawMessage) (any, bool, error) {
 		return map[string]any{"bodies": bodies, "pages": pages, "pagesByContentSha": pagesByContentSha}, true, nil
 	case "ingest_judge":
 		if p.Reason != "" {
-			return ingest.Verdict{Status: "rejected", Reason: p.Reason, Problem: ingest.RejectionProblem(p.Reason), Delete: true}, true, nil
+			return ingest.Verdict{
+				Status:  "rejected",
+				Reason:  p.Reason,
+				Problem: ingest.RejectionProblem(p.Reason),
+				Delete:  p.Recorded == nil || !p.Recorded.Verified,
+			}, true, nil
 		}
 		return ingest.Judge(p.Claimed, p.Recorded, p.Read), true, nil
 	}

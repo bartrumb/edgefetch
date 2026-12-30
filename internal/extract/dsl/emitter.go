@@ -1185,7 +1185,7 @@ func formatYAMLFrontmatterCard(rawMd, fallbackTitle string, hooks *SanitizerHook
 		if !strings.HasPrefix(trimmed, "# ") {
 			md = "# " + escapeMarkdownBrackets(sanitizeMetaField(title, hooks)) + "\n\n" + trimmed
 		}
-		return &Document{Title: TruncateRunesUTF8(sanitizeMetaField(title, hooks), 512, "…"), Markdown: md}
+		return &Document{Title: TruncateProseUTF16WordEllipsis(sanitizeMetaField(title, hooks), 512), Markdown: md}
 	}
 
 	windowEnd := minInt(len(norm), 8012)
@@ -1201,7 +1201,7 @@ func formatYAMLFrontmatterCard(rawMd, fallbackTitle string, hooks *SanitizerHook
 		if !strings.HasPrefix(trimmed, "# ") {
 			md = "# " + escapeMarkdownBrackets(sanitizeMetaField(title, hooks)) + "\n\n" + trimmed
 		}
-		return &Document{Title: TruncateRunesUTF8(sanitizeMetaField(title, hooks), 512, "…"), Markdown: md}
+		return &Document{Title: TruncateProseUTF16WordEllipsis(sanitizeMetaField(title, hooks), 512), Markdown: md}
 	}
 
 	yamlBlock := norm[4 : 4+closeRel]
@@ -1307,8 +1307,8 @@ func formatYAMLFrontmatterCard(rawMd, fallbackTitle string, hooks *SanitizerHook
 		}
 	}
 	return &Document{
-		Title:       TruncateRunesUTF8(sanitizeMetaField(title, hooks), 512, "…"),
-		Description: TruncateRunesUTF8(sanitizeMetaField(desc, hooks), 512, "…"),
+		Title:       TruncateProseUTF16WordEllipsis(sanitizeMetaField(title, hooks), 512),
+		Description: TruncateProseUTF16WordEllipsis(sanitizeMetaField(desc, hooks), 512),
 		Markdown:    strings.TrimSpace(strings.Join(parts, "\n\n")),
 	}
 }

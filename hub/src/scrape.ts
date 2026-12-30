@@ -3,7 +3,7 @@ import { inPlaces, SCRAPE_LIMIT, takePlaces } from './caller-limits';
 import { tryScrapeViaConnectedMcp } from './mcp-federation';
 import type { NodeAnswer } from './node-processing';
 import type { RouteContext } from './routes/context';
-import { callCoreWasm } from './wasm-bridge';
+import { callCoreWasm, WasmInputBudgetExceededError } from './wasm-bridge';
 
 type Json = Record<string, unknown>;
 
@@ -27,7 +27,19 @@ export async function scrapePage(
   source: string,
   canCallServers: boolean,
 ): Promise<ScrapeAnswer> {
-  const opened = callCoreWasm<Scrape>('scrape_open', { payload, userId, mayCallServers: canCallServers });
+  let opened: Scrape;
+  try {
+    opened = callCoreWasm<Scrape>('scrape_open', { payload, userId, mayCallServers: canCallServers });
+  } catch (err) {
+    if (err instanceof WasmInputBudgetExceededError) {
+      return {
+        status: 413,
+        body: { ok: false, error: 'payload_too_large', message: err.message },
+        isPrivate: userId !== 'owner' || payload.visibility === 'private',
+      };
+    }
+    throw err;
+  }
   if (opened.refusal) return { ...opened.refusal, isPrivate: opened.private };
   const viaServer =
     canCallServers &&

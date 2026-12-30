@@ -1,6 +1,7 @@
 package hub
 
 import (
+	"context"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -14,6 +15,10 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/classify"
 	"github.com/bartrumb/edgefetch/v2/internal/crawl"
 )
+
+func (h *RouteHandler) agentCall(ctx context.Context, c agentloop.ResearchCall, hdr http.Header, p AuthPrincipal) agentloop.ResearchReply {
+	return h.agentCallWithRun(ctx, c, hdr, p, nil, false)
+}
 
 const scrapeTwoPages = `{"choices":[{"message":{"role":"assistant","content":"","tool_calls":[
 	{"id":"a","type":"function","function":{"name":"scrape_url","arguments":"{\"url\":\"https://example.com/a\"}"}},

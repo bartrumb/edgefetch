@@ -94,7 +94,7 @@ func (r *crawlRun) read(ctx context.Context, goOn func() bool, keep func(pageURL
 		if ctx.Err() != nil {
 			break
 		}
-		delete(page, "_etag")
+		stripInternalFields(page)
 		problem := crawljob.Problem(code, page)
 		readable := problem == ""
 		if readable && step.Depth < o.MaxDepth && o.Sitemap != "only" {

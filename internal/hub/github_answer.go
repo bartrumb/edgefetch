@@ -2,6 +2,7 @@ package hub
 
 import (
 	"context"
+	"fmt"
 	"net/url"
 	"path"
 	"regexp"
@@ -138,6 +139,12 @@ func (h *RouteHandler) gitHubAnswer(ctx context.Context, r scrapeRun) *scrapeAns
 	}
 	text, res, via := h.fetchGitHubText(ctx, r, src)
 	if text == "" {
+		if res.BlockedPhase == "robots_page" {
+			body, status := originErrorResponse(r.u, res, "", h.now())
+			body["via"] = via
+			outcome := fmt.Sprint(body["outcome"])
+			return &scrapeAnswer{body: body, via: via, status: status, problem: outcome, outcome: outcome}
+		}
 		return nil
 	}
 	doc := src.document(text, r.u)

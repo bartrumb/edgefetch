@@ -286,6 +286,13 @@ func ParseProviderHTTPResponse(provider LLMProvider, status int, rawBody []byte,
 
 	allowedSet := toAllowedSet(allowedToolNames)
 	trimmedBody := bytes.TrimSpace(rawBody)
+	if len(trimmedBody) > 0 && !json.Valid(trimmedBody) {
+		return LLMChatCompletionResult{
+			OK:        false,
+			ToolCalls: emptyCalls,
+			Error:     fmt.Sprintf("%s returned non-JSON HTTP %d response", label, status),
+		}
+	}
 
 	switch provider {
 	case ProviderAnthropic:

@@ -11,7 +11,7 @@ Extracts JobPosting JSON-LD from CareerArc, Nexxt, Reed.co.uk, and Alljobs posti
 
 ## Example URLs
 
-- `https://www.alljobs.co.il/Search/UploadSingle.aspx?JobID=8822511`
+- `https://www.careerarc.com/job-listing/montage-health-jobs-utilization-management-registered-nurse-remote-aspire-health-plan-53389281`
 
 ## Routes
 
@@ -27,5 +27,5 @@ Extracts JobPosting JSON-LD from CareerArc, Nexxt, Reed.co.uk, and Alljobs posti
 
 ```bash
 npm --prefix hub run adapter:test -- job-boards-jsonld-pack
-./edgefetch adapter-where https://www.alljobs.co.il/Search/UploadSingle.aspx?JobID=8822511
+./edgefetch adapter-where https://www.careerarc.com/job-listing/montage-health-jobs-utilization-management-registered-nurse-remote-aspire-health-plan-53389281
 ```

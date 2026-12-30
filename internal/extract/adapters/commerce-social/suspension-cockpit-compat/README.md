@@ -11,10 +11,10 @@ Extracts SHIS headset codes, chainring BCD/mount standards, rear shock sizing, a
 
 ## Example URLs
 
-- `https://www.wolftoothcomponents.com/collections/chainrings`
-- `https://www.ohlins.com/en-us/bicycle`
-- `https://www.pushindustries.com/products/elevensix`
 - `https://www.canecreek.com/collections/headsets`
+- `https://www.pushindustries.com/products/elevensix`
+- `https://www.ohlins.com/en-us/bicycle`
+- `https://www.wolftoothcomponents.com/collections/chainrings`
 
 ## Routes
 
@@ -29,5 +29,5 @@ Extracts SHIS headset codes, chainring BCD/mount standards, rear shock sizing, a
 
 ```bash
 npm --prefix hub run adapter:test -- suspension-cockpit-compat
-./edgefetch adapter-where https://www.wolftoothcomponents.com/collections/chainrings
+./edgefetch adapter-where https://www.canecreek.com/collections/headsets
 ```

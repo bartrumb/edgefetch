@@ -2437,6 +2437,9 @@
                           }
                         }
                       },
+                      "skipDescendants": {
+                        "type": "boolean"
+                      },
                       "withinCss": {
                         "type": "string"
                       }
@@ -2762,6 +2765,9 @@
                                   "minLength": 1
                                 }
                               }
+                            },
+                            "skipDescendants": {
+                              "type": "boolean"
                             },
                             "withinCss": {
                               "type": "string"

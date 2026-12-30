@@ -11,8 +11,8 @@ Extracts public bicycle frame specifications, axle/tire clearance, and geometry 
 
 ## Example URLs
 
-- `https://surlybikes.com/collections/karate-monkey`
 - `https://www.salsacycles.com/products/fargo-32-steel-frameset`
+- `https://surlybikes.com/collections/karate-monkey`
 
 ## Routes
 
@@ -26,5 +26,5 @@ Extracts public bicycle frame specifications, axle/tire clearance, and geometry 
 
 ```bash
 npm --prefix hub run adapter:test -- qbp-frame-brands
-./edgefetch adapter-where https://surlybikes.com/collections/karate-monkey
+./edgefetch adapter-where https://www.salsacycles.com/products/fargo-32-steel-frameset
 ```

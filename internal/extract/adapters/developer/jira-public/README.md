@@ -8,12 +8,12 @@ Universal Jira Server/DC/Cloud extractor supporting direct /rest/api/2|3/issue/ 
 - **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
 - **Universal Engine:** `true`
-- **Domains:** `jira.mariadb.org`, `home.jira.mariadb.org`, `jira.atlassian.com`, `issues.apache.org`
+- **Domains:** `jira.mariadb.org`, `home.jira.mariadb.org`, `jira.atlassian.com`
 
 ## Example URLs
 
 - `https://jira.atlassian.com/rest/api/2/issue/JRASERVER-71500`
-- `https://jira.mariadb.org/rest/api/2/issue/MDEV-30000`
+- `https://home.jira.mariadb.org/rest/api/2/issue/MDEV-30000`
 - `https://jira.mariadb.org/browse/MDEV-30000`
 
 ## Routes
@@ -28,6 +28,7 @@ Universal Jira Server/DC/Cloud extractor supporting direct /rest/api/2|3/issue/ 
 - [`fixtures/default.json`](./fixtures/default.json)
 - [`fixtures/home-mariadb-ellipsis.json`](./fixtures/home-mariadb-ellipsis.json)
 - [`fixtures/jira-browse-html.json`](./fixtures/jira-browse-html.json)
+- [`fixtures/jira-cloud-browse-html.json`](./fixtures/jira-cloud-browse-html.json)
 - [`fixtures/jira-v3-adf.json`](./fixtures/jira-v3-adf.json)
 
 ```bash

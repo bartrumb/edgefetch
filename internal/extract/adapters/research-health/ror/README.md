@@ -13,7 +13,6 @@ Extracts Research Organization Registry (ROR) v2 organization records, domains, 
 
 - `https://api.ror.org/v2/organizations/03yrm5c26`
 - `https://api.ror.org/v2/organizations?query=mit`
-- `https://ror.org/03yrm5c26`
 
 ## Routes
 

@@ -23,6 +23,7 @@ Upgrades central.sonatype.com/artifact/<group>/<artifact>[/<version>] pages to t
 
 ## Fixtures & Testing
 
+- [`fixtures/commons-collections-legacy-dates.json`](./fixtures/commons-collections-legacy-dates.json)
 - [`fixtures/default.json`](./fixtures/default.json)
 - [`fixtures/unversioned-log4j-stable.json`](./fixtures/unversioned-log4j-stable.json)
 

@@ -20,9 +20,10 @@ Extracts package metadata and newest stable versions from Dart pub.dev, R CRAN H
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
 | `twin` | `lang-registry-pack#twin-0` | hosts: `pub.dev`, prefix: `/api/packages/` | Pure Data (`DSL v2`, `json` twin) | - |
-| `twin` | `lang-registry-pack#twin-1` | hosts: `pub.dev`, `/packages/{pkg}` | Pure Data (`DSL v2`, `json` twin) | - |
-| `twin` | `lang-registry-pack#twin-2` | hosts: `api.anaconda.org`, prefix: `/package/` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
-| `twin` | `lang-registry-pack#twin-3` | hosts: `anaconda.org`, `/{channel}/{pkg}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `lang-registry-pack#twin-1` | hosts: `pub.dev`, `/packages/{pkg}/versions/{ver}` | Pure Data (`DSL v2`, `json` twin) | - |
+| `twin` | `lang-registry-pack#twin-2` | hosts: `pub.dev`, `/packages/{pkg}` | Pure Data (`DSL v2`, `json` twin) | - |
+| `twin` | `lang-registry-pack#twin-3` | hosts: `api.anaconda.org`, prefix: `/package/` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `lang-registry-pack#twin-4` | hosts: `anaconda.org`, `/{channel}/{pkg}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
 | `html` | `lang-registry-pack` | hosts: `cran.r-project.org`, prefix: `/web/packages/` | Pure Data (DSL v2) | - |
 | `html` | `lang-registry-pack` | hosts: `cocoapods.org`, prefix: `/pods/` | Pure Data (DSL v2) | - |
 
@@ -35,6 +36,7 @@ Extracts package metadata and newest stable versions from Dart pub.dev, R CRAN H
 - [`fixtures/cocoapods-html.json`](./fixtures/cocoapods-html.json)
 - [`fixtures/cran-html.json`](./fixtures/cran-html.json)
 - [`fixtures/default.json`](./fixtures/default.json)
+- [`fixtures/pub-dev-pinned.json`](./fixtures/pub-dev-pinned.json)
 - [`fixtures/pubdev-api.json`](./fixtures/pubdev-api.json)
 
 ```bash

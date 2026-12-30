@@ -17,10 +17,10 @@ Upgrades CKAN open-data portal dataset pages to /api/3/action/package_show JSON 
 
 | Stage | Route ID | Match | Implementation | Notes |
 |---|---|---|---|---|
-| `twin` | `ckan#twin-0` | hosts: `catalog.data.gov, data.boston.gov, data.sanantonio.gov, data.sanjoseca.gov, data.wprdc.org`, `/dataset/{pkgId}` | Pure Data (`DSL v1`, `json` twin) | - |
-| `twin` | `ckan#twin-1` | hosts: `data.gov.uk, www.data.gov.uk`, `/dataset/{pkgId}` | Pure Data (`DSL v1`, `json` twin) | - |
-| `twin` | `ckan#twin-2` | hosts: `data.gov.au`, `/data/dataset/{pkgId}` | Pure Data (`DSL v1`, `json` twin) | - |
-| `twin` | `ckan#twin-3` | hosts: `open.canada.ca`, `/data/en/dataset/{pkgId}` | Pure Data (`DSL v1`, `json` twin) | - |
+| `twin` | `ckan#twin-0` | hosts: `catalog.data.gov, data.boston.gov, data.sanantonio.gov, data.sanjoseca.gov, data.wprdc.org`, `/dataset/{pkgId}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `ckan#twin-1` | hosts: `data.gov.uk, www.data.gov.uk`, `/dataset/{pkgId}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `ckan#twin-2` | hosts: `data.gov.au`, `/data/dataset/{pkgId}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
+| `twin` | `ckan#twin-3` | hosts: `open.canada.ca`, `/data/en/dataset/{pkgId}` | Pure Data (`DSL v2`, shared `dslV2`, `json` twin) | - |
 
 ## Fixtures & Testing
 

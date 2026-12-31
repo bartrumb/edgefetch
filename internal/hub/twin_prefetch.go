@@ -399,15 +399,20 @@ func formatTwinReply(cand twinCandidate, res crawl.Result, body, finalURL string
 }
 
 // fetchTwinCompanion fetches cand's companion document (robots-checked, size-capped) and returns its text when the
-// origin answers 200 on the companion's own host. Any failure returns false so the twin doc is served as is.
+// origin answers 200 on the companion's own host or an adapter-trusted redirect host. Any failure returns false so
+// the twin doc is served as is.
 func fetchTwinCompanion(ctx context.Context, cand twinCandidate, allow func(*url.URL) error, fetch TwinFetch) (string, bool) {
 	cu, err := url.Parse(cand.companionURL)
 	if err != nil || allow(cu) != nil {
 		return "", false
 	}
+	redirectsTo := crawl.SameHost
+	if cand.id != "" {
+		redirectsTo = cand.id
+	}
 	rep, _, err := fetch(ctx, crawl.FetchCall{
 		MaxSeconds: 20, Options: crawl.Options{Concurrency: 1, IncludeBody: true, MaxBytes: cand.companionMaxBytes, RespectRobots: crawl.Bool(true)},
-		Requests: []crawl.Request{{ID: "twin-companion-1", URL: cand.companionURL, Kind: classify.KindText, Accept: cand.companionAccept, RedirectsTo: crawl.SameHost}},
+		Requests: []crawl.Request{{ID: "twin-companion-1", URL: cand.companionURL, Kind: classify.KindText, Accept: cand.companionAccept, RedirectsTo: redirectsTo}},
 	})
 	if err != nil || len(rep.Results) == 0 {
 		return "", false
@@ -415,7 +420,8 @@ func fetchTwinCompanion(ctx context.Context, cand twinCandidate, allow func(*url
 	res := rep.Results[0]
 	final := firstNonEmpty(res.FinalURL, cand.companionURL)
 	fu, fErr := url.Parse(final)
-	if fErr != nil || allow(fu) != nil || !strings.EqualFold(fu.Hostname(), cu.Hostname()) ||
+	sameOrTrustedHost := fErr == nil && (strings.EqualFold(fu.Hostname(), cu.Hostname()) || (cand.trustsFinalURL != nil && cand.trustsFinalURL(final)))
+	if fErr != nil || allow(fu) != nil || !sameOrTrustedHost ||
 		res.Status != http.StatusOK || res.Outcome != classify.OutcomeOK {
 		return "", false
 	}

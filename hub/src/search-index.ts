@@ -7,6 +7,7 @@
 
 import { getActiveRequestTracer, type ActiveSpanHandle, type RequestTracer, type TraceContext } from './otel';
 import { fitOneCall } from './markdown-checks';
+import { oauthLimits } from './oauth/rules';
 import { type ArtifactVisibility } from './storage';
 import { callCoreWasm, callCoreWasmRaw } from './wasm-bridge';
 
@@ -88,6 +89,16 @@ export function splitPassages(markdown: string, title = ''): { passages: Markdow
   return { passages: found.passages ?? [], title: found.title };
 }
 
+function memberCollectionLikePattern(collectionId: string): string | null {
+  if (!collectionId.startsWith('private:')) return null;
+  const secondColon = collectionId.indexOf(':', 8);
+  if (secondColon <= 8) return null;
+  const user = collectionId.slice(8, secondColon);
+  if (!user || user === 'owner') return null;
+  const escaped = `private:${user}:`.replaceAll('\\', '\\\\').replaceAll('%', '\\%').replaceAll('_', '\\_');
+  return `${escaped}%`;
+}
+
 /** The sizes of the database at which a trace warns, and at which no more is stored. */
 export interface SearchIndexOptions {
   warnBytes?: number;
@@ -145,12 +156,32 @@ export class D1FtsSearchIndex {
     );
   }
 
+  /** Checks whether adding chunks/bytes to a member's `private:<user>:%` collections would exceed the per-member quota. */
+  async checkMemberQuota(collectionId: string, addChunks: number, addBytes: number): Promise<boolean> {
+    const pattern = memberCollectionLikePattern(collectionId);
+    if (!pattern) return true;
+    const { maxMemberSearchChunks, maxMemberSearchBytes } = oauthLimits().callerLimits;
+    const row = await this.db
+      .prepare(
+        "SELECT COUNT(*) AS cnt, COALESCE(SUM(LENGTH(text)), 0) AS bytes FROM chunks WHERE collection_id LIKE ? ESCAPE '\\'",
+      )
+      .bind(pattern)
+      .first<{ cnt: number; bytes: number }>();
+    const cnt = Number(row?.cnt ?? 0);
+    const bytes = Number(row?.bytes ?? 0);
+    return cnt + addChunks <= maxMemberSearchChunks && bytes + addBytes <= maxMemberSearchBytes;
+  }
+
   private async replace(page: PageToIndex): Promise<ReplacePageChunksResult> {
     const { collectionId, documentId, pageId, url, fetchedAt } = page;
     if (this.lastKnownDbSizeBytes === 0) {
       this.observeMeta((await this.db.prepare('SELECT 1 AS ok').run()).meta); // every reply states the size
     }
     const { passages: chunks, title } = splitPassages(page.markdown, page.title);
+    const addBytes = chunks.reduce((sum, ch) => sum + ch.text.length, 0);
+    if (!(await this.checkMemberQuota(collectionId, chunks.length, addBytes))) {
+      return { status: 'capacity_reached', error: 'search_capacity_reached', dbSizeBytes: this.lastKnownDbSizeBytes };
+    }
 
     let rowsWritten = 0;
     // The first batch also deletes the page's old passages, so that a search never finds both.

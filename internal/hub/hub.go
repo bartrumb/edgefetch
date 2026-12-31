@@ -858,6 +858,13 @@ func isLoopbackHostnameOnly(h string) bool {
 	return hubrules.IsStrictLoopbackHostname(h)
 }
 
+func (s *Server) allowedExtensionIDs() []string {
+	if s.cfg.Getenv == nil {
+		return nil
+	}
+	return hubrules.ParseAllowedExtensionIDs(s.cfg.Getenv("EDGEFETCH_CLIPPER_EXTENSION_IDS"))
+}
+
 func (s *Server) validateTokenlessLoopbackRequest(r *http.Request) (int, string) {
 	allowExt := r.URL.Path == "/v1/ingest-tab" && r.Method == http.MethodPost && r.Header.Get("X-EdgeFetch-Clipper") == "1"
 	return hubrules.ValidateTokenlessRequest(
@@ -869,6 +876,7 @@ func (s *Server) validateTokenlessLoopbackRequest(r *http.Request) (int, string)
 		hubrules.TokenlessGuardOptions{
 			AllowedLoopbackPort:         s.cfg.AllowedLoopbackPort,
 			AllowBrowserExtensionOrigin: allowExt,
+			AllowedExtensionIDs:         s.allowedExtensionIDs(),
 		},
 	)
 }

@@ -15,9 +15,34 @@ type TokenlessGuardOptions struct {
 	// AllowBrowserExtensionOrigin permits chrome-extension:// and moz-extension:// origins (for example the user-initiated
 	// Tab Clipper posting to /v1/ingest-tab with X-EdgeFetch-Clipper: 1) while still refusing arbitrary web origins.
 	AllowBrowserExtensionOrigin bool
+	// AllowedExtensionIDs restricts accepted browser extension origins to an exact case-insensitive ID allowlist when non-empty.
+	AllowedExtensionIDs []string
 }
 
-func isBrowserExtensionOrigin(ou *url.URL) bool {
+// ParseAllowedExtensionIDs parses a comma- or whitespace-separated list of browser extension IDs.
+func ParseAllowedExtensionIDs(raw string) []string {
+	var out []string
+	for _, part := range strings.FieldsFunc(raw, func(r rune) bool {
+		return r == ',' || r == ' ' || r == '\t' || r == '\r' || r == '\n'
+	}) {
+		if id := strings.ToLower(strings.TrimSpace(part)); id != "" {
+			out = append(out, id)
+		}
+	}
+	return out
+}
+
+// IsBrowserExtensionOrigin reports whether raw is a well-formed chrome-extension:// or moz-extension:// origin
+// (optionally restricted to allowedIDs when non-empty).
+func IsBrowserExtensionOrigin(raw string, allowedIDs []string) bool {
+	ou, err := url.Parse(strings.TrimSpace(raw))
+	if err != nil {
+		return false
+	}
+	return isBrowserExtensionOrigin(ou, allowedIDs)
+}
+
+func isBrowserExtensionOrigin(ou *url.URL, allowedIDs []string) bool {
 	if ou == nil {
 		return false
 	}
@@ -25,7 +50,21 @@ func isBrowserExtensionOrigin(ou *url.URL) bool {
 	if scheme != "chrome-extension" && scheme != "moz-extension" {
 		return false
 	}
-	return ou.User == nil && ou.Host != "" && ou.Port() == "" && ou.Path == "" && ou.RawQuery == "" && ou.Fragment == ""
+	if ou.User != nil || ou.Host == "" || ou.Port() != "" || ou.Path != "" || ou.RawQuery != "" || ou.Fragment != "" {
+		return false
+	}
+	if len(allowedIDs) > 0 {
+		host := strings.ToLower(ou.Host)
+		matched := false
+		for _, id := range allowedIDs {
+			if trimmed := strings.ToLower(strings.TrimSpace(id)); trimmed != "" && host == trimmed {
+				matched = true
+				break
+			}
+		}
+		return matched
+	}
+	return true
 }
 
 // IsStrictLoopbackHostname reports whether h is literally 127.0.0.1, localhost, or ::1 (optionally bracketed as [::1]).
@@ -106,7 +145,7 @@ func ValidateTokenlessRequest(method, rawHost, origin, secFetchSite, contentType
 	extensionOrigin := false
 	if trimmedOrigin != "" {
 		ou, oErr := url.Parse(trimmedOrigin)
-		if oErr == nil && opts.AllowBrowserExtensionOrigin && isBrowserExtensionOrigin(ou) {
+		if oErr == nil && opts.AllowBrowserExtensionOrigin && isBrowserExtensionOrigin(ou, opts.AllowedExtensionIDs) {
 			extensionOrigin = true
 		} else if oErr != nil || (ou.Scheme != "http" && ou.Scheme != "https") || !IsStrictLoopbackHostname(ou.Hostname()) {
 			return 403, "cross-origin browser requests are forbidden"

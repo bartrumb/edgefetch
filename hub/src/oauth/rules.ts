@@ -38,6 +38,10 @@ export interface CallerLimitsConfig {
   maxExtractUrls: number;
   maxMemberJobsPerMinute: number;
   memberJobWindowMs: number;
+  maxIngestTabsPerMinute: number;
+  ingestTabWindowMs: number;
+  maxMemberSearchChunks: number;
+  maxMemberSearchBytes: number;
   defaultRetryAfterSec: string;
   badJsonMessage: string;
   malformedPathMessage: string;
@@ -95,6 +99,9 @@ interface OAuthLimits {
   maxFailedLogins: number;
   maxFailedCallbacks: number;
   maxRegistrations: number;
+  pendingClientProtectMs: number;
+  globalRegistrationWindowMs: number;
+  maxGlobalRegistrationsPerMinute: number;
   maxRegistrationBodyBytes: number;
   gitHubStateTtlMs: number;
   gitHubStateReplayTtlMs: number;
@@ -203,6 +210,10 @@ export function pageRefusal(where: 'login' | 'consent', outcome: string, retryAf
 
 export function oauthLimits(): OAuthLimits {
   return askOnce<OAuthLimits>('oauth_limits', {});
+}
+
+export function callerKeyOAuthScopes(scopes: readonly string[]): string[] {
+  return askOnce<{ scopes: string[] }>('caller_key_oauth_scopes', { scopes: [...scopes] }).scopes ?? [];
 }
 
 /** The name of a cookie of the hub: with the `__Host-` prefix if browsers reach it over HTTPS. */

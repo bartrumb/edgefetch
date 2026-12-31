@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
 
@@ -17,6 +18,7 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/crawl"
 	"github.com/bartrumb/edgefetch/v2/internal/docformat"
 	"github.com/bartrumb/edgefetch/v2/internal/extract"
+	"github.com/bartrumb/edgefetch/v2/internal/hubrules"
 	"github.com/bartrumb/edgefetch/v2/internal/ingest"
 	"github.com/bartrumb/edgefetch/v2/internal/otel"
 )
@@ -404,7 +406,18 @@ func (h *RouteHandler) verifyOrMintInteractSession(rawSess, ownerID string) (str
 
 // HandleIngestTab serves `OPTIONS / POST /v1/ingest-tab`.
 func (h *RouteHandler) HandleIngestTab(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Access-Control-Allow-Origin", "*")
+	origin := strings.TrimSpace(r.Header.Get("Origin"))
+	if origin == "" {
+		w.Header().Set("Access-Control-Allow-Origin", "*")
+	} else {
+		w.Header().Add("Vary", "Origin")
+		allowedIDs := hubrules.ParseAllowedExtensionIDs(h.getenv("EDGEFETCH_CLIPPER_EXTENSION_IDS"))
+		if hubrules.IsBrowserExtensionOrigin(origin, allowedIDs) {
+			w.Header().Set("Access-Control-Allow-Origin", origin)
+		} else if u, err := url.Parse(origin); err == nil && (u.Scheme == "http" || u.Scheme == "https") && hubrules.IsStrictLoopbackHostname(u.Hostname()) && u.User == nil && u.Path == "" && u.RawQuery == "" && u.Fragment == "" {
+			w.Header().Set("Access-Control-Allow-Origin", origin)
+		}
+	}
 	w.Header().Set("Access-Control-Allow-Methods", "POST, OPTIONS")
 	w.Header().Set("Access-Control-Allow-Headers", "Authorization, Content-Type, X-API-Key, Traceparent, X-EdgeFetch-Clipper")
 	if r.Method == http.MethodOptions {

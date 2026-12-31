@@ -72,6 +72,10 @@ export async function handleConnectorOAuthStartLink(c: AdminSessionContext): Pro
   if (path !== '/admin/mcp/oauth/start' || request.method !== 'GET') return null;
 
   return withAdminAuditSpan('mcp_oauth', async () => {
+    const secFetchSite = (request.headers.get('sec-fetch-site') ?? '').trim().toLowerCase();
+    if (secFetchSite === 'cross-site' || secFetchSite === 'same-site') {
+      return adminJson({ error: 'cross_site_forbidden' }, 403);
+    }
     const { csrf = '', ...query } = Object.fromEntries(url.searchParams);
     if (!csrf || !sameBytes(csrf, session.csrf)) return adminJson({ error: 'invalid_csrf' }, 403);
     return start(c, query, true, ({ authorizationUrl, bindCookieValue }) =>

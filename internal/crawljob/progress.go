@@ -8,6 +8,20 @@ import (
 // maxTraceSteps is how many steps of its trace a crawl keeps.
 const maxTraceSteps = 200
 
+// MinStepErrorsToStore caps how many per-step crawl errors are stored when a crawl's page limit is smaller.
+const MinStepErrorsToStore = 50
+
+// StepStorageBounds returns the maximum number of pages and errors from a step that may be persisted for a crawl limit.
+// When limit <= 0, pages are unbounded (returned as -1) and errors are capped at MinStepErrorsToStore.
+func StepStorageBounds(limit, fetchedBefore int) (maxPages, maxErrors int) {
+	if limit > 0 {
+		maxPages = max(0, limit-fetchedBefore)
+		maxErrors = max(limit, MinStepErrorsToStore)
+		return maxPages, maxErrors
+	}
+	return -1, MinStepErrorsToStore
+}
+
 // Progress is what a crawl that runs in steps has done so far.
 type Progress struct {
 	Counts

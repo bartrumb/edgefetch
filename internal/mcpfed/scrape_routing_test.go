@@ -38,12 +38,12 @@ func TestSelectScrapeMCPCandidateRequiresOptInForSharedServers(t *testing.T) {
 		t.Fatalf("owner plain scrape should use own autoRouteScrape connector, got %+v", ownPlan)
 	}
 
-	// 3. Another user explicitly opting in via preferMCP uses the shared connector.
+	// 3. preferMCP=true alone does not route another user's request to a shared connector.
 	preferPlan := mcpfed.SelectScrapeMCPCandidate(
 		[]mcpfed.StoredMCPServerRow{row}, target, "", true, false, nil, nil, "hub.example.com", "owner",
 	)
-	if !preferPlan.Matched || preferPlan.ServerSlug != row.Slug {
-		t.Fatalf("preferMCP=true should route to shared connector, got %+v", preferPlan)
+	if preferPlan.Matched {
+		t.Fatalf("preferMCP=true without explicit naming should not route to shared connector, got %+v", preferPlan)
 	}
 
 	// 4. Another user naming the server in allowedServerIDs uses the shared connector.

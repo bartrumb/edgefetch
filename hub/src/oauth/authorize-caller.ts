@@ -4,7 +4,7 @@ import { inspectCallerToken, type PresentedToken } from '../auth';
 import { type CallerKeyScope, claimRequestUseCount, noteLegacyCallerTokenUse } from '../caller-keys';
 import { checkLiveUser, type GitHubAuthEnv, signInSettings } from '../github-auth';
 import { callerAuthAls, noteCallerAuthFailure, setActiveCallerAuthContext } from './caller-context';
-import { isTokenFor, oauthLimits } from './rules';
+import { callerKeyOAuthScopes, isTokenFor, oauthLimits } from './rules';
 import type { OAuthStore, UserRole } from './types';
 
 export type McpAuthResult =
@@ -18,7 +18,7 @@ async function resolveCallerKeyForRequest(params: {
   store: OAuthStore;
   scope: CallerKeyScope;
   now: number;
-}): Promise<{ status: 'ok'; id: string } | { status: 'scope_denied' } | { status: 'invalid' }> {
+}): Promise<{ status: 'ok'; id: string; scopes: CallerKeyScope[] } | { status: 'scope_denied' } | { status: 'invalid' }> {
   const { token, keyPrefix: prefix, route } = params.presented;
   if (!prefix) return { status: 'invalid' };
   const keyHash = await sha256Base64Url(token);
@@ -31,7 +31,7 @@ async function resolveCallerKeyForRequest(params: {
     now: params.now,
     countUse,
   });
-  if (r.status === 'ok') return { status: 'ok', id: r.key.id };
+  if (r.status === 'ok') return { status: 'ok', id: r.key.id, scopes: r.key.scopes };
   if (r.status === 'scope_denied') {
     console.warn(JSON.stringify({ event: 'caller_key_scope_denied', prefix, scope: params.scope, route }));
     return { status: 'scope_denied' };
@@ -123,8 +123,8 @@ export async function authorizeMcpRequest(params: {
     noteCallerAuthFailure('missing_token');
     return { ok: false, status: 401, wwwAuthenticate };
   }
-  const asOwner = (who: string): McpAuthResult => {
-    const res: McpAuthResult = { ok: true, scopes: [...supportedScopes], principal: who, userId: 'owner', role: 'owner' };
+  const asOwner = (who: string, grantedScopes: string[] = [...supportedScopes]): McpAuthResult => {
+    const res: McpAuthResult = { ok: true, scopes: grantedScopes, principal: who, userId: 'owner', role: 'owner' };
     setActiveCallerAuthContext(res);
     return res;
   };
@@ -143,7 +143,7 @@ export async function authorizeMcpRequest(params: {
   // What looks like a caller key is never tried as an OAuth token. A key without the scope gets 403.
   if (presented.keyPrefix) {
     const key = await resolveCallerKeyForRequest({ request, presented, store, scope: presented.keyScope, now });
-    if (key.status === 'ok') return asOwner(`key:${key.id}`);
+    if (key.status === 'ok') return asOwner(`key:${key.id}`, callerKeyOAuthScopes(key.scopes));
     if (key.status === 'invalid') return rejected('token_rejected');
     return {
       ok: false,

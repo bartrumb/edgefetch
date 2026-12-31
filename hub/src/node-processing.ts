@@ -248,7 +248,10 @@ export function createAskNode(deps: NodeDeps): AskNode {
         }
         if (part) await addHubPart({ part, payload, body, pages: reply.pages ?? [], env, userId, isPrivate });
         if (!ephemeral && !isPrivate && Array.isArray(reply.salaries)) {
-          await storeSalaryObservations(env.META, reply.salaries as SalaryObservation[]);
+          const valid = callCoreWasm<{ observations: SalaryObservation[] | null }>('salary_validate', {
+            observations: reply.salaries,
+          }).observations;
+          if (valid && valid.length > 0) await storeSalaryObservations(env.META, valid);
         }
         const shaped = callCoreWasm<{
           via: string;

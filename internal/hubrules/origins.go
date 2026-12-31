@@ -194,6 +194,77 @@ func hostAllowed(host string, allowed []string) bool {
 	return false
 }
 
+// parseAllowlistEntry splits an OAUTH_REDIRECT_ALLOWLIST entry into its host pattern, whether subdomains are permitted,
+// and an optional path prefix (without trailing slash).
+func parseAllowlistEntry(raw string) (host string, wildcard bool, pathPrefix string, ok bool) {
+	entry := strings.TrimSpace(raw)
+	if entry == "" {
+		return "", false, "", false
+	}
+	rawHost, rawPath, hasPath := strings.Cut(entry, "/")
+	rawHost = strings.ToLower(strings.TrimSpace(rawHost))
+	if strings.HasPrefix(rawHost, "*.") {
+		wildcard = true
+		rawHost = rawHost[2:]
+	} else if strings.HasPrefix(rawHost, ".") {
+		wildcard = true
+		rawHost = rawHost[1:]
+	}
+	rawHost = strings.TrimRight(rawHost, ".")
+	if rawHost == "" || strings.Contains(rawHost, "*") {
+		return "", false, "", false
+	}
+	if hasPath {
+		trimmedPath := strings.TrimRight(rawPath, "/")
+		if trimmedPath != "" {
+			pathPrefix = "/" + trimmedPath
+		}
+	}
+	return rawHost, wildcard, pathPrefix, true
+}
+
+func allowlistHostMatches(host, entryHost string, wildcard bool) bool {
+	if wildcard {
+		return host == entryHost || strings.HasSuffix(host, "."+entryHost)
+	}
+	return host == entryHost
+}
+
+// extraHostAllowed matches OAUTH_REDIRECT_ALLOWLIST entries against a browser Origin host. Bare hosts match exactly;
+// subdomains require a leading `*.` or `.`. Any optional `/path` suffix is ignored for Origin matching.
+func extraHostAllowed(host string, allowed []string) bool {
+	for _, raw := range allowed {
+		entryHost, wildcard, _, ok := parseAllowlistEntry(raw)
+		if ok && allowlistHostMatches(host, entryHost, wildcard) {
+			return true
+		}
+	}
+	return false
+}
+
+// redirectEntryAllowed matches a parsed https URL against OAUTH_REDIRECT_ALLOWLIST entries. Bare hosts match exactly;
+// subdomains require a leading `*.` or `.`. When an entry includes a `/path` suffix, the URL path must equal that prefix
+// or sit beneath it without dot segments or percent-encoding differences.
+func redirectEntryAllowed(u *url.URL, allowed []string) bool {
+	host := hostOf(u)
+	for _, raw := range allowed {
+		entryHost, wildcard, pathPrefix, ok := parseAllowlistEntry(raw)
+		if !ok || !allowlistHostMatches(host, entryHost, wildcard) {
+			continue
+		}
+		if pathPrefix == "" {
+			return true
+		}
+		if hasDotSegment(u.Path) || u.Path != u.EscapedPath() {
+			continue
+		}
+		if u.EscapedPath() == pathPrefix || strings.HasPrefix(u.EscapedPath(), pathPrefix+"/") {
+			return true
+		}
+	}
+	return false
+}
+
 // TrustedBrowserOrigin reports whether a page with this Origin header may call the MCP and OAuth endpoints. Programs
 // send no Origin. extra are the hosts in OAUTH_REDIRECT_ALLOWLIST.
 func TrustedBrowserOrigin(origin, self string, extra []string) bool {
@@ -218,7 +289,7 @@ func TrustedBrowserOrigin(origin, self string, extra []string) bool {
 	if own, ok := webURL(strings.TrimSpace(self)); ok && host == hostOf(own) {
 		return true
 	}
-	return hostAllowed(host, trustedMCPHosts) || hostAllowed(host, extra)
+	return hostAllowed(host, trustedMCPHosts) || extraHostAllowed(host, extra)
 }
 
 // SameOrigin reports whether a form or API call that changes something comes from a page of this hub. own are the

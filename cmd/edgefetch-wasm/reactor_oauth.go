@@ -307,18 +307,22 @@ func handleOAuthRPC(op string, payload json.RawMessage) (any, bool, error) {
 			"confidentialRefreshGraceMs": hubrules.ConfidentialRefreshGraceMs,
 			"refreshTokenTtlMs":          int64(hubrules.RefreshTokenTTLMs), "sessionTtlMs": hubrules.SessionTTLMs,
 			"attemptWindowMs": hubrules.AttemptWindowMs, "maxFailedLogins": hubrules.MaxFailedLogins,
-			"maxFailedCallbacks": hubrules.MaxFailedCallbacks, "maxRegistrations": hubrules.MaxRegistrations,
-			"maxRegistrationBodyBytes": hubrules.MaxRegistrationBodyBytes,
-			"gitHubStateTtlMs":         hubrules.GitHubStateTTLMs,
-			"gitHubStateReplayTtlMs":   hubrules.GitHubStateReplayTTLMs,
-			"rotationWindowMs":         hubrules.RotationWindowMs,
-			"routeScopes":              hubrules.RouteScopes,
-			"callerLimits":             hubrules.CallerConcurrencyLimits(),
-			"defaultDevTelemetry":      errorreport.ResolveState("", "", "", "", ""),
-			"mcpHttp":                  mcpserver.HTTPPolicy(),
-			"admissionMethods":         hubrules.AdmissionMethods,
-			"adminPolicy":              hubrules.AdminPolicy(),
-			"callerKeys":               hubrules.CallerKeysPolicy(),
+			"maxFailedCallbacks":              hubrules.MaxFailedCallbacks,
+			"maxRegistrations":                hubrules.MaxRegistrations,
+			"pendingClientProtectMs":          hubrules.PendingClientProtectMs,
+			"globalRegistrationWindowMs":      hubrules.GlobalRegistrationWindowMs,
+			"maxGlobalRegistrationsPerMinute": hubrules.MaxGlobalRegistrationsPerMinute,
+			"maxRegistrationBodyBytes":        hubrules.MaxRegistrationBodyBytes,
+			"gitHubStateTtlMs":                hubrules.GitHubStateTTLMs,
+			"gitHubStateReplayTtlMs":          hubrules.GitHubStateReplayTTLMs,
+			"rotationWindowMs":                hubrules.RotationWindowMs,
+			"routeScopes":                     hubrules.RouteScopes,
+			"callerLimits":                    hubrules.CallerConcurrencyLimits(),
+			"defaultDevTelemetry":             errorreport.ResolveState("", "", "", "", ""),
+			"mcpHttp":                         mcpserver.HTTPPolicy(),
+			"admissionMethods":                hubrules.AdmissionMethods,
+			"adminPolicy":                     hubrules.AdminPolicy(),
+			"callerKeys":                      hubrules.CallerKeysPolicy(),
 		}, true, nil
 
 	case "extract_slot_cost":
@@ -328,6 +332,14 @@ func handleOAuthRPC(op string, payload json.RawMessage) (any, bool, error) {
 		return answer(payload, func(in input) any {
 			take, urlCost := hubrules.ExtractSlotCost(in.URLs)
 			return map[string]any{"take": take, "urlCost": urlCost}
+		})
+
+	case "caller_key_oauth_scopes":
+		type input struct {
+			Scopes []string `json:"scopes"`
+		}
+		return answer(payload, func(in input) any {
+			return map[string]any{"scopes": hubrules.CallerKeyOAuthScopes(in.Scopes)}
 		})
 
 	case "caller_is_member":

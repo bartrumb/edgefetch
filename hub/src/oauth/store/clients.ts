@@ -1,4 +1,5 @@
 /** Registered OAuth clients. */
+import { oauthLimits } from '../rules';
 import type { OAuthStore } from '../types';
 import type { OAuthDb } from './schema';
 
@@ -8,7 +9,27 @@ export function clientMethods(db: OAuthDb): Pick<OAuthStore, 'putClient' | 'getC
   return {
     putClient(c) {
       ensureMultiUserColumns();
-      // Evict only clients that have NO active grants or pending authorization codes.
+      // Evict only clients outside the 500 newest ungranted clients that have NO active grants or pending codes
+      // and are older than pendingClientProtectMs.
+      const protectBefore = c.createdAt - oauthLimits().pendingClientProtectMs;
+      sql.exec(
+        `DELETE FROM oauth_clients
+         WHERE client_id IN (
+           SELECT old.client_id FROM (
+             SELECT oc.client_id, oc.created_at
+             FROM oauth_clients oc
+             WHERE NOT EXISTS (SELECT 1 FROM oauth_tokens ot WHERE ot.client_id = oc.client_id AND ot.expires_at > ?)
+               AND NOT EXISTS (SELECT 1 FROM oauth_codes cd WHERE cd.client_id = oc.client_id AND cd.expires_at > ?)
+             ORDER BY oc.created_at DESC
+             LIMIT -1 OFFSET 499
+           ) old
+           WHERE old.created_at <= ?
+         )`,
+        c.createdAt,
+        c.createdAt,
+        protectBefore,
+      );
+      // Hard ceiling for ungranted clients regardless of age so table size remains bounded.
       sql.exec(
         `DELETE FROM oauth_clients
          WHERE client_id IN (
@@ -17,7 +38,7 @@ export function clientMethods(db: OAuthDb): Pick<OAuthStore, 'putClient' | 'getC
            WHERE NOT EXISTS (SELECT 1 FROM oauth_tokens ot WHERE ot.client_id = oc.client_id AND ot.expires_at > ?)
              AND NOT EXISTS (SELECT 1 FROM oauth_codes cd WHERE cd.client_id = oc.client_id AND cd.expires_at > ?)
            ORDER BY oc.created_at DESC
-           LIMIT -1 OFFSET 499
+           LIMIT -1 OFFSET 4095
          )`,
         c.createdAt,
         c.createdAt,

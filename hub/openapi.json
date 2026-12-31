@@ -5989,7 +5989,7 @@
           },
           "webhook": {
             "type": "object",
-            "description": "Optional HTTPS webhook signed with `WEBHOOK_SECRET` (HMAC-SHA256).",
+            "description": "Optional HTTPS webhook signed with the per-webhook `secret` field (HMAC-SHA256).",
             "properties": {
               "url": {
                 "type": "string",

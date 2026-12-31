@@ -22,7 +22,13 @@ export async function handleRegister(c: OAuthEndpointContext): Promise<Response>
       return oauthRefuse(span, refusal, cors);
     }
     const bucket = `reg:${clientRateLimitKey(request.headers.get('cf-connecting-ip'))}`;
-    const { attemptWindowMs, maxRegistrations, maxRegistrationBodyBytes } = oauthLimits();
+    const {
+      attemptWindowMs,
+      maxRegistrations,
+      globalRegistrationWindowMs,
+      maxGlobalRegistrationsPerMinute,
+      maxRegistrationBodyBytes,
+    } = oauthLimits();
     const lock = await deps.store.recordAuthFailure(bucket, now, attemptWindowMs, maxRegistrations);
     if (!lock.allowed) {
       await request.body?.cancel().catch(() => undefined);
@@ -59,6 +65,18 @@ export async function handleRegister(c: OAuthEndpointContext): Promise<Response>
         console.warn(JSON.stringify({ msg: 'edgefetch.oauth_register_rejected', ...diagnostic }));
       }
       return oauthRefuse(span, refusal, cors);
+    }
+
+    const globalLock = await deps.store.recordAuthFailure(
+      'reg:__global__',
+      now,
+      globalRegistrationWindowMs,
+      maxGlobalRegistrationsPerMinute,
+    );
+    if (!globalLock.allowed) {
+      const limitRefusal = oauthRefusal('registration_limit');
+      logRejection(limitRefusal, body.text);
+      return oauthRefuse(span, limitRefusal, { ...cors, 'retry-after': String(globalLock.retryAfterSec) });
     }
 
     const { clientName, redirectUris, applicationType, tokenEndpointAuthMethod, clientSecretHash: storedHash } = client;

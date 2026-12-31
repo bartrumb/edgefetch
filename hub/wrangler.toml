@@ -78,7 +78,7 @@ fallthrough = true
 # # Optional web search and webhook secrets (`npx wrangler secret put ...`):
 # #   BRAVE_API_KEY       — Brave Search API subscription token for POST /v1/search
 # #   SEARXNG_URL         — Optional self-hosted SearXNG JSON endpoint (e.g. https://searx.example.org)
-# #   WEBHOOK_SECRET      — Default HMAC-SHA256 signing secret for async /v1/crawl webhooks
+# #   WEBHOOK_SECRET      — Legacy unused key; pass a per-webhook `webhook.secret` to sign /v1/crawl webhooks
 
 # Owner production environment with full three-layer storage (R2 + META D1 + SEARCH D1 FTS5 + IngestWorkflow).
 # Top-level config remains storage-optional so public 1-Click Deploy users succeed without foreign D1 database IDs.

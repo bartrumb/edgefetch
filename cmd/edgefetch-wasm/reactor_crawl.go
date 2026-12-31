@@ -150,6 +150,7 @@ func crawlStep(payload json.RawMessage) (any, error) {
 	var p struct {
 		Progress crawljob.Progress `json:"progress"`
 		Answer   crawljob.Answer   `json:"answer"`
+		Limit    float64           `json:"limit"`
 	}
 	if err := json.Unmarshal(payload, &p); err != nil {
 		return nil, err
@@ -180,6 +181,15 @@ func crawlStep(payload json.RawMessage) (any, error) {
 			}
 		}
 	}
+	limit := max(0, clampInt32(p.Limit))
+	fetchedBefore := p.Progress.Fetched
+	maxPagesToStore, maxErrorsToStore := crawljob.StepStorageBounds(limit, fetchedBefore)
+	if maxPagesToStore >= 0 && p.Answer.Pages > maxPagesToStore {
+		p.Answer.Pages = maxPagesToStore
+	}
+	if maxErrorsToStore >= 0 && len(p.Answer.Reply.Errors) > maxErrorsToStore {
+		p.Answer.Reply.Errors = p.Answer.Reply.Errors[:maxErrorsToStore]
+	}
 	progress, problem, mayRetry := p.Progress.Add(p.Answer)
 	progressOut := map[string]any{
 		"discovered": progress.Discovered,
@@ -191,7 +201,13 @@ func crawlStep(payload json.RawMessage) (any, error) {
 	if len(blocked) > 0 {
 		progressOut["blocked"] = blocked
 	}
-	out := map[string]any{"progress": progressOut, "problem": problem, "mayRetry": mayRetry}
+	out := map[string]any{
+		"progress":         progressOut,
+		"problem":          problem,
+		"mayRetry":         mayRetry,
+		"maxPagesToStore":  maxPagesToStore,
+		"maxErrorsToStore": maxErrorsToStore,
+	}
 	if len(blocked) > 0 {
 		out["blocked"] = blocked
 	}

@@ -378,9 +378,9 @@ both.
 | `AGENT_TOKEN` | none | One token for all nodes that have none of their own. | both |
 | `SESSION_SECRET` | from the caller token | Signs `/admin` sessions, which last 8 hours (at least 24 characters when set). | both |
 | `VAULT_MASTER_KEY` | none | Encrypts stored credentials via HKDF-SHA256 + AES-256-GCM. Use high-entropy random bytes (`openssl rand -hex 32`), never a passphrase; back it up separately from the DB. On CF, needed to enter provider keys in `/admin`. | both |
-| `OAUTH_REDIRECT_ALLOWLIST` | localhost only | Hosts that OAuth clients may return to (see [AI-app OAuth callback hosts](#ai-app-oauth-callback-hosts)). | both |
+| `OAUTH_REDIRECT_ALLOWLIST` | localhost only | Hosts that OAuth clients may return to (exact host unless `*.domain` or `.domain`, optional `/path` prefix; see [AI-app OAuth callback hosts](#ai-app-oauth-callback-hosts)). | both |
 | `ROBOTS_BYPASS_HOSTS` | none | External public domains or `*.domain` where `respectRobots: false` is permitted; logged per request. | both |
-| `WEBHOOK_SECRET` | none | Signs webhooks (HMAC-SHA256). | both |
+| `WEBHOOK_SECRET` | none | Legacy config key; webhooks are signed only with a per-webhook `webhook.secret` (HMAC-SHA256). | both |
 | `BOT_CONTACT_URL` | this project | Contact for site owners, shown in `/.well-known/edgefetch-bot.json`. | both |
 | `EDGEFETCH_DATA_DIR` | none; `/data/hub` in images | Where the hub keeps its data. Empty means memory only. | Go |
 | `EDGEFETCH_BIND_ADDR`, `PORT` | `:8080` | Listen address, or only the port. `--addr=` wins over both. | Go |
@@ -404,8 +404,9 @@ when `GITHUB_ALLOWED_USERS` is set. Otherwise only the owner and the listed user
 
 #### AI-app OAuth callback hosts
 
-List only the hosts of apps you connect to your hub in `OAUTH_REDIRECT_ALLOWLIST` (comma-separated). Loopback addresses
-(`http://127.0.0.1`, `http://localhost`, `http://[::1]`) are always allowed.
+List only the hosts of apps you connect to your hub in `OAUTH_REDIRECT_ALLOWLIST` (comma-separated). Bare hostnames
+match that exact host; prefix with `*.` or `.` to include subdomains, and append `/path` to restrict redirects to that
+path prefix. Loopback addresses (`http://127.0.0.1`, `http://localhost`, `http://[::1]`) are always allowed.
 
 | App | Callback host(s) & notes |
 |---|---|

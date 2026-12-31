@@ -34,6 +34,10 @@ type CallerLimitsConfig struct {
 	MaxExtractURLs         int                  `json:"maxExtractUrls"`
 	MaxMemberJobsPerMinute int                  `json:"maxMemberJobsPerMinute"`
 	MemberJobWindowMs      int64                `json:"memberJobWindowMs"`
+	MaxIngestTabsPerMinute int                  `json:"maxIngestTabsPerMinute"`
+	IngestTabWindowMs      int64                `json:"ingestTabWindowMs"`
+	MaxMemberSearchChunks  int                  `json:"maxMemberSearchChunks"`
+	MaxMemberSearchBytes   int64                `json:"maxMemberSearchBytes"`
 	DefaultRetryAfterSec   string               `json:"defaultRetryAfterSec"`
 	BadJSONMessage         string               `json:"badJsonMessage"`
 	MalformedPathMessage   string               `json:"malformedPathMessage"`
@@ -48,6 +52,10 @@ const (
 	maxExtractURLsPerCall  = 20
 	maxMemberJobsPerMinute = 20
 	memberJobWindowMs      = 60_000
+	maxIngestTabsPerMinute = 30
+	ingestTabWindowMs      = 60_000
+	maxMemberSearchChunks  = 25_000
+	maxMemberSearchBytes   = 128 * 1024 * 1024
 )
 
 func limitSpec(maxN int, what string) ConcurrencyLimitSpec {
@@ -69,6 +77,10 @@ func CallerConcurrencyLimits() CallerLimitsConfig {
 		MaxExtractURLs:         maxExtractURLsPerCall,
 		MaxMemberJobsPerMinute: maxMemberJobsPerMinute,
 		MemberJobWindowMs:      memberJobWindowMs,
+		MaxIngestTabsPerMinute: maxIngestTabsPerMinute,
+		IngestTabWindowMs:      ingestTabWindowMs,
+		MaxMemberSearchChunks:  maxMemberSearchChunks,
+		MaxMemberSearchBytes:   maxMemberSearchBytes,
 		DefaultRetryAfterSec:   "2",
 		BadJSONMessage:         "The body must be a JSON object.",
 		MalformedPathMessage:   "Malformed URL path parameter",

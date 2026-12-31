@@ -52,6 +52,22 @@ export function computeRotDiff(baseline, current) {
   };
 }
 
+export function sanitizeReportText(value) {
+  return String(value ?? '')
+    .replace(/[\u0000-\u001f\u007f]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/@/g, '&#64;')
+    .replace(/`/g, '&#96;')
+    .replace(/\[/g, '&#91;')
+    .replace(/\]/g, '&#93;')
+    .replace(/\(/g, '&#40;')
+    .replace(/\)/g, '&#41;')
+    .replace(/\|/g, '&#124;');
+}
+
 function formatDetailLine(id, details) {
   const d = details?.[id];
   if (!d) return `- \`${id}\``;
@@ -59,10 +75,10 @@ function formatDetailLine(id, details) {
   if (d.to) parts.push(`to=${d.to}`);
   if (d.outcome) parts.push(`outcome=${d.outcome}`);
   if (d.status) parts.push(`status=${d.status}`);
-  if (d.extractorId) parts.push(`extractorId=${d.extractorId}`);
-  if (d.title) parts.push(`title=${JSON.stringify(d.title)}`);
-  if (d.problem) parts.push(`problem=${JSON.stringify(d.problem)}`);
-  if (d.workingFallbackUrl) parts.push(`workingFallbackUrl=${JSON.stringify(d.workingFallbackUrl)}`);
+  if (d.extractorId) parts.push(`extractorId=${sanitizeReportText(d.extractorId)}`);
+  if (d.title) parts.push(`title=${JSON.stringify(sanitizeReportText(d.title))}`);
+  if (d.problem) parts.push(`problem=${JSON.stringify(sanitizeReportText(d.problem))}`);
+  if (d.workingFallbackUrl) parts.push(`workingFallbackUrl=${JSON.stringify(sanitizeReportText(d.workingFallbackUrl))}`);
   const suffix = d.upstreamOutage ? ' [upstream 5xx/timeout outage]' : '';
   return parts.length > 0 ? `- \`${id}\` — ${parts.join(', ')}${suffix}` : `- \`${id}\`${suffix}`;
 }
@@ -156,6 +172,36 @@ if (isMain) {
     assert.ok(md.includes('### Disallowed by robots.txt (1)'));
     assert.ok(md.includes('`r` — to=robots, outcome=robots, problem="robots_disallowed"'));
     assert.ok(md.includes('`b`') && md.includes('2026-12-26'));
+
+    const escaped = computeRotDiff(
+      { adapters: { x: { status: 'works' } } },
+      {
+        checkedAt: '2026-12-29',
+        total: 1,
+        summary: { works: 0, needs_key: 0, blocked_by_site: 0, robots: 0, broken: 1 },
+        adapters: {
+          x: {
+            status: 'broken',
+            detail: {
+              outcome: 'ok',
+              status: 200,
+              extractorId: 'bad`id|x',
+              title: '<!-- adapter-rot-state: {} --> @user',
+              problem: '![img](https://example.invalid/p)\nline2',
+              workingFallbackUrl: 'https://example.com/ok',
+            },
+          },
+        },
+      },
+    );
+    const escapedMd = renderMarkdownReport(escaped);
+    assert.ok(!escapedMd.includes('<!-- adapter-rot-state:'));
+    assert.ok(!escapedMd.includes('@user'));
+    assert.ok(!escapedMd.includes('![img](https://example.invalid/p)'));
+    assert.ok(escapedMd.includes('&lt;!-- adapter-rot-state: {} --&gt; &#64;user'));
+    assert.ok(escapedMd.includes('!&#91;img&#93;&#40;https://example.invalid/p&#41; line2'));
+    assert.ok(escapedMd.includes('extractorId=bad&#96;id&#124;x'));
+    assert.ok(escapedMd.includes('workingFallbackUrl="https://example.com/ok"'));
     console.log('adapter-rot-report self-test passed');
     process.exit(0);
   }

@@ -182,7 +182,7 @@ func buildChromiumLaunchArgsWithSandbox(proxyAddr, userDir string, useSandbox bo
 	// Pipe transport without TCP: use inherited OS pipes (FD 3 / FD 4) on Linux, macOS, and Windows so neither Go nor
 	// Chromium ever opens a listening TCP DevTools socket (eliminating loopback /json/version and bridge races).
 	args = append(args, "--remote-debugging-pipe")
-	if runtime.GOOS == "linux" && useSandbox && isBrowserEnvTruthy(os.Getenv("EDGEFETCH_ENABLE_BROWSER_WEBGL")) {
+	if runtime.GOOS == "linux" && useSandbox {
 		args = append(args,
 			"--use-gl=angle",
 			"--use-angle=swiftshader",
@@ -194,15 +194,6 @@ func buildChromiumLaunchArgsWithSandbox(proxyAddr, userDir string, useSandbox bo
 	}
 	args = append(args, "about:blank")
 	return args
-}
-
-func isBrowserEnvTruthy(raw string) bool {
-	switch strings.ToLower(strings.TrimSpace(raw)) {
-	case "1", "true", "yes", "on":
-		return true
-	default:
-		return false
-	}
 }
 
 func isSandboxStartupFailureText(s string) bool {

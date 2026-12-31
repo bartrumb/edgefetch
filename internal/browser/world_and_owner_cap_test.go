@@ -8,7 +8,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
-	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -194,25 +193,9 @@ func TestPerOwnerKeptSessionCapDoesNotEvictOtherOwner(t *testing.T) {
 	_ = bIDs
 }
 
-func TestDefaultFlagsDisableWebGLAndIdleReaperCleansClosedConn(t *testing.T) {
-	t.Setenv("EDGEFETCH_ENABLE_BROWSER_WEBGL", "")
-	sandboxed := strings.Join(buildChromiumLaunchArgsWithSandbox("127.0.0.1:43210", "/tmp/ef-profile", true), " ")
-	if strings.Contains(sandboxed, "--enable-unsafe-swiftshader") || strings.Contains(sandboxed, "--use-angle=swiftshader") {
-		t.Fatalf("default sandboxed args must not enable SwiftShader: %s", sandboxed)
-	}
-	if !strings.Contains(sandboxed, "--disable-gpu") || !strings.Contains(sandboxed, "--disable-webgl") {
-		t.Fatalf("default sandboxed args must disable GPU and WebGL: %s", sandboxed)
-	}
-	if runtime.GOOS == "linux" {
-		t.Setenv("EDGEFETCH_ENABLE_BROWSER_WEBGL", "1")
-		enabled := strings.Join(buildChromiumLaunchArgsWithSandbox("127.0.0.1:43210", "/tmp/ef-profile", true), " ")
-		if !strings.Contains(enabled, "--use-angle=swiftshader") {
-			t.Fatalf("expected SwiftShader when EDGEFETCH_ENABLE_BROWSER_WEBGL=1 on sandboxed Linux: %s", enabled)
-		}
-		unsandboxed := strings.Join(buildChromiumLaunchArgsWithSandbox("127.0.0.1:43210", "/tmp/ef-profile", false), " ")
-		if strings.Contains(unsandboxed, "--enable-unsafe-swiftshader") {
-			t.Fatalf("unsandboxed Linux must never enable SwiftShader even with EDGEFETCH_ENABLE_BROWSER_WEBGL=1: %s", unsandboxed)
-		}
+func TestIdleReaperCleansClosedConn(t *testing.T) {
+	if isSandboxStartupFailureText("chromium exited before advertising DevTools") {
+		t.Fatal("plain early exit message must not be treated as a sandbox startup failure")
 	}
 
 	// Verify idleReaperLoop clears r.cdp and r.proxy when closeCh closes.

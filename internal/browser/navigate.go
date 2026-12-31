@@ -334,10 +334,6 @@ func waitForSPADOMQuiescence(ctx context.Context, cdp *cdpConn, sessionID string
 	}, &res)
 }
 
-func readDocumentHTML(ctx context.Context, cdp *cdpConn, sessionID string) (htmlStr, finalURL string, err error) {
-	return readSessionDocumentHTML(ctx, cdp, nil, sessionID)
-}
-
 func readSessionDocumentHTML(ctx context.Context, cdp *cdpConn, sess *retainedSession, sessionID string) (htmlStr, finalURL string, err error) {
 	// Serialize full DOM including open Web Component shadowRoot trees while pruning computed-hidden <body> subtrees
 	// (display:none, visibility:hidden, aria-hidden="true", hidden, and zero-opacity pointer-events:none overlays),

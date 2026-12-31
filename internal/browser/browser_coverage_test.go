@@ -1986,3 +1986,7 @@ func TestRendererRemainingReachableBranches(t *testing.T) {
 	time.Sleep(35 * time.Millisecond)
 	_ = rTick.Close()
 }
+
+func readDocumentHTML(ctx context.Context, cdp *cdpConn, sessionID string) (htmlStr, finalURL string, err error) {
+	return readSessionDocumentHTML(ctx, cdp, nil, sessionID)
+}

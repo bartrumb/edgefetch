@@ -155,7 +155,7 @@ jobs:
           CHANGED=$(node -e "const r = JSON.parse(require('fs').readFileSync('/tmp/auto-heal-report.json','utf8')); console.log(r.changedCount || 0);")
           echo "changed=${CHANGED}" >> "$GITHUB_OUTPUT"
 
-      - name: Open verified auto-heal PR (and auto-merge + regen if PAT configured)
+      - name: Open verified auto-heal PR
         if: steps.mode.outputs.run_auto_heal == 'true' && steps.autoheal.outputs.changed != '' && steps.autoheal.outputs.changed != '0'
         id: autoheal_pr
         env:
@@ -231,19 +231,21 @@ jobs:
           AUTH_HEADER="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 | tr -d '\n')"
           GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0="http.https://github.com/.extraheader" GIT_CONFIG_VALUE_0="${AUTH_HEADER}" git push origin "HEAD:refs/heads/${BRANCH}"
 
-          node -e '
-            const fs = require("node:fs");
+          node --input-type=module -e '
+            import fs from "node:fs";
+            import { sanitizeReportText } from "./scripts/adapter-rot-report.mjs";
             const r = JSON.parse(fs.readFileSync("/tmp/auto-heal-report.json", "utf8"));
             const lines = [
               "## Automated Adapter Self-Healing",
               "",
-              "Verified locally in CI with manifest compilation, golden/hostile/invariant Go tests, fixture secret redactor, and live probe verification.",
+              "Verified locally in CI with manifest compilation, golden/hostile/invariant Go tests, fixture secret redactor, and live probe verification. Opened for maintainer review.",
               "",
               "| Adapter | Action | Details |",
               "|---|---|---|",
             ];
             for (const a of (r.actions || []).filter((x) => x.applied)) {
-              lines.push(`| \`${a.id}\` | \`${a.action}\` | ${a.explanation || a.reason || a.workingUrl || ""} |`);
+              const detail = sanitizeReportText(a.explanation || a.reason || a.workingUrl || "");
+              lines.push(`| \`${a.id}\` | \`${a.action}\` | ${detail} |`);
             }
             lines.push("");
             fs.writeFileSync("/tmp/auto-heal-pr-body.md", lines.join("\n"));
@@ -254,44 +256,6 @@ jobs:
             --body-file /tmp/auto-heal-pr-body.md)
           echo "Opened auto-heal PR: ${PR_URL}"
           echo "pr_url=${PR_URL}" >> "$GITHUB_OUTPUT"
-
-          if [ "$HAS_PAT" = "true" ]; then
-            if ! gh pr merge "$PR_URL" --auto --squash --delete-branch; then
-              echo "::warning::Failed to enable auto-merge on ${PR_URL}; leaving PR open for manual merge."
-            fi
-            # Wait up to 15 minutes for CI checks + auto-merge, then open & auto-merge chore/regen-*.
-            api_errs=0
-            for _ in $(seq 1 45); do
-              if ! STATE=$(gh pr view "$PR_URL" --repo "$REPO" --json state --jq '.state'); then
-                api_errs=$((api_errs + 1))
-                echo "::warning::gh pr view failed for ${PR_URL} (attempt ${api_errs}/3)"
-                if [ "$api_errs" -ge 3 ]; then
-                  echo "::warning::Stopping auto-merge wait after 3 consecutive gh pr view failures."
-                  break
-                fi
-                sleep 20
-                continue
-              fi
-              api_errs=0
-              if [ "$STATE" = "MERGED" ]; then
-                echo "Auto-heal PR merged; running scripts/regen-pr.sh..."
-                REGEN_OUT=$(GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0="http.https://github.com/.extraheader" GIT_CONFIG_VALUE_0="${AUTH_HEADER}" bash scripts/regen-pr.sh)
-                echo "$REGEN_OUT"
-                REGEN_URL=$(printf '%s\n' "$REGEN_OUT" | grep -Eo 'https://github\.com/[^[:space:]]+/pull/[0-9]+' | tail -n 1 || true)
-                if [ -n "$REGEN_URL" ]; then
-                  if ! gh pr merge "$REGEN_URL" --auto --squash --delete-branch; then
-                    echo "::warning::Failed to enable auto-merge on ${REGEN_URL}; leaving regen PR open for manual merge."
-                  fi
-                fi
-                break
-              fi
-              if [ "$STATE" = "CLOSED" ]; then
-                echo "Auto-heal PR closed without merge; skipping regen."
-                break
-              fi
-              sleep 20
-            done
-          fi
 
       - name: Append auto-heal summary & streak state to report
         if: steps.mode.outputs.run_auto_heal == 'true'

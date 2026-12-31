@@ -207,20 +207,22 @@ type ConnectedMcpConfig struct {
 
 // RouteDeps decouples `/v1/*`, `/v2/*`, `/compat/*`, and `/mcp` handlers from storage/auth concrete types.
 type RouteDeps struct {
-	DispatchFetch        func(ctx context.Context, call crawl.FetchCall, target, site string, hdr http.Header) (reply crawl.FetchReply, via string, status int, err error)
-	HasBrowserCapability func() bool
-	AllowURL             func(*url.URL) error
-	OperatorClient       *http.Client
-	OtelExporter         *otel.Exporter
-	Getenv               func(string) string
-	RobotsBypassHosts    []string
-	GetRobotsBypassHosts func() []string
-	SessionSecret        string
-	PublicOrigin         string
-	RedirectAllowlist    []string
-	VaultMasterKey       string
-	ListAgents           func() map[string]any
-	Capabilities         func() map[string]any
+	DispatchFetch              func(ctx context.Context, call crawl.FetchCall, target, site string, hdr http.Header) (reply crawl.FetchReply, via string, status int, err error)
+	HasBrowserCapability       func() bool
+	AllowURL                   func(*url.URL) error
+	OperatorClient             *http.Client
+	ForbidLoopbackMCP          bool
+	RequireOwnerForLoopbackMCP bool
+	OtelExporter               *otel.Exporter
+	Getenv                     func(string) string
+	RobotsBypassHosts          []string
+	GetRobotsBypassHosts       func() []string
+	SessionSecret              string
+	PublicOrigin               string
+	RedirectAllowlist          []string
+	VaultMasterKey             string
+	ListAgents                 func() map[string]any
+	Capabilities               func() map[string]any
 
 	LookupScrapeCache func(ctx context.Context, rawURL, ownerID string, maxAgeMs int64, ifNoneMatch string) (ScrapeCacheLookup, error)
 	// SwapLastVersion keeps a page for the next comparison and returns the version kept before, or nil.
@@ -364,8 +366,15 @@ func NewRouteHandler(deps RouteDeps) *RouteHandler {
 	return h
 }
 
-func (h *RouteHandler) safeOutboundClientFor(u *url.URL) *http.Client {
-	if u != nil && isLoopbackHostnameOnly(u.Hostname()) && h.deps.OperatorClient != nil {
+func (h *RouteHandler) mayUseLoopbackMCP(rowOwner, host string) bool {
+	return isLoopbackHostnameOnly(host) &&
+		h.deps.OperatorClient != nil &&
+		!h.deps.ForbidLoopbackMCP &&
+		(!h.deps.RequireOwnerForLoopbackMCP || rowOwner == "" || rowOwner == "owner")
+}
+
+func (h *RouteHandler) safeOutboundClientFor(u *url.URL, allowLoopback bool) *http.Client {
+	if allowLoopback && u != nil && isLoopbackHostnameOnly(u.Hostname()) && h.deps.OperatorClient != nil {
 		return h.opCli
 	}
 	return h.pubCli

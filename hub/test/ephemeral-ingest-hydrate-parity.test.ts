@@ -301,6 +301,7 @@ test('agent-run surfaces found.displayId in search_collection and propagates eph
       {
         agentId: 'agt_ephemeral_test',
         prompt: 'Search my notes and scrape target.example',
+        seedUrls: ['https://example.com/target'],
         zeroDataRetention: true,
         private: true,
         hasSearchCollection: true,

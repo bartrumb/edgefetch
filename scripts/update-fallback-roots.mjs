@@ -17,7 +17,7 @@
  *   node scripts/update-fallback-roots.mjs --input certdata.txt
  */
 
-import { X509Certificate } from 'node:crypto';
+import { createHash, X509Certificate } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -28,7 +28,12 @@ export const CERTDATA_SOURCE_URL =
 const scriptDir = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(scriptDir, '..');
 const rootsOutPath = join(repoRoot, 'internal', 'fallbackroots', 'roots.pem');
+const rootsShaPath = join(repoRoot, 'internal', 'fallbackroots', 'roots.sha256');
 const licensePath = join(repoRoot, 'internal', 'fallbackroots', 'LICENSE.MPL-2.0');
+
+function sha256Hex(text) {
+  return createHash('sha256').update(text, 'utf8').digest('hex');
+}
 
 function decodeOctalLines(lines) {
   const bytes = [];
@@ -294,7 +299,17 @@ if (isMainModule) {
     }
     const curPem = readFileSync(rootsOutPath, 'utf8');
     const { count, distrustCount } = validateRootsPem(curPem);
-    console.log(`Fallback root bundle OK (${count} roots, ${distrustCount} with Distrust-After constraints).`);
+    if (!existsSync(rootsShaPath)) {
+      console.error(`Missing ${rootsShaPath}. Run: node scripts/update-fallback-roots.mjs`);
+      process.exit(1);
+    }
+    const wantSha = readFileSync(rootsShaPath, 'utf8').trim().split(/\s+/)[0].toLowerCase();
+    const gotSha = sha256Hex(curPem);
+    if (wantSha !== gotSha) {
+      console.error(`Fallback root bundle SHA-256 mismatch: pinned ${wantSha}, got ${gotSha}`);
+      process.exit(1);
+    }
+    console.log(`Fallback root bundle OK (${count} roots, ${distrustCount} with Distrust-After constraints, sha256=${gotSha.slice(0, 12)}...).`);
     process.exit(0);
   }
 
@@ -323,5 +338,6 @@ if (isMainModule) {
   }
 
   writeFileSync(rootsOutPath, pemText, 'utf8');
+  writeFileSync(rootsShaPath, `${sha256Hex(pemText)}  roots.pem\n`, 'utf8');
   console.log(`Wrote ${rootsOutPath} (${count} roots, ${Buffer.byteLength(pemText, 'utf8')} bytes).`);
 }

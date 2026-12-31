@@ -77,6 +77,7 @@ type Config struct {
 	BotContactURL       string
 	UserAgent           string
 	AllowedLoopbackPort string
+	AllowLoopbackMCP    bool
 	MaxConcurrentCalls  int
 	Allow               func(*url.URL) error
 	Logger              *slog.Logger
@@ -557,6 +558,35 @@ func requestFullURLWithTrust(r *http.Request, trustProxy bool) string {
 	return scheme + "://" + host + r.URL.RequestURI()
 }
 
+var (
+	requestBodyReadTimeout  = 30 * time.Second
+	requestDrainReadTimeout = 10 * time.Second
+)
+
+type bodyDeadlineReader struct {
+	rc       io.ReadCloser
+	ctrl     *http.ResponseController
+	deadline time.Time
+	cleared  bool
+}
+
+func (b *bodyDeadlineReader) Read(p []byte) (int, error) {
+	if !b.cleared && b.ctrl != nil {
+		_ = b.ctrl.SetReadDeadline(b.deadline)
+	}
+	n, err := b.rc.Read(p)
+	if err == io.EOF && !b.cleared && b.ctrl != nil {
+		// Clear the read deadline once the body finishes so long-running handlers are never interrupted by background reads.
+		_ = b.ctrl.SetReadDeadline(time.Time{})
+		b.cleared = true
+	}
+	return n, err
+}
+
+func (b *bodyDeadlineReader) Close() error {
+	return b.rc.Close()
+}
+
 // ServeHTTP routes control-plane (`/agent/*`), OAuth/Admin, and caller-plane (`/health`, `/agents`, `/fetch`, `/v1/*`, `/v2/*`, `/mcp`) requests.
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	rootTC := otel.ExtractOrNew(r.Header)
@@ -576,6 +606,18 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		s.handleAgentWS(w, r, wsOrigin)
 		return
 	}
+
+	ctrl := http.NewResponseController(w)
+	if r.Body != nil && r.Body != http.NoBody {
+		r.Body = &bodyDeadlineReader{
+			rc:       r.Body,
+			ctrl:     ctrl,
+			deadline: time.Now().Add(requestBodyReadTimeout),
+		}
+	}
+	defer func() {
+		_ = ctrl.SetReadDeadline(time.Now().Add(requestDrainReadTimeout))
+	}()
 
 	sw := &statusResponseWriter{ResponseWriter: w, status: http.StatusOK}
 	httpSpan := otel.StartSpan(s.cfg.OtelExporter, rootTC, "edgefetch.http", 2, map[string]any{
@@ -665,6 +707,17 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "auth_setup_failed", "message": "The hub could not set up sign-in, so it refuses requests. See hub_auth_setup_failed in the hub log."})
 		return
 	}
+	tokenlessMode := strings.TrimSpace(s.cfg.CallerToken) == "" && strings.TrimSpace(s.cfg.McpToken) == ""
+	if s.authMgr != nil {
+		tokenlessMode = s.authMgr.IsTokenless()
+	}
+	if tokenlessMode {
+		if code, msg := s.validateTokenlessLoopbackRequest(r); code != 0 {
+			writeJSON(w, code, map[string]string{"error": "loopback_origin_rejected", "message": msg})
+			return
+		}
+	}
+
 	r = r.WithContext(hubauth.WithOrigin(r.Context(), origin))
 	if s.authMgr != nil {
 		if !s.cfg.DisableOAuth && s.authMgr.HandleOAuthOrWellKnown(w, r, origin) {
@@ -692,16 +745,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	tokenlessMode := strings.TrimSpace(s.cfg.CallerToken) == "" && strings.TrimSpace(s.cfg.McpToken) == ""
-	if s.authMgr != nil {
-		tokenlessMode = s.authMgr.IsTokenless()
-	}
-	if tokenlessMode {
-		if code, msg := s.validateTokenlessLoopbackRequest(r); code != 0 {
-			writeJSON(w, code, map[string]string{"error": "loopback_origin_rejected", "message": msg})
-			return
-		}
-	} else if (r.URL.Path == "/mcp" || r.URL.Path == "/mcp/") && s.routes != nil && !s.routes.admitMCPOrigin(w, r) {
+	if !tokenlessMode && (r.URL.Path == "/mcp" || r.URL.Path == "/mcp/") && s.routes != nil && !s.routes.admitMCPOrigin(w, r) {
 		// A browser sends its preflight without a token.
 		return
 	}

@@ -213,7 +213,7 @@ func (h *RouteHandler) askConnectedServer(ctx context.Context, query mcpfed.Quer
 		CallerID:       owner,
 		SelfHost:       hostOfURL(h.publicOriginOf(nil)),
 		ActiveCalls:    h.activeMCPCalls(owner),
-		MayUseLoopback: err == nil && h.deps.OperatorClient != nil && isLoopbackHostnameOnly(address.Hostname()),
+		MayUseLoopback: err == nil && h.mayUseLoopbackMCP(row.UserID, address.Hostname()),
 	}
 	plan := query.Plan(row, access)
 	if plan.Reply != nil {
@@ -379,7 +379,7 @@ func (h *RouteHandler) sendSingleConnectedRPC(
 				req.Header.Set(header.Key, value)
 			}
 		}
-		resp, err := noRedirectClient(h.safeOutboundClientFor(req.URL)).Do(req)
+		resp, err := noRedirectClient(h.safeOutboundClientFor(req.URL, access.MayUseLoopback)).Do(req)
 		if err != nil {
 			return nil, 0, "", "", unreachable(err)
 		}

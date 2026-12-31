@@ -371,10 +371,11 @@ test('the admin key routes need a session and a CSRF token, and never show a sto
   if (!mcpFallbackBob.ok) assert.equal(mcpFallbackBob.outcome, 'key_required');
 });
 
-test('older environment names still work', async () => {
-  // Tier-3 env lookup honors uppercase spec.aliases (LEGISCAN_API_KEY, USDA_FDC_API_KEY)
+test('host-specific environment names resolve for their matching provider URLs', async () => {
+  // Each sibling provider key resolves only for its own host URL.
   const legiscanRes = await resolveOfficialApiKey({
     adapterId: 'state-legislatures',
+    targetUrl: 'https://api.legiscan.com/?op=getBill',
     userId: 'owner',
     caller: { env: { LEGISCAN_API_KEY: 'legiscan-secret-env-key' } },
   });
@@ -385,7 +386,7 @@ test('older environment names still work', async () => {
     assert.equal(legiscanRes.envKeyName, 'LEGISCAN_API_KEY');
   }
 
-  // Primary envKeyName takes precedence over alias when both are present
+  // Primary envKeyName takes precedence over sibling key when both are present
   const openstatesPrecedence = await resolveOfficialApiKey({
     adapterId: 'state-legislatures',
     userId: 'owner',
@@ -404,6 +405,7 @@ test('older environment names still work', async () => {
 
   const fdcRes = await resolveOfficialApiKey({
     adapterId: 'usda-nass-fdc',
+    targetUrl: 'https://api.nal.usda.gov/fdc/v1/foods/search',
     userId: 'owner',
     caller: { env: { USDA_FDC_API_KEY: 'usda-fdc-secret-env-key' } },
   });

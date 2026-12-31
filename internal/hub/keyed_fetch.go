@@ -283,7 +283,7 @@ func (h *RouteHandler) fetchWithOfficialAPIKey(ctx context.Context, params keyed
 		h.recordKeyedFetch(rules.Host, h.now())
 	}()
 
-	resp, err := noRedirectClient(h.safeOutboundClientFor(outURL)).Do(httpReq)
+	resp, err := noRedirectClient(h.safeOutboundClientFor(outURL, !h.deps.ForbidLoopbackMCP)).Do(httpReq)
 	if err != nil {
 		return refuse(http.StatusBadGateway, "upstream_fetch_failed", err.Error())
 	}

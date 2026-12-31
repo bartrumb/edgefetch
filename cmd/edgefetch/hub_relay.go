@@ -12,6 +12,7 @@ import (
 	"maps"
 	"net/http"
 	"net/url"
+	"os"
 	"slices"
 	"strings"
 	"sync"
@@ -24,6 +25,16 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/jobs"
 	"github.com/bartrumb/edgefetch/v2/internal/mcpfed"
 )
+
+// relayGetenv restricts the in-process relay hub to the node's optional PDF OCR sidecar settings.
+func relayGetenv(key string) string {
+	switch key {
+	case "PDF_OCR_URL", "PDF_OCR_TOKEN":
+		return os.Getenv(key)
+	default:
+		return ""
+	}
+}
 
 // newLocalHubRelay answers requests relayed by a hub with a full Go hub running in-process on this node, using the node's
 // own crawler and URL policy. Each configured controller hub gets its own in-process hub instance and random per-controller
@@ -58,6 +69,8 @@ func newLocalHubRelay(crawler *crawl.Crawler, allow func(*url.URL) error, log *s
 				Logger:          log,
 				// Collections live on the Cloudflare hub that forwards the request, never on the node.
 				NoLocalCollections: true,
+				// Only expose the node's optional OCR sidecar; never inherit search, model, or other hub settings.
+				Getenv: relayGetenv,
 			}),
 		}
 		hubs[key] = inst

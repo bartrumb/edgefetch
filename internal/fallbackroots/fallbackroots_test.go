@@ -6,11 +6,14 @@ import (
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
+	"crypto/sha256"
 	"crypto/x509"
 	"crypto/x509/pkix"
+	"encoding/hex"
 	"encoding/pem"
 	"fmt"
 	"math/big"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -19,6 +22,23 @@ import (
 func TestRegisterIdempotent(t *testing.T) {
 	Register()
 	Register()
+}
+
+func TestEmbeddedBundleMatchesPinnedSHA256(t *testing.T) {
+	raw, err := os.ReadFile("roots.sha256")
+	if err != nil {
+		t.Fatalf("read roots.sha256: %v", err)
+	}
+	fields := strings.Fields(string(raw))
+	if len(fields) == 0 {
+		t.Fatal("roots.sha256 is empty")
+	}
+	sum := sha256.Sum256(embeddedRootsPEM)
+	got := hex.EncodeToString(sum[:])
+	want := strings.ToLower(fields[0])
+	if got != want {
+		t.Fatalf("roots.pem SHA-256 = %s, want pinned %s", got, want)
+	}
 }
 
 func TestEmbeddedBundleHasTrustedRoots(t *testing.T) {

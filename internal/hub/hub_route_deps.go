@@ -20,6 +20,8 @@ func (w *hubWiring) routeDeps(bypassHosts []string) RouteDeps {
 	s := w.s
 	deps := NewServerRouteDeps(s)
 	deps.OperatorClient = w.client
+	deps.ForbidLoopbackMCP = !s.cfg.AllowLoopbackMCP
+	deps.RequireOwnerForLoopbackMCP = true
 	deps.Getenv = w.getenv
 	deps.RobotsBypassHosts = bypassHosts
 	deps.GetRobotsBypassHosts = s.effectiveRobotsBypassHosts

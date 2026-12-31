@@ -101,7 +101,7 @@ func (h *RouteHandler) llmTransportFor(parentCtx context.Context, cfg agentloop.
 			span.End(false, "bad_url")
 			return agentloop.LLMTransportResponse{}, fmt.Errorf("invalid LLM endpoint")
 		}
-		if cfg.UseSafePublicFetch && !cfg.IsOfflineLocal {
+		if cfg.UseSafePublicFetch {
 			if h.allowURL(pu) != nil {
 				span.End(false, "ssrf_blocked")
 				return agentloop.LLMTransportResponse{}, fmt.Errorf("disallowed LLM endpoint")
@@ -115,7 +115,7 @@ func (h *RouteHandler) llmTransportFor(parentCtx context.Context, cfg agentloop.
 		for k, v := range req.HTTP.Headers {
 			httpReq.Header.Set(k, v)
 		}
-		resp, err := h.safeOutboundClientFor(pu).Do(httpReq)
+		resp, err := h.safeOutboundClientFor(pu, !cfg.UseSafePublicFetch && (cfg.IsOfflineLocal || !h.deps.ForbidLoopbackMCP)).Do(httpReq)
 		if err != nil {
 			span.End(false, "transport_error")
 			return agentloop.LLMTransportResponse{}, fmt.Errorf("LLM transport failed")
@@ -528,7 +528,7 @@ func (h *RouteHandler) checkOutboundRobots(ctx context.Context, target *url.URL,
 	rctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 	defer cancel()
 	rDeadline, _ := rctx.Deadline()
-	targetIsLoopback := isLoopbackHostnameOnly(target.Hostname()) && h.deps.OperatorClient != nil
+	targetIsLoopback := isLoopbackHostnameOnly(target.Hostname()) && h.deps.OperatorClient != nil && !h.deps.ForbidLoopbackMCP
 	curURL := &url.URL{Scheme: target.Scheme, Host: target.Host, Path: "/robots.txt"}
 	visited := map[string]bool{curURL.String(): true}
 	retried := false
@@ -791,7 +791,7 @@ func (h *RouteHandler) getMCPDirectory(ctx context.Context, address string, head
 	if err := h.checkOutboundRobots(ctx, req.URL, req.Header.Get("User-Agent")); err != nil {
 		return "", 0, err
 	}
-	resp, err := h.safeOutboundClientFor(req.URL).Do(req)
+	resp, err := h.safeOutboundClientFor(req.URL, !h.deps.ForbidLoopbackMCP).Do(req)
 	if err != nil {
 		return "", 0, err
 	}

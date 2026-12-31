@@ -148,7 +148,11 @@ jobs:
           owner=$(printf '%s' "$REPO_OWNER" | tr '[:upper:]' '[:lower:]')
           image="ghcr.io/${owner}/${IMAGE_PREFIX}-${HA_ARCH}"
           short_sha="${GITHUB_SHA::7}"
-          echo "tags=${image}:edge,${image}:sha-${short_sha}" >> "$GITHUB_OUTPUT"
+          if [ "${GITHUB_REF:-}" = "refs/heads/main" ]; then
+            echo "tags=${image}:edge,${image}:sha-${short_sha}" >> "$GITHUB_OUTPUT"
+          else
+            echo "tags=${image}:sha-${short_sha}" >> "$GITHUB_OUTPUT"
+          fi
           echo "version=$ver" >> "$GITHUB_OUTPUT"
           echo "image=$image" >> "$GITHUB_OUTPUT"
 
@@ -172,6 +176,11 @@ jobs:
           BASE_TAGS: ${{ steps.meta.outputs.tags }}
         run: |
           set -uo pipefail
+          if [ "${GITHUB_REF:-}" != "refs/heads/main" ]; then
+            echo "Non-main ref (${GITHUB_REF:-unknown}); skipping versioned tag ${IMAGE}:${VERSION}."
+            echo "tags=${BASE_TAGS}" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           # Actions runs this as `bash -e`: capture the inspect exit code explicitly, or a missing image (the case this
           # step exists for) aborts the step before it can add the versioned tag.
           inspect_rc=0

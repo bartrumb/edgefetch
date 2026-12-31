@@ -349,10 +349,7 @@ func (w *htmlMarkdownWriter) tableCellMarkdown(cell string) string {
 	}, maxCell, maxElement)
 	emphasis := func(mark string) func(_, _, _, inner string) string {
 		return func(_, _, _, inner string) string {
-			if text := cleanInlineHTMLMarkdownProse(inner); text != "" {
-				return mark + text + mark
-			}
-			return " "
+			return wrapInlineMarkdownMark(inner, cleanInlineHTMLMarkdownProse(inner), mark, " ")
 		}
 	}
 	cell = replacePairedHTMLElementsLinear(cell, []string{"strong", "b"}, emphasis("**"), maxCell, maxElement)
@@ -642,11 +639,62 @@ func (m *textMark) write(html string) string {
 			return full
 		}
 		text := cleanInlineHTMLMarkdownProse(inner)
-		if text == "" {
-			return m.empty
-		}
-		return m.mark + text + m.mark
+		return wrapInlineMarkdownMark(inner, text, m.mark, m.empty)
 	}, maxHTMLScanChars, 8192)
+}
+
+// wrapInlineMarkdownMark wraps cleaned inline emphasis text with mark while moving any leading or trailing HTML
+// whitespace (spaces, tabs, newlines, NBSP entities/runes) outside the closing/opening markers so CommonMark emphasis
+// stays valid and adjacent words do not merge (e.g. "<strong>Heading. </strong>Text" -> "**Heading.** Text").
+func wrapInlineMarkdownMark(rawInner, cleaned, mark, empty string) string {
+	if cleaned == "" {
+		return empty
+	}
+	lead := ""
+	if hasLeadingHTMLInlineSpace(rawInner) {
+		lead = " "
+	}
+	trail := ""
+	if hasTrailingHTMLInlineSpace(rawInner) {
+		trail = " "
+	}
+	return lead + mark + cleaned + mark + trail
+}
+
+func hasLeadingHTMLInlineSpace(s string) bool {
+	if s == "" {
+		return false
+	}
+	switch s[0] {
+	case ' ', '\t', '\n', '\r':
+		return true
+	}
+	if strings.HasPrefix(s, "\u00a0") {
+		return true
+	}
+	if len(s) >= 6 && s[0] == '&' {
+		low := asciiLowerExtractString(s[:min(len(s), 6)])
+		return low == "&nbsp;" || low == "&#160;" || low == "&#xa0;"
+	}
+	return false
+}
+
+func hasTrailingHTMLInlineSpace(s string) bool {
+	if s == "" {
+		return false
+	}
+	switch s[len(s)-1] {
+	case ' ', '\t', '\n', '\r':
+		return true
+	}
+	if strings.HasSuffix(s, "\u00a0") {
+		return true
+	}
+	if len(s) >= 6 && s[len(s)-1] == ';' {
+		low := asciiLowerExtractString(s[len(s)-6:])
+		return low == "&nbsp;" || low == "&#160;" || low == "&#xa0;"
+	}
+	return false
 }
 
 func writeDefinitionTerms(html string) string {
@@ -821,8 +869,11 @@ func (w *htmlMarkdownWriter) finish(md string) string {
 	if strings.Contains(md, "```") {
 		md = replaceMdnLangHeadersLinear(md)
 	}
-	if strings.Contains(asciiLowerExtractString(md[max(len(md)-800, 0):]), "help improve mdn") {
-		md = reHelpImproveMdn.ReplaceAllString(md, "")
+	tailStart := max(len(md)-2600, 0)
+	if strings.Contains(asciiLowerExtractString(md[tailStart:]), "help improve mdn") {
+		if loc := reHelpImproveMdn.FindStringIndex(md[tailStart:]); loc != nil {
+			md = md[:tailStart+loc[0]]
+		}
 	}
 	return strings.TrimSpace(collapseExcessBlankLines(md))
 }

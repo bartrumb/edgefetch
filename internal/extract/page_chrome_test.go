@@ -73,3 +73,37 @@ func TestOriginMarkdownKeepsFrontMatterTitle(t *testing.T) {
 		t.Fatalf("got %q %q", title, body)
 	}
 }
+
+func TestDocContentContainerAndVersionPagerStrip(t *testing.T) {
+	pgHTML := `<!doctype html><html><head><title>PostgreSQL: Documentation: 19: SELECT</title></head><body>
+		<div id="pgContentWrap">
+			<div id="docHeader">
+				<p>November 19, 2026: <a href="/about/news/pg19/">PostgreSQL 19 Released!</a></p>
+				<div>Supported Versions: <a href="/docs/19/sql-select.html">19</a> / <a href="/docs/18/sql-select.html">18</a> / <a href="/docs/17/sql-select.html">17</a> / <a href="/docs/16/sql-select.html">16</a></div>
+			</div>
+			<div id="docContent">
+				<h2>SELECT</h2>
+				<p>SELECT, TABLE, WITH — retrieve rows from a table or view.</p>
+				<h2>Synopsis</h2>
+				<pre><code>SELECT * FROM table_name;</code></pre>
+			</div>
+			<div id="docComments"><p>Submit correction</p></div>
+		</div>
+	</body></html>`
+	doc := ExtractHTMLDocumentFull(pgHTML, FullExtractOptions{
+		BaseURL:         "https://www.postgresql.org/docs/current/sql-select.html",
+		OnlyMainContent: true,
+	})
+	if !strings.Contains(doc.Markdown, "## SELECT") || !strings.Contains(doc.Markdown, "retrieve rows from a table or view") {
+		t.Fatalf("expected docContent preserved:\n%s", doc.Markdown)
+	}
+	if strings.Contains(doc.Markdown, "Supported Versions") || strings.Contains(doc.Markdown, "Submit correction") {
+		t.Fatalf("expected docHeader version bar and docComments excluded:\n%s", doc.Markdown)
+	}
+
+	leadWithPager := "[Docs](/docs)\n\nSupported Versions:\n[18](/docs/18/sql-select.html) / [17](/docs/17/sql-select.html) / [16](/docs/16/sql-select.html)\n\n| SELECT | | |\n| --- | --- | --- |\n| [Prev](/prev) | [Up](/up) | [Next](/next) |\n\n---\n\n## SELECT\n\nBody text."
+	stripped := dropLeadingPageChrome(leadWithPager, "https://www.postgresql.org/docs/current/sql-select.html")
+	if stripped != "## SELECT\n\nBody text." {
+		t.Fatalf("expected version menu with DocBook pager stripped, got %q", stripped)
+	}
+}

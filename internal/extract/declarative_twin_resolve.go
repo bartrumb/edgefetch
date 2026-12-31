@@ -3,10 +3,12 @@
 package extract
 
 import (
+	"bytes"
 	"encoding/json"
 	"net/url"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/bartrumb/edgefetch/v2/internal/classify"
@@ -212,6 +214,7 @@ func resolveSingleTwinRouteOnParsedURL(adapter *DeclarativeAdapterManifest, rout
 		}
 	}
 	var companionURL, companionField, companionAccept string
+	var companionParamsFromJSON map[string][]string
 	companionMax := 0
 	if c := route.Twin.Companion; c != nil {
 		cRoute := route
@@ -220,17 +223,54 @@ func resolveSingleTwinRouteOnParsedURL(adapter *DeclarativeAdapterManifest, rout
 		cRoute.Twin.SetQueryParams = nil
 		cRoute.Twin.DefaultQueryParams = nil
 		cRoute.Twin.ForwardQueryParams = nil
-		if cu, okC := buildResolvedTwinURL(cRoute, u, host, params); okC && isSafePublicTwinURL(cu) {
-			companionURL = cu
-			companionField = c.IntoField
-			// Companions are fetched as KindText, which takes a single supported MIME type.
-			companionAccept = "text/markdown"
-			if strings.TrimSpace(c.Accept) != "" {
-				companionAccept = normalizeDeclarativeAccept("text", c.Accept)
+		if len(c.ParamsFromJSON) == 0 {
+			if cu, okC := buildResolvedTwinURL(cRoute, u, host, params); okC && isSafePublicTwinURL(cu) {
+				companionURL = cu
+				companionField = c.IntoField
+				companionAccept = "text/markdown"
+				if strings.TrimSpace(c.Accept) != "" {
+					companionAccept = normalizeDeclarativeAccept("text", c.Accept)
+				}
+				companionMax = c.MaxBytes
+				if companionMax == 0 {
+					companionMax = defaultTwinCompanionMaxBytes
+				}
 			}
-			companionMax = c.MaxBytes
-			if companionMax == 0 {
-				companionMax = defaultTwinCompanionMaxBytes
+		} else {
+			sampleParams := make(map[string]string, len(params)+len(c.ParamsFromJSON))
+			for k, v := range params {
+				sampleParams[k] = v
+			}
+			for k := range c.ParamsFromJSON {
+				if _, exists := sampleParams[k]; !exists {
+					sampleParams[k] = "sample"
+				}
+			}
+			if sampleCU, okC := buildResolvedTwinURL(cRoute, u, host, sampleParams); okC && isSafePublicTwinURL(sampleCU) {
+				// Expand URL-matched params now while preserving {jsonParam} placeholders for post-fetch JSON lookup.
+				tpl := expandTemplate(c.FetchURL, func(key string) string {
+					if _, fromJSON := c.ParamsFromJSON[key]; fromJSON {
+						return "{" + key + "}"
+					}
+					if v, okV := params[key]; okV {
+						return url.PathEscape(v)
+					}
+					return ""
+				})
+				companionURL = tpl
+				companionField = c.IntoField
+				companionAccept = "text/markdown"
+				if strings.TrimSpace(c.Accept) != "" {
+					companionAccept = normalizeDeclarativeAccept("text", c.Accept)
+				}
+				companionMax = c.MaxBytes
+				if companionMax == 0 {
+					companionMax = defaultTwinCompanionMaxBytes
+				}
+				companionParamsFromJSON = make(map[string][]string, len(c.ParamsFromJSON))
+				for k, paths := range c.ParamsFromJSON {
+					companionParamsFromJSON[k] = append([]string(nil), paths...)
+				}
 			}
 		}
 	}
@@ -261,32 +301,33 @@ func resolveSingleTwinRouteOnParsedURL(adapter *DeclarativeAdapterManifest, rout
 		})
 	}
 	return &DeclarativeTwinMatch{
-		ID:                   twinID,
-		AdapterID:            adapter.ID,
-		FetchURL:             fetchURL,
-		FallbackFetchURL:     fallbackFetchURL,
-		CompanionURL:         companionURL,
-		CompanionField:       companionField,
-		CompanionAccept:      companionAccept,
-		CompanionMaxBytes:    companionMax,
-		Kind:                 kind,
-		Accept:               normalizeDeclarativeAccept(route.Twin.Kind, route.Twin.Accept),
-		Method:               strings.ToUpper(strings.TrimSpace(route.Twin.Method)),
-		RequestBody:          reqBody,
-		ContentType:          strings.TrimSpace(route.Twin.ContentType),
-		Headers:              hdrsCopy,
-		RequiresPageKeyOptIn: twinNeedsPageKeyOptIn(adapter, route),
-		AuthMode:             twinAuthMode(adapter, route),
-		UserAgentProfile:     adapter.UserAgentProfile,
-		MinIntervalMs:        adapter.MinIntervalMs,
-		MaxCacheTtlMs:        adapter.MaxCacheTtlMs,
-		MaxConcurrent:        adapter.MaxConcurrent,
-		StrictRobots:         adapter.StrictRobots,
-		route:                route,
-		params:               params,
-		origURL:              cleanOrig.String(),
-		domains:              append([]string(nil), adapter.Domains...),
-		universalEngine:      adapter.UniversalEngine,
+		ID:                      twinID,
+		AdapterID:               adapter.ID,
+		FetchURL:                fetchURL,
+		FallbackFetchURL:        fallbackFetchURL,
+		CompanionURL:            companionURL,
+		CompanionField:          companionField,
+		CompanionAccept:         companionAccept,
+		CompanionMaxBytes:       companionMax,
+		CompanionParamsFromJSON: companionParamsFromJSON,
+		Kind:                    kind,
+		Accept:                  normalizeDeclarativeAccept(route.Twin.Kind, route.Twin.Accept),
+		Method:                  strings.ToUpper(strings.TrimSpace(route.Twin.Method)),
+		RequestBody:             reqBody,
+		ContentType:             strings.TrimSpace(route.Twin.ContentType),
+		Headers:                 hdrsCopy,
+		RequiresPageKeyOptIn:    twinNeedsPageKeyOptIn(adapter, route),
+		AuthMode:                twinAuthMode(adapter, route),
+		UserAgentProfile:        adapter.UserAgentProfile,
+		MinIntervalMs:           adapter.MinIntervalMs,
+		MaxCacheTtlMs:           adapter.MaxCacheTtlMs,
+		MaxConcurrent:           adapter.MaxConcurrent,
+		StrictRobots:            adapter.StrictRobots,
+		route:                   route,
+		params:                  params,
+		origURL:                 cleanOrig.String(),
+		domains:                 append([]string(nil), adapter.Domains...),
+		universalEngine:         adapter.UniversalEngine,
 	}, true
 }
 
@@ -726,8 +767,8 @@ func isValidCompanionField(f string) bool {
 	return true
 }
 
-// TwinNeedsCompanion reports whether a twin's JSON object lacks a non-empty string at field, so the companion
-// document is worth fetching. A body that is not a JSON object never needs one.
+// TwinNeedsCompanion reports whether a twin's JSON object lacks a non-empty string or object at field, so the
+// companion document is worth fetching. A body that is not a JSON object never needs one.
 func TwinNeedsCompanion(rawJSON, field string) bool {
 	if !isValidCompanionField(field) {
 		return false
@@ -740,8 +781,138 @@ func TwinNeedsCompanion(rawJSON, field string) bool {
 	if !ok {
 		return true
 	}
+	trimmed := bytes.TrimSpace(cur)
+	if len(trimmed) > 2 && trimmed[0] == '{' {
+		return false
+	}
 	var str string
 	return json.Unmarshal(cur, &str) != nil || strings.TrimSpace(str) == ""
+}
+
+// ResolveTwinCompanionURL resolves a companion URL template, expanding any paramsFromJson placeholders from the
+// primary twin's JSON body with strict single-segment path validation and same-host verification.
+func ResolveTwinCompanionURL(rawTemplate string, paramsFromJSON map[string][]string, rawJSON string) (string, bool) {
+	if rawTemplate == "" {
+		return "", false
+	}
+	if len(paramsFromJSON) == 0 {
+		return rawTemplate, isSafePublicTwinURL(rawTemplate)
+	}
+	sampleURL := expandTemplate(rawTemplate, func(string) string { return "sample" })
+	if !isSafePublicTwinURL(sampleURL) {
+		return "", false
+	}
+	var root any
+	if err := json.Unmarshal([]byte(rawJSON), &root); err != nil || root == nil {
+		return "", false
+	}
+	resolvedVals := make(map[string]string, len(paramsFromJSON))
+	for k, paths := range paramsFromJSON {
+		val := lookupCompanionJSONScalar(root, paths)
+		if !isSafeCompanionPathSegment(val) {
+			return "", false
+		}
+		resolvedVals[k] = url.PathEscape(val)
+	}
+	resolved := expandTemplate(rawTemplate, func(key string) string {
+		return resolvedVals[key]
+	})
+	if strings.ContainsAny(resolved, "{}") || !isSafePublicTwinURL(resolved) || !sameURLHost(resolved, sampleURL) {
+		return "", false
+	}
+	return resolved, true
+}
+
+func lookupCompanionJSONScalar(root any, paths []string) string {
+	for _, path := range paths {
+		cur := root
+		ok := true
+		for _, seg := range strings.Split(path, ".") {
+			if seg == "" {
+				ok = false
+				break
+			}
+			switch node := cur.(type) {
+			case map[string]any:
+				val, exists := node[seg]
+				if !exists {
+					ok = false
+					break
+				}
+				cur = val
+			case []any:
+				idx, err := strconv.Atoi(seg)
+				if err != nil || idx < 0 || idx >= len(node) {
+					ok = false
+					break
+				}
+				cur = node[idx]
+			default:
+				ok = false
+			}
+			if !ok {
+				break
+			}
+		}
+		if !ok || cur == nil {
+			continue
+		}
+		switch v := cur.(type) {
+		case string:
+			if s := strings.TrimSpace(v); s != "" {
+				return s
+			}
+		case float64:
+			return strconv.FormatFloat(v, 'f', -1, 64)
+		}
+	}
+	return ""
+}
+
+func isSafeCompanionPathSegment(val string) bool {
+	if val == "" || len(val) > 128 || val == "." || val == ".." || strings.Contains(val, "..") {
+		return false
+	}
+	for i := 0; i < len(val); i++ {
+		c := val[i]
+		if c <= 0x20 || c >= 0x7f || c == '/' || c == '\\' || c == '?' || c == '#' {
+			return false
+		}
+	}
+	return true
+}
+
+// MergeTwinCompanionTyped splices a companion document into the twin's JSON object as field. When accept is
+// application/json and companion is a valid JSON object, it splices the object directly; otherwise it splices text via
+// MergeTwinCompanion.
+func MergeTwinCompanionTyped(rawJSON, field, companion, accept string) (string, bool) {
+	if !strings.EqualFold(strings.TrimSpace(accept), "application/json") {
+		return MergeTwinCompanion(rawJSON, field, companion)
+	}
+	trimmed := strings.TrimSpace(companion)
+	if !isValidCompanionField(field) || len(trimmed) < 2 || trimmed[0] != '{' || !json.Valid([]byte(trimmed)) {
+		return rawJSON, false
+	}
+	var obj map[string]json.RawMessage
+	if err := json.Unmarshal([]byte(rawJSON), &obj); err != nil || obj == nil {
+		return rawJSON, false
+	}
+	if cur, ok := obj[field]; ok {
+		curTrim := bytes.TrimSpace(cur)
+		if len(curTrim) > 2 && curTrim[0] == '{' {
+			return rawJSON, false
+		}
+		var str string
+		if json.Unmarshal(cur, &str) == nil && strings.TrimSpace(str) != "" {
+			return rawJSON, false
+		}
+	}
+	obj[field] = json.RawMessage(trimmed)
+	out, err := json.Marshal(obj)
+	if err != nil {
+		return rawJSON, false
+	}
+	return string(out), true
 }
 
 // MergeTwinCompanion splices a companion document's text into the twin's JSON object as field, unless the

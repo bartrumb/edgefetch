@@ -57,6 +57,7 @@ type twinCandidate struct {
 	// (see extract.TwinNeedsCompanion and extract.MergeTwinCompanion).
 	companionURL, companionField, companionAccept string
 	companionMaxBytes                             int
+	companionParamsFromJSON                       map[string][]string
 	pageKeyTwins                                  *bool
 	// allowPrefix: the adapter can format the prefix of a body over the size cap (DeclarativeTwinMatch.AllowTruncatedStream).
 	allowPrefix bool
@@ -91,11 +92,12 @@ func twinCandidateFromMatch(twin *extract.DeclarativeTwinMatch, pageKeyTwins *bo
 			MinIntervalMs:    twin.MinIntervalMs,
 		},
 
-		companionURL:      twin.CompanionURL,
-		companionField:    twin.CompanionField,
-		companionAccept:   twin.CompanionAccept,
-		companionMaxBytes: twin.CompanionMaxBytes,
-		kind:              twin.Kind,
+		companionURL:            twin.CompanionURL,
+		companionField:          twin.CompanionField,
+		companionAccept:         twin.CompanionAccept,
+		companionMaxBytes:       twin.CompanionMaxBytes,
+		companionParamsFromJSON: twin.CompanionParamsFromJSON,
+		kind:                    twin.Kind,
 		format: func(rawBody, finalURL string, headers map[string]string) (*extract.DeclarativeFormattedDoc, bool) {
 			if !twin.ValidateRedirectTarget(finalURL) {
 				return nil, false
@@ -313,10 +315,14 @@ func fetchTwinURL(ctx context.Context, cand twinCandidate, pageURL, fetchURL str
 		twinSpan.SetAttribute("edgefetch.twin.truncated", true)
 	}
 	if cand.companionURL != "" && extract.TwinNeedsCompanion(body, cand.companionField) {
-		if text, ok := fetchTwinCompanion(twinCtx, cand, allow, fetch); ok {
-			if merged, mOK := extract.MergeTwinCompanion(body, cand.companionField, text); mOK {
-				body = merged
-				twinSpan.SetAttribute("edgefetch.twin.companion", true)
+		if resolvedCompURL, okComp := extract.ResolveTwinCompanionURL(cand.companionURL, cand.companionParamsFromJSON, body); okComp {
+			compCand := cand
+			compCand.companionURL = resolvedCompURL
+			if text, ok := fetchTwinCompanion(twinCtx, compCand, allow, fetch); ok {
+				if merged, mOK := extract.MergeTwinCompanionTyped(body, cand.companionField, text, cand.companionAccept); mOK {
+					body = merged
+					twinSpan.SetAttribute("edgefetch.twin.companion", true)
+				}
 			}
 		}
 	}

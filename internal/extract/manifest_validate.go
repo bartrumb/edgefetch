@@ -271,6 +271,22 @@ func validateTwinCompanion(scope string, twin DeclarativeTwinSpec) error {
 	if len(c.Accept) > 128 {
 		return fmt.Errorf("%s twin.companion.accept exceeds 128 chars", scope)
 	}
+	if len(c.ParamsFromJSON) > 8 {
+		return fmt.Errorf("%s twin.companion.paramsFromJson exceeds 8 entries", scope)
+	}
+	for paramName, paths := range c.ParamsFromJSON {
+		if !isValidCompanionField(paramName) || paramName == "host" || paramName == "origin" || paramName == "requestUrl" {
+			return fmt.Errorf("%s twin.companion.paramsFromJson key %q is invalid", scope, paramName)
+		}
+		if len(paths) == 0 || len(paths) > 8 {
+			return fmt.Errorf("%s twin.companion.paramsFromJson[%q] must list 1..8 JSON paths", scope, paramName)
+		}
+		for _, p := range paths {
+			if len(p) == 0 || len(p) > 128 || strings.ContainsAny(p, " \t\r\n") {
+				return fmt.Errorf("%s twin.companion.paramsFromJson[%q] path %q is invalid", scope, paramName, p)
+			}
+		}
+	}
 	return nil
 }
 

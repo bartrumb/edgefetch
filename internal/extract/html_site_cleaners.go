@@ -1271,9 +1271,17 @@ func stripMediaWikiInlineLinksLinear(ln string) string {
 				lowU := asciiLowerExtractString(uStr)
 				isWikidata := !hasDoubleOpen && (strings.HasPrefix(lowU, "https://www.wikidata.org/wiki/special:entitypage/") || strings.HasPrefix(lowU, "https://wikidata.org/wiki/special:entitypage/"))
 				isActionEdit := strings.Contains(lowU, "?action=edit") || strings.Contains(lowU, "&action=edit")
+				isRedLink := isActionEdit && strings.Contains(lowU, "redlink=1") && strings.TrimSpace(label) != "" && !reMwEditOrCiteToken.MatchString(strings.TrimSpace(label))
 				isCiteLink := (strings.HasPrefix(lowU, "#cite_note") || strings.HasPrefix(lowU, "#cite_ref") ||
 					strings.Contains(lowU, "wikipedia:citation_needed") || strings.Contains(lowU, "wikipedia:please_clarify") ||
 					strings.Contains(lowU, "wikipedia:disputed_statement")) && reMwCiteLabel.MatchString(label)
+				if isRedLink {
+					out.WriteString(ln[lastEmit:openStart])
+					out.WriteString(label)
+					lastEmit = endParen + 1
+					searchPos = endParen + 1
+					continue
+				}
 				if isWikidata || isActionEdit || isCiteLink {
 					cutStart := openStart
 					if isWikidata || isActionEdit {

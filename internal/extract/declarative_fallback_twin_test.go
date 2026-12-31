@@ -158,3 +158,38 @@ func TestMergeTwinCompanion(t *testing.T) {
 		}
 	}
 }
+
+func TestResolveTwinCompanionURLAndTypedMerge(t *testing.T) {
+	params := map[string][]string{"ver": {"crate.max_stable_version", "versions.0.num"}}
+	tpl := "https://crates.io/api/v1/crates/serde/{ver}/readme"
+
+	got, ok := ResolveTwinCompanionURL(tpl, params, `{"crate":{"max_stable_version":"1.0.230"}}`)
+	if !ok || got != "https://crates.io/api/v1/crates/serde/1.0.230/readme" {
+		t.Fatalf("primary json path resolve = (%q, %v)", got, ok)
+	}
+	gotFb, okFb := ResolveTwinCompanionURL(tpl, params, `{"crate":{},"versions":[{"num":"1.0.229"}]}`)
+	if !okFb || gotFb != "https://crates.io/api/v1/crates/serde/1.0.229/readme" {
+		t.Fatalf("fallback array index resolve = (%q, %v)", gotFb, okFb)
+	}
+	for _, bad := range []string{
+		`{"crate":{"max_stable_version":"../secret"}}`,
+		`{"crate":{"max_stable_version":"1.0/../../x"}}`,
+		`{"crate":{"max_stable_version":""}}`,
+		`not-json`,
+	} {
+		if u, ok := ResolveTwinCompanionURL(tpl, params, bad); ok {
+			t.Errorf("expected rejection for %q, got %q", bad, u)
+		}
+	}
+
+	mergedObj, okObj := MergeTwinCompanionTyped(`{"version":"1.7.10"}`, "_pkg", `{"meta":{"description":"Web framework"},"latest_stable_version":"1.8.5"}`, "application/json")
+	if !okObj || !strings.Contains(mergedObj, `"_pkg":{"meta":{"description":"Web framework"},"latest_stable_version":"1.8.5"}`) {
+		t.Fatalf("MergeTwinCompanionTyped json splice failed: ok=%v body=%s", okObj, mergedObj)
+	}
+	if TwinNeedsCompanion(mergedObj, "_pkg") {
+		t.Fatal("TwinNeedsCompanion should return false once object companion is spliced")
+	}
+	if _, badOK := MergeTwinCompanionTyped(`{"version":"1.7.10"}`, "_pkg", `[1,2,3]`, "application/json"); badOK {
+		t.Fatal("MergeTwinCompanionTyped must reject non-object JSON for application/json")
+	}
+}

@@ -577,7 +577,7 @@ func (s *retainedSession) startEventObserver(cdp *cdpConn) {
 				case "Page.frameDetached":
 					s.noteFrameDetached(ev.Params)
 				case "Page.downloadWillBegin":
-					s.noteDownloadWillBegin(ev.Params)
+					s.noteDownloadWillBegin(cdp, ev.Params)
 				case "Network.requestWillBeSent":
 					s.noteNetworkRequestWillBeSent(ev.Params)
 				case "Network.responseReceived":

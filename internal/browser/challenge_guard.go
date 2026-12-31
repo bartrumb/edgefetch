@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"mime"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -264,7 +265,10 @@ func (r *Renderer) enableBrowserDocumentGuardLocked(ctx context.Context, cdp *cd
 			if ev.SessionID != "" {
 				return false
 			}
-			return ev.Method == "Target.targetCreated" || ev.Method == "Target.targetDestroyed" || ev.Method == "Fetch.requestPaused"
+			return ev.Method == "Target.targetCreated" ||
+				ev.Method == "Target.targetDestroyed" ||
+				ev.Method == "Fetch.requestPaused" ||
+				ev.Method == "Browser.downloadWillBegin"
 		},
 		r.noteBrowserGuardOverflow,
 	)
@@ -273,6 +277,12 @@ func (r *Renderer) enableBrowserDocumentGuardLocked(ctx context.Context, cdp *cd
 	if err := cdp.call(gctx, "", "Target.setDiscoverTargets", map[string]any{"discover": true}, nil); err != nil {
 		unsub()
 		return fmt.Errorf("enable browser target discovery: %w", err)
+	}
+	if err := cdp.call(gctx, "", "Browser.setDownloadBehavior", map[string]any{"behavior": "deny", "eventsEnabled": true}, nil); err != nil {
+		if err2 := cdp.call(gctx, "", "Browser.setDownloadBehavior", map[string]any{"behavior": "deny"}, nil); err2 != nil && r.remoteWS == "" {
+			unsub()
+			return fmt.Errorf("configure browser download policy: %w", err2)
+		}
 	}
 	if err := cdp.call(gctx, "", "Fetch.enable", map[string]any{
 		"patterns": []map[string]any{
@@ -373,6 +383,24 @@ func (r *Renderer) runBrowserDocumentGuard(cdp *cdpConn, events <-chan cdpEvent,
 					delete(popupOpeners, td.TargetID)
 					delete(recentBlockErr, td.TargetID)
 					mu.Unlock()
+				}
+
+			case "Browser.downloadWillBegin":
+				var dl struct {
+					GUID             string `json:"guid"`
+					FrameID          string `json:"frameId"`
+					BrowserContextID string `json:"browserContextId"`
+				}
+				if json.Unmarshal(ev.Params, &dl) != nil {
+					continue
+				}
+				if dl.BrowserContextID != "" {
+					if sess := r.sessionByContext(dl.BrowserContextID); sess != nil {
+						sess.taintFrameForNonCommittedNavigation(dl.FrameID)
+					}
+				}
+				if dl.GUID != "" {
+					go cancelCDPDownload(cdp, dl.GUID, dl.BrowserContextID)
 				}
 
 			case "Fetch.requestPaused":
@@ -486,6 +514,12 @@ func (s *retainedSession) handleResponsePaused(cdp *cdpConn, rawParams json.RawM
 		(paused.FrameID == "" || (s.childFrames[paused.FrameID] == "" && (s.mainFrameID == "" || paused.FrameID == s.mainFrameID)))
 	s.mu.Unlock()
 
+	if paused.ResponseErrorReason == "" && (paused.ResponseStatusCode < 300 || paused.ResponseStatusCode > 399) && hasAttachmentDisposition(paused.ResponseHeaders) {
+		s.taintFrameForNonCommittedNavigation(paused.FrameID)
+		go replyToPausedRequest(cdp, cdpSID, "Fetch.failRequest", map[string]any{"requestId": paused.RequestID, "errorReason": "Aborted"})
+		return true
+	}
+
 	go func() {
 		if mainDoc && paused.ResponseErrorReason == "" && (paused.ResponseStatusCode < 300 || paused.ResponseStatusCode > 399) {
 			hdrs := make(http.Header, len(paused.ResponseHeaders))
@@ -540,6 +574,38 @@ func readPausedResponseBody(cdp *cdpConn, cdpSID, requestID string) string {
 		return ""
 	}
 	return string(raw)
+}
+
+func hasAttachmentDisposition(headers []fetchHeaderEntry) bool {
+	for _, h := range headers {
+		if !strings.EqualFold(strings.TrimSpace(h.Name), "content-disposition") {
+			continue
+		}
+		if disp, _, err := mime.ParseMediaType(h.Value); err == nil {
+			if strings.EqualFold(disp, "attachment") {
+				return true
+			}
+			continue
+		}
+		v := strings.ToLower(strings.TrimSpace(h.Value))
+		if v == "attachment" || strings.HasPrefix(v, "attachment;") || strings.HasPrefix(v, "attachment ") || strings.HasPrefix(v, "attachment\t") {
+			return true
+		}
+	}
+	return false
+}
+
+func cancelCDPDownload(cdp *cdpConn, guid, browserContextID string) {
+	if cdp == nil || guid == "" {
+		return
+	}
+	params := map[string]any{"guid": guid}
+	if browserContextID != "" {
+		params["browserContextId"] = browserContextID
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), guardedDocReplyTimeout)
+	defer cancel()
+	_ = cdp.call(ctx, "", "Browser.cancelDownload", params, nil)
 }
 
 func replyToPausedRequest(cdp *cdpConn, cdpSID, method string, params map[string]any) {

@@ -351,6 +351,17 @@ func readDocumentHTML(ctx context.Context, cdp *cdpConn, sessionID string) (html
 			const nodeValueGetter = Object.getOwnPropertyDescriptor(Node.prototype, "nodeValue")?.get;
 			const childNodesGetter = Object.getOwnPropertyDescriptor(Node.prototype, "childNodes")?.get;
 			const cloneNodeFn = Node.prototype.cloneNode;
+			const implGetter = Object.getOwnPropertyDescriptor(Document.prototype, "implementation")?.get;
+			const createHTMLDocFn = typeof DOMImplementation !== "undefined" ? DOMImplementation.prototype.createHTMLDocument : null;
+			const importNodeFn = Document.prototype.importNode;
+			const createElFn = Document.prototype.createElement;
+			const createTextFn = Document.prototype.createTextNode;
+			const impl = implGetter ? implGetter.call(document) : document.implementation;
+			const inertDoc = (impl && createHTMLDocFn) ? createHTMLDocFn.call(impl, "") : null;
+			const cloneShallow = (el) => (inertDoc && importNodeFn) ? importNodeFn.call(inertDoc, el, false) : cloneNodeFn.call(el, false);
+			const cloneDeep = (el) => (inertDoc && importNodeFn) ? importNodeFn.call(inertDoc, el, true) : cloneNodeFn.call(el, true);
+			const makeEl = (t) => (inertDoc && createElFn) ? createElFn.call(inertDoc, t) : document.createElement(t);
+			const makeText = (s) => (inertDoc && createTextFn) ? createTextFn.call(inertDoc, s) : document.createTextNode(s);
 			const appendChildFn = Node.prototype.appendChild;
 			const tagNameGetter = Object.getOwnPropertyDescriptor(Element.prototype, "tagName")?.get;
 			const elIdGetter = Object.getOwnPropertyDescriptor(Element.prototype, "id")?.get;
@@ -423,16 +434,16 @@ func readDocumentHTML(ctx context.Context, cdp *cdpConn, sessionID string) (html
 				const nt = nodeTypeGetter ? nodeTypeGetter.call(node) : node.nodeType;
 				if (nt === 3) {
 					const nv = nodeValueGetter ? nodeValueGetter.call(node) : "";
-					return document.createTextNode(nv || "");
+					return makeText(nv || "");
 				}
 				if (nt !== 1) return null;
 				const rawTag = tagNameGetter ? tagNameGetter.call(node) : "";
 				const tag = String(rawTag || "").toLowerCase();
 				if (!tag) return null;
-				if (tag === "script" || tag === "style") return cloneNodeFn.call(node, true);
+				if (tag === "script" || tag === "style") return cloneDeep(node);
 				const nowInBody = inBody || tag === "body";
 				if (inBody && isHiddenBodySubtree(node, tag, insideClosedDetails)) return null;
-				const copy = cloneNodeFn.call(node, false);
+				const copy = cloneShallow(node);
 				if (tag === "input" && inputCheckedGetter) {
 					const itype = String(inputTypeGetter ? inputTypeGetter.call(node) : (getAttrFn.call(node, "type") || "")).toLowerCase();
 					if (itype === "checkbox" || itype === "radio") {
@@ -450,7 +461,7 @@ func readDocumentHTML(ctx context.Context, cdp *cdpConn, sessionID string) (html
 				}
 				const sr = shadowRootGetter ? shadowRootGetter.call(node) : null;
 				if (sr) {
-					const wrapper = document.createElement("div");
+					const wrapper = makeEl("div");
 					setAttrFn.call(wrapper, "data-shadow-root", "open");
 					let srKids = childNodesGetter ? childNodesGetter.call(sr) : [];
 					// LWC synthetic shadow (Salesforce Experience Cloud / Aura) returns a DocumentFragment-backed

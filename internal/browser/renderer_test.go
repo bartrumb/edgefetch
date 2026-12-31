@@ -1892,6 +1892,9 @@ document.body.appendChild(gc2);
 			if hr.Auth != "" || hr.Cookie != "" || hr.APIKey != "" {
 				t.Fatalf("SECURITY: caller secret header leaked on %s (host=%s): %+v", forbiddenPath, hr.Host, hr)
 			}
+			if (forbiddenPath == "/api/noref-img" || forbiddenPath == "/api/noref-fetch") && hr.Referer != "" {
+				t.Fatalf("expected empty Referer on no-referrer subresource %s, got: %+v", forbiddenPath, hr)
+			}
 		}
 	}
 

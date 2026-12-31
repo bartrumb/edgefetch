@@ -17,7 +17,7 @@ interface CollectionSearchReadResult {
 
 export const handleSearch = callerRoute(
   { path: '/v1/search', methods: { POST: 'read' }, span: 'edgefetch.search' },
-  async ({ payload, userId, principal, scopes }, { env, askNode }) => {
+  async ({ payload, userId, principal, scopes }, { env, url, askNode, dispatchAcrossShards }) => {
     const out = await executeSearchCall({
       payload,
       env,
@@ -26,6 +26,8 @@ export const handleSearch = callerRoute(
       callerScopes: scopes,
       userId,
       askNode,
+      selfHost: url.hostname,
+      ...(env.AGENT_HUB ? { dispatchFetch: (raw, trace) => dispatchAcrossShards(raw, trace) } : {}),
     });
     // `via` (the upstream search providers used) in the body too, matching the MCP search tool.
     return { ...out, body: { via: out.via, ...out.body } };

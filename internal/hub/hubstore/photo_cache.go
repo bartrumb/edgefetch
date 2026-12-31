@@ -20,12 +20,17 @@ const (
 	// MaxPhotoBytes caps the decoded size of a cached image.
 	MaxPhotoBytes = 8 << 20
 	// DefaultPhotoCacheTTL is how long cached photo metadata stays fresh before revalidation.
-	DefaultPhotoCacheTTL = 7 * 24 * time.Hour
+	DefaultPhotoCacheTTL = 24 * time.Hour
+	// DefaultPhotoMaxItems caps how many top image search results are fetched and cached per call.
+	DefaultPhotoMaxItems = 12
+	// DefaultPhotoTotalBudget bounds the wall-clock duration of photo caching for one search call.
+	DefaultPhotoTotalBudget = 8 * time.Second
 	// DefaultPhotoUserAgent identifies photo and robots.txt fetches.
 	DefaultPhotoUserAgent = "EdgeFetch (bot@edgefetch.dev)"
 
 	maxPhotoRedirects   = 3
-	photoFetchTimeout   = 10 * time.Second
+	photoFetchTimeout   = 5 * time.Second
+	minPhotoHostPause   = 1000 * time.Millisecond
 	defaultPhotoWorkers = 4
 )
 
@@ -38,6 +43,7 @@ type photoCacheEntry struct {
 	ContentSHA   string `json:"contentSha"`
 	ArtifactID   string `json:"artifactId"`
 	MimeType     string `json:"mimeType"`
+	Format       string `json:"format,omitempty"`
 	Width        int    `json:"width,omitempty"`
 	Height       int    `json:"height,omitempty"`
 	ContentBytes int    `json:"contentBytes"`
@@ -51,9 +57,13 @@ type photoCacheEntry struct {
 type PhotoCacheOptions struct {
 	Store        *Store
 	PublicOrigin string
+	SelfHost     string
 	OwnerID      string
 	Private      bool
 	TTL          time.Duration
+	NoCache      bool
+	MaxAge       time.Duration
+	HasMaxAge    bool
 	Now          func() time.Time
 	// Client overrides the outbound HTTP client (for example in unit tests). When nil, a default client
 	// using politeness.RejectNonPublicPeer is created.
@@ -64,6 +74,7 @@ type PhotoCacheOptions struct {
 	UserAgent    string
 	MaxItems     int
 	MaxBytes     int
+	TotalBudget  time.Duration
 }
 
 var defaultPhotoRobots = politeness.NewRegistry()
@@ -107,12 +118,8 @@ func photoSelfHost(publicOrigin string) string {
 	return u.Hostname()
 }
 
-func photoArtifactURL(publicOrigin, artifactID string) string {
-	base := strings.TrimRight(strings.TrimSpace(publicOrigin), "/")
-	if base == "" {
-		return "/v1/artifacts/" + artifactID
-	}
-	return base + "/v1/artifacts/" + artifactID
+func photoArtifactURL(_, artifactID string) string {
+	return "/v1/artifacts/" + artifactID
 }
 
 func (s *Store) getPhotoEntry(key string) *photoCacheEntry {
@@ -138,7 +145,7 @@ func (s *Store) findPhotoByContentSHA(scope, contentSHA string) *photoCacheEntry
 	return nil
 }
 
-func (s *Store) putPhotoEntry(entry *photoCacheEntry, ownerID string, isPrivate, recordArtifact bool) {
+func (s *Store) putPhotoEntry(entry *photoCacheEntry, ownerID string, isPrivate bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if _, exists := s.state.Photos[entry.Key]; !exists {
@@ -151,20 +158,19 @@ func (s *Store) putPhotoEntry(entry *photoCacheEntry, ownerID string, isPrivate,
 	}
 	cp := *entry
 	s.state.Photos[entry.Key] = &cp
-	if recordArtifact {
-		s.evictMemArtifactsLocked(entry.ArtifactID)
-		s.state.Artifacts[entry.ArtifactID] = &markdownArtifactRecord{
-			ID:         entry.ArtifactID,
-			OwnerID:    strings.TrimSpace(ownerID),
-			URL:        entry.SourceURL,
-			Namespace:  entry.Namespace,
-			BlobSHA:    entry.BlobSHA,
-			ContentSHA: entry.ContentSHA,
-			IsPrivate:  isPrivate,
-			Raw:        true,
-			TotalChars: entry.ContentBytes,
-			CreatedAt:  entry.FetchedAtMs,
-		}
+	s.evictMemArtifactsLocked(entry.ArtifactID)
+	s.state.Artifacts[entry.ArtifactID] = &markdownArtifactRecord{
+		ID:         entry.ArtifactID,
+		OwnerID:    strings.TrimSpace(ownerID),
+		URL:        entry.SourceURL,
+		Namespace:  entry.Namespace,
+		BlobSHA:    entry.BlobSHA,
+		ContentSHA: entry.ContentSHA,
+		IsPrivate:  isPrivate,
+		Raw:        true,
+		Binary:     true,
+		TotalChars: entry.ContentBytes,
+		CreatedAt:  entry.FetchedAtMs,
 	}
 	_ = s.saveStateLocked()
 }
@@ -187,44 +193,103 @@ func (s *Store) photoBlobExists(entry *photoCacheEntry) bool {
 	return err == nil && ok
 }
 
-func checkPhotoRobots(ctx context.Context, client *http.Client, reg *politeness.Registry, targetURL, selfHost, ua string, now time.Time) bool {
+type photoRobotsFlight struct {
+	done  chan struct{}
+	entry *politeness.RobotsEntry
+}
+
+var (
+	photoRobotsMu      sync.Mutex
+	photoRobotsFlights = make(map[string]*photoRobotsFlight)
+)
+
+func fetchPhotoRobots(ctx context.Context, client *http.Client, reg *politeness.Registry, targetURL, selfHost, ua string, now time.Time) (*politeness.RobotsEntry, bool, string) {
 	u, err := url.Parse(targetURL)
 	if err != nil || u.Host == "" {
-		return false
+		return nil, false, "invalid_url"
 	}
-	origin := u.Scheme + "://" + u.Host
+	origin := strings.ToLower(u.Scheme + "://" + u.Host)
 	token := politeness.CanonicalProductToken(ua)
 	hs := reg.Get(u.Hostname(), now)
 	if cached := hs.CachedRobotsFor(now, origin, token); cached != nil {
 		if cached.Distressed {
-			return false
+			return cached, false, "robots_unreachable"
 		}
-		return cached.Allowed(u.RequestURI())
+		if !cached.Allowed(u.RequestURI()) {
+			return cached, false, "robots_disallowed"
+		}
+		return cached, true, ""
 	}
+	flightKey := origin + "\x00" + token
+	photoRobotsMu.Lock()
+	if existing, ok := photoRobotsFlights[flightKey]; ok {
+		photoRobotsMu.Unlock()
+		select {
+		case <-existing.done:
+		case <-ctx.Done():
+			return nil, false, "timeout"
+		}
+		if existing.entry == nil || existing.entry.Distressed {
+			return existing.entry, false, "robots_unreachable"
+		}
+		if !existing.entry.Allowed(u.RequestURI()) {
+			return existing.entry, false, "robots_disallowed"
+		}
+		return existing.entry, true, ""
+	}
+	fl := &photoRobotsFlight{done: make(chan struct{})}
+	photoRobotsFlights[flightKey] = fl
+	photoRobotsMu.Unlock()
+	defer func() {
+		photoRobotsMu.Lock()
+		delete(photoRobotsFlights, flightKey)
+		photoRobotsMu.Unlock()
+		close(fl.done)
+	}()
+
+	cacheDistressed := func(reason string) *politeness.RobotsEntry {
+		entry := &politeness.RobotsEntry{
+			Origin:     origin,
+			AgentToken: token,
+			Distressed: true,
+			Reason:     reason,
+			ExpiresAt:  now.Add(politeness.RobotsDistressTTL),
+		}
+		hs.SetRobots(now, entry, 0)
+		fl.entry = entry
+		return entry
+	}
+
 	robotsURL := origin + "/robots.txt"
 	cur := robotsURL
 	for hops := 0; hops <= maxPhotoRedirects; hops++ {
 		if _, ok := websearch.ValidatePhotoFetchURL(cur, selfHost); !ok {
-			return false
+			cacheDistressed("robots_invalid_redirect")
+			return nil, false, "robots_disallowed"
 		}
 		req, err := http.NewRequestWithContext(ctx, http.MethodGet, cur, nil)
 		if err != nil {
-			return false
+			return nil, false, "fetch_error"
 		}
 		req.Header.Set("User-Agent", ua)
 		resp, err := client.Do(req)
 		if err != nil {
-			return false
+			if ctx.Err() != nil {
+				return nil, false, "timeout"
+			}
+			cacheDistressed("robots_unreachable")
+			return nil, false, "robots_unreachable"
 		}
 		status := resp.StatusCode
-		loc := resp.Header.Get("Location")
+		loc := strings.TrimSpace(resp.Header.Get("Location"))
 		var body []byte
 		truncated := false
 		if status >= 200 && status < 300 {
 			raw, rErr := io.ReadAll(io.LimitReader(resp.Body, politeness.RobotsMaxBytes+1))
 			_ = resp.Body.Close()
 			if rErr != nil {
-				return false
+				cacheDistressed("robots_read_error")
+				return nil, false, "robots_unreachable"
 			}
 			if len(raw) > politeness.RobotsMaxBytes {
 				truncated = true
@@ -236,18 +301,21 @@ func checkPhotoRobots(ctx context.Context, client *http.Client, reg *politeness.
 		}
 		if status == 301 || status == 302 || status == 303 || status == 307 || status == 308 {
 			if loc == "" {
-				return false
+				cacheDistressed("robots_invalid_redirect")
+				return nil, false, "robots_unreachable"
 			}
 			nextURL, err := url.Parse(loc)
 			if err != nil {
-				return false
+				cacheDistressed("robots_invalid_redirect")
+				return nil, false, "robots_unreachable"
 			}
 			base, _ := url.Parse(cur)
 			cur = base.ResolveReference(nextURL).String()
 			continue
 		}
-		if politeness.RobotsUnreachable(status) != "" {
-			return false
+		if reason := politeness.RobotsUnreachable(status); reason != "" {
+			cacheDistressed(reason)
+			return nil, false, "robots_unreachable"
 		}
 		var entry *politeness.RobotsEntry
 		if status >= 200 && status < 300 {
@@ -266,16 +334,22 @@ func checkPhotoRobots(ctx context.Context, client *http.Client, reg *politeness.
 			}
 		}
 		hs.SetRobots(now, entry, 0)
-		return entry.Allowed(u.RequestURI())
+		fl.entry = entry
+		if !entry.Allowed(u.RequestURI()) {
+			return entry, false, "robots_disallowed"
+		}
+		return entry, true, ""
 	}
-	return false
+	cacheDistressed("robots_too_many_redirects")
+	return nil, false, "robots_unreachable"
 }
 
-func applyCachedPhotoFields(r *websearch.Result, e *photoCacheEntry, publicOrigin string, updated bool) {
+func applyCachedPhotoFields(r *websearch.Result, e *photoCacheEntry, publicOrigin string, cached, updated bool) {
 	r.PhotoSHA256 = e.ContentSHA
 	r.ArtifactID = e.ArtifactID
 	r.ArtifactURL = photoArtifactURL(publicOrigin, e.ArtifactID)
 	r.ImageMimeType = e.MimeType
+	r.ImageFormat = e.Format
 	r.ImageBytes = e.ContentBytes
 	if e.Width > 0 {
 		r.ImageWidth = e.Width
@@ -283,8 +357,9 @@ func applyCachedPhotoFields(r *websearch.Result, e *photoCacheEntry, publicOrigi
 	if e.Height > 0 {
 		r.ImageHeight = e.Height
 	}
-	r.PhotoCached = true
+	r.PhotoCached = cached
 	r.PhotoR2Updated = updated
+	r.PhotoSkipped = ""
 }
 
 // CacheSearchPhotos fetches, validates, deduplicates, and stores images from search results into Store.
@@ -296,13 +371,24 @@ func CacheSearchPhotos(ctx context.Context, results []websearch.Result, opts Pho
 	out := make([]websearch.Result, len(results))
 	copy(out, results)
 
+	budget := opts.TotalBudget
+	if budget <= 0 {
+		budget = DefaultPhotoTotalBudget
+	}
+	runCtx, cancel := context.WithTimeout(ctx, budget)
+	defer cancel()
+
 	nowFn := opts.Now
 	if nowFn == nil {
 		nowFn = time.Now
 	}
-	ttl := opts.TTL
-	if ttl <= 0 {
-		ttl = DefaultPhotoCacheTTL
+	storeTTL := opts.TTL
+	if storeTTL <= 0 {
+		storeTTL = DefaultPhotoCacheTTL
+	}
+	freshMaxAge := storeTTL
+	if opts.HasMaxAge && opts.MaxAge < freshMaxAge {
+		freshMaxAge = max(0, opts.MaxAge)
 	}
 	ua := strings.TrimSpace(opts.UserAgent)
 	if ua == "" {
@@ -316,7 +402,7 @@ func CacheSearchPhotos(ctx context.Context, results []websearch.Result, opts Pho
 	if reg == nil {
 		reg = defaultPhotoRobots
 	}
-	limit := len(out)
+	limit := min(len(out), DefaultPhotoMaxItems)
 	if opts.MaxItems > 0 && opts.MaxItems < limit {
 		limit = opts.MaxItems
 	}
@@ -325,34 +411,81 @@ func CacheSearchPhotos(ctx context.Context, results []websearch.Result, opts Pho
 	if opts.RobotsClient != nil {
 		robotsClient = safePhotoClient(opts.RobotsClient)
 	}
-	selfHost := photoSelfHost(opts.PublicOrigin)
+	selfHost := strings.TrimSpace(opts.SelfHost)
+	if selfHost == "" {
+		selfHost = photoSelfHost(opts.PublicOrigin)
+	}
 	scopePrefix, blobNS := photoScope(opts.OwnerID, opts.Private)
 	cleanOwner := strings.TrimSpace(opts.OwnerID)
 
-	jobs := make(chan int, limit)
+	byHost := make(map[string][]int)
+	var hostOrder []string
 	for i := range limit {
-		if strings.TrimSpace(out[i].ImageURL) != "" {
-			jobs <- i
+		rawURL := strings.TrimSpace(out[i].ImageURL)
+		if rawURL == "" {
+			continue
 		}
+		cleanURL, ok := websearch.ValidatePhotoFetchURL(rawURL, selfHost)
+		if !ok {
+			out[i].PhotoSkipped = "invalid_url"
+			continue
+		}
+		u, _ := url.Parse(cleanURL)
+		h := strings.ToLower(u.Hostname())
+		if _, seen := byHost[h]; !seen {
+			hostOrder = append(hostOrder, h)
+		}
+		byHost[h] = append(byHost[h], i)
 	}
-	close(jobs)
 
-	workers := min(defaultPhotoWorkers, max(1, len(jobs)))
+	hostJobs := make(chan []int, len(hostOrder))
+	for _, h := range hostOrder {
+		hostJobs <- byHost[h]
+	}
+	close(hostJobs)
+
+	workers := min(defaultPhotoWorkers, max(1, len(hostOrder)))
 	var wg sync.WaitGroup
 	for range workers {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			for idx := range jobs {
-				if ctx.Err() != nil {
-					return
+			for idxs := range hostJobs {
+				for _, idx := range idxs {
+					if runCtx.Err() != nil {
+						out[idx].PhotoSkipped = "timeout"
+						continue
+					}
+					cacheOnePhoto(runCtx, &out[idx], opts.Store, client, robotsClient, reg, opts.PublicOrigin, selfHost, scopePrefix, blobNS, cleanOwner, opts.Private, opts.NoCache, ua, maxBytes, storeTTL, freshMaxAge, nowFn)
 				}
-				cacheOnePhoto(ctx, &out[idx], opts.Store, client, robotsClient, reg, opts.PublicOrigin, selfHost, scopePrefix, blobNS, cleanOwner, opts.Private, ua, maxBytes, ttl, nowFn())
 			}
 		}()
 	}
 	wg.Wait()
 	return out
+}
+
+func waitPhotoHostTurn(ctx context.Context, hs *politeness.HostState, crawlDelay time.Duration, nowFn func() time.Time) (bool, string) {
+	now := nowFn()
+	wait := max(minPhotoHostPause, crawlDelay)
+	if rem := hs.WaitDelay(now); rem > 0 {
+		if deadline, hasDL := ctx.Deadline(); hasDL && time.Now().Add(rem).After(deadline) {
+			if crawlDelay > minPhotoHostPause {
+				return false, "crawl_delay_exceeds_budget"
+			}
+			return false, "timeout"
+		}
+		timer := time.NewTimer(rem)
+		select {
+		case <-timer.C:
+		case <-ctx.Done():
+			timer.Stop()
+			return false, "timeout"
+		}
+		now = nowFn()
+	}
+	hs.RecordOutcome(now, wait, 0, http.StatusOK, false, false)
+	return true, ""
 }
 
 func cacheOnePhoto(
@@ -362,22 +495,24 @@ func cacheOnePhoto(
 	client, robotsClient *http.Client,
 	reg *politeness.Registry,
 	publicOrigin, selfHost, scopePrefix, blobNS, ownerID string,
-	isPrivate bool,
+	isPrivate, noCache bool,
 	ua string,
 	maxBytes int,
-	ttl time.Duration,
-	now time.Time,
+	storeTTL, freshMaxAge time.Duration,
+	nowFn func() time.Time,
 ) {
 	cleanURL, ok := websearch.ValidatePhotoFetchURL(r.ImageURL, selfHost)
 	if !ok {
+		r.PhotoSkipped = "invalid_url"
 		return
 	}
+	now := nowFn()
 	nowMs := now.UnixMilli()
 	cacheKey := scopePrefix + "\x00" + cleanURL
 	prev := store.getPhotoEntry(cacheKey)
 	hasBlob := store.photoBlobExists(prev)
-	if prev != nil && nowMs < prev.ExpiresAtMs && hasBlob {
-		applyCachedPhotoFields(r, prev, publicOrigin, false)
+	if !noCache && freshMaxAge > 0 && prev != nil && nowMs < prev.ExpiresAtMs && nowMs-prev.FetchedAtMs <= freshMaxAge.Milliseconds() && hasBlob {
+		applyCachedPhotoFields(r, prev, publicOrigin, true, false)
 		return
 	}
 
@@ -385,18 +520,32 @@ func cacheOnePhoto(
 	for hops := 0; hops <= maxPhotoRedirects; hops++ {
 		validURL, valid := websearch.ValidatePhotoFetchURL(curURL, selfHost)
 		if !valid {
+			r.PhotoSkipped = "invalid_url"
 			return
 		}
-		if !checkPhotoRobots(ctx, robotsClient, reg, validURL, selfHost, ua, now) {
+		entry, allowed, skipReason := fetchPhotoRobots(ctx, robotsClient, reg, validURL, selfHost, ua, now)
+		if !allowed {
+			r.PhotoSkipped = skipReason
+			return
+		}
+		u, _ := url.Parse(validURL)
+		var crawlDelay time.Duration
+		if entry != nil {
+			crawlDelay = entry.CrawlDelay
+		}
+		hs := reg.Get(u.Hostname(), now)
+		if okTurn, turnSkip := waitPhotoHostTurn(ctx, hs, crawlDelay, nowFn); !okTurn {
+			r.PhotoSkipped = turnSkip
 			return
 		}
 		req, err := http.NewRequestWithContext(ctx, http.MethodGet, validURL, nil)
 		if err != nil {
+			r.PhotoSkipped = "invalid_url"
 			return
 		}
 		req.Header.Set("User-Agent", ua)
-		req.Header.Set("Accept", "image/avif,image/webp,image/png,image/jpeg,image/gif,*/*;q=0.8")
-		if prev != nil && hasBlob {
+		req.Header.Set("Accept", "image/avif,image/webp,image/png,image/jpeg,image/gif,*/*;q=0.5")
+		if hops == 0 && prev != nil && hasBlob {
 			if prev.ETag != "" {
 				req.Header.Set("If-None-Match", prev.ETag)
 			}
@@ -406,17 +555,24 @@ func cacheOnePhoto(
 		}
 		resp, err := client.Do(req)
 		if err != nil {
+			if ctx.Err() != nil {
+				r.PhotoSkipped = "timeout"
+			} else {
+				r.PhotoSkipped = "fetch_error"
+			}
 			return
 		}
 		status := resp.StatusCode
 		if status == 301 || status == 302 || status == 303 || status == 307 || status == 308 {
-			loc := resp.Header.Get("Location")
+			loc := strings.TrimSpace(resp.Header.Get("Location"))
 			_ = resp.Body.Close()
 			if loc == "" || hops == maxPhotoRedirects {
+				r.PhotoSkipped = "too_many_redirects"
 				return
 			}
 			nextRef, err := url.Parse(loc)
 			if err != nil {
+				r.PhotoSkipped = "invalid_url"
 				return
 			}
 			base, _ := url.Parse(validURL)
@@ -427,28 +583,50 @@ func cacheOnePhoto(
 			_ = resp.Body.Close()
 			refreshed := *prev
 			refreshed.FetchedAtMs = nowMs
-			refreshed.ExpiresAtMs = nowMs + ttl.Milliseconds()
+			refreshed.ExpiresAtMs = nowMs + storeTTL.Milliseconds()
 			if etag := strings.TrimSpace(resp.Header.Get("ETag")); etag != "" {
 				refreshed.ETag = etag
 			}
 			if lm := strings.TrimSpace(resp.Header.Get("Last-Modified")); lm != "" {
 				refreshed.LastModified = lm
 			}
-			store.putPhotoEntry(&refreshed, ownerID, isPrivate, false)
-			applyCachedPhotoFields(r, &refreshed, publicOrigin, false)
+			store.putPhotoEntry(&refreshed, ownerID, isPrivate)
+			applyCachedPhotoFields(r, &refreshed, publicOrigin, true, false)
+			return
+		}
+		if status == http.StatusTooManyRequests || status == http.StatusServiceUnavailable {
+			ra := resp.Header.Get("Retry-After")
+			_ = resp.Body.Close()
+			wait := politeness.ParseRetryAfter(ra, now)
+			if wait > 0 {
+				hs.NoteRateLimit(now, wait)
+			}
+			hs.RecordOutcome(now, minPhotoHostPause, wait, status, true, false)
+			r.PhotoSkipped = "rate_limited"
 			return
 		}
 		if status < 200 || status >= 300 {
 			_ = resp.Body.Close()
+			r.PhotoSkipped = "http_error"
 			return
 		}
 		body, rErr := io.ReadAll(io.LimitReader(resp.Body, int64(maxBytes)+1))
 		_ = resp.Body.Close()
-		if rErr != nil || len(body) == 0 || len(body) > maxBytes {
+		if rErr != nil {
+			r.PhotoSkipped = "fetch_error"
 			return
 		}
-		info := websearch.InspectPhoto(body)
+		if len(body) == 0 {
+			r.PhotoSkipped = "empty_body"
+			return
+		}
+		if len(body) > maxBytes {
+			r.PhotoSkipped = "too_large"
+			return
+		}
+		info := websearch.InspectPhotoResponse(body, resp.Header.Get("Content-Type"))
 		if !info.Valid {
+			r.PhotoSkipped = "not_image"
 			return
 		}
 		newContentSHA := sha256Hex(body)
@@ -456,12 +634,15 @@ func cacheOnePhoto(
 		var blobSHA string
 		contentBytes := len(body)
 		needWrite := true
+		cachedHit := false
 		if prev != nil && prev.Scope == scopePrefix && prev.ContentSHA == newContentSHA && hasBlob {
 			needWrite = false
+			cachedHit = true
 			blobSHA = prev.BlobSHA
 			contentBytes = prev.ContentBytes
 		} else if existing := store.findPhotoByContentSHA(scopePrefix, newContentSHA); existing != nil && store.photoBlobExists(existing) {
 			needWrite = false
+			cachedHit = true
 			blobSHA = existing.BlobSHA
 			contentBytes = existing.ContentBytes
 		}
@@ -469,10 +650,11 @@ func cacheOnePhoto(
 			var err error
 			blobSHA, _, contentBytes, _, err = store.putPhotoBlob(blobNS, body)
 			if err != nil {
+				r.PhotoSkipped = "storage_error"
 				return
 			}
 		}
-		entry := &photoCacheEntry{
+		photoEntry := &photoCacheEntry{
 			Key:          cacheKey,
 			Scope:        scopePrefix,
 			SourceURL:    cleanURL,
@@ -481,16 +663,17 @@ func cacheOnePhoto(
 			ContentSHA:   newContentSHA,
 			ArtifactID:   artifactID,
 			MimeType:     info.MimeType,
+			Format:       info.Format,
 			Width:        info.Width,
 			Height:       info.Height,
 			ContentBytes: contentBytes,
 			ETag:         strings.TrimSpace(resp.Header.Get("ETag")),
 			LastModified: strings.TrimSpace(resp.Header.Get("Last-Modified")),
 			FetchedAtMs:  nowMs,
-			ExpiresAtMs:  nowMs + ttl.Milliseconds(),
+			ExpiresAtMs:  nowMs + storeTTL.Milliseconds(),
 		}
-		store.putPhotoEntry(entry, ownerID, isPrivate, needWrite)
-		applyCachedPhotoFields(r, entry, publicOrigin, needWrite)
+		store.putPhotoEntry(photoEntry, ownerID, isPrivate)
+		applyCachedPhotoFields(r, photoEntry, publicOrigin, cachedHit, needWrite)
 		return
 	}
 }

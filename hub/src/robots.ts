@@ -9,7 +9,9 @@ const CACHE_TTL_MISSING_MS = 86_400_000; // 24 hours for 4xx (non-429) or >5 red
 const CACHE_TTL_DISTRESSED_MS = 60_000; // 60 seconds for 429, 5xx, mid-stream error, or timeout
 const MAX_CACHE_ENTRIES = 512;
 
-export type RobotsVerdict = { allowed: true } | { allowed: false; reason: string; dnsNotFound?: true };
+export type RobotsVerdict =
+  | { allowed: true; crawlDelayMs?: number }
+  | { allowed: false; reason: string; dnsNotFound?: true; crawlDelayMs?: number };
 
 interface RobotsStep {
   ask?: true;
@@ -62,6 +64,17 @@ export async function checkRobotsTxt(
   deadlineAt: number,
   selfHost = '',
 ): Promise<RobotsVerdict> {
+  if (page.username || page.password) {
+    return { allowed: false, reason: 'robots_unreachable: disallowed origin' };
+  }
+  const urlCheck = callCoreWasm<{ valid: boolean }>('photo_inspect', {
+    mode: 'url',
+    url: new URL('/', page.origin).href,
+    selfHost,
+  });
+  if (!urlCheck.valid) {
+    return { allowed: false, reason: 'robots_unreachable: disallowed origin' };
+  }
   if (page.pathname === '/robots.txt') {
     return { allowed: true };
   }
@@ -76,7 +89,7 @@ export async function checkRobotsTxt(
     state.cache.delete(cacheKey);
   }
   const timeoutMs = Math.min(TIMEOUT_MS, deadlineAt - now);
-  if (timeoutMs <= 0) return { allowed: true };
+  if (timeoutMs <= 0) return { allowed: false, reason: 'robots_unreachable: deadline exceeded' };
 
   let pending = state.inFlight.get(cacheKey);
   if (!pending) {
@@ -149,12 +162,15 @@ async function fetchRobotsForOrigin(
 type Progress = { redirects: number; received?: () => string };
 
 function checkRules(page: URL, userAgent: string, text: string, truncated = false): RobotsVerdict {
-  const verdict = callCoreWasmRaw<{ allowed: boolean; reason?: string }>(
+  const verdict = callCoreWasmRaw<{ allowed: boolean; reason?: string; crawlDelayMs?: number }>(
     'robots_check',
     { userAgent, path: page.pathname + page.search, pathname: page.pathname, truncated },
     text,
   );
-  return verdict.allowed === true ? { allowed: true } : { allowed: false, reason: verdict.reason ?? '' };
+  const crawlDelayMs = typeof verdict.crawlDelayMs === 'number' && verdict.crawlDelayMs > 0 ? verdict.crawlDelayMs : undefined;
+  return verdict.allowed === true
+    ? { allowed: true, ...(crawlDelayMs ? { crawlDelayMs } : {}) }
+    : { allowed: false, reason: verdict.reason ?? '', ...(crawlDelayMs ? { crawlDelayMs } : {}) };
 }
 
 async function readRobotsEntry(
@@ -192,7 +208,7 @@ async function readRobotsEntry(
       signal,
     });
     const location = resp.headers.get('location')?.trim();
-    const next = location ? (URL.parse(location, url)?.href ?? '') : '';
+    const next = location ? (URL.parse(location, url)?.href ?? location) : '';
     todo = step(resp.status, next);
     if (todo.read) {
       const text = await readText(resp.body, signal, progress);

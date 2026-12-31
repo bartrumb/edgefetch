@@ -3,7 +3,8 @@
  * Revalidates via `If-None-Match` / `If-Modified-Since`, checks `robots.txt` on every hop, verifies header bytes
  * through WASM `photo_inspect`, and skips R2 `PUT` when the photo SHA-256 already exists in the same scope.
  */
-import { bytesToBase64, readResponseCapped, sha256Hex } from './bytes';
+import { base64ToBytes, bytesToBase64, readResponseCapped, sha256Hex } from './bytes';
+import type { AgentDispatchResult } from './agent-hub';
 import { checkRobotsTxt } from './robots';
 import {
   type OptionalStorageBindings,
@@ -13,12 +14,17 @@ import {
 } from './storage';
 import { callCoreWasm } from './wasm-bridge';
 
+export type PhotoDispatchFn = (rawBody: string, traceMap: Record<string, string>) => Promise<AgentDispatchResult>;
+
 const PHOTO_CACHE_MAX_HITS = 12;
 const PHOTO_CACHE_CONCURRENCY = 4;
 const PHOTO_TIMEOUT_MS = 5_000;
 const PHOTO_TOTAL_BUDGET_MS = 8_000;
+const PHOTO_HOST_MIN_PAUSE_MS = 1_000;
 const MAX_PHOTO_BYTES = 8 * 1024 * 1024;
 const PHOTO_CACHE_TTL_MS = 24 * 3_600_000;
+const PHOTO_PRUNE_MAX_AGE_MS = 30 * 24 * 3_600_000;
+const PHOTO_PRUNE_MAX_ROWS = 10_000;
 const MAX_REDIRECTS = 3;
 const PHOTO_HEADER_SAMPLE_BYTES = 32 * 1024;
 const PHOTO_USER_AGENT = 'EdgeFetch (bot@edgefetch.dev)';
@@ -78,7 +84,9 @@ export interface CacheSearchPhotosParams {
   noCache?: boolean;
   cacheMaxAgeMs?: number;
   selfHost?: string;
+  userAgent?: string;
   fetchFn?: typeof fetch;
+  dispatchFetch?: PhotoDispatchFn;
 }
 
 const initializedPhotoCacheDbs = new WeakSet<D1Database>();
@@ -106,8 +114,25 @@ async function ensureCachedPhotosTable(metaDb: D1Database): Promise<void> {
       )`,
     ),
     metaDb.prepare('CREATE INDEX IF NOT EXISTS idx_cached_photos_scope_sha ON cached_photos(scope_prefix, content_sha256)'),
+    metaDb.prepare('CREATE INDEX IF NOT EXISTS idx_cached_photos_checked_at ON cached_photos(checked_at)'),
   ]);
   initializedPhotoCacheDbs.add(metaDb);
+}
+
+/** Removes stale (>30d) and excess (>10,000) rows from cached_photos. */
+export async function pruneExpiredCachedPhotos(metaDb: D1Database, nowMs = Date.now()): Promise<number> {
+  await ensureCachedPhotosTable(metaDb);
+  const cutoff = nowMs - PHOTO_PRUNE_MAX_AGE_MS;
+  const expired = await metaDb.prepare('DELETE FROM cached_photos WHERE checked_at < ?').bind(cutoff).run();
+  const excess = await metaDb
+    .prepare(
+      `DELETE FROM cached_photos WHERE url_key NOT IN (
+         SELECT url_key FROM cached_photos ORDER BY checked_at DESC LIMIT ?
+       )`,
+    )
+    .bind(PHOTO_PRUNE_MAX_ROWS)
+    .run();
+  return (expired.meta?.changes ?? 0) + (excess.meta?.changes ?? 0);
 }
 
 function photoR2Key(blobSha256: string, safeUserId: string, isPrivate: boolean): string {
@@ -135,6 +160,132 @@ function applyPhotoFields(
   if (meta.format) hit.imageFormat = meta.format;
   hit.photoCached = photoCached;
   hit.photoR2Updated = photoR2Updated;
+  delete hit.photoSkipped;
+}
+
+type PhotoFetchOutcome =
+  | { kind: 'ok'; bytes: Uint8Array; contentType: string; etag: string; lastModified: string }
+  | { kind: 'not_modified'; etag: string; lastModified: string }
+  | { kind: 'skip'; reason: string };
+
+const hostNextAllowedByFetch = new WeakMap<typeof fetch, Map<string, number>>();
+
+function getHostPaceMap(fetchFn: typeof fetch): Map<string, number> {
+  let m = hostNextAllowedByFetch.get(fetchFn);
+  if (!m) {
+    m = new Map();
+    hostNextAllowedByFetch.set(fetchFn, m);
+  }
+  return m;
+}
+
+async function waitForHostTurn(
+  host: string,
+  paceMap: Map<string, number>,
+  crawlDelayMs: number,
+  deadlineAt: number,
+): Promise<{ ok: true } | { ok: false; reason: string }> {
+  const now = Date.now();
+  const minPause = Math.max(PHOTO_HOST_MIN_PAUSE_MS, crawlDelayMs);
+  const nextAt = paceMap.get(host) ?? 0;
+  if (nextAt > now) {
+    const waitMs = nextAt - now;
+    if (now + waitMs >= deadlineAt) {
+      return { ok: false, reason: crawlDelayMs > PHOTO_HOST_MIN_PAUSE_MS ? 'crawl_delay_exceeds_budget' : 'timeout' };
+    }
+    await new Promise<void>((resolve) => setTimeout(resolve, waitMs));
+  }
+  paceMap.set(host, Date.now() + minPause);
+  return { ok: true };
+}
+
+async function fetchImageViaNode(params: {
+  initialUrl: string;
+  prev: CachedPhotoRow | null;
+  hasPrevBlob: boolean;
+  dispatchFetch: PhotoDispatchFn;
+  deadlineAt: number;
+  selfHost: string;
+}): Promise<PhotoFetchOutcome> {
+  const { initialUrl, prev, hasPrevBlob, dispatchFetch, deadlineAt, selfHost } = params;
+  const remainingSec = Math.max(1, Math.min(8, Math.ceil((deadlineAt - Date.now()) / 1000)));
+  if (Date.now() >= deadlineAt) return { kind: 'skip', reason: 'timeout' };
+
+  const checked = callCoreWasm<UrlInspectResult>('photo_inspect', {
+    mode: 'url',
+    url: initialUrl,
+    selfHost,
+  });
+  if (!checked.valid || !checked.url) return { kind: 'skip', reason: 'invalid_url' };
+
+  const reqItem: Json = {
+    id: 'photo-1',
+    url: checked.url,
+    kind: 'text',
+    accept: PHOTO_ACCEPT_HEADER,
+  };
+  if (prev && hasPrevBlob) {
+    if (prev.etag) reqItem.ifNoneMatch = prev.etag;
+    if (prev.last_modified) reqItem.ifModifiedSince = prev.last_modified;
+  }
+  const callBody = JSON.stringify({
+    requests: [reqItem],
+    options: {
+      includeBody: true,
+      respectRobots: true,
+      maxBytes: MAX_PHOTO_BYTES,
+      pauseMs: PHOTO_HOST_MIN_PAUSE_MS,
+      timeoutMs: PHOTO_TIMEOUT_MS,
+      retries: 0,
+    },
+    maxSeconds: remainingSec,
+  });
+  let dispatched: AgentDispatchResult;
+  try {
+    dispatched = await dispatchFetch(callBody, {});
+  } catch {
+    return { kind: 'skip', reason: 'node_error' };
+  }
+  if (!dispatched.ok) {
+    if (dispatched.error === 'no_nodes' || dispatched.error === 'no_agents') return { kind: 'skip', reason: 'no_nodes' };
+    if (dispatched.status === 429 || dispatched.error === 'rate_limited') return { kind: 'skip', reason: 'rate_limited' };
+    if (dispatched.status === 504 || dispatched.error === 'timeout') return { kind: 'skip', reason: 'timeout' };
+    return { kind: 'skip', reason: 'node_error' };
+  }
+  let parsed: { results?: Json[] };
+  try {
+    parsed = JSON.parse(dispatched.bodyText) as { results?: Json[] };
+  } catch {
+    return { kind: 'skip', reason: 'node_error' };
+  }
+  const res = parsed.results?.[0];
+  if (!res) return { kind: 'skip', reason: 'fetch_error' };
+  const status = typeof res.status === 'number' ? res.status : 0;
+  const outcome = typeof res.outcome === 'string' ? res.outcome : '';
+  const problem = typeof res.problem === 'string' ? res.problem.toLowerCase() : '';
+  const respHeaders =
+    res.responseHeaders && typeof res.responseHeaders === 'object' ? (res.responseHeaders as Record<string, string>) : {};
+  const etag = (typeof res.etag === 'string' ? res.etag : respHeaders.etag ?? '').trim();
+  const lastModified = (typeof res.lastModified === 'string' ? res.lastModified : respHeaders['last-modified'] ?? '').trim();
+  const contentType = typeof res.contentType === 'string' ? res.contentType : respHeaders['content-type'] ?? '';
+
+  if (status === 304) return { kind: 'not_modified', etag, lastModified };
+  if (outcome === 'skip' && problem.includes('robots')) return { kind: 'skip', reason: 'robots_disallowed' };
+  if (outcome === 'too_large' || res.truncated === true) return { kind: 'skip', reason: 'too_large' };
+  if (status === 429 || outcome === 'stop' || outcome === 'rate_limited') return { kind: 'skip', reason: 'rate_limited' };
+  if (outcome === 'timeout') return { kind: 'skip', reason: 'timeout' };
+  if (outcome !== 'ok' || status !== 200) return { kind: 'skip', reason: status >= 400 ? 'http_error' : 'fetch_error' };
+
+  const body = typeof res.body === 'string' ? res.body : '';
+  if (!body) return { kind: 'skip', reason: 'empty_body' };
+  let rawBytes: Uint8Array;
+  try {
+    rawBytes =
+      res.bodyEncoding === 'base64' ? base64ToBytes(body) : new TextEncoder().encode(body);
+  } catch {
+    return { kind: 'skip', reason: 'fetch_error' };
+  }
+  return { kind: 'ok', bytes: rawBytes, contentType, etag, lastModified };
 }
 
 async function readCachedPhotoRow(metaDb: D1Database, urlKey: string): Promise<CachedPhotoRow | null> {
@@ -221,43 +372,54 @@ async function touchCheckedAt(
 async function fetchImageWithChecks(params: {
   initialUrl: string;
   prev: CachedPhotoRow | null;
+  hasPrevBlob: boolean;
   activeFetch: typeof fetch;
+  userAgent: string;
+  paceMap: Map<string, number>;
   deadlineAt: number;
   selfHost: string;
-}): Promise<Response | null> {
-  const { initialUrl, prev, activeFetch, deadlineAt, selfHost } = params;
+}): Promise<PhotoFetchOutcome> {
+  const { initialUrl, prev, hasPrevBlob, activeFetch, userAgent, paceMap, deadlineAt, selfHost } = params;
   let currentUrl = initialUrl;
 
   for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
     const remainingMs = deadlineAt - Date.now();
-    if (remainingMs <= 0) return null;
+    if (remainingMs <= 0) return { kind: 'skip', reason: 'timeout' };
 
     const checked = callCoreWasm<UrlInspectResult>('photo_inspect', {
       mode: 'url',
       url: currentUrl,
       selfHost,
     });
-    if (!checked.valid || !checked.url) return null;
+    if (!checked.valid || !checked.url) return { kind: 'skip', reason: 'invalid_url' };
 
     let parsed: URL;
     try {
       parsed = new URL(checked.url);
     } catch {
-      return null;
+      return { kind: 'skip', reason: 'invalid_url' };
     }
 
     const hopDeadlineAt = Math.min(deadlineAt, Date.now() + PHOTO_TIMEOUT_MS);
-    const verdict = await checkRobotsTxt(parsed, PHOTO_USER_AGENT, activeFetch, hopDeadlineAt, selfHost);
-    if (!verdict.allowed) return null;
+    const verdict = await checkRobotsTxt(parsed, userAgent, activeFetch, hopDeadlineAt, selfHost);
+    if (!verdict.allowed) {
+      return {
+        kind: 'skip',
+        reason: verdict.reason.includes('deadline') ? 'timeout' : 'robots_disallowed',
+      };
+    }
 
-    const fetchTimeoutMs = hopDeadlineAt - Date.now();
-    if (fetchTimeoutMs <= 0) return null;
+    const turn = await waitForHostTurn(parsed.hostname.toLowerCase(), paceMap, verdict.crawlDelayMs ?? 0, deadlineAt);
+    if (!turn.ok) return { kind: 'skip', reason: turn.reason };
+
+    const fetchTimeoutMs = Math.min(PHOTO_TIMEOUT_MS, deadlineAt - Date.now());
+    if (fetchTimeoutMs <= 0) return { kind: 'skip', reason: 'timeout' };
 
     const headers: Record<string, string> = {
-      'user-agent': PHOTO_USER_AGENT,
+      'user-agent': userAgent,
       accept: PHOTO_ACCEPT_HEADER,
     };
-    if (hop === 0 && prev) {
+    if (hop === 0 && prev && hasPrevBlob) {
       if (prev.etag) headers['if-none-match'] = prev.etag;
       if (prev.last_modified) headers['if-modified-since'] = prev.last_modified;
     }
@@ -272,19 +434,43 @@ async function fetchImageWithChecks(params: {
     if (REDIRECT_STATUSES.has(resp.status)) {
       await resp.body?.cancel().catch(() => undefined);
       const location = resp.headers.get('location')?.trim();
-      if (!location || hop === MAX_REDIRECTS) return null;
+      if (!location || hop === MAX_REDIRECTS) return { kind: 'skip', reason: 'too_many_redirects' };
       try {
         currentUrl = new URL(location, parsed.href).href;
       } catch {
-        return null;
+        return { kind: 'skip', reason: 'invalid_url' };
       }
       continue;
     }
 
-    return resp;
+    if (resp.status === 304) {
+      await resp.body?.cancel().catch(() => undefined);
+      return {
+        kind: 'not_modified',
+        etag: resp.headers.get('etag')?.trim() ?? '',
+        lastModified: resp.headers.get('last-modified')?.trim() ?? '',
+      };
+    }
+    if (resp.status === 429 || resp.status === 503) {
+      await resp.body?.cancel().catch(() => undefined);
+      return { kind: 'skip', reason: 'rate_limited' };
+    }
+    if (resp.status !== 200) {
+      await resp.body?.cancel().catch(() => undefined);
+      return { kind: 'skip', reason: 'http_error' };
+    }
+    const rawBytes = await readResponseCapped(resp, MAX_PHOTO_BYTES);
+    if (rawBytes.byteLength === 0) return { kind: 'skip', reason: 'empty_body' };
+    return {
+      kind: 'ok',
+      bytes: rawBytes,
+      contentType: resp.headers.get('content-type') ?? '',
+      etag: resp.headers.get('etag')?.trim() ?? '',
+      lastModified: resp.headers.get('last-modified')?.trim() ?? '',
+    };
   }
 
-  return null;
+  return { kind: 'skip', reason: 'too_many_redirects' };
 }
 
 async function processOnePhoto(params: {
@@ -298,7 +484,10 @@ async function processOnePhoto(params: {
   noCache: boolean;
   ttlCapMs: number;
   selfHost: string;
+  userAgent: string;
+  paceMap: Map<string, number>;
   activeFetch: typeof fetch;
+  dispatchFetch?: PhotoDispatchFn;
   deadlineAt: number;
   inFlightBySha: Map<string, Promise<StoredPhotoMeta>>;
 }): Promise<void> {
@@ -313,19 +502,57 @@ async function processOnePhoto(params: {
     noCache,
     ttlCapMs,
     selfHost,
+    userAgent,
+    paceMap,
     activeFetch,
+    dispatchFetch,
     deadlineAt,
     inFlightBySha,
   } = params;
 
-  if (Date.now() >= deadlineAt) return;
+  if (Date.now() >= deadlineAt) {
+    hit.photoSkipped = 'timeout';
+    return;
+  }
 
   const urlKey = `${scopePrefix}:${await sha256Hex(imageUrl)}`;
   const prev = await readCachedPhotoRow(metaDb, urlKey);
+  const hasPrevBlob = prev ? (await bucket.head(prev.r2_key)) !== null : false;
   const now = Date.now();
 
-  if (!noCache && ttlCapMs > 0 && prev && now - prev.checked_at <= ttlCapMs) {
-    if ((await bucket.head(prev.r2_key)) !== null) {
+  if (!noCache && ttlCapMs > 0 && prev && hasPrevBlob && now - prev.checked_at <= ttlCapMs) {
+    applyPhotoFields(
+      hit,
+      {
+        contentSha256: prev.content_sha256,
+        blobSha256: prev.blob_sha256,
+        mimeType: prev.mime_type,
+        format: prev.format,
+        bytes: prev.bytes,
+        width: prev.width,
+        height: prev.height,
+      },
+      true,
+      false,
+    );
+    return;
+  }
+
+  const fetched = dispatchFetch
+    ? await fetchImageViaNode({ initialUrl: imageUrl, prev, hasPrevBlob, dispatchFetch, deadlineAt, selfHost })
+    : await fetchImageWithChecks({ initialUrl: imageUrl, prev, hasPrevBlob, activeFetch, userAgent, paceMap, deadlineAt, selfHost });
+
+  if (fetched.kind === 'skip') {
+    hit.photoSkipped = fetched.reason;
+    return;
+  }
+
+  if (fetched.kind === 'not_modified') {
+    if (prev && hasPrevBlob) {
+      const checkedAt = Date.now();
+      const nextEtag = fetched.etag || prev.etag;
+      const nextLastMod = fetched.lastModified || prev.last_modified;
+      await touchCheckedAt(metaDb, urlKey, checkedAt, nextEtag, nextLastMod);
       applyPhotoFields(
         hit,
         {
@@ -342,62 +569,32 @@ async function processOnePhoto(params: {
       );
       return;
     }
-  }
-
-  const resp = await fetchImageWithChecks({
-    initialUrl: imageUrl,
-    prev,
-    activeFetch,
-    deadlineAt,
-    selfHost,
-  });
-  if (!resp) return;
-
-  if (resp.status === 304) {
-    await resp.body?.cancel().catch(() => undefined);
-    if (prev && (await bucket.head(prev.r2_key)) !== null) {
-      const checkedAt = Date.now();
-      const nextEtag = resp.headers.get('etag')?.trim() || prev.etag;
-      const nextLastMod = resp.headers.get('last-modified')?.trim() || prev.last_modified;
-      await touchCheckedAt(metaDb, urlKey, checkedAt, nextEtag, nextLastMod);
-      applyPhotoFields(
-        hit,
-        {
-          contentSha256: prev.content_sha256,
-          blobSha256: prev.blob_sha256,
-          mimeType: prev.mime_type,
-          format: prev.format,
-          bytes: prev.bytes,
-          width: prev.width,
-          height: prev.height,
-        },
-        true,
-        false,
-      );
-    }
+    hit.photoSkipped = 'fetch_error';
     return;
   }
 
-  if (resp.status !== 200) {
-    await resp.body?.cancel().catch(() => undefined);
+  const rawBytes = fetched.bytes;
+  if (rawBytes.byteLength === 0) {
+    hit.photoSkipped = 'empty_body';
     return;
   }
-
-  const rawBytes = await readResponseCapped(resp, MAX_PHOTO_BYTES);
-  if (rawBytes.byteLength === 0) return;
 
   const info = callCoreWasm<BytesInspectResult>('photo_inspect', {
     mode: 'bytes',
     headBase64: bytesToBase64(rawBytes.subarray(0, PHOTO_HEADER_SAMPLE_BYTES)),
+    contentType: fetched.contentType,
   });
-  if (!info.valid) return;
+  if (!info.valid) {
+    hit.photoSkipped = 'not_image';
+    return;
+  }
 
   const newContentSha256 = await sha256Hex(rawBytes);
-  const etag = resp.headers.get('etag')?.trim() ?? '';
-  const lastModified = resp.headers.get('last-modified')?.trim() ?? '';
+  const etag = fetched.etag;
+  const lastModified = fetched.lastModified;
   const checkedAt = Date.now();
 
-  if (prev && prev.content_sha256 === newContentSha256 && (await bucket.head(prev.r2_key)) !== null) {
+  if (prev && prev.content_sha256 === newContentSha256 && hasPrevBlob) {
     await touchCheckedAt(metaDb, urlKey, checkedAt, etag || prev.etag, lastModified || prev.last_modified);
     applyPhotoFields(
       hit,
@@ -528,17 +725,30 @@ async function processOnePhoto(params: {
  * Skips R2 `PUT` on fresh TTL hits, HTTP `304`, and unchanged SHA-256 bytes.
  */
 export async function cacheSearchPhotos(params: CacheSearchPhotosParams): Promise<void> {
-  const { results, env, userId = 'owner', isPrivate, noCache = false, cacheMaxAgeMs, selfHost = '', fetchFn } = params;
+  const {
+    results,
+    env,
+    userId = 'owner',
+    isPrivate,
+    noCache = false,
+    cacheMaxAgeMs,
+    selfHost = '',
+    userAgent = PHOTO_USER_AGENT,
+    fetchFn,
+    dispatchFetch,
+  } = params;
   const bucket = env.ARTIFACTS;
   const metaDb = env.META;
   if (!bucket || !metaDb || results.length === 0) return;
 
-  const candidates: Array<{ hit: Json; imageUrl: string }> = [];
+  const candidates: Array<{ hit: Json; imageUrl: string; host: string }> = [];
   for (const hit of results) {
     if (candidates.length >= PHOTO_CACHE_MAX_HITS) break;
     const rawUrl = hit.imageUrl;
     if (typeof rawUrl === 'string' && rawUrl.trim() !== '') {
-      candidates.push({ hit, imageUrl: rawUrl.trim() });
+      const trimmed = rawUrl.trim();
+      const parsed = URL.canParse(trimmed) ? new URL(trimmed) : null;
+      candidates.push({ hit, imageUrl: trimmed, host: parsed ? parsed.hostname.toLowerCase() : trimmed });
     }
   }
   if (candidates.length === 0) return;
@@ -547,37 +757,55 @@ export async function cacheSearchPhotos(params: CacheSearchPhotosParams): Promis
 
   const safeUserId = isPrivate ? sanitizeStorageUserId(userId) : 'owner';
   const scopePrefix = isPrivate ? `private:${safeUserId}` : 'public';
+  const hasTestFetch = Boolean(env.SAFE_PUBLIC_FETCH || fetchFn);
   const activeFetch = env.SAFE_PUBLIC_FETCH ?? fetchFn ?? fetch;
+  const useNodeDispatch = !hasTestFetch && dispatchFetch !== undefined;
+  const paceMap = getHostPaceMap(activeFetch);
   const ttlCapMs = cacheMaxAgeMs !== undefined ? Math.min(cacheMaxAgeMs, PHOTO_CACHE_TTL_MS) : PHOTO_CACHE_TTL_MS;
   const deadlineAt = Date.now() + PHOTO_TOTAL_BUDGET_MS;
   const inFlightBySha = new Map<string, Promise<StoredPhotoMeta>>();
 
+  const byHost = new Map<string, Array<{ hit: Json; imageUrl: string }>>();
+  for (const c of candidates) {
+    const bucketList = byHost.get(c.host);
+    if (bucketList) bucketList.push(c);
+    else byHost.set(c.host, [c]);
+  }
+  const hostQueues = [...byHost.values()];
   let cursor = 0;
-  const workerCount = Math.min(PHOTO_CACHE_CONCURRENCY, candidates.length);
+  const workerCount = Math.min(PHOTO_CACHE_CONCURRENCY, hostQueues.length);
   await Promise.all(
     Array.from({ length: workerCount }, async () => {
       for (;;) {
-        const idx = cursor++;
-        if (idx >= candidates.length || Date.now() >= deadlineAt) return;
-        const item = candidates[idx]!;
-        try {
-          await processOnePhoto({
-            hit: item.hit,
-            imageUrl: item.imageUrl,
-            bucket,
-            metaDb,
-            scopePrefix,
-            safeUserId,
-            isPrivate,
-            noCache,
-            ttlCapMs,
-            selfHost,
-            activeFetch,
-            deadlineAt,
-            inFlightBySha,
-          });
-        } catch {
-          // Leave individual failed or oversized photos uncached without failing search.
+        const qIdx = cursor++;
+        if (qIdx >= hostQueues.length || Date.now() >= deadlineAt) return;
+        for (const item of hostQueues[qIdx]!) {
+          if (Date.now() >= deadlineAt) {
+            item.hit.photoSkipped = 'timeout';
+            continue;
+          }
+          try {
+            await processOnePhoto({
+              hit: item.hit,
+              imageUrl: item.imageUrl,
+              bucket,
+              metaDb,
+              scopePrefix,
+              safeUserId,
+              isPrivate,
+              noCache,
+              ttlCapMs,
+              selfHost,
+              userAgent,
+              paceMap,
+              activeFetch,
+              ...(useNodeDispatch ? { dispatchFetch } : {}),
+              deadlineAt,
+              inFlightBySha,
+            });
+          } catch {
+            item.hit.photoSkipped = 'fetch_error';
+          }
         }
       }
     }),

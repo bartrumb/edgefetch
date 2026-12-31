@@ -101,8 +101,9 @@ test('redirects are followed to public https addresses, five at most', async () 
   assert.equal(sameHostDowngrade.asked.length, 2);
   assert.ok(!sameHostDowngrade.verdict.allowed && UNREACHABLE.test(sameHostDowngrade.verdict.reason), 'same-host HTTPS->HTTP upgrade loop fails closed');
 
-  for (const nowhere of [undefined, 'http://[bad']) assert.deepEqual((await check(redirect(nowhere))).verdict, { allowed: true });
-  for (const target of ['http://other.example.com/', 'https://127.0.0.1/', 'https://shop.example.com:8443/', 'https://u:p@shop.example.com/', 'https://hub.example.net/']) {
+  // Matches internal/politeness/robotsanswer_test.go: empty Location allows, malformed non-empty Location and self subdomains refuse.
+  assert.deepEqual((await check(redirect(undefined))).verdict, { allowed: true });
+  for (const target of ['http://[bad', 'http://other.example.com/', 'https://127.0.0.1/', 'https://shop.example.com:8443/', 'https://u:p@shop.example.com/', 'https://hub.example.net/', 'https://sub.hub.example.net/']) {
     const { verdict, asked } = await check(redirect(target), { selfHost: 'hub.example.net' });
     assert.ok(!verdict.allowed && UNREACHABLE.test(verdict.reason), String(target));
     assert.equal(asked.length, 1, String(target));
@@ -139,7 +140,8 @@ test('a robots.txt that does not arrive in time blocks nothing, but whole lines 
   assert.ok(performance.now() - started < 2_000);
 
   const late = await check(file(''), { ms: -10 });
-  assert.equal(late.verdict.allowed, true);
+  assert.equal(late.verdict.allowed, false);
+  assert.ok(!late.verdict.allowed && UNREACHABLE.test(late.verdict.reason));
   assert.equal(late.asked.length, 0);
 });
 

@@ -206,7 +206,7 @@ func AddressClass(host, selfHost string) string {
 	if h == "" {
 		return ""
 	}
-	if self := Canonical(selfHost); self != "" && h == self {
+	if isSelfOrSubdomain(h, selfHost) {
 		return "self"
 	}
 	if h == "localhost" || strings.HasSuffix(h, ".localhost") || h == "localhost.localdomain" {

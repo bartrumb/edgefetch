@@ -33,11 +33,12 @@ func handleSearchRPC(op string, payload json.RawMessage) (any, bool, error) {
 		})
 	case "photo_inspect":
 		return answerWith(payload, func(in struct {
-			Mode       string `json:"mode"`
-			URL        string `json:"url"`
-			SelfHost   string `json:"selfHost"`
-			HeadBase64 string `json:"headBase64"`
-			Sources    any    `json:"sources"`
+			Mode        string `json:"mode"`
+			URL         string `json:"url"`
+			SelfHost    string `json:"selfHost"`
+			HeadBase64  string `json:"headBase64"`
+			ContentType string `json:"contentType"`
+			Sources     any    `json:"sources"`
 		}) any {
 			switch in.Mode {
 			case "url":
@@ -48,7 +49,7 @@ func handleSearchRPC(op string, payload json.RawMessage) (any, bool, error) {
 				if err != nil {
 					return websearch.PhotoInfo{}
 				}
-				return websearch.InspectPhoto(raw)
+				return websearch.InspectPhotoResponse(raw, in.ContentType)
 			case "groups":
 				groups := websearch.RequestedSourceGroups(in.Sources)
 				if groups == nil {

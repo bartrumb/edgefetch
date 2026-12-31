@@ -81,6 +81,7 @@ func TestCheckURL(t *testing.T) {
 		"https://127.1/":              NotPublic,
 		"https://nas.lan/":            NotPublic,
 		"https://Hub.example.com./v1": NotPublic,
+		"https://sub.hub.example.com/v1": NotPublic,
 	} {
 		u, err := url.Parse(raw)
 		if err != nil {
@@ -226,6 +227,7 @@ func TestAddressClass(t *testing.T) {
 		{"[ff02::1]", "", "multicast"},
 		{"hub.example.com", "hub.example.com", "self"},
 		{"HUB.EXAMPLE.COM.", "hub.example.com", "self"},
+		{"sub.hub.example.com", "hub.example.com", "self"},
 		{"printer.local", "", "non_public"},
 		{"db.internal", "", "non_public"},
 		{"203.0.113.7", "", "non_public"},

@@ -307,6 +307,8 @@ const ACTIONS: Record<string, (c: CompatCall, source: string) => Promise<Answer 
       userId: c.userId,
       source,
       directSurface: true,
+      selfHost: c.url.hostname,
+      ...(c.mayFetch ? {} : { callerScopes: ['crawl:read'] }),
       ...(c.tracer ? { tracer: c.tracer } : {}),
     }),
   crawl_preview: async (c) => previewCrawlParams(c.payload, c.url.hostname),

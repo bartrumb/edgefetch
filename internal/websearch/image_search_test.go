@@ -234,11 +234,12 @@ func TestInspectPhotoAndValidateURL(t *testing.T) {
 		t.Fatalf("unexpected PNG info: %+v", info)
 	}
 
-	// GIF 120x80
-	gif := make([]byte, 10)
+	// GIF 120x80 (minimal valid logical screen descriptor + trailer)
+	gif := make([]byte, 14)
 	copy(gif[:6], gif89a)
 	binary.LittleEndian.PutUint16(gif[6:8], 120)
 	binary.LittleEndian.PutUint16(gif[8:10], 80)
+	gif[13] = 0x3b
 	if info := InspectPhoto(gif); !info.Valid || info.MimeType != "image/gif" || info.Width != 120 || info.Height != 80 {
 		t.Fatalf("unexpected GIF info: %+v", info)
 	}

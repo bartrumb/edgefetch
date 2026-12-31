@@ -8,7 +8,7 @@ import type { RouteContext } from '../context';
 import { makeVerticalExecutors } from '../vertical-executors';
 
 export function searchTool(c: RouteContext): NonNullable<McpServerDeps['executeSearch']> {
-  const { env, askNode } = c;
+  const { env, url, askNode, dispatchAcrossShards } = c;
 
   return async ({ args, principal, userId, scopes }) => {
     const out = await executeSearchCall({
@@ -19,6 +19,8 @@ export function searchTool(c: RouteContext): NonNullable<McpServerDeps['executeS
       callerScopes: scopes,
       userId,
       askNode,
+      selfHost: url.hostname,
+      ...(env.AGENT_HUB ? { dispatchFetch: (raw, trace) => dispatchAcrossShards(raw, trace) } : {}),
     });
     return { status: out.status, body: { via: out.via, ...out.body } };
   };

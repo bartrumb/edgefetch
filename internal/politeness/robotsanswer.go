@@ -147,6 +147,7 @@ type RobotsCheckVerdict struct {
 	Allowed        bool   `json:"allowed"`
 	AIInputBlocked bool   `json:"aiInputBlocked"`
 	Reason         string `json:"reason,omitempty"`
+	CrawlDelayMs   int64  `json:"crawlDelayMs,omitempty"`
 }
 
 // CheckRobotsTxt evaluates robots.txt text (dropping any trailing partial line when truncated is true) and builds the
@@ -158,12 +159,13 @@ func CheckRobotsTxt(text, userAgent, path, pathname string, truncated bool) Robo
 	rules := ParseRobotsTxt(text, userAgent, time.Time{})
 	allowed := rules.Allowed(path)
 	aiBlocked := rules.ContentSignalBlocked()
+	delayMs := rules.CrawlDelay.Milliseconds()
 	if allowed {
-		return RobotsCheckVerdict{Allowed: true, AIInputBlocked: aiBlocked}
+		return RobotsCheckVerdict{Allowed: true, AIInputBlocked: aiBlocked, CrawlDelayMs: delayMs}
 	}
 	reason := "robots.txt disallowed " + pathname
 	if aiBlocked {
 		reason = "content-signal: ai-input=no in robots.txt"
 	}
-	return RobotsCheckVerdict{Allowed: false, AIInputBlocked: aiBlocked, Reason: reason}
+	return RobotsCheckVerdict{Allowed: false, AIInputBlocked: aiBlocked, Reason: reason, CrawlDelayMs: delayMs}
 }

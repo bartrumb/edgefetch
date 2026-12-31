@@ -744,5 +744,8 @@ func (c *cdpConn) isClosed() bool {
 }
 
 func (c *cdpConn) close() error {
+	if c == nil || c.tr == nil {
+		return nil
+	}
 	return c.tr.close()
 }

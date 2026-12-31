@@ -545,8 +545,7 @@ func (r *Renderer) ensureBrowser(ctx context.Context) (*cdpConn, error) {
 	}
 	cmd, userDir, conn, launchErr := r.launchAndDialLocked(ctx, proxy.Addr(), useSandbox, firstAttemptWait)
 	relaunched := false
-	if launchErr != nil && runtime.GOOS == "linux" && useSandbox && ctx.Err() == nil &&
-		(isSandboxStartupFailure(launchErr) || (r.canFallbackToNoSandboxLocked() && strings.Contains(launchErr.Error(), "before advertising DevTools"))) {
+	if launchErr != nil && runtime.GOOS == "linux" && useSandbox && ctx.Err() == nil && isSandboxStartupFailure(launchErr) {
 		if !r.canFallbackToNoSandboxLocked() {
 			r.sandboxState = "off"
 			r.disabledByPolicy = true
@@ -636,6 +635,11 @@ func (r *Renderer) idleReaperLoop(target *cdpConn, interval time.Duration) {
 	for {
 		select {
 		case <-target.closeCh:
+			r.mu.Lock()
+			if !r.closed && r.cdp == target {
+				r.shutdownLocked()
+			}
+			r.mu.Unlock()
 			return
 		case <-ticker.C:
 			r.mu.Lock()

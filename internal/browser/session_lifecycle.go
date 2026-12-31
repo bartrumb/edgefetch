@@ -67,27 +67,39 @@ func (r *Renderer) reapExpiredSessions(ctx context.Context, cdp *cdpConn) {
 	}
 }
 
-func (r *Renderer) evictOldestSessionLocked(cdp *cdpConn) {
+func (r *Renderer) countSessionsByOwnerLocked(ownerKey string) int {
+	n := 0
+	for _, s := range r.sessions {
+		if s.ownerKey == ownerKey {
+			n++
+		}
+	}
+	return n
+}
+
+func (r *Renderer) evictOldestSessionForOwnerLocked(cdp *cdpConn, ownerKey string) bool {
 	var oldest *retainedSession
 	for _, s := range r.sessions {
-		if s.inUse {
+		if s.inUse || s.ownerKey != ownerKey {
 			continue
 		}
 		if oldest == nil || s.lastUsed.Before(oldest.lastUsed) {
 			oldest = s
 		}
 	}
-	if oldest != nil {
-		oldest.closed = true
-		oldest.stopFetch()
-		delete(r.sessions, oldest.id)
-		delete(r.activeByTarget, oldest.targetID)
-		go func(s *retainedSession) {
-			cctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-			closeTab(cctx, cdp, s.targetID, s.browserContextID)
-			cancel()
-		}(oldest)
+	if oldest == nil {
+		return false
 	}
+	oldest.closed = true
+	oldest.stopFetch()
+	delete(r.sessions, oldest.id)
+	delete(r.activeByTarget, oldest.targetID)
+	go func(s *retainedSession) {
+		cctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		closeTab(cctx, cdp, s.targetID, s.browserContextID)
+		cancel()
+	}(oldest)
+	return true
 }
 
 func randomSessionID() string {
@@ -113,8 +125,12 @@ func firstNavigateURL(actions []InteractAction) string {
 
 // resumeSession prepares the kept session that the task names for another turn.
 func (r *Renderer) resumeSession(ctx context.Context, cdp *cdpConn, task Task) (*retainedSession, error) {
+	reqOwner := strings.TrimSpace(task.OwnerKey)
 	r.mu.Lock()
 	sess, ok := r.sessions[task.SessionID]
+	if ok && sess.ownerKey != "" && reqOwner != "" && sess.ownerKey != reqOwner {
+		ok = false
+	}
 	if ok {
 		if sess.inUse {
 			r.mu.Unlock()
@@ -322,6 +338,24 @@ func openTab(ctx context.Context, cdp *cdpConn, width, height int, keep, require
 // openSession opens a tab for a task that does not resume one, and sets up its viewport, user agent, caller headers
 // and tracker blocking.
 func (r *Renderer) openSession(ctx context.Context, cdp *cdpConn, task Task) (*retainedSession, error) {
+	ownerKey := strings.TrimSpace(task.OwnerKey)
+	if task.KeepSession && !task.CloseSession {
+		r.mu.Lock()
+		if ownerKey != "" && r.countSessionsByOwnerLocked(ownerKey) >= maxPerOwnerSessions {
+			if !r.evictOldestSessionForOwnerLocked(cdp, ownerKey) {
+				r.mu.Unlock()
+				return nil, ErrSessionPoolFull
+			}
+		}
+		if len(r.sessions) >= maxActiveSessions {
+			if !r.evictOldestSessionForOwnerLocked(cdp, ownerKey) {
+				r.mu.Unlock()
+				return nil, ErrSessionPoolFull
+			}
+		}
+		r.mu.Unlock()
+	}
+
 	width, height, pixelRatio := task.viewport()
 	contextID, targetID, cdpSessionID, err := openTab(ctx, cdp, width, height, task.KeepSession, r.remoteWS == "")
 	if err != nil {
@@ -342,6 +376,7 @@ func (r *Renderer) openSession(ctx context.Context, cdp *cdpConn, task Task) (*r
 	ua, lang := r.resolvedUserAgent(task)
 	sess := &retainedSession{
 		id:                   randomSessionID(),
+		ownerKey:             ownerKey,
 		inUse:                true,
 		browserContextID:     contextID,
 		targetID:             targetID,
@@ -437,10 +472,11 @@ func (r *Renderer) overrideUserAgent(ctx context.Context, cdp *cdpConn, cdpSessi
 }
 
 // leaveSession closes the session's tab at the end of a turn, or keeps it for the next one.
-func (r *Renderer) leaveSession(cdp *cdpConn, sess *retainedSession, closeIt bool) {
+// It reports whether the session was retained in the pool.
+func (r *Renderer) leaveSession(cdp *cdpConn, sess *retainedSession, closeIt bool) bool {
 	sess.clearUncommittedStepHeaders()
 	sess.clearStepContext()
-	if closeIt {
+	closeNow := func() {
 		sess.stopFetch()
 		r.mu.Lock()
 		sess.inUse = false
@@ -451,17 +487,37 @@ func (r *Renderer) leaveSession(cdp *cdpConn, sess *retainedSession, closeIt boo
 		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 		defer cancel()
 		closeTab(ctx, cdp, sess.targetID, sess.browserContextID)
-		return
+	}
+	if closeIt {
+		closeNow()
+		return false
 	}
 	r.mu.Lock()
-	defer r.mu.Unlock()
 	sess.inUse = false
 	if sess.closed {
-		return
+		r.mu.Unlock()
+		return false
 	}
-	if _, alreadyPresent := r.sessions[sess.id]; !alreadyPresent && len(r.sessions) >= maxActiveSessions {
-		r.evictOldestSessionLocked(cdp)
+	if _, alreadyPresent := r.sessions[sess.id]; !alreadyPresent {
+		if sess.ownerKey != "" {
+			for r.countSessionsByOwnerLocked(sess.ownerKey) >= maxPerOwnerSessions {
+				if !r.evictOldestSessionForOwnerLocked(cdp, sess.ownerKey) {
+					r.mu.Unlock()
+					closeNow()
+					return false
+				}
+			}
+		}
+		if len(r.sessions) >= maxActiveSessions {
+			if !r.evictOldestSessionForOwnerLocked(cdp, sess.ownerKey) {
+				r.mu.Unlock()
+				closeNow()
+				return false
+			}
+		}
 	}
 	sess.lastUsed = time.Now()
 	r.sessions[sess.id] = sess
+	r.mu.Unlock()
+	return true
 }

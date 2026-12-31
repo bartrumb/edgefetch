@@ -261,6 +261,7 @@ const interactSessionTTL = 3 * time.Minute
 type interactSessionEntry struct {
 	url              string
 	backendSessionID string
+	principalKey     string
 	siteID           string
 	expiresAt        time.Time
 }

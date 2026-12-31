@@ -10,29 +10,29 @@ import (
 func TestKeyOfTheCallerBeatsTheHubsOwn(t *testing.T) {
 	env := map[string]string{"DATA_GOV_API_KEY": "hub-key", "NASA_API_KEY": "hub-nasa-key"}
 	for _, c := range []struct {
-		name, adapter   string
-		keys, headers   string
-		env             map[string]string
-		wantKey, source string
-		setting         string
+		name, adapter, targetURL string
+		keys, headers            string
+		env                      map[string]string
+		wantKey, source          string
+		setting                  string
 	}{
-		{"shared provider", "regulations-gov", `{"api-data-gov":"mine"}`, ``, env, "mine", "caller", "DATA_GOV_API_KEY"},
-		{"setting name", "fec", `{"DATA_GOV_API_KEY":" mine "}`, ``, env, "mine", "caller", "DATA_GOV_API_KEY"},
-		{"adapter name", "fec", `{"FEC":"mine"}`, ``, env, "mine", "caller", "DATA_GOV_API_KEY"},
-		{"header of one provider", "fec", ``, `{"X-Data-Gov-Api-Key":"mine"}`, env, "mine", "caller", "DATA_GOV_API_KEY"},
-		{"header over field", "nasa-apis", `{"nasa-apis":"field"}`, `{"X-EdgeFetch-Api-Keys":"{\"nasa-apis\":\"header\"}"}`, env, "header", "caller", "NASA_API_KEY"},
-		{"malformed header", "nasa-apis", ``, `{"x-edgefetch-api-keys":"{not json"}`, env, "hub-nasa-key", "env", "NASA_API_KEY"},
-		{"not text", "nasa-apis", `{"nasa-apis":7}`, `[1]`, env, "hub-nasa-key", "env", "NASA_API_KEY"},
-		{"two lines", "nasa-apis", `{"nasa-apis":"a\nb"}`, ``, env, "hub-nasa-key", "env", "NASA_API_KEY"},
-		{"the hub's", "fec", `{"nasa-apis":"mine"}`, ``, env, "hub-key", "env", "DATA_GOV_API_KEY"},
-		{"demo", "nasa-apis", ``, ``, nil, "DEMO_KEY", "demo", "NASA_API_KEY"},
-		{"older setting", "state-legislatures", ``, ``, map[string]string{"LEGISCAN_API_KEY": "older"}, "older", "env", "LEGISCAN_API_KEY"},
-		{"first setting", "state-legislatures", ``, ``, map[string]string{"LEGISCAN_API_KEY": "older", "OPENSTATES_API_KEY": "first"}, "first", "env", "OPENSTATES_API_KEY"},
-		{"second host's setting", "usda-nass-fdc", ``, ``, map[string]string{"USDA_FDC_API_KEY": "fdc"}, "fdc", "env", "USDA_FDC_API_KEY"},
+		{"shared provider", "regulations-gov", "", `{"api-data-gov":"mine"}`, ``, env, "mine", "caller", "DATA_GOV_API_KEY"},
+		{"setting name", "fec", "", `{"DATA_GOV_API_KEY":" mine "}`, ``, env, "mine", "caller", "DATA_GOV_API_KEY"},
+		{"adapter name", "fec", "", `{"FEC":"mine"}`, ``, env, "mine", "caller", "DATA_GOV_API_KEY"},
+		{"header of one provider", "fec", "", ``, `{"X-Data-Gov-Api-Key":"mine"}`, env, "mine", "caller", "DATA_GOV_API_KEY"},
+		{"header over field", "nasa-apis", "", `{"nasa-apis":"field"}`, `{"X-EdgeFetch-Api-Keys":"{\"nasa-apis\":\"header\"}"}`, env, "header", "caller", "NASA_API_KEY"},
+		{"malformed header", "nasa-apis", "", ``, `{"x-edgefetch-api-keys":"{not json"}`, env, "hub-nasa-key", "env", "NASA_API_KEY"},
+		{"not text", "nasa-apis", "", `{"nasa-apis":7}`, `[1]`, env, "hub-nasa-key", "env", "NASA_API_KEY"},
+		{"two lines", "nasa-apis", "", `{"nasa-apis":"a\nb"}`, ``, env, "hub-nasa-key", "env", "NASA_API_KEY"},
+		{"the hub's", "fec", "", `{"nasa-apis":"mine"}`, ``, env, "hub-key", "env", "DATA_GOV_API_KEY"},
+		{"demo", "nasa-apis", "", ``, ``, nil, "DEMO_KEY", "demo", "NASA_API_KEY"},
+		{"second host's setting legiscan", "state-legislatures", "https://api.legiscan.com/?op=getBill", ``, ``, map[string]string{"LEGISCAN_API_KEY": "older"}, "older", "env", "LEGISCAN_API_KEY"},
+		{"first setting", "state-legislatures", "", ``, ``, map[string]string{"LEGISCAN_API_KEY": "older", "OPENSTATES_API_KEY": "first"}, "first", "env", "OPENSTATES_API_KEY"},
+		{"second host's setting", "usda-nass-fdc", "https://api.nal.usda.gov/fdc/v1/foods/search", ``, ``, map[string]string{"USDA_FDC_API_KEY": "fdc"}, "fdc", "env", "USDA_FDC_API_KEY"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			caller := OfficialAPICaller{APIKeys: json.RawMessage(c.keys), Headers: json.RawMessage(c.headers), Env: c.env}
-			got := PlanOfficialAPIKey(c.adapter, "", caller).WithoutStored
+			got := PlanOfficialAPIKey(c.adapter, c.targetURL, caller).WithoutStored
 			if !got.OK || got.APIKey != c.wantKey || got.Source != c.source || got.EnvKeyName != c.setting {
 				t.Fatalf("answer = %+v", got)
 			}

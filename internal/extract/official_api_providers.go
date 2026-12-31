@@ -76,14 +76,14 @@ var officialProviderSpecs = map[string]OfficialAPIKeyProviderSpec{
 		Provider:         "state-legislatures",
 		EnvKeyName:       "OPENSTATES_API_KEY",
 		VaultProvider:    "state-legislatures",
-		Aliases:          []string{"openstates", "legiscan", "OPENSTATES_API_KEY", "LEGISCAN_API_KEY"},
+		Aliases:          []string{"openstates", "OPENSTATES_API_KEY"},
 		DefaultInjection: &OfficialAPIKeyInjection{Kind: "header", Name: "X-API-KEY"},
 	},
 	"legiscan": {
 		Provider:         "legiscan",
 		EnvKeyName:       "LEGISCAN_API_KEY",
 		VaultProvider:    "legiscan",
-		Aliases:          []string{"LEGISCAN_API_KEY", "state-legislatures"},
+		Aliases:          []string{"LEGISCAN_API_KEY"},
 		DefaultInjection: &OfficialAPIKeyInjection{Kind: "query", Name: "key"},
 	},
 	"opencorporates": {
@@ -132,7 +132,7 @@ var officialProviderSpecs = map[string]OfficialAPIKeyProviderSpec{
 		Provider:         "usda-nass-fdc",
 		EnvKeyName:       "USDA_NASS_API_KEY",
 		VaultProvider:    "usda-nass-fdc",
-		Aliases:          []string{"USDA_NASS_API_KEY", "USDA_FDC_API_KEY"},
+		Aliases:          []string{"usda-nass", "USDA_NASS_API_KEY"},
 		DefaultInjection: &OfficialAPIKeyInjection{Kind: "query", Name: "api_key"},
 	},
 	"noaa-ncei-cdo": {
@@ -252,7 +252,7 @@ var officialProviderSpecs = map[string]OfficialAPIKeyProviderSpec{
 		Provider:         "twitch-kick",
 		EnvKeyName:       "TWITCH_API_TOKEN",
 		VaultProvider:    "twitch-kick",
-		Aliases:          []string{"TWITCH_API_TOKEN"},
+		Aliases:          []string{"twitch", "TWITCH_API_TOKEN"},
 		DefaultInjection: &OfficialAPIKeyInjection{Kind: "header", Name: "Authorization", Prefix: "Bearer "},
 	},
 	"usajobs": {
@@ -322,7 +322,7 @@ var officialProviderSpecs = map[string]OfficialAPIKeyProviderSpec{
 		Provider:         "trailforks-mtb-project",
 		EnvKeyName:       "TRAILFORKS_API_KEY",
 		VaultProvider:    "trailforks-mtb-project",
-		Aliases:          []string{"trailforks", "TRAILFORKS_API_KEY", "mtbproject", "mtb-project", "MTBPROJECT_API_KEY"},
+		Aliases:          []string{"trailforks", "TRAILFORKS_API_KEY"},
 		DefaultInjection: &OfficialAPIKeyInjection{Kind: "query", Name: "key"},
 	},
 	"strava-segments": {
@@ -413,7 +413,7 @@ var officialProviderSpecs = map[string]OfficialAPIKeyProviderSpec{
 		Provider:         "upcitemdb-barcodelookup",
 		EnvKeyName:       "UPCITEMDB_API_KEY",
 		VaultProvider:    "upcitemdb-barcodelookup",
-		Aliases:          []string{"upcitemdb", "UPCITEMDB_API_KEY", "barcodelookup", "BARCODELOOKUP_API_KEY"},
+		Aliases:          []string{"upcitemdb", "UPCITEMDB_API_KEY"},
 		DefaultInjection: &OfficialAPIKeyInjection{Kind: "header", Name: "user_key"},
 	},
 	"tmdb": {
@@ -448,7 +448,7 @@ var officialProviderSpecs = map[string]OfficialAPIKeyProviderSpec{
 		Provider:         "setlist-lastfm",
 		EnvKeyName:       "SETLISTFM_API_KEY",
 		VaultProvider:    "setlist-lastfm",
-		Aliases:          []string{"setlistfm", "setlist.fm", "SETLISTFM_API_KEY", "lastfm", "LASTFM_API_KEY"},
+		Aliases:          []string{"setlistfm", "setlist.fm", "SETLISTFM_API_KEY"},
 		DefaultInjection: &OfficialAPIKeyInjection{Kind: "header", Name: "x-api-key"},
 	},
 	"igdb": {
@@ -469,7 +469,7 @@ var officialProviderSpecs = map[string]OfficialAPIKeyProviderSpec{
 		Provider:         "market-quotes-pack",
 		EnvKeyName:       "ALPHAVANTAGE_API_KEY",
 		VaultProvider:    "market-quotes-pack",
-		Aliases:          []string{"alphavantage", "ALPHAVANTAGE_API_KEY", "polygon", "POLYGON_API_KEY", "massive", "MASSIVE_API_KEY", "tiingo", "TIINGO_API_KEY"},
+		Aliases:          []string{"alphavantage", "ALPHAVANTAGE_API_KEY"},
 		DefaultInjection: &OfficialAPIKeyInjection{Kind: "query", Name: "apikey"},
 	},
 	"ffiec-cdr": {
@@ -641,24 +641,28 @@ func ResolveOfficialAPIProviderSpecForURL(providerOrAdapter, targetURL string) O
 		if host == "quickstats.nass.usda.gov" {
 			out := base
 			out.EnvKeyName = "USDA_NASS_API_KEY"
-			out.Aliases = []string{"usda-nass", "USDA_NASS_API_KEY", "USDA_FDC_API_KEY"}
+			out.Aliases = []string{"usda-nass", "USDA_NASS_API_KEY"}
 			out.DefaultInjection = &OfficialAPIKeyInjection{Kind: "query", Name: "key"}
 			return out
 		}
 		if host == "api.nal.usda.gov" {
-			out := base
-			out.EnvKeyName = "USDA_FDC_API_KEY"
-			out.Aliases = []string{"usda-fdc", "USDA_FDC_API_KEY", "USDA_NASS_API_KEY"}
-			out.DefaultInjection = &OfficialAPIKeyInjection{Kind: "query", Name: "api_key"}
-			return out
+			return OfficialAPIKeyProviderSpec{
+				Provider:         "usda-fdc",
+				EnvKeyName:       "USDA_FDC_API_KEY",
+				VaultProvider:    "usda-fdc",
+				Aliases:          []string{"usda-fdc", "USDA_FDC_API_KEY"},
+				DefaultInjection: &OfficialAPIKeyInjection{Kind: "query", Name: "api_key"},
+			}
 		}
 	}
-	if base.Provider == "twitch-kick" && (host == "api.kick.com" || strings.HasSuffix(host, ".kick.com")) {
-		out := base
-		out.EnvKeyName = "KICK_API_TOKEN"
-		out.Aliases = []string{"kick", "KICK_API_TOKEN", "TWITCH_API_TOKEN"}
-		out.DefaultInjection = &OfficialAPIKeyInjection{Kind: "header", Name: "Authorization", Prefix: "Bearer "}
-		return out
+	if base.Provider == "twitch-kick" && (host == "kick.com" || host == "api.kick.com" || strings.HasSuffix(host, ".kick.com")) {
+		return OfficialAPIKeyProviderSpec{
+			Provider:         "kick",
+			EnvKeyName:       "KICK_API_TOKEN",
+			VaultProvider:    "kick",
+			Aliases:          []string{"kick", "KICK_API_TOKEN"},
+			DefaultInjection: &OfficialAPIKeyInjection{Kind: "header", Name: "Authorization", Prefix: "Bearer "},
+		}
 	}
 	return resolveProviderSpecForHost(base, host)
 }
@@ -693,7 +697,16 @@ func resolveProviderSpecForHost(base OfficialAPIKeyProviderSpec, host string) Of
 			}
 		}
 	}
-	if base.Provider == "upcitemdb-barcodelookup" && (host == "api.barcodelookup.com" || strings.HasSuffix(host, ".barcodelookup.com")) {
+	if base.Provider == "trailforks-mtb-project" && (host == "mtbproject.com" || strings.HasSuffix(host, ".mtbproject.com")) {
+		return OfficialAPIKeyProviderSpec{
+			Provider:         "mtb-project",
+			EnvKeyName:       "MTBPROJECT_API_KEY",
+			VaultProvider:    "mtb-project",
+			Aliases:          []string{"mtbproject", "mtb-project", "MTBPROJECT_API_KEY"},
+			DefaultInjection: &OfficialAPIKeyInjection{Kind: "query", Name: "key"},
+		}
+	}
+	if base.Provider == "upcitemdb-barcodelookup" && (host == "barcodelookup.com" || host == "api.barcodelookup.com" || strings.HasSuffix(host, ".barcodelookup.com")) {
 		return OfficialAPIKeyProviderSpec{
 			Provider:         "barcodelookup",
 			EnvKeyName:       "BARCODELOOKUP_API_KEY",
@@ -702,7 +715,7 @@ func resolveProviderSpecForHost(base OfficialAPIKeyProviderSpec, host string) Of
 			DefaultInjection: &OfficialAPIKeyInjection{Kind: "query", Name: "key"},
 		}
 	}
-	if base.Provider == "setlist-lastfm" && (host == "ws.audioscrobbler.com" || strings.HasSuffix(host, ".audioscrobbler.com")) {
+	if base.Provider == "setlist-lastfm" && (host == "last.fm" || strings.HasSuffix(host, ".last.fm") || host == "ws.audioscrobbler.com" || strings.HasSuffix(host, ".audioscrobbler.com")) {
 		return OfficialAPIKeyProviderSpec{
 			Provider:         "lastfm",
 			EnvKeyName:       "LASTFM_API_KEY",

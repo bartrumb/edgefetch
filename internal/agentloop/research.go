@@ -3,6 +3,7 @@ package agentloop
 import (
 	"encoding/json"
 	"fmt"
+	"net/url"
 	"slices"
 	"strings"
 	"unicode/utf8"
@@ -197,11 +198,13 @@ type Research struct {
 	Evidence []AgentEvidenceItem `json:"evidence,omitempty"`
 	Session  *browserSession     `json:"session,omitempty"`
 	// Artifacts are the stored pages of this run: the only ones it may read when constrained to its URLs.
-	Artifacts  []string `json:"artifacts,omitempty"`
-	Answer     string   `json:"answer,omitempty"`
-	HitBudget  bool     `json:"hitBudget,omitempty"`
-	TouchedMCP bool     `json:"touchedMcp,omitempty"`
-	SynthAt    int64    `json:"synthAt,omitempty"`
+	Artifacts             []string `json:"artifacts,omitempty"`
+	Answer                string   `json:"answer,omitempty"`
+	HitBudget             bool     `json:"hitBudget,omitempty"`
+	TouchedMCP            bool     `json:"touchedMcp,omitempty"`
+	TouchedPrivateData    bool     `json:"touchedPrivateData,omitempty"`
+	PrePrivateAllowedURLs []string `json:"prePrivateAllowedUrls,omitempty"`
+	SynthAt               int64    `json:"synthAt,omitempty"`
 
 	// Only for runs without a model: what is still to read, and whether the web was searched.
 	Queue    []LLMToolCall `json:"queue,omitempty"`
@@ -225,6 +228,9 @@ func StartResearch(in ResearchInput) (*Research, ResearchAction, *AgentRefusal) 
 	matches := FindRelevantAdapters(FindRelevantAdaptersInput{Query: in.Prompt, URLs: in.SeedURLs, Limit: 8, Routing: true})
 
 	r := &Research{In: in, Phase: phaseTurn, now: in.NowMs}
+	for _, seed := range in.SeedURLs {
+		r.rememberPublicURL(seed)
+	}
 	r.Record = AgentRunRecord{
 		ID: in.AgentID, UserID: in.UserID, ThreadID: in.AgentID, Status: StatusProcessing, Prompt: in.Prompt,
 		URLs: append([]string{}, in.SeedURLs...), StrictConstrainToURLs: in.StrictConstrainToURLs,
@@ -530,10 +536,62 @@ func (r *Research) private() bool {
 	return r.Record.ZeroDataRetention || r.Record.Visibility == "private"
 }
 
+func canonicalAllowedURL(raw string) string {
+	u, err := url.Parse(strings.TrimSpace(raw))
+	if err != nil || u.Hostname() == "" {
+		return ""
+	}
+	scheme := strings.ToLower(strings.TrimSpace(u.Scheme))
+	if scheme != "http" && scheme != "https" {
+		return ""
+	}
+	u.Scheme = scheme
+	u.Host = strings.ToLower(u.Host)
+	u.Fragment = ""
+	u.RawFragment = ""
+	if u.Path == "" {
+		u.Path = "/"
+	}
+	return u.String()
+}
+
+func (r *Research) rememberPublicURL(raw string) {
+	if r.TouchedPrivateData {
+		return
+	}
+	cu := canonicalAllowedURL(raw)
+	if cu == "" || len(r.PrePrivateAllowedURLs) >= 512 || slices.Contains(r.PrePrivateAllowedURLs, cu) {
+		return
+	}
+	r.PrePrivateAllowedURLs = append(r.PrePrivateAllowedURLs, cu)
+}
+
+func (r *Research) isAllowedAfterPrivateRead(target string) bool {
+	cu := canonicalAllowedURL(target)
+	if cu == "" {
+		return false
+	}
+	if slices.Contains(r.PrePrivateAllowedURLs, cu) {
+		return true
+	}
+	for _, seed := range r.In.SeedURLs {
+		if canonicalAllowedURL(seed) == cu {
+			return true
+		}
+	}
+	return false
+}
+
+// touchPrivateData marks the run private and restricts later outbound fetches to exact URLs seen before private data entered context.
+func (r *Research) touchPrivateData() {
+	r.TouchedPrivateData = true
+	r.Record.Visibility = "private"
+}
+
 // touchMCP marks the run private: it holds text from the caller's own servers.
 func (r *Research) touchMCP() {
 	r.TouchedMCP = true
-	r.Record.Visibility = "private"
+	r.touchPrivateData()
 }
 
 func (r *Research) route(id string) {

@@ -303,7 +303,7 @@ func (r *serverRun) newHandler(boundAddr net.Addr) http.Handler {
 		}
 		return crawl.NewAuthenticatedHandler(r.crawler, r.allow, r.callerToken, srvOpts)
 	}
-	r.goHub = hub.NewServer(r.hubConfig())
+	r.goHub = hub.NewServer(r.hubConfig(boundAddr))
 	if err := r.goHub.AuthSetupError(); err != nil {
 		r.log.Error("hub_not_started", slog.String("error", "sign-in setup failed: "+err.Error()))
 		return nil
@@ -311,20 +311,28 @@ func (r *serverRun) newHandler(boundAddr net.Addr) http.Handler {
 	return r.goHub
 }
 
-func (r *serverRun) hubConfig() hub.Config {
+func (r *serverRun) hubConfig(boundAddr net.Addr) hub.Config {
 	getenv := r.deps.getenv
 	operatorTr := r.hubTr
 	if r.addon != nil {
 		operatorTr = newCrawlTransport(90*time.Second, 2)
 		configureOriginHTTPProtocol(operatorTr, originHTTP2Enabled(getenv))
 	}
+	allowedLoopbackPort := ""
+	if strings.TrimSpace(r.callerToken) == "" && strings.TrimSpace(r.mcpToken) == "" && !r.allowUnauth {
+		if tcpAddr, ok := boundAddr.(*net.TCPAddr); ok && tcpAddr.Port > 0 {
+			allowedLoopbackPort = strconv.Itoa(tcpAddr.Port)
+		}
+	}
 	return hub.Config{
-		CallerToken: r.callerToken,
-		McpToken:    r.mcpToken,
-		AgentToken:  r.sharedAgentToken,
-		AgentTokens: r.siteTokens,
-		PeerURLs:    splitCSV(getenv("EDGEFETCH_PEERS")),
-		PeerToken:   firstNonEmpty(getenv("EDGEFETCH_PEER_TOKEN"), r.callerToken),
+		CallerToken:         r.callerToken,
+		McpToken:            r.mcpToken,
+		AgentToken:          r.sharedAgentToken,
+		AgentTokens:         r.siteTokens,
+		AllowedLoopbackPort: allowedLoopbackPort,
+		AllowLoopbackMCP:    isTruthyEnv(getenv("EDGEFETCH_ALLOW_LOOPBACK_MCP")),
+		PeerURLs:            splitCSV(getenv("EDGEFETCH_PEERS")),
+		PeerToken:           firstNonEmpty(getenv("EDGEFETCH_PEER_TOKEN"), r.callerToken),
 		OperatorClient: &http.Client{
 			Timeout:   35 * time.Second,
 			Transport: operatorTr,

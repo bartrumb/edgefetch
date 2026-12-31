@@ -247,7 +247,7 @@ func classifyRemoteAddr(addr net.Addr) (ip string, isLoopback bool) {
 	if !ok {
 		return "127.0.0.1", true
 	}
-	return parsed.String(), parsed.IsLoopback()
+	return publichost.RateLimitKey(parsed), parsed.IsLoopback()
 }
 
 // ResolveClientIP extracts the canonical client IP (or IPv6 /64 prefix) for rate limiting and audit logging.

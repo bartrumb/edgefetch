@@ -35,6 +35,21 @@ func (r *Research) plan(tc LLMToolCall) (*ResearchCall, *ToolResultInput) {
 		return nil, &ToolResultInput{ToolName: tc.Name, Content: compactJSON(body)}
 	}
 	outside := map[string]any{"error": "url_outside_strict_constraint", "allowedUrls": r.In.SeedURLs}
+	privateRestricted := func() (*ResearchCall, *ToolResultInput) {
+		return refuse(map[string]any{
+			"error":   "egress_restricted_after_private_read",
+			"message": "Arbitrary URL fetches and external searches are disabled after private collection, artifact, or MCP data has been read; only seed URLs or exact URLs discovered earlier in this run may be fetched.",
+		})
+	}
+	checkTarget := func(target string) (*ResearchCall, *ToolResultInput) {
+		if !IsURLAllowedByConstraint(target, r.In.SeedURLs, r.In.StrictConstrainToURLs) {
+			return refuse(outside)
+		}
+		if r.TouchedPrivateData && !r.isAllowedAfterPrivateRead(target) {
+			return privateRestricted()
+		}
+		return nil, nil
+	}
 
 	switch tc.Name {
 	case "find_extractors":
@@ -43,6 +58,9 @@ func (r *Research) plan(tc LLMToolCall) (*ResearchCall, *ToolResultInput) {
 	case "web_search":
 		if r.In.StrictConstrainToURLs {
 			return refuse(map[string]any{"error": "strictConstrainToURLs is active; web_search is disabled."})
+		}
+		if r.TouchedPrivateData {
+			return privateRestricted()
 		}
 		query := r.queryOr(args)
 		if r.In.SafeSearch {
@@ -60,6 +78,9 @@ func (r *Research) plan(tc LLMToolCall) (*ResearchCall, *ToolResultInput) {
 		if r.In.StrictConstrainToURLs {
 			return refuse(map[string]any{"error": "strictConstrainToURLs is active; search_jobs is disabled."})
 		}
+		if r.TouchedPrivateData {
+			return privateRestricted()
+		}
 		if r.pageBudgetSpent() {
 			return refuse(pageBudgetError)
 		}
@@ -72,8 +93,8 @@ func (r *Research) plan(tc LLMToolCall) (*ResearchCall, *ToolResultInput) {
 
 	case "map_site":
 		target := stringArg(args, "url")
-		if !r.allowed(target) {
-			return refuse(outside)
+		if _, ref := checkTarget(target); ref != nil {
+			return nil, ref
 		}
 		call.Op, call.Payload = "map", map[string]any{"url": target, "limit": intArg(args, "limit", 30, 1, 60)}
 		if s := stringArg(args, "search"); s != "" {
@@ -82,8 +103,8 @@ func (r *Research) plan(tc LLMToolCall) (*ResearchCall, *ToolResultInput) {
 
 	case "scrape_url":
 		target := stringArg(args, "url")
-		if !r.allowed(target) {
-			return refuse(outside)
+		if _, ref := checkTarget(target); ref != nil {
+			return nil, ref
 		}
 		if r.pageBudgetSpent() {
 			return refuse(pageBudgetError)
@@ -111,15 +132,32 @@ func (r *Research) plan(tc LLMToolCall) (*ResearchCall, *ToolResultInput) {
 		if target == "" && r.Session == nil {
 			return refuse(map[string]any{"error": "missing_url", "message": "url is required on the first interact_browser call."})
 		}
-		if target != "" && !r.allowed(target) {
-			return refuse(outside)
+		if target != "" {
+			if _, ref := checkTarget(target); ref != nil {
+				return nil, ref
+			}
 		}
 		if r.pageBudgetSpent() {
 			return refuse(pageBudgetError)
 		}
 		actions, _ := args["actions"].([]any)
+		if r.TouchedPrivateData {
+			for _, item := range actions {
+				m, ok := item.(map[string]any)
+				if !ok || m == nil {
+					continue
+				}
+				kind := strings.ToLower(strings.TrimSpace(stringArg(m, "type")))
+				if kind == "navigate" || kind == "goto" {
+					if navURL := stringArg(m, "url"); navURL != "" && !r.isAllowedAfterPrivateRead(navURL) {
+						return privateRestricted()
+					}
+				}
+			}
+		}
+		safeActions := FilterSafeAgentBrowserActions(actions)
 		call.Op, call.Payload = "interact", map[string]any{
-			"keepSession": true, "actions": FilterSafeAgentBrowserActions(actions), "formats": []any{"markdown"},
+			"keepSession": true, "actions": safeActions, "formats": []any{"markdown"},
 		}
 		if r.Session != nil {
 			call.Payload["sessionId"] = r.Session.ID
@@ -138,6 +176,10 @@ func (r *Research) plan(tc LLMToolCall) (*ResearchCall, *ToolResultInput) {
 			return refuse(map[string]any{"ok": false, "error": "artifacts_not_configured"})
 		case r.In.StrictConstrainToURLs && !slices.Contains(r.Artifacts, artifactKey(id)):
 			return refuse(map[string]any{"ok": false, "status": 403, "error": "artifact_out_of_scope"})
+		}
+		if !slices.Contains(r.Artifacts, artifactKey(id)) {
+			r.touchPrivateData()
+			call.KeepNothing = true
 		}
 		call.Op, call.Payload = tc.Name, map[string]any{}
 		if tc.Name == "search_artifact" {
@@ -162,6 +204,8 @@ func (r *Research) plan(tc LLMToolCall) (*ResearchCall, *ToolResultInput) {
 		if !r.In.HasSearchCollection {
 			return refuse(map[string]any{"error": "unknown_tool"})
 		}
+		r.touchPrivateData()
+		call.KeepNothing = true
 		collection := stringArg(args, "collectionId")
 		if collection == "" {
 			collection = "default"
@@ -218,7 +262,13 @@ func (r *Research) pageBudgetSpent() bool {
 }
 
 func (r *Research) allowed(target string) bool {
-	return IsURLAllowedByConstraint(target, r.In.SeedURLs, r.In.StrictConstrainToURLs)
+	if !IsURLAllowedByConstraint(target, r.In.SeedURLs, r.In.StrictConstrainToURLs) {
+		return false
+	}
+	if r.TouchedPrivateData {
+		return r.isAllowedAfterPrivateRead(target)
+	}
+	return true
 }
 
 func (r *Research) queryOr(args map[string]any) string {
@@ -267,6 +317,7 @@ func (r *Research) read(tc LLMToolCall, call ResearchCall, reply ResearchReply) 
 		for _, l := range anySlice(reply.Body["links"]) {
 			if s, ok := l.(string); ok && r.allowed(s) {
 				links = append(links, s)
+				r.rememberPublicURL(s)
 			}
 		}
 		out.Content = indentedJSON(map[string]any{"url": call.Payload["url"], "links": links[:min(maxLinksShown, len(links))]})
@@ -344,6 +395,7 @@ func (r *Research) readSearch(body, preview map[string]any) string {
 		hits = append(hits, h)
 		if h.URL != "" {
 			urls = append(urls, h.URL)
+			r.rememberPublicURL(h.URL)
 		}
 	}
 	for _, m := range FindRelevantAdapters(FindRelevantAdaptersInput{Query: r.In.Prompt, URLs: urls, Limit: 5, Routing: true}) {
@@ -375,6 +427,10 @@ func (r *Research) readPage(out *ToolResultInput, call ResearchCall, reply Resea
 	if final := stringArg(body, "finalUrl", "url"); final != "" && !r.allowed(final) {
 		out.OK, out.Content = false, compactJSON(map[string]any{"error": "url_outside_strict_constraint", "allowedUrls": r.In.SeedURLs})
 		return
+	}
+	r.rememberPublicURL(target)
+	if final := stringArg(body, "finalUrl", "url"); final != "" {
+		r.rememberPublicURL(final)
 	}
 	page := stringArg(body, "markdown")
 	title, adapter := pageTitle(body), stringArg(body, "extractorId")

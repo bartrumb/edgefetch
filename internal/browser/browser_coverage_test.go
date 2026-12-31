@@ -535,6 +535,108 @@ func TestRendererHelpersHeadersEnvSnapAndHostPolicy(t *testing.T) {
 	}{ReferrerPolicy: "no-referrer"}}) {
 		t.Fatal("expected pausedRequest referrerPolicy=no-referrer to be recognized")
 	}
+	sNoRef.noteNetworkRequestWillBeSent(json.RawMessage(`{"requestId":"net-noreferrer","request":{"referrerPolicy":"noreferrer"}}`))
+	if !sNoRef.isNoReferrerRequestLocked(&pausedRequest{NetworkID: "net-noreferrer"}) {
+		t.Fatal("expected Network.requestWillBeSent referrerPolicy=noreferrer to be tracked")
+	}
+	sNoRef.noteNetworkRequestWillBeSent(json.RawMessage(`{"requestId":"net-empty-ref","request":{"headers":{"User-Agent":"Test","Referer":""}}}`))
+	if !sNoRef.isNoReferrerRequestLocked(&pausedRequest{NetworkID: "net-empty-ref"}) {
+		t.Fatal("expected Network.requestWillBeSent with non-empty headers and empty Referer to be tracked")
+	}
+	sNoRef.noteNetworkRequestWillBeSent(json.RawMessage(`{"requestId":"net-omit-ref","request":{"headers":{"User-Agent":"Test"}}}`))
+	if !sNoRef.isNoReferrerRequestLocked(&pausedRequest{NetworkID: "net-omit-ref"}) {
+		t.Fatal("expected Network.requestWillBeSent with non-empty headers and omitted Referer to be tracked")
+	}
+	sNoRef.noteNetworkRequestWillBeSent(json.RawMessage(`{"requestId":"net-no-hdrs"}`))
+	if sNoRef.isNoReferrerRequestLocked(&pausedRequest{NetworkID: "net-no-hdrs"}) {
+		t.Fatal("expected Network.requestWillBeSent with omitted headers not to be marked no-referrer")
+	}
+	sNoRef.noteNetworkRequestWillBeSent(json.RawMessage(`{"requestId":"net-has-ref","request":{"headers":{"Referer":"https://victim.test/start"}}}`))
+	if sNoRef.isNoReferrerRequestLocked(&pausedRequest{NetworkID: "net-has-ref"}) {
+		t.Fatal("expected Network.requestWillBeSent with non-empty Referer not to be marked no-referrer")
+	}
+
+	// Step-1 CDP ordering race: awaitLoaderProof waits for Network.requestWillBeSent and decides based on its metadata.
+	raceCases := []struct {
+		name      string
+		netEvent  string
+		wantAllow bool
+	}{
+		{
+			name:      "no_referrer_policy",
+			netEvent:  `{"requestId":"net-race","loaderId":"ldr-1","documentURL":"https://victim.test/start","request":{"referrerPolicy":"no-referrer","headers":{"Referer":"https://victim.test/start"}}}`,
+			wantAllow: false,
+		},
+		{
+			name:      "empty_referer_header",
+			netEvent:  `{"requestId":"net-race","loaderId":"ldr-1","documentURL":"https://victim.test/start","request":{"headers":{"User-Agent":"Test","Referer":""}}}`,
+			wantAllow: false,
+		},
+		{
+			name:      "omitted_referer_header",
+			netEvent:  `{"requestId":"net-race","loaderId":"ldr-1","documentURL":"https://victim.test/start","request":{"headers":{"User-Agent":"Test"}}}`,
+			wantAllow: false,
+		},
+		{
+			name:      "cross_origin_initiator_taint",
+			netEvent:  `{"requestId":"net-race","loaderId":"ldr-1","documentURL":"https://victim.test/start","initiator":{"type":"script","url":"https://evil.test/x.js"},"request":{"headers":{"Referer":"https://victim.test/start"}}}`,
+			wantAllow: false,
+		},
+		{
+			name:      "same_origin_proven",
+			netEvent:  `{"requestId":"net-race","loaderId":"ldr-1","documentURL":"https://victim.test/start","request":{"referrerPolicy":"strict-origin-when-cross-origin","headers":{"Referer":"https://victim.test/start"}}}`,
+			wantAllow: true,
+		},
+	}
+	for _, tc := range raceCases {
+		t.Run("step1_cdp_race_"+tc.name, func(t *testing.T) {
+			rs := &retainedSession{
+				initialOrigin:     initOrigin,
+				mainFrameID:       "main-f",
+				committedLoaderID: "ldr-1",
+				committedDocURL:   "https://victim.test/start",
+				hasExtraHeaders:   true,
+				extraHeaders:      map[string]string{"Authorization": "Bearer RACE_SECRET"},
+				stopFetchCh:       make(chan struct{}),
+			}
+			req := pausedRequest{
+				RequestID:    "fetch-race",
+				NetworkID:    "net-race",
+				FrameID:      "main-f",
+				ResourceType: "Image",
+				sameOrigin:   true,
+				chainOK:      true,
+				Request: struct {
+					URL            string         `json:"url"`
+					Method         string         `json:"method"`
+					Headers        map[string]any `json:"headers"`
+					ReferrerPolicy string         `json:"referrerPolicy"`
+				}{
+					URL:     "https://victim.test/api/img",
+					Method:  "GET",
+					Headers: map[string]any{"Referer": "https://victim.test/start"},
+				},
+			}
+			resCh := make(chan map[string]string, 1)
+			go func() {
+				hdrs, stopped := rs.awaitLoaderProof(&req)
+				if stopped {
+					resCh <- nil
+					return
+				}
+				resCh <- hdrs
+			}()
+			time.Sleep(5 * time.Millisecond)
+			rs.noteNetworkRequestWillBeSent(json.RawMessage(tc.netEvent))
+			got := <-resCh
+			if tc.wantAllow && got["Authorization"] != "Bearer RACE_SECRET" {
+				t.Fatalf("%s: expected caller headers, got %+v", tc.name, got)
+			}
+			if !tc.wantAllow && len(got) != 0 {
+				t.Fatalf("%s: expected caller headers denied, got %+v", tc.name, got)
+			}
+		})
+	}
 
 	// handleRequestPaused invalid JSON / empty RequestID.
 	sTmp.handleRequestPaused(nil, json.RawMessage("{bad"))

@@ -134,7 +134,7 @@ func hasNonEmptyRefererHeader(hdrs map[string]any) bool {
 }
 
 // loaderProofWait is how long a subresource waits for the event that names the document it belongs to.
-const loaderProofWait = 25 * time.Millisecond
+const loaderProofWait = 100 * time.Millisecond
 
 // pausedRequest is a Fetch.requestPaused event raised at the request stage.
 type pausedRequest struct {
@@ -287,10 +287,11 @@ func (s *retainedSession) handleRequestPaused(cdp *cdpConn, rawParams json.RawMe
 		}
 	case req.isDoc:
 	case s.isTrustedSubresourceLocked(&req):
-		// After a step rotation, even to the same URL, neither `Origin` nor `Referer` (which page scripts can set)
-		// tells the new document from a `keepalive` fetch sent by the old one as it unloads. Only the loaderId does,
-		// and its event may still be on the way, so wait for it outside the CDP read loop.
-		needsLoaderProof = (s.stepRotated || len(s.staleStepDocURLs) > 0) && req.loaderID == ""
+		// Neither `Origin` nor `Referer` (which page scripts can set, and which CDP Fetch.requestPaused can include
+		// before Chromium's network stack strips it for `no-referrer`) reliably proves provenance on its own: after a
+		// step rotation a `keepalive` fetch from the old document shares them, and on Step 1 Fetch.requestPaused can
+		// arrive before Network.requestWillBeSent carries loaderId, referrerPolicy, stripped headers, or taint metadata.
+		needsLoaderProof = (s.stepRotated || len(s.staleStepDocURLs) > 0 || req.NetworkID != "") && req.loaderID == ""
 		inject = !needsLoaderProof
 	}
 	if inject && (len(headers) > 0 || req.isMainDoc) {
@@ -433,8 +434,13 @@ func (s *retainedSession) isTaintedNetRequestLocked(req *pausedRequest) bool {
 	return (req.NetworkID != "" && s.taintedNetReqs[req.NetworkID]) || s.taintedNetReqs[req.RequestID]
 }
 
+func isNoReferrerPolicy(policy string) bool {
+	p := strings.TrimSpace(policy)
+	return strings.EqualFold(p, "no-referrer") || strings.EqualFold(p, "noreferrer")
+}
+
 func (s *retainedSession) isNoReferrerRequestLocked(req *pausedRequest) bool {
-	return strings.EqualFold(strings.TrimSpace(req.Request.ReferrerPolicy), "no-referrer") ||
+	return isNoReferrerPolicy(req.Request.ReferrerPolicy) ||
 		(req.NetworkID != "" && s.noReferrerReqs[req.NetworkID]) ||
 		s.noReferrerReqs[req.RequestID]
 }
@@ -543,7 +549,7 @@ func (s *retainedSession) awaitLoaderProof(req *pausedRequest) (headers map[stri
 	for {
 		s.mu.Lock()
 		loaderID := s.lookupReqLoaderLocked(req.NetworkID, req.RequestID)
-		if loaderID != "" || time.Now().After(deadline) {
+		if (loaderID != "" && s.committedLoaderID != "") || s.isNoReferrerRequestLocked(req) || s.isTaintedNetRequestLocked(req) || time.Now().After(deadline) {
 			headers = s.headersForProvenLoaderLocked(req, loaderID)
 			s.mu.Unlock()
 			return headers, false
@@ -586,9 +592,6 @@ func (s *retainedSession) headersForProvenLoaderLocked(req *pausedRequest, loade
 		!hasPositiveSameOriginProofWithPolicy(req.Request.Headers, req.noReferrer, s.initialOrigin) {
 		return nil
 	}
-	if s.injectedReqs == nil || len(s.injectedReqs) >= maxSessionNetEntries {
-		s.injectedReqs = make(map[string]bool)
-	}
-	s.injectedReqs[req.RequestID] = true
+	s.rememberInjectedLocked(req.RequestID)
 	return s.extraHeaders
 }

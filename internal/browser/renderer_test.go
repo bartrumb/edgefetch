@@ -1686,11 +1686,13 @@ func TestLiveHeadlessChromeNestedSubframeNoReferrerAndPositiveControls(t *testin
 	acquireLiveChromeSlot(t)
 
 	type hitRecord struct {
-		Host   string
-		Path   string
-		Auth   string
-		Cookie string
-		APIKey string
+		Host    string
+		Path    string
+		Auth    string
+		Cookie  string
+		APIKey  string
+		Referer string
+		Origin  string
 	}
 	var (
 		mu   sync.Mutex
@@ -1699,11 +1701,13 @@ func TestLiveHeadlessChromeNestedSubframeNoReferrerAndPositiveControls(t *testin
 	recordHit := func(r *http.Request) {
 		mu.Lock()
 		hits = append(hits, hitRecord{
-			Host:   r.Host,
-			Path:   r.URL.Path,
-			Auth:   r.Header.Get("Authorization"),
-			Cookie: r.Header.Get("Cookie"),
-			APIKey: r.Header.Get("X-API-Key"),
+			Host:    r.Host,
+			Path:    r.URL.Path,
+			Auth:    r.Header.Get("Authorization"),
+			Cookie:  r.Header.Get("Cookie"),
+			APIKey:  r.Header.Get("X-API-Key"),
+			Referer: r.Header.Get("Referer"),
+			Origin:  r.Header.Get("Origin"),
 		})
 		mu.Unlock()
 	}

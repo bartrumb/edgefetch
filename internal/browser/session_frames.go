@@ -200,6 +200,10 @@ func (s *retainedSession) noteFrameNavigated(rawParams json.RawMessage) {
 		s.sawUninjectedSubdoc = true
 		s.frameTainted = map[string]bool{ev.Frame.ID: true}
 	}
+	if s.netNotifyCh != nil {
+		close(s.netNotifyCh)
+		s.netNotifyCh = nil
+	}
 	s.mu.Unlock()
 }
 
@@ -329,7 +333,8 @@ func (s *retainedSession) noteNetworkRequestWillBeSent(rawParams json.RawMessage
 		Type        string `json:"type"`
 		DocumentURL string `json:"documentURL"`
 		Request     struct {
-			ReferrerPolicy string `json:"referrerPolicy"`
+			ReferrerPolicy string         `json:"referrerPolicy"`
+			Headers        map[string]any `json:"headers"`
 		} `json:"request"`
 		Initiator struct {
 			Type string `json:"type"`
@@ -343,7 +348,8 @@ func (s *retainedSession) noteNetworkRequestWillBeSent(rawParams json.RawMessage
 	docOrigin := canonicalURLOrigin(ev.DocumentURL)
 	rawInitURL := strings.TrimSpace(ev.Initiator.URL)
 	initURLOrigin := canonicalURLOrigin(rawInitURL)
-	isNoReferrer := strings.EqualFold(strings.TrimSpace(ev.Request.ReferrerPolicy), "no-referrer")
+	isNoReferrer := isNoReferrerPolicy(ev.Request.ReferrerPolicy) ||
+		(len(ev.Request.Headers) > 0 && !hasNonEmptyRefererHeader(ev.Request.Headers))
 
 	s.mu.Lock()
 	if ev.LoaderID != "" || docClean != "" || strings.EqualFold(ev.Initiator.Type, "script") || rawInitURL != "" || isNoReferrer {

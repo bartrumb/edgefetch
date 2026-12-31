@@ -2116,6 +2116,9 @@ func runStepPipeline(initial any, steps []StepSpec, activeObj map[string]any, va
 		case "demoteH1":
 			cur = capScalarOutput(demoteLeadingMarkdownH1(ScalarToString(cur)))
 
+		case "demoteHeadings":
+			cur = capScalarOutput(demoteMarkdownHeadingsToH3(ScalarToString(cur)))
+
 		case "htmlToMd":
 			convOpts := opts
 			if st.NoImages && opts.HTMLToMarkdownNoImages != nil {

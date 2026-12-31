@@ -87,6 +87,7 @@ routes:
           steps:
             - op: htmlToMd
               publicHttpsImagesOnly: true
+            - op: demoteHeadings
             - op: trim
       emit:
         titleTemplate: "{name} v{ver} (Rust Crate)"
@@ -222,6 +223,7 @@ routes:
           steps:
             - op: htmlToMd
               publicHttpsImagesOnly: true
+            - op: demoteHeadings
             - op: trim
       emit:
         titleTemplate: "{name} v{ver} (Rust Crate)"

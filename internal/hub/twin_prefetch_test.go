@@ -130,38 +130,44 @@ func TestResolvePreFetchTwinCompanionTrustedRedirect(t *testing.T) {
 	crateJSON := `{"crate":{"name":"serde","max_stable_version":"1.0.230","description":"Serialization framework","downloads":100},"versions":[{"num":"1.0.230","license":"MIT","rust_version":"1.71","created_at":"2026-12-08T00:00:00Z"}]}`
 	readmeHTML := `<p><strong>Serde is a framework for serializing Rust data structures.</strong></p>`
 
-	runWithFinal := func(companionFinal string) (*PreFetchTwinDoc, bool, string) {
+	runWithFinal := func(companionFinal string) (*PreFetchTwinDoc, bool, string, int, int) {
 		var companionRedirectsTo string
+		primaryRetries, companionRetries := -1, -1
 		fetch := func(_ context.Context, call crawl.FetchCall) (crawl.FetchReply, string, error) {
 			req := call.Requests[0]
 			switch req.URL {
 			case "https://crates.io/api/v1/crates/serde":
+				primaryRetries = call.Options.Retries
 				return crawl.FetchReply{Results: []crawl.Result{{URL: req.URL, FinalURL: req.URL, Status: http.StatusOK, Outcome: classify.OutcomeOK, Body: crateJSON}}}, "fake", nil
 			case "https://crates.io/api/v1/crates/serde/1.0.230/readme":
 				companionRedirectsTo = req.RedirectsTo
+				companionRetries = call.Options.Retries
 				return crawl.FetchReply{Results: []crawl.Result{{URL: req.URL, FinalURL: companionFinal, Status: http.StatusOK, Outcome: classify.OutcomeOK, Body: readmeHTML}}}, "fake", nil
 			default:
 				return crawl.FetchReply{Results: []crawl.Result{{URL: req.URL, Status: http.StatusNotFound, Outcome: classify.OutcomeNotFound}}}, "fake", nil
 			}
 		}
 		doc, ok := ResolvePreFetchTwin(context.Background(), "https://crates.io/crates/serde", nil, fetch, nil)
-		return doc, ok, companionRedirectsTo
+		return doc, ok, companionRedirectsTo, primaryRetries, companionRetries
 	}
 
 	// Trusted subdomain redirect (crates.io -> static.crates.io) must succeed and splice ## README.
-	doc, ok, redirectsTo := runWithFinal("https://static.crates.io/readmes/serde/serde-1.0.230.html")
+	doc, ok, redirectsTo, primaryRetries, companionRetries := runWithFinal("https://static.crates.io/readmes/serde/serde-1.0.230.html")
 	if !ok || doc == nil {
 		t.Fatalf("expected crates-io twin to succeed: ok=%v doc=%+v", ok, doc)
 	}
 	if redirectsTo != "crates-io" {
 		t.Fatalf("companion RedirectsTo = %q, want %q", redirectsTo, "crates-io")
 	}
+	if primaryRetries != 1 || companionRetries != 1 {
+		t.Fatalf("expected 1 transient retry on GET twin/companion, got primary=%d companion=%d", primaryRetries, companionRetries)
+	}
 	if !strings.Contains(doc.Markdown, "## README") || !strings.Contains(doc.Markdown, "Serde is a framework for serializing Rust data structures.") {
 		t.Fatalf("expected static.crates.io companion README in output:\n%s", doc.Markdown)
 	}
 
 	// Untrusted external redirect must be rejected while serving the primary crate doc.
-	docBad, okBad, _ := runWithFinal("https://evil.example.com/readme.html")
+	docBad, okBad, _, _, _ := runWithFinal("https://evil.example.com/readme.html")
 	if !okBad || docBad == nil {
 		t.Fatalf("expected primary crates-io doc even when companion redirect is untrusted")
 	}

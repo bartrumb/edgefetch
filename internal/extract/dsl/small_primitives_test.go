@@ -309,3 +309,51 @@ func FuzzSanitizeUntrusted(f *testing.F) {
 		}
 	})
 }
+
+func TestDemoteMarkdownHeadingsToH3(t *testing.T) {
+	in := strings.Join([]string{
+		"# Title",
+		"",
+		"## Install",
+		"",
+		"### Details",
+		"",
+		"##### Deep",
+		"",
+		"```rust",
+		"# comment stays H1",
+		"#[derive(Serialize)]",
+		"```",
+		"",
+		"~~~sh",
+		"# shell comment stays H1",
+		"~~~",
+	}, "\n")
+	want := strings.Join([]string{
+		"### Title",
+		"",
+		"#### Install",
+		"",
+		"##### Details",
+		"",
+		"###### Deep",
+		"",
+		"```rust",
+		"# comment stays H1",
+		"#[derive(Serialize)]",
+		"```",
+		"",
+		"~~~sh",
+		"# shell comment stays H1",
+		"~~~",
+	}, "\n")
+	if got := demoteMarkdownHeadingsToH3(in); got != want {
+		t.Fatalf("H1 doc demotion mismatch:\ngot:\n%s\nwant:\n%s", got, want)
+	}
+	if got := demoteMarkdownHeadingsToH3("## Sec\n\n### Sub"); got != "### Sec\n\n#### Sub" {
+		t.Fatalf("H2-only demotion mismatch: %q", got)
+	}
+	if got := demoteMarkdownHeadingsToH3("### Already\n\n#### Nested"); got != "### Already\n\n#### Nested" {
+		t.Fatalf("H3-only doc must stay unchanged: %q", got)
+	}
+}

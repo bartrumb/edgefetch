@@ -262,8 +262,12 @@ func fetchTwinURL(ctx context.Context, cand twinCandidate, pageURL, fetchURL str
 	if hasKeyed {
 		rep, via = crawl.FetchReply{Results: []crawl.Result{keyedRes}}, "hub:official-api"
 	} else {
+		retries := 0
+		if req.Method == "" || req.Method == http.MethodGet {
+			retries = 1
+		}
 		rep, via, err = fetch(twinCtx, crawl.FetchCall{
-			MaxSeconds: 45, Options: crawl.Options{Concurrency: 1, IncludeBody: true, MaxBytes: 8 << 20, RespectRobots: crawl.Bool(true)},
+			MaxSeconds: 45, Options: crawl.Options{Concurrency: 1, IncludeBody: true, MaxBytes: 8 << 20, Retries: retries, RespectRobots: crawl.Bool(true)},
 			Requests: []crawl.Request{req},
 		})
 	}
@@ -411,7 +415,7 @@ func fetchTwinCompanion(ctx context.Context, cand twinCandidate, allow func(*url
 		redirectsTo = cand.id
 	}
 	rep, _, err := fetch(ctx, crawl.FetchCall{
-		MaxSeconds: 20, Options: crawl.Options{Concurrency: 1, IncludeBody: true, MaxBytes: cand.companionMaxBytes, RespectRobots: crawl.Bool(true)},
+		MaxSeconds: 20, Options: crawl.Options{Concurrency: 1, IncludeBody: true, MaxBytes: cand.companionMaxBytes, Retries: 1, RespectRobots: crawl.Bool(true)},
 		Requests: []crawl.Request{{ID: "twin-companion-1", URL: cand.companionURL, Kind: classify.KindText, Accept: cand.companionAccept, RedirectsTo: redirectsTo}},
 	})
 	if err != nil || len(rep.Results) == 0 {

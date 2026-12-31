@@ -840,7 +840,7 @@ type StepSpec struct {
 	// Op is one of:
 	//   "parseJson", "path", "resolveUrl",
 	//   "split", "join", "replaceLiteral", "trimPrefix", "trimSuffix", "stripFrontmatter",
-	//   "truncate", "case", "slugToTitle", "urlSlugTitle", "trim", "stripTags", "stripLeadingH1", "demoteH1", "htmlToMd",
+	//   "truncate", "case", "slugToTitle", "urlSlugTitle", "trim", "stripTags", "stripLeadingH1", "demoteH1", "demoteHeadings", "htmlToMd",
 	//   "coalesce", "lookup", "when", "boolMap",
 	//   "formatDate", "formatCurrency", "formatNumber", "formatBytes", "formatDuration", "formatUnit",
 	//   "count", "sum",

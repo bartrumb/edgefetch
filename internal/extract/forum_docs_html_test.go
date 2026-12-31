@@ -1160,3 +1160,21 @@ func TestSramDocsRejectsJSONAndHostileAngles(t *testing.T) {
 		}
 	}
 }
+
+func TestIntraWordInlineTagsDoNotInsertSpaces(t *testing.T) {
+	in := `<strong>Serde is a framework for <em>ser</em>ializing and <em>de</em>serializing Rust data structures.</strong>`
+	got := cleanInlineHTMLMarkdownProse(in)
+	want := "Serde is a framework for serializing and deserializing Rust data structures."
+	if got != want {
+		t.Fatalf("cleanInlineHTMLMarkdownProse = %q, want %q", got, want)
+	}
+	if h2o := cleanInlineHTML("H<sub>2</sub>O and 2<sup>nd</sup>"); h2o != "H2O and 2nd" {
+		t.Fatalf("cleanInlineHTML = %q, want %q", h2o, "H2O and 2nd")
+	}
+	if sp := stripTagsInlineEscapingBracketEntities("for <em>ser</em>ializing H<sub>2</sub>O <p>next</p><p>para</p>"); sp != "for serializing H2O next para" {
+		t.Fatalf("stripTagsInlineEscapingBracketEntities = %q, want %q", sp, "for serializing H2O next para")
+	}
+	if br := cleanInlineHTML("foo<br>bar"); br != "foo bar" {
+		t.Fatalf("cleanInlineHTML br = %q, want %q", br, "foo bar")
+	}
+}

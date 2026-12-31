@@ -651,7 +651,7 @@ Steps run in order, each on the result of the previous one.
 
 | Operation | Options and meaning |
 |---|---|
-| `trim`, `stripTags`, `stripFrontmatter`, `stripLeadingH1`, `demoteH1` | Text cleanup. |
+| `trim`, `stripTags`, `stripFrontmatter`, `stripLeadingH1`, `demoteH1`, `demoteHeadings` | Text cleanup. |
 | `case` | `case`: `lower`, `upper` or `title`. |
 | `truncate` | `maxChars`, `ellipsis`. |
 | `replaceLiteral` | `from`, `to`. |

@@ -138,6 +138,7 @@ dslV2:
           mode: replace
           pattern: '(?i)^\s*#\s+README\s*\n+'
           to: ""
+        - op: demoteHeadings
         - op: trim
   emit:
     titleTemplate: "{name} {stableVer} (Composer)"

@@ -280,12 +280,19 @@ func disposeBrowserContext(ctx context.Context, cdp *cdpConn, browserContextID s
 }
 
 // openTab creates an empty tab in a browser context of its own and attaches to it.
-func openTab(ctx context.Context, cdp *cdpConn, width, height int, keep bool) (contextID, targetID, cdpSessionID string, err error) {
+func openTab(ctx context.Context, cdp *cdpConn, width, height int, keep, requireDownloadDeny bool) (contextID, targetID, cdpSessionID string, err error) {
 	var bcOut struct {
 		BrowserContextID string `json:"browserContextId"`
 	}
 	if err := cdp.call(ctx, "", "Target.createBrowserContext", map[string]any{"disposeOnDetach": !keep}, &bcOut); err != nil {
 		return "", "", "", fmt.Errorf("create browser context: %w", err)
+	}
+	if err := cdp.call(ctx, "", "Browser.setDownloadBehavior", map[string]any{
+		"behavior":         "deny",
+		"browserContextId": bcOut.BrowserContextID,
+	}, nil); err != nil && requireDownloadDeny {
+		disposeBrowserContext(context.Background(), cdp, bcOut.BrowserContextID)
+		return "", "", "", fmt.Errorf("configure context download policy: %w", err)
 	}
 	var tgtOut struct {
 		TargetID string `json:"targetId"`
@@ -316,7 +323,7 @@ func openTab(ctx context.Context, cdp *cdpConn, width, height int, keep bool) (c
 // and tracker blocking.
 func (r *Renderer) openSession(ctx context.Context, cdp *cdpConn, task Task) (*retainedSession, error) {
 	width, height, pixelRatio := task.viewport()
-	contextID, targetID, cdpSessionID, err := openTab(ctx, cdp, width, height, task.KeepSession)
+	contextID, targetID, cdpSessionID, err := openTab(ctx, cdp, width, height, task.KeepSession, r.remoteWS == "")
 	if err != nil {
 		return nil, err
 	}

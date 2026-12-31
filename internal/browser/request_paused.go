@@ -143,8 +143,9 @@ type pausedRequest struct {
 	FrameID             string `json:"frameId"`
 	ResourceType        string `json:"resourceType"`
 	RedirectedRequestID string `json:"redirectedRequestId"`
-	ResponseStatusCode  int    `json:"responseStatusCode"`
-	ResponseErrorReason string `json:"responseErrorReason"`
+	ResponseStatusCode  int                `json:"responseStatusCode"`
+	ResponseErrorReason string             `json:"responseErrorReason"`
+	ResponseHeaders     []fetchHeaderEntry `json:"responseHeaders"`
 	Initiator           *struct {
 		Type string `json:"type,omitempty"`
 		URL  string `json:"url,omitempty"`
@@ -188,6 +189,13 @@ func (s *retainedSession) handleOOPIFRequestPaused(cdp *cdpConn, childSID string
 		return
 	}
 	if req.ResponseStatusCode != 0 || req.ResponseErrorReason != "" {
+		if req.ResponseErrorReason == "" && (req.ResponseStatusCode < 300 || req.ResponseStatusCode > 399) && hasAttachmentDisposition(req.ResponseHeaders) {
+			go replyToPausedRequest(cdp, childSID, "Fetch.failRequest", map[string]any{
+				"requestId":   req.RequestID,
+				"errorReason": "Aborted",
+			})
+			return
+		}
 		go replyToPausedRequest(cdp, childSID, "Fetch.continueRequest", map[string]any{
 			"requestId": req.RequestID,
 		})

@@ -273,19 +273,13 @@ func (s *retainedSession) noteFrameDetached(rawParams json.RawMessage) {
 	s.mu.Unlock()
 }
 
-func (s *retainedSession) noteDownloadWillBegin(rawParams json.RawMessage) {
-	var ev struct {
-		FrameID string `json:"frameId"`
-	}
-	if json.Unmarshal(rawParams, &ev) != nil {
-		return
-	}
+func (s *retainedSession) taintFrameForNonCommittedNavigation(frameID string) {
 	s.mu.Lock()
 	s.sawUninjectedSubdoc = true
-	if ev.FrameID != "" {
-		s.setFrameTaintedLocked(ev.FrameID, true)
+	if frameID != "" {
+		s.setFrameTaintedLocked(frameID, true)
 	}
-	if ev.FrameID == "" || ev.FrameID == s.mainFrameID {
+	if frameID == "" || frameID == s.mainFrameID {
 		s.awaitingHarnessCommit = false
 		s.pendingNavCrossOrigin = true
 		s.redirectedCrossOrigin = true
@@ -296,6 +290,23 @@ func (s *retainedSession) noteDownloadWillBegin(rawParams json.RawMessage) {
 		}
 	}
 	s.mu.Unlock()
+}
+
+func (s *retainedSession) noteDownloadWillBegin(cdp *cdpConn, rawParams json.RawMessage) {
+	var ev struct {
+		FrameID string `json:"frameId"`
+		GUID    string `json:"guid"`
+	}
+	if json.Unmarshal(rawParams, &ev) != nil {
+		return
+	}
+	s.taintFrameForNonCommittedNavigation(ev.FrameID)
+	s.mu.Lock()
+	browserContextID := s.browserContextID
+	s.mu.Unlock()
+	if cdp != nil && ev.GUID != "" {
+		go cancelCDPDownload(cdp, ev.GUID, browserContextID)
+	}
 }
 
 func (s *retainedSession) trackReqMetaIDLocked(reqID string) {
@@ -443,22 +454,7 @@ func (s *retainedSession) noteNetworkResponseReceived(rawParams json.RawMessage)
 	if ev.Response.Status != http.StatusNoContent && ev.Response.Status != http.StatusResetContent && !isAttachment {
 		return
 	}
-	s.mu.Lock()
-	s.sawUninjectedSubdoc = true
-	if ev.FrameID != "" {
-		s.setFrameTaintedLocked(ev.FrameID, true)
-	}
-	if ev.FrameID == "" || ev.FrameID == s.mainFrameID {
-		s.awaitingHarnessCommit = false
-		s.pendingNavCrossOrigin = true
-		s.redirectedCrossOrigin = true
-		s.hasHarnessCommittedDoc = false
-		s.headersBoundOnHarnessCommit = false
-		if s.mainFrameID != "" {
-			s.setFrameTaintedLocked(s.mainFrameID, true)
-		}
-	}
-	s.mu.Unlock()
+	s.taintFrameForNonCommittedNavigation(ev.FrameID)
 }
 
 func (s *retainedSession) noteNetworkLoadingFailed(rawParams json.RawMessage) {

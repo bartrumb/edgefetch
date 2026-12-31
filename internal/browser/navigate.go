@@ -304,10 +304,6 @@ func waitForCSSSelectorInSession(ctx context.Context, cdp *cdpConn, sess *retain
 	return fmt.Errorf("selector %q did not appear within %s", selector, maxWait)
 }
 
-func waitForSPADOMQuiescence(ctx context.Context, cdp *cdpConn, sessionID string) error {
-	return waitForSPADOMQuiescenceInSession(ctx, cdp, nil, sessionID)
-}
-
 func waitForSPADOMQuiescenceInSession(ctx context.Context, cdp *cdpConn, sess *retainedSession, sessionID string) error {
 	js := `new Promise((resolve) => {
 		try {

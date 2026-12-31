@@ -26,6 +26,10 @@ import (
 	"github.com/coder/websocket"
 )
 
+func hasPositiveSameOriginProof(hdrs map[string]any, initOrigin string) bool {
+	return hasPositiveSameOriginProofWithPolicy(hdrs, false, initOrigin)
+}
+
 func TestBrowserHelperProcess(t *testing.T) {
 	mode := os.Getenv("EDGEFETCH_CHROME_HELPER")
 	if mode == "" {
@@ -508,6 +512,28 @@ func TestRendererHelpersHeadersEnvSnapAndHostPolicy(t *testing.T) {
 	}
 	if hasPositiveSameOriginProof(map[string]any{"Referer": "https://evil.test/x", "Origin": "https://victim.test"}, initOrigin) {
 		t.Fatal("cross-origin Referer must fail even when Origin names initOrigin")
+	}
+	if hasPositiveSameOriginProofWithPolicy(map[string]any{"Referer": "https://victim.test/p"}, true, initOrigin) {
+		t.Fatal("no-referrer policy must ignore pre-strip Referer as positive same-origin proof")
+	}
+	if !hasPositiveSameOriginProofWithPolicy(map[string]any{"Origin": "https://victim.test", "Referer": "https://victim.test/p"}, true, initOrigin) {
+		t.Fatal("no-referrer policy with valid same-origin Origin should still allow")
+	}
+	if hasPositiveSameOriginProofWithPolicy(map[string]any{"Origin": "https://victim.test", "Referer": "https://evil.test/x"}, true, initOrigin) {
+		t.Fatal("no-referrer policy must still reject cross-origin Referer")
+	}
+	sNoRef := &retainedSession{}
+	sNoRef.noteNetworkRequestWillBeSent(json.RawMessage(`{"requestId":"net-noref","request":{"referrerPolicy":"no-referrer"}}`))
+	if !sNoRef.isNoReferrerRequestLocked(&pausedRequest{NetworkID: "net-noref"}) {
+		t.Fatal("expected Network.requestWillBeSent referrerPolicy=no-referrer to be tracked")
+	}
+	if !sNoRef.isNoReferrerRequestLocked(&pausedRequest{Request: struct {
+		URL            string         `json:"url"`
+		Method         string         `json:"method"`
+		Headers        map[string]any `json:"headers"`
+		ReferrerPolicy string         `json:"referrerPolicy"`
+	}{ReferrerPolicy: "no-referrer"}}) {
+		t.Fatal("expected pausedRequest referrerPolicy=no-referrer to be recognized")
 	}
 
 	// handleRequestPaused invalid JSON / empty RequestID.

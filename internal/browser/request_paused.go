@@ -55,11 +55,13 @@ func mergeCDPRequestHeaders(existing map[string]any, extra map[string]string) []
 	return out
 }
 
-// hasPositiveSameOriginProof requires at least one of Origin or Referer to be explicitly present and match initOrigin,
-// and rejects immediately if either Origin or Referer is "null" or belongs to any other origin.
+// hasPositiveSameOriginProofWithPolicy requires at least one of Origin or Referer to be explicitly present and match
+// initOrigin, and rejects immediately if either Origin or Referer is "null" or belongs to any other origin. When
+// ignoreReferer is true (e.g. a CDP request with referrerPolicy "no-referrer" paused before Chromium's network stack
+// strips Referer), Referer still rejects "null" or cross-origin values, but cannot satisfy positive proof on its own.
 // Note: Sec-Fetch-* headers are intentionally NOT consulted because CDP Fetch.requestPaused fires before
 // Chromium's network service populates Fetch Metadata headers.
-func hasPositiveSameOriginProof(hdrs map[string]any, initOrigin string) bool {
+func hasPositiveSameOriginProofWithPolicy(hdrs map[string]any, ignoreReferer bool, initOrigin string) bool {
 	if initOrigin == "" || len(hdrs) == 0 {
 		return false
 	}
@@ -70,7 +72,7 @@ func hasPositiveSameOriginProof(hdrs map[string]any, initOrigin string) bool {
 		}
 		val := strings.TrimSpace(fmt.Sprint(rawV))
 		switch strings.ToLower(strings.TrimSpace(k)) {
-		case "origin", "referer":
+		case "origin":
 			if val == "" {
 				continue
 			}
@@ -78,6 +80,16 @@ func hasPositiveSameOriginProof(hdrs map[string]any, initOrigin string) bool {
 				return false
 			}
 			proven = true
+		case "referer":
+			if val == "" {
+				continue
+			}
+			if strings.EqualFold(val, "null") || canonicalURLOrigin(val) != initOrigin {
+				return false
+			}
+			if !ignoreReferer {
+				proven = true
+			}
 		}
 	}
 	return proven
@@ -138,9 +150,10 @@ type pausedRequest struct {
 		URL  string `json:"url,omitempty"`
 	} `json:"initiator,omitempty"`
 	Request struct {
-		URL     string         `json:"url"`
-		Method  string         `json:"method"`
-		Headers map[string]any `json:"headers"`
+		URL            string         `json:"url"`
+		Method         string         `json:"method"`
+		Headers        map[string]any `json:"headers"`
+		ReferrerPolicy string         `json:"referrerPolicy"`
 	} `json:"request"`
 
 	// What the session adds before it judges the request.
@@ -149,6 +162,7 @@ type pausedRequest struct {
 	isMainDoc    bool   // a top-level Document load
 	sameOrigin   bool   // goes to the origin the caller headers are bound to
 	chainOK      bool   // not a redirect, or every hop before it got the caller headers
+	noReferrer   bool   // CDP request has referrerPolicy "no-referrer"
 	loaderID     string // the document it belongs to, when already known
 }
 
@@ -255,6 +269,7 @@ func (s *retainedSession) handleRequestPaused(cdp *cdpConn, rawParams json.RawMe
 	req.sameOrigin = s.initialOrigin != "" && reqOrigin != "" && reqOrigin == s.initialOrigin
 	// A redirect hop is only as trustworthy as the hop before it: bound -> third party -> bound never gets headers.
 	req.chainOK = req.RedirectedRequestID == "" || s.injectedReqs[req.RedirectedRequestID]
+	req.noReferrer = s.isNoReferrerRequestLocked(&req)
 	req.loaderID = s.lookupReqLoaderLocked(req.NetworkID, req.RequestID)
 
 	harnessHop := req.isMainDoc && s.followHarnessNavigationLocked(&req)
@@ -316,7 +331,18 @@ func (s *retainedSession) continuePausedRequest(cdp *cdpConn, cdpSID string, req
 	}
 	params := map[string]any{"requestId": req.RequestID}
 	if len(added) > 0 {
-		params["headers"] = mergeCDPRequestHeaders(req.Request.Headers, added)
+		baseHeaders := req.Request.Headers
+		if req.noReferrer && hasNonEmptyRefererHeader(baseHeaders) {
+			filtered := make(map[string]any, len(baseHeaders))
+			for k, v := range baseHeaders {
+				if strings.EqualFold(strings.TrimSpace(k), "referer") {
+					continue
+				}
+				filtered[k] = v
+			}
+			baseHeaders = filtered
+		}
+		params["headers"] = mergeCDPRequestHeaders(baseHeaders, added)
 	}
 	replyToPausedRequest(cdp, cdpSID, "Fetch.continueRequest", params)
 }
@@ -407,6 +433,12 @@ func (s *retainedSession) isTaintedNetRequestLocked(req *pausedRequest) bool {
 	return (req.NetworkID != "" && s.taintedNetReqs[req.NetworkID]) || s.taintedNetReqs[req.RequestID]
 }
 
+func (s *retainedSession) isNoReferrerRequestLocked(req *pausedRequest) bool {
+	return strings.EqualFold(strings.TrimSpace(req.Request.ReferrerPolicy), "no-referrer") ||
+		(req.NetworkID != "" && s.noReferrerReqs[req.NetworkID]) ||
+		s.noReferrerReqs[req.RequestID]
+}
+
 // isTrustedSubresourceLocked reports whether a same-origin subresource request comes from the committed target document
 // itself: not from the document before it, not from a tainted tab or frame, not a beacon, not through a foreign
 // redirect, and with an `Origin` or `Referer` that says so.
@@ -430,7 +462,7 @@ func (s *retainedSession) isTrustedSubresourceLocked(req *pausedRequest) bool {
 	if strings.EqualFold(req.ResourceType, "Ping") || strings.EqualFold(req.ResourceType, "CSPViolationReport") {
 		return false
 	}
-	return req.chainOK && hasPositiveSameOriginProof(req.Request.Headers, s.initialOrigin)
+	return req.chainOK && hasPositiveSameOriginProofWithPolicy(req.Request.Headers, s.isNoReferrerRequestLocked(req), s.initialOrigin)
 }
 
 // isUntrustedFrameLocked reports whether frameID is unknown, tainted or not the main frame.
@@ -546,10 +578,12 @@ func (s *retainedSession) headersForProvenLoaderLocked(req *pausedRequest, loade
 	if docURL == "" {
 		docURL = s.reqDocURLs[req.RequestID]
 	}
+	req.noReferrer = s.isNoReferrerRequestLocked(req)
 	docOK := docURL == "" || (s.committedDocURL != "" && sameNavigationURL(docURL, s.committedDocURL))
 	if loaderID == "" || s.committedLoaderID == "" || loaderID != s.committedLoaderID ||
 		!docOK || s.isTaintedNetRequestLocked(req) || s.isUntrustedFrameLocked(req.FrameID) ||
-		s.redirectedCrossOrigin || s.awaitingHarnessCommit || len(s.extraHeaders) == 0 {
+		s.redirectedCrossOrigin || s.awaitingHarnessCommit || len(s.extraHeaders) == 0 ||
+		!hasPositiveSameOriginProofWithPolicy(req.Request.Headers, req.noReferrer, s.initialOrigin) {
 		return nil
 	}
 	if s.injectedReqs == nil || len(s.injectedReqs) >= maxSessionNetEntries {

@@ -301,7 +301,8 @@ func (s *retainedSession) trackReqMetaIDLocked(reqID string) {
 	_, hasLoader := s.reqLoaderIDs[reqID]
 	_, hasDoc := s.reqDocURLs[reqID]
 	_, hasScript := s.scriptInitiatedReqs[reqID]
-	if hasLoader || hasDoc || hasScript {
+	_, hasNoRef := s.noReferrerReqs[reqID]
+	if hasLoader || hasDoc || hasScript || hasNoRef {
 		return
 	}
 	for len(s.reqMetaOrder) >= maxSessionNetEntries {
@@ -311,6 +312,7 @@ func (s *retainedSession) trackReqMetaIDLocked(reqID string) {
 		delete(s.reqLoaderIDs, oldest)
 		delete(s.reqDocURLs, oldest)
 		delete(s.scriptInitiatedReqs, oldest)
+		delete(s.noReferrerReqs, oldest)
 	}
 	if cap(s.reqMetaOrder) > maxSessionNetEntries*4 {
 		compact := make([]string, len(s.reqMetaOrder), maxSessionNetEntries)
@@ -326,7 +328,10 @@ func (s *retainedSession) noteNetworkRequestWillBeSent(rawParams json.RawMessage
 		LoaderID    string `json:"loaderId"`
 		Type        string `json:"type"`
 		DocumentURL string `json:"documentURL"`
-		Initiator   struct {
+		Request     struct {
+			ReferrerPolicy string `json:"referrerPolicy"`
+		} `json:"request"`
+		Initiator struct {
 			Type string `json:"type"`
 			URL  string `json:"url"`
 		} `json:"initiator"`
@@ -338,9 +343,10 @@ func (s *retainedSession) noteNetworkRequestWillBeSent(rawParams json.RawMessage
 	docOrigin := canonicalURLOrigin(ev.DocumentURL)
 	rawInitURL := strings.TrimSpace(ev.Initiator.URL)
 	initURLOrigin := canonicalURLOrigin(rawInitURL)
+	isNoReferrer := strings.EqualFold(strings.TrimSpace(ev.Request.ReferrerPolicy), "no-referrer")
 
 	s.mu.Lock()
-	if ev.LoaderID != "" || docClean != "" || strings.EqualFold(ev.Initiator.Type, "script") || rawInitURL != "" {
+	if ev.LoaderID != "" || docClean != "" || strings.EqualFold(ev.Initiator.Type, "script") || rawInitURL != "" || isNoReferrer {
 		s.trackReqMetaIDLocked(ev.RequestID)
 	}
 	if ev.LoaderID != "" {
@@ -360,6 +366,12 @@ func (s *retainedSession) noteNetworkRequestWillBeSent(rawParams json.RawMessage
 			s.scriptInitiatedReqs = make(map[string]bool)
 		}
 		s.scriptInitiatedReqs[ev.RequestID] = true
+	}
+	if isNoReferrer {
+		if s.noReferrerReqs == nil {
+			s.noReferrerReqs = make(map[string]bool)
+		}
+		s.noReferrerReqs[ev.RequestID] = true
 	}
 	// Cross-origin initiator or non-http(s) document/initiator taints JSON harvesting even on headerless sessions.
 	badCrossOriginReq := (ev.DocumentURL != "" && docOrigin == "") ||

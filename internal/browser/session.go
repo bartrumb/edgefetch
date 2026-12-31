@@ -42,7 +42,8 @@ type retainedSession struct {
 	crossOriginNetSaturated     bool              // sticky fail-closed flag when crossOriginNetReqs reaches maxSessionNetEntries within a navigation
 	reqLoaderIDs                map[string]string // Network.RequestId -> loaderId from Network.requestWillBeSent
 	scriptInitiatedReqs         map[string]bool   // Network.RequestId -> true when initiated by script/non-harness context
-	reqMetaOrder                []string          // bounded FIFO ring of requestIds across reqLoaderIDs/reqDocURLs/scriptInitiatedReqs
+	noReferrerReqs              map[string]bool   // Network.RequestId -> true when request referrerPolicy is "no-referrer"
+	reqMetaOrder                []string          // bounded FIFO ring of requestIds across reqLoaderIDs/reqDocURLs/scriptInitiatedReqs/noReferrerReqs
 	injectedOrder               []string          // bounded FIFO ring of requestIds in injectedReqs
 	sawUninjectedSubdoc         bool              // true once any non-harness Document load or child frame occurred
 	hasCommittedDoc             bool              // true once a document committed on mainFrameID (or session was resumed from an earlier step)

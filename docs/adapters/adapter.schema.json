@@ -4525,6 +4525,7 @@
                   "coalesce",
                   "count",
                   "demoteH1",
+                  "demoteHeadings",
                   "formatBytes",
                   "formatCurrency",
                   "formatDate",

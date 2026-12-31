@@ -11,15 +11,22 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/url"
 	"regexp"
 	"strconv"
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/bartrumb/edgefetch/v2/internal/extract/dsl"
 )
 
-const maxMarkdownCSVRowsFmt = 1000
+const (
+	maxMarkdownCSVRowsFmt      = 1000
+	maxMarkdownCSVColsFmt      = 64
+	maxMarkdownCSVCellBytesFmt = 8192
+)
 
 // FormattedPayloadDoc holds the formatted Markdown, extracted title/description metadata,
 // and optional parsed structured representation of a non-HTML payload (JSON, OpenAPI, Jupyter, vCard, iCalendar, Feed, CSV, Patch, Source).
@@ -1940,63 +1947,27 @@ func FormatDelimitedTableToMarkdown(raw, sep, titleHint string) *FormattedPayloa
 
 	var rows [][]string
 	totalNonEmptyRows := 0
-	var curRow []string
-	var curField strings.Builder
-	inQuotes := false
-	n := len(trimmed)
-
-	commitRow := func() {
-		curRow = append(curRow, curField.String())
-		curField.Reset()
-		hasContent := false
-		for _, cell := range curRow {
-			if strings.TrimSpace(cell) != "" {
-				hasContent = true
-				break
-			}
+	csvReader := dsl.NewBoundedCSVReader(trimmed, dsl.BoundedCSVOptions{
+		Comma:        rune(delimiter),
+		QuoteMode:    dsl.CSVQuotesPermissive,
+		MaxKeepCols:  maxMarkdownCSVColsFmt,
+		MaxCellBytes: maxMarkdownCSVCellBytesFmt,
+	})
+	for {
+		keepCells := len(rows) <= maxMarkdownCSVRowsFmt
+		row, _, hasContent, err := csvReader.NextRow(keepCells)
+		if err == io.EOF {
+			break
+		}
+		if err != nil {
+			break
 		}
 		if hasContent {
 			totalNonEmptyRows++
-			if len(rows) <= maxMarkdownCSVRowsFmt {
-				rows = append(rows, curRow)
+			if keepCells {
+				rows = append(rows, row)
 			}
 		}
-		curRow = nil
-	}
-
-	for i := 0; i < n; i++ {
-		ch := trimmed[i]
-		if inQuotes {
-			if ch == '"' {
-				if i+1 < n && trimmed[i+1] == '"' {
-					curField.WriteByte('"')
-					i++
-				} else {
-					inQuotes = false
-				}
-			} else {
-				curField.WriteByte(ch)
-			}
-		} else if ch == '"' && curField.Len() == 0 {
-			inQuotes = true
-		} else if ch == delimiter {
-			if len(rows) <= maxMarkdownCSVRowsFmt {
-				curRow = append(curRow, curField.String())
-			}
-			curField.Reset()
-		} else if ch == '\r' {
-			if i+1 < n && trimmed[i+1] == '\n' {
-				i++
-			}
-			commitRow()
-		} else if ch == '\n' {
-			commitRow()
-		} else if len(rows) <= maxMarkdownCSVRowsFmt || curField.Len() == 0 {
-			curField.WriteByte(ch)
-		}
-	}
-	if curField.Len() > 0 || len(curRow) > 0 {
-		commitRow()
 	}
 
 	if len(rows) < 2 {

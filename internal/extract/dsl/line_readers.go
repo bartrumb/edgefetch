@@ -1,7 +1,6 @@
 package dsl
 
 import (
-	"encoding/csv"
 	"fmt"
 	"io"
 	"strconv"
@@ -197,42 +196,43 @@ func (r *delimitedReader) boundedBody(body string) (raw string, partialLastLine,
 }
 
 func (r *delimitedReader) quotedRecords(raw string) func() ([]string, error) {
-	cr := csv.NewReader(strings.NewReader(raw))
-	cr.Comma = r.comma
-	cr.FieldsPerRecord = -1
-	if r.spec.FixedFields {
-		cr.FieldsPerRecord = 0
+	mode := CSVQuotesLazy
+	if r.spec.StrictQuotes {
+		mode = CSVQuotesStrict
 	}
-	cr.LazyQuotes = !r.spec.StrictQuotes
+	var comment rune
 	if r.spec.Comment != "" {
-		cr.Comment = rune(r.spec.Comment[0])
+		comment = rune(r.spec.Comment[0])
 	}
+	cr := NewBoundedCSVReader(raw, BoundedCSVOptions{
+		Comma:       r.comma,
+		Comment:     comment,
+		QuoteMode:   mode,
+		FixedFields: r.spec.FixedFields,
+		MaxKeepCols: MaxDelimitedCols + 1,
+	})
 	return cr.Read
 }
 
 // unquotedRecords splits each line at sep and gives quotes no meaning, for TSV data with literal quotes in it.
 func unquotedRecords(raw, sep string, spec DelimitedSpec) func() ([]string, error) {
-	fieldCount := -1
-	return func() ([]string, error) {
-		for raw != "" {
-			var line string
-			line, raw, _ = strings.Cut(raw, "\n")
-			line = strings.TrimSuffix(line, "\r")
-			if line == "" || (spec.Comment != "" && line[0] == spec.Comment[0]) {
-				continue
-			}
-			fields := strings.Split(line, sep)
-			if spec.FixedFields {
-				if fieldCount < 0 {
-					fieldCount = len(fields)
-				} else if len(fields) != fieldCount {
-					return nil, csv.ErrFieldCount
-				}
-			}
-			return fields, nil
-		}
-		return nil, io.EOF
+	comma := ','
+	for _, r := range sep {
+		comma = r
+		break
 	}
+	var comment rune
+	if spec.Comment != "" {
+		comment = rune(spec.Comment[0])
+	}
+	cr := NewBoundedCSVReader(raw, BoundedCSVOptions{
+		Comma:       comma,
+		Comment:     comment,
+		QuoteMode:   CSVQuotesNone,
+		FixedFields: spec.FixedFields,
+		MaxKeepCols: MaxDelimitedCols + 1,
+	})
+	return cr.Read
 }
 
 func (r *delimitedReader) readHeader() bool {

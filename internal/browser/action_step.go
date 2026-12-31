@@ -151,7 +151,7 @@ func (r *Renderer) runActionStep(
 	st.result = ActionResult{Index: index, Type: st.kind, Status: "ok"}
 
 	if st.kind == "click" || st.kind == "press" {
-		st.before = captureActionDOMState(ctx, cdp, sess.cdpSessionID)
+		st.before = captureSessionActionDOMState(ctx, cdp, sess, sess.cdpSessionID)
 	}
 	if act.Ref > 0 {
 		st.held = append(st.held, sess.cdpSessionID)
@@ -247,7 +247,7 @@ func (st *actionStep) compare(ctx context.Context) error {
 		return nil
 	}
 
-	after := captureActionDOMState(ctx, st.cdp, st.sess.cdpSessionID)
+	after := captureSessionActionDOMState(ctx, st.cdp, st.sess, st.sess.cdpSessionID)
 	if after.ok {
 		st.result.FinalURL = after.url
 	}
@@ -571,7 +571,7 @@ func (st *actionStep) screenshot(ctx context.Context) error {
 }
 
 func (st *actionStep) scrape(ctx context.Context) error {
-	snapHTML, snapURL, err := readDocumentHTML(ctx, st.cdp, st.sess.cdpSessionID)
+	snapHTML, snapURL, err := readSessionDocumentHTML(ctx, st.cdp, st.sess, st.sess.cdpSessionID)
 	if err != nil {
 		return err
 	}

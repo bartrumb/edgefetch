@@ -348,16 +348,16 @@ func TestRetainedSessionExclusivityLeaseAndEvictionProtection(t *testing.T) {
 		t.Fatalf("expected concurrent resume rejection for in-use session, got %v", errConcurrent)
 	}
 
-	// Backdate lastUsed and verify reapExpiredSessions and evictOldestSessionLocked both skip the in-use session.
+	// Backdate lastUsed and verify reapExpiredSessions and evictOldestSessionForOwnerLocked both skip the in-use session.
 	r.mu.Lock()
 	s := r.sessions[sid]
 	s.lastUsed = time.Now().Add(-10 * time.Minute)
 	cdp := r.cdp
-	r.evictOldestSessionLocked(cdp)
+	r.evictOldestSessionForOwnerLocked(cdp, s.ownerKey)
 	_, stillPresentAfterEvict := r.sessions[sid]
 	r.mu.Unlock()
 	if !stillPresentAfterEvict {
-		t.Fatal("evictOldestSessionLocked must skip in-use sessions")
+		t.Fatal("evictOldestSessionForOwnerLocked must skip in-use sessions")
 	}
 	r.reapExpiredSessions(context.Background(), cdp)
 	r.mu.Lock()

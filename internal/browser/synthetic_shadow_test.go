@@ -105,7 +105,12 @@ func TestLiveChromiumSerializesSyntheticShadowRootsAndPiercesShadowForWaitSelect
 			t.Fatalf("expected %q exactly once, got %d:\n%s", once, n, out.HTML)
 		}
 	}
-	if !strings.Contains(out.HTML, `<c-synthetic-article id="synthetic-host"><div data-shadow-root="open"><div class="article-headers">`) {
-		t.Fatalf("synthetic shadow content not wrapped in data-shadow-root:\n%s", out.HTML)
+	// In an isolated world, main-world synthetic shadow prototype patches do not hide light-DOM children,
+	// while native open shadow roots still serialize inside <div data-shadow-root="open">.
+	if !strings.Contains(out.HTML, `<c-synthetic-article id="synthetic-host"><div class="article-headers">`) {
+		t.Fatalf("synthetic shadow content missing under host:\n%s", out.HTML)
+	}
+	if !strings.Contains(out.HTML, `<div id="native-host"><div data-shadow-root="open">`) {
+		t.Fatalf("native open shadow root not wrapped in data-shadow-root:\n%s", out.HTML)
 	}
 }

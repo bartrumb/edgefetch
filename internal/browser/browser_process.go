@@ -182,7 +182,7 @@ func buildChromiumLaunchArgsWithSandbox(proxyAddr, userDir string, useSandbox bo
 	// Pipe transport without TCP: use inherited OS pipes (FD 3 / FD 4) on Linux, macOS, and Windows so neither Go nor
 	// Chromium ever opens a listening TCP DevTools socket (eliminating loopback /json/version and bridge races).
 	args = append(args, "--remote-debugging-pipe")
-	if runtime.GOOS == "linux" && useSandbox {
+	if runtime.GOOS == "linux" && useSandbox && isBrowserEnvTruthy(os.Getenv("EDGEFETCH_ENABLE_BROWSER_WEBGL")) {
 		args = append(args,
 			"--use-gl=angle",
 			"--use-angle=swiftshader",
@@ -194,6 +194,15 @@ func buildChromiumLaunchArgsWithSandbox(proxyAddr, userDir string, useSandbox bo
 	}
 	args = append(args, "about:blank")
 	return args
+}
+
+func isBrowserEnvTruthy(raw string) bool {
+	switch strings.ToLower(strings.TrimSpace(raw)) {
+	case "1", "true", "yes", "on":
+		return true
+	default:
+		return false
+	}
 }
 
 func isSandboxStartupFailureText(s string) bool {
@@ -545,8 +554,7 @@ func (r *Renderer) ensureBrowser(ctx context.Context) (*cdpConn, error) {
 	}
 	cmd, userDir, conn, launchErr := r.launchAndDialLocked(ctx, proxy.Addr(), useSandbox, firstAttemptWait)
 	relaunched := false
-	if launchErr != nil && runtime.GOOS == "linux" && useSandbox && ctx.Err() == nil &&
-		(isSandboxStartupFailure(launchErr) || (r.canFallbackToNoSandboxLocked() && strings.Contains(launchErr.Error(), "before advertising DevTools"))) {
+	if launchErr != nil && runtime.GOOS == "linux" && useSandbox && ctx.Err() == nil && isSandboxStartupFailure(launchErr) {
 		if !r.canFallbackToNoSandboxLocked() {
 			r.sandboxState = "off"
 			r.disabledByPolicy = true
@@ -636,6 +644,11 @@ func (r *Renderer) idleReaperLoop(target *cdpConn, interval time.Duration) {
 	for {
 		select {
 		case <-target.closeCh:
+			r.mu.Lock()
+			if !r.closed && r.cdp == target {
+				r.shutdownLocked()
+			}
+			r.mu.Unlock()
 			return
 		case <-ticker.C:
 			r.mu.Lock()

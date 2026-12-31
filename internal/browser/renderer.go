@@ -22,12 +22,16 @@ import (
 // EdgeFetch halts immediately and never attempts to solve, click through, or wait out challenges.
 var ErrChallengeDetected = errors.New("anti-bot challenge detected in rendered DOM")
 
+// ErrSessionPoolFull is returned when a kept interact session cannot be opened without evicting another owner's session.
+var ErrSessionPoolFull = errors.New("browser session pool is full")
+
 const (
 	defaultRenderSettleMs      = 900
 	maxRenderSettleMs          = 15_000
 	sessionIdleTTL             = 3 * time.Minute
 	browserIdleTTL             = 3 * time.Minute
 	maxActiveSessions          = 8
+	maxPerOwnerSessions        = 4
 	maxRenderedDOMChars        = 16 << 20 // 16 MiB cap in JS prevents >24 MiB CDP frames from dropping shared connection
 	maxSessionFrameEntries     = 256      // hard cap on per-session frame maps (frameOrigins, childFrames, frameTainted)
 	maxSessionNetEntries       = 512      // hard cap on per-session network/request provenance maps
@@ -85,6 +89,7 @@ type Task struct {
 	BlockTrackers            *bool // nil defaults to true when a tracker list is loaded on Renderer; false disables for this Task
 	Actions                  []InteractAction
 	SessionID                string // Optional existing session to resume
+	OwnerKey                 string // Optional caller/principal key scoping kept-session reuse and eviction
 	KeepSession              bool   // Retain tab open for follow-up `interact` calls
 	CloseSession             bool   // Close `SessionID` immediately after or without running actions
 	IncludeActionScreenshots bool   // Forward action screenshots explicitly requested via screenshot actions or actions[].screenshot:true

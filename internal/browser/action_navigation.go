@@ -19,7 +19,7 @@ type actionDOMSnapshot struct {
 	ok     bool
 }
 
-func captureActionDOMState(ctx context.Context, cdp *cdpConn, sessionID string) actionDOMSnapshot {
+func captureSessionActionDOMState(ctx context.Context, cdp *cdpConn, sess *retainedSession, sessionID string) actionDOMSnapshot {
 	if cdp == nil || ctx.Err() != nil {
 		return actionDOMSnapshot{}
 	}
@@ -49,7 +49,7 @@ func captureActionDOMState(ctx context.Context, cdp *cdpConn, sessionID string) 
 			digest: bodyText.length + ":" + title + ":" + els + ":" + (h >>> 0)
 		});
 	})()`
-	raw, err := evalString(ctx, cdp, sessionID, expr)
+	raw, err := sess.evalHarnessString(ctx, cdp, sessionID, expr)
 	if err != nil || len(raw) == 0 || raw[0] != '{' {
 		return actionDOMSnapshot{}
 	}
@@ -65,10 +65,11 @@ func captureActionDOMState(ctx context.Context, cdp *cdpConn, sessionID string) 
 	if dig == "" && payload.HTML != "" {
 		dig = strconv.Itoa(len(payload.HTML)) + ":" + payload.HTML
 	}
-	if dig == "" && payload.URL == "" {
+	resolvedURL := resolveAuthoritativeURL(sess.authoritativeMainFrameURL(ctx, cdp), payload.URL, sess.getCommittedDocURL())
+	if dig == "" && resolvedURL == "" {
 		return actionDOMSnapshot{}
 	}
-	return actionDOMSnapshot{url: payload.URL, digest: dig, ok: true}
+	return actionDOMSnapshot{url: resolvedURL, digest: dig, ok: true}
 }
 
 type actionNavTracker struct {

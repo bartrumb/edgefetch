@@ -185,6 +185,7 @@ func (h *RouteHandler) ExecuteInteract(ctx context.Context, payload map[string]a
 				skipRouteSpan: true,
 				interactSpec: &crawl.InteractSpec{
 					SessionID:    existing.backendSessionID,
+					OwnerKey:     principalKey,
 					CloseSession: true,
 				},
 			}, hdr, ownerID)
@@ -219,6 +220,7 @@ func (h *RouteHandler) ExecuteInteract(ctx context.Context, payload map[string]a
 	pageReq.Actions, pageReq.Site = sent, pinnedSite
 	pageReq.interactSpec = &crawl.InteractSpec{
 		SessionID:          backendSID,
+		OwnerKey:           principalKey,
 		KeepSession:        keepReq && !closeReq,
 		CloseSession:       closeReq,
 		IncludeScreenshots: includeShots,
@@ -263,6 +265,7 @@ func (h *RouteHandler) ExecuteInteract(ctx context.Context, payload map[string]a
 			skipRouteSpan: true,
 			interactSpec: &crawl.InteractSpec{
 				SessionID:    retBackendSID,
+				OwnerKey:     principalKey,
 				CloseSession: true,
 			},
 		}, hdr, ownerID)
@@ -279,8 +282,11 @@ func (h *RouteHandler) ExecuteInteract(ctx context.Context, payload map[string]a
 	if closeReq || (st != http.StatusOK && existing.backendSessionID == "" && retBackendSID == "") {
 		delete(h.mem.interactSessions, sessionID)
 	} else if keepReq && (effURL != "" || retBackendSID != "" || backendSID != "") {
-		const maxMemInteractSessions = 1024
-		if _, already := h.mem.interactSessions[sessionID]; !already && len(h.mem.interactSessions) >= maxMemInteractSessions {
+		const (
+			maxMemInteractSessions         = 1024
+			maxPerOwnerMemInteractSessions = 32
+		)
+		evictOldest := func(matchOwner string) bool {
 			var oldestKey string
 			var oldestExp time.Time
 			for k, v := range h.mem.interactSessions {
@@ -288,26 +294,68 @@ func (h *RouteHandler) ExecuteInteract(ctx context.Context, payload map[string]a
 					delete(h.mem.interactSessions, k)
 					continue
 				}
+				if matchOwner != "" && v.principalKey != matchOwner {
+					continue
+				}
 				if oldestKey == "" || v.expiresAt.Before(oldestExp) {
 					oldestKey = k
 					oldestExp = v.expiresAt
 				}
 			}
-			if len(h.mem.interactSessions) >= maxMemInteractSessions && oldestKey != "" {
-				delete(h.mem.interactSessions, oldestKey)
+			if oldestKey == "" {
+				return false
+			}
+			delete(h.mem.interactSessions, oldestKey)
+			return true
+		}
+		_, already := h.mem.interactSessions[sessionID]
+		canStore := true
+		if !already {
+			for k, v := range h.mem.interactSessions {
+				if !v.expiresAt.IsZero() && now.After(v.expiresAt) {
+					delete(h.mem.interactSessions, k)
+				}
+			}
+			ownerCount := 0
+			for _, v := range h.mem.interactSessions {
+				if v.principalKey == principalKey {
+					ownerCount++
+				}
+			}
+			for ownerCount >= maxPerOwnerMemInteractSessions && evictOldest(principalKey) {
+				ownerCount--
+			}
+			if len(h.mem.interactSessions) >= maxMemInteractSessions && !evictOldest(principalKey) {
+				canStore = false
 			}
 		}
-		h.mem.interactSessions[sessionID] = interactSessionEntry{
-			url:              effURL,
-			backendSessionID: firstNonEmpty(retBackendSID, backendSID),
-			siteID:           actualSite,
-			expiresAt:        now.Add(interactSessionTTL),
+		if canStore {
+			h.mem.interactSessions[sessionID] = interactSessionEntry{
+				url:              effURL,
+				backendSessionID: firstNonEmpty(retBackendSID, backendSID),
+				siteID:           actualSite,
+				principalKey:     principalKey,
+				expiresAt:        now.Add(interactSessionTTL),
+			}
+			sessionAlive = true
 		}
-		sessionAlive = true
 	} else {
 		delete(h.mem.interactSessions, sessionID)
 	}
 	h.mem.mu.Unlock()
+	if keepReq && !sessionAlive && !closeReq && existing.backendSessionID == "" && retBackendSID != "" {
+		closeCtx, cancelClose := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+		_, _, _ = h.ExecuteScrape(closeCtx, ScrapeRequest{
+			URL: "", RenderMode: "always", Target: strField(payload["target"]), Site: actualSite,
+			skipRouteSpan: true,
+			interactSpec: &crawl.InteractSpec{
+				SessionID:    retBackendSID,
+				OwnerKey:     principalKey,
+				CloseSession: true,
+			},
+		}, hdr, ownerID)
+		cancelClose()
+	}
 
 	if ar, ok := scOut["actionResults"]; ok {
 		if scOut["actions"] == nil {

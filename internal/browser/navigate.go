@@ -335,6 +335,10 @@ func waitForSPADOMQuiescence(ctx context.Context, cdp *cdpConn, sessionID string
 }
 
 func readDocumentHTML(ctx context.Context, cdp *cdpConn, sessionID string) (htmlStr, finalURL string, err error) {
+	return readSessionDocumentHTML(ctx, cdp, nil, sessionID)
+}
+
+func readSessionDocumentHTML(ctx context.Context, cdp *cdpConn, sess *retainedSession, sessionID string) (htmlStr, finalURL string, err error) {
 	// Serialize full DOM including open Web Component shadowRoot trees while pruning computed-hidden <body> subtrees
 	// (display:none, visibility:hidden, aria-hidden="true", hidden, and zero-opacity pointer-events:none overlays),
 	// preserving <head>, JSON-LD / framework state <script> blocks, <details> disclosures, and challenge markers.
@@ -497,7 +501,7 @@ func readDocumentHTML(ctx context.Context, cdp *cdpConn, sessionID string) (html
 		}
 		return JSON.stringify({ url: locHref, html });
 	})()`
-	raw, err := evalString(ctx, cdp, sessionID, expr)
+	raw, err := sess.evalHarnessString(ctx, cdp, sessionID, expr)
 	if err != nil {
 		return "", "", err
 	}
@@ -507,12 +511,14 @@ func readDocumentHTML(ctx context.Context, cdp *cdpConn, sessionID string) (html
 		Oversized int    `json:"oversized,omitempty"`
 	}
 	if uErr := json.Unmarshal([]byte(raw), &payload); uErr != nil {
-		return raw, "", nil
+		authURL := sess.authoritativeMainFrameURL(ctx, cdp)
+		return raw, authURL, nil
 	}
+	resolvedURL := resolveAuthoritativeURL(sess.authoritativeMainFrameURL(ctx, cdp), payload.URL, sess.getCommittedDocURL())
 	if payload.Oversized > 0 || len(payload.HTML) > maxRenderedDOMChars {
-		return "", payload.URL, fmt.Errorf("rendered DOM exceeds %d byte safety cap", maxRenderedDOMChars)
+		return "", resolvedURL, fmt.Errorf("rendered DOM exceeds %d byte safety cap", maxRenderedDOMChars)
 	}
-	return payload.HTML, payload.URL, nil
+	return payload.HTML, resolvedURL, nil
 }
 
 func (r *Renderer) validateFinalURL(ctx context.Context, sess *retainedSession, finalURL, initialURL string) error {
@@ -548,7 +554,133 @@ func (r *Renderer) validateFinalURL(ctx context.Context, sess *retainedSession, 
 	return nil
 }
 
+func (s *retainedSession) getCommittedDocURL() string {
+	if s == nil {
+		return ""
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.committedDocURL
+}
+
+func (s *retainedSession) authoritativeMainFrameURL(ctx context.Context, cdp *cdpConn) string {
+	if s == nil {
+		return ""
+	}
+	s.mu.Lock()
+	committed := s.committedDocURL
+	sid := s.cdpSessionID
+	s.mu.Unlock()
+	if cdp != nil {
+		ftCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
+		var out struct {
+			FrameTree struct {
+				Frame struct {
+					ID  string `json:"id"`
+					URL string `json:"url"`
+				} `json:"frame"`
+			} `json:"frameTree"`
+		}
+		err := cdp.call(ftCtx, sid, "Page.getFrameTree", nil, &out)
+		cancel()
+		if err == nil {
+			if fid := strings.TrimSpace(out.FrameTree.Frame.ID); fid != "" {
+				s.mu.Lock()
+				if s.mainFrameID == "" {
+					s.mainFrameID = fid
+				}
+				s.mu.Unlock()
+			}
+			if u := strings.TrimSpace(out.FrameTree.Frame.URL); u != "" && (!strings.EqualFold(u, "about:blank") || committed == "") {
+				return u
+			}
+		}
+	}
+	return committed
+}
+
+func resolveAuthoritativeURL(authURL, payloadURL, committedDocURL string) string {
+	if authURL == "" || (strings.EqualFold(authURL, "about:blank") && payloadURL != "" && !strings.EqualFold(payloadURL, "about:blank") && committedDocURL == "") {
+		return payloadURL
+	}
+	if payloadURL != "" && sameNavigationURL(payloadURL, authURL) {
+		return payloadURL
+	}
+	return authURL
+}
+
+func (s *retainedSession) evalHarnessString(ctx context.Context, cdp *cdpConn, sessionID, expr string) (string, error) {
+	if s == nil || cdp == nil {
+		return evalStringInContext(ctx, cdp, sessionID, 0, expr)
+	}
+	ensureWorld := func(forceNew bool) int64 {
+		s.mu.Lock()
+		frameID := s.mainFrameID
+		worldID := s.isolatedWorldID
+		worldFrame := s.isolatedWorldFrame
+		s.mu.Unlock()
+		if frameID == "" {
+			ftCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
+			var out struct {
+				FrameTree struct {
+					Frame struct {
+						ID  string `json:"id"`
+						URL string `json:"url"`
+					} `json:"frame"`
+				} `json:"frameTree"`
+			}
+			if cdp.call(ftCtx, sessionID, "Page.getFrameTree", nil, &out) == nil {
+				if fid := strings.TrimSpace(out.FrameTree.Frame.ID); fid != "" {
+					frameID = fid
+					s.mu.Lock()
+					if s.mainFrameID == "" {
+						s.mainFrameID = fid
+					}
+					if s.committedDocURL == "" && out.FrameTree.Frame.URL != "" {
+						s.committedDocURL = stripURLFragment(out.FrameTree.Frame.URL)
+					}
+					s.mu.Unlock()
+				}
+			}
+			cancel()
+		}
+		if !forceNew && worldID > 0 && worldFrame == frameID && frameID != "" {
+			return worldID
+		}
+		if frameID == "" {
+			return 0
+		}
+		wCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
+		defer cancel()
+		var wOut struct {
+			ExecutionContextID int64 `json:"executionContextId"`
+		}
+		if err := cdp.call(wCtx, sessionID, "Page.createIsolatedWorld", map[string]any{
+			"frameId":   frameID,
+			"worldName": "edgefetch_dom",
+		}, &wOut); err != nil || wOut.ExecutionContextID <= 0 {
+			return 0
+		}
+		s.mu.Lock()
+		s.isolatedWorldID = wOut.ExecutionContextID
+		s.isolatedWorldFrame = frameID
+		s.mu.Unlock()
+		return wOut.ExecutionContextID
+	}
+	ctxID := ensureWorld(false)
+	raw, err := evalStringInContext(ctx, cdp, sessionID, ctxID, expr)
+	if err != nil && ctxID > 0 && (strings.Contains(err.Error(), "Cannot find context") || strings.Contains(err.Error(), "Execution context")) {
+		ctxID = ensureWorld(true)
+		return evalStringInContext(ctx, cdp, sessionID, ctxID, expr)
+	}
+	return raw, err
+}
+
 func evalString(ctx context.Context, cdp *cdpConn, sessionID, expr string) (string, error) {
+	return evalStringInContext(ctx, cdp, sessionID, 0, expr)
+}
+
+func evalStringInContext(ctx context.Context, cdp *cdpConn, sessionID string, contextID int64, expr string) (string, error) {
 	var res struct {
 		Result struct {
 			Type  string `json:"type"`
@@ -558,11 +690,15 @@ func evalString(ctx context.Context, cdp *cdpConn, sessionID, expr string) (stri
 			Text string `json:"text"`
 		} `json:"exceptionDetails,omitempty"`
 	}
-	if err := cdp.call(ctx, sessionID, "Runtime.evaluate", map[string]any{
+	params := map[string]any{
 		"expression":    expr,
 		"returnByValue": true,
 		"awaitPromise":  true,
-	}, &res); err != nil {
+	}
+	if contextID > 0 {
+		params["contextId"] = contextID
+	}
+	if err := cdp.call(ctx, sessionID, "Runtime.evaluate", params, &res); err != nil {
 		return "", err
 	}
 	if res.ExceptionDetails != nil {

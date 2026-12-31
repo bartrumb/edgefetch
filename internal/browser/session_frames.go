@@ -125,6 +125,8 @@ func (s *retainedSession) noteFrameNavigated(rawParams json.RawMessage) {
 		return
 	}
 	s.mainFrameID = ev.Frame.ID
+	s.isolatedWorldID = 0
+	s.isolatedWorldFrame = ""
 	s.elementRefs = nil
 	if s.hasCommittedDoc || s.committedDocURL != "" {
 		s.stepRotated = true
@@ -280,6 +282,8 @@ func (s *retainedSession) taintFrameForNonCommittedNavigation(frameID string) {
 		s.setFrameTaintedLocked(frameID, true)
 	}
 	if frameID == "" || frameID == s.mainFrameID {
+		s.isolatedWorldID = 0
+		s.isolatedWorldFrame = ""
 		s.awaitingHarnessCommit = false
 		s.pendingNavCrossOrigin = true
 		s.redirectedCrossOrigin = true

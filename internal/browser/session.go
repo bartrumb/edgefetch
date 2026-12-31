@@ -20,6 +20,9 @@ type retainedSession struct {
 	closed                      bool // guarded by Renderer.mu
 	inUse                       bool // guarded by Renderer.mu
 	id                          string
+	ownerKey                    string
+	isolatedWorldID             int64
+	isolatedWorldFrame          string
 	browserContextID            string
 	targetID                    string
 	cdpSessionID                string

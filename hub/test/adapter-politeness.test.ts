@@ -196,7 +196,8 @@ test('strict robots rules, one request at a time and the crawl delay cannot be b
     assert.equal(bypassDenied.error, 'robots_required');
   }
   assert.equal(validateCallRobotsPolicy(strictBody, ['rei.com']).ok, true);
-  assert.equal(validateCallRobotsPolicy(strictBody, ['*']).ok, true);
+  // Bare "*" is rejected; explicit hostnames or *.domain entries are required.
+  assert.equal(validateCallRobotsPolicy(strictBody, ['*']).ok, false);
 });
 
 test('keyed requests to one host run one at a time, with the crawl delay between them', async () => {

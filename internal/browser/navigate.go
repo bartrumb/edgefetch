@@ -132,7 +132,7 @@ func navigateAndWait(
 	}
 
 	if waitSelector != "" {
-		_ = waitForCSSSelector(ctx, cdp, sessionID, waitSelector, 8*time.Second)
+		_ = waitForCSSSelectorInSession(ctx, cdp, sess, sessionID, waitSelector, 8*time.Second)
 	}
 
 	// SPA Network-Idle + Lazy-Scroll + DOM Mutation Quiescence:
@@ -209,7 +209,7 @@ func navigateAndWait(
 
 	// Trigger lazy IntersectionObserver cards and wait briefly for client-side DOM hydration mutations to settle.
 	if !explicitWait || waitForMs >= 250 {
-		_ = waitForSPADOMQuiescence(ctx, cdp, sessionID)
+		_ = waitForSPADOMQuiescenceInSession(ctx, cdp, sess, sessionID)
 	}
 
 	if rErr := sess.robotsBlockedError(); rErr != nil {
@@ -245,6 +245,10 @@ func navigationTimingStatus(ctx context.Context, cdp *cdpConn, sessionID string)
 }
 
 func waitForCSSSelector(ctx context.Context, cdp *cdpConn, sessionID, selector string, maxWait time.Duration) error {
+	return waitForCSSSelectorInSession(ctx, cdp, nil, sessionID, selector, maxWait)
+}
+
+func waitForCSSSelectorInSession(ctx context.Context, cdp *cdpConn, sess *retainedSession, sessionID, selector string, maxWait time.Duration) error {
 	selJSON, _ := json.Marshal(selector)
 	// Light DOM first; then pierce open (native or LWC synthetic) shadow roots, since web-component content such as
 	// Salesforce <c-hc-knowledge-article> sections is invisible to document.querySelector. The walk visits each
@@ -270,7 +274,19 @@ func waitForCSSSelector(ctx context.Context, cdp *cdpConn, sessionID, selector s
 	})()`, string(selJSON))
 	deadline := time.Now().Add(maxWait)
 	for time.Now().Before(deadline) {
-		ok, err := evalBool(ctx, cdp, sessionID, expr)
+		var (
+			ok  bool
+			err error
+		)
+		if sess != nil {
+			var ctxID int64
+			ctxID, err = sess.ensureIsolatedWorld(ctx, cdp, sessionID, "", false)
+			if err == nil {
+				ok, err = evalBoolInContext(ctx, cdp, sessionID, ctxID, expr)
+			}
+		} else {
+			ok, err = evalBool(ctx, cdp, sessionID, expr)
+		}
 		if err != nil {
 			return err
 		}
@@ -289,6 +305,10 @@ func waitForCSSSelector(ctx context.Context, cdp *cdpConn, sessionID, selector s
 }
 
 func waitForSPADOMQuiescence(ctx context.Context, cdp *cdpConn, sessionID string) error {
+	return waitForSPADOMQuiescenceInSession(ctx, cdp, nil, sessionID)
+}
+
+func waitForSPADOMQuiescenceInSession(ctx context.Context, cdp *cdpConn, sess *retainedSession, sessionID string) error {
 	js := `new Promise((resolve) => {
 		try {
 			const h = window.innerHeight || 800;
@@ -327,11 +347,19 @@ func waitForSPADOMQuiescence(ctx context.Context, cdp *cdpConn, sessionID string
 	}
 	qctx, cancel := context.WithTimeout(ctx, 3*time.Second)
 	defer cancel()
-	return cdp.call(qctx, sessionID, "Runtime.evaluate", map[string]any{
+	params := map[string]any{
 		"expression":    js,
 		"returnByValue": true,
 		"awaitPromise":  true,
-	}, &res)
+	}
+	if sess != nil {
+		ctxID, err := sess.ensureIsolatedWorld(qctx, cdp, sessionID, "", false)
+		if err != nil {
+			return err
+		}
+		params["contextId"] = ctxID
+	}
+	return cdp.call(qctx, sessionID, "Runtime.evaluate", params, &res)
 }
 
 func readSessionDocumentHTML(ctx context.Context, cdp *cdpConn, sess *retainedSession, sessionID string) (htmlStr, finalURL string, err error) {
@@ -605,68 +633,110 @@ func resolveAuthoritativeURL(authURL, payloadURL, committedDocURL string) string
 	return authURL
 }
 
+func (s *retainedSession) clearIsolatedWorldLocked(cdpSID, frameID string) {
+	if s == nil || len(s.isolatedWorlds) == 0 {
+		return
+	}
+	if cdpSID == "" && frameID == "" {
+		clear(s.isolatedWorlds)
+		return
+	}
+	for k := range s.isolatedWorlds {
+		ksid, kfid, ok := strings.Cut(k, "|")
+		if !ok {
+			delete(s.isolatedWorlds, k)
+			continue
+		}
+		if (cdpSID == "" || ksid == cdpSID) && (frameID == "" || kfid == frameID) {
+			delete(s.isolatedWorlds, k)
+		}
+	}
+}
+
+func (s *retainedSession) ensureIsolatedWorld(ctx context.Context, cdp *cdpConn, sessionID, frameID string, forceNew bool) (int64, error) {
+	if s == nil {
+		return 0, errors.New("isolated world requires session")
+	}
+	if cdp == nil {
+		return 0, errors.New("isolated world requires cdp connection")
+	}
+	s.mu.Lock()
+	if frameID == "" && sessionID == s.cdpSessionID {
+		frameID = s.mainFrameID
+	}
+	key := sessionID + "|" + frameID
+	worldID := s.isolatedWorlds[key]
+	s.mu.Unlock()
+	if frameID == "" {
+		ftCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
+		var out struct {
+			FrameTree struct {
+				Frame struct {
+					ID  string `json:"id"`
+					URL string `json:"url"`
+				} `json:"frame"`
+			} `json:"frameTree"`
+		}
+		if cdp.call(ftCtx, sessionID, "Page.getFrameTree", nil, &out) == nil {
+			if fid := strings.TrimSpace(out.FrameTree.Frame.ID); fid != "" {
+				frameID = fid
+				key = sessionID + "|" + frameID
+				s.mu.Lock()
+				if sessionID == s.cdpSessionID && s.mainFrameID == "" {
+					s.mainFrameID = fid
+				}
+				if sessionID == s.cdpSessionID && s.committedDocURL == "" && out.FrameTree.Frame.URL != "" {
+					s.committedDocURL = stripURLFragment(out.FrameTree.Frame.URL)
+				}
+				worldID = s.isolatedWorlds[key]
+				s.mu.Unlock()
+			}
+		}
+		cancel()
+	}
+	if !forceNew && worldID > 0 && frameID != "" {
+		return worldID, nil
+	}
+	if frameID == "" {
+		return 0, errors.New("cannot create isolated world without frameId")
+	}
+	wCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
+	var wOut struct {
+		ExecutionContextID int64 `json:"executionContextId"`
+	}
+	if err := cdp.call(wCtx, sessionID, "Page.createIsolatedWorld", map[string]any{
+		"frameId":   frameID,
+		"worldName": "edgefetch_dom",
+	}, &wOut); err != nil {
+		return 0, fmt.Errorf("create isolated world: %w", err)
+	}
+	if wOut.ExecutionContextID <= 0 {
+		return 0, errors.New("create isolated world returned empty executionContextId")
+	}
+	s.mu.Lock()
+	if s.isolatedWorlds == nil {
+		s.isolatedWorlds = make(map[string]int64)
+	}
+	s.isolatedWorlds[key] = wOut.ExecutionContextID
+	s.mu.Unlock()
+	return wOut.ExecutionContextID, nil
+}
+
 func (s *retainedSession) evalHarnessString(ctx context.Context, cdp *cdpConn, sessionID, expr string) (string, error) {
 	if s == nil || cdp == nil {
 		return evalStringInContext(ctx, cdp, sessionID, 0, expr)
 	}
-	ensureWorld := func(forceNew bool) int64 {
-		s.mu.Lock()
-		frameID := s.mainFrameID
-		worldID := s.isolatedWorldID
-		worldFrame := s.isolatedWorldFrame
-		s.mu.Unlock()
-		if frameID == "" {
-			ftCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
-			var out struct {
-				FrameTree struct {
-					Frame struct {
-						ID  string `json:"id"`
-						URL string `json:"url"`
-					} `json:"frame"`
-				} `json:"frameTree"`
-			}
-			if cdp.call(ftCtx, sessionID, "Page.getFrameTree", nil, &out) == nil {
-				if fid := strings.TrimSpace(out.FrameTree.Frame.ID); fid != "" {
-					frameID = fid
-					s.mu.Lock()
-					if s.mainFrameID == "" {
-						s.mainFrameID = fid
-					}
-					if s.committedDocURL == "" && out.FrameTree.Frame.URL != "" {
-						s.committedDocURL = stripURLFragment(out.FrameTree.Frame.URL)
-					}
-					s.mu.Unlock()
-				}
-			}
-			cancel()
-		}
-		if !forceNew && worldID > 0 && worldFrame == frameID && frameID != "" {
-			return worldID
-		}
-		if frameID == "" {
-			return 0
-		}
-		wCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
-		defer cancel()
-		var wOut struct {
-			ExecutionContextID int64 `json:"executionContextId"`
-		}
-		if err := cdp.call(wCtx, sessionID, "Page.createIsolatedWorld", map[string]any{
-			"frameId":   frameID,
-			"worldName": "edgefetch_dom",
-		}, &wOut); err != nil || wOut.ExecutionContextID <= 0 {
-			return 0
-		}
-		s.mu.Lock()
-		s.isolatedWorldID = wOut.ExecutionContextID
-		s.isolatedWorldFrame = frameID
-		s.mu.Unlock()
-		return wOut.ExecutionContextID
+	ctxID, err := s.ensureIsolatedWorld(ctx, cdp, sessionID, "", false)
+	if err != nil {
+		return "", err
 	}
-	ctxID := ensureWorld(false)
 	raw, err := evalStringInContext(ctx, cdp, sessionID, ctxID, expr)
-	if err != nil && ctxID > 0 && (strings.Contains(err.Error(), "Cannot find context") || strings.Contains(err.Error(), "Execution context")) {
-		ctxID = ensureWorld(true)
+	if err != nil && (strings.Contains(err.Error(), "Cannot find context") || strings.Contains(err.Error(), "Execution context")) {
+		ctxID, wErr := s.ensureIsolatedWorld(ctx, cdp, sessionID, "", true)
+		if wErr != nil {
+			return "", wErr
+		}
 		return evalStringInContext(ctx, cdp, sessionID, ctxID, expr)
 	}
 	return raw, err
@@ -708,15 +778,23 @@ func evalStringInContext(ctx context.Context, cdp *cdpConn, sessionID string, co
 }
 
 func evalBool(ctx context.Context, cdp *cdpConn, sessionID, expr string) (bool, error) {
+	return evalBoolInContext(ctx, cdp, sessionID, 0, expr)
+}
+
+func evalBoolInContext(ctx context.Context, cdp *cdpConn, sessionID string, contextID int64, expr string) (bool, error) {
 	var res struct {
 		Result struct {
 			Value bool `json:"value"`
 		} `json:"result"`
 	}
-	if err := cdp.call(ctx, sessionID, "Runtime.evaluate", map[string]any{
+	params := map[string]any{
 		"expression":    expr,
 		"returnByValue": true,
-	}, &res); err != nil {
+	}
+	if contextID > 0 {
+		params["contextId"] = contextID
+	}
+	if err := cdp.call(ctx, sessionID, "Runtime.evaluate", params, &res); err != nil {
 		return false, err
 	}
 	return res.Result.Value, nil

@@ -1002,6 +1002,10 @@ func TestRendererActionsSessionsValidationAndErrorsOverMockCDP(t *testing.T) {
 					pausedHeadersSaw.Store(true)
 				}
 				send(map[string]any{"id": req.ID, "sessionId": req.SessionID, "result": map[string]any{}})
+			case "Page.getFrameTree":
+				send(map[string]any{"id": req.ID, "sessionId": req.SessionID, "result": map[string]any{"frameTree": map[string]any{"frame": map[string]any{"id": "f1", "url": "about:blank"}}}})
+			case "Page.createIsolatedWorld":
+				send(map[string]any{"id": req.ID, "sessionId": req.SessionID, "result": map[string]any{"executionContextId": 42}})
 			case "Page.navigate":
 				if cNav {
 					send(map[string]any{"id": req.ID, "sessionId": req.SessionID, "error": map[string]any{"code": -1, "message": "nav rpc err"}})
@@ -1791,6 +1795,8 @@ func TestRendererRemainingReachableBranches(t *testing.T) {
 					continue
 				}
 				send(map[string]any{"id": req.ID, "sessionId": req.SessionID, "result": map[string]any{}})
+			case "Page.createIsolatedWorld":
+				send(map[string]any{"id": req.ID, "sessionId": req.SessionID, "result": map[string]any{"executionContextId": 42}})
 			case "Page.navigate":
 				switch nm {
 				case "hold_load":

@@ -318,6 +318,8 @@ func TestFailedKeepSessionDisposesSlotAndExtraHeadersClearedAfterNavigate(t *tes
 				if doneCount >= 2 {
 					allContinued.Do(func() { close(allContinuedCh) })
 				}
+			case "Page.createIsolatedWorld":
+				send(map[string]any{"id": rpc.ID, "sessionId": rpc.SessionID, "result": map[string]any{"executionContextId": 42}})
 			case "Page.navigate":
 				if failNavigate {
 					send(map[string]any{"id": rpc.ID, "sessionId": rpc.SessionID, "result": map[string]any{"frameId": "f1", "errorText": "net::ERR_ABORTED"}})
@@ -529,6 +531,8 @@ func TestTopNavAndSubresourceSecFetchSiteHeaderResidual(t *testing.T) {
 				default:
 					close(chFor(p.RequestID))
 				}
+			case "Page.createIsolatedWorld":
+				send(map[string]any{"id": rpc.ID, "sessionId": rpc.SessionID, "result": map[string]any{"executionContextId": 42}})
 			case "Page.navigate":
 				navID := rpc.ID
 				navSID := rpc.SessionID
@@ -862,6 +866,8 @@ func TestAll15TaintAndOriginProofScenariosMockAndLive(t *testing.T) {
 					default:
 						close(chFor(p.RequestID))
 					}
+				case "Page.createIsolatedWorld":
+					send(map[string]any{"id": rpc.ID, "sessionId": rpc.SessionID, "result": map[string]any{"executionContextId": 42}})
 				case "Page.navigate":
 					navID := rpc.ID
 					navSID := rpc.SessionID

@@ -229,7 +229,7 @@ func (r *Renderer) checkPendingNavURLs(ctx context.Context, cdp *cdpConn, sess *
 	return nil
 }
 
-func waitForActionDOMQuiescence(ctx context.Context, cdp *cdpConn, sessionID string) {
+func waitForActionDOMQuiescence(ctx context.Context, cdp *cdpConn, sess *retainedSession, sessionID string) {
 	const js = `new Promise((resolve) => {
 		try {
 			let lastMut = Date.now();
@@ -259,11 +259,19 @@ func waitForActionDOMQuiescence(ctx context.Context, cdp *cdpConn, sessionID str
 	}
 	qctx, cancel := context.WithTimeout(ctx, time.Second)
 	defer cancel()
-	_ = cdp.call(qctx, sessionID, "Runtime.evaluate", map[string]any{
+	params := map[string]any{
 		"expression":    js,
 		"returnByValue": true,
 		"awaitPromise":  true,
-	}, &out)
+	}
+	if sess != nil {
+		ctxID, err := sess.ensureIsolatedWorld(qctx, cdp, sessionID, "", false)
+		if err != nil {
+			return
+		}
+		params["contextId"] = ctxID
+	}
+	_ = cdp.call(qctx, sessionID, "Runtime.evaluate", params, &out)
 }
 
 func (r *Renderer) watchActionEventsWindow(
@@ -392,14 +400,14 @@ func (r *Renderer) finishActionNavigationIfStarted(
 			}
 		}
 		tick.Stop()
-		waitForActionDOMQuiescence(ctx, cdp, tracker.sessionID)
+		waitForActionDOMQuiescence(ctx, cdp, sess, tracker.sessionID)
 		if tracker.docStatus > 0 {
 			sess.setResponseMeta(tracker.docStatus, tracker.docHeaders)
 		}
 		return nil
 	}
 	if tracker.sameDocNav {
-		waitForActionDOMQuiescence(ctx, cdp, tracker.sessionID)
+		waitForActionDOMQuiescence(ctx, cdp, sess, tracker.sessionID)
 	}
 	return nil
 }

@@ -75,6 +75,8 @@ func TestSessionBypassServiceWorkerWorkerTargetsAndWaitForDebugger(t *testing.T)
 			send(map[string]any{"id": req.ID, "result": map[string]any{"targetId": "tgt-sw"}})
 		case "Target.attachToTarget":
 			send(map[string]any{"id": req.ID, "result": map[string]any{"sessionId": "sid-main"}})
+		case "Page.createIsolatedWorld":
+			send(map[string]any{"id": req.ID, "sessionId": req.SessionID, "result": map[string]any{"executionContextId": 42}})
 		case "Page.getFrameTree":
 			send(map[string]any{"id": req.ID, "sessionId": req.SessionID, "result": map[string]any{
 				"frameTree": map[string]any{"frame": map[string]any{"id": "main-f", "loaderId": "l1", "url": "about:blank"}},
@@ -262,6 +264,8 @@ func TestRetainedSessionExclusivityLeaseAndEvictionProtection(t *testing.T) {
 			send(map[string]any{"id": req.ID, "result": map[string]any{"targetId": "tgt-lease"}})
 		case "Target.attachToTarget":
 			send(map[string]any{"id": req.ID, "result": map[string]any{"sessionId": "sid-lease"}})
+		case "Page.createIsolatedWorld":
+			send(map[string]any{"id": req.ID, "sessionId": req.SessionID, "result": map[string]any{"executionContextId": 42}})
 		case "Page.getFrameTree":
 			send(map[string]any{"id": req.ID, "sessionId": req.SessionID, "result": map[string]any{
 				"frameTree": map[string]any{"frame": map[string]any{"id": "main-f", "loaderId": "l1", "url": "https://lease.example.test/"}},

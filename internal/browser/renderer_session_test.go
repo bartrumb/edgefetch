@@ -92,6 +92,8 @@ func TestRetainedSessionPreCommitHeaderIsolationAndPostCommitUsability(t *testin
 			send(map[string]any{"id": req.ID, "result": map[string]any{"targetId": "tgt-r10"}})
 		case "Target.attachToTarget":
 			send(map[string]any{"id": req.ID, "result": map[string]any{"sessionId": "sid-r10"}})
+		case "Page.createIsolatedWorld":
+			send(map[string]any{"id": req.ID, "sessionId": req.SessionID, "result": map[string]any{"executionContextId": 42}})
 		case "Page.getFrameTree":
 			send(map[string]any{
 				"id":        req.ID,
@@ -872,6 +874,8 @@ func TestResumedSessionHeaderAttachmentAndPreNavigateIsolation(t *testing.T) {
 		case "Fetch.enable":
 			fetchEnabled.Store(pausesRequests(req.Params))
 			send(map[string]any{"id": req.ID, "sessionId": req.SessionID, "result": map[string]any{}})
+		case "Page.createIsolatedWorld":
+			send(map[string]any{"id": req.ID, "sessionId": req.SessionID, "result": map[string]any{"executionContextId": 42}})
 		case "Page.getFrameTree":
 			u, _ := curDocURL.Load().(string)
 			ldr, _ := curLoaderID.Load().(string)
@@ -1473,6 +1477,8 @@ func TestFullPageScreenshotClampingAndErrorPropagation(t *testing.T) {
 			send(map[string]any{"id": req.ID, "result": map[string]any{"targetId": "tgt-m4"}})
 		case "Target.attachToTarget":
 			send(map[string]any{"id": req.ID, "result": map[string]any{"sessionId": "sid-m4"}})
+		case "Page.createIsolatedWorld":
+			send(map[string]any{"id": req.ID, "sessionId": req.SessionID, "result": map[string]any{"executionContextId": 42}})
 		case "Page.navigate":
 			send(map[string]any{"id": req.ID, "sessionId": req.SessionID, "result": map[string]any{"frameId": "f1"}})
 			send(map[string]any{"sessionId": req.SessionID, "method": "Page.loadEventFired", "params": map[string]any{}})
@@ -1856,6 +1862,8 @@ func TestAuditNetFloodPushStateResumeAndHeaderlessRedirectJSON(t *testing.T) {
 				send(map[string]any{"id": req.ID, "result": map[string]any{"targetId": "tgt-f1"}})
 			case "Target.attachToTarget":
 				send(map[string]any{"id": req.ID, "result": map[string]any{"sessionId": "sid-f1"}})
+			case "Page.createIsolatedWorld":
+				send(map[string]any{"id": req.ID, "sessionId": req.SessionID, "result": map[string]any{"executionContextId": 42}})
 			case "Page.getFrameTree":
 				send(map[string]any{
 					"id":        req.ID,
@@ -2043,6 +2051,8 @@ func TestAuditNetFloodPushStateResumeAndHeaderlessRedirectJSON(t *testing.T) {
 				send(map[string]any{"id": req.ID, "result": map[string]any{"targetId": "tgt-f2"}})
 			case "Target.attachToTarget":
 				send(map[string]any{"id": req.ID, "result": map[string]any{"sessionId": "sid-f2"}})
+			case "Page.createIsolatedWorld":
+				send(map[string]any{"id": req.ID, "sessionId": req.SessionID, "result": map[string]any{"executionContextId": 42}})
 			case "Page.getFrameTree":
 				mu.Lock()
 				u := currentTreeURL
@@ -2173,6 +2183,8 @@ func TestAuditNetFloodPushStateResumeAndHeaderlessRedirectJSON(t *testing.T) {
 				send(map[string]any{"id": req.ID, "result": map[string]any{"targetId": "tgt-f3"}})
 			case "Target.attachToTarget":
 				send(map[string]any{"id": req.ID, "result": map[string]any{"sessionId": "sid-f3"}})
+			case "Page.createIsolatedWorld":
+				send(map[string]any{"id": req.ID, "sessionId": req.SessionID, "result": map[string]any{"executionContextId": 42}})
 			case "Page.getFrameTree":
 				mu.Lock()
 				u := treeURL

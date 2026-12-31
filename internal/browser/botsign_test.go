@@ -294,8 +294,8 @@ func TestActionDocumentGuardEnablesFetchWhenSigningActiveWithoutDocGuard(t *test
 		return q.SessionID == "main-sid" && q.Method == "Fetch.enable"
 	})
 	rawParams, _ := json.Marshal(req.Params)
-	if !strings.Contains(string(rawParams), `"requestStage":"Request"`) {
-		t.Fatalf("expected Request-stage Document pattern in Fetch.enable, got %s", rawParams)
+	if !strings.Contains(string(rawParams), `"urlPattern":"*"`) {
+		t.Fatalf("expected all-request pattern in Fetch.enable when CheckRobots is set, got %s", rawParams)
 	}
 	sess.mu.Lock()
 	guardOn := sess.docRequestGuardOn
@@ -433,5 +433,69 @@ func TestOOPIFAndBrowserDocumentGuardSignAllowedDocuments(t *testing.T) {
 		if h["Signature"] == "" || h["Signature-Input"] == "" || h["Signature-Agent"] == "" {
 			t.Fatalf("%s: expected Web Bot Auth signature headers in browser guard continueRequest, got %v", tc.reqID, h)
 		}
+	}
+}
+
+func TestSubresourceRobotsGuardAndIsolatedWorldFailClosed(t *testing.T) {
+	base := newFilterTestCDPTransport()
+	tr := &autoAckCDPTransport{filterTestCDPTransport: base}
+	conn := newCDPConn(tr)
+	defer func() { _ = conn.close() }()
+
+	r := NewRenderer("", func(*url.URL) error { return nil }, "EdgeFetch/1.0", 1, nil)
+	r.CheckRobots = func(_ context.Context, rawURL string) error {
+		if strings.Contains(rawURL, "/private-api") {
+			return errors.New("robots.txt disallowed /private-api")
+		}
+		return nil
+	}
+	sess := &retainedSession{
+		renderer:     r,
+		targetID:     "main-target",
+		cdpSessionID: "main-sid",
+		mainFrameID:  "f-main",
+	}
+	defer sess.stopFetch()
+
+	// 1. Disallowed Fetch subresource on main session fails with BlockedByClient; allowed passes.
+	blockedEv, _ := json.Marshal(map[string]any{
+		"requestId":    "sub-blocked",
+		"frameId":      "f-main",
+		"resourceType": "Fetch",
+		"request":      map[string]any{"url": "https://shop.example/private-api", "method": "GET", "headers": map[string]any{}},
+	})
+	sess.handleRequestPaused(conn, blockedEv)
+	waitForWrittenFrame(t, base, func(q cdpRequest) bool {
+		b, _ := json.Marshal(q.Params)
+		return q.SessionID == "main-sid" && q.Method == "Fetch.failRequest" && strings.Contains(string(b), `"sub-blocked"`) && strings.Contains(string(b), `"BlockedByClient"`)
+	})
+
+	allowedEv, _ := json.Marshal(map[string]any{
+		"requestId":    "sub-ok",
+		"frameId":      "f-main",
+		"resourceType": "XHR",
+		"request":      map[string]any{"url": "https://shop.example/public-api", "method": "GET", "headers": map[string]any{}},
+	})
+	sess.handleRequestPaused(conn, allowedEv)
+	waitForWrittenFrame(t, base, func(q cdpRequest) bool {
+		b, _ := json.Marshal(q.Params)
+		return q.SessionID == "main-sid" && q.Method == "Fetch.continueRequest" && strings.Contains(string(b), `"sub-ok"`)
+	})
+
+	// 2. Disallowed subresource on cross-origin OOPIF session fails with BlockedByClient.
+	oopifEv, _ := json.Marshal(map[string]any{
+		"requestId":    "oopif-sub-blocked",
+		"resourceType": "Script",
+		"request":      map[string]any{"url": "https://cdn.example/private-api.js", "method": "GET", "headers": map[string]any{}},
+	})
+	sess.handleOOPIFRequestPaused(conn, "child-sid", oopifEv)
+	waitForWrittenFrame(t, base, func(q cdpRequest) bool {
+		b, _ := json.Marshal(q.Params)
+		return q.SessionID == "child-sid" && q.Method == "Fetch.failRequest" && strings.Contains(string(b), `"oopif-sub-blocked"`)
+	})
+
+	// 3. evalHarnessString must fail closed when Page.createIsolatedWorld returns no executionContextId.
+	if _, err := sess.evalHarnessString(context.Background(), conn, "main-sid", "1+1"); err == nil {
+		t.Fatal("expected evalHarnessString to fail closed when Page.createIsolatedWorld returns no context id")
 	}
 }

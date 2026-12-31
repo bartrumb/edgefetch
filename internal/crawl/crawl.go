@@ -33,7 +33,6 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/mcpfed"
 	"github.com/bartrumb/edgefetch/v2/internal/otel"
 	"github.com/bartrumb/edgefetch/v2/internal/politeness"
-	"github.com/bartrumb/edgefetch/v2/internal/publichost"
 )
 
 // DefaultUserAgent is sent when no custom User-Agent is configured. Always identify crawlers honestly
@@ -763,7 +762,7 @@ func robotsEnabledFromContext(ctx context.Context) bool {
 
 func normalizeRobotsBypassRule(raw string) string {
 	if strings.TrimSpace(raw) == "*" {
-		return "*"
+		return ""
 	}
 	h := normalizeHostRule(raw)
 	if h == "" || strings.ContainsRune(h, '*') {
@@ -773,11 +772,8 @@ func normalizeRobotsBypassRule(raw string) string {
 }
 
 func matchesRobotsBypassRule(h, allowed string) bool {
-	if allowed == "" {
+	if allowed == "" || allowed == "*" {
 		return false
-	}
-	if allowed == "*" {
-		return publichost.Name(h) && !extract.IsPublicOrPrivateSuffix(h)
 	}
 	return h == allowed || strings.HasSuffix(h, "."+allowed)
 }
@@ -841,7 +837,7 @@ func canonicalBypassHost(raw string) string {
 }
 
 // AllowsRobotsBypassWithHosts reports whether `host` matches either `c`'s configured `robots_bypass_hosts` or `extra`
-// (such as Hub-authorized per-job bypass hosts), including "*" for any external public non-suffix domain.
+// (such as Hub-authorized per-job bypass hosts), limited to explicit hostnames or *.domain entries.
 func (c *Crawler) AllowsRobotsBypassWithHosts(host string, extra []string) bool {
 	if c == nil && len(extra) == 0 {
 		return false

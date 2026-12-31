@@ -246,18 +246,10 @@ func FuzzNormalizeRobotsBypassHosts(f *testing.F) {
 
 	f.Fuzz(func(t *testing.T, a, b string) {
 		norm := NormalizeRobotsBypassHosts([]string{a, b})
-		hasExactStarToken := false
-		for _, item := range []string{a, b} {
-			for _, part := range strings.Split(item, ",") {
-				if strings.TrimSpace(part) == "*" {
-					hasExactStarToken = true
-				}
-			}
-		}
 		seen := make(map[string]bool, len(norm))
 		for _, host := range norm {
-			if host == "*" && !hasExactStarToken {
-				t.Fatalf("NormalizeRobotsBypassHosts(%q, %q) escalated non-star input to * in %v", a, b, norm)
+			if host == "*" {
+				t.Fatalf("NormalizeRobotsBypassHosts(%q, %q) returned bare * in %v", a, b, norm)
 			}
 			if seen[host] {
 				t.Fatalf("NormalizeRobotsBypassHosts(%q, %q) returned duplicate host %q in %v", a, b, host, norm)
@@ -271,10 +263,9 @@ func FuzzNormalizeRobotsBypassHosts(f *testing.F) {
 			t.Fatalf("NormalizeRobotsBypassHosts not idempotent: first=%v second=%v", norm, reNorm)
 		}
 		sanitized := SanitizeDispatchedRobotsBypassHosts([]string{a, b}, false)
-		hasExactStarArg := strings.TrimSpace(a) == "*" || strings.TrimSpace(b) == "*"
 		for _, host := range sanitized {
-			if host == "*" && !hasExactStarArg {
-				t.Fatalf("SanitizeDispatchedRobotsBypassHosts(%q, %q) escalated non-star input to * in %v", a, b, sanitized)
+			if host == "*" {
+				t.Fatalf("SanitizeDispatchedRobotsBypassHosts(%q, %q) returned bare * in %v", a, b, sanitized)
 			}
 			assertCanonicalRobotsBypassInvariants(t, host, host)
 		}
@@ -292,7 +283,6 @@ func TestCanonicalizeRobotsBypassHostDeterministicPairs(t *testing.T) {
 		{"XN--BCHER-KVA.EXAMPLE.COM", "xn--bcher-kva.example.com"},
 		{"日本語.jp", "xn--wgv71a119e.jp"},
 		{"owned．example｡com", "owned.example.com"},
-		{"*", "*"},
 		{"www.rei.com", "www.rei.com"},
 	}
 	for _, tc := range validPairs {
@@ -337,6 +327,7 @@ func TestCanonicalizeRobotsBypassHostDeterministicPairs(t *testing.T) {
 		"github.io",
 		"myshopify.com",
 		"a.*.example.com",
+		"*", // bare wildcard is rejected; use explicit hosts or *.example.com
 		"owned.example.com:8443",
 		"evil.com@owned.example.com",
 		"https://evil.com@owned.example.com",

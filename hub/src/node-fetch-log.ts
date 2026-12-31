@@ -27,17 +27,33 @@ export async function recordNodeFetches(
     tracer.recordSpans(fetchSpans({ traceId: tracer.traceId, parentSpanId: parent, via, endTimeMs: Date.now(), replyText }));
   }
 
-  if (ephemeral) {
-    // Ephemeral requests leave zero record in activity events or META D1 fetch history.
-    return;
-  }
-
-  const events = replyEvents({ source, target: 'agent', via, httpStatus: 200 }, replyText);
   const bypassed = bypassedHosts(fetches.flatMap((f) => f.trace ?? []));
   if (bypassed.length > 0) {
     setActiveSpanAttribute('edgefetch.robots.bypassed', true);
     setActiveSpanAttribute('edgefetch.robots.bypass_host', bypassed.join(','));
   }
+
+  if (ephemeral) {
+    // Ephemeral requests leave zero fetch history; only record the host-only bypass notice when triggered.
+    if (bypassed.length > 0 && deps.recordEvents) {
+      try {
+        await deps.recordEvents([
+          {
+            level: 'warn',
+            category: 'crawl',
+            event: 'robots_bypass_used',
+            summary: `Owner-allowlisted robots.txt bypass used for ${bypassed.join(', ')}`,
+            details: { hosts: bypassed.join(','), source, via },
+          },
+        ]);
+      } catch (reason) {
+        console.warn(JSON.stringify({ msg: 'edgefetch.node_fetches_not_recorded', error: String(reason) }));
+      }
+    }
+    return;
+  }
+
+  const events = replyEvents({ source, target: 'agent', via, httpStatus: 200 }, replyText);
   // Go owns the tracked-fetch cap and `render-N`/`fetch-N` request IDs (`internal/ingest`).
   const { jobId, ids } = callCoreWasm<{ jobId: string; ids: string[] }>('ingest_tracked_fetches', {
     rendered: fetches.map((f) => Boolean(f.rendered)),

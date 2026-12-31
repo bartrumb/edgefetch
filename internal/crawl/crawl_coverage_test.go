@@ -425,6 +425,8 @@ func TestCrawlRunWithSinkRedirectsRenderAndErrorPaths(t *testing.T) {
 				send(map[string]any{"id": req.ID, "result": map[string]any{"targetId": "tgt-1"}})
 			case "Target.attachToTarget":
 				send(map[string]any{"id": req.ID, "result": map[string]any{"sessionId": "s-1"}})
+			case "Page.createIsolatedWorld":
+				send(map[string]any{"id": req.ID, "sessionId": req.SessionID, "result": map[string]any{"executionContextId": 42}})
 			case "Page.navigate":
 				send(map[string]any{"id": req.ID, "sessionId": req.SessionID, "result": map[string]any{"frameId": "f1"}})
 				send(map[string]any{"sessionId": req.SessionID, "method": "Network.responseReceived", "params": map[string]any{"type": "Document", "frameId": "f1", "response": map[string]any{"status": 200}}})
@@ -1154,6 +1156,10 @@ func TestCrawlLLMsScrapeAndServerHandlers(t *testing.T) {
 				send(map[string]any{"id": req.ID, "result": map[string]any{"targetId": "tgt-b"}})
 			case "Target.attachToTarget":
 				send(map[string]any{"id": req.ID, "result": map[string]any{"sessionId": "s-b"}})
+			case "Page.getFrameTree":
+				send(map[string]any{"id": req.ID, "sessionId": req.SessionID, "result": map[string]any{"frameTree": map[string]any{"frame": map[string]any{"id": "f1", "url": ""}}}})
+			case "Page.createIsolatedWorld":
+				send(map[string]any{"id": req.ID, "sessionId": req.SessionID, "result": map[string]any{"executionContextId": 42}})
 			case "Page.navigate":
 				if m == "err" {
 					send(map[string]any{"id": req.ID, "sessionId": req.SessionID, "error": map[string]any{"code": -1, "message": "nav fail"}})

@@ -97,7 +97,13 @@ func resolveActionTarget(ctx context.Context, cdp *cdpConn, sess *retainedSessio
 				ObjectID string `json:"objectId"`
 			} `json:"object"`
 		}
-		if rErr := cdp.call(ctx, targetSID, "DOM.resolveNode", map[string]any{"backendNodeId": er.backendNodeID, "objectGroup": actionObjectGroup}, &res); rErr != nil || res.Object.ObjectID == "" {
+		resolveParams := map[string]any{"backendNodeId": er.backendNodeID, "objectGroup": actionObjectGroup}
+		if ctxID, wErr := sess.ensureIsolatedWorld(ctx, cdp, targetSID, er.frameID, false); wErr != nil {
+			return resolvedActionTarget{}, wErr
+		} else if ctxID > 0 {
+			resolveParams["executionContextId"] = ctxID
+		}
+		if rErr := cdp.call(ctx, targetSID, "DOM.resolveNode", resolveParams, &res); rErr != nil || res.Object.ObjectID == "" {
 			if ctx.Err() != nil {
 				return resolvedActionTarget{}, ctx.Err()
 			}
@@ -121,7 +127,7 @@ func resolveActionTarget(ctx context.Context, cdp *cdpConn, sess *retainedSessio
 		kind := strings.ToLower(strings.TrimSpace(act.Type))
 		wantText := strings.TrimSpace(act.Text)
 		if (kind == "click" || kind == "hover") && wantText != "" {
-			return resolveActionTargetByText(ctx, cdp, sid, wantText)
+			return resolveActionTargetByText(ctx, cdp, sess, sid, wantText)
 		}
 		return resolvedActionTarget{}, errNoTarget
 	}
@@ -147,7 +153,13 @@ func resolveActionTarget(ctx context.Context, cdp *cdpConn, sess *retainedSessio
 			ObjectID string `json:"objectId"`
 		} `json:"object"`
 	}
-	if err := cdp.call(ctx, sid, "DOM.resolveNode", map[string]any{"nodeId": q.NodeID, "objectGroup": actionObjectGroup}, &res); err != nil || res.Object.ObjectID == "" {
+	resolveParams := map[string]any{"nodeId": q.NodeID, "objectGroup": actionObjectGroup}
+	if ctxID, wErr := sess.ensureIsolatedWorld(ctx, cdp, sid, "", false); wErr != nil {
+		return resolvedActionTarget{}, wErr
+	} else if ctxID > 0 {
+		resolveParams["executionContextId"] = ctxID
+	}
+	if err := cdp.call(ctx, sid, "DOM.resolveNode", resolveParams, &res); err != nil || res.Object.ObjectID == "" {
 		return resolvedActionTarget{cdpSessionID: sid, legacy: true}, ctx.Err()
 	}
 	return resolvedActionTarget{objectID: res.Object.ObjectID, cdpSessionID: sid}, nil
@@ -376,10 +388,16 @@ func trustedMouseAt(ctx context.Context, cdp *cdpConn, sess *retainedSession, ta
 				ObjectID string `json:"objectId"`
 			} `json:"object"`
 		}
-		if err := cdp.call(ctx, sess.cdpSessionID, "DOM.resolveNode", map[string]any{
+		iframeResolveParams := map[string]any{
 			"backendNodeId": target.iframeBackendNodeID,
 			"objectGroup":   actionObjectGroup,
-		}, &iframeResolved); err != nil || iframeResolved.Object.ObjectID == "" {
+		}
+		if ctxID, wErr := sess.ensureIsolatedWorld(ctx, cdp, sess.cdpSessionID, "", false); wErr != nil {
+			return false, wErr
+		} else if ctxID > 0 {
+			iframeResolveParams["executionContextId"] = ctxID
+		}
+		if err := cdp.call(ctx, sess.cdpSessionID, "DOM.resolveNode", iframeResolveParams, &iframeResolved); err != nil || iframeResolved.Object.ObjectID == "" {
 			return false, ctx.Err()
 		}
 		iframeHit, ihErr := callObjectFunction(ctx, cdp, sess.cdpSessionID, iframeResolved.Object.ObjectID, hitTestFn, x, y)
@@ -472,7 +490,7 @@ func targetLabel(act InteractAction) string {
 
 // resolveActionTargetByText finds the first visible interactive element matching wantText
 // (exact case-insensitive match first, then shortest normalized substring match).
-func resolveActionTargetByText(ctx context.Context, cdp *cdpConn, sid, wantText string) (resolvedActionTarget, error) {
+func resolveActionTargetByText(ctx context.Context, cdp *cdpConn, sess *retainedSession, sid, wantText string) (resolvedActionTarget, error) {
 	const findByTextExpr = `((needle) => {
 		const norm = (s) => String(s || "").replace(/\s+/g, " ").trim().toLowerCase();
 		const target = norm(needle);
@@ -522,12 +540,20 @@ func resolveActionTargetByText(ctx context.Context, cdp *cdpConn, sid, wantText 
 			Text string `json:"text"`
 		} `json:"exceptionDetails,omitempty"`
 	}
-	if err := cdp.call(ctx, sid, "Runtime.evaluate", map[string]any{
+	evalParams := map[string]any{
 		"expression":    fmt.Sprintf(findByTextExpr, jsString(wantText)),
 		"objectGroup":   actionObjectGroup,
 		"returnByValue": false,
 		"awaitPromise":  false,
-	}, &evalRes); err != nil {
+	}
+	if sess != nil {
+		ctxID, wErr := sess.ensureIsolatedWorld(ctx, cdp, sid, "", false)
+		if wErr != nil {
+			return resolvedActionTarget{}, wErr
+		}
+		evalParams["contextId"] = ctxID
+	}
+	if err := cdp.call(ctx, sid, "Runtime.evaluate", evalParams, &evalRes); err != nil {
 		return resolvedActionTarget{}, err
 	}
 	if evalRes.ExceptionDetails != nil {

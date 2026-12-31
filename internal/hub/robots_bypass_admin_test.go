@@ -466,22 +466,40 @@ func TestAdminRobotsBypassSettingsAuthValidationPersistenceAndLiveEffect(t *test
 		t.Fatalf("expected cross-host redirect to non-allowlisted host to be blocked by robots.txt, got %+v", firstItem)
 	}
 
-	// 8b. PUT `{"hosts":["*"]}` authorizes connected worker node across arbitrary external public domains & cross-host redirects!
+	// 8b. Bare "*" is rejected (explicit hosts or *.domain entries are required).
 	putWildRes, putWildBody := putRaw(srv.URL, ownerCookie, srv.URL, ownerCSRF, `{"hosts":["*"]}`)
-	if putWildRes.StatusCode != http.StatusOK || fmt.Sprint(putWildBody["adminHosts"]) != "[*]" {
-		t.Fatalf("expected 200 on PUT [*], got %d %+v", putWildRes.StatusCode, putWildBody)
-	}
-	wildRedirSt, wildRedirBody := doRawFetch(srv.URL, "https://owned-acme.example.com/redir-external", false)
-	if wildRedirSt != http.StatusOK {
-		t.Fatalf("expected 200 envelope on [*] /fetch redirect test, got %d %+v", wildRedirSt, wildRedirBody)
-	}
-	wildResults, _ := wildRedirBody["results"].([]any)
-	if len(wildResults) != 1 || wildResults[0].(map[string]any)["outcome"] != "ok" {
-		t.Fatalf("expected [*] to allow cross-host redirect on connected worker node, got %+v", wildRedirBody)
+	if putWildRes.StatusCode != http.StatusBadRequest || fmt.Sprint(putWildBody["error"]) != "wildcard_not_allowed" {
+		t.Fatalf("expected 400 wildcard_not_allowed on PUT [*], got %d %+v", putWildRes.StatusCode, putWildBody)
 	}
 	// Restore owned-acme.example.com before testing persistence across restart.
 	if restoreRes, restoreBody := putRaw(srv.URL, ownerCookie, srv.URL, ownerCSRF, `{"hosts":["Owned-Acme.Example.COM"]}`); restoreRes.StatusCode != http.StatusOK {
 		t.Fatalf("expected 200 restoring owned-acme.example.com, got %d %+v", restoreRes.StatusCode, restoreBody)
+	}
+	// Ephemeral bypass must still emit a host-only robots_bypass_used event without persisting URL history.
+	ephPayload := `{"options":{"respectRobots":false,"ephemeral":true},"requests":[{"id":"r-eph","url":"https://owned-acme.example.com/ephemeral-check","kind":"page"}]}`
+	ephReq, _ := http.NewRequest(http.MethodPost, srv.URL+"/fetch", strings.NewReader(ephPayload))
+	ephReq.Header.Set("Authorization", "Bearer "+callerTok)
+	ephReq.Header.Set("Content-Type", "application/json")
+	ephRes, err := http.DefaultClient.Do(ephReq)
+	if err != nil {
+		t.Fatalf("ephemeral bypass request failed: %v", err)
+	}
+	_ = ephRes.Body.Close()
+	if ephRes.StatusCode != http.StatusOK {
+		t.Fatalf("expected 200 on ephemeral bypass check, got %d", ephRes.StatusCode)
+	}
+	foundEphBypass := false
+	for _, ev := range hubSrv.store.ListPortalEvents(200, 200) {
+		if ev["event"] == "robots_bypass_used" {
+			summary := fmt.Sprint(ev["summary"])
+			if strings.Contains(summary, "ephemeral-check") {
+				t.Fatalf("robots_bypass_used must be host-only, got summary %q", summary)
+			}
+			foundEphBypass = true
+		}
+	}
+	if !foundEphBypass {
+		t.Fatal("expected robots_bypass_used event after bypass call")
 	}
 	cancelAgent()
 

@@ -55,6 +55,8 @@ func TestRendererActionScreenshotsCountAndByteCaps(t *testing.T) {
 				send(map[string]any{"id": req.ID, "result": map[string]any{"sessionId": "s-cap"}})
 			case "Page.navigate":
 				send(map[string]any{"id": req.ID, "sessionId": req.SessionID, "result": map[string]any{"frameId": "f1"}})
+			case "Page.createIsolatedWorld":
+				send(map[string]any{"id": req.ID, "sessionId": req.SessionID, "result": map[string]any{"executionContextId": 42}})
 				send(map[string]any{"sessionId": req.SessionID, "method": "Page.loadEventFired", "params": map[string]any{}})
 			case "Page.captureScreenshot":
 				mu.Lock()

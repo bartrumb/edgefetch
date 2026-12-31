@@ -4,7 +4,9 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"math"
+	"strings"
 	"testing"
 )
 
@@ -102,5 +104,72 @@ func TestNonPositiveMaxPagesDoesNotPanic(t *testing.T) {
 		if text, more, err := PagedText(context.Background(), pdf, maxPages); text != "" || more || !errors.Is(err, ErrNoText) {
 			t.Errorf("PagedText(maxPages=%d) = %q, %v, %v; want '', false, ErrNoText", maxPages, text, more, err)
 		}
+	}
+}
+
+func TestObjectStreamTokenAndRetentionBounds(t *testing.T) {
+	longWord := strings.Repeat("a", maxWordBytes+1024)
+	for _, raw := range []string{"/" + longWord, longWord} {
+		b := newParseBudget(context.Background(), len(raw)*4)
+		lex := &lexer{b: []byte(raw), budget: b}
+		if v, err := lex.next(0); err == nil || v != nil {
+			t.Fatalf("expected oversized token %d bytes to fail, got v=%#v err=%v", len(raw), v, err)
+		}
+		if b.scannedBytes < len(longWord) {
+			t.Fatalf("expected scannedBytes >= %d for skipped long token, got %d", len(longWord), b.scannedBytes)
+		}
+	}
+
+	var head strings.Builder
+	const entries = 40
+	for i := range entries {
+		fmt.Fprintf(&head, "%d %d ", 100+i, i)
+	}
+	payload := append([]byte(head.String()), bytes.Repeat([]byte("a"), 32<<10)...)
+	z := deflate(string(payload))
+	pdf := fmt.Sprintf("%%PDF-1.5\n1 0 obj << /Type /ObjStm /N %d /First %d /Filter /FlateDecode /Length %d >>\nstream\n%s\nendstream endobj\ntrailer << /Root 2 0 R >>\n", entries, head.Len(), len(z), z)
+	f := parse(context.Background(), []byte(pdf))
+	for id, obj := range f.objs {
+		if id >= 100 {
+			t.Fatalf("unexpected bare object %d retained: %#v", id, obj)
+		}
+	}
+	if f.budget.scannedBytes < len(payload) {
+		t.Fatalf("expected ObjStm word scans to charge scannedBytes, got %d", f.budget.scannedBytes)
+	}
+}
+
+func TestObjectScanSkipsTrailingCommentOnce(t *testing.T) {
+	raw := []byte("%PDF-1.4\n" + strings.Repeat("%1 0 obj<<>>", 4000))
+	f := parse(context.Background(), raw)
+	if f.budget.steps >= 32 {
+		t.Fatalf("expected single-pass scan of trailing comment line, got %d steps", f.budget.steps)
+	}
+	if f.budget.scannedBytes < len(raw)/2 || f.budget.scannedBytes > len(raw)*2 {
+		t.Fatalf("expected scannedBytes near %d, got %d", len(raw), f.budget.scannedBytes)
+	}
+}
+
+func TestFontProgramEncodingStreamBounds(t *testing.T) {
+	var enc [256]string
+	prog := "/Encoding 256 array\n0 1 255 {1 index exch /.notdef put} for\ndup 65 /A put\ndup 66/B put\n% dup 65 /Z put\nreadonly def\neexec\ndup 65 /C put"
+	fontProgramEncoding([]byte(prog), &enc)
+	if enc[65] != "A" || enc[66] != "B" {
+		t.Fatalf("unexpected Type 1 encoding parse: 65=%q 66=%q", enc[65], enc[66])
+	}
+
+	std := [256]string{65: "keep"}
+	fontProgramEncoding([]byte("/Encoding StandardEncoding def"), &std)
+	if std[65] != "keep" {
+		t.Fatalf("StandardEncoding should leave existing table unchanged, got %q", std[65])
+	}
+
+	slashes := append([]byte("/Encoding "), bytes.Repeat([]byte("/"), 256<<10)...)
+	allocs := testing.AllocsPerRun(5, func() {
+		var tmp [256]string
+		fontProgramEncoding(slashes, &tmp)
+	})
+	if allocs != 0 {
+		t.Fatalf("expected 0 allocations scanning slash-heavy encoding header, got %v", allocs)
 	}
 }

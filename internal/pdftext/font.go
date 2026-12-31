@@ -9,9 +9,12 @@ import (
 )
 
 const (
-	maxFontSteps      = 1 << 17 // total width or CMap entries processed per font
-	maxCMapValueBytes = 64      // maximum UTF-16BE bytes mapped per character code (32 UTF-16 code units)
-	maxFontCodeID     = 1 << 24 // maximum character code accepted in width tables
+	maxFontSteps         = 1 << 17 // total width or CMap entries processed per font
+	maxCMapValueBytes    = 64      // maximum UTF-16BE bytes mapped per character code (32 UTF-16 code units)
+	maxFontCodeID        = 1 << 24 // maximum character code accepted in width tables
+	maxFontProgramHead   = 64 << 10
+	maxFontProgramTokens = 4096
+	maxGlyphNameBytes    = 128
 )
 
 // font turns the codes of a string into text and widths.
@@ -148,6 +151,9 @@ func (f *file) encoding(d, desc dict) [256]string {
 
 // fontProgramEncoding reads lines like "dup 65 /A put" from the readable start of a Type 1 font.
 func fontProgramEncoding(b []byte, enc *[256]string) {
+	if len(b) > maxFontProgramHead {
+		b = b[:maxFontProgramHead]
+	}
 	if end := bytes.Index(b, []byte("eexec")); end >= 0 {
 		b = b[:end]
 	}
@@ -156,14 +162,98 @@ func fontProgramEncoding(b []byte, enc *[256]string) {
 		return
 	}
 	*enc = [256]string{}
-	fields := bytes.Fields(bytes.ReplaceAll(b[start:], []byte("/"), []byte(" /")))
-	for i := 0; i+2 < len(fields); i++ {
-		if string(fields[i]) == "dup" && fields[i+2][0] == '/' {
-			if code, err := strconv.Atoi(string(fields[i+1])); err == nil && code >= 0 && code < 256 {
-				enc[code] = glyphText(string(fields[i+2][1:]))
+	src := b[start+9:]
+	pos := 0
+	braceDepth := 0
+	var t0, t1, t2 []byte
+	for range maxFontProgramTokens {
+		var tok []byte
+		tok, pos = nextType1Token(src, pos)
+		if len(tok) == 0 {
+			break
+		}
+		if len(tok) == 1 {
+			switch tok[0] {
+			case '{':
+				braceDepth++
+			case '}':
+				if braceDepth > 0 {
+					braceDepth--
+				}
+			}
+		}
+		if braceDepth == 0 && bytes.Equal(tok, []byte("def")) {
+			break
+		}
+		t0, t1, t2 = t1, t2, tok
+		if bytes.Equal(t0, []byte("dup")) && len(t2) > 1 && len(t2) <= 1+maxGlyphNameBytes && t2[0] == '/' {
+			if code, ok := parseByteCode(t1); ok {
+				enc[code] = glyphText(string(t2[1:]))
+				t0, t1, t2 = nil, nil, nil
 			}
 		}
 	}
+}
+
+func isType1Delim(c byte) bool {
+	switch c {
+	case '/', '%', '(', ')', '<', '>', '[', ']', '{', '}':
+		return true
+	}
+	return false
+}
+
+func nextType1Token(src []byte, pos int) ([]byte, int) {
+	n := len(src)
+	for pos < n {
+		c := src[pos]
+		if isSpace(c) || c == '\v' {
+			pos++
+			continue
+		}
+		if c == '%' {
+			for pos < n && src[pos] != '\n' && src[pos] != '\r' {
+				pos++
+			}
+			continue
+		}
+		break
+	}
+	if pos >= n {
+		return nil, pos
+	}
+	start := pos
+	if src[pos] == '/' {
+		pos++
+		for pos < n && !isSpace(src[pos]) && src[pos] != '\v' && !isType1Delim(src[pos]) {
+			pos++
+		}
+		return src[start:pos], pos
+	}
+	if isType1Delim(src[pos]) {
+		return src[start : pos+1], pos + 1
+	}
+	for pos < n && !isSpace(src[pos]) && src[pos] != '\v' && !isType1Delim(src[pos]) {
+		pos++
+	}
+	return src[start:pos], pos
+}
+
+func parseByteCode(b []byte) (int, bool) {
+	if len(b) == 0 || len(b) > 3 {
+		return 0, false
+	}
+	val := 0
+	for _, c := range b {
+		if c < '0' || c > '9' {
+			return 0, false
+		}
+		val = val*10 + int(c-'0')
+	}
+	if val < 0 || val > 255 {
+		return 0, false
+	}
+	return val, true
 }
 
 // forEachGlyph yields each code in s as a glyph until fn returns false.
@@ -298,6 +388,9 @@ func utf16Text(b []byte, n int) string {
 
 // glyphText gives the text of a glyph name such as "A", "eacute", "f_i", "uni00E9" or "u1F600".
 func glyphText(s string) string {
+	if len(s) > maxGlyphNameBytes {
+		return ""
+	}
 	if t, ok := glyphNames[s]; ok {
 		return t
 	}

@@ -14,21 +14,24 @@ import (
 )
 
 const (
-	maxObjects     = 400_000
-	maxStreamSize  = 16 << 20
-	maxInflated    = 256 << 20 // for all streams of one file
-	maxDepth       = 32
-	maxParseSteps  = 2_000_000
-	maxStringBytes = maxStreamSize
+	maxObjects       = 400_000
+	maxStreamSize    = 16 << 20
+	maxInflated      = 256 << 20 // for all streams of one file
+	maxRetainedBytes = 64 << 20  // approximate heap bytes kept in parsed objects per file
+	maxDepth         = 32
+	maxParseSteps    = 2_000_000
+	maxStringBytes   = maxStreamSize
+	maxWordBytes     = 1024
 )
 
-// parseBudget bounds token steps, scanned literal bytes, and cancellation checks across one file.
+// parseBudget bounds token steps, scanned bytes, retained object bytes, and cancellation checks across one file.
 type parseBudget struct {
-	ctx          context.Context
-	steps        int
-	scannedBytes int
-	maxBytes     int
-	stopped      bool
+	ctx           context.Context
+	steps         int
+	scannedBytes  int
+	retainedBytes int
+	maxBytes      int
+	stopped       bool
 }
 
 func newParseBudget(ctx context.Context, fileLen int) *parseBudget {
@@ -47,7 +50,7 @@ func (p *parseBudget) ok() bool {
 		return false
 	}
 	p.steps++
-	if p.steps > maxParseSteps || p.scannedBytes > p.maxBytes {
+	if p.steps > maxParseSteps || p.scannedBytes > p.maxBytes || p.retainedBytes > maxRetainedBytes {
 		p.stopped = true
 		return false
 	}
@@ -56,6 +59,51 @@ func (p *parseBudget) ok() bool {
 		return false
 	}
 	return true
+}
+
+func (p *parseBudget) chargeRetained(n int) bool {
+	if p == nil || n <= 0 {
+		return true
+	}
+	if p.stopped {
+		return false
+	}
+	p.retainedBytes += n
+	if p.retainedBytes > maxRetainedBytes {
+		p.stopped = true
+		return false
+	}
+	return true
+}
+
+func approxValueBytes(v any) int {
+	switch x := v.(type) {
+	case nil:
+		return 0
+	case []byte:
+		return 24 + cap(x)
+	case name:
+		return 16 + len(x)
+	case op:
+		return 16 + len(x)
+	case []any:
+		n := 24 + 16*len(x)
+		for _, elem := range x {
+			n += approxValueBytes(elem)
+		}
+		return n
+	case dict:
+		n := 48
+		for k, val := range x {
+			n += 32 + len(k) + approxValueBytes(val)
+		}
+		return n
+	case stream:
+		// stream.raw aliases the input slice b, so only the dictionary is newly allocated.
+		return 32 + approxValueBytes(x.dict)
+	default:
+		return 16
+	}
 }
 
 func (p *parseBudget) chargeBytes(n int) bool {
@@ -112,10 +160,42 @@ func (l *lexer) skip() {
 	for l.i < len(l.b) {
 		switch c := l.b[l.i]; {
 		case isSpace(c):
-			l.i++
+			start := l.i
+			charged := 0
+			for l.i < len(l.b) && isSpace(l.b[l.i]) {
+				l.i++
+				if n := l.i - start; n-charged >= 4096 {
+					if !l.budget.chargeBytes(4096) {
+						l.i = len(l.b)
+						return
+					}
+					charged += 4096
+				}
+			}
+			if n := l.i - start; n > 8 && n > charged {
+				if !l.budget.chargeBytes(n - charged) {
+					l.i = len(l.b)
+					return
+				}
+			}
 		case c == '%':
+			start := l.i
+			charged := 0
 			for l.i < len(l.b) && l.b[l.i] != '\n' && l.b[l.i] != '\r' {
 				l.i++
+				if n := l.i - start; n-charged >= 4096 {
+					if !l.budget.chargeBytes(4096) {
+						l.i = len(l.b)
+						return
+					}
+					charged += 4096
+				}
+			}
+			if n := l.i - start; n > charged {
+				if !l.budget.chargeBytes(n - charged) {
+					l.i = len(l.b)
+					return
+				}
 			}
 		default:
 			return
@@ -123,15 +203,36 @@ func (l *lexer) skip() {
 	}
 }
 
-func (l *lexer) word() []byte {
+func (l *lexer) word() ([]byte, bool) {
 	start := l.i
+	charged := 0
 	for l.i < len(l.b) && !isSpace(l.b[l.i]) && !isDelim(l.b[l.i]) {
 		l.i++
+		if n := l.i - start; n-charged >= 4096 {
+			if !l.budget.chargeBytes(4096) {
+				l.i = len(l.b)
+				return nil, false
+			}
+			charged += 4096
+		}
 	}
-	return l.b[start:l.i]
+	n := l.i - start
+	if n > 8 && n > charged {
+		if !l.budget.chargeBytes(n - charged) {
+			l.i = len(l.b)
+			return nil, false
+		}
+	}
+	if n > maxWordBytes {
+		return nil, false
+	}
+	return l.b[start:l.i], true
 }
 
-var errEnd = errors.New("end of data")
+var (
+	errEnd          = errors.New("end of data")
+	errTokenTooLong = errors.New("token exceeds limit")
+)
 
 // next reads one object. A closing bracket comes back as an op.
 func (l *lexer) next(depth int) (any, error) {
@@ -139,13 +240,17 @@ func (l *lexer) next(depth int) (any, error) {
 		return nil, errEnd
 	}
 	l.skip()
-	if l.i >= len(l.b) || depth > maxDepth {
+	if l.i >= len(l.b) || depth > maxDepth || (l.budget != nil && l.budget.stopped) {
 		return nil, errEnd
 	}
 	switch c := l.b[l.i]; c {
 	case '/':
 		l.i++
-		return name(unescapeName(l.word())), nil
+		w, ok := l.word()
+		if !ok {
+			return nil, errTokenTooLong
+		}
+		return name(unescapeName(w)), nil
 	case '(':
 		return l.literal(), nil
 	case '[':
@@ -175,7 +280,10 @@ func (l *lexer) next(depth int) (any, error) {
 		l.i++
 		return op(string(c)), nil
 	}
-	w := l.word()
+	w, ok := l.word()
+	if !ok || len(w) == 0 {
+		return nil, errTokenTooLong
+	}
 	if c := w[0]; c == '+' || c == '-' || c == '.' || c >= '0' && c <= '9' {
 		if f, err := strconv.ParseFloat(string(w), 64); err == nil && !math.IsNaN(f) && !math.IsInf(f, 0) {
 			return f, nil
@@ -399,11 +507,18 @@ func parse(ctx context.Context, b []byte) *file {
 			continue
 		}
 		l := &lexer{b: b, i: i, budget: f.budget}
-		v, _ := l.next(0)
+		v, err := l.next(0)
 		i = max(i, l.i)
+		if err != nil {
+			continue
+		}
+		if _, isOp := v.(op); isOp {
+			continue
+		}
 		d, ok := v.(dict)
 		if ok {
 			l.skip()
+			i = max(i, l.i)
 			if bytes.HasPrefix(b[l.i:], []byte("stream")) {
 				start := l.i + 6
 				if start < len(b) && b[start] == '\r' {
@@ -422,6 +537,9 @@ func parse(ctx context.Context, b []byte) *file {
 					f.trailer(d)
 				}
 			}
+		}
+		if !f.budget.chargeRetained(32 + approxValueBytes(v)) {
+			break
 		}
 		f.objs[num] = v
 	}
@@ -551,13 +669,28 @@ func (f *file) unpack(s stream) {
 		pos := first + off
 		if v, seen := byOff[pos]; seen {
 			if v != nil {
+				if !f.budget.chargeRetained(32) {
+					return
+				}
 				f.objs[id] = v
 			}
 			continue
 		}
-		v, _ := (&lexer{b: data, i: pos, budget: f.budget}).next(0)
+		v, err := (&lexer{b: data, i: pos, budget: f.budget}).next(0)
+		if err != nil {
+			v = nil
+		}
+		if _, isOp := v.(op); isOp {
+			v = nil
+		}
+		if !f.budget.chargeRetained(32 + approxValueBytes(v)) {
+			return
+		}
 		byOff[pos] = v
 		if v != nil {
+			if !f.budget.chargeRetained(32) {
+				return
+			}
 			f.objs[id] = v
 		}
 	}

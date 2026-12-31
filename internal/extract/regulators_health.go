@@ -2,13 +2,14 @@ package extract
 
 import (
 	"bytes"
-	"encoding/csv"
 	"encoding/json"
 	"fmt"
 	"math"
 	"sort"
 	"strconv"
 	"strings"
+
+	"github.com/bartrumb/edgefetch/v2/internal/extract/dsl"
 )
 
 const (
@@ -525,8 +526,12 @@ func regulatorsHealthFormatCMSMRFCSV(rawBody, origURL string) (*DeclarativeForma
 		return nil, false
 	}
 	clean := strings.TrimPrefix(rawBody, "\ufeff")
-	r := csv.NewReader(strings.NewReader(clean))
-	r.FieldsPerRecord = -1
+	r := dsl.NewBoundedCSVReader(clean, dsl.BoundedCSVOptions{
+		Comma:        ',',
+		QuoteMode:    dsl.CSVQuotesLazy,
+		MaxKeepCols:  1024,
+		MaxCellBytes: 8192,
+	})
 
 	row0, err0 := r.Read()
 	if err0 != nil || len(row0) < 2 {

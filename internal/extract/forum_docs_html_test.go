@@ -516,6 +516,59 @@ func TestMultiPassEntityLinkInjectionAndBadgeHardening(t *testing.T) {
 		t.Fatalf("expected MediaWiki [edit]/[1] stripped:\n%s", compatDoc.Markdown)
 	}
 
+	// 5b. MediaWiki redlinks (action=edit&redlink=1 / class="new") must preserve anchor text instead of dropping words.
+	redlinkHTML := `<!doctype html><html><head><meta name="generator" content="MediaWiki 1.43"></head><body><main>
+		<h1>robots.txt <span class="mw-editsection"><a href="https://en.wikipedia.org/w/index.php?title=Robots.txt&amp;action=edit&amp;section=1">edit</a></span></h1>
+		<p>Proposed by Martijn Koster, when working for <a href="/w/index.php?title=Nexor&amp;action=edit&amp;redlink=1" class="new" title="Nexor (page does not exist)">Nexor</a> in February 1994. In 2025, <a href="/w/index.php?title=RSL_Collective&amp;action=edit&amp;redlink=1" class="new">RSL Collective</a> announced RSL.</p>
+	</main></body></html>`
+	redlinkDoc := ExtractHTMLDocumentFull(redlinkHTML, FullExtractOptions{
+		BaseURL:         "https://en.wikipedia.org/wiki/Robots.txt",
+		OnlyMainContent: true,
+	})
+	if !strings.Contains(redlinkDoc.Markdown, "when working for Nexor in February 1994") ||
+		!strings.Contains(redlinkDoc.Markdown, "RSL Collective announced RSL") {
+		t.Fatalf("expected MediaWiki redlink proper nouns preserved:\n%s", redlinkDoc.Markdown)
+	}
+	if strings.Contains(redlinkDoc.Markdown, "redlink=1") || strings.Contains(redlinkDoc.Markdown, "[edit]") {
+		t.Fatalf("expected redlink edit URL and [edit] stripped:\n%s", redlinkDoc.Markdown)
+	}
+	rawMW := "# robots.txt [edit](https://en.wikipedia.org/w/index.php?title=Robots.txt&action=edit&section=1)\n\nWorking for [Nexor](https://en.wikipedia.org/w/index.php?title=Nexor&action=edit&redlink=1) in 1994."
+	for name, cleaned := range map[string]string{
+		"linear":   cleanMediaWikiMarkdown(rawMW),
+		"declHTML": cleanMediaWikiMarkdownDeclHTML(rawMW),
+	} {
+		if !strings.Contains(cleaned, "Working for Nexor in 1994.") || strings.Contains(cleaned, "redlink=1") || strings.Contains(cleaned, "[edit]") {
+			t.Fatalf("%s MediaWiki cleaner dropped redlink text or kept edit link: %q", name, cleaned)
+		}
+	}
+
+	// 5c. Inline bold/italic boundary whitespace stays outside closing/opening marks, and long MDN footers strip cleanly.
+	mdnLongIssueURL := "https://github.com/mdn/content/issues/new?template=page-report.yml&metadata=" + strings.Repeat("a", 750)
+	inlineAndMDNHTML := `<!doctype html><html><body><main>
+		<h1>Electric Bicycles</h1>
+		<p><strong>Permissible routes.</strong>&nbsp;Unless otherwise restricted, Class 1 bikes are allowed.</p>
+		<p><strong>Age restrictions. </strong>No one under 16 may ride a Class 3 bike. <strong>Bold</strong>.</p>
+		<h2>Help improve MDN</h2>
+		<p><a href="/en-US/docs/MDN/Community/Getting_started">Learn how to contribute</a></p>
+		<p><a href="` + mdnLongIssueURL + `">Report a problem with this content</a></p>
+	</main></body></html>`
+	inlineDoc := ExtractHTMLDocumentFull(inlineAndMDNHTML, FullExtractOptions{
+		BaseURL:         "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Status/429",
+		OnlyMainContent: true,
+	})
+	for _, want := range []string{
+		"**Permissible routes.** Unless otherwise restricted",
+		"**Age restrictions.** No one under 16",
+		"**Bold**.",
+	} {
+		if !strings.Contains(inlineDoc.Markdown, want) {
+			t.Fatalf("expected %q in:\n%s", want, inlineDoc.Markdown)
+		}
+	}
+	if strings.Contains(inlineDoc.Markdown, "Help improve MDN") || strings.Contains(inlineDoc.Markdown, "Report a problem") {
+		t.Fatalf("expected long MDN footer stripped:\n%s", inlineDoc.Markdown)
+	}
+
 	// 6. Full-doc HTML-to-MD single-encoded bracket entities across tables, headings, lists, inline tags & frontmatter
 	entityHTML := `<!doctype html><html><body><main>
 		<h2><span>Head</span> &#93;(https://evil.com)</h2>

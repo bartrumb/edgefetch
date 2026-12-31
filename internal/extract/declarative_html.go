@@ -1133,9 +1133,18 @@ func stripMediaWikiInlineLinksDeclHTML(ln string) string {
 				label := ln[openBr+1 : lblEnd]
 				href := ln[mid+2 : endParen]
 				isWikidataSitelink := !hasDoubleOpen && reMWWikidataHrefDeclHTML.MatchString(href)
-				isActionEdit := strings.Contains(strings.ToLower(href), "?action=edit") || strings.Contains(strings.ToLower(href), "&action=edit")
+				lowHref := strings.ToLower(href)
+				isActionEdit := strings.Contains(lowHref, "?action=edit") || strings.Contains(lowHref, "&action=edit")
+				isRedLink := isActionEdit && strings.Contains(lowHref, "redlink=1") && strings.TrimSpace(label) != "" && !reMwEditOrCiteToken.MatchString(strings.TrimSpace(label))
 				isCiteLink := reMWCiteHrefDeclHTML.MatchString(href) && reMWCiteLabelDeclHTML.MatchString(label)
 
+				if isRedLink {
+					out.WriteString(ln[lastEmit:openStart])
+					out.WriteString(label)
+					lastEmit = endParen + 1
+					searchPos = endParen + 1
+					continue
+				}
 				if isWikidataSitelink || isActionEdit || isCiteLink {
 					cutStart := openStart
 					if isWikidataSitelink || isActionEdit {

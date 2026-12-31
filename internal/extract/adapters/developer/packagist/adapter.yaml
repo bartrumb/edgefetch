@@ -23,6 +23,10 @@ match:
 
 twin:
   fetchUrl: https://packagist.org/packages/{vendor}/{pkg}.json
+  companion:
+    fetchUrl: https://packagist.org/packages/{vendor}/{pkg}
+    intoField: _pageHtml
+    accept: text/html
   kind: json
   accept: application/json
 
@@ -95,6 +99,34 @@ dslV2:
         - "verNewest.0.license"
         - "verAny.0.license"
       join: ", "
+    requires:
+      paths:
+        - "verStable.0.require"
+        - "verNewest.0.require"
+        - "verAny.0.require"
+      format: object_keys
+      limit: 16
+      itemWrap: "`"
+      join: ", "
+    downloads:
+      paths:
+        - "package.downloads.total"
+      format: int_comma
+    stars:
+      paths:
+        - "package.github_stars"
+      format: int_comma
+    readmeMd:
+      paths:
+        - _pageHtml
+      steps:
+        - op: regex
+          mode: capture
+          pattern: '(?is)<div[^>]*class="[^"]*\breadme\b[^"]*"[^>]*>\s*(?:<h1[^>]*>\s*README\s*</h1>\s*)?([\s\S]*?)</section>'
+          group: 1
+        - op: htmlToMd
+          publicHttpsImagesOnly: true
+        - op: trim
   emit:
     titleTemplate: "{name} {stableVer} (Composer)"
     titleWhenVar: stableVer
@@ -110,6 +142,19 @@ dslV2:
       - label: License
         template: "{license}"
         whenVar: license
+      - label: Requires
+        template: "{requires}"
+        whenVar: requires
+      - label: Downloads
+        template: "{downloads}"
+        whenVar: downloads
+      - label: GitHub Stars
+        template: "{stars}"
+        whenVar: stars
       - label: Repository
         template: "{repo}"
         whenVar: repo
+    sections:
+      - heading: README
+        textVar: readmeMd
+        whenVar: readmeMd

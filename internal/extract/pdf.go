@@ -193,7 +193,7 @@ func cleanPDFText(s string) string {
 	var out []string
 	blankRun := 0
 	for _, l := range lines {
-		trimmed := strings.TrimRight(l, " \t")
+		trimmed := strings.Trim(l, " \t")
 		if strings.TrimSpace(trimmed) == "" {
 			blankRun++
 			if blankRun <= 1 {
@@ -202,9 +202,33 @@ func cleanPDFText(s string) string {
 			continue
 		}
 		blankRun = 0
-		out = append(out, trimmed)
+		out = append(out, collapsePDFHorizontalGaps(trimmed))
 	}
 	return strings.TrimSpace(strings.Join(out, "\n"))
+}
+
+// collapsePDFHorizontalGaps trims Poppler `-layout` column padding (runs of 3+ spaces or tabs) down to two spaces so
+// multi-column tables and form fields stay visually separated without wasting thousands of whitespace tokens.
+func collapsePDFHorizontalGaps(line string) string {
+	if !strings.Contains(line, "   ") && strings.IndexByte(line, '\t') < 0 {
+		return line
+	}
+	var sb strings.Builder
+	sb.Grow(len(line))
+	spaceRun := 0
+	for i := 0; i < len(line); i++ {
+		c := line[i]
+		if c == ' ' || c == '\t' {
+			spaceRun++
+			if spaceRun <= 2 {
+				sb.WriteByte(' ')
+			}
+			continue
+		}
+		spaceRun = 0
+		sb.WriteByte(c)
+	}
+	return sb.String()
 }
 
 // SplitPDFPagesAndMarkers splits the text of a PDF read with PageBreaks into its pages, without the empty ones. It also

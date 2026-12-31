@@ -26,6 +26,10 @@ routes:
             - audit-logs
     twin:
       fetchUrl: https://hex.pm/api/packages/{pkg}/releases/{ver}
+      companion:
+        fetchUrl: https://hex.pm/api/packages/{pkg}
+        intoField: _pkg
+        accept: application/json
       kind: json
       accept: application/json
     extract:
@@ -37,6 +41,23 @@ routes:
           fallbackTemplate: "{pkg}"
         ver:
           paths: [version]
+        desc:
+          paths: [_pkg.meta.description]
+          trim: true
+        descOrVer:
+          paths: [_pkg.meta.description, version]
+          trim: true
+        latestStable:
+          paths: [_pkg.latest_stable_version, _pkg.latest_version]
+        licenses:
+          paths: [_pkg.meta.licenses]
+          join: ", "
+        retiredReason:
+          paths: [retirement.reason]
+        retiredMsg:
+          paths: [retirement.message]
+        advisoryId:
+          paths: [_pkg.security_advisories.0.id]
         docsUrl:
           paths: [docs_html_url]
           fallbackTemplate: https://hexdocs.pm/{name}/{ver}
@@ -52,21 +73,34 @@ routes:
           paths: [html_url]
           fallbackTemplate: https://hex.pm/packages/{name}/{ver}
       titleTemplate: "{name} {ver} (Hex)"
-      descriptionVar: ver
+      descriptionVar: descOrVer
+      introVar: desc
       bullets:
         - label: Mix
           template: '`{:{name}, "== {ver}"}`'
         - label: Version
           template: "`{ver}`"
+        - label: Latest Stable
+          template: "`{latestStable}`"
+          whenVar: latestStable
         - label: Published
           template: "{published}"
           whenVar: published
+        - label: License
+          template: "{licenses}"
+          whenVar: licenses
         - label: Elixir
           template: "`{elixirReq}`"
           whenVar: elixirReq
         - label: Build Tools
           template: "{buildTools}"
           whenVar: buildTools
+        - label: Retired
+          template: "{retiredReason} ({retiredMsg})"
+          whenVar: retiredReason
+        - label: Security Advisories
+          template: "https://hex.pm/packages/{name}/{ver}/advisories"
+          whenVar: advisoryId
         - label: HexDocs
           template: "{docsUrl}"
           whenVar: docsUrl

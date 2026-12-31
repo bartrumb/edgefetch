@@ -36,6 +36,10 @@ routes:
           maxLen: 64
     twin:
       fetchUrl: "https://crates.io/api/v1/crates/{crateName}/{ver}"
+      companion:
+        fetchUrl: "https://crates.io/api/v1/crates/{crateName}/{ver}/readme"
+        intoField: _readmeHtml
+        accept: text/html
       kind: json
       accept: application/json
     dslV2:
@@ -76,6 +80,13 @@ routes:
           limit: 14
           itemWrap: "`"
           join: ", "
+        readmeMd:
+          paths:
+            - _readmeHtml
+          steps:
+            - op: htmlToMd
+              publicHttpsImagesOnly: true
+            - op: trim
       emit:
         titleTemplate: "{name} v{ver} (Rust Crate)"
         bullets:
@@ -101,6 +112,10 @@ routes:
           - label: Cargo Features
             template: "{features}"
             whenVar: features
+        sections:
+          - heading: README
+            textVar: readmeMd
+            whenVar: readmeMd
         linksVars:
           - docs
 
@@ -115,6 +130,15 @@ routes:
           maxLen: 64
     twin:
       fetchUrl: "https://crates.io/api/v1/crates/{crateName}"
+      companion:
+        fetchUrl: "https://crates.io/api/v1/crates/{crateName}/{ver}/readme"
+        intoField: _readmeHtml
+        accept: text/html
+        paramsFromJson:
+          ver:
+            - crate.max_stable_version
+            - crate.max_version
+            - versions.0.num
       kind: json
       accept: application/json
     dslV2:
@@ -191,6 +215,13 @@ routes:
             - keywords
           subField: keyword
           join: ", "
+        readmeMd:
+          paths:
+            - _readmeHtml
+          steps:
+            - op: htmlToMd
+              publicHttpsImagesOnly: true
+            - op: trim
       emit:
         titleTemplate: "{name} v{ver} (Rust Crate)"
         titleWhenVar: ver
@@ -244,6 +275,9 @@ routes:
               - header: MSRV
                 paths:
                   - rust_version
+          - heading: README
+            textVar: readmeMd
+            whenVar: readmeMd
         linksVars:
           - docs
           - repo

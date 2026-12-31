@@ -206,6 +206,9 @@ func primaryHeading(html, baseURL string) string {
 			if tag == "span" && isWikiEditLink(attrs) {
 				return ""
 			}
+			if tag == "a" && isWikiRedLink(attrs) {
+				return inner
+			}
 			if tag == "a" && (isSelfLink(attrs) || isPermalinkSymbol(cleanInlineHTML(inner))) {
 				return ""
 			}
@@ -230,8 +233,18 @@ func isWikiEditLink(attrs string) bool {
 		hasClassToken(attrs, "mw-editsection-divider")
 }
 
+// isWikiRedLink reports whether an <a> tag is a MediaWiki redlink to a not-yet-written article
+// (action=edit&redlink=1 or class="new" with action=edit), whose visible anchor text belongs to the sentence.
+func isWikiRedLink(attrs string) bool {
+	low := asciiLowerExtractString(attrs)
+	return strings.Contains(low, "redlink=1") || (hasClassToken(attrs, "new") && strings.Contains(low, "action=edit"))
+}
+
 // isSelfLink reports whether the attributes are those of an edit link or of a heading's link to itself.
 func isSelfLink(attrs string) bool {
+	if isWikiRedLink(attrs) {
+		return false
+	}
 	return strings.Contains(asciiLowerExtractString(attrs), "action=edit") ||
 		hasClassToken(attrs, "pilcrow") ||
 		hasClassToken(attrs, "headerlink") ||
@@ -294,6 +307,11 @@ func (p *htmlPage) mainContent(html string) (content string, isPostBody bool) {
 			return main, false
 		}
 	}
+	if indexFoldASCIIExtract(html, "id=") >= 0 {
+		if main, ok := extractBalancedMainIDHTML(html); ok && trimmedLen(main) >= 32 {
+			return main, false
+		}
+	}
 	return dropPageRegions(html, "header"), false
 }
 
@@ -348,6 +366,9 @@ func mainElementContent(html string) string {
 // dropPageControls removes the parts of the main content that operate the page instead of telling something.
 func dropPageControls(html string) string {
 	return replacePairedHTMLElementsLinear(html, []string{"span", "a", "label", "ul", "form", "button", "details"}, func(full, tag, attrs, inner string) string {
+		if tag == "a" && isWikiRedLink(attrs) {
+			return inner
+		}
 		if isPageControl(tag, attrs, inner) {
 			return ""
 		}
@@ -402,6 +423,9 @@ func isLinkMenu(inner string) bool {
 // dropSelfLinksAndChromeButtons is the light clean-up for pages that are read whole, and for fragments.
 func dropSelfLinksAndChromeButtons(html string, isFragment bool) string {
 	return replacePairedHTMLElementsLinear(html, []string{"span", "a", "button"}, func(full, tag, attrs, inner string) string {
+		if tag == "a" && isWikiRedLink(attrs) {
+			return inner
+		}
 		if (tag == "span" && isWikiEditLink(attrs)) ||
 			(tag == "a" && isSelfLinkAnchor(attrs, inner)) ||
 			(tag == "button" && isFragment && isChromeButton(inner)) {

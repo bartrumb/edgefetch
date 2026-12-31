@@ -193,3 +193,27 @@ func TestPDFTextSaysWhenPagesAreLeftOut(t *testing.T) {
 		t.Errorf("first page: %q, %v", got, err)
 	}
 }
+
+func TestCleanPDFTextStripsLayoutMarginsAndWideGaps(t *testing.T) {
+	in := strings.Join([]string{
+		"                                             Attention Is All You Need",
+		"                                 Ashish Vaswani*                Noam Shazeer*",
+		"                                                  Abstract",
+		"                              The dominant sequence transduction models.",
+		"",
+		"",
+		"   Col1\t\t\tCol2      Col3   ",
+	}, "\n")
+	got := cleanPDFText(in)
+	want := strings.Join([]string{
+		"Attention Is All You Need",
+		"Ashish Vaswani*  Noam Shazeer*",
+		"Abstract",
+		"The dominant sequence transduction models.",
+		"",
+		"Col1  Col2  Col3",
+	}, "\n")
+	if got != want {
+		t.Fatalf("cleanPDFText layout trim mismatch:\ngot:\n%q\nwant:\n%q", got, want)
+	}
+}

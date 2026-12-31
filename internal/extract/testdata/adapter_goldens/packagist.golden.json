@@ -6,8 +6,8 @@
     "doc": {
       "title": "psr/log 3.0.2 (Composer)",
       "description": "Common interface for logging libraries",
-      "markdown": "# psr/log 3.0.2 (Composer)\n\nCommon interface for logging libraries\n\n- **Install**: `composer require psr/log`\n- **Latest Version**: `3.0.2`\n- **License**: MIT\n- **Repository**: https://github.com/php-fig/log"
+      "markdown": "# psr/log 3.0.2 (Composer)\n\nCommon interface for logging libraries\n\n- **Install**: `composer require psr/log`\n- **Latest Version**: `3.0.2`\n- **License**: MIT\n- **Requires**: `php`\n- **Downloads**: 1,375,786,319\n- **GitHub Stars**: 10,418\n- **Repository**: https://github.com/php-fig/log"
     },
-    "damaged": "4e38f1d5de40ca52"
+    "damaged": "9fdb46c00abd73f3"
   }
 ]

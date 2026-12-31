@@ -23,7 +23,7 @@ const (
 // already has.
 func appendPageTextToThinSiteMarkdown(siteMD, pageMD string) string {
 	pageWords := countTextWords(pageMD)
-	if pageWords < minPageTextWords || countTextWords(siteMD)*2 >= pageWords {
+	if pageWords < minPageTextWords || countSiteProseWords(siteMD)*2 >= pageWords {
 		return siteMD
 	}
 	page := strings.TrimSpace(pageMD)
@@ -38,6 +38,33 @@ func appendPageTextToThinSiteMarkdown(siteMD, pageMD string) string {
 		return siteMD
 	}
 	return strings.TrimSpace(siteMD) + "\n\n" + pageTextHeading + "\n\n" + page
+}
+
+// countSiteProseWords counts words in a site adapter's Markdown outside GFM pipe-table rows and `- **Tags**:` dumps,
+// so table-heavy product cards (e.g., variant SKU/price grids) with thin descriptions still append novel page copy.
+func countSiteProseWords(md string) int {
+	total := 0
+	fence := ""
+	for line := range strings.SplitSeq(md, "\n") {
+		trimmed := strings.TrimSpace(line)
+		switch {
+		case fence != "":
+			if strings.HasPrefix(trimmed, fence) && strings.Trim(trimmed, fence[:1]) == "" {
+				fence = ""
+			}
+			total += countTextWords(trimmed)
+			continue
+		case strings.HasPrefix(trimmed, "```") || strings.HasPrefix(trimmed, "~~~"):
+			fence = trimmed[:len(trimmed)-len(strings.TrimLeft(trimmed, trimmed[:1]))]
+			continue
+		case strings.HasPrefix(trimmed, "|"):
+			continue
+		case strings.HasPrefix(trimmed, "- **Tags**:"):
+			continue
+		}
+		total += countTextWords(trimmed)
+	}
+	return total
 }
 
 // articlesMissPageText reports whether a page's `<article>` elements hold almost no text while the page does. Some

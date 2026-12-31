@@ -1192,11 +1192,11 @@ func convertInlineHTMLInProse(s string, baseURL string, inlineCodeStash *[]strin
 						}
 					case "strong", "b":
 						if txt := stripTagsInlineEscapingBracketEntities(inner); txt != "" {
-							replacement = "**" + txt + "**"
+							replacement = wrapInlineMarkdownMark(inner, txt, "**", "")
 						}
 					case "em", "i":
 						if txt := stripTagsInlineEscapingBracketEntities(inner); txt != "" {
-							replacement = "*" + txt + "*"
+							replacement = wrapInlineMarkdownMark(inner, txt, "*", "")
 						}
 					case "sup":
 						if txt := stripTagsInlineEscapingBracketEntities(inner); txt != "" {

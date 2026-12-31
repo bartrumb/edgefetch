@@ -29,13 +29,19 @@ func dropLeadingPageChrome(md, baseURL string) string {
 	}
 
 	title := firstH1Offset(md)
+	hasVersionMenu := false
 	if title < 0 {
 		title = firstHeadingOffset(md, reAnyHeadingLine)
-		if title > 0 && title <= maxLeadChromeBytes && !isVersionMenu(md[:title], base) {
-			return md
+		if title > 0 && title <= maxLeadChromeBytes {
+			hasVersionMenu = isVersionMenu(md[:title], base)
+			if !hasVersionMenu {
+				return md
+			}
 		}
+	} else if title > 0 && title <= maxLeadChromeBytes {
+		hasVersionMenu = isVersionMenu(md[:title], base)
 	}
-	if title <= 0 || title > maxLeadChromeBytes || !isLinkNavigation(md[:title], base) {
+	if title <= 0 || title > maxLeadChromeBytes || !isLinkNavigationOrVersionBar(md[:title], base, hasVersionMenu) {
 		return md
 	}
 	return md[title:]
@@ -65,20 +71,29 @@ func isHomeLinkLine(line string, base *url.URL) bool {
 	return len(links) == 1 && strings.TrimSpace(outside) == "" && isHomeURL(links[0].target, base)
 }
 
-// isLinkNavigation reports whether lead is a run of links with at most a few labels between them.
-func isLinkNavigation(lead string, base *url.URL) bool {
+// isLinkNavigationOrVersionBar reports whether lead is a run of links with at most a few labels between them.
+// When hasVersionMenu is true, DocBook/reference pager tables ("| Prev | Up | Home | Next |") and "---" rules
+// inside the version bar are allowed instead of keeping the version menu above the first heading.
+func isLinkNavigationOrVersionBar(lead string, base *url.URL, hasVersionMenu bool) bool {
 	for _, line := range strings.Split(lead, "\n") {
 		line = strings.TrimSpace(line)
-		if strings.HasPrefix(line, "#") || strings.HasPrefix(line, ">") || strings.HasPrefix(line, "|") ||
+		if strings.HasPrefix(line, "#") || strings.HasPrefix(line, ">") ||
 			strings.HasPrefix(line, "```") || strings.HasPrefix(line, "~~~") {
+			return false
+		}
+		if strings.HasPrefix(line, "|") && !hasVersionMenu {
 			return false
 		}
 	}
 	links, outside := splitLeadLinks(lead)
 	plain := 0
 	for _, line := range strings.Split(outside, "\n") {
+		line = strings.TrimSpace(line)
+		if hasVersionMenu && (line == "---" || strings.HasPrefix(line, "|")) {
+			continue
+		}
 		// "Supported versions:" names the links below it.
-		if line = strings.TrimSpace(line); !strings.HasSuffix(line, ":") || len(strings.Fields(line)) > 3 {
+		if !strings.HasSuffix(line, ":") || len(strings.Fields(line)) > 3 {
 			plain += countLettersAndDigits(line)
 		}
 	}

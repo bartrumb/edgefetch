@@ -243,7 +243,7 @@ var (
 	reTrailPilcrowRaw   = newLazyRegexp(`[ \t]+¶$`)
 	reBoilerplateLine   = newLazyRegexp(`(?i)^(?:was this (?:page )?helpful\??|yes\s*no|copy page(?:\s*copy page)*|back to top(?:\s*was this page helpful\??\s*yes\s*no)?|what could we improve on this page\?\s*submit feedback\s*skip|thanks for your feedback!?|edit this page.*|##\s+repository navigation|click to (?:show|hide) internal directories\.)$`)
 	reMdnLangHeader     = newLazyRegexp("(?i)(^|\\n\\n)(js|javascript|ts|typescript|jsx|tsx|html|css|scss|json|bash|sh|shell|python|py|rust|go|sql|yaml|toml|xml|http|wasm)[ \\t]*\\n+```([a-z0-9_+#-]*)[ \\t]*\\n")
-	reHelpImproveMdn    = newLazyRegexp(`(?is)\n+##[ \t]+Help improve MDN\b[\s\S]{0,600}$`)
+	reHelpImproveMdn    = newLazyRegexp(`(?is)\n+##[ \t]+Help improve MDN\b[\s\S]*$`)
 	reAnyH1Line         = newLazyRegexp(`(?m)^#[ \t]+\S`)
 	reGitHubIssueURL    = newLazyRegexp(`(?i)^https?://github\.com/[^/]+/[^/]+/(?:issues|pull)/\d+`)
 	reGitHubDupH2       = newLazyRegexp(`(?i)(^#\s+[^\n]+\n+(?:(?:Open|Closed|Merged|Draft)\n+[\s\S]{0,400}?\n+)?)##\s+[^\n]+#\d+\s+[^\n]+\n+`)

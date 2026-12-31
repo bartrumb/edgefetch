@@ -254,10 +254,11 @@ type DeclarativeTwinSpec struct {
 // before formatting. Its host must be one of the manifest's domains or an approved cross-domain twin host, like any
 // twin host.
 type DeclarativeTwinCompanionSpec struct {
-	FetchURL  string `json:"fetchUrl"`
-	IntoField string `json:"intoField"`
-	Accept    string `json:"accept,omitempty"`
-	MaxBytes  int    `json:"maxBytes,omitempty"`
+	FetchURL       string              `json:"fetchUrl"`
+	IntoField      string              `json:"intoField"`
+	Accept         string              `json:"accept,omitempty"`
+	MaxBytes       int                 `json:"maxBytes,omitempty"`
+	ParamsFromJSON map[string][]string `json:"paramsFromJson,omitempty"`
 }
 
 // defaultTwinCompanionMaxBytes caps a companion document when the manifest sets no maxBytes.
@@ -875,23 +876,24 @@ type DeclarativeTwinMatch struct {
 	FallbackFetchURL string
 	// CompanionURL, when set, is fetched when TwinNeedsCompanion reports the served document lacks CompanionField;
 	// MergeTwinCompanion splices its body in.
-	CompanionURL         string
-	CompanionField       string
-	CompanionAccept      string
-	CompanionMaxBytes    int
-	Kind                 classify.Kind
-	Accept               string
-	Method               string
-	RequestBody          string
-	ContentType          string
-	Headers              map[string]string
-	RequiresPageKeyOptIn bool
-	AuthMode             string
-	UserAgentProfile     string
-	MinIntervalMs        int
-	MaxCacheTtlMs        int
-	MaxConcurrent        int
-	StrictRobots         bool
+	CompanionURL            string
+	CompanionField          string
+	CompanionAccept         string
+	CompanionMaxBytes       int
+	CompanionParamsFromJSON map[string][]string
+	Kind                    classify.Kind
+	Accept                  string
+	Method                  string
+	RequestBody             string
+	ContentType             string
+	Headers                 map[string]string
+	RequiresPageKeyOptIn    bool
+	AuthMode                string
+	UserAgentProfile        string
+	MinIntervalMs           int
+	MaxCacheTtlMs           int
+	MaxConcurrent           int
+	StrictRobots            bool
 
 	route           DeclarativeRouteSpec
 	params          map[string]string

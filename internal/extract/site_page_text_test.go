@@ -91,3 +91,29 @@ func TestCompleteOutputAdaptersSkipPageText(t *testing.T) {
 		t.Errorf("extractor=%q, markdown:\n%s", doc.ExtractorID, doc.Markdown)
 	}
 }
+
+func TestTableHeavyProductCardKeepsStorefrontDetails(t *testing.T) {
+	var rows strings.Builder
+	rows.WriteString("# Wool Runner NZ\n\n- **Brand / Vendor**: Allbirds\n- **Tags**: ")
+	rows.WriteString(strings.Repeat("allbirds::meta => value, ", 20))
+	rows.WriteString("\n\n## Variants & Pricing\n\n| Variant | SKU | Price | Availability |\n| --- | --- | --- | --- |\n")
+	for range 14 {
+		rows.WriteString("| 10 | `A12012M100` | $110.00 | Available |\n")
+	}
+	rows.WriteString("\n## Product Details\n\nRethinking a classic is never easy.")
+	siteMD := rows.String()
+
+	pageMD := "# Wool Runner NZ\n\n" +
+		"Rethinking a classic is never easy.\n\n" +
+		"### MATERIALLY BETTER\n\n" +
+		strings.Repeat("Our responsibly-sourced Merino wool upper provides a cozy fit that is soft and itch-free on the inside and durable on the outside. ", 8) +
+		"\n\n[Varsity](/products/a) [Slide](/products/b) [Cruiser](/products/c)"
+
+	got := appendPageTextToThinSiteMarkdown(siteMD, pageMD)
+	if !strings.Contains(got, pageTextHeading) || !strings.Contains(got, "Merino wool upper") {
+		t.Fatalf("expected storefront details appended below variant table:\n%s", got)
+	}
+	if strings.Contains(got, "/products/a") {
+		t.Fatalf("expected link-heavy cross-sell block excluded:\n%s", got)
+	}
+}

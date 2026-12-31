@@ -44,5 +44,8 @@
   "dependencies": {
     "jose": "6.3.1",
     "oauth4webapi": "3.8.9"
+  },
+  "overrides": {
+    "ws": "^8.23.4"
   }
 }

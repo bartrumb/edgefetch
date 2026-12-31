@@ -1285,6 +1285,53 @@ func extractBalancedRoleMainHTML(rawHTML string) (string, bool) {
 	return matched, found
 }
 
+// extractBalancedMainIDHTML extracts the inner HTML of a canonical main-content container element
+// (`<div|section id="docContent|main-content|main_content">`) when no `<main>`, `<article>`, or `role="main"` exists.
+func extractBalancedMainIDHTML(rawHTML string) (string, bool) {
+	if indexFoldASCIIExtract(rawHTML, "id=") < 0 {
+		return "", false
+	}
+	targetTag := ""
+	contentStart := -1
+	depth := 0
+	var matched string
+	found := false
+
+	scanHTMLTagsLinear(rawHTML, func(tag scannedTag) bool {
+		if tag.tagNameLower != "div" && tag.tagNameLower != "section" {
+			return true
+		}
+		if targetTag == "" {
+			if tag.isClosing || tag.isSelfClosing {
+				return true
+			}
+			attrs := parseTagAttrs(tag.attrs)
+			switch strings.ToLower(strings.TrimSpace(attrs["id"])) {
+			case "doccontent", "main-content", "main_content":
+				targetTag = tag.tagNameLower
+				contentStart = tag.end
+				depth = 1
+			}
+			return true
+		}
+		if tag.tagNameLower != targetTag {
+			return true
+		}
+		if tag.isClosing {
+			depth--
+			if depth == 0 {
+				matched = rawHTML[contentStart:tag.index]
+				found = true
+				return false
+			}
+		} else if !tag.isSelfClosing {
+			depth++
+		}
+		return true
+	}, maxHTMLScanChars, false)
+	return matched, found
+}
+
 func isAriaHiddenStrippedTag(tagLower string) bool {
 	switch tagLower {
 	case "span", "i", "bdi", "p":

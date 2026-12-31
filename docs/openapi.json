@@ -2047,8 +2047,8 @@
           "Search & Collections"
         ],
         "operationId": "searchWeb",
-        "summary": "Search the web and private D1 FTS5 collections",
-        "description": "Runs EdgeFetch’s edge-first search waterfall across private `SEARCH` D1 FTS5 collections, `$0` `site:` edge-map discovery, 24h SERP cache, and configured Serper / SearXNG / Tavily / Brave providers, with optional live page chunking.",
+        "summary": "Search the web, images, news, and private D1 FTS5 collections",
+        "description": "Runs EdgeFetch’s edge-first search waterfall across private `SEARCH` D1 FTS5 collections, `$0` `site:` edge-map discovery, 24h SERP cache, and configured Serper / SearXNG / Tavily / Brave providers, with optional live page chunking, image search (`searchType: \"images\"` or `topic: \"images\"`), mixed `sources` (`[\"web\", \"images\", \"news\"]`), and content-hashed R2 photo caching (`cacheImages`).",
         "security": [
           {
             "bearerAuth": []
@@ -5220,6 +5220,41 @@
             "type": "string",
             "description": "Search query, 1-500 characters. Supports site:domain.com (and site:<lang>.wikipedia.org)."
           },
+          "searchType": {
+            "type": "string",
+            "enum": [
+              "web",
+              "images"
+            ],
+            "default": "web",
+            "description": "Search mode: \"web\" (default) or \"images\" (returns imageUrl, thumbnailUrl, imageWidth, imageHeight, imageFormat, source, and cached photo metadata)."
+          },
+          "topic": {
+            "type": "string",
+            "enum": [
+              "general",
+              "news",
+              "images"
+            ],
+            "description": "Optional search topic: \"general\" (default), \"news\", or \"images\"."
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "web",
+                "images",
+                "news"
+              ]
+            },
+            "description": "Optional result groups to query in parallel (e.g. [\"web\", \"images\", \"news\"])."
+          },
+          "cacheImages": {
+            "type": "boolean",
+            "default": true,
+            "description": "For image searches, fetch and cache up to 12 top image hits in artifact storage keyed by content SHA-256 (returns photoSha256, artifactId, artifactUrl, imageMimeType, imageBytes, photoCached, photoR2Updated)."
+          },
           "maxResults": {
             "type": "integer",
             "minimum": 1,
@@ -7295,11 +7330,101 @@
           "query": {
             "type": "string"
           },
+          "searchType": {
+            "type": "string",
+            "enum": [
+              "web",
+              "images"
+            ]
+          },
           "results": {
             "type": "array",
             "items": {
-              "type": "object"
+              "type": "object",
+              "properties": {
+                "title": {
+                  "type": "string"
+                },
+                "url": {
+                  "type": "string"
+                },
+                "content": {
+                  "type": "string"
+                },
+                "score": {
+                  "type": "number"
+                },
+                "provider": {
+                  "type": "string"
+                },
+                "providers": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "imageUrl": {
+                  "type": "string"
+                },
+                "thumbnailUrl": {
+                  "type": "string"
+                },
+                "imageWidth": {
+                  "type": "integer"
+                },
+                "imageHeight": {
+                  "type": "integer"
+                },
+                "imageFormat": {
+                  "type": "string"
+                },
+                "source": {
+                  "type": "string"
+                },
+                "photoSha256": {
+                  "type": "string"
+                },
+                "artifactId": {
+                  "type": "string"
+                },
+                "artifactUrl": {
+                  "type": "string"
+                },
+                "imageMimeType": {
+                  "type": "string"
+                },
+                "imageBytes": {
+                  "type": "integer"
+                },
+                "photoCached": {
+                  "type": "boolean"
+                },
+                "photoR2Updated": {
+                  "type": "boolean"
+                }
+              }
             }
+          },
+          "images": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            },
+            "description": "Image search hits (populated for searchType=\"images\" or when sources includes \"images\")."
+          },
+          "web": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            },
+            "description": "Web search hits when mixed sources include \"web\"."
+          },
+          "news": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            },
+            "description": "News search hits when mixed sources include \"news\"."
           }
         }
       },
@@ -8313,13 +8438,48 @@
         "additionalProperties": false
       },
       "McpTool_SearchInput": {
-        "title": "Search Web & News (MCP search)",
-        "description": "Searches the web, news headlines (topic=\"news\"), and optional indexed collections, returning ranked results with titles, URLs, snippets, and optional extracted page chunks when includeRawContent is true.",
+        "title": "Search Web, Images & News (MCP search)",
+        "description": "Searches the web, images (searchType=\"images\" or topic=\"images\"), news headlines (topic=\"news\"), mixed source groups (sources=[\"web\", \"images\", \"news\"]), and optional indexed collections. Returns ranked results with titles, URLs, snippets, optional extracted page chunks when includeRawContent is true, and for image searches, imageUrl, thumbnailUrl, dimensions, format, and content-hashed photo cache fields (photoSha256, artifactId, artifactUrl, imageMimeType, imageBytes, photoCached, photoR2Updated) when cacheImages is enabled.",
         "type": "object",
         "properties": {
           "query": {
             "type": "string",
             "description": "Search query, 1-500 characters. Supports site:domain.com (and site:<lang>.wikipedia.org)."
+          },
+          "searchType": {
+            "type": "string",
+            "enum": [
+              "web",
+              "images"
+            ],
+            "default": "web",
+            "description": "Search mode: \"web\" (default) or \"images\" (returns imageUrl, thumbnailUrl, imageWidth, imageHeight, imageFormat, source, and cached photo metadata)."
+          },
+          "topic": {
+            "type": "string",
+            "enum": [
+              "general",
+              "news",
+              "images"
+            ],
+            "description": "Optional search topic: \"general\" (default), \"news\", or \"images\"."
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "web",
+                "images",
+                "news"
+              ]
+            },
+            "description": "Optional result groups to query in parallel (e.g. [\"web\", \"images\", \"news\"])."
+          },
+          "cacheImages": {
+            "type": "boolean",
+            "default": true,
+            "description": "For image searches, fetch and cache up to 12 top image hits in artifact storage keyed by content SHA-256 (returns photoSha256, artifactId, artifactUrl, imageMimeType, imageBytes, photoCached, photoR2Updated)."
           },
           "maxResults": {
             "type": "integer",

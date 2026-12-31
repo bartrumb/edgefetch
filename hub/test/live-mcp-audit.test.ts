@@ -484,6 +484,10 @@ test('C.1, C.2 & C.3: MCP initialize/discover advertise listChanged: false + 2.9
   const searchPropKeys = Object.keys(searchSchema.properties);
   assert.deepEqual(searchPropKeys, [
     'query',
+    'searchType',
+    'topic',
+    'sources',
+    'cacheImages',
     'maxResults',
     'timeRange',
     'includeDomains',

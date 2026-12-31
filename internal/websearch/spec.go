@@ -93,7 +93,7 @@ type ResponseSpec struct {
 	Lists               []ListSpec `json:"lists"`
 	MaxItemsPerCount    int        `json:"maxItemsPerCount,omitempty"`
 	RetryAfterBodyField string     `json:"retryAfterBodyField,omitempty"`
-	// HTMLFallback names the HTML results parser used when JSON is unavailable ("searxng").
+	// HTMLFallback names the HTML results parser used when JSON is unavailable ("searxng", "searxng-images").
 	HTMLFallback string `json:"htmlFallback,omitempty"`
 }
 
@@ -109,6 +109,13 @@ type ListSpec struct {
 	Dates           []string `json:"dates,omitempty"`
 	SnippetMaxChars int      `json:"snippetMaxChars,omitempty"`
 	FetchURL        *bool    `json:"fetchUrl,omitempty"`
+	ImageURL        string   `json:"imageUrl,omitempty"`
+	ThumbnailURL    string   `json:"thumbnailUrl,omitempty"`
+	ImageWidth      string   `json:"imageWidth,omitempty"`
+	ImageHeight     string   `json:"imageHeight,omitempty"`
+	Resolution      string   `json:"resolution,omitempty"`
+	ImageFormat     string   `json:"imageFormat,omitempty"`
+	Source          string   `json:"source,omitempty"`
 }
 
 // CostSpec is the provider's list price per request, used for telemetry (an estimate, not a bill).

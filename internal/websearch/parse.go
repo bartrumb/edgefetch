@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -23,10 +24,16 @@ const (
 
 // Hit is one normalized result: URL is the canonical dedupe key, FetchURL the provider's exact URL when it differs.
 type Hit struct {
-	URL      string `json:"url"`
-	FetchURL string `json:"fetchUrl,omitempty"`
-	Title    string `json:"title"`
-	Snippet  string `json:"snippet"`
+	URL          string `json:"url"`
+	FetchURL     string `json:"fetchUrl,omitempty"`
+	Title        string `json:"title"`
+	Snippet      string `json:"snippet"`
+	ImageURL     string `json:"imageUrl,omitempty"`
+	ThumbnailURL string `json:"thumbnailUrl,omitempty"`
+	ImageWidth   int    `json:"imageWidth,omitempty"`
+	ImageHeight  int    `json:"imageHeight,omitempty"`
+	ImageFormat  string `json:"imageFormat,omitempty"`
+	Source       string `json:"source,omitempty"`
 }
 
 // Reply is a parsed provider reply.
@@ -100,17 +107,65 @@ func ParseReply(id string, in Input, status int, retryAfter string, body []byte)
 }
 
 func mapItem(l ListSpec, item any) (Hit, bool) {
-	rawURL, ok := lookupPath(item, l.URL).(string)
-	if !ok {
-		return Hit{}, false
+	isImage := l.ImageURL != ""
+	var canonImg, exactImg string
+	if isImage {
+		rawImg, _ := lookupPath(item, l.ImageURL).(string)
+		var ok bool
+		canonImg, exactImg, ok = normalizeImageURL(rawImg)
+		if !ok {
+			return Hit{}, false
+		}
 	}
+	rawURL, _ := lookupPath(item, l.URL).(string)
 	canon, ok := CanonicalizeURL(rawURL)
-	if !ok {
+	fetchURL := ""
+	if ok {
+		if l.FetchURL == nil || *l.FetchURL {
+			fetchURL = FetchURL(rawURL, canon)
+		}
+	} else if isImage {
+		if cLanding, exactLanding, okLanding := normalizeImageURL(rawURL); okLanding {
+			canon = cLanding
+			if l.FetchURL == nil || *l.FetchURL {
+				fetchURL = exactLanding
+				if fetchURL == canon {
+					fetchURL = ""
+				}
+			}
+		} else {
+			canon = canonImg
+		}
+	} else {
 		return Hit{}, false
 	}
-	h := Hit{URL: canon}
-	if l.FetchURL == nil || *l.FetchURL {
-		h.FetchURL = FetchURL(rawURL, canon)
+	h := Hit{URL: canon, FetchURL: fetchURL}
+	if isImage {
+		h.ImageURL = exactImg
+		if rawThumb, ok := lookupPath(item, l.ThumbnailURL).(string); ok {
+			if _, exactThumb, okThumb := normalizeImageURL(rawThumb); okThumb {
+				h.ThumbnailURL = exactThumb
+			}
+		}
+		h.ImageWidth = parseImageDim(lookupPath(item, l.ImageWidth))
+		h.ImageHeight = parseImageDim(lookupPath(item, l.ImageHeight))
+		if (h.ImageWidth == 0 || h.ImageHeight == 0) && l.Resolution != "" {
+			if resStr, ok := lookupPath(item, l.Resolution).(string); ok {
+				rw, rh := parseResolution(resStr)
+				if h.ImageWidth == 0 {
+					h.ImageWidth = rw
+				}
+				if h.ImageHeight == 0 {
+					h.ImageHeight = rh
+				}
+			}
+		}
+		if fmtStr, ok := lookupPath(item, l.ImageFormat).(string); ok {
+			h.ImageFormat = cleanImageFormat(fmtStr)
+		}
+		if srcStr, ok := lookupPath(item, l.Source).(string); ok {
+			h.Source = CleanText(srcStr)
+		}
 	}
 	title, _ := lookupPath(item, l.Title).(string)
 	if h.Title = CleanText(title); h.Title == "" {
@@ -142,6 +197,118 @@ func mapItem(l ListSpec, item any) (Hit, bool) {
 		h.Snippet = CleanText(snippet)
 	}
 	return h, true
+}
+
+const maxImageDimension = 65535
+
+// normalizeImageURL validates an http/https URL without credentials and preserves exact query parameters.
+// canon is the https canonical key (falling back to the normalized URL for http), exact retains CDN query params.
+func normalizeImageURL(raw string) (canon, exact string, ok bool) {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return "", "", false
+	}
+	u, err := url.Parse(trimmed)
+	if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.User != nil || u.Hostname() == "" {
+		return "", "", false
+	}
+	u.Fragment, u.RawFragment = "", ""
+	host := strings.TrimRight(strings.ToLower(u.Hostname()), ".")
+	if host == "" {
+		return "", "", false
+	}
+	port := u.Port()
+	if port != "" && !((u.Scheme == "https" && port == "443") || (u.Scheme == "http" && port == "80")) {
+		u.Host = host + ":" + port
+	} else {
+		u.Host = host
+	}
+	exact = u.String()
+	if c, cok := CanonicalizeURL(exact); cok {
+		canon = c
+	} else {
+		if u.Path == "" {
+			u.Path = "/"
+		}
+		canon = u.String()
+	}
+	if exact == "" {
+		exact = canon
+	}
+	// Preserve exact CDN query params; FetchURL returns "" when no trailing slash was stripped.
+	if f := FetchURL(exact, canon); f != "" && !strings.Contains(exact, "utm_") && !strings.Contains(exact, "gclid=") {
+		exact = f
+	}
+	return canon, exact, true
+}
+
+func parseImageDim(v any) int {
+	switch t := v.(type) {
+	case float64:
+		if math.IsNaN(t) || math.IsInf(t, 0) {
+			return 0
+		}
+		n := int(t)
+		if float64(n) != math.Floor(t) || n < 1 || n > maxImageDimension {
+			return 0
+		}
+		return n
+	case int:
+		if t >= 1 && t <= maxImageDimension {
+			return t
+		}
+	case int64:
+		if t >= 1 && t <= maxImageDimension {
+			return int(t)
+		}
+	case json.Number:
+		if n, err := t.Int64(); err == nil && n >= 1 && n <= maxImageDimension {
+			return int(n)
+		}
+	case string:
+		s := strings.TrimSpace(t)
+		if s == "" {
+			return 0
+		}
+		if n, err := strconv.Atoi(s); err == nil && n >= 1 && n <= maxImageDimension {
+			return n
+		}
+		if f, err := strconv.ParseFloat(s, 64); err == nil && !math.IsNaN(f) && !math.IsInf(f, 0) {
+			n := int(f)
+			if float64(n) == f && n >= 1 && n <= maxImageDimension {
+				return n
+			}
+		}
+	}
+	return 0
+}
+
+// parseResolution reads "WxH" or "W x H" (ASCII x or multiplication sign) into bounded 1..65535 dimensions.
+func parseResolution(raw string) (w, h int) {
+	s := strings.TrimSpace(raw)
+	if s == "" {
+		return 0, 0
+	}
+	s = strings.ReplaceAll(s, "\u00d7", "x")
+	s = strings.ToLower(s)
+	left, right, ok := strings.Cut(s, "x")
+	if !ok {
+		return 0, 0
+	}
+	w = parseImageDim(left)
+	h = parseImageDim(right)
+	if w == 0 || h == 0 {
+		return 0, 0
+	}
+	return w, h
+}
+
+func cleanImageFormat(raw string) string {
+	s := strings.ToLower(strings.TrimPrefix(CleanText(raw), "."))
+	if len(s) == 0 || len(s) > 32 {
+		return ""
+	}
+	return s
 }
 
 // lookupPath walks a dotted path through decoded JSON objects; nil when any step is missing.

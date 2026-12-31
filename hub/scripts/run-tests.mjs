@@ -140,6 +140,7 @@ const suiteSpecs = [
   ['test/worker-reliability-parity.test.ts', 'worker-reliability-parity.test.mjs'],
   ['test/caller-limits.test.ts', 'caller-limits.test.mjs'],
   ['test/caller-scopes-and-quotas.test.ts', 'caller-scopes-and-quotas.test.mjs'],
+  ['test/image-search.test.ts', 'image-search.test.mjs'],
 ];
 
 // A suite missing from the list above would silently never run, here or in CI.

@@ -6,11 +6,13 @@ import (
 	"encoding/json"
 	"maps"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/bartrumb/edgefetch/v2/internal/callerinput"
+	"github.com/bartrumb/edgefetch/v2/internal/websearch"
 )
 
 const (
@@ -76,6 +78,10 @@ type Shape struct {
 	Whole string `json:"whole,omitempty"`
 	// Group puts the results into `data` under this name.
 	Group string `json:"group,omitempty"`
+	// Groups puts multi-group search results into `data` under each requested name.
+	Groups []string `json:"groups,omitempty"`
+	// ImagePositions adds 1-based position numbers to each image result.
+	ImagePositions bool `json:"imagePositions,omitempty"`
 	// Results adds fields to each result, each from the first of these fields that has text.
 	Results map[string][]string `json:"results,omitempty"`
 	// Seconds is the field for the time the call took.
@@ -319,11 +325,31 @@ func (p *Plan) forFirecrawl(prefix string, wantsStream bool) {
 		p.Good = Shape{Set: object{"success": true}}
 	case "search":
 		// Firecrawl names kinds of results where this hub names search providers.
-		p.Good.Group = "web"
-		if p.Payload["topic"] == "news" || onlyNews(p.Payload["sources"]) {
+		groups := websearch.RequestedSourceGroups(p.Payload["sources"])
+		topicStr, _ := p.Payload["topic"].(string)
+		searchTypeStr, _ := p.Payload["searchType"].(string)
+		isImages := isCompatImageToken(topicStr) || isCompatImageToken(searchTypeStr) || (len(groups) == 1 && groups[0] == "images")
+		isNews := strings.EqualFold(strings.TrimSpace(topicStr), "news") || (len(groups) == 1 && groups[0] == "news")
+		if len(groups) > 1 {
+			groupsAny := make([]any, len(groups))
+			for i, g := range groups {
+				groupsAny[i] = g
+			}
+			p.Payload["sources"] = groupsAny
+			p.Good.Groups = groups
+			p.Good.ImagePositions = slices.Contains(groups, "images")
+		} else if isImages {
+			p.Payload["searchType"] = "images"
+			p.Good.Group = "images"
+			p.Good.ImagePositions = true
+			delete(p.Payload, "sources")
+		} else if isNews {
 			p.Payload["topic"], p.Good.Group = "news", "news"
+			delete(p.Payload, "sources")
+		} else {
+			p.Good.Group = "web"
+			delete(p.Payload, "sources")
 		}
-		delete(p.Payload, "sources")
 		p.Good.Results = map[string][]string{
 			"description": {"content", "snippet", "markdown"}, "snippet": {"content", "description"}, "markdown": {"rawContent"},
 		}
@@ -378,17 +404,23 @@ func (p *Plan) forTavily() {
 	}
 }
 
-func onlyNews(sources any) bool {
-	list, _ := sources.([]any)
-	for _, source := range list {
-		if described, ok := source.(object); ok {
-			source = described["type"]
-		}
-		if source != "news" {
-			return false
+func isCompatImageToken(s string) bool {
+	t := strings.ToLower(strings.TrimSpace(s))
+	return t == "images" || t == "image"
+}
+
+func withImagePositions(items []any) []any {
+	out := make([]any, len(items))
+	for i, item := range items {
+		if m, ok := item.(object); ok {
+			cp := maps.Clone(m)
+			cp["position"] = i + 1
+			out[i] = cp
+		} else {
+			out[i] = item
 		}
 	}
-	return len(list) > 0
+	return out
 }
 
 func same(fields ...string) map[string]string {
@@ -425,8 +457,45 @@ func (s Shape) Reply(answer object, seconds float64) object {
 	if results, isList := answer["results"].([]any); isList && s.Results != nil {
 		out["results"] = s.resultsOf(results)
 	}
-	if s.Group != "" {
-		out["data"] = object{s.Group: out["results"]}
+	if len(s.Groups) > 0 {
+		data := object{}
+		for _, g := range s.Groups {
+			var items []any
+			if raw, ok := answer[g].([]any); ok {
+				if s.Results != nil {
+					items = s.resultsOf(raw)
+				} else {
+					items = raw
+				}
+			} else {
+				items = []any{}
+			}
+			if g == "images" && s.ImagePositions {
+				items = withImagePositions(items)
+			}
+			data[g] = items
+		}
+		out["data"] = data
+	} else if s.Group != "" {
+		groupItems := out["results"]
+		if s.Group == "images" {
+			if rawImgs, ok := answer["images"].([]any); ok {
+				if s.Results != nil {
+					groupItems = s.resultsOf(rawImgs)
+				} else {
+					groupItems = rawImgs
+				}
+			}
+			if s.ImagePositions {
+				if list, ok := groupItems.([]any); ok {
+					groupItems = withImagePositions(list)
+					if _, hasImages := out["images"]; hasImages {
+						out["images"] = groupItems
+					}
+				}
+			}
+		}
+		out["data"] = object{s.Group: groupItems}
 	}
 	if status, isText := out["status"].(string); isText && s.Status[status] != "" {
 		out["status"] = s.Status[status]

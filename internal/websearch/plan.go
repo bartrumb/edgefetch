@@ -3,6 +3,7 @@ package websearch
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"math"
 	"slices"
 	"strconv"
@@ -125,6 +126,12 @@ type Plan struct {
 	CacheMaxAgeMs int64 `json:"cacheMaxAgeMs"`
 	// Unhonored lists request options this hub could not honor.
 	Unhonored []string `json:"unhonored,omitempty"`
+	// SearchType is "images" for image searches and empty for standard web/news searches.
+	SearchType string `json:"searchType,omitempty"`
+	// CacheImages asks the hub to validate and store image bytes for image searches (defaults to true).
+	CacheImages bool `json:"cacheImages,omitempty"`
+	// RequestedSources holds the ordered, deduplicated group names from sources ("web", "images", "news").
+	RequestedSources []string `json:"requestedSources,omitempty"`
 }
 
 // flexFloat accepts both JSON numbers (5) and trimmed numeric strings ("5") so MCP clients
@@ -199,6 +206,10 @@ type searchPayload struct {
 	Detail                 any        `json:"detail"`
 	CacheTTL               *flexFloat `json:"cacheTtl"`
 	TimeoutMs              *flexFloat `json:"timeoutMs"`
+	SearchType             any        `json:"searchType"`
+	SearchTypeSnake        any        `json:"search_type"`
+	CacheImages            *bool      `json:"cacheImages"`
+	CacheImagesSnake       *bool      `json:"cache_images"`
 }
 
 // DefaultCacheMaxAgeMs bounds a cached result's age when the request names no max_age_ms.
@@ -261,6 +272,16 @@ func MakePlan(in PlanInput) Plan {
 	}
 	topic, _ := p.Topic.(string)
 	out.Class = Classify(query, out.TimeRange, topic)
+	out.RequestedSources = RequestedSourceGroups(p.Sources)
+	if isImageSearchRequest(p, out.RequestedSources) {
+		out.SearchType = "images"
+		out.CacheImages = true
+		if p.CacheImages != nil {
+			out.CacheImages = *p.CacheImages
+		} else if p.CacheImagesSnake != nil {
+			out.CacheImages = *p.CacheImagesSnake
+		}
+	}
 	requestedMode, _ := p.Mode.(string)
 	requestedMode = strings.ToLower(strings.TrimSpace(requestedMode))
 	var explicit map[string]bool
@@ -273,14 +294,33 @@ func MakePlan(in PlanInput) Plan {
 		}
 		if explicit["web"] || explicit["all"] {
 			explicit = nil
+		} else if out.SearchType == "images" {
+			delete(explicit, "images")
+			delete(explicit, "image")
+			delete(explicit, "news")
+			for _, base := range []string{"serper", "brave", "searxng"} {
+				if explicit[base] {
+					explicit[base+"-images"] = true
+					delete(explicit, base)
+				}
+			}
+			if len(explicit) == 0 {
+				explicit = nil
+			}
 		}
 	}
 	allows := func(id string) bool { return explicit == nil || explicit[id] }
-	cfg := func(id string) bool { return in.Configured[id] }
+	configured := deriveImageConfigured(in.Configured)
+	cfg := func(id string) bool { return configured[id] }
 
+	isImages := out.SearchType == "images"
+	serperKey, braveKey := "serper", "brave"
+	if isImages {
+		serperKey, braveKey = "serper-images", "brave-images"
+	}
 	rrfDefault := requestedMode == "" && p.Federate == nil && explicit == nil && in.DefaultMode == "rrf" &&
 		strings.ToLower(strings.TrimSpace(in.EnvDefaultMode)) != "waterfall" &&
-		cfg("serper") && cfg("brave") && !in.BraveDisabled
+		cfg(serperKey) && cfg(braveKey) && !in.BraveDisabled
 	mode := requestedMode
 	if rrfDefault {
 		mode = "rrf"
@@ -290,7 +330,7 @@ func MakePlan(in PlanInput) Plan {
 	if waterfall {
 		out.Mode = "waterfall"
 	}
-	braveOff := in.BraveDisabled || mode == "serper" || (explicit != nil && !explicit["brave"])
+	braveOff := in.BraveDisabled || mode == "serper" || (explicit != nil && !explicit[braveKey])
 	inlineSite := HasInlineSite(query)
 	unscoped := len(out.IncludeDomains) == 0 && !inlineSite && out.TimeRange == ""
 	engine := strings.ToLower(strings.TrimSpace(in.CloudflareEngine))
@@ -298,20 +338,29 @@ func MakePlan(in PlanInput) Plan {
 		engine = "ceramic"
 	}
 
-	has := map[string]bool{
-		"serper":  cfg("serper") && allows("serper"),
-		"brave":   cfg("brave") && !braveOff,
-		"tavily":  cfg("tavily") && mode != "serper" && allows("tavily"),
-		"searxng": cfg("searxng") && allows("searxng"),
-		// Cloudflare Web Search and Ceramic document no domain/date filters: unscoped queries only. With its default
-		// Ceramic engine Cloudflare is opt-in like direct Ceramic; another engine (exa, linkup) joins the default chain.
-		"cloudflare": cfg("cloudflare") && mode != "serper" && unscoped &&
-			((explicit == nil && engine != "ceramic") || (explicit != nil && explicit["cloudflare"])),
-		// Ceramic direct is opt-in: on recent, how-to, local and news queries its index was stale and it returned
-		// confident off-topic hits, which the thin-results waterfall never falls back from.
-		"ceramic": cfg("ceramic") && explicit != nil && explicit["ceramic"] && mode != "serper" && unscoped,
+	var has map[string]bool
+	if isImages {
+		has = map[string]bool{
+			"serper-images":  cfg("serper-images") && allows("serper-images"),
+			"brave-images":   cfg("brave-images") && !braveOff,
+			"searxng-images": cfg("searxng-images") && allows("searxng-images"),
+		}
+	} else {
+		has = map[string]bool{
+			"serper":  cfg("serper") && allows("serper"),
+			"brave":   cfg("brave") && !braveOff,
+			"tavily":  cfg("tavily") && mode != "serper" && allows("tavily"),
+			"searxng": cfg("searxng") && allows("searxng"),
+			// Cloudflare Web Search and Ceramic document no domain/date filters: unscoped queries only. With its default
+			// Ceramic engine Cloudflare is opt-in like direct Ceramic; another engine (exa, linkup) joins the default chain.
+			"cloudflare": cfg("cloudflare") && mode != "serper" && unscoped &&
+				((explicit == nil && engine != "ceramic") || (explicit != nil && explicit["cloudflare"])),
+			// Ceramic direct is opt-in: on recent, how-to, local and news queries its index was stale and it returned
+			// confident off-topic hits, which the thin-results waterfall never falls back from.
+			"ceramic": cfg("ceramic") && explicit != nil && explicit["ceramic"] && mode != "serper" && unscoped,
+		}
 	}
-	out.SkipCloudflareUnlessCeramicFailed = has["ceramic"] && engine == "ceramic"
+	out.SkipCloudflareUnlessCeramicFailed = !isImages && has["ceramic"] && engine == "ceramic"
 	for _, v := range has {
 		out.HasExternal = out.HasExternal || v
 	}
@@ -330,7 +379,7 @@ func MakePlan(in PlanInput) Plan {
 		}
 		return true
 	}
-	out.Wikipedia.Resolver = explicitWiki || allWiki(out.EdgeMap.Domains) || allWiki(out.IncludeDomains)
+	out.Wikipedia.Resolver = !isImages && (explicitWiki || allWiki(out.EdgeMap.Domains) || allWiki(out.IncludeDomains))
 	langHost := ""
 	if len(out.EdgeMap.Domains) > 0 {
 		langHost = out.EdgeMap.Domains[0]
@@ -345,7 +394,7 @@ func MakePlan(in PlanInput) Plan {
 	out.Wikipedia.Lang = normalizeWikiLang(rawLang, fallbackLang)
 	out.Wikipedia.Host = out.Wikipedia.Lang + ".wikipedia.org"
 	anyWikiDomain := slices.ContainsFunc(out.EdgeMap.Domains, extract.IsWikipediaHost)
-	out.CanEdgeMap = in.AllowLiveFetch && len(out.EdgeMap.Domains) > 0 && !out.Wikipedia.Resolver && !anyWikiDomain
+	out.CanEdgeMap = !isImages && in.AllowLiveFetch && len(out.EdgeMap.Domains) > 0 && !out.Wikipedia.Resolver && !anyWikiDomain
 	switch {
 	case out.Wikipedia.Resolver && explicitWiki && len(out.IncludeDomains) == 0 && len(out.EdgeMap.SiteDomains) == 0:
 		out.EffectiveIncludeDomains = []string{out.Wikipedia.Host}
@@ -386,7 +435,25 @@ func MakePlan(in PlanInput) Plan {
 	usable := func(id string) bool {
 		return has[id] && !(out.Wikipedia.Resolver && (id == "ceramic" || id == "cloudflare"))
 	}
-	if waterfall {
+	if isImages {
+		if waterfall {
+			for _, id := range []string{"serper-images", "brave-images", "searxng-images"} {
+				if has[id] {
+					out.Phases = append(out.Phases, []string{id})
+				}
+			}
+		} else {
+			var first []string
+			for _, id := range []string{"serper-images", "brave-images", "searxng-images"} {
+				if has[id] {
+					first = append(first, id)
+				}
+			}
+			if len(first) > 0 {
+				out.Phases = append(out.Phases, first)
+			}
+		}
+	} else if waterfall {
 		for _, id := range []string{"serper", "brave", "ceramic", "cloudflare", "searxng"} {
 			if usable(id) {
 				out.Phases = append(out.Phases, []string{id})
@@ -406,14 +473,14 @@ func MakePlan(in PlanInput) Plan {
 			out.Phases = append(out.Phases, []string{"cloudflare"})
 		}
 	}
-	if out.Class == ClassNews {
+	if !isImages && out.Class == ClassNews {
 		out.Phases = orderForFreshness(out.Phases, explicit == nil, waterfall)
 	}
 	if out.Phases == nil {
 		out.Phases = [][]string{}
 	}
 	out.Fallback = []string{}
-	if has["tavily"] {
+	if !isImages && has["tavily"] {
 		out.Fallback = []string{"tavily"}
 	}
 	out.MinSatisfiedHits = min(3, out.MaxResults)
@@ -421,6 +488,9 @@ func MakePlan(in PlanInput) Plan {
 	country, _ := p.Country.(string)
 	language, _ := p.Language.(string)
 	category, _ := p.Category.(string)
+	if isImages {
+		category = ""
+	}
 	base := Input{Query: out.SerpQuery, Count: out.MaxResults * 2, TimeRange: out.TimeRange, Country: country, Language: language, Category: category}
 	for id, ok := range has {
 		if !ok {
@@ -428,7 +498,7 @@ func MakePlan(in PlanInput) Plan {
 		}
 		pin := base
 		switch id {
-		case "serper":
+		case "serper", "serper-images":
 			if !out.Wikipedia.Resolver {
 				pin.IncludeDomains = slices.Clone(out.IncludeDomains)
 			}
@@ -641,13 +711,119 @@ func truthy(v any) bool {
 	return true
 }
 
+// RequestedSourceGroups returns the ordered, deduplicated subset of ["web", "images", "news"] named in raw.
+// It accepts strings or Firecrawl-style objects ({"type":"images"}).
+func RequestedSourceGroups(raw any) []string {
+	var out []string
+	add := func(v any) {
+		if m, ok := v.(map[string]any); ok {
+			v = m["type"]
+		}
+		s, ok := v.(string)
+		if !ok {
+			return
+		}
+		var group string
+		switch strings.ToLower(strings.TrimSpace(s)) {
+		case "web":
+			group = "web"
+		case "image", "images":
+			group = "images"
+		case "news":
+			group = "news"
+		default:
+			return
+		}
+		if !slices.Contains(out, group) {
+			out = append(out, group)
+		}
+	}
+	switch list := raw.(type) {
+	case []any:
+		for _, item := range list {
+			add(item)
+		}
+	case []string:
+		for _, item := range list {
+			add(item)
+		}
+	}
+	return out
+}
+
+func isImageToken(v any) bool {
+	s, ok := v.(string)
+	if !ok {
+		return false
+	}
+	t := strings.ToLower(strings.TrimSpace(s))
+	return t == "images" || t == "image"
+}
+
+func onlyImageProviders(raw any) bool {
+	list, ok := raw.([]any)
+	if !ok || len(list) == 0 {
+		return false
+	}
+	found := 0
+	for _, v := range list {
+		s, ok := v.(string)
+		if !ok {
+			return false
+		}
+		t := strings.ToLower(strings.TrimSpace(s))
+		if !strings.HasSuffix(t, "-images") {
+			return false
+		}
+		found++
+	}
+	return found > 0
+}
+
+func isImageSearchRequest(p searchPayload, groups []string) bool {
+	if isImageToken(p.SearchType) || isImageToken(p.SearchTypeSnake) || isImageToken(p.Topic) || isImageToken(p.Category) {
+		return true
+	}
+	if onlyImageProviders(p.Providers) {
+		return true
+	}
+	return len(groups) == 1 && groups[0] == "images"
+}
+
+func deriveImageConfigured(in map[string]bool) map[string]bool {
+	out := maps.Clone(in)
+	if out == nil {
+		out = map[string]bool{}
+	}
+	for _, base := range []string{"serper", "brave", "searxng"} {
+		img := base + "-images"
+		if _, set := out[img]; !set && out[base] {
+			out[img] = true
+		}
+	}
+	return out
+}
+
+func baseProviderID(id string) string {
+	return strings.TrimSuffix(id, "-images")
+}
+
 // applyHealthAndBudgets drops providers whose monthly cap is spent (or unknown with a cap set), whose cost would exceed
 // the request budget (worst case: every phase and the fallback run), or whose circuit is open, recording why.
 func applyHealthAndBudgets(out *Plan, in PlanInput) {
 	spent := 0.0
 	keep := func(id string) bool {
 		cost := CostOf(id)
-		if capUSD := monthCap(in.MonthCaps[id]); capUSD > 0 && (!in.SpendKnown || in.MonthSpentUSD[id] >= capUSD) {
+		baseID := baseProviderID(id)
+		capRaw := in.MonthCaps[id]
+		spentUSD := in.MonthSpentUSD[id]
+		if capRaw == "" && baseID != id {
+			capRaw = in.MonthCaps[baseID]
+			spentUSD = in.MonthSpentUSD[baseID] + in.MonthSpentUSD[id]
+		} else if baseID == id {
+			spentUSD = in.MonthSpentUSD[baseID] + in.MonthSpentUSD[baseID+"-images"]
+		}
+		if capUSD := monthCap(capRaw); capUSD > 0 && (!in.SpendKnown || spentUSD >= capUSD) {
 			out.Skipped = append(out.Skipped, CallRecord{Provider: id, Code: "budget_exceeded", Skipped: true})
 			return false
 		}

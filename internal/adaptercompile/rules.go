@@ -501,7 +501,7 @@ var fieldRules = map[string]map[string]rule{
 		"lists":               {minCount: 1},
 		"maxItemsPerCount":    {ranged: true, least: 1},
 		"retryAfterBodyField": {pattern: fieldPath},
-		"htmlFallback":        {enum: words("searxng")},
+		"htmlFallback":        {enum: words("searxng searxng-images")},
 	},
 	"websearch.ListSpec": {
 		"path":            {minCount: 1, pattern: fieldPath, items: &rule{pattern: fieldPath}},
@@ -511,6 +511,13 @@ var fieldRules = map[string]map[string]rule{
 		"extraSnippets":   {pattern: fieldPath},
 		"dates":           {items: &rule{pattern: fieldPath}},
 		"snippetMaxChars": {ranged: true, least: 50},
+		"imageUrl":        {pattern: fieldPath},
+		"thumbnailUrl":    {pattern: fieldPath},
+		"imageWidth":      {pattern: fieldPath},
+		"imageHeight":     {pattern: fieldPath},
+		"resolution":      {pattern: fieldPath},
+		"imageFormat":     {pattern: fieldPath},
+		"source":          {pattern: fieldPath},
 	},
 	"websearch.Capabilities": {
 		"domainFilter": {enum: words("native site none")},

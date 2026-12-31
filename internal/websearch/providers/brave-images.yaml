@@ -1,0 +1,36 @@
+# Brave Images Search API. Paced at about 1 request a second.
+id: brave-images
+name: Brave Images
+secret: BRAVE_API_KEY
+auth:
+  header: x-subscription-token
+request:
+  method: GET
+  url: https://api.search.brave.com/res/v1/images/search
+  timeoutMs: 12000
+  minGapMs: 1050
+  params:
+    - { name: q, value: "{query}" }
+    - { name: count, value: "{count}" }
+    - { name: country, value: "{COUNTRY}" }
+    - { name: search_lang, value: "{language}" }
+  count: { min: 1, max: 20 }
+response:
+  lists:
+    - path: results
+      url: url
+      title: title
+      snippet: source
+      imageUrl: properties.url
+      thumbnailUrl: thumbnail.src
+      imageWidth: properties.width
+      imageHeight: properties.height
+      imageFormat: properties.format
+      source: source
+cost:
+  usdPerRequest: 0.005
+  basis: "Data for AI plan list price, $5 per 1,000 queries"
+capabilities:
+  domainFilter: none
+  timeRange: false
+  freshness: high

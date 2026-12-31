@@ -62,6 +62,7 @@ type persistedStoreState struct {
 	Blobs       map[string]blobMeta
 	Artifacts   map[string]*markdownArtifactRecord
 	ScrapeCache map[string]*scrapeCacheEntry
+	Photos      map[string]*photoCacheEntry
 	Hosts       map[string]*hostTelemetryRecord
 	Jobs        map[string]*jobRecord
 	Settings    map[string]string
@@ -89,8 +90,9 @@ type Store struct {
 	setPruned  time.Time
 	maxSetDisk int64
 
-	versionsMu sync.Mutex
-	versions   map[string]string // without a data directory
+	versionsMu    sync.Mutex
+	versions      map[string]string // without a data directory
+	photoBlobPuts int64
 }
 
 func evictOldestEntry[V any](m map[string]V, capLimit int, tsOf func(V) int64) {
@@ -143,7 +145,8 @@ func NewStore(dataDir string, maxMemBytes int) (*Store, error) {
 		}
 	}
 	s.state.Blobs, s.state.Artifacts = nonNilMap(s.state.Blobs), nonNilMap(s.state.Artifacts)
-	s.state.ScrapeCache, s.state.Hosts = nonNilMap(s.state.ScrapeCache), nonNilMap(s.state.Hosts)
+	s.state.ScrapeCache, s.state.Photos = nonNilMap(s.state.ScrapeCache), nonNilMap(s.state.Photos)
+	s.state.Hosts = nonNilMap(s.state.Hosts)
 	s.state.Jobs, s.state.Settings = nonNilMap(s.state.Jobs), nonNilMap(s.state.Settings)
 	if s.SetsEnabled() {
 		s.pruneSets(time.Now())

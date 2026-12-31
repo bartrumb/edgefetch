@@ -359,6 +359,15 @@ class EdgeFetchClient:
         return self._request_json("GET", f"/v1/crawl/{cid}?offset={offset}&limit={limit}", traceparent=traceparent)
 
     def search(self, query: str, *, traceparent: Optional[str] = None, **options: Any) -> Dict[str, Any]:
+        """Search the web, images, or news.
+
+        Common options include ``searchType`` (``"web"`` | ``"images"``), ``topic``
+        (``"general"`` | ``"news"`` | ``"images"``), ``sources`` (e.g. ``["web", "images", "news"]``),
+        and ``cacheImages`` (``bool``, default ``True`` for image search). Image hits include
+        ``imageUrl``, ``thumbnailUrl``, ``imageWidth``, ``imageHeight``, ``imageFormat``,
+        ``source``, ``photoSha256``, ``artifactId``, ``artifactUrl``, ``imageMimeType``,
+        ``imageBytes``, ``photoCached``, and ``photoR2Updated``.
+        """
         return self._request_json("POST", "/v1/search", {"query": query, **options}, traceparent=traceparent)
 
     def jobs(

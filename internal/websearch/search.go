@@ -393,6 +393,7 @@ func buildFusedCacheKey(plan Plan, want wanted, uid string) string {
 		Target     any              `json:"target"`
 		Site       any              `json:"site"`
 		LiveFetch  bool             `json:"liveFetch"`
+		SearchType string           `json:"searchType,omitempty"`
 	}{
 		Q: NormalizeQuery(plan.Query), Mode: plan.Mode, Class: plan.Class, Max: plan.MaxResults,
 		Div: plan.Diversity, Detail: plan.Detail, Phases: plan.Phases, Fallback: plan.Fallback,
@@ -401,6 +402,7 @@ func buildFusedCacheKey(plan Plan, want wanted, uid string) string {
 		Inputs: plan.Inputs, RerankKey: want.HasRerankKey, RerankMod: want.RerankModel,
 		RerankOpt: string(want.Rerank), Budget: plan.BudgetUSD,
 		Target: want.Target, Site: want.Site, LiveFetch: want.LiveFetch,
+		SearchType: plan.SearchType,
 	})
 	prefix := "fused:v1:"
 	if want.TenantCache {
@@ -548,16 +550,20 @@ func (s *Search) goOn(now int64, act *SearchAction) {
 		s.tryArticle(act)
 	}
 	if s.Phase == triesArticle && !s.isWaitingFor(toArticle) {
-		s.Pool = Fuse(FuseInput{Lists: s.Lists, Filters: s.Filters, Query: s.Plan.Query, WikipediaResolver: s.Plan.Wikipedia.Resolver, MaxResults: s.Plan.MaxResults})
+		s.Pool = Fuse(FuseInput{Lists: s.Lists, Filters: s.Filters, Query: s.Plan.Query, WikipediaResolver: s.Plan.Wikipedia.Resolver, MaxResults: s.Plan.MaxResults, SearchType: s.Plan.SearchType})
 		s.Phase = reranks
-		s.askReranker(now, act)
+		if s.Plan.SearchType != "images" {
+			s.askReranker(now, act)
+		}
 	}
 	if s.Phase == reranks && !s.isWaitingFor(toReranker) {
 		s.Results = Finalize(s.Pool, s.Plan.MaxResults, s.Order, s.Scores, FinalizeOptions{Diversity: s.Plan.Diversity, Detail: s.Plan.Detail})
 		s.markInjected()
 		s.maybeStoreFused(act)
 		s.Phase = readsPages
-		s.readPages(act)
+		if s.Plan.SearchType != "images" {
+			s.readPages(act)
+		}
 	}
 	if s.Phase == readsPages && !s.isWaitingFor(toPages) {
 		s.Phase = isDone
@@ -850,7 +856,12 @@ func (s *Search) finishProvider(c *openCall, reply Reply, now int64, act *Search
 	}
 	items := make([]Item, len(reply.Hits))
 	for i, h := range reply.Hits {
-		items[i] = Item{URL: h.URL, FetchURL: h.FetchURL, Title: h.Title, Snippet: h.Snippet}
+		items[i] = Item{
+			URL: h.URL, FetchURL: h.FetchURL, Title: h.Title, Snippet: h.Snippet,
+			ImageURL: h.ImageURL, ThumbnailURL: h.ThumbnailURL,
+			ImageWidth: h.ImageWidth, ImageHeight: h.ImageHeight,
+			ImageFormat: h.ImageFormat, Source: h.Source,
+		}
 	}
 	s.Answers[c.Slot] = Answer{Provider: c.Provider, Items: items}
 	if key := s.Plan.CacheKeys[c.Provider]; key != "" && s.isCaching() {
@@ -1168,6 +1179,10 @@ func (s *Search) reply(now int64) *SearchReply {
 	sum := SummaryInput{Mode: s.Plan.Mode, Class: s.Plan.Class, Cache: s.Sources.Cache, Calls: s.Calls, TotalMs: now - s.Want.StartedAt, ResultCount: len(results)}
 	durationMs := max(int64(0), now-s.Want.StartedAt)
 	body := map[string]any{"ok": true, "query": s.Plan.Query, "mode": s.Plan.Mode, "cached": s.Sources.Cached, "results": results, "class": s.Plan.Class, "durationMs": durationMs}
+	if s.Plan.SearchType == "images" {
+		body["searchType"] = "images"
+		body["images"] = results
+	}
 	providerTimings := map[string]int64{}
 	for _, c := range s.Calls {
 		if !c.Skipped && c.Provider != "" {

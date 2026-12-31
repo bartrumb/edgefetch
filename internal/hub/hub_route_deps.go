@@ -7,6 +7,7 @@ import (
 	"maps"
 	"net/http"
 	"strings"
+	"sync"
 
 	"github.com/bartrumb/edgefetch/v2/internal/callerinput"
 	"github.com/bartrumb/edgefetch/v2/internal/hub/hubstore"
@@ -291,9 +292,20 @@ func (w *hubWiring) searchConfig() hubstore.SearchConfig {
 
 func (w *hubWiring) executeWebSearch(ctx context.Context, req WebSearchRequest) (*WebSearchResponse, error) {
 	isOwner := req.OwnerID == "" || req.OwnerID == "owner"
+	isPrivate := req.Private || callerinput.IsPrivate(req.Payload, req.OwnerID)
+	var groups []string
+	if req.Payload != nil {
+		groups = websearch.RequestedSourceGroups(req.Payload["sources"])
+	}
+	if len(groups) == 0 && len(req.Sources) > 0 {
+		groups = websearch.RequestedSourceGroups(req.Sources)
+	}
+	if len(groups) > 1 {
+		return w.executeMultiGroupSearch(ctx, req, groups, isOwner, isPrivate)
+	}
 	params := hubstore.SearchParams{
 		Query: req.Query, Limit: req.Limit, Sources: req.Sources, CollectionsChosen: req.CollectionsChosen,
-		Private: req.Private || callerinput.IsPrivate(req.Payload, req.OwnerID),
+		Private: isPrivate,
 		UserID:  req.OwnerID,
 	}
 	for _, name := range req.Collections {
@@ -312,12 +324,29 @@ func (w *hubWiring) executeWebSearch(ctx context.Context, req WebSearchRequest) 
 	if err != nil {
 		return nil, err
 	}
+	cacheImages := shouldCacheImages(req.Payload)
+	if found.Body["searchType"] == "images" && cacheImages && w.s.store != nil {
+		if rs, ok := found.Body["results"].([]websearch.Result); ok && len(rs) > 0 {
+			cached := hubstore.CacheSearchPhotos(ctx, rs, hubstore.PhotoCacheOptions{
+				Store:        w.s.store,
+				PublicOrigin: w.publicOrigin,
+				OwnerID:      req.OwnerID,
+				Private:      isPrivate,
+			})
+			found.Body["results"] = cached
+			found.Body["images"] = cached
+		}
+	}
 	out := &WebSearchResponse{Provider: cmp.Or(strings.Join(found.Sources, ","), "collections"), Query: req.Query, Status: found.Status, Details: map[string]any{"via": found.Via}}
 	for field, v := range found.Body {
 		switch v := v.(type) {
 		case []websearch.Result:
-			for _, r := range v {
-				out.Results = append(out.Results, WebSearchHit{Result: r, Description: r.Content, Snippet: r.Content})
+			if field == "results" {
+				for _, r := range v {
+					out.Results = append(out.Results, WebSearchHit{Result: r, Description: r.Content, Snippet: r.Content})
+				}
+			} else {
+				out.Details[field] = v
 			}
 		case []websearch.ProviderError:
 			out.FailedProviders = len(v)
@@ -327,6 +356,130 @@ func (w *hubWiring) executeWebSearch(ctx context.Context, req WebSearchRequest) 
 		}
 	}
 	return out, nil
+}
+
+func shouldCacheImages(payload map[string]any) bool {
+	if payload == nil {
+		return true
+	}
+	if v, ok := payload["cacheImages"].(bool); ok {
+		return v
+	}
+	if v, ok := payload["cache_images"].(bool); ok {
+		return v
+	}
+	return true
+}
+
+func (w *hubWiring) executeMultiGroupSearch(ctx context.Context, req WebSearchRequest, groups []string, isOwner, isPrivate bool) (*WebSearchResponse, error) {
+	type groupResult struct {
+		group string
+		reply *websearch.SearchReply
+		err   error
+	}
+	results := make([]groupResult, len(groups))
+	cfg := w.searchConfig()
+	cacheImages := shouldCacheImages(req.Payload)
+	var wg sync.WaitGroup
+	for i, g := range groups {
+		wg.Add(1)
+		go func(idx int, group string) {
+			defer wg.Done()
+			body := map[string]any{}
+			if req.Payload != nil {
+				maps.Copy(body, req.Payload)
+			}
+			body["query"] = req.Query
+			body["maxResults"] = req.Limit
+			body["sources"] = []string{group}
+			delete(body, "providers")
+			switch group {
+			case "images":
+				body["searchType"] = "images"
+				delete(body, "topic")
+			case "news":
+				body["topic"] = "news"
+				delete(body, "searchType")
+				delete(body, "search_type")
+			default:
+				delete(body, "searchType")
+				delete(body, "search_type")
+				if body["topic"] == "images" || body["topic"] == "image" || body["topic"] == "news" {
+					delete(body, "topic")
+				}
+			}
+			raw, _ := json.Marshal(body)
+			params := hubstore.SearchParams{
+				Query: req.Query, Limit: req.Limit, Sources: []string{group}, CollectionsChosen: req.CollectionsChosen,
+				Private: isPrivate, UserID: req.OwnerID, Payload: raw,
+			}
+			if group == "web" {
+				for _, name := range req.Collections {
+					key, _ := hubstore.ResolveCollectionKey(req.OwnerID, isOwner, name)
+					params.Collections = append(params.Collections, websearch.StoredCollection{Key: key, Name: name})
+				}
+			}
+			reply, err := hubstore.ExecuteWebSearch(ctx, cfg, params)
+			if err == nil && reply != nil && group == "images" && cacheImages && w.s.store != nil {
+				if rs, ok := reply.Body["results"].([]websearch.Result); ok && len(rs) > 0 {
+					cached := hubstore.CacheSearchPhotos(ctx, rs, hubstore.PhotoCacheOptions{
+						Store:        w.s.store,
+						PublicOrigin: w.publicOrigin,
+						OwnerID:      req.OwnerID,
+						Private:      isPrivate,
+					})
+					reply.Body["results"] = cached
+					reply.Body["images"] = cached
+				}
+			}
+			results[idx] = groupResult{group: group, reply: reply, err: err}
+		}(i, g)
+	}
+	wg.Wait()
+
+	var (
+		sources   []string
+		vias      []string
+		firstErr  error
+		failedAll = true
+		details   = map[string]any{}
+		topHits   []WebSearchHit
+	)
+	for _, gr := range results {
+		if gr.err != nil || gr.reply == nil {
+			if firstErr == nil {
+				firstErr = gr.err
+			}
+			details[gr.group] = []websearch.Result{}
+			continue
+		}
+		failedAll = false
+		sources = append(sources, gr.reply.Sources...)
+		if gr.reply.Via != "" {
+			vias = append(vias, gr.reply.Via)
+		}
+		rs, _ := gr.reply.Body["results"].([]websearch.Result)
+		if rs == nil {
+			rs = []websearch.Result{}
+		}
+		details[gr.group] = rs
+		if len(topHits) == 0 && len(rs) > 0 {
+			for _, r := range rs {
+				topHits = append(topHits, WebSearchHit{Result: r, Description: r.Content, Snippet: r.Content})
+			}
+		}
+	}
+	if failedAll && firstErr != nil {
+		return nil, firstErr
+	}
+	details["via"] = cmp.Or(strings.Join(vias, "+"), "search")
+	return &WebSearchResponse{
+		Provider: cmp.Or(strings.Join(sources, ","), "collections"),
+		Query:    req.Query,
+		Results:  topHits,
+		Status:   http.StatusOK,
+		Details:  details,
+	}, nil
 }
 
 // searchMonthCaps returns the SEARCH_BUDGET_<PROVIDER>_USD_MONTH settings of the known search providers.

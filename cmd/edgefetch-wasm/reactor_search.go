@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 
@@ -29,6 +30,34 @@ func handleSearchRPC(op string, payload json.RawMessage) (any, bool, error) {
 			Body   map[string]any `json:"body"`
 		}) map[string]any {
 			return websearch.FormatNodeRelaySearch(in.Status, in.Body)
+		})
+	case "photo_inspect":
+		return answerWith(payload, func(in struct {
+			Mode       string `json:"mode"`
+			URL        string `json:"url"`
+			SelfHost   string `json:"selfHost"`
+			HeadBase64 string `json:"headBase64"`
+			Sources    any    `json:"sources"`
+		}) any {
+			switch in.Mode {
+			case "url":
+				clean, valid := websearch.ValidatePhotoFetchURL(in.URL, in.SelfHost)
+				return map[string]any{"valid": valid, "url": clean}
+			case "bytes":
+				raw, err := base64.StdEncoding.DecodeString(in.HeadBase64)
+				if err != nil {
+					return websearch.PhotoInfo{}
+				}
+				return websearch.InspectPhoto(raw)
+			case "groups":
+				groups := websearch.RequestedSourceGroups(in.Sources)
+				if groups == nil {
+					groups = []string{}
+				}
+				return map[string]any{"groups": groups}
+			default:
+				return map[string]any{"valid": false}
+			}
 		})
 	case "search_step":
 	default:

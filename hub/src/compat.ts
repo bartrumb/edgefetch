@@ -57,6 +57,8 @@ interface Shape {
   take?: Record<string, string>;
   whole?: string;
   group?: string;
+  groups?: string[];
+  imagePositions?: boolean;
   results?: Record<string, string[]>;
   seconds?: string;
   status?: Record<string, string>;
@@ -123,23 +125,25 @@ function compactAnswerForShape(answer: Json, shape: Shape, nonce: string, blobs:
     blobs.set(token, value);
     return token;
   };
+  const compactItems = (items: unknown[]) =>
+    items.map((item) => {
+      if (!item || typeof item !== 'object' || Array.isArray(item)) {
+        if (typeof item === 'string' && item.length > 64) return stash(item);
+        if (item && typeof item === 'object') return { [nonce]: stash(item) };
+        return item;
+      }
+      const rec: Json = {};
+      for (const [rk, rv] of Object.entries(item as Json)) {
+        if (typeof rv === 'string' && rv.length > 64) rec[rk] = stash(rv);
+        else if (rv !== null && typeof rv === 'object') rec[rk] = { [nonce]: stash(rv) };
+        else rec[rk] = rv;
+      }
+      return rec;
+    });
   const compact: Json = {};
   for (const [k, v] of Object.entries(answer)) {
-    if (k === 'results' && shape.results && Array.isArray(v)) {
-      compact[k] = v.map((item) => {
-        if (!item || typeof item !== 'object' || Array.isArray(item)) {
-          if (typeof item === 'string' && item.length > 64) return stash(item);
-          if (item && typeof item === 'object') return { [nonce]: stash(item) };
-          return item;
-        }
-        const rec: Json = {};
-        for (const [rk, rv] of Object.entries(item as Json)) {
-          if (typeof rv === 'string' && rv.length > 64) rec[rk] = stash(rv);
-          else if (rv !== null && typeof rv === 'object') rec[rk] = { [nonce]: stash(rv) };
-          else rec[rk] = rv;
-        }
-        return rec;
-      });
+    if ((k === 'results' || (shape.groups?.includes(k) ?? false)) && shape.results && Array.isArray(v)) {
+      compact[k] = compactItems(v);
     } else if (k === 'status' && typeof v === 'string' && v.length <= 64) {
       compact[k] = v;
     } else if ((typeof v === 'string' && v.length > 64) || (v !== null && typeof v === 'object')) {

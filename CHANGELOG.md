@@ -2,6 +2,17 @@
 
 All notable changes to EdgeFetch are documented in this file. This project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.9.33] - 2026-12-31
+
+### Fixed
+- **Cloudflare Worker concurrency lease expiration (`hub/src/caller-limits.ts`, `hub/src/routes/caller-route.ts`).** Replaces the bare per-user concurrency counter with auto-expiring leases (`DEFAULT_LEASE_TTL_MS = 120_000`) and `request.signal` abort release so cancelled Worker requests cannot strand slots at `429 user_quota_exceeded`.
+- **Markdown quality, PDF trimming, Wikipedia redlinks, intra-word inline tags & README heading demotion (`internal/extract/`, `internal/extract/dsl/`, `internal/adaptercompile/rules.go`, `internal/hub/twin_prefetch.go`).** Preserves MediaWiki redlink text, trims Poppler `pdftotext -layout` margin/column padding, ignores table rows and tag dumps in Shopify thin-card `## Page Text` fallback, keeps intra-word phrasing tags joined without spurious spaces, adds fence-aware `demoteHeadings` for embedded READMEs (`crates-io`, `packagist`), adds a `/api/v1/gems/{gem}.json` `Latest Version` companion on pinned `rubygems` routes, follows adapter-trusted companion redirects (`crates.io` -> `static.crates.io`), parses `>64 KiB` Packagist READMEs via DOM, adds `Retries: 1` on idempotent GET twin/companion fetches, and strips PostgreSQL version banners and MDN feedback footers.
+- **Browser CDP `no-referrer` ordering race & navigation guards (`internal/browser/`).** Awaits `Network.requestWillBeSent` on Step 1 subresources when `networkId` is present before injecting caller headers, treats `noreferrer` and empty/omitted `Referer` headers in `Network.requestWillBeSent` as no-referrer, adds speculation-rules blocking, and measures Linux confinement at runtime.
+- **Hub auth, tenant isolation, cross-runtime parity & deep audit fixes (`internal/hub/`, `hub/src/`, `internal/crawl/`, `internal/socks5/`, `internal/mcpfed/`, `cmd/edgefetch/`, `cmd/edgefetch-wasm/`, `hub/package.json`).** Enforces login lockout before token verification across both hubs, isolates private tenant/ephemeral storage keys, aligns three-runtime `/robots.txt` fail-closed and truncation behavior, enforces OAuth/multi-user authorization on compat routes, adds SOCKS5 self-tunnel guard, remediates 88 declarative site adapters, and updates `ws` in `hub/package-lock.json` (`0` audit vulnerabilities).
+
+### Changed
+- **Real-pages benchmark stamped on `v2.9.33` (`bench/REAL-PAGES.md`).** Re-runs all 22 benchmark pages on `2.9.33` with `@mozilla/readability` side-by-side comparison.
+
 ## [2.9.32] - 2026-12-29
 
 ### Fixed

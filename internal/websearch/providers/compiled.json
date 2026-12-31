@@ -2,6 +2,67 @@
   "version": 1,
   "providers": [
     {
+      "id": "brave-images",
+      "name": "Brave Images",
+      "secret": "BRAVE_API_KEY",
+      "auth": {
+        "header": "x-subscription-token"
+      },
+      "request": {
+        "method": "GET",
+        "url": "https://api.search.brave.com/res/v1/images/search",
+        "timeoutMs": 12000,
+        "minGapMs": 1050,
+        "params": [
+          {
+            "name": "q",
+            "value": "{query}"
+          },
+          {
+            "name": "count",
+            "value": "{count}"
+          },
+          {
+            "name": "country",
+            "value": "{COUNTRY}"
+          },
+          {
+            "name": "search_lang",
+            "value": "{language}"
+          }
+        ],
+        "count": {
+          "min": 1,
+          "max": 20
+        }
+      },
+      "response": {
+        "lists": [
+          {
+            "path": "results",
+            "url": "url",
+            "title": "title",
+            "snippet": "source",
+            "imageUrl": "properties.url",
+            "thumbnailUrl": "thumbnail.src",
+            "imageWidth": "properties.width",
+            "imageHeight": "properties.height",
+            "imageFormat": "properties.format",
+            "source": "source"
+          }
+        ]
+      },
+      "cost": {
+        "usdPerRequest": 0.005,
+        "basis": "Data for AI plan list price, $5 per 1,000 queries"
+      },
+      "capabilities": {
+        "domainFilter": "none",
+        "timeRange": false,
+        "freshness": "high"
+      }
+    },
+    {
       "id": "brave",
       "name": "Brave Search",
       "secret": "BRAVE_API_KEY",
@@ -237,6 +298,78 @@
       }
     },
     {
+      "id": "searxng-images",
+      "name": "SearXNG Images",
+      "request": {
+        "method": "GET",
+        "url": "{var.baseUrl}/search",
+        "timeoutMs": 12000,
+        "minGapMs": 50,
+        "params": [
+          {
+            "name": "q",
+            "value": "{query}"
+          },
+          {
+            "name": "format",
+            "value": "json",
+            "jsonOnly": true
+          },
+          {
+            "name": "categories",
+            "value": "images"
+          },
+          {
+            "name": "time_range",
+            "value": "{timeRange}"
+          },
+          {
+            "name": "language",
+            "value": "{language}"
+          }
+        ],
+        "timeRange": {
+          "day": "day",
+          "week": "week",
+          "month": "month",
+          "year": "year"
+        },
+        "vars": {
+          "baseUrl": {
+            "required": true,
+            "httpBase": true,
+            "list": true
+          }
+        }
+      },
+      "response": {
+        "maxItemsPerCount": 2,
+        "htmlFallback": "searxng-images",
+        "lists": [
+          {
+            "path": "results",
+            "url": "url",
+            "title": "title",
+            "snippet": "content",
+            "imageUrl": "img_src",
+            "thumbnailUrl": "thumbnail_src",
+            "resolution": "resolution",
+            "imageFormat": "img_format",
+            "source": "source"
+          }
+        ]
+      },
+      "cost": {
+        "usdPerRequest": 0,
+        "basis": "self-hosted"
+      },
+      "capabilities": {
+        "domainFilter": "none",
+        "timeRange": true,
+        "freshness": "normal"
+      }
+    },
+    {
       "id": "searxng",
       "name": "SearXNG",
       "request": {
@@ -301,6 +434,75 @@
         "domainFilter": "none",
         "timeRange": true,
         "freshness": "normal"
+      }
+    },
+    {
+      "id": "serper-images",
+      "name": "Serper Images",
+      "secret": "SERPER_API_KEY",
+      "auth": {
+        "header": "x-api-key"
+      },
+      "request": {
+        "method": "POST",
+        "url": "https://google.serper.dev/images",
+        "timeoutMs": 12000,
+        "minGapMs": 50,
+        "query": {
+          "siteFromSingleIncludeDomain": true
+        },
+        "params": [
+          {
+            "name": "q",
+            "value": "{query}"
+          },
+          {
+            "name": "num",
+            "value": 10
+          },
+          {
+            "name": "tbs",
+            "value": "{timeRange}"
+          },
+          {
+            "name": "gl",
+            "value": "{country}"
+          },
+          {
+            "name": "hl",
+            "value": "{language}"
+          }
+        ],
+        "timeRange": {
+          "day": "qdr:d",
+          "week": "qdr:w",
+          "month": "qdr:m",
+          "year": "qdr:y"
+        }
+      },
+      "response": {
+        "lists": [
+          {
+            "path": "images",
+            "url": "link",
+            "title": "title",
+            "snippet": "source",
+            "imageUrl": "imageUrl",
+            "thumbnailUrl": "thumbnailUrl",
+            "imageWidth": "imageWidth",
+            "imageHeight": "imageHeight",
+            "source": "domain"
+          }
+        ]
+      },
+      "cost": {
+        "usdPerRequest": 0.001,
+        "basis": "1 credit per query at num <= 10 (list price, 50k-credit pack)"
+      },
+      "capabilities": {
+        "domainFilter": "site",
+        "timeRange": true,
+        "freshness": "high"
       }
     },
     {

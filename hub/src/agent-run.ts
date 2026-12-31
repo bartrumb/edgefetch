@@ -83,6 +83,7 @@ export interface RunHost {
   tracer: RequestTracer | null;
   ephemeral?: boolean;
   isPrivate?: boolean;
+  selfHost?: string;
 }
 
 const agentStep = (payload: Json) => callCoreWasm<RunStep>('agent_step', payload);
@@ -259,6 +260,7 @@ async function perform(call: RunCall, host: RunHost): Promise<RunReply> {
         askNode: searchAskNode,
         source,
         userId,
+        ...(host.selfHost ? { selfHost: host.selfHost } : {}),
         ...(host.tracer ? { tracer: host.tracer } : {}),
       });
     }

@@ -8,6 +8,7 @@ import (
 	"io"
 	"log/slog"
 	"maps"
+	"net"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -197,6 +198,20 @@ func (h *RouteHandler) HandleSearch(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusForbidden, map[string]any{"ok": false, "error": "insufficient_scope", "required": "crawl:fetch"})
 		return
 	}
+	if !p.HasScope("crawl:fetch") {
+		payload["noPhotoCache"] = true
+	}
+	if r.Host != "" {
+		hdr := r.Header.Clone()
+		hdr.Set("X-EdgeFetch-Request-Host", r.Host)
+		r = r.WithContext(r.Context())
+		out, status := h.ExecuteSearch(r.Context(), payload, hdr, p.EffectiveOwnerID())
+		if _, ok := out["via"]; !ok {
+			out["via"] = firstNonEmpty(strField(out["provider"]), "none")
+		}
+		writeJSON(w, status, out)
+		return
+	}
 	out, status := h.ExecuteSearch(r.Context(), payload, r.Header, p.EffectiveOwnerID())
 	// Like the Cloudflare hub, the body names the search providers used (`via`), as the MCP search tool does.
 	if _, ok := out["via"]; !ok {
@@ -239,7 +254,19 @@ func (h *RouteHandler) ExecuteSearch(ctx context.Context, payload map[string]any
 		statusOut = http.StatusServiceUnavailable
 		return notConfigured, statusOut
 	}
-	res, err := h.deps.ExecuteWebSearch(ctx, WebSearchRequest{Query: q, Limit: limit, Collections: collections, CollectionsChosen: areChosen, Private: ephemeral, Sources: sources, Scrape: wantScrape, OwnerID: ownerID, Payload: payload})
+	canFetchPhotos := !boolField(payload["noPhotoCache"])
+	delete(payload, "noPhotoCache")
+	reqHost := strings.TrimSpace(hdr.Get("X-EdgeFetch-Request-Host"))
+	if reqHost != "" {
+		if hOnly, _, err := net.SplitHostPort(reqHost); err == nil {
+			reqHost = hOnly
+		}
+	}
+	res, err := h.deps.ExecuteWebSearch(ctx, WebSearchRequest{
+		Query: q, Limit: limit, Collections: collections, CollectionsChosen: areChosen,
+		Private: ephemeral, Ephemeral: ephemeral, CanFetchPhotos: canFetchPhotos, RequestHost: reqHost,
+		Sources: sources, Scrape: wantScrape, OwnerID: ownerID, Payload: payload,
+	})
 	if errors.Is(err, hubstore.ErrSearchNotConfigured) {
 		h.logSearchNotConfigured()
 		statusOut = http.StatusServiceUnavailable

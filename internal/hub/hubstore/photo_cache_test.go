@@ -79,9 +79,9 @@ func TestPhotoCacheTTLAndContentHashDeduplication(t *testing.T) {
 	}
 	input := []websearch.Result{{Title: "Sample", URL: "https://site.example.com/p", ImageURL: "https://cdn.example.com/pic.png"}}
 
-	// 1. Cold fetch writes 1 blob.
+	// 1. Cold fetch writes 1 blob and reports photoCached=false with imageFormat="png" and relative artifactUrl.
 	r1 := CacheSearchPhotos(context.Background(), input, opts)
-	if !r1[0].PhotoCached || !r1[0].PhotoR2Updated || r1[0].ImageWidth != 300 || r1[0].ImageHeight != 200 {
+	if r1[0].PhotoCached || !r1[0].PhotoR2Updated || r1[0].ImageWidth != 300 || r1[0].ImageHeight != 200 || r1[0].ImageFormat != "png" || r1[0].ArtifactURL != "/v1/artifacts/"+r1[0].ArtifactID {
 		t.Fatalf("cold cache result unexpected: %+v", r1[0])
 	}
 	if store.photoBlobPutCount() != 1 || photoHits.Load() != 1 {
@@ -124,7 +124,7 @@ func TestPhotoCacheTTLAndContentHashDeduplication(t *testing.T) {
 	currentETag = `"v2"`
 	currentBytes = pngV2
 	r5 := CacheSearchPhotos(context.Background(), input, opts)
-	if !r5[0].PhotoCached || !r5[0].PhotoR2Updated || r5[0].ImageWidth != 640 || r5[0].ImageHeight != 480 {
+	if r5[0].PhotoCached || !r5[0].PhotoR2Updated || r5[0].ImageWidth != 640 || r5[0].ImageHeight != 480 {
 		t.Fatalf("changed-hash result unexpected: %+v", r5[0])
 	}
 	if r5[0].PhotoSHA256 == r1[0].PhotoSHA256 {
@@ -183,14 +183,19 @@ func TestPhotoCacheRobotsDisallowSVGRejectAndPrivateScope(t *testing.T) {
 	aliceRes := CacheSearchPhotos(context.Background(), []websearch.Result{
 		{ImageURL: "https://ok.example.com/img.png"},
 	}, aliceOpts)
-	if !aliceRes[0].PhotoCached || aliceRes[0].ArtifactID == "" {
+	if aliceRes[0].PhotoCached || !aliceRes[0].PhotoR2Updated || aliceRes[0].ArtifactID == "" {
 		t.Fatalf("expected alice photo cached, got %+v", aliceRes[0])
 	}
 	if _, st, _ := store.OpenArtifactText("bob", false, aliceRes[0].ArtifactID); st != 404 {
 		t.Fatalf("expected bob denied access to alice private photo, got status %d", st)
 	}
-	if _, st, _ := store.OpenArtifactText("alice", false, aliceRes[0].ArtifactID); st != 200 {
-		t.Fatalf("expected alice allowed access to own private photo, got status %d", st)
+	artAlice, st, _ := store.OpenArtifactText("alice", false, aliceRes[0].ArtifactID)
+	if st != 200 || artAlice == nil || !artAlice.Binary {
+		t.Fatalf("expected alice allowed access to own binary private photo, got status %d art=%+v", st, artAlice)
+	}
+	pg, pgSt, _ := store.ReadArtifactPageWithFormat("alice", false, aliceRes[0].ArtifactID, "raw", 0, 1024)
+	if pgSt != 200 || pg["bodyEncoding"] != "base64" || pg["totalBytes"] != len(png) {
+		t.Fatalf("expected base64 raw page for cached photo, got status=%d page=%+v", pgSt, pg)
 	}
 
 	// Bob caching the same URL must store in Bob's own scope.
@@ -200,7 +205,64 @@ func TestPhotoCacheRobotsDisallowSVGRejectAndPrivateScope(t *testing.T) {
 	bobRes := CacheSearchPhotos(context.Background(), []websearch.Result{
 		{ImageURL: "https://ok.example.com/img.png"},
 	}, bobOpts)
-	if !bobRes[0].PhotoCached || !bobRes[0].PhotoR2Updated || bobRes[0].ArtifactID == aliceRes[0].ArtifactID {
+	if bobRes[0].PhotoCached || !bobRes[0].PhotoR2Updated || bobRes[0].ArtifactID == aliceRes[0].ArtifactID {
 		t.Fatalf("expected separate private scope artifact for bob: alice=%+v bob=%+v", aliceRes[0], bobRes[0])
+	}
+}
+
+func TestPhotoCacheHonorsMaxItemsCrawlDelayAndSkipsBadHeaders(t *testing.T) {
+	store, err := NewStore("", 8<<20)
+	if err != nil {
+		t.Fatal(err)
+	}
+	png := makeTestPNG(10, 10)
+	var hits atomic.Int64
+	client := &http.Client{
+		Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+			if r.URL.Path == "/robots.txt" {
+				if r.URL.Host == "slow.example.com" {
+					return httpResp(200, []byte("User-agent: *\nCrawl-delay: 20\nAllow: /\n"), nil), nil
+				}
+				return httpResp(200, []byte("User-agent: *\nAllow: /\n"), nil), nil
+			}
+			hits.Add(1)
+			return httpResp(200, png, map[string]string{"Content-Type": "image/png"}), nil
+		}),
+	}
+	var inputs []websearch.Result
+	for i := range 15 {
+		inputs = append(inputs, websearch.Result{ImageURL: "https://host" + string(rune('a'+i)) + ".example.com/p.png"})
+	}
+	out := CacheSearchPhotos(context.Background(), inputs, PhotoCacheOptions{
+		Store:       store,
+		Client:      client,
+		Robots:      politeness.NewRegistry(),
+		TotalBudget: 5 * time.Second,
+	})
+	cachedCount := 0
+	for _, r := range out {
+		if r.ArtifactID != "" {
+			cachedCount++
+		}
+	}
+	if cachedCount != DefaultPhotoMaxItems || hits.Load() != int64(DefaultPhotoMaxItems) {
+		t.Fatalf("expected max %d cached items, got cached=%d hits=%d", DefaultPhotoMaxItems, cachedCount, hits.Load())
+	}
+
+	// Crawl-delay: 20s must skip second same-host photo within a 2s budget instead of bursting.
+	hits.Store(0)
+	now := time.Unix(1_700_000_000, 0)
+	slowRes := CacheSearchPhotos(context.Background(), []websearch.Result{
+		{ImageURL: "https://slow.example.com/1.png"},
+		{ImageURL: "https://slow.example.com/2.png"},
+	}, PhotoCacheOptions{
+		Store:       store,
+		Client:      client,
+		Robots:      politeness.NewRegistry(),
+		Now:         func() time.Time { return now },
+		TotalBudget: 2 * time.Second,
+	})
+	if slowRes[0].ArtifactID == "" || slowRes[1].PhotoSkipped != "crawl_delay_exceeds_budget" || hits.Load() != 1 {
+		t.Fatalf("expected 2nd slow-host photo skipped for crawl-delay, got %+v hits=%d", slowRes, hits.Load())
 	}
 }

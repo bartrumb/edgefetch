@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/bartrumb/edgefetch/v2/internal/callerinput"
 	"github.com/bartrumb/edgefetch/v2/internal/hub/hubstore"
@@ -142,6 +143,8 @@ func (s *Server) readArtifactPage(_ context.Context, req ArtifactSliceRequest) (
 			fmtFallback = "raw_no_derived_markdown"
 		}
 	}
+	bodyEncoding, _ := pg["bodyEncoding"].(string)
+	totalBytes, _ := pg["totalBytes"].(int)
 	return &ArtifactSlicePage{
 		ArtifactID:      req.ArtifactID,
 		Content:         content,
@@ -157,6 +160,8 @@ func (s *Server) readArtifactPage(_ context.Context, req ArtifactSliceRequest) (
 		Truncated:       hasMore,
 		HasMore:         hasMore,
 		NextOffset:      nextPtr,
+		BodyEncoding:    bodyEncoding,
+		TotalBytes:      totalBytes,
 	}, http.StatusOK, "", nil
 }
 
@@ -324,15 +329,9 @@ func (w *hubWiring) executeWebSearch(ctx context.Context, req WebSearchRequest) 
 	if err != nil {
 		return nil, err
 	}
-	cacheImages := shouldCacheImages(req.Payload)
-	if found.Body["searchType"] == "images" && cacheImages && w.s.store != nil {
+	if found.Body["searchType"] == "images" && shouldCacheSearchPhotos(req) && w.s.store != nil {
 		if rs, ok := found.Body["results"].([]websearch.Result); ok && len(rs) > 0 {
-			cached := hubstore.CacheSearchPhotos(ctx, rs, hubstore.PhotoCacheOptions{
-				Store:        w.s.store,
-				PublicOrigin: w.publicOrigin,
-				OwnerID:      req.OwnerID,
-				Private:      isPrivate,
-			})
+			cached := hubstore.CacheSearchPhotos(ctx, rs, w.photoCacheOptions(req, isPrivate))
 			found.Body["results"] = cached
 			found.Body["images"] = cached
 		}
@@ -371,6 +370,42 @@ func shouldCacheImages(payload map[string]any) bool {
 	return true
 }
 
+func shouldCacheSearchPhotos(req WebSearchRequest) bool {
+	if req.Ephemeral || !shouldCacheImages(req.Payload) {
+		return false
+	}
+	if req.Payload != nil && !req.CanFetchPhotos {
+		return false
+	}
+	return true
+}
+
+func (w *hubWiring) photoCacheOptions(req WebSearchRequest, isPrivate bool) hubstore.PhotoCacheOptions {
+	opts := hubstore.PhotoCacheOptions{
+		Store:        w.s.store,
+		PublicOrigin: w.publicOrigin,
+		SelfHost:     req.RequestHost,
+		OwnerID:      req.OwnerID,
+		Private:      isPrivate,
+		TTL:          hubstore.DefaultPhotoCacheTTL,
+		MaxItems:     hubstore.DefaultPhotoMaxItems,
+		TotalBudget:  hubstore.DefaultPhotoTotalBudget,
+		UserAgent:    firstNonEmpty(w.s.cfg.UserAgent, w.getenv("USER_AGENT"), w.getenv("EDGEFETCH_USER_AGENT")),
+	}
+	if req.Payload != nil {
+		if nc, ok := req.Payload["noCache"].(bool); ok && nc {
+			opts.NoCache = true
+		} else if nc, ok := req.Payload["no_cache"].(bool); ok && nc {
+			opts.NoCache = true
+		}
+		if rawAge, ok := firstNonEmptyAny(req.Payload["maxAgeMs"], req.Payload["max_age_ms"]).(float64); ok && rawAge >= 0 {
+			opts.HasMaxAge = true
+			opts.MaxAge = time.Duration(rawAge) * time.Millisecond
+		}
+	}
+	return opts
+}
+
 func (w *hubWiring) executeMultiGroupSearch(ctx context.Context, req WebSearchRequest, groups []string, isOwner, isPrivate bool) (*WebSearchResponse, error) {
 	type groupResult struct {
 		group string
@@ -379,7 +414,7 @@ func (w *hubWiring) executeMultiGroupSearch(ctx context.Context, req WebSearchRe
 	}
 	results := make([]groupResult, len(groups))
 	cfg := w.searchConfig()
-	cacheImages := shouldCacheImages(req.Payload)
+	cachePhotos := shouldCacheSearchPhotos(req)
 	var wg sync.WaitGroup
 	for i, g := range groups {
 		wg.Add(1)
@@ -420,14 +455,9 @@ func (w *hubWiring) executeMultiGroupSearch(ctx context.Context, req WebSearchRe
 				}
 			}
 			reply, err := hubstore.ExecuteWebSearch(ctx, cfg, params)
-			if err == nil && reply != nil && group == "images" && cacheImages && w.s.store != nil {
+			if err == nil && reply != nil && group == "images" && cachePhotos && w.s.store != nil {
 				if rs, ok := reply.Body["results"].([]websearch.Result); ok && len(rs) > 0 {
-					cached := hubstore.CacheSearchPhotos(ctx, rs, hubstore.PhotoCacheOptions{
-						Store:        w.s.store,
-						PublicOrigin: w.publicOrigin,
-						OwnerID:      req.OwnerID,
-						Private:      isPrivate,
-					})
+					cached := hubstore.CacheSearchPhotos(ctx, rs, w.photoCacheOptions(req, isPrivate))
 					reply.Body["results"] = cached
 					reply.Body["images"] = cached
 				}
@@ -463,10 +493,8 @@ func (w *hubWiring) executeMultiGroupSearch(ctx context.Context, req WebSearchRe
 			rs = []websearch.Result{}
 		}
 		details[gr.group] = rs
-		if len(topHits) == 0 && len(rs) > 0 {
-			for _, r := range rs {
-				topHits = append(topHits, WebSearchHit{Result: r, Description: r.Content, Snippet: r.Content})
-			}
+		for _, r := range rs {
+			topHits = append(topHits, WebSearchHit{Result: r, Description: r.Content, Snippet: r.Content})
 		}
 	}
 	if failedAll && firstErr != nil {

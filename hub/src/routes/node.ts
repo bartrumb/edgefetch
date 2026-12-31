@@ -180,6 +180,9 @@ export async function handleNodeRelaySearch(c: HubContext): Promise<Response | n
       env,
       source: `node-search:${siteId}`,
       userId: asker.userId,
+      selfHost: url.hostname,
+      // Relayed searches from a node never wait for another node round-trip.
+      callerScopes: ['crawl:read'],
     });
     return Response.json(
       callCoreWasm<Record<string, unknown>>('relay_search_format', {

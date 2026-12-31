@@ -29,47 +29,72 @@ var (
 	ispeMagic = []byte("ispe")
 )
 
-// InspectPhoto checks magic bytes strictly for PNG, JPEG, GIF, WebP, and AVIF and extracts pixel dimensions when present.
+// InspectPhoto checks structural image headers for PNG, JPEG, GIF, WebP, and AVIF and extracts pixel dimensions when present.
 func InspectPhoto(head []byte) PhotoInfo {
-	if len(head) < 6 {
+	return InspectPhotoResponse(head, "")
+}
+
+// InspectPhotoResponse rejects non-image Content-Type headers and verifies structural headers for PNG, JPEG, GIF, WebP, and AVIF.
+func InspectPhotoResponse(head []byte, contentType string) PhotoInfo {
+	if isDisallowedPhotoContentType(contentType) {
+		return PhotoInfo{}
+	}
+	if len(head) < 12 {
 		return PhotoInfo{}
 	}
 	switch {
-	case len(head) >= 8 && bytes.Equal(head[:8], pngMagic):
-		info := PhotoInfo{Valid: true, MimeType: "image/png", Format: "png"}
-		if len(head) >= 24 && string(head[12:16]) == "IHDR" {
-			w := int(binary.BigEndian.Uint32(head[16:20]))
-			h := int(binary.BigEndian.Uint32(head[20:24]))
-			if validPhotoDim(w) && validPhotoDim(h) {
-				info.Width, info.Height = w, h
-			}
+	case len(head) >= 24 && bytes.Equal(head[:8], pngMagic):
+		if binary.BigEndian.Uint32(head[8:12]) != 13 || string(head[12:16]) != "IHDR" {
+			return PhotoInfo{}
 		}
-		return info
+		w := int(binary.BigEndian.Uint32(head[16:20]))
+		h := int(binary.BigEndian.Uint32(head[20:24]))
+		if !validPhotoDim(w) || !validPhotoDim(h) {
+			return PhotoInfo{}
+		}
+		return PhotoInfo{Valid: true, MimeType: "image/png", Format: "png", Width: w, Height: h}
 
-	case bytes.Equal(head[:3], jpegMagic):
-		info := PhotoInfo{Valid: true, MimeType: "image/jpeg", Format: "jpeg"}
-		if w, h := parseJPEGDims(head); validPhotoDim(w) && validPhotoDim(h) {
-			info.Width, info.Height = w, h
+	case len(head) >= 16 && bytes.Equal(head[:3], jpegMagic):
+		if head[3] < 0xc0 || head[3] > 0xfe {
+			return PhotoInfo{}
 		}
-		return info
+		w, h := parseJPEGDims(head)
+		if !validPhotoDim(w) || !validPhotoDim(h) {
+			return PhotoInfo{}
+		}
+		return PhotoInfo{Valid: true, MimeType: "image/jpeg", Format: "jpeg", Width: w, Height: h}
 
-	case bytes.Equal(head[:6], gif87a) || bytes.Equal(head[:6], gif89a):
-		info := PhotoInfo{Valid: true, MimeType: "image/gif", Format: "gif"}
-		if len(head) >= 10 {
-			w := int(binary.LittleEndian.Uint16(head[6:8]))
-			h := int(binary.LittleEndian.Uint16(head[8:10]))
-			if validPhotoDim(w) && validPhotoDim(h) {
-				info.Width, info.Height = w, h
-			}
+	case len(head) >= 14 && (bytes.Equal(head[:6], gif87a) || bytes.Equal(head[:6], gif89a)):
+		w := int(binary.LittleEndian.Uint16(head[6:8]))
+		h := int(binary.LittleEndian.Uint16(head[8:10]))
+		if !validPhotoDim(w) || !validPhotoDim(h) {
+			return PhotoInfo{}
 		}
-		return info
+		gct := 0
+		if head[10]&0x80 != 0 {
+			gct = 3 * (1 << (int(head[10]&0x07) + 1))
+		}
+		nextIdx := 13 + gct
+		if nextIdx >= len(head) {
+			return PhotoInfo{}
+		}
+		switch head[nextIdx] {
+		case 0x21, 0x2c, 0x3b:
+		default:
+			return PhotoInfo{}
+		}
+		return PhotoInfo{Valid: true, MimeType: "image/gif", Format: "gif", Width: w, Height: h}
 
-	case len(head) >= 12 && bytes.Equal(head[:4], riffMagic) && bytes.Equal(head[8:12], webpMagic):
-		info := PhotoInfo{Valid: true, MimeType: "image/webp", Format: "webp"}
-		if w, h := parseWebPDims(head); validPhotoDim(w) && validPhotoDim(h) {
-			info.Width, info.Height = w, h
+	case len(head) >= 20 && bytes.Equal(head[:4], riffMagic) && bytes.Equal(head[8:12], webpMagic):
+		chunk := string(head[12:16])
+		if chunk != "VP8 " && chunk != "VP8L" && chunk != "VP8X" {
+			return PhotoInfo{}
 		}
-		return info
+		w, h := parseWebPDims(head)
+		if !validPhotoDim(w) || !validPhotoDim(h) {
+			return PhotoInfo{}
+		}
+		return PhotoInfo{Valid: true, MimeType: "image/webp", Format: "webp", Width: w, Height: h}
 
 	case isAVIFHeader(head):
 		info := PhotoInfo{Valid: true, MimeType: "image/avif", Format: "avif"}
@@ -79,6 +104,21 @@ func InspectPhoto(head []byte) PhotoInfo {
 		return info
 	}
 	return PhotoInfo{}
+}
+
+func isDisallowedPhotoContentType(contentType string) bool {
+	ct := strings.ToLower(strings.TrimSpace(contentType))
+	if ct == "" {
+		return false
+	}
+	mediaType, _, _ := strings.Cut(ct, ";")
+	mediaType = strings.TrimSpace(mediaType)
+	switch mediaType {
+	case "text/html", "application/xhtml+xml", "text/plain", "image/svg+xml",
+		"application/javascript", "text/javascript", "text/xml", "application/xml":
+		return true
+	}
+	return false
 }
 
 func validPhotoDim(n int) bool { return n >= 1 && n <= maxImageDimension }
@@ -168,21 +208,21 @@ func isAVIFBrand(b []byte) bool {
 		return false
 	}
 	switch string(b[:4]) {
-	case "avif", "avis", "mif1", "msf1":
+	case "avif", "avis":
 		return true
 	}
 	return false
 }
 
 func isAVIFHeader(head []byte) bool {
-	if len(head) < 12 || !bytes.Equal(head[4:8], ftypMagic) {
+	if len(head) < 16 || !bytes.Equal(head[4:8], ftypMagic) {
 		return false
 	}
-	boxSize := int(binary.BigEndian.Uint32(head[0:4]))
-	if boxSize < 16 {
-		boxSize = len(head)
+	boxSize := uint64(binary.BigEndian.Uint32(head[0:4]))
+	if boxSize < 16 || boxSize > 4096 {
+		return false
 	}
-	limit := min(boxSize, len(head))
+	limit := min(int(boxSize), len(head))
 	if isAVIFBrand(head[8:12]) {
 		return true
 	}
@@ -218,20 +258,19 @@ func parseAVIFDims(head []byte) (w, h int) {
 	return 0, 0
 }
 
-// ValidatePhotoFetchURL checks that rawURL is an http or https URL without credentials targeting a public DNS host
-// that differs from selfHost. It returns the normalized URL (without fragment) and true when accepted.
+// ValidatePhotoFetchURL checks that rawURL is an https URL on port 443 without credentials targeting a public DNS host
+// that is neither selfHost nor a subdomain of selfHost. It returns the normalized URL (without fragment) and true when accepted.
 func ValidatePhotoFetchURL(rawURL, selfHost string) (string, bool) {
 	trimmed := strings.TrimSpace(rawURL)
 	if trimmed == "" {
 		return "", false
 	}
 	u, err := url.Parse(trimmed)
-	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.User != nil || u.Hostname() == "" {
+	if err != nil || u.Hostname() == "" {
 		return "", false
 	}
 	u.Fragment, u.RawFragment = "", ""
-	host := publichost.Canonical(u.Hostname())
-	if reason, _ := publichost.Check(host, selfHost); reason != "" {
+	if reason, _ := publichost.CheckURL(u, selfHost); reason != "" {
 		return "", false
 	}
 	return u.String(), true

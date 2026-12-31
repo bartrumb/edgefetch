@@ -8,7 +8,8 @@ import { cookiesRefused, isPrivateRequestPayload } from './caller-input';
 import { detectPromptInjection } from './markdown-checks';
 import type { AskNode, NodeCall } from './node-processing';
 import { getActiveRequestTracer, type RequestTracer, type TraceContext } from './otel';
-import { cacheSearchPhotos } from './photo-cache';
+import { cacheSearchPhotos, type PhotoDispatchFn } from './photo-cache';
+import { resolveOperatorUserAgent } from './keyed-fetch';
 import { D1FtsSearchIndex } from './search-index';
 import {
   forgetMonthSpendForTests,
@@ -122,6 +123,8 @@ interface SearchParams {
   callerScopes?: readonly string[];
   /** Optional Hub hostname excluded from photo fetches. */
   selfHost?: string;
+  /** Optional node dispatcher so production photo caching routes outbound image fetches through worker nodes. */
+  dispatchFetch?: PhotoDispatchFn;
 }
 
 interface SearchHost extends SearchParams {
@@ -269,7 +272,7 @@ async function searchSingle(host: SearchHost): Promise<SearchReply> {
     if (Array.isArray(chunks)) result.chunks = chunks;
   }
   const cacheImagesDisabled = payload.cacheImages === false || payload.cache_images === false;
-  const canFetchPhotos = host.askNode !== undefined || !host.callerScopes || host.callerScopes.includes('crawl:fetch');
+  const canFetchPhotos = !host.callerScopes || host.callerScopes.includes('crawl:fetch');
   if (
     body.searchType === 'images' &&
     !ephemeral &&
@@ -282,6 +285,7 @@ async function searchSingle(host: SearchHost): Promise<SearchReply> {
   ) {
     const rawMaxAge = payload.maxAgeMs ?? payload.max_age_ms;
     const cacheMaxAgeMs = typeof rawMaxAge === 'number' && Number.isFinite(rawMaxAge) && rawMaxAge >= 0 ? rawMaxAge : undefined;
+    const userAgent = resolveOperatorUserAgent(env);
     await cacheSearchPhotos({
       results: body.results as Json[],
       env,
@@ -290,7 +294,9 @@ async function searchSingle(host: SearchHost): Promise<SearchReply> {
       noCache: payload.noCache === true || payload.no_cache === true,
       ...(cacheMaxAgeMs !== undefined ? { cacheMaxAgeMs } : {}),
       ...(host.selfHost ? { selfHost: host.selfHost } : {}),
+      ...(userAgent ? { userAgent } : {}),
       ...(host.providerFetchFn ? { fetchFn: host.providerFetchFn } : {}),
+      ...(host.dispatchFetch ? { dispatchFetch: host.dispatchFetch } : {}),
     });
     body.images = body.results;
   }

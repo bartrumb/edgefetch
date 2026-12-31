@@ -3,6 +3,7 @@ package hubstore
 import (
 	"bytes"
 	"cmp"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -33,6 +34,7 @@ type markdownArtifactRecord struct {
 	ID, OwnerID, URL, Title, Namespace, BlobSHA, ContentSHA string
 	IsPrivate                                               bool
 	Raw                                                     bool `json:"raw,omitempty"`
+	Binary                                                  bool `json:"binary,omitempty"`
 	TotalChars                                              int
 	Checkpoints                                             []int
 	SliceCheckpoints                                        []extract.MarkdownSliceCheckpoint
@@ -398,6 +400,8 @@ type ArtifactText struct {
 	ID, URL, Title string
 	Text           string
 	Raw            bool
+	Binary         bool
+	TotalBytes     int
 	checkpoints    []extract.MarkdownSliceCheckpoint
 }
 
@@ -432,7 +436,21 @@ func (s *Store) OpenArtifactText(callerOwnerID string, callerIsOwner bool, artif
 	if !found || err != nil {
 		return nil, 404, "not_found"
 	}
-	return &ArtifactText{ID: cleanID, URL: rec.URL, Title: rec.Title, Text: string(rawBytes), Raw: rec.Raw, checkpoints: rec.SliceCheckpoints}, 200, ""
+	isBinary := rec.Binary || (rec.Raw && !utf8.Valid(rawBytes))
+	text := string(rawBytes)
+	if isBinary {
+		text = base64.StdEncoding.EncodeToString(rawBytes)
+	}
+	return &ArtifactText{
+		ID:          cleanID,
+		URL:         rec.URL,
+		Title:       rec.Title,
+		Text:        text,
+		Raw:         rec.Raw,
+		Binary:      isBinary,
+		TotalBytes:  len(rawBytes),
+		checkpoints: rec.SliceCheckpoints,
+	}, 200, ""
 }
 
 // ReadArtifactPage returns a slice page enforcing private tenant isolation (verbatim for raw artifacts, fence-safe for Markdown).
@@ -471,7 +489,10 @@ func (s *Store) ReadArtifactPageWithFormat(callerOwnerID string, callerIsOwner b
 		out["requestedOffset"] = offset
 	}
 	out["content"], out["nextOffset"], out["hasMore"] = sliceText, nextOffset, cut.Next != nil
-	if format != "raw" {
+	if art.Binary {
+		out["bodyEncoding"] = "base64"
+		out["totalBytes"] = art.TotalBytes
+	} else if format != "raw" {
 		out["markdown"] = sliceText
 	}
 	if syntheticFences {

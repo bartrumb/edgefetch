@@ -71,16 +71,17 @@ func TestAddress(t *testing.T) {
 
 func TestCheckURL(t *testing.T) {
 	for raw, want := range map[string]string{
-		"https://example.com/a":       "",
-		"HTTPS://example.com:443/":    "",
-		"http://example.com/":         Scheme,
-		"https://user@example.com/":   Credentials,
-		"https://example.com:8443/":   Port,
-		"https://8.8.8.8/":            IPLiteral,
-		"https://[::1]/":              NotPublic,
-		"https://127.1/":              NotPublic,
-		"https://nas.lan/":            NotPublic,
-		"https://Hub.example.com./v1": NotPublic,
+		"https://example.com/a":          "",
+		"HTTPS://example.com:443/":       "",
+		"http://example.com/":            Scheme,
+		"https://user@example.com/":      Credentials,
+		"https://example.com:8443/":      Port,
+		"https://8.8.8.8/":               IPLiteral,
+		"https://[::1]/":                 NotPublic,
+		"https://127.1/":                 NotPublic,
+		"https://nas.lan/":               NotPublic,
+		"https://Hub.example.com./v1":    NotPublic,
+		"https://sub.hub.example.com/v1": NotPublic,
 	} {
 		u, err := url.Parse(raw)
 		if err != nil {
@@ -226,6 +227,7 @@ func TestAddressClass(t *testing.T) {
 		{"[ff02::1]", "", "multicast"},
 		{"hub.example.com", "hub.example.com", "self"},
 		{"HUB.EXAMPLE.COM.", "hub.example.com", "self"},
+		{"sub.hub.example.com", "hub.example.com", "self"},
 		{"printer.local", "", "non_public"},
 		{"db.internal", "", "non_public"},
 		{"203.0.113.7", "", "non_public"},

@@ -8,8 +8,9 @@ import test from 'node:test';
 import './stubs/cf-storage-mocks';
 
 import { readArtifactPage } from '../src/artifact-read';
-import { sha256Hex } from '../src/bytes';
+import { bytesToBase64, sha256Hex } from '../src/bytes';
 import { handleCompatRoutes } from '../src/compat';
+import { cacheSearchPhotos, pruneExpiredCachedPhotos } from '../src/photo-cache';
 import { resetRobotsCacheForTests } from '../src/robots';
 import { readVerifiedArtifactFromR2 } from '../src/storage';
 import { executeSearchCall, resetSearchProviderPacingForTests } from '../src/web-search';
@@ -666,4 +667,153 @@ test('Firecrawl /v2/search and /compat/firecrawl/v2/search support images and mi
   } finally {
     globalThis.fetch = origFetch;
   }
+});
+
+test('crawl:read-only caller cannot trigger outbound photo fetches', async () => {
+  resetSearchProviderPacingForTests();
+  const r2 = createCountingR2Bucket();
+  const metaDb = createMetaD1();
+  let photoFetches = 0;
+
+  const fetchMock: typeof fetch = async (input) => {
+    const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+    if (url.includes('serper.dev')) {
+      return Response.json({
+        images: [{ title: 'Logo', link: 'https://cdn.example/', imageUrl: 'https://cdn.example/logo.png', source: 'cdn.example' }],
+      });
+    }
+    photoFetches++;
+    return binaryResponse(makePng(1, 1, 0x11), 'image/png');
+  };
+  resetRobotsCacheForTests(fetchMock);
+
+  const out = await executeSearchCall({
+    payload: { query: 'logo', searchType: 'images', providers: ['serper'] },
+    env: { SERPER_API_KEY: 's'.repeat(16), ARTIFACTS: r2.bucket, META: metaDb },
+    callerScopes: ['crawl:read'],
+    providerFetchFn: fetchMock,
+  });
+  assert.equal(out.status, 200);
+  assert.equal(photoFetches, 0);
+  assert.equal(r2.putCount, 0);
+  const first = (out.body.results as Array<Record<string, unknown>>)[0]!;
+  assert.equal(first.artifactId, undefined);
+});
+
+test('photo cache rejects selfHost, subdomains, non-HTTPS, non-443, and text/html responses with photoSkipped', async () => {
+  resetSearchProviderPacingForTests();
+  const r2 = createCountingR2Bucket();
+  const metaDb = createMetaD1();
+  const png = makePng(2, 2, 0x44);
+  let outboundCalls = 0;
+
+  const fetchMock: typeof fetch = async (input) => {
+    const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+    outboundCalls++;
+    if (url === 'https://html.example/robots.txt') return new Response('User-agent: *\nAllow: /\n', { status: 200 });
+    if (url === 'https://html.example/sneaky.png') return binaryResponse(png, 'text/html; charset=utf-8');
+    return new Response('not found', { status: 404 });
+  };
+  resetRobotsCacheForTests(fetchMock);
+
+  const results: Array<Record<string, unknown>> = [
+    { imageUrl: 'https://hub.example.net/self.png' },
+    { imageUrl: 'https://cdn.hub.example.net/sub.png' },
+    { imageUrl: 'http://plain.example/a.png' },
+    { imageUrl: 'https://port.example:8443/a.png' },
+    { imageUrl: 'https://html.example/sneaky.png' },
+  ];
+  await cacheSearchPhotos({
+    results,
+    env: { ARTIFACTS: r2.bucket, META: metaDb },
+    isPrivate: false,
+    selfHost: 'hub.example.net',
+    fetchFn: fetchMock,
+  });
+  assert.equal(results[0]!.photoSkipped, 'invalid_url');
+  assert.equal(results[1]!.photoSkipped, 'invalid_url');
+  assert.equal(results[2]!.photoSkipped, 'invalid_url');
+  assert.equal(results[3]!.photoSkipped, 'invalid_url');
+  assert.equal(results[4]!.photoSkipped, 'not_image');
+  assert.equal(outboundCalls, 2, 'only html.example robots.txt and image should be fetched');
+  assert.equal(r2.putCount, 0);
+});
+
+test('readArtifactPage sniffs miaf+avif and cacheSearchPhotos dispatches via node when no test fetch override exists', async () => {
+  const r2 = createCountingR2Bucket();
+  const metaDb = createMetaD1();
+  const miafAvif = new Uint8Array([
+    0x00, 0x00, 0x00, 0x18,
+    0x66, 0x74, 0x79, 0x70,
+    0x6d, 0x69, 0x61, 0x66,
+    0x00, 0x00, 0x00, 0x00,
+    0x6d, 0x69, 0x66, 0x31,
+    0x61, 0x76, 0x69, 0x66,
+  ]);
+  const dispatchedBodies: Array<Record<string, unknown>> = [];
+  const results: Array<Record<string, unknown>> = [
+    { imageUrl: 'https://media.example/miaf.avif' },
+  ];
+  await cacheSearchPhotos({
+    results,
+    env: { ARTIFACTS: r2.bucket, META: metaDb },
+    isPrivate: false,
+    selfHost: 'hub.example.net',
+    dispatchFetch: async (rawBody) => {
+      dispatchedBodies.push(JSON.parse(rawBody) as Record<string, unknown>);
+      return {
+        ok: true,
+        status: 200,
+        bodyText: JSON.stringify({
+          results: [
+            {
+              id: 'photo-1',
+              status: 200,
+              outcome: 'ok',
+              contentType: 'image/avif',
+              bodyEncoding: 'base64',
+              body: bytesToBase64(miafAvif),
+              etag: '"miaf-1"',
+            },
+          ],
+        }),
+      };
+    },
+  });
+  assert.equal(dispatchedBodies.length, 1);
+  const opts = dispatchedBodies[0]!.options as Record<string, unknown>;
+  assert.equal(opts.respectRobots, true);
+  assert.equal(opts.pauseMs, 1000);
+  assert.equal(opts.includeBody, true);
+  assert.equal(results[0]!.imageMimeType, 'image/avif');
+  assert.equal(results[0]!.photoCached, false);
+  assert.equal(results[0]!.photoR2Updated, true);
+
+  const page = await readArtifactPage({
+    bucket: r2.bucket,
+    blobSha256: String(results[0]!.artifactId),
+    allowImageBlock: true,
+  });
+  assert.equal(page.ok, true);
+  if (page.ok) {
+    assert.equal(page.page.format, 'image');
+    assert.equal(page.page.mimeType, 'image/avif');
+    assert.equal(page.page._mcpImageMimeType, 'image/avif');
+  }
+
+  // Verify pruneExpiredCachedPhotos removes rows older than 30 days and keeps fresh ones.
+  const oldTs = Date.now() - 31 * 24 * 3_600_000;
+  await metaDb
+    .prepare(
+      `INSERT INTO cached_photos (
+        url_key, scope_prefix, image_url, content_sha256, blob_sha256, r2_key, mime_type, format,
+        bytes, width, height, etag, last_modified, checked_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    )
+    .bind('public:old', 'public', 'https://old.example/a.avif', 'a'.repeat(64), 'b'.repeat(64), 'k', 'image/avif', 'avif', 24, 0, 0, '', '', oldTs, oldTs)
+    .run();
+  const pruned = await pruneExpiredCachedPhotos(metaDb);
+  assert.equal(pruned, 1);
+  const remaining = await metaDb.prepare('SELECT COUNT(*) AS cnt FROM cached_photos').first<{ cnt: number }>();
+  assert.equal(remaining?.cnt, 1);
 });

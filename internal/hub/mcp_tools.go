@@ -143,6 +143,7 @@ func (h *RouteHandler) dispatchMCPTool(
 	case "search":
 		if !p.HasScope("crawl:fetch") {
 			delete(args, "scrape") // it would read sites
+			args["noPhotoCache"] = true
 		}
 		out, status = h.ExecuteSearch(ctx, args, hdr, owner)
 	case "interact":

@@ -48,10 +48,11 @@ function sniffImageMime(bytes: Uint8Array): string | null {
     return 'image/webp';
   }
   if (bytes.byteLength >= 12 && bytes[4] === 0x66 && bytes[5] === 0x74 && bytes[6] === 0x79 && bytes[7] === 0x70) {
-    const brand = String.fromCharCode(bytes[8]!, bytes[9]!, bytes[10]!, bytes[11]!);
-    if (brand === 'avif' || brand === 'avis' || brand === 'mif1' || brand === 'msf1') {
-      return 'image/avif';
-    }
+    const info = callCoreWasm<{ valid: boolean; mimeType?: string }>('photo_inspect', {
+      mode: 'bytes',
+      headBase64: bytesToBase64(bytes.subarray(0, Math.min(bytes.byteLength, 32 * 1024))),
+    });
+    return info.valid && info.mimeType ? info.mimeType : null;
   }
   return null;
 }

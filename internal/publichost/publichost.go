@@ -120,6 +120,13 @@ func CheckURL(u *url.URL, self string) (reason, message string) {
 	return Check(u.Hostname(), self)
 }
 
+// isSelfOrSubdomain reports whether host equals self or is a subdomain of self (when self is non-empty).
+func isSelfOrSubdomain(host, self string) bool {
+	cHost := Canonical(host)
+	cSelf := Canonical(self)
+	return cSelf != "" && (cHost == cSelf || strings.HasSuffix(cHost, "."+cSelf))
+}
+
 // Check is CheckURL for a host alone.
 func Check(host, self string) (reason, message string) {
 	public, address := Address(host)
@@ -128,7 +135,7 @@ func Check(host, self string) (reason, message string) {
 		return IPLiteral, "IP address literals are not allowed (" + host + "); provide a public DNS hostname."
 	case address:
 		return NotPublic, "disallowed non-public IP address (" + host + "): private, loopback, and metadata IPs are blocked"
-	case !Name(host) || Canonical(host) == Canonical(self):
+	case !Name(host) || isSelfOrSubdomain(host, self):
 		return NotPublic, "disallowed hostname: " + host
 	}
 	return "", ""

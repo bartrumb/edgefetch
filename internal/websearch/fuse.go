@@ -350,8 +350,15 @@ func Fuse(in FuseInput) []Entry {
 					continue
 				}
 			}
-			if len(in.Filters.ExcludeDomains) > 0 && HostMatches(host, in.Filters.ExcludeDomains) {
-				continue
+			if len(in.Filters.ExcludeDomains) > 0 {
+				if HostMatches(host, in.Filters.ExcludeDomains) {
+					continue
+				}
+				if isImage && it.ImageURL != "" {
+					if imgHost, imgErr := hostOf(it.ImageURL); imgErr == nil && HostMatches(imgHost, in.Filters.ExcludeDomains) {
+						continue
+					}
+				}
 			}
 			if !MatchesSitePrefixes(itemURL, in.Filters.SitePrefixes) {
 				continue
@@ -579,6 +586,7 @@ type Result struct {
 	ImageBytes      int        `json:"imageBytes,omitempty"`
 	PhotoCached     bool       `json:"photoCached,omitempty"`
 	PhotoR2Updated  bool       `json:"photoR2Updated,omitempty"`
+	PhotoSkipped    string     `json:"photoSkipped,omitempty"`
 }
 
 // Injection names the signs of prompt injection in a result.

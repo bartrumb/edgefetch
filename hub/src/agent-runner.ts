@@ -146,6 +146,7 @@ async function beginRun(params: AgentCallParams, plan: AgentPlan, caller: { user
         params.payload.zeroDataRetention === true,
     ),
     isPrivate: Boolean(plan.private || params.payload.visibility === 'private'),
+    ...(selfHost ? { selfHost } : {}),
     ...caller,
   };
   const common = {

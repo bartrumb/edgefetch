@@ -78,6 +78,8 @@ type ArtifactSlicePage struct {
 	HasMore         bool   `json:"hasMore"`
 	NextOffset      *int   `json:"nextOffset,omitempty"`
 	MimeType        string `json:"mimeType,omitempty"`
+	BodyEncoding    string `json:"bodyEncoding,omitempty"`
+	TotalBytes      int    `json:"totalBytes,omitempty"`
 	Note            string `json:"note,omitempty"`
 }
 
@@ -152,12 +154,15 @@ type WebSearchRequest struct {
 	Collections       []string `json:"collections,omitempty"`
 	CollectionsChosen bool     `json:"-"`
 	// Private keeps the search out of the cache all users share. A member's searches always are private.
-	Private    bool     `json:"-"`
-	Sources    []string `json:"sources,omitempty"`
-	Scrape     bool     `json:"scrape,omitempty"`
-	MaxChars   int      `json:"maxChars,omitempty"`
-	OwnerID    string   `json:"ownerId,omitempty"`
-	Visibility string   `json:"visibility,omitempty"`
+	Private        bool     `json:"-"`
+	Ephemeral      bool     `json:"-"`
+	CanFetchPhotos bool     `json:"-"`
+	RequestHost    string   `json:"-"`
+	Sources        []string `json:"sources,omitempty"`
+	Scrape         bool     `json:"scrape,omitempty"`
+	MaxChars       int      `json:"maxChars,omitempty"`
+	OwnerID        string   `json:"ownerId,omitempty"`
+	Visibility     string   `json:"visibility,omitempty"`
 	// Payload is the caller's full search body (mode, providers, time range, domains, rerank, …), planned in Go
 	// (package websearch) exactly as on the Cloudflare hub.
 	Payload map[string]any `json:"-"`
@@ -851,6 +856,12 @@ func (h *RouteHandler) HandleArtifactByID(w http.ResponseWriter, r *http.Request
 	}
 	if pg.Format != "raw" {
 		resp["markdown"] = pg.Content
+	}
+	if pg.BodyEncoding != "" {
+		resp["bodyEncoding"] = pg.BodyEncoding
+	}
+	if pg.TotalBytes > 0 {
+		resp["totalBytes"] = pg.TotalBytes
 	}
 	if pg.RequestedFormat != "" {
 		resp["requestedFormat"] = pg.RequestedFormat

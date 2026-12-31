@@ -9,6 +9,7 @@ auth_mode: pub
 domains:
   - crates.io
   - www.crates.io
+  - static.crates.io
 exampleUrls:
   - "https://crates.io/crates/serde"
   - "https://crates.io/crates/serde/1.0.150"

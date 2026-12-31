@@ -193,3 +193,32 @@ func TestResolveTwinCompanionURLAndTypedMerge(t *testing.T) {
 		t.Fatal("MergeTwinCompanionTyped must reject non-object JSON for application/json")
 	}
 }
+
+func TestPackagistLargeHTMLCompanionREADME(t *testing.T) {
+	m, ok := ResolveDeclarativeTwin("https://packagist.org/packages/monolog/monolog")
+	if !ok || m.AdapterID != "packagist" {
+		t.Fatalf("expected packagist twin match, got (%+v, %v)", m, ok)
+	}
+	pkgJSON := `{"package":{"name":"monolog/monolog","description":"Sends your logs to files","repository":"https://github.com/Seldaek/monolog","downloads":{"total":1000},"github_stars":20000,"versions":{"3.14.0":{"license":["MIT"],"require":{"php":">=8.1","psr/log":"^3.0"}}}}}`
+	// Pad HTML prefix past 70 KiB (> dsl.MaxRegexInputBytes = 65536) to ensure DOM htmlFragments handles full live pages.
+	largeHTML := "<!DOCTYPE html><html><body>" + strings.Repeat("<!-- pad -->", 6000) +
+		`<div class="readme markdown-body"><h1>README</h1><h1>Monolog - Logging for PHP</h1><a class="anchor" href="#x"></a><p>Implements <a href="https://example.com/psr3">PSR-3</a> logging.</p></div></body></html>`
+	merged, mOK := MergeTwinCompanionTyped(pkgJSON, m.CompanionField, largeHTML, m.CompanionAccept)
+	if !mOK {
+		t.Fatal("MergeTwinCompanionTyped failed for packagist HTML")
+	}
+	doc, fOK := m.Format(merged)
+	if !fOK || doc == nil {
+		t.Fatal("Format failed on packagist with large HTML companion")
+	}
+	clean := SanitizeScrapedMarkdown(doc.Markdown)
+	for _, want := range []string{
+		"## README",
+		"Monolog - Logging for PHP",
+		"[PSR-3](https://example.com/psr3)",
+	} {
+		if !strings.Contains(clean, want) {
+			t.Errorf("packagist >64KiB HTML companion output missing %q:\n%s", want, clean)
+		}
+	}
+}

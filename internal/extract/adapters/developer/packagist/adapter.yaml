@@ -33,6 +33,19 @@ twin:
 dslV2:
   source:
     kind: json
+    json:
+      htmlFragments:
+        - path: _pageHtml
+          selectAll:
+            _readmeDom:
+              css: "div.readme"
+              maxItems: 1
+              fields:
+                md:
+                  cssHtmlToMd:
+                    - ":scope"
+                  cssHtmlToMdExclude:
+                    - "a.anchor"
   guard:
     rejectJsonError: true
     requireVars:
@@ -118,14 +131,13 @@ dslV2:
       format: int_comma
     readmeMd:
       paths:
-        - _pageHtml
+        - "_readmeDom.0.md"
+      markdownFormatted: true
       steps:
         - op: regex
-          mode: capture
-          pattern: '(?is)<div[^>]*class="[^"]*\breadme\b[^"]*"[^>]*>\s*(?:<h1[^>]*>\s*README\s*</h1>\s*)?([\s\S]*?)</section>'
-          group: 1
-        - op: htmlToMd
-          publicHttpsImagesOnly: true
+          mode: replace
+          pattern: '(?i)^\s*#\s+README\s*\n+'
+          to: ""
         - op: trim
   emit:
     titleTemplate: "{name} {stableVer} (Composer)"

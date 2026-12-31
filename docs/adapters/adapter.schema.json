@@ -6887,6 +6887,15 @@
               "type": "integer",
               "minimum": 4096,
               "maximum": 1048576
+            },
+            "paramsFromJson": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
             }
           }
         },

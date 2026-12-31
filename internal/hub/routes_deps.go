@@ -159,10 +159,10 @@ type WebSearchRequest struct {
 	CanFetchPhotos bool     `json:"-"`
 	RequestHost    string   `json:"-"`
 	Sources        []string `json:"sources,omitempty"`
-	Scrape     bool     `json:"scrape,omitempty"`
-	MaxChars   int      `json:"maxChars,omitempty"`
-	OwnerID    string   `json:"ownerId,omitempty"`
-	Visibility string   `json:"visibility,omitempty"`
+	Scrape         bool     `json:"scrape,omitempty"`
+	MaxChars       int      `json:"maxChars,omitempty"`
+	OwnerID        string   `json:"ownerId,omitempty"`
+	Visibility     string   `json:"visibility,omitempty"`
 	// Payload is the caller's full search body (mode, providers, time range, domains, rerank, …), planned in Go
 	// (package websearch) exactly as on the Cloudflare hub.
 	Payload map[string]any `json:"-"`

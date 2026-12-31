@@ -29,6 +29,10 @@ routes:
           maxLen: 80
     twin:
       fetchUrl: https://rubygems.org/api/v2/rubygems/{gem}/versions/{ver}.json
+      companion:
+        fetchUrl: https://rubygems.org/api/v1/gems/{gem}.json
+        intoField: _gem
+        accept: application/json
       kind: json
       accept: application/json
     dslV2:
@@ -44,6 +48,9 @@ routes:
           paths: [name]
         version:
           paths: [version, number]
+        latestVersion:
+          paths:
+            - "_gem.version"
         info:
           paths: [info]
           trim: true
@@ -76,6 +83,9 @@ routes:
           - label: Version
             template: "`{version}`"
             whenVar: version
+          - label: Latest Version
+            template: "`{latestVersion}`"
+            whenVar: latestVersion
           - label: License
             template: "{licenses}"
             whenVar: licenses

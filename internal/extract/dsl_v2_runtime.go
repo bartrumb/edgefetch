@@ -176,7 +176,7 @@ func validateDSLV2StepsSlice(scope string, steps []dsl.StepSpec, maxSteps int) e
 		case "parseJson", "path", "resolveUrl",
 			"split", "join", "replaceLiteral", "trimPrefix", "trimSuffix", "stripFrontmatter",
 			"truncate", "case", "slugToTitle", "urlSlugTitle", "rejectNegativeTitle", "cleanCompositeTitle",
-			"trim", "stripTags", "stripLeadingH1", "demoteH1", "htmlToMd",
+			"trim", "stripTags", "stripLeadingH1", "demoteH1", "demoteHeadings", "htmlToMd",
 			"coalesce", "lookup", "when", "boolMap",
 			"formatDate", "formatCurrency", "formatNumber", "formatBytes", "formatDuration", "formatUnit",
 			"count", "sum", "max", "min",

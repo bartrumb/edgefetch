@@ -222,7 +222,7 @@ test('adapter:dev --once reports exact file:line:col and Levenshtein "did you me
     assert.match(
       res.output,
       new RegExp(
-        `rubygems-typo\\.yaml:${expectedLine}:${expectedCol}: unknown or case-mismatched schema key "fetch_url" in (?:routes\\[\\d+\\]\\.)?twin \\(did you mean "fetchUrl"\\?\\)`,
+        `rubygems-typo\\.yaml:${expectedLine}:${expectedCol}: unknown or case-mismatched schema key "fetch_url" in (?:routes\\[\\d+\\]\\.)?twin(?:\\.companion)? \\(did you mean "fetchUrl"\\?\\)`,
       ),
     );
 

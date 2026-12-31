@@ -975,6 +975,26 @@ func stripTagsInlineLinear(input string) string {
 	return stripTagsInlineImpl(input, false)
 }
 
+func inlineTagNameLower(input string, ltIdx, gtIdx int) string {
+	start := ltIdx + 1
+	if start < gtIdx && input[start] == '/' {
+		start++
+	}
+	end := start
+	for end < gtIdx {
+		c := input[end]
+		if (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') {
+			end++
+			continue
+		}
+		break
+	}
+	if end == start {
+		return ""
+	}
+	return asciiLowerExtractString(input[start:end])
+}
+
 func stripTagsInlineEscapingBracketEntities(input string) string {
 	return stripTagsInlineImpl(input, true)
 }
@@ -1024,7 +1044,9 @@ func stripTagsInlineImpl(input string, escapeBracketEntities bool) string {
 				}
 				cachedPlainGt = i + 1 + rel
 			}
-			sb.WriteByte(' ')
+			if !isIntraWordInlineTag(inlineTagNameLower(input, i, cachedPlainGt)) {
+				sb.WriteByte(' ')
+			}
 			i = cachedPlainGt + 1
 			continue
 		}
@@ -1049,7 +1071,9 @@ func stripTagsInlineImpl(input string, escapeBracketEntities bool) string {
 			j++
 		}
 		if j < n && input[j] == '>' {
-			sb.WriteByte(' ')
+			if !isIntraWordInlineTag(inlineTagNameLower(input, i, j)) {
+				sb.WriteByte(' ')
+			}
 			i = j + 1
 			continue
 		}

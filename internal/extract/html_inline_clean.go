@@ -283,12 +283,22 @@ func normalizeSpacesSinglePass(s string) string {
 	return out
 }
 
+// isIntraWordInlineTag reports whether an HTML tag is a pure inline phrasing/formatting wrapper that browsers
+// render with zero added whitespace, including mid-word (e.g. "<em>ser</em>ializing", "H<sub>2</sub>O", "2<sup>nd</sup>").
+func isIntraWordInlineTag(tagLower string) bool {
+	switch tagLower {
+	case "wbr", "em", "i", "strong", "b", "u", "s", "del", "ins", "mark", "small", "sub", "sup", "abbr", "bdi", "bdo", "cite", "dfn", "var":
+		return true
+	}
+	return false
+}
+
 func cleanInlineHTML(fragment string) string {
 	if fragment == "" {
 		return ""
 	}
 	stripped := replaceHTMLTagsQuoteAwareLinear(fragment, func(t scannedTag) string {
-		if !t.isClosing && t.tagNameLower == "wbr" {
+		if isIntraWordInlineTag(t.tagNameLower) {
 			return ""
 		}
 		return " "
@@ -389,7 +399,7 @@ func cleanInlineHTMLMarkdownProse(fragment string) string {
 		return ""
 	}
 	stripped := replaceHTMLTagsQuoteAwareLinear(fragment, func(t scannedTag) string {
-		if !t.isClosing && t.tagNameLower == "wbr" {
+		if isIntraWordInlineTag(t.tagNameLower) {
 			return ""
 		}
 		return " "

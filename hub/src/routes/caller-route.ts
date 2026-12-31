@@ -153,10 +153,19 @@ export function callerRoute(
 
       const release = route.limit ? takePlaces(route.limit, call.userId) : () => undefined;
       if (!release) return answer(refusal(429, 'user_quota_exceeded', route.limit!.message));
+      const signal = route.limit ? request.signal : undefined;
+      if (signal) {
+        if (signal.aborted) {
+          release();
+          return answer(refusal(499, 'client_closed', 'Request cancelled by caller.'));
+        }
+        signal.addEventListener('abort', release, { once: true });
+      }
       try {
         const reply = await handle(call, c);
         return reply instanceof Response ? reply : answer(reply);
       } finally {
+        signal?.removeEventListener('abort', release);
         release();
       }
     });

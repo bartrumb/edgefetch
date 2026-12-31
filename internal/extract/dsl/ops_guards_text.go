@@ -944,6 +944,108 @@ func demoteLeadingMarkdownH1(md string) string {
 	return md
 }
 
+func parseFenceMarker(line string) (char byte, count int) {
+	i := 0
+	for i < len(line) && i < 3 && line[i] == ' ' {
+		i++
+	}
+	if i >= len(line) || (line[i] != '`' && line[i] != '~') {
+		return 0, 0
+	}
+	ch := line[i]
+	n := 0
+	for i < len(line) && line[i] == ch {
+		n++
+		i++
+	}
+	if n < 3 {
+		return 0, 0
+	}
+	return ch, n
+}
+
+func isFenceCloseLine(line string, openChar byte, openLen int) bool {
+	ch, n := parseFenceMarker(line)
+	if ch != openChar || n < openLen {
+		return false
+	}
+	i := 0
+	for i < len(line) && i < 3 && line[i] == ' ' {
+		i++
+	}
+	i += n
+	for i < len(line) {
+		if line[i] != ' ' && line[i] != '\t' && line[i] != '\r' {
+			return false
+		}
+		i++
+	}
+	return true
+}
+
+func parseATXHeadingLevel(line string) int {
+	if len(line) == 0 || line[0] != '#' {
+		return 0
+	}
+	lvl := 0
+	for lvl < len(line) && lvl < 6 && line[lvl] == '#' {
+		lvl++
+	}
+	if lvl < len(line) && line[lvl] != ' ' && line[lvl] != '\t' && line[lvl] != '\r' {
+		return 0
+	}
+	return lvl
+}
+
+// demoteMarkdownHeadingsToH3 shifts ATX headings outside fenced code blocks down so the highest heading becomes H3
+// (capped at H6), keeping README sections properly nested beneath a generated "## README" section heading.
+func demoteMarkdownHeadingsToH3(md string) string {
+	norm := strings.ReplaceAll(md, "\r\n", "\n")
+	lines := strings.Split(norm, "\n")
+
+	var fenceChar byte
+	fenceLen := 0
+	minLevel := 0
+	for _, line := range lines {
+		if fenceChar != 0 {
+			if isFenceCloseLine(line, fenceChar, fenceLen) {
+				fenceChar, fenceLen = 0, 0
+			}
+			continue
+		}
+		if ch, n := parseFenceMarker(line); ch != 0 {
+			fenceChar, fenceLen = ch, n
+			continue
+		}
+		if lvl := parseATXHeadingLevel(line); lvl > 0 && (minLevel == 0 || lvl < minLevel) {
+			minLevel = lvl
+		}
+	}
+	if minLevel == 0 || minLevel >= 3 {
+		return md
+	}
+
+	shift := 3 - minLevel
+	fenceChar, fenceLen = 0, 0
+	for i, line := range lines {
+		if fenceChar != 0 {
+			if isFenceCloseLine(line, fenceChar, fenceLen) {
+				fenceChar, fenceLen = 0, 0
+			}
+			continue
+		}
+		if ch, n := parseFenceMarker(line); ch != 0 {
+			fenceChar, fenceLen = ch, n
+			continue
+		}
+		if lvl := parseATXHeadingLevel(line); lvl > 0 {
+			newLvl := min(6, lvl+shift)
+			lines[i] = strings.Repeat("#", newLvl) + line[lvl:]
+		}
+	}
+	return strings.Join(lines, "\n")
+}
+
 // ── Stage 2.4: Logic, Lookup & Condition Evaluation ─────────────────────────────────────
 
 // EvalCondition evaluates a typed comparison predicate on `target` (or `activeObj[cond.Field]` / `varLookup(cond.Var)`),

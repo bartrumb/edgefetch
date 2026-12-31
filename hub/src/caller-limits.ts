@@ -6,8 +6,11 @@ import { callCoreWasm } from './wasm-bridge';
 export interface UserLimit {
   readonly max: number;
   readonly message: string;
-  running: Map<string, number>;
+  running: Map<string, Map<number, number>>;
 }
+
+export const DEFAULT_LEASE_TTL_MS = 120_000;
+let nextLeaseId = 1;
 
 type LimitKey = 'scrape' | 'interact' | 'map' | 'extract' | 'extractUrl';
 
@@ -29,19 +32,58 @@ const EXTRACT_URL_LIMIT = limitTo('extractUrl');
 
 const limits = (): CallerLimitsConfig => oauthLimits().callerLimits;
 
-/** Takes `cost` places of a limit and returns what gives them back, or null when too few are free. */
-export function takePlaces(limit: UserLimit, userId: string | undefined, cost = 1): (() => void) | null {
+function pruneExpiredLeases(limit: UserLimit, now: number, targetKey: string): void {
+  const pruneKey = (k: string, leases: Map<number, number>) => {
+    for (const [id, expiresAt] of leases) {
+      if (expiresAt <= now) leases.delete(id);
+    }
+    if (leases.size === 0) limit.running.delete(k);
+  };
+  const current = limit.running.get(targetKey);
+  if (current) pruneKey(targetKey, current);
+  if (limit.running.size > 64) {
+    for (const [k, leases] of limit.running) {
+      if (k !== targetKey) pruneKey(k, leases);
+    }
+  }
+}
+
+/**
+ * Takes `cost` timestamped leases of a limit and returns what gives them back, or null when too few are free.
+ * Leases automatically expire after `ttlMs` so an aborted or cancelled Worker isolate request can never poison a slot.
+ */
+export function takePlaces(
+  limit: UserLimit,
+  userId: string | undefined,
+  cost = 1,
+  now = Date.now(),
+  ttlMs = DEFAULT_LEASE_TTL_MS,
+): (() => void) | null {
   const key = userId?.trim() || 'owner';
-  const taken = limit.running.get(key) ?? 0;
+  pruneExpiredLeases(limit, now, key);
+  let active = limit.running.get(key);
+  const taken = active?.size ?? 0;
   if (taken + cost > limit.max) return null;
-  limit.running.set(key, taken + cost);
+  if (!active) {
+    active = new Map();
+    limit.running.set(key, active);
+  }
+  const expiresAt = now + Math.max(1, ttlMs);
+  const ids: number[] = [];
+  for (let i = 0; i < cost; i++) {
+    const id = nextLeaseId++;
+    ids.push(id);
+    active.set(id, expiresAt);
+  }
+  const owned = active;
   let released = false;
   return () => {
     if (released) return;
     released = true;
-    const left = (limit.running.get(key) ?? cost) - cost;
-    if (left <= 0) limit.running.delete(key);
-    else limit.running.set(key, left);
+    for (const id of ids) owned.delete(id);
+    if (owned.size === 0 && limit.running.get(key) === owned) {
+      limit.running.delete(key);
+    }
   };
 }
 

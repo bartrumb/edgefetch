@@ -214,11 +214,46 @@ func TestPackagistLargeHTMLCompanionREADME(t *testing.T) {
 	clean := SanitizeScrapedMarkdown(doc.Markdown)
 	for _, want := range []string{
 		"## README",
-		"Monolog - Logging for PHP",
+		"### Monolog - Logging for PHP",
 		"[PSR-3](https://example.com/psr3)",
 	} {
 		if !strings.Contains(clean, want) {
 			t.Errorf("packagist >64KiB HTML companion output missing %q:\n%s", want, clean)
 		}
+	}
+	if strings.Contains(clean, "\n# Monolog") {
+		t.Errorf("packagist README heading should be demoted below ## README:\n%s", clean)
+	}
+}
+
+func TestRubyGemsPinnedVersionCompanionLatest(t *testing.T) {
+	m, ok := ResolveDeclarativeTwin("https://rubygems.org/gems/rails/versions/7.1.3")
+	if !ok || m.AdapterID != "rubygems" {
+		t.Fatalf("expected rubygems twin match, got (%+v, %v)", m, ok)
+	}
+	if m.CompanionURL != "https://rubygems.org/api/v1/gems/rails.json" || m.CompanionField != "_gem" {
+		t.Fatalf("unexpected companion: url=%q field=%q", m.CompanionURL, m.CompanionField)
+	}
+	verJSON := `{"name":"rails","number":"7.1.3","info":"Full-stack web framework.","licenses":["MIT"],"authors":"DHH","documentation_uri":"https://api.rubyonrails.org/v7.1.3/","source_code_uri":"https://github.com/rails/rails/tree/v7.1.3"}`
+	latestJSON := `{"name":"rails","version":"8.1.4.1"}`
+	merged, mOK := MergeTwinCompanionTyped(verJSON, m.CompanionField, latestJSON, m.CompanionAccept)
+	if !mOK {
+		t.Fatal("MergeTwinCompanionTyped failed for rubygems latest companion")
+	}
+	doc, fOK := m.Format(merged)
+	if !fOK || doc == nil {
+		t.Fatal("Format failed on rubygems pinned version with latest companion")
+	}
+	clean := SanitizeScrapedMarkdown(doc.Markdown)
+	for _, want := range []string{
+		"- **Version**: `7.1.3`",
+		"- **Latest Version**: `8.1.4.1`",
+	} {
+		if !strings.Contains(clean, want) {
+			t.Errorf("rubygems pinned output missing %q:\n%s", want, clean)
+		}
+	}
+	if strings.Contains(clean, "**Latest Version**: `7.1.3`") {
+		t.Errorf("rubygems pinned output must not label pinned version as Latest Version:\n%s", clean)
 	}
 }

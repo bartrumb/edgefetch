@@ -7,7 +7,7 @@ Upgrades crates.io pages to the v1 JSON API with Cargo install command, MSRV, Ca
 - **Category:** `developer`
 - **Tier:** **Pure Data (YAML DSL)**
 - **Auth Mode:** `pub`
-- **Domains:** `crates.io`, `www.crates.io`
+- **Domains:** `crates.io`, `www.crates.io`, `static.crates.io`
 
 ## Example URLs
 

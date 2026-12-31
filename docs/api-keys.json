@@ -119,9 +119,9 @@
     },
     {
       "name": "WEBHOOK_SECRET",
-      "what": "Default HMAC-SHA256 signing secret for async /v1/crawl webhooks.",
-      "benefit": "Receivers can verify that webhook deliveries really came from this hub.",
-      "obtain": "Generate a random value (for example openssl rand -hex 32) and share it with the receiver.",
+      "what": "Legacy hub webhook secret setting. Caller-supplied webhook URLs are signed only with the per-request webhook.secret field.",
+      "benefit": "Keeps signature verification scoped to each caller's own webhook receiver.",
+      "obtain": "Pass a random secret (for example openssl rand -hex 32) in webhook.secret on each crawl or agent request.",
       "kind": "secret"
     },
     {

@@ -217,13 +217,39 @@ func CallerKeyPrefix(token string) string {
 
 // CallerKeyScope is the scope that a caller key needs for a path.
 func CallerKeyScope(path string) string {
+	trimmed := strings.TrimRight(path, "/")
 	switch {
-	case strings.TrimRight(path, "/") == "/mcp" || strings.HasPrefix(path, "/mcp/"):
+	case trimmed == "/mcp" || strings.HasPrefix(path, "/mcp/") || trimmed == "/v1/mcp" || strings.HasPrefix(path, "/v1/mcp/"):
 		return "mcp"
 	case path == "/agents":
 		return "admin-read"
 	}
 	return "fetch"
+}
+
+// CallerKeyOAuthScopes maps a named caller key's granted scopes onto OAuth scopes in SupportedScopes order.
+// A fetch-only key receives crawl:read and crawl:fetch, never mcp:call.
+func CallerKeyOAuthScopes(keyScopes []string) []string {
+	has := map[string]bool{}
+	for _, ks := range keyScopes {
+		switch ks {
+		case "fetch":
+			has["crawl:read"] = true
+			has["crawl:fetch"] = true
+		case "mcp":
+			has["crawl:read"] = true
+			has["mcp:call"] = true
+		case "admin-read":
+			has["crawl:read"] = true
+		}
+	}
+	out := make([]string, 0, len(SupportedScopes))
+	for _, s := range SupportedScopes {
+		if has[s] {
+			out = append(out, s)
+		}
+	}
+	return out
 }
 
 // RouteLabel names a request in the record of uses. The query stays out of it: it can hold addresses and tokens.

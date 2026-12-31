@@ -58,7 +58,9 @@ You only configure the key in one place. Worker nodes need no signing environmen
   to send the signing key over non-loopback `http://` connections.
 
 Rotating or removing `BOT_SIGNING_PRIVATE_KEY` on the hub updates connected nodes automatically when they reconnect (or
-immediately when updated through the Cloudflare hub's `/admin` secrets vault).
+immediately when updated through the Cloudflare hub's `/admin` secrets vault). Connected nodes receive the signing
+key while connected so they can sign outbound requests locally; if a node is lost or replaced, rotate
+`BOT_SIGNING_PRIVATE_KEY` on the hub and update your published key directory.
 
 ### 3. Check your public endpoints and nodes
 

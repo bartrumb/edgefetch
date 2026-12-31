@@ -197,10 +197,16 @@ export default {
         ),
       );
     } catch (e) {
+      console.error(
+        JSON.stringify({
+          msg: 'edgefetch.hub_unhandled_error',
+          error: e instanceof Error ? e.message : String(e),
+        }),
+      );
       response = Response.json(
         {
           error: 'hub_unavailable',
-          message: e instanceof Error ? e.message : 'Coordinator temporarily unavailable; please retry',
+          message: 'Internal hub error',
         },
         { status: 503, headers: { 'cache-control': 'no-store' } },
       );

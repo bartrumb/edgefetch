@@ -149,3 +149,28 @@ export function recordMemberJobStart(bucketKey: string, now: number): void {
   }
   cur.count++;
 }
+
+const ingestTabRateWindows = new Map<string, { count: number; resetAt: number }>();
+
+/** Enforces the per-user fixed-minute rate limit for `/v1/ingest-tab`. Returns false when over limit. */
+export function takeIngestTabRateSlot(userId: string, now = Date.now()): boolean {
+  const key = userId.trim() || 'owner';
+  if (ingestTabRateWindows.size > 64) {
+    for (const [k, v] of ingestTabRateWindows.entries()) {
+      if (v.resetAt <= now) ingestTabRateWindows.delete(k);
+    }
+  }
+  const cur = ingestTabRateWindows.get(key);
+  if (!cur || cur.resetAt <= now) {
+    ingestTabRateWindows.set(key, { count: 1, resetAt: now + limits().ingestTabWindowMs });
+    return true;
+  }
+  if (cur.count >= limits().maxIngestTabsPerMinute) return false;
+  cur.count++;
+  return true;
+}
+
+/** Test hook: clears in-memory `/v1/ingest-tab` rate windows. */
+export function resetIngestTabRateWindowsForTests(): void {
+  ingestTabRateWindows.clear();
+}

@@ -103,9 +103,9 @@ var hubSecretInfo = map[string]HubSecretInfo{
 		URL:     "https://opentelemetry.io/docs/specs/otel/protocol/exporter/",
 	},
 	"WEBHOOK_SECRET": {
-		What:    "Default HMAC-SHA256 signing secret for async /v1/crawl webhooks.",
-		Benefit: "Receivers can verify that webhook deliveries really came from this hub.",
-		Obtain:  "Generate a random value (for example openssl rand -hex 32) and share it with the receiver.",
+		What:    "Legacy hub webhook secret setting. Caller-supplied webhook URLs are signed only with the per-request webhook.secret field.",
+		Benefit: "Keeps signature verification scoped to each caller's own webhook receiver.",
+		Obtain:  "Pass a random secret (for example openssl rand -hex 32) in webhook.secret on each crawl or agent request.",
 	},
 	"GOOGLE_MAPS_API_KEY": {
 		What:    "Google Places API (New) Text Search for the company tool when no Google Maps MCP is connected.",

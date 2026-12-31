@@ -10,6 +10,7 @@ package jobs
 
 import (
 	"math"
+	"net/url"
 	"regexp"
 	"sort"
 	"strconv"
@@ -1579,6 +1580,35 @@ func sanitizeObservationForAggregate(o SalaryObservation) (SalaryObservation, bo
 	o.Basis = normalizeSalaryBasis(o.Basis)
 	o.Source = strings.ToLower(strings.TrimSpace(o.Source))
 	return o, true
+}
+
+// MaxSalaryObservationsPerReply caps how many node-reported salary observations are accepted from one reply.
+const MaxSalaryObservationsPerReply = 100
+
+// ValidateSalaryObservations checks and normalizes node-reported salary observations before storing them.
+// It rejects entries with invalid URLs, currencies, non-finite or non-positive annual amounts, or inverted ranges.
+func ValidateSalaryObservations(in []SalaryObservation) []SalaryObservation {
+	if len(in) == 0 {
+		return nil
+	}
+	if len(in) > MaxSalaryObservationsPerReply {
+		in = in[:MaxSalaryObservationsPerReply]
+	}
+	out := make([]SalaryObservation, 0, len(in))
+	for _, raw := range in {
+		if raw.MinAnnual > raw.MaxAnnual {
+			continue
+		}
+		clean, ok := sanitizeObservationForAggregate(raw)
+		if !ok {
+			continue
+		}
+		if u, err := url.Parse(clean.URL); err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+			continue
+		}
+		out = append(out, clean)
+	}
+	return out
 }
 
 func salaryLocationMatches(o SalaryObservation, want string) bool {

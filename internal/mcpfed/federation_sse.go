@@ -427,8 +427,8 @@ func hasAllowedToolForSlug(slugLower string, allowedTools map[string]bool) bool 
 }
 
 // SelectScrapeMCPCandidate evaluates opt-in scrape routing rules and selects a permitted read-oriented URL tool.
-// Servers owned by another user require explicit request opt-in (preferMCP or naming the server/tool); a caller's own
-// servers continue to honor AutoRouteScrape.
+// Servers owned by another user require explicit naming (allowedServerIDs or allowedTools); a caller's own
+// servers honor AutoRouteScrape and preferMCP.
 func SelectScrapeMCPCandidate(
 	allRows []StoredMCPServerRow,
 	targetURL string,
@@ -461,7 +461,7 @@ func SelectScrapeMCPCandidate(
 				continue
 			}
 		} else {
-			if !preferMCP && !isExplicitlyNamed {
+			if !isExplicitlyNamed {
 				continue
 			}
 		}
@@ -475,6 +475,20 @@ func SelectScrapeMCPCandidate(
 	if len(matches) == 0 || len(matches[0].MatchedDomains) == 0 {
 		return ScrapeMCPPlan{Matched: false}
 	}
+	ownedByID := make(map[string]bool, len(eligible))
+	for _, r := range eligible {
+		ownedByID[r.ID] = cleanCaller != "" && r.UserID != "" && r.UserID == cleanCaller
+	}
+	sort.SliceStable(matches, func(i, j int) bool {
+		if matches[i].Score != matches[j].Score {
+			return matches[i].Score > matches[j].Score
+		}
+		oi, oj := ownedByID[matches[i].Server.ID], ownedByID[matches[j].Server.ID]
+		if oi != oj {
+			return oi
+		}
+		return matches[i].Server.Slug < matches[j].Server.Slug
+	})
 	top := matches[0]
 	topSlugLower := strings.ToLower(top.Server.Slug)
 

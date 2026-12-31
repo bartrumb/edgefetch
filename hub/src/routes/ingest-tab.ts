@@ -1,7 +1,8 @@
 /** `/v1/ingest-tab`: the page open in a browser, sent in by the clipper. */
 import { sha256Hex } from '../bytes';
+import { takeIngestTabRateSlot } from '../caller-limits';
 import { setActiveSpanAttribute } from '../otel';
-import { D1FtsSearchIndex } from '../search-index';
+import { D1FtsSearchIndex, splitPassages } from '../search-index';
 import { renderStoredPage } from '../stored-pages';
 import { SCRAPE_PIPELINE_VERSION } from '../storage';
 import { callCoreWasm } from '../wasm-bridge';
@@ -61,6 +62,9 @@ const ingest = callerRoute(
     setActiveSpanAttribute('url.full', plan.url);
     setActiveSpanAttribute('edgefetch.collection_id', plan.collection.name);
 
+    if (!takeIngestTabRateSlot(userId)) {
+      return refusal(429, 'user_quota_exceeded', 'Too many tab ingests this minute; please retry shortly.');
+    }
     const page = renderStoredPage(clipped || html, {
       contentType: plan.contentType,
       url: plan.url,
@@ -68,6 +72,14 @@ const ingest = callerRoute(
       wholePage: plan.wholePage,
     });
     const markdown = page?.markdown ?? '';
+    const searchIndex = env.SEARCH ? new D1FtsSearchIndex(env.SEARCH) : null;
+    if (searchIndex && markdown) {
+      const { passages } = splitPassages(markdown, page?.title ?? '');
+      const addBytes = passages.reduce((sum, ch) => sum + ch.text.length, 0);
+      if (!(await searchIndex.checkMemberQuota(plan.collection.key, passages.length, addBytes))) {
+        return refusal(429, 'user_quota_exceeded', 'Member search storage quota reached.');
+      }
+    }
     const contentSha256 = markdown ? await sha256Hex(markdown) : '';
     const pageIdSha256 = markdown ? await sha256Hex(plan.pageIdInput) : '';
     const finished = callCoreWasm<TabFinished>('ingest_tab_finish', {
@@ -96,8 +108,8 @@ const ingest = callerRoute(
 
     let indexedChunks = 0;
     const warnings: string[] = [];
-    if (env.SEARCH) {
-      const indexed = await new D1FtsSearchIndex(env.SEARCH).replacePageChunks({
+    if (searchIndex) {
+      const indexed = await searchIndex.replacePageChunks({
         collectionId: plan.collection.key,
         documentId: finished.documentId,
         pageId: finished.pageId,

@@ -226,7 +226,6 @@ async function sendCrawlEvent(run: CrawlRun, event: WebhookEventType, data: Reco
   const fetchFn = run.webhookFetchFn ?? env.SAFE_PUBLIC_FETCH ?? env.SAFE_FETCH;
   await deliverSignedWebhook({
     webhook: run.options.webhook,
-    ...(run.env.WEBHOOK_SECRET ? { defaultSecret: run.env.WEBHOOK_SECRET } : {}),
     event,
     crawlId: run.crawlId,
     data,
@@ -266,9 +265,17 @@ async function crawlStep(run: CrawlRun, progress: CrawlProgress, seconds: number
   const { data, state, ...reply } = answer.body;
   const pages = (data ?? []) as NodeCrawlPage[];
   const { state: _before, ...soFar } = progress;
-  const step = callCoreWasm<{ progress: CrawlProgress; problem: string; mayRetry: boolean; blocked?: Record<string, unknown> }>('crawl_step', {
+  const step = callCoreWasm<{
+    progress: CrawlProgress;
+    problem: string;
+    mayRetry: boolean;
+    maxPagesToStore?: number;
+    maxErrorsToStore?: number;
+    blocked?: Record<string, unknown>;
+  }>('crawl_step', {
     progress: soFar,
     answer: { status: answer.status, pages: pages.length, reply },
+    limit: options.limit,
   });
   if (step.problem) {
     const err = step.mayRetry ? new CrawlStepFailed(step.problem, answer.status, step.blocked) : new NonRetryableError(step.problem);
@@ -281,9 +288,16 @@ async function crawlStep(run: CrawlRun, progress: CrawlProgress, seconds: number
   }
 
   const next: CrawlProgress = { ...step.progress, state };
-  for (const page of pages) await storeCrawledPage(run, userId, page);
+  const pagesToStore = typeof step.maxPagesToStore === 'number' && step.maxPagesToStore >= 0
+    ? pages.slice(0, step.maxPagesToStore)
+    : pages;
+  for (const page of pagesToStore) await storeCrawledPage(run, userId, page);
   const db = env.META!;
-  for (const e of (reply.errors ?? []) as Array<{ url: string; status?: number; outcome?: string; error?: string; blocked?: Record<string, unknown> }>) {
+  const rawErrors = (reply.errors ?? []) as Array<{ url: string; status?: number; outcome?: string; error?: string; blocked?: Record<string, unknown> }>;
+  const errorsToStore = typeof step.maxErrorsToStore === 'number' && step.maxErrorsToStore >= 0
+    ? rawErrors.slice(0, step.maxErrorsToStore)
+    : rawErrors;
+  for (const e of errorsToStore) {
     await insertCrawlPage(db, {
       crawlId: run.crawlId,
       userId,

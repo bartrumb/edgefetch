@@ -8555,15 +8555,16 @@ test('shared autoRouteScrape connectors require explicit opt-in from other calle
     assert.notEqual(ownerPlainBody.via, 'mcp:shared-docs');
     assert.equal(mcpToolCalls, 0, 'Plain scrape by another caller must not route through shared connector');
 
-    // 2. Explicit preferMcp=true by another caller uses the shared connector.
+    // 2. preferMcp=true alone by another caller does not route through another user's shared connector.
     const ownerPrefer = await dispatch('/v1/scrape', {
       method: 'POST',
       headers: { authorization: `Bearer ${OWNER_TOKEN}`, 'content-type': 'application/json' },
       body: JSON.stringify({ url: 'https://shared-docs.example/guide-prefer', preferMcp: true }),
     });
     assert.equal(ownerPrefer.status, 200);
-    assert.match(((await ownerPrefer.json()) as { markdown: string }).markdown, /SHARED_MCP_CONNECTOR_BODY/);
-    assert.equal(mcpToolCalls, 1);
+    const ownerPreferBody = (await ownerPrefer.json()) as { via?: string; markdown: string };
+    assert.notEqual(ownerPreferBody.via, 'mcp:shared-docs');
+    assert.equal(mcpToolCalls, 0);
 
     // 3. Naming the shared connector tool explicitly in allowedMcpTools uses the shared connector.
     const ownerNamedTool = await dispatch('/v1/scrape', {
@@ -8573,7 +8574,7 @@ test('shared autoRouteScrape connectors require explicit opt-in from other calle
     });
     assert.equal(ownerNamedTool.status, 200);
     assert.match(((await ownerNamedTool.json()) as { markdown: string }).markdown, /SHARED_MCP_CONNECTOR_BODY/);
-    assert.equal(mcpToolCalls, 2);
+    assert.equal(mcpToolCalls, 1);
 
     // 4. Alice's own plain scrape still uses her own autoRouteScrape connector.
     const reg = await dispatch('/oauth/register', {
@@ -8618,7 +8619,7 @@ test('shared autoRouteScrape connectors require explicit opt-in from other calle
     });
     assert.equal(alicePlain.status, 200);
     assert.match(((await alicePlain.json()) as { markdown: string }).markdown, /SHARED_MCP_CONNECTOR_BODY/);
-    assert.equal(mcpToolCalls, 3);
+    assert.equal(mcpToolCalls, 2);
   } finally {
     coordinator.close();
     rmSync(tmpDir, { recursive: true, force: true });

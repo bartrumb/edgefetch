@@ -221,7 +221,6 @@ async function runAndTell(
     const active = getActiveRequestTracer(tracer);
     await deliverSignedWebhook({
       webhook,
-      ...(env.WEBHOOK_SECRET ? { defaultSecret: env.WEBHOOK_SECRET } : {}),
       event,
       crawlId: rec.id,
       data,

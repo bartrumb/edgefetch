@@ -41,18 +41,21 @@ const (
 	ConfidentialRefreshGraceMs = 30_000
 	RefreshTokenTTLMs          = 90 * 24 * 60 * 60_000
 
-	AttemptWindowMs          = 10 * 60_000
-	MaxFailedLogins          = 5
-	MaxFailedCallbacks       = 10
-	MaxRegistrations         = 5
-	MaxRegistrationBodyBytes = 16_384
-	RotationWindowMs         = 60_000
-	MaxRotations             = 6
-	defaultClientName        = "MCP Client"
-	maxClientNameLength      = 80
-	maxClientRedirects       = 10
-	maxClientIDURLLength     = 512
-	maxClientDocBytes        = 32 << 10
+	AttemptWindowMs                 = 10 * 60_000
+	MaxFailedLogins                 = 5
+	MaxFailedCallbacks              = 10
+	MaxRegistrations                = 5
+	PendingClientProtectMs          = 15 * 60_000
+	GlobalRegistrationWindowMs      = 60_000
+	MaxGlobalRegistrationsPerMinute = 1000
+	MaxRegistrationBodyBytes        = 16_384
+	RotationWindowMs                = 60_000
+	MaxRotations                    = 6
+	defaultClientName               = "MCP Client"
+	maxClientNameLength             = 80
+	maxClientRedirects              = 10
+	maxClientIDURLLength            = 512
+	maxClientDocBytes               = 32 << 10
 )
 
 var (
@@ -199,7 +202,7 @@ func IsClientDocument(clientID, origin string, allowed []string) bool {
 	u, ok := webURL(clientID)
 	return ok && u.Scheme == "https" && len(clientID) <= maxClientIDURLLength && rootPath(u) != "/" &&
 		!strings.Contains(clientID, "#") && !hasDotSegment(u.Path) &&
-		originOf(u) != originOfAddress(origin) && hostAllowed(hostOf(u), allowed)
+		originOf(u) != originOfAddress(origin) && redirectEntryAllowed(u, allowed)
 }
 
 func hasDotSegment(path string) bool {

@@ -35,6 +35,14 @@ func handleSalaryRPC(op string, payload json.RawMessage) (any, bool, error) {
 			out["refreshJobsPayload"] = p.Request.RefreshJobsPayload()
 		}
 		return out, true, nil
+	case "salary_validate": // validates node-reported salary observations before storage
+		var p struct {
+			Observations []jobs.SalaryObservation `json:"observations"`
+		}
+		if err := json.Unmarshal(payload, &p); err != nil {
+			return nil, true, err
+		}
+		return map[string]any{"observations": jobs.ValidateSalaryObservations(p.Observations)}, true, nil
 	}
 	return nil, false, nil
 }

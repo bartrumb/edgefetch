@@ -43,7 +43,7 @@ func ValidRedirectURI(raw, self string, allowed []string) bool {
 		return IsLoopbackHost(u.Hostname())
 	}
 	host := hostOf(u)
-	if originOf(u) == originOfAddress(self) || !hostAllowed(host, allowed) {
+	if originOf(u) == originOfAddress(self) || !redirectEntryAllowed(u, allowed) {
 		return false
 	}
 	if isGoogleOAuthRelaySubdomain(host) {

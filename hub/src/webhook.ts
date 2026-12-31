@@ -38,7 +38,6 @@ interface Prepared {
 /** Sends the event of a job to its webhook, once. Go decides what is sent (`internal/crawljob`). */
 export async function deliverSignedWebhook(params: {
   webhook: WebhookConfig;
-  defaultSecret?: string;
   event: WebhookEventType;
   crawlId: string;
   data: Record<string, unknown>;
@@ -46,12 +45,12 @@ export async function deliverSignedWebhook(params: {
   fetchFn?: typeof fetch;
   tracer?: RequestTracer | TraceContext;
 }): Promise<{ delivered: boolean; status?: number }> {
-  const { webhook, defaultSecret, event, crawlId, data, selfHost, fetchFn = fetch } = params;
+  const { webhook, event, crawlId, data, selfHost, fetchFn = fetch } = params;
   const { delivery, url, signatureHeader } = callCoreWasm<Prepared>('webhook_delivery', {
     webhook, selfHost, event, jobId: crawlId, data, now: Math.floor(Date.now() / 1000),
   });
   if (!delivery) return { delivered: false };
-  const secret = (webhook.secret ?? defaultSecret ?? '').trim();
+  const secret = (webhook.secret ?? '').trim();
 
   const send = async (): Promise<{ delivered: boolean; status?: number }> => {
     const headers = new Headers(delivery.headers);

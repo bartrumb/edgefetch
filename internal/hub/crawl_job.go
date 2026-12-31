@@ -292,7 +292,8 @@ func (h *RouteHandler) sendCrawlWebhook(ctx context.Context, hook *crawljob.Webh
 	if delivery == nil {
 		return
 	}
-	secret := firstNonEmpty(hook.Secret, strings.TrimSpace(h.getenv("WEBHOOK_SECRET")))
+	// Sign only when the caller supplied a per-webhook secret; never sign caller-directed URLs with a hub-wide key.
+	secret := strings.TrimSpace(hook.Secret)
 	ctx, span, _ := otel.StartChildSpan(ctx, h.deps.OtelExporter, "edgefetch.webhook", 3, map[string]any{
 		"webhook.event": event, "crawl.id": id, "url.full": hook.URL, "webhook.signed": secret != "",
 	})

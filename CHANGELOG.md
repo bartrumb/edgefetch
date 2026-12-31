@@ -2,6 +2,20 @@
 
 All notable changes to EdgeFetch are documented in this file. This project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.9.34] - 2026-12-31
+
+### Added
+- **RRF image search, content-hashed photo cache & Firecrawl v2 mixed sources (`internal/websearch/`, `internal/hub/hubstore/photo_cache.go`, `internal/compat/compat.go`, `hub/src/photo-cache.ts`, `hub/src/web-search.ts`, `hub/src/compat.ts`, `cmd/edgefetch-wasm/reactor_search.go`, `docs/mcp-tools.json`, `docs/openapi.json`, `sdk/`).** Adds declarative `serper-images`, `brave-images`, and `searxng-images` search providers with reciprocal rank fusion (RRF), HTML fallback, and parallel multi-group search (`sources: ["web", "images", "news"]`); caches up to 12 verified PNG, JPEG, GIF, WebP, and AVIF hits per image search in content-addressed storage (`cached_photos` metadata with `RejectNonPublicPeer` and per-hop `robots.txt` checks, writing objects only when the content SHA-256 is new or changed and isolating private searches under `private:<user>/`); adds AVIF sniffing in `read_artifact`; and exposes `searchType`, `topic`, `sources`, and `cacheImages` across MCP, OpenAPI, Firecrawl v2 compatibility routes, and the TypeScript and Python SDKs (#789).
+
+### Fixed
+- **Bounded PDF object-stream, Type 1 font, and delimited table readers (`internal/pdftext/`, `internal/extract/`, `internal/extract/dsl/`, `internal/docformat/`).** Bounds decoded PDF `/ObjStm` bytes and total cross-reference entries, caps embedded Type 1 font encoding scans to header bytes, avoids quadratic rescanning over `%` comment runs, and enforces per-row cell and byte limits across CSV and TSV Markdown and DSL table formatters (#782, #783).
+- **Headless browser download denial, isolated DOM harness evaluation & per-owner session eviction (`internal/browser/`, `internal/hub/`, `hub/src/node-processing.ts`).** Sets `Browser.setDownloadBehavior` to `deny` on browser sessions, evaluates interactive harness reads in an isolated world, scopes kept-session LRU eviction and `/v1/interact` dispatch to the authenticated caller principal, and strips control characters from logged URLs (#784, #786, #788).
+- **Hub caller-key scopes, OAuth registration & eviction bounds, ingest quotas, and private-data isolation (`internal/hubrules/`, `internal/mcpfed/`, `internal/hub/`, `internal/crawljob/`, `internal/jobs/`, `internal/agentloop/`, `hub/src/`).** Maps named caller-key scopes (`fetch`, `mcp`, `admin-read`) onto OAuth scopes via `hubrules.CallerKeyOAuthScopes` and requires the `mcp` scope on `/v1/mcp*`; requires explicit server or tool naming before routing scrapes to another user's shared MCP connector; applies global OAuth registration limits after payload validation and preserves recent ungranted clients within `PendingClientProtectMs` up to the `4096`-client ceiling; tightens redirect and loopback extension origin checks; bounds per-caller `ingest-tab` rates, member search-index chunks, crawl step payloads, and hub body reads; validates `http`/`https` schemes on salary observations; and disables outbound web search or public fetch tools once an `agentloop.Research` run reads private data (#787, #788).
+- **Adapter repair host invariants & health report escaping (`scripts/adapter-auto-heal.mjs`, `scripts/adapter-rot-report.mjs`).** Rejects automated adapter repairs that alter configured domains, example URLs, or fetch hosts, and escapes upstream text before rendering Markdown health reports (#785).
+
+### Changed
+- **Real-pages benchmark stamped on `v2.9.34` (`bench/REAL-PAGES.md`).** Re-runs all 22 benchmark pages on `2.9.34` with `@mozilla/readability` side-by-side comparison.
+
 ## [2.9.33] - 2026-12-31
 
 ### Fixed

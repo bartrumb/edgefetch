@@ -138,11 +138,11 @@ const loaderProofWait = 100 * time.Millisecond
 
 // pausedRequest is a Fetch.requestPaused event raised at the request stage.
 type pausedRequest struct {
-	RequestID           string `json:"requestId"`
-	NetworkID           string `json:"networkId"`
-	FrameID             string `json:"frameId"`
-	ResourceType        string `json:"resourceType"`
-	RedirectedRequestID string `json:"redirectedRequestId"`
+	RequestID           string             `json:"requestId"`
+	NetworkID           string             `json:"networkId"`
+	FrameID             string             `json:"frameId"`
+	ResourceType        string             `json:"resourceType"`
+	RedirectedRequestID string             `json:"redirectedRequestId"`
 	ResponseStatusCode  int                `json:"responseStatusCode"`
 	ResponseErrorReason string             `json:"responseErrorReason"`
 	ResponseHeaders     []fetchHeaderEntry `json:"responseHeaders"`

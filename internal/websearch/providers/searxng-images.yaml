@@ -1,0 +1,37 @@
+# Self-hosted SearXNG Images endpoint (SEARXNG_URL). Keyless; costs nothing per query.
+id: searxng-images
+name: SearXNG Images
+request:
+  method: GET
+  url: "{var.baseUrl}/search"
+  timeoutMs: 12000
+  minGapMs: 50
+  params:
+    - { name: q, value: "{query}" }
+    - { name: format, value: json, jsonOnly: true }
+    - { name: categories, value: images }
+    - { name: time_range, value: "{timeRange}" }
+    - { name: language, value: "{language}" }
+  timeRange: { day: day, week: week, month: month, year: year }
+  vars:
+    baseUrl: { required: true, httpBase: true, list: true }
+response:
+  maxItemsPerCount: 2
+  htmlFallback: searxng-images
+  lists:
+    - path: results
+      url: url
+      title: title
+      snippet: content
+      imageUrl: img_src
+      thumbnailUrl: thumbnail_src
+      resolution: resolution
+      imageFormat: img_format
+      source: source
+cost:
+  usdPerRequest: 0
+  basis: "self-hosted"
+capabilities:
+  domainFilter: none
+  timeRange: true
+  freshness: normal

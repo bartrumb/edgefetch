@@ -14,6 +14,7 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/extract"
 	"github.com/bartrumb/edgefetch/v2/internal/mcpserver"
 	"github.com/bartrumb/edgefetch/v2/internal/otel"
+	"github.com/bartrumb/edgefetch/v2/internal/websearch"
 )
 
 // mcpToolReply is what a tool returns: a body, or the outcome says what else.
@@ -272,7 +273,7 @@ func (h *RouteHandler) artifactForMCP(ctx context.Context, name string, args map
 				"ok":        false,
 				"error":     "not_an_image",
 				"retryable": false,
-				"message":   "Artifact is not a supported image (PNG, JPEG, GIF, WebP) or exceeds the 4 MiB inline image limit.",
+				"message":   "Artifact is not a supported image (PNG, JPEG, GIF, WebP, AVIF) or exceeds the 4 MiB inline image limit.",
 			})
 		}
 	}
@@ -311,7 +312,7 @@ func sniffImageBase64(s string) (mime string, ok bool) {
 	if len(trimmed) < 16 {
 		return "", false
 	}
-	headLen := min(len(trimmed), 24)
+	headLen := min(len(trimmed), 64)
 	headLen -= headLen % 4
 	if headLen < 16 {
 		return "", false
@@ -320,19 +321,11 @@ func sniffImageBase64(s string) (mime string, ok bool) {
 	if err != nil || len(head) < 12 {
 		return "", false
 	}
-	switch {
-	case len(head) >= 8 && head[0] == 0x89 && head[1] == 0x50 && head[2] == 0x4e && head[3] == 0x47 && head[4] == 0x0d && head[5] == 0x0a && head[6] == 0x1a && head[7] == 0x0a:
-		mime = "image/png"
-	case head[0] == 0xff && head[1] == 0xd8 && head[2] == 0xff:
-		mime = "image/jpeg"
-	case head[0] == 0x47 && head[1] == 0x49 && head[2] == 0x46 && head[3] == 0x38 && (head[4] == 0x37 || head[4] == 0x39) && head[5] == 0x61:
-		mime = "image/gif"
-	case head[0] == 0x52 && head[1] == 0x49 && head[2] == 0x46 && head[3] == 0x46 && head[8] == 0x57 && head[9] == 0x45 && head[10] == 0x42 && head[11] == 0x50:
-		mime = "image/webp"
-	default:
+	info := websearch.InspectPhoto(head)
+	if !info.Valid {
 		return "", false
 	}
-	return mime, true
+	return info.MimeType, true
 }
 
 func (h *RouteHandler) crawlToolForMCP(ctx context.Context, args map[string]any, hdr http.Header, owner string) (map[string]any, int) {

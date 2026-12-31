@@ -832,9 +832,9 @@
   },
   {
     "name": "search",
-    "description": "Searches the web, news headlines (topic=\"news\"), and optional indexed collections, returning ranked results with titles, URLs, snippets, and optional extracted page chunks when includeRawContent is true.",
+    "description": "Searches the web, images (searchType=\"images\" or topic=\"images\"), news headlines (topic=\"news\"), mixed source groups (sources=[\"web\", \"images\", \"news\"]), and optional indexed collections. Returns ranked results with titles, URLs, snippets, optional extracted page chunks when includeRawContent is true, and for image searches, imageUrl, thumbnailUrl, dimensions, format, and content-hashed photo cache fields (photoSha256, artifactId, artifactUrl, imageMimeType, imageBytes, photoCached, photoR2Updated) when cacheImages is enabled.",
     "annotations": {
-      "title": "Search Web & News",
+      "title": "Search Web, Images & News",
       "readOnlyHint": true,
       "destructiveHint": false,
       "idempotentHint": true,
@@ -846,6 +846,41 @@
         "query": {
           "type": "string",
           "description": "Search query, 1-500 characters. Supports site:domain.com (and site:<lang>.wikipedia.org)."
+        },
+        "searchType": {
+          "type": "string",
+          "enum": [
+            "web",
+            "images"
+          ],
+          "default": "web",
+          "description": "Search mode: \"web\" (default) or \"images\" (returns imageUrl, thumbnailUrl, imageWidth, imageHeight, imageFormat, source, and cached photo metadata)."
+        },
+        "topic": {
+          "type": "string",
+          "enum": [
+            "general",
+            "news",
+            "images"
+          ],
+          "description": "Optional search topic: \"general\" (default), \"news\", or \"images\"."
+        },
+        "sources": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "web",
+              "images",
+              "news"
+            ]
+          },
+          "description": "Optional result groups to query in parallel (e.g. [\"web\", \"images\", \"news\"])."
+        },
+        "cacheImages": {
+          "type": "boolean",
+          "default": true,
+          "description": "For image searches, fetch and cache up to 12 top image hits in artifact storage keyed by content SHA-256 (returns photoSha256, artifactId, artifactUrl, imageMimeType, imageBytes, photoCached, photoR2Updated)."
         },
         "maxResults": {
           "type": "integer",

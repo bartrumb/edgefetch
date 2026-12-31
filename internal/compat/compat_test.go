@@ -118,6 +118,10 @@ func TestOpenMapsThePayload(t *testing.T) {
 		{"/v2/scrape", `{"maxAge":5}`, "", `{"maxAge":5,"maxAgeMs":5}`},
 		{"/v2/search", `{"query":"q","sources":["web"]}`, "", `{"query":"q"}`},
 		{"/v2/search", `{"query":"q","sources":[{"type":"news"}]}`, "", `{"query":"q","topic":"news"}`},
+		{"/v2/search", `{"query":"q","sources":["images"]}`, "", `{"query":"q","searchType":"images"}`},
+		{"/v2/search", `{"query":"q","sources":[{"type":"images"}]}`, "", `{"query":"q","searchType":"images"}`},
+		{"/v2/search", `{"query":"q","topic":"images"}`, "", `{"query":"q","topic":"images","searchType":"images"}`},
+		{"/v2/search", `{"query":"q","sources":["web","images","news"]}`, "", `{"query":"q","sources":["web","images","news"]}`},
 		{"/v2/extract", `{"urls":["u"],"prompt":"p"}`, "", `{"urls":["u"],"prompt":"p","query":"p"}`},
 		{"/v2/agent", `{"prompt":"p"}`, "", `{"prompt":"p","async":true}`},
 		{"/v2/agent", `{"prompt":"p","sync":true}`, "", `{"prompt":"p","sync":true}`},
@@ -154,6 +158,16 @@ func TestReplyShapes(t *testing.T) {
 			  "data":{"web":[{"url":"u","content":"c","rawContent":"# r","description":"c","snippet":"c","markdown":"# r"},"odd"]}}`,
 		},
 		{"news results by group", "POST", "/v2/search", `{"query":"q","topic":"news"}`, `{"results":[]}`, `{"success":true,"results":[],"data":{"news":[]}}`},
+		{
+			"image results with positions", "POST", "/v2/search", `{"query":"q","sources":["images"]}`,
+			`{"results":[{"url":"https://a.example/1","imageUrl":"https://cdn.example/1.jpg"}],"images":[{"url":"https://a.example/1","imageUrl":"https://cdn.example/1.jpg"},{"url":"https://a.example/2","imageUrl":"https://cdn.example/2.jpg"}]}`,
+			`{"success":true,"results":[{"url":"https://a.example/1","imageUrl":"https://cdn.example/1.jpg"}],"images":[{"url":"https://a.example/1","imageUrl":"https://cdn.example/1.jpg","position":1},{"url":"https://a.example/2","imageUrl":"https://cdn.example/2.jpg","position":2}],"data":{"images":[{"url":"https://a.example/1","imageUrl":"https://cdn.example/1.jpg","position":1},{"url":"https://a.example/2","imageUrl":"https://cdn.example/2.jpg","position":2}]}}`,
+		},
+		{
+			"mixed source groups", "POST", "/v2/search", `{"query":"q","sources":["web","images","news"]}`,
+			`{"web":[{"url":"https://w.example/1","content":"web hit"}],"images":[{"url":"https://i.example/1","imageUrl":"https://cdn.example/1.jpg"}],"news":[{"url":"https://n.example/1","content":"news hit"}]}`,
+			`{"success":true,"web":[{"url":"https://w.example/1","content":"web hit"}],"images":[{"url":"https://i.example/1","imageUrl":"https://cdn.example/1.jpg"}],"news":[{"url":"https://n.example/1","content":"news hit"}],"data":{"web":[{"url":"https://w.example/1","content":"web hit","description":"web hit","snippet":"web hit"}],"images":[{"url":"https://i.example/1","imageUrl":"https://cdn.example/1.jpg","position":1}],"news":[{"url":"https://n.example/1","content":"news hit","description":"news hit","snippet":"news hit"}]}}`,
+		},
 		{"job state", "GET", "/v2/crawl/c1", ``, `{"status":"running","total":3}`, `{"success":true,"status":"scraping","total":3}`},
 		{"finished job", "GET", "/v2/crawl/c1", ``, `{"status":"completed"}`, `{"success":true,"status":"completed"}`},
 		{"cancelled job", "DELETE", "/v2/crawl/c1", ``, `{"ok":true}`, `{"success":true,"status":"cancelled"}`},
@@ -172,8 +186,10 @@ func TestReplyShapes(t *testing.T) {
 		var shape Shape
 		text, _ := json.Marshal(plan.Good)
 		_ = json.Unmarshal(text, &shape)
-		if got, want := shape.Reply(decoded(t, tc.answer), 1.5), decoded(t, tc.want); !reflect.DeepEqual(got, want) {
-			t.Errorf("%s = %v, want %v", tc.name, got, want)
+		got := shape.Reply(decoded(t, tc.answer), 1.5)
+		gotJSON, _ := json.Marshal(got)
+		if gotNorm, want := decoded(t, string(gotJSON)), decoded(t, tc.want); !reflect.DeepEqual(gotNorm, want) {
+			t.Errorf("%s = %v, want %v", tc.name, gotNorm, want)
 		}
 	}
 	plan, _ := Open(Request{Method: "POST", Path: "/v2/scrape", Scopes: both}, []byte(`{}`))

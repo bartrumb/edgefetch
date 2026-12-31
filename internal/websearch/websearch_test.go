@@ -13,7 +13,7 @@ func TestManifestsLoad(t *testing.T) {
 	if err := LoadError(); err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"brave", "ceramic", "cloudflare", "searxng", "serper", "tavily"}
+	want := []string{"brave", "brave-images", "ceramic", "cloudflare", "searxng", "searxng-images", "serper", "serper-images", "tavily"}
 	if got := IDs(); !slices.Equal(got, want) {
 		t.Fatalf("providers = %v, want %v", got, want)
 	}

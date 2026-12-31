@@ -133,6 +133,12 @@ export interface CrawlParams {
 
 export interface SearchParams {
   query: string;
+  searchType?: 'web' | 'images';
+  topic?: 'general' | 'news' | 'images';
+  sources?: Array<'web' | 'images' | 'news'>;
+  cacheImages?: boolean;
+  noCache?: boolean;
+  visibility?: 'public' | 'private';
   max_results?: number;
   include_domains?: string[];
   exclude_domains?: string[];
@@ -142,6 +148,22 @@ export interface SearchParams {
   include_raw_content?: boolean;
   chunks_per_source?: number;
   collections?: string[];
+}
+
+export interface SearchImageFields {
+  imageUrl?: string;
+  thumbnailUrl?: string;
+  imageWidth?: number;
+  imageHeight?: number;
+  imageFormat?: string;
+  source?: string;
+  photoSha256?: string;
+  artifactId?: string;
+  artifactUrl?: string;
+  imageMimeType?: string;
+  imageBytes?: number;
+  photoCached?: boolean;
+  photoR2Updated?: boolean;
 }
 
 export interface InteractAction {
@@ -588,7 +610,18 @@ export class EdgeFetchClient {
     return this.requestJson('DELETE', `/v1/crawl/${encodeURIComponent(crawlId)}`, undefined, requestOptions);
   }
 
-  search(params: SearchParams, requestOptions?: EdgeFetchRequestOptions): Promise<{ ok: boolean; query: string; results: Array<Record<string, unknown>> }> {
+  search(
+    params: SearchParams,
+    requestOptions?: EdgeFetchRequestOptions,
+  ): Promise<{
+    ok: boolean;
+    query: string;
+    searchType?: 'web' | 'images';
+    results: Array<Record<string, unknown> & SearchImageFields>;
+    images?: Array<Record<string, unknown> & SearchImageFields>;
+    web?: Array<Record<string, unknown>>;
+    news?: Array<Record<string, unknown>>;
+  }> {
     return this.requestJson('POST', '/v1/search', params, requestOptions);
   }
 

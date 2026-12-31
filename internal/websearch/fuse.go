@@ -18,12 +18,18 @@ const RerankHead = 25
 
 // Item is one hit in a source list: a provider's result, an edge-map entry or a stored-collection hit.
 type Item struct {
-	URL      string  `json:"url"`
-	FetchURL string  `json:"fetchUrl,omitempty"`
-	Title    string  `json:"title"`
-	Snippet  string  `json:"snippet"`
-	IsFiller bool    `json:"isFiller,omitempty"`
-	Weight   float64 `json:"rrfWeight,omitempty"`
+	URL          string  `json:"url"`
+	FetchURL     string  `json:"fetchUrl,omitempty"`
+	Title        string  `json:"title"`
+	Snippet      string  `json:"snippet"`
+	IsFiller     bool    `json:"isFiller,omitempty"`
+	Weight       float64 `json:"rrfWeight,omitempty"`
+	ImageURL     string  `json:"imageUrl,omitempty"`
+	ThumbnailURL string  `json:"thumbnailUrl,omitempty"`
+	ImageWidth   int     `json:"imageWidth,omitempty"`
+	ImageHeight  int     `json:"imageHeight,omitempty"`
+	ImageFormat  string  `json:"imageFormat,omitempty"`
+	Source       string  `json:"source,omitempty"`
 }
 
 // List is one source's ranked hits.
@@ -50,6 +56,12 @@ type Entry struct {
 	IsFiller       bool     `json:"isFiller,omitempty"`
 	CanonicalTitle string   `json:"canonicalTitle,omitempty"`
 	Lang           string   `json:"lang,omitempty"`
+	ImageURL       string   `json:"imageUrl,omitempty"`
+	ThumbnailURL   string   `json:"thumbnailUrl,omitempty"`
+	ImageWidth     int      `json:"imageWidth,omitempty"`
+	ImageHeight    int      `json:"imageHeight,omitempty"`
+	ImageFormat    string   `json:"imageFormat,omitempty"`
+	Source         string   `json:"source,omitempty"`
 	// Breakdown lists each source's contribution; the scores sum to RRFScore.
 	Breakdown []Contribution `json:"scoreBreakdown,omitempty"`
 }
@@ -242,6 +254,7 @@ type FuseInput struct {
 	Query             string  `json:"query"`
 	WikipediaResolver bool    `json:"wikipediaResolver"`
 	MaxResults        int     `json:"maxResults"`
+	SearchType        string  `json:"searchType,omitempty"`
 }
 
 var (
@@ -299,31 +312,43 @@ func docTwinDedupeKey(rawURL string) (string, bool) {
 // English pages for English queries, and returns the candidate pool best-first: non-filler hits when there are enough
 // of them, at most max(MaxResults, RerankHead) long.
 func Fuse(in FuseInput) []Entry {
+	isImage := in.SearchType == "images"
 	fused := map[string]*Entry{}
 	var orderKeys []string
 	for _, l := range in.Lists {
 		// A source contributes once per result, at its best (first) rank.
 		seenInList := map[string]bool{}
 		for rank, it := range l.Items {
+			if isImage && it.ImageURL == "" {
+				continue
+			}
 			itemURL := it.URL
 			host, err := hostOf(itemURL)
 			if err != nil {
 				continue
 			}
 			var wiki *extract.ParsedWikipediaArticle
-			if extract.IsWikipediaHost(host) {
-				if wiki = extract.ParseWikipediaArticleURL(itemURL); wiki == nil {
-					if in.WikipediaResolver {
-						continue
+			if !isImage {
+				if extract.IsWikipediaHost(host) {
+					if wiki = extract.ParseWikipediaArticleURL(itemURL); wiki == nil {
+						if in.WikipediaResolver {
+							continue
+						}
+					} else {
+						itemURL, host = wiki.CanonicalURL, wiki.Host
 					}
-				} else {
-					itemURL, host = wiki.CanonicalURL, wiki.Host
+				} else if in.WikipediaResolver {
+					continue
 				}
-			} else if in.WikipediaResolver {
-				continue
 			}
 			if len(in.Filters.IncludeDomains) > 0 && !HostMatches(host, in.Filters.IncludeDomains) {
-				continue
+				if !isImage {
+					continue
+				}
+				imgHost, imgErr := hostOf(it.ImageURL)
+				if imgErr != nil || !HostMatches(imgHost, in.Filters.IncludeDomains) {
+					continue
+				}
 			}
 			if len(in.Filters.ExcludeDomains) > 0 && HostMatches(host, in.Filters.ExcludeDomains) {
 				continue
@@ -335,7 +360,13 @@ func Fuse(in FuseInput) []Entry {
 			if weight == 0 {
 				weight = 1
 			}
-			key, isCompanionMD := docTwinDedupeKey(itemURL)
+			var key string
+			var isCompanionMD bool
+			if isImage {
+				key = DedupeKey(it.ImageURL)
+			} else {
+				key, isCompanionMD = docTwinDedupeKey(itemURL)
+			}
 			if key == "" || seenInList[key] {
 				continue
 			}
@@ -369,9 +400,18 @@ func Fuse(in FuseInput) []Entry {
 						e.Title = it.Title
 					}
 				}
+				if isImage {
+					mergeImageMeta(e, it)
+				}
 				continue
 			}
-			e := &Entry{URL: itemURL, Title: it.Title, Content: it.Snippet, RRFScore: add, Providers: []string{l.Provider}, IsFiller: it.IsFiller, Breakdown: []Contribution{part}}
+			e := &Entry{
+				URL: itemURL, Title: it.Title, Content: it.Snippet, RRFScore: add,
+				Providers: []string{l.Provider}, IsFiller: it.IsFiller, Breakdown: []Contribution{part},
+				ImageURL: it.ImageURL, ThumbnailURL: it.ThumbnailURL,
+				ImageWidth: it.ImageWidth, ImageHeight: it.ImageHeight,
+				ImageFormat: it.ImageFormat, Source: it.Source,
+			}
 			if it.FetchURL != "" && itemURL == it.URL {
 				e.FetchURL = it.FetchURL
 			}
@@ -390,7 +430,7 @@ func Fuse(in FuseInput) []Entry {
 		entries = append(entries, fused[k])
 	}
 
-	if preferEnglish(in.Query, in.Filters.SitePrefixes) && len(entries) > 1 {
+	if !isImage && preferEnglish(in.Query, in.Filters.SitePrefixes) && len(entries) > 1 {
 		englishKeys := map[string]bool{}
 		foreign := make([]bool, len(entries))
 		keys := make([]string, len(entries))
@@ -443,6 +483,32 @@ func Fuse(in FuseInput) []Entry {
 		out[i] = *e
 	}
 	return out
+}
+
+func mergeImageMeta(e *Entry, it Item) {
+	if e.ImageURL == "" && it.ImageURL != "" {
+		e.ImageURL = it.ImageURL
+	}
+	if e.ThumbnailURL == "" && it.ThumbnailURL != "" {
+		e.ThumbnailURL = it.ThumbnailURL
+	}
+	if it.ImageWidth > 0 && it.ImageHeight > 0 && it.ImageWidth*it.ImageHeight > e.ImageWidth*e.ImageHeight {
+		e.ImageWidth = it.ImageWidth
+		e.ImageHeight = it.ImageHeight
+	} else {
+		if e.ImageWidth == 0 && it.ImageWidth > 0 {
+			e.ImageWidth = it.ImageWidth
+		}
+		if e.ImageHeight == 0 && it.ImageHeight > 0 {
+			e.ImageHeight = it.ImageHeight
+		}
+	}
+	if e.ImageFormat == "" && it.ImageFormat != "" {
+		e.ImageFormat = it.ImageFormat
+	}
+	if e.Source == "" && it.Source != "" {
+		e.Source = it.Source
+	}
 }
 
 func preferEnglish(query string, prefixes []string) bool {
@@ -500,6 +566,19 @@ type Result struct {
 	ScoreBreakdown []Contribution `json:"scoreBreakdown,omitempty"`
 	// PromptInjection is set when the title, the snippet or the page carries instructions for the agent that reads it.
 	PromptInjection *Injection `json:"promptInjection,omitempty"`
+	ImageURL        string     `json:"imageUrl,omitempty"`
+	ThumbnailURL    string     `json:"thumbnailUrl,omitempty"`
+	ImageWidth      int        `json:"imageWidth,omitempty"`
+	ImageHeight     int        `json:"imageHeight,omitempty"`
+	ImageFormat     string     `json:"imageFormat,omitempty"`
+	Source          string     `json:"source,omitempty"`
+	PhotoSHA256     string     `json:"photoSha256,omitempty"`
+	ArtifactID      string     `json:"artifactId,omitempty"`
+	ArtifactURL     string     `json:"artifactUrl,omitempty"`
+	ImageMimeType   string     `json:"imageMimeType,omitempty"`
+	ImageBytes      int        `json:"imageBytes,omitempty"`
+	PhotoCached     bool       `json:"photoCached,omitempty"`
+	PhotoR2Updated  bool       `json:"photoR2Updated,omitempty"`
 }
 
 // Injection names the signs of prompt injection in a result.
@@ -571,6 +650,9 @@ func Finalize(pool []Entry, maxResults int, order []int, blended []float64, opts
 			Title: s.e.Title, URL: u, Content: s.e.Content, Score: math.Round(score*1e4) / 1e4,
 			Provider: provider, Providers: s.e.Providers, CanonicalTitle: s.e.CanonicalTitle, Lang: s.e.Lang,
 			RRFScore: s.e.RRFScore, ScoreBreakdown: s.e.Breakdown,
+			ImageURL: s.e.ImageURL, ThumbnailURL: s.e.ThumbnailURL,
+			ImageWidth: s.e.ImageWidth, ImageHeight: s.e.ImageHeight,
+			ImageFormat: s.e.ImageFormat, Source: s.e.Source,
 		})
 	}
 	return applyDetail(out, opts.Detail)
@@ -613,11 +695,24 @@ func applyDetail(rs []Result, detail string) []Result {
 	case DetailCompact:
 		for i := range rs {
 			rs[i] = Result{
-				Title:    rs[i].Title,
-				URL:      rs[i].URL,
-				Content:  capRunes(rs[i].Content, CompactSnippetChars),
-				Score:    rs[i].Score,
-				Provider: rs[i].Provider,
+				Title:          rs[i].Title,
+				URL:            rs[i].URL,
+				Content:        capRunes(rs[i].Content, CompactSnippetChars),
+				Score:          rs[i].Score,
+				Provider:       rs[i].Provider,
+				ImageURL:       rs[i].ImageURL,
+				ThumbnailURL:   rs[i].ThumbnailURL,
+				ImageWidth:     rs[i].ImageWidth,
+				ImageHeight:    rs[i].ImageHeight,
+				ImageFormat:    rs[i].ImageFormat,
+				Source:         rs[i].Source,
+				PhotoSHA256:    rs[i].PhotoSHA256,
+				ArtifactID:     rs[i].ArtifactID,
+				ArtifactURL:    rs[i].ArtifactURL,
+				ImageMimeType:  rs[i].ImageMimeType,
+				ImageBytes:     rs[i].ImageBytes,
+				PhotoCached:    rs[i].PhotoCached,
+				PhotoR2Updated: rs[i].PhotoR2Updated,
 			}
 		}
 		return rs

@@ -8,6 +8,7 @@ import { cookiesRefused, isPrivateRequestPayload } from './caller-input';
 import { detectPromptInjection } from './markdown-checks';
 import type { AskNode, NodeCall } from './node-processing';
 import { getActiveRequestTracer, type RequestTracer, type TraceContext } from './otel';
+import { cacheSearchPhotos } from './photo-cache';
 import { D1FtsSearchIndex } from './search-index';
 import {
   forgetMonthSpendForTests,
@@ -119,6 +120,8 @@ interface SearchParams {
   directSurface?: boolean;
   /** When set, Go checks `crawl:fetch` before enabling live site fetches. */
   callerScopes?: readonly string[];
+  /** Optional Hub hostname excluded from photo fetches. */
+  selfHost?: string;
 }
 
 interface SearchHost extends SearchParams {
@@ -153,9 +156,91 @@ export async function executeSearchCall(params: SearchParams): Promise<SearchRep
 
 const searchStep = (payload: Json) => callCoreWasm<SearchStep>('search_step', payload);
 
+async function searchMixedSources(host: SearchHost, groups: string[]): Promise<SearchReply> {
+  const startedAt = Date.now();
+  const basePayload = { ...(host.payload as Json) };
+  delete basePayload.sources;
+
+  const groupReplies = await Promise.all(
+    groups.map(async (group) => {
+      const subPayload: Json = { ...basePayload };
+      if (group === 'images') {
+        subPayload.searchType = 'images';
+        delete subPayload.topic;
+      } else if (group === 'news') {
+        subPayload.topic = 'news';
+        subPayload.searchType = 'web';
+      } else {
+        subPayload.searchType = 'web';
+        if (subPayload.topic === 'images' || subPayload.topic === 'news') delete subPayload.topic;
+      }
+      const reply = await searchSingle({ ...host, payload: subPayload, pages: new Map() });
+      return { group, reply };
+    }),
+  );
+
+  const okReplies = groupReplies.filter((g) => g.reply.status < 400);
+  if (okReplies.length === 0) return groupReplies[0]!.reply;
+
+  const via = [...new Set(okReplies.flatMap((g) => g.reply.via.split(',').map((s) => s.trim()).filter(Boolean)))].join(',');
+  const firstBody = okReplies[0]!.reply.body;
+  const query = typeof firstBody.query === 'string' ? firstBody.query : String(basePayload.query ?? '');
+  const mode = typeof firstBody.mode === 'string' ? firstBody.mode : 'rrf';
+  const cached = okReplies.every((g) => g.reply.body.cached === true);
+  const costUsd = okReplies.reduce((sum, g) => sum + (typeof g.reply.body.costUsd === 'number' ? g.reply.body.costUsd : 0), 0);
+
+  let web: unknown[] | undefined;
+  let images: unknown[] | undefined;
+  let news: unknown[] | undefined;
+  for (const { group, reply } of groupReplies) {
+    if (group === 'web') web = Array.isArray(reply.body.results) ? reply.body.results : [];
+    if (group === 'images') {
+      images = Array.isArray(reply.body.images)
+        ? reply.body.images
+        : Array.isArray(reply.body.results)
+          ? reply.body.results
+          : [];
+    }
+    if (group === 'news') news = Array.isArray(reply.body.results) ? reply.body.results : [];
+  }
+  const results = [...(web ?? []), ...(images ?? []), ...(news ?? [])];
+
+  return {
+    status: 200,
+    via,
+    body: {
+      ok: true,
+      query,
+      mode,
+      cached,
+      results,
+      ...(web ? { web } : {}),
+      ...(images ? { images } : {}),
+      ...(news ? { news } : {}),
+      costUsd,
+      durationMs: Date.now() - startedAt,
+    },
+  };
+}
+
 async function search(host: SearchHost): Promise<SearchReply> {
+  const payload = host.payload as Json;
+  if (Array.isArray(payload.sources) && payload.sources.length > 0) {
+    const { groups } = callCoreWasm<{ groups: string[] }>('photo_inspect', {
+      mode: 'groups',
+      sources: payload.sources,
+    });
+    if (Array.isArray(groups) && groups.length >= 2) {
+      return searchMixedSources(host, groups);
+    }
+  }
+  return searchSingle(host);
+}
+
+async function searchSingle(host: SearchHost): Promise<SearchReply> {
   const { env } = host;
-  const ephemeral = (host.payload as { ephemeral?: unknown }).ephemeral === true;
+  const payload = host.payload as Json;
+  const ephemeral = payload.ephemeral === true;
   let { state, action } = searchStep({ start: await searchInput(host) });
   const open = new Map<number, Promise<Json & { id: number }>>();
   while (!action.reply) {
@@ -182,6 +267,32 @@ async function search(host: SearchHost): Promise<SearchReply> {
     const { rawContent, chunks } = host.pages.get(result.url) ?? {};
     if (typeof rawContent === 'string') result.rawContent = rawContent;
     if (Array.isArray(chunks)) result.chunks = chunks;
+  }
+  const cacheImagesDisabled = payload.cacheImages === false || payload.cache_images === false;
+  const canFetchPhotos = host.askNode !== undefined || !host.callerScopes || host.callerScopes.includes('crawl:fetch');
+  if (
+    body.searchType === 'images' &&
+    !ephemeral &&
+    !cacheImagesDisabled &&
+    env.ARTIFACTS &&
+    env.META &&
+    canFetchPhotos &&
+    Array.isArray(body.results) &&
+    body.results.length > 0
+  ) {
+    const rawMaxAge = payload.maxAgeMs ?? payload.max_age_ms;
+    const cacheMaxAgeMs = typeof rawMaxAge === 'number' && Number.isFinite(rawMaxAge) && rawMaxAge >= 0 ? rawMaxAge : undefined;
+    await cacheSearchPhotos({
+      results: body.results as Json[],
+      env,
+      userId: host.userId,
+      isPrivate: isPrivateRequestPayload(payload, host.userId),
+      noCache: payload.noCache === true || payload.no_cache === true,
+      ...(cacheMaxAgeMs !== undefined ? { cacheMaxAgeMs } : {}),
+      ...(host.selfHost ? { selfHost: host.selfHost } : {}),
+      ...(host.providerFetchFn ? { fetchFn: host.providerFetchFn } : {}),
+    });
+    body.images = body.results;
   }
   if (operatorHint) {
     // The hint is for the operator. The caller only gets the error code.

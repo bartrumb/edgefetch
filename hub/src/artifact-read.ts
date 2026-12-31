@@ -47,6 +47,12 @@ function sniffImageMime(bytes: Uint8Array): string | null {
   if (bytes.byteLength >= 12 && bytes[0] === 0x52 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x46 && bytes[8] === 0x57 && bytes[9] === 0x45 && bytes[10] === 0x42 && bytes[11] === 0x50) {
     return 'image/webp';
   }
+  if (bytes.byteLength >= 12 && bytes[4] === 0x66 && bytes[5] === 0x74 && bytes[6] === 0x79 && bytes[7] === 0x70) {
+    const brand = String.fromCharCode(bytes[8]!, bytes[9]!, bytes[10]!, bytes[11]!);
+    if (brand === 'avif' || brand === 'avis' || brand === 'mif1' || brand === 'msf1') {
+      return 'image/avif';
+    }
+  }
   return null;
 }
 
@@ -280,7 +286,7 @@ export async function readArtifactPage(
           status: 400,
           via: 'hub',
           error: 'not_an_image',
-          message: 'Artifact is not a supported image (PNG, JPEG, GIF, WebP) or exceeds the 4 MiB inline image limit.',
+          message: 'Artifact is not a supported image (PNG, JPEG, GIF, WebP, AVIF) or exceeds the 4 MiB inline image limit.',
         };
       }
       return {

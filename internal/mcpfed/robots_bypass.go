@@ -587,20 +587,27 @@ func ValidateAdminRobotsBypassHost(raw string, allowPrivate bool) (string, *Robo
 }
 
 // tenantPlatformHosts are domains that hand out subdomains to unrelated tenants and are not in the Public Suffix List.
-// The list is a backstop for well-known platforms, not a complete one; the owner still vouches for every entry.
+// A leading `*.` marks a platform whose tenants sit one label further down, below a region name
+// (`name.eastus.cloudapp.azure.com`), so the region names are refused as well. The list is a backstop for well-known
+// platforms, not a complete one; the owner still vouches for every entry.
 var tenantPlatformHosts = []string{
-	"wordpress.com", "wpcomstaging.com", "wpengine.com", "kinsta.cloud", "tumblr.com", "substack.com", "medium.com",
-	"ghost.io", "squarespace.com", "weebly.com", "godaddysites.com", "jimdosite.com", "mystrikingly.com", "typepad.com",
-	"livejournal.com", "neocities.org", "bandcamp.com", "itch.io", "glitch.me", "b-cdn.net", "cdn.ampproject.org",
-	"googleusercontent.com", "storage.googleapis.com", "sharepoint.com", "atlassian.net", "zendesk.com", "freshdesk.com",
-	"force.com", "my.site.com", "hubspotpagebuilder.com", "cloudapp.azure.com",
+	"wordpress.com", "files.wordpress.com", "wpcomstaging.com", "wpengine.com", "kinsta.cloud", "tumblr.com",
+	"substack.com", "medium.com", "ghost.io", "squarespace.com", "weebly.com", "godaddysites.com", "jimdosite.com",
+	"mystrikingly.com", "typepad.com", "livejournal.com", "neocities.org", "bandcamp.com", "itch.io", "glitch.me",
+	"b-cdn.net", "cdn.ampproject.org", "googleusercontent.com", "storage.googleapis.com", "sharepoint.com",
+	"atlassian.net", "zendesk.com", "freshdesk.com", "force.com", "lightning.force.com", "my.salesforce.com",
+	"sandbox.my.salesforce.com", "my.site.com", "hubspotpagebuilder.com", "*.cloudapp.azure.com",
 }
 
 // coversTenantPlatform reports whether an entry for host would cover every tenant of a listed platform: host is the
-// platform's domain or a parent of it.
+// platform's domain, a parent of it, or one of its region names.
 func coversTenantPlatform(host string) bool {
 	for _, platform := range tenantPlatformHosts {
-		if host == platform || strings.HasSuffix(platform, "."+host) {
+		base, regional := strings.CutPrefix(platform, "*.")
+		if host == base || strings.HasSuffix(base, "."+host) {
+			return true
+		}
+		if region, below := strings.CutSuffix(host, "."+base); regional && below && !strings.Contains(region, ".") {
 			return true
 		}
 	}

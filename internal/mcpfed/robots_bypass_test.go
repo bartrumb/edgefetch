@@ -249,6 +249,11 @@ func TestRobotsBypassRefusesDomainsThatCoverOtherTenants(t *testing.T) {
 		{"substack.com", "https://anyone.substack.com/p/x"},
 		{"ampproject.org", "https://example-com.cdn.ampproject.org/c/x"},
 		{"googleapis.com", "https://storage.googleapis.com/other-bucket/x"},
+		// Names one step above the tenants of such a platform.
+		{"eastus.cloudapp.azure.com", "https://tenant.eastus.cloudapp.azure.com/"},
+		{"files.wordpress.com", "https://anyblog.files.wordpress.com/2026/01/x.jpg"},
+		{"lightning.force.com", "https://anyorg.lightning.force.com/"},
+		{"my.salesforce.com", "https://anyorg.my.salesforce.com/"},
 	} {
 		if canon, hErr := ValidateAdminRobotsBypassHost(tc.entry, false); hErr == nil || hErr.Error != "public_suffix_not_allowed" {
 			t.Errorf("%s: owner entry accepted as %q (err %+v)", tc.entry, canon, hErr)
@@ -276,9 +281,10 @@ func TestRobotsBypassRefusesDomainsThatCoverOtherTenants(t *testing.T) {
 	// A site of the owner's own is still accepted, with its subdomains, and so is one tenant's own name on a platform
 	// that the Public Suffix List does not name.
 	for entry, covered := range map[string]string{
-		"owned-example.com":      "https://docs.owned-example.com/a",
-		"docs.owned-example.com": "https://api.docs.owned-example.com/a",
-		"myblog.wordpress.com":   "https://myblog.wordpress.com/2026/post",
+		"owned-example.com":              "https://docs.owned-example.com/a",
+		"docs.owned-example.com":         "https://api.docs.owned-example.com/a",
+		"myblog.wordpress.com":           "https://myblog.wordpress.com/2026/post",
+		"myvm.eastus.cloudapp.azure.com": "https://myvm.eastus.cloudapp.azure.com/status",
 	} {
 		canon, hErr := ValidateAdminRobotsBypassHost(entry, false)
 		if hErr != nil || canon != entry {

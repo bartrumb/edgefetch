@@ -359,7 +359,8 @@ type PhotoReply struct {
 	// State is "stored" (the node uploaded the bytes), "not_modified" (the hub's copy is current) or "skip".
 	State string `json:"state"`
 	// Reason says why there is no picture, as the search result's photoSkipped.
-	Reason        string `json:"reason,omitempty"`
+	Reason string `json:"reason,omitempty"`
+	// ContentSHA256 names the uploaded bytes, also of a skipped picture that the hub must not keep.
 	ContentSHA256 string `json:"contentSha256,omitempty"`
 	ContentBytes  int    `json:"contentBytes,omitempty"`
 	ContentType   string `json:"contentType,omitempty"`
@@ -401,6 +402,8 @@ func ReadPhotoReply(r PhotoNodeResult) PhotoReply {
 			return skip("http_error")
 		}
 		return skip("fetch_error")
+	case strings.Contains(r.ArtifactError, "not_image"):
+		return skip("not_image") // the hub looked at the upload and refused it
 	case r.ArtifactError != "":
 		return skip("storage_error")
 	case r.Artifact == nil:
@@ -414,6 +417,9 @@ func ReadPhotoReply(r PhotoNodeResult) PhotoReply {
 		return skip("too_large")
 	case !artifactset.IsSHA256(r.Artifact.ContentSHA256):
 		return skip("storage_error")
+	case isDisallowedPhotoContentType(r.ContentType):
+		// The site calls it a page or a script, whatever its first bytes look like. The hash lets the hub remove the upload.
+		return PhotoReply{State: "skip", Reason: "not_image", ContentSHA256: r.Artifact.ContentSHA256}
 	}
 	return PhotoReply{
 		State: "stored", ContentSHA256: r.Artifact.ContentSHA256, ContentBytes: r.Artifact.ContentBytes,

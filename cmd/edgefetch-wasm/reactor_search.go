@@ -60,7 +60,7 @@ func handleSearchRPC(op string, payload json.RawMessage) (any, bool, error) {
 			case "limits":
 				return map[string]any{
 					"maxBytes": websearch.PhotoMaxBytes, "sniffBytes": websearch.PhotoSniffBytes, "sniffMaxBytes": websearch.PhotoSniffMaxBytes,
-					"requestId": websearch.PhotoRequestID, "prefix": storagekeys.PhotoPrefix,
+					"prefix": storagekeys.PhotoPrefix,
 				}
 			case "groups":
 				groups := websearch.RequestedSourceGroups(in.Sources)

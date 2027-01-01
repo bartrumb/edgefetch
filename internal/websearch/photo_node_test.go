@@ -82,7 +82,9 @@ func TestReadPhotoReply(t *testing.T) {
 		{"no connection", `{"status":0,"outcome":"error","problem":"dial tcp: connection refused"}`, PhotoReply{State: "skip", Reason: "fetch_error"}},
 		{"private address", `{"status":0,"outcome":"blocked_ssrf","problem":"blocked by SSRF policy: non-public target address"}`, PhotoReply{State: "skip", Reason: "invalid_url"}},
 		{"upload failed", `{"status":200,"outcome":"ok","bodyOmitted":true,"artifactError":"artifact upload: HTTP 422"}`, PhotoReply{State: "skip", Reason: "storage_error"}},
+		{"upload that is no picture", `{"status":200,"outcome":"ok","bodyOmitted":true,"artifactError":"HTTP 422: {\"error\":\"not_image\"}"}`, PhotoReply{State: "skip", Reason: "not_image"}},
 		{"bytes in the reply", `{"status":200,"outcome":"ok","body":"iVBORw0KGgo=","bodyEncoding":"base64"}`, PhotoReply{State: "skip", Reason: "node_cannot_upload"}},
+		{"a page that starts like a picture", `{"status":200,"outcome":"ok","contentType":"text/html; charset=utf-8",` + stored + `}`, PhotoReply{State: "skip", Reason: "not_image", ContentSHA256: sha}},
 		{"nothing", `{"status":200,"outcome":"ok"}`, PhotoReply{State: "skip", Reason: "empty_body"}},
 		{"no hash", `{"status":200,"outcome":"ok","artifact":{"contentSha256":"abc","contentBytes":5}}`, PhotoReply{State: "skip", Reason: "storage_error"}},
 	} {

@@ -86,10 +86,8 @@ export interface ExtractParams {
   query?: string;
   jsonFilter?: string;
   renderMode?: 'off' | 'auto' | 'always' | 'browser';
-  mode?: 'chunks' | 'full';
   chunksPerSource?: number;
   includeRawContent?: boolean;
-  maxChars?: number;
   maxAgeMs?: number;
   noCache?: boolean;
   ephemeral?: boolean;
@@ -700,9 +698,10 @@ export class EdgeFetchClient {
     format: 'raw' | 'markdown' = 'raw',
     requestOptions?: EdgeFetchRequestOptions,
   ): Promise<Record<string, unknown>> {
+    const query = format === 'markdown' ? 'format=markdown' : 'content=raw&format=json';
     return this.requestJson(
       'GET',
-      `/v1/artifacts/${encodeURIComponent(blobSha256)}?format=${format === 'markdown' ? 'markdown' : 'json'}&offset=${offset}&limit=${limit}`,
+      `/v1/artifacts/${encodeURIComponent(blobSha256)}?${query}&offset=${offset}&limit=${limit}`,
       undefined,
       requestOptions,
     );

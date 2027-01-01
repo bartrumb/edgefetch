@@ -61,7 +61,7 @@ On Home Assistant OS, Home Assistant Supervisor prohibits custom per-add-on secc
 ## Capabilities Advertised to Hub
 
 - `artifacts-v1` — Direct streaming gzip uploads to Hub artifact storage (`PUT /agent/artifacts/<blobSha256>`).
-- `pdf-v1` — Layout-preserving UTF-8 PDF text extraction via `pdftotext -layout` streaming through a temporary file on disk (64 MiB default, up to 256 MiB max override).
+- `pdf-v1` — Reading-order UTF-8 PDF text extraction via `pdftotext` streaming through a temporary file on disk (64 MiB default, up to 256 MiB max override).
 - `browser-v1` — Advertised automatically when Chromium's OS process sandbox initializes cleanly (`sandbox: "on"`), or on Home Assistant OS when `allow_no_sandbox_browser: true` is enabled in add-on configuration.
 
 ## Defense-in-Depth Isolation

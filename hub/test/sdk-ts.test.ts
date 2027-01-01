@@ -512,7 +512,7 @@ test('all 21 public SDK methods build expected routes, bodies, query params, and
     ['GET', 'https://hub.example.com/v1/agent/agt%2F1'],
     ['GET', 'https://hub.example.com/v1/agent/agt%2F1/trace'],
     ['DELETE', 'https://hub.example.com/v1/agent/agt%2F1'],
-    ['GET', 'https://hub.example.com/v1/artifacts/sha%2F1?format=json&offset=0&limit=65536'],
+    ['GET', 'https://hub.example.com/v1/artifacts/sha%2F1?content=raw&format=json&offset=0&limit=65536'],
     ['GET', 'https://hub.example.com/v1/artifacts/sha%2F1?format=markdown&offset=128&limit=256'],
     ['GET', 'https://hub.example.com/v1/artifacts/md%3Asha%2F1/search?pattern=a+b%26c&caseSensitive=false&limit=5'],
   ];

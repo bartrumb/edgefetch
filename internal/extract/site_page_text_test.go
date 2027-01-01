@@ -109,7 +109,7 @@ func TestTableHeavyProductCardKeepsStorefrontDetails(t *testing.T) {
 		strings.Repeat("Our responsibly-sourced Merino wool upper provides a cozy fit that is soft and itch-free on the inside and durable on the outside. ", 8) +
 		"\n\n[Varsity](/products/a) [Slide](/products/b) [Cruiser](/products/c)"
 
-	got := appendPageTextToThinSiteMarkdown(siteMD, pageMD)
+	got := AppendPageTextToThinSiteMarkdown(siteMD, pageMD)
 	if !strings.Contains(got, pageTextHeading) || !strings.Contains(got, "Merino wool upper") {
 		t.Fatalf("expected storefront details appended below variant table:\n%s", got)
 	}

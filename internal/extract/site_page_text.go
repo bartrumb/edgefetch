@@ -21,6 +21,11 @@ const (
 // adapters emit a short card built from structured data; used alone it would drop the article it describes. The page
 // text is added below the card when the card holds less than half of the page's words, without the blocks the card
 // already has.
+// AppendPageTextToThinSiteMarkdown appends missing page prose below a short site-adapter card.
+func AppendPageTextToThinSiteMarkdown(siteMD, pageMD string) string {
+	return appendPageTextToThinSiteMarkdown(siteMD, pageMD)
+}
+
 func appendPageTextToThinSiteMarkdown(siteMD, pageMD string) string {
 	pageWords := countTextWords(pageMD)
 	if pageWords < minPageTextWords || countSiteProseWords(siteMD)*2 >= pageWords {

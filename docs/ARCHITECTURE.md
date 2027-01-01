@@ -4,7 +4,7 @@ This document is the visual, code-level map of EdgeFetch: how the Go engine, the
 
 - For package-spanning invariants and "why does this look unusual?" notes, read [INTERNALS.md](INTERNALS.md).
 - For the exact WebSocket and HTTP wire envelopes between Hub and Node, read [PROTOCOL.md](PROTOCOL.md).
-- For the threat model and past audit findings, read [SECURITY.md](../SECURITY.md) and [SECURITY-LOG.md](SECURITY-LOG.md).
+- For the threat model and past review findings, read [SECURITY.md](../SECURITY.md) and [SECURITY-LOG.md](SECURITY-LOG.md).
 - All 7 SVG diagrams are generated deterministically by [make-architecture-svgs.py](assets/make-architecture-svgs.py) (`python3 docs/assets/make-architecture-svgs.py`). They use a `1080px` viewBox with light/dark theme variables, pause animations by default, respect `prefers-reduced-motion`, and contain zero `<script>` tags.
 
 ---
@@ -22,17 +22,17 @@ EdgeFetch is written once in Go with a single external Go dependency (`github.co
 
 ---
 
-## 2. Functional Go Package Map (4 `cmd/` + 54 `internal/`)
+## 2. Functional Go Package Map (4 `cmd/` + 60 `internal/`)
 
 Every package in `cmd/` and `internal/` belongs to one of seven functional groups (with domain workflows shown above `crawl` and `extract`). Core-engine and WASI import boundaries are enforced via `go list` in `cmd/edgefetch/architecture_doc_test.go`.
 
-![02 · Functional Go Package Map (58 Packages)](assets/arch/02-package-layers.svg)
+![02 · Functional Go Package Map (64 Packages)](assets/arch/02-package-layers.svg)
 
 ---
 
 ## 3. Cloudflare Hub ↔ `AgentHubDO` ↔ Go Node Split (`relay` & `dispatch`)
 
-The Cloudflare Worker **never fetches third-party web pages**. It authenticates callers, enforces scopes/quotas/access policies, holds secrets and storage (D1/R2/Workflows), and delegates page work to connected Go nodes over outbound WebSockets using two complementary protocols:
+The Cloudflare Worker **never fetches third-party web pages**. It authenticates callers, enforces scopes/quotas/access policies, holds secrets and storage (D1/R2/Workflows), and delegates page work to connected Go nodes over outbound WebSockets using two complementary protocols (the one edge-fetched binary exception is optional image-search photo caching in `hub/src/photo-cache.ts`, which downloads verified HTTPS-443 image bytes directly from the Worker using name-based host checks, per-hop `robots.txt`, and per-host pacing, whereas dial-time peer IP checks run on Go nodes and the self-hosted Go hub):
 
 1. **High-level `relay` (`hub/src/node-relay.ts` ↔ `internal/agent/relay.go`):** Used for `/v1/scrape`, `/v1/extract`, `/v1/map`, `/v1/jobs`, `/v1/company`, `/v1/catalog`, `/v1/interact`, and `/v1/crawl` (`/mcp` runs directly on the Worker and delegates tool calls via `relay` or `dispatch`). The node runs the request through its embedded Go hub (`cmd/edgefetch/hub_relay.go`) while secrets stay strictly on the Cloudflare Hub.
 2. **Low-level `dispatch` (`hub/src/fetch-dispatch.ts` ↔ `internal/agent/agent.go`):** Used for raw `/fetch` batches, direct artifact uploads (`PUT /agent/artifacts/:blobSha256`), and large chunked `artifact-sets-v1` downloads (up to 256 MiB in 1 MiB blocks).
@@ -84,7 +84,7 @@ Both the Cloudflare Hub (`hub/src/storage.ts`, D1, R2, Workflows) and the pure-G
 | `cmd/adaptercompile` | Native Go CLI entrypoint for compiling and validating declarative YAML adapters (`internal/adaptercompile`). |
 | `cmd/adapterrecord` | Developer fixture-recording helper for capturing real adapter test payloads and redacting sensitive fields. |
 
-### `internal/` — Go Packages (54)
+### `internal/` — Go Packages (60)
 
 | Layer | Package | Responsibility |
 |---|---|---|
@@ -108,8 +108,8 @@ Both the Cloudflare Hub (`hub/src/storage.ts`, D1, R2, Workflows) and the pure-G
 | **Crawl & Network** | `internal/fetchtool` | High-level `fetch_url` / `fetch_batch` planning, content-kind auto-detection, and response assembly. |
 | **Crawl & Network** | `internal/politeness` | Per-host channel locks, `nextAllowed`/`penaltyUntil` pacing, circuit breaker, `robots.txt` + `Content-Signal` engine, and post-DNS `RejectNonPublicPeer` dial hook (`politeness.go`). |
 | **Crawl & Network** | `internal/publichost` | Public IP/IPv6 classification (`2000::/3` allowlist, RFC 1918/CGNAT/metadata/NAT64/6to4/Teredo rejection) and client address extraction. |
-| **Crawl & Network** | `internal/socks5` | Optional SOCKS5/SOCKS5h egress dialer with SSRF checks and redacted error reporting. |
-| **Crawl & Network** | `internal/botauth` | Optional RFC 9421 HTTP Message Signatures (`Signature` / `Signature-Input`) for verifiable crawler identity. |
+| **Crawl & Network** | `internal/socks5` | Optional SOCKS5/SOCKS5h egress dialer with SSRF checks, redacted error reporting, and test server helper `internal/socks5/socks5test`. |
+| **Crawl & Network** | `internal/botauth` | Optional RFC 9421 HTTP Message Signatures (`Signature` / `Signature-Input`) for verifiable crawler identity, with key generation/directory helpers in `internal/botauth/botkeys`. |
 | **Crawl & Network** | `internal/weburl` | URL canonicalization, normalization, and origin/host helpers. |
 | **Crawl & Network** | `internal/pathpattern` | Bounded linear URL path-pattern matching used by adapters and crawl filters. |
 | **Crawl & Network** | `internal/hostgaps` | Gap-radar tracking for hosts that repeatedly fail or lack dedicated adapter coverage. |
@@ -136,7 +136,7 @@ Both the Cloudflare Hub (`hub/src/storage.ts`, D1, R2, Workflows) and the pure-G
 | **Storage, Priv & OTel** | `internal/storagekeys` | Deterministic content-addressed R2/D1/disk key generation enforcing public vs. `private/<userId>/` separation. |
 | **Storage, Priv & OTel** | `internal/artifactpage` | Offset/limit paging over raw and derived Markdown artifacts (byte vs. UTF-16 offset aware). |
 | **Storage, Priv & OTel** | `internal/artifactsearch` | Linear-time regex/substring artifact scanner with resumable cursor tokens. |
-| **Storage, Priv & OTel** | `internal/artifactset` | Chunked 1 MiB block + `set-index` manifest validation for large downloads up to 256 MiB. |
+| **Storage, Priv & OTel** | `internal/artifactset` | Chunked 1 MiB block + `set-index` manifest validation for large downloads up to 256 MiB, with block storage helpers in `internal/artifactset/blocks`. |
 | **Storage, Priv & OTel** | `internal/priv` | Linux root-to-UID-65532 privilege drop, `/data` secret lockdown, `PR_SET_NO_NEW_PRIVS`, and `PR_SET_DUMPABLE=0` (`priv_linux.go`). |
 | **Storage, Priv & OTel** | `internal/release` | Pinned Ed25519 release-manifest signature verification for `edgefetch update` (`release.go`). |
 | **Storage, Priv & OTel** | `internal/otel` | Trace context propagation, span lifecycle, and opt-in developer telemetry helpers. |

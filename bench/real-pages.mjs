@@ -190,7 +190,7 @@ const readBPass = readB.filter((r) => r.readabilityRecall === 1);
 const readabilitySummary = (subset, passedSubset, label) => {
   if (subset.length === 0) return '';
   const efPass = subset.filter((r) => r.outcome === 'ok' && r.recall === 1).length;
-  const paired = subset.filter((r) => r.outcome === 'ok' && r.tokens > 0 && r.readabilityTokens !== null);
+  const paired = subset.filter((r) => r.outcome === 'ok' && r.tokens > 0 && r.readabilityTokens !== null && r.readabilityTokens > 0);
   const medianNote = paired.length > 0
     ? ` (paired median across ${paired.length} pages both fetched: Readability ${num(Math.round(median(paired.map((r) => r.readabilityTokens))))} tokens vs EdgeFetch ${num(Math.round(median(paired.map((r) => r.tokens))))} tokens)`
     : '';

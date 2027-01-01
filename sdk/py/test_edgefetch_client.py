@@ -487,7 +487,7 @@ class TestEdgeFetchPythonSDK(unittest.TestCase):
         client.extractors(traceparent=TRACE_B)
         client.extractors("jobs/ats", traceparent=TRACE_B)
         client.scrape("https://example.com", traceparent=TRACE_B, formats=["markdown"])
-        client.extract(["https://example.com"], query=None, traceparent=TRACE_B, mode="full")
+        client.extract(["https://example.com"], query=None, traceparent=TRACE_B)
         client.extract(["https://example.com"], query="jobs", traceparent=TRACE_B)
         client.map("https://example.com", traceparent=TRACE_B, limit=10)
         client.crawl("https://example.com", traceparent=TRACE_B, maxDepth=2)
@@ -514,7 +514,7 @@ class TestEdgeFetchPythonSDK(unittest.TestCase):
             ("GET", "https://hub.example.com/v1/extractors", None),
             ("GET", "https://hub.example.com/v1/extractors?category=jobs%2Fats", None),
             ("POST", "https://hub.example.com/v1/scrape", {"url": "https://example.com", "formats": ["markdown"]}),
-            ("POST", "https://hub.example.com/v1/extract", {"urls": ["https://example.com"], "mode": "full"}),
+            ("POST", "https://hub.example.com/v1/extract", {"urls": ["https://example.com"]}),
             ("POST", "https://hub.example.com/v1/extract", {"urls": ["https://example.com"], "query": "jobs"}),
             ("POST", "https://hub.example.com/v1/map", {"url": "https://example.com", "limit": 10}),
             ("POST", "https://hub.example.com/v1/crawl", {"url": "https://example.com", "maxDepth": 2}),
@@ -530,7 +530,7 @@ class TestEdgeFetchPythonSDK(unittest.TestCase):
             ("GET", "https://hub.example.com/v1/agent/agt%2F1", None),
             ("GET", "https://hub.example.com/v1/agent/agt%2F1/trace", None),
             ("DELETE", "https://hub.example.com/v1/agent/agt%2F1", None),
-            ("GET", "https://hub.example.com/v1/artifacts/sha%2F1?format=json&offset=0&limit=65536", None),
+            ("GET", "https://hub.example.com/v1/artifacts/sha%2F1?content=raw&format=json&offset=0&limit=65536", None),
             ("GET", "https://hub.example.com/v1/artifacts/sha%2F1?format=markdown&offset=10&limit=20", None),
             ("GET", "https://hub.example.com/v1/artifacts/md%3Asha%2F1/search?pattern=a+b%26c&caseSensitive=false&limit=5", None),
         ]

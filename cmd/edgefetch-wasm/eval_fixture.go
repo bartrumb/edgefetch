@@ -31,6 +31,7 @@ type adapterFixtureTwinInfo struct {
 	Accept               string            `json:"accept"`
 	Method               string            `json:"method,omitempty"`
 	Headers              map[string]string `json:"headers,omitempty"`
+	CompanionURL         string            `json:"companionUrl,omitempty"`
 	RequiresPageKeyOptIn bool              `json:"requiresPageKeyOptIn,omitempty"`
 	AuthMode             string            `json:"authMode,omitempty"`
 }
@@ -200,6 +201,7 @@ func evalAdapterFixture(in adapterFixtureEvalInput, htmlToMD func(frag, base str
 			Accept:               tm.RawAccept(),
 			Method:               tm.Method,
 			Headers:              tm.Headers,
+			CompanionURL:         tm.CompanionURL,
 			RequiresPageKeyOptIn: tm.RequiresPageKeyOptIn,
 			AuthMode:             tm.AuthMode,
 		}
@@ -260,7 +262,11 @@ func evalAdapterFixture(in adapterFixtureEvalInput, htmlToMD func(frag, base str
 		out.Extracted = true
 		out.MatchedRoute = "html"
 		out.ExtractorID = res.ExtractorID
-		out.Doc = postFetchToFormattedDoc(res)
+		doc := postFetchToFormattedDoc(res)
+		if doc != nil && strings.TrimSpace(in.CurrentMD) != "" {
+			doc.Markdown = extract.AppendPageTextToThinSiteMarkdown(doc.Markdown, in.CurrentMD)
+		}
+		out.Doc = doc
 		return true
 	}
 

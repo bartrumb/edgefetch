@@ -567,15 +567,15 @@ def build_01() -> str:
     return d.render()
 
 
-# 02 — Functional Go Package Map (4 cmd/ + 54 internal/) (1080 x 1220)
+# 02 — Functional Go Package Map (4 cmd/ + 60 internal/) (1080 x 1220)
 def build_02() -> str:
     d = Diagram(
         1080,
         1220,
-        "02 · Functional Go Package Map (58 Packages)",
+        "02 · Functional Go Package Map (64 Packages)",
         "Grouped by responsibility (workflows sit above crawl/extract); boundaries checked by go list",
-        "58 PACKAGES · GO LIST",
-        "Functional grouping of all 4 cmd/ targets and 54 internal/ packages verified by TestArchitectureDocCoversAllPackages and TestArchitectureImportBoundaries.",
+        "64 PACKAGES · GO LIST",
+        "Functional grouping of all 4 cmd/ targets and 60 internal/ packages verified by TestArchitectureDocCoversAllPackages and TestArchitectureImportBoundaries.",
         legend=[
             (AMBER, "Entrypoints"),
             (ORANGE, "Hub Control"),

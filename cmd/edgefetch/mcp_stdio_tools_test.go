@@ -55,7 +55,10 @@ func TestMCPStdioExposesEightToolsAndLocalArtifacts(t *testing.T) {
 	var listResp struct {
 		Result struct {
 			Tools []struct {
-				Name string `json:"name"`
+				Name        string `json:"name"`
+				InputSchema struct {
+					Properties map[string]map[string]any `json:"properties"`
+				} `json:"inputSchema"`
 			} `json:"tools"`
 		} `json:"result"`
 	}
@@ -65,6 +68,15 @@ func TestMCPStdioExposesEightToolsAndLocalArtifacts(t *testing.T) {
 	gotTools := map[string]bool{}
 	for _, tl := range listResp.Result.Tools {
 		gotTools[tl.Name] = true
+		if tl.Name == "search_artifact" {
+			csProp, ok := tl.InputSchema.Properties["caseSensitive"]
+			if !ok {
+				t.Fatalf("search_artifact schema missing caseSensitive property")
+			}
+			if _, hasDefault := csProp["default"]; hasDefault {
+				t.Fatalf("search_artifact caseSensitive schema must not claim a fixed default: %v", csProp)
+			}
+		}
 	}
 	for _, want := range []string{"scrape", "fetch_url", "fetch_batch", "map", "extract", "read_artifact", "search_artifact", "doctor"} {
 		if !gotTools[want] {

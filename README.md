@@ -6,7 +6,7 @@
 
 <p align="center">
   <strong>Turn any public URL into clean Markdown or JSON for AI agents.</strong><br>
-  Single static Go binary · 1 external Go dependency · 361/442 site adapters verified keyless (2026-12-30 two-URL live sweep; 65 keyed, 16 WAF-challenged, 0 robots, 0 broken) · Local CLI &amp; stdio MCP (MIT).
+  Single static Go binary · 1 external Go dependency · 361/442 site adapters verified keyless (2026-12-30 live sweep; 65 keyed, 16 WAF-challenged, 0 robots, 0 broken) · Local CLI &amp; stdio MCP (MIT).
 </p>
 
 <p align="center">
@@ -32,7 +32,7 @@
 ```bash
 brew install bartrumb/tap/edgefetch                                  # macOS & Linux
 go install github.com/bartrumb/edgefetch/v2/cmd/edgefetch@latest     # any platform (Go 1.26+)
-edgefetch scrape https://crates.io/crates/serde                      # clean Markdown via crates.io API (~0.3s)
+edgefetch scrape https://crates.io/crates/serde                      # clean Markdown via crates.io API
 ```
 
 <p align="center">
@@ -62,7 +62,7 @@ edgefetch doctor                                               # Check Chrome, a
 
 EdgeFetch is a single static Go binary (`edgefetch scrape` and local `edgefetch mcp`) that checks official site APIs first via declarative YAML adapters, falls back to polite HTTP/1.1 extraction or local Chrome when needed, and enforces `robots.txt` plus post-DNS IP checks on every hop.
 
-**1. API-first with live-verified adapters.** In the 2026-12-30 two-URL live sweep ([`docs/adapters/live-status.json`](docs/adapters/live-status.json)), **361 of 442** declarative YAML adapters fired directly keyless out of the box (`extractorId` matching `adapter.id` or a declared route ID, HTTP 2xx, non-error output; **65** required a user-supplied API key or opt-in page-key setting and are fixture-tested only; **16** returned upstream anti-bot/WAF challenges or rate limits; **0** robots-disallowed; **0** broken). Across the two-URL live monitor runs (which probe both the primary `exampleUrl` and the first HTML `exampleUrl` whenever `exampleUrls[0]` is a raw API or feed endpoint), the `2026-12-28` run recorded **352 of 442** working keyless (**~350–365** typical across runs, while **~15–20** Cloudflare/WAF-fronted sites intermittently return anti-bot challenges or rate limits — tracked openly in [Issue #761](https://github.com/bartrumb/edgefetch/issues/761) and the [rolling `adapter-health` issue](https://github.com/bartrumb/edgefetch/issues?q=label%3Aadapter-health)). Previously removed `robots.txt`-disallowed, anti-bot-blocked, and broken adapters are tracked in [`docs/adapters/removed-adapters.json`](docs/adapters/removed-adapters.json) so they are not re-added. A weekly automated workflow ([`.github/workflows/adapter-rot-monitor.yml`](.github/workflows/adapter-rot-monitor.yml)) re-probes every adapter and updates the rolling health issue when upstream sites change. Adapters are data manifests (no user-supplied scripts; a few built-in Go parsers handle complex binary/feed formats). Try them live in the [browser WASM playground](https://edgefetch.dev/adapters/playground/).
+**1. API-first with live-verified adapters.** In the 2026-12-30 live sweep ([`docs/adapters/live-status.json`](docs/adapters/live-status.json)), **361 of 442** declarative YAML adapters fired directly keyless out of the box (`extractorId` matching `adapter.id` or a declared route ID, HTTP 2xx, non-error output; **65** required a user-supplied API key or opt-in page-key setting and are fixture-tested only; **16** returned upstream anti-bot/WAF challenges or rate limits; **0** robots-disallowed; **0** broken). Across weekly live monitor runs (which probe the primary `exampleUrl`, plus the first HTML `exampleUrl` for the adapters whose `exampleUrls[0]` is a raw API or feed endpoint), the `2026-12-28` run recorded **352 of 442** working keyless (**~350–365** typical across runs, while **~15–20** Cloudflare/WAF-fronted sites intermittently return anti-bot challenges or rate limits — tracked openly in [Issue #761](https://github.com/bartrumb/edgefetch/issues/761) and the [rolling `adapter-health` issue](https://github.com/bartrumb/edgefetch/issues?q=label%3Aadapter-health)). Previously removed `robots.txt`-disallowed, anti-bot-blocked, and broken adapters are tracked in [`docs/adapters/removed-adapters.json`](docs/adapters/removed-adapters.json) so they are not re-added. A weekly automated workflow ([`.github/workflows/adapter-rot-monitor.yml`](.github/workflows/adapter-rot-monitor.yml)) re-probes every adapter and updates the rolling health issue when upstream sites change. Adapters are data manifests (no user-supplied scripts; a few built-in Go parsers handle complex binary/feed formats). Try them live in the [browser WASM playground](https://edgefetch.dev/adapters/playground/).
 
 | You ask for | EdgeFetch reads |
 |---|---|
@@ -214,7 +214,7 @@ Bug reports, broken-page reports, adapter requests, and private security reports
 - [Writing a site adapter](docs/ADAPTERS.md) & [DSL v2 reference](docs/adapters/DSL.md)
 - [Code architecture & diagrams](docs/ARCHITECTURE.md) — SVG system diagrams and package map (`cmd/`, `internal/`, `hub/src/`)
 - [Internals](docs/INTERNALS.md) & [hub/node protocol](docs/PROTOCOL.md)
-- [Security policy](SECURITY.md) & [security audit log](docs/SECURITY-LOG.md)
+- [Security policy](SECURITY.md) & [security log](docs/SECURITY-LOG.md)
 - [Benchmarks](bench/README.md) & [22-page live results](bench/REAL-PAGES.md)
 
 ## License & Trademarks

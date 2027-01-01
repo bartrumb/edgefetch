@@ -326,8 +326,11 @@ class EdgeFetchClient:
         qs = f"?category={urllib.parse.quote(category, safe='')}" if category else ""
         return self._request_json("GET", f"/v1/extractors{qs}", traceparent=traceparent)
 
-    def scrape(self, url: str, *, traceparent: Optional[str] = None, **options: Any) -> Dict[str, Any]:
-        return self._request_json("POST", "/v1/scrape", {"url": url, **options}, traceparent=traceparent)
+    def scrape(self, url: Optional[str] = None, *, traceparent: Optional[str] = None, **options: Any) -> Dict[str, Any]:
+        payload: Dict[str, Any] = dict(options)
+        if url is not None:
+            payload["url"] = url
+        return self._request_json("POST", "/v1/scrape", payload, traceparent=traceparent)
 
     def extract(
         self,
@@ -421,10 +424,10 @@ class EdgeFetchClient:
     ) -> Dict[str, Any]:
         """Read a slice of a stored artifact: a hex SHA-256, ``md:<sha256>``, or ``set:<sha256>`` (artifactSet.id)."""
         sha = urllib.parse.quote(blob_sha256, safe="")
-        q_fmt = "markdown" if fmt == "markdown" else "json"
+        q_fmt = "format=markdown" if fmt == "markdown" else "content=raw&format=json"
         return self._request_json(
             "GET",
-            f"/v1/artifacts/{sha}?format={q_fmt}&offset={offset}&limit={limit}",
+            f"/v1/artifacts/{sha}?{q_fmt}&offset={offset}&limit={limit}",
             traceparent=traceparent,
         )
 
@@ -467,8 +470,11 @@ class EdgeFetchClient:
         bid = urllib.parse.quote(batch_id, safe="")
         return self._request_json("DELETE", f"/v1/batch/scrape/{bid}", traceparent=traceparent)
 
-    def catalog(self, url: str, *, traceparent: Optional[str] = None, **options: Any) -> Dict[str, Any]:
-        return self._request_json("POST", "/v1/catalog", {"url": url, **options}, traceparent=traceparent)
+    def catalog(self, url: Optional[str] = None, *, traceparent: Optional[str] = None, **options: Any) -> Dict[str, Any]:
+        payload: Dict[str, Any] = dict(options)
+        if url is not None:
+            payload["url"] = url
+        return self._request_json("POST", "/v1/catalog", payload, traceparent=traceparent)
 
     def get_catalog(self, catalog_id: str, traceparent: Optional[str] = None) -> Dict[str, Any]:
         cid = urllib.parse.quote(catalog_id, safe="")

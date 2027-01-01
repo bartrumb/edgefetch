@@ -62,3 +62,21 @@ func TestXML2RFCWithoutWrapperReadsPastClosingTagsThatAreContent(t *testing.T) {
 		}
 	}
 }
+
+func TestXML2RFCWithoutWrapperStopsAtACommentThatIsNeverClosed(t *testing.T) {
+	page := wrapperlessRFCPage(`<p>The paragraph before the comment.</p><!-- hidden note <p>hidden paragraph</p>`)
+	_, md, _, ok := extractXML2RFCMarkdown(page, "https://www.rfc-editor.org/rfc/rfc9999.html", "")
+	if !ok || !strings.Contains(md, "The paragraph before the comment.") {
+		t.Fatalf("the text before the comment was not read (ok=%v):\n%s", ok, md)
+	}
+	for _, bad := range []string{"<!--", "hidden", "Security Considerations", "text after the body"} {
+		if strings.Contains(md, bad) {
+			t.Errorf("output holds %q, which the open comment hides:\n%s", bad, md)
+		}
+	}
+	// "<!-->" is a whole comment, so the page goes on after it.
+	_, md, _, ok = extractXML2RFCMarkdown(wrapperlessRFCPage(`<!--><p>The paragraph after it.</p>`), "https://www.rfc-editor.org/rfc/rfc9999.html", "")
+	if !ok || !strings.Contains(md, "The paragraph after it.") || !strings.Contains(md, "The second section must stay") || strings.Contains(md, "<!--") {
+		t.Errorf("an empty comment cut the document short or was written out (ok=%v):\n%s", ok, md)
+	}
+}

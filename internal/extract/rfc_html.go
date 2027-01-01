@@ -22,7 +22,7 @@ func extractXML2RFCMarkdown(rawHTML, baseURL, docTitle string) (title, md string
 	// Comments are scanned as one tag each, so that markup inside a comment is not read as the document's.
 	scanHTMLTagsLinear(body, r.onTag, maxHTMLScanChars, true)
 	if !r.stopped && r.pos < len(body) && !inWrapper {
-		r.onText(body[r.pos:])
+		r.onTextBefore(len(body))
 	}
 
 	if title == "" {
@@ -131,8 +131,9 @@ type rfcList struct {
 
 // onTag returns false at the end of the document.
 func (r *rfcReader) onTag(tag scannedTag) bool {
-	if tag.index > r.pos {
-		r.onText(r.html[r.pos:tag.index])
+	if tag.index > r.pos && !r.onTextBefore(tag.index) {
+		r.stopped = true
+		return false
 	}
 	r.pos = tag.end
 	if tag.isDeclaration {
@@ -535,6 +536,33 @@ func (r *rfcReader) target() *strings.Builder {
 		return &r.term
 	}
 	return &r.out
+}
+
+// onTextBefore writes the text between the last tag and end. The scanner reports a closed comment as a tag, so a
+// "<!--" in text is a comment that is never closed: it hides the rest of the page, as it does in a browser, and the
+// method reports false.
+func (r *rfcReader) onTextBefore(end int) bool {
+	text := r.html[r.pos:end]
+	if r.skipDepth > 0 {
+		return true
+	}
+	for {
+		at := strings.Index(text, "<!--")
+		if at < 0 {
+			r.onText(text)
+			return true
+		}
+		r.onText(text[:at])
+		// "<!-->" and "<!--->" are whole, empty comments.
+		switch rest := text[at+4:]; {
+		case strings.HasPrefix(rest, ">"):
+			text = rest[1:]
+		case strings.HasPrefix(rest, "->"):
+			text = rest[2:]
+		default:
+			return false
+		}
+	}
 }
 
 func (r *rfcReader) onText(text string) {

@@ -204,7 +204,8 @@ func cleanFenceInfoStringLinear(rawInfo string) string {
 	sb.Grow(len(s))
 	for i := 0; i < len(s); i++ {
 		c := s[i]
-		if c == '[' || c == ']' || c == '<' || c == '>' {
+		// A `|` would let a reader that looks for tables first take the fence line for a table header.
+		if c == '[' || c == ']' || c == '<' || c == '>' || c == '|' {
 			continue
 		}
 		if c == '\t' {

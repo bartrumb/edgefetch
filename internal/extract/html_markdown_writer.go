@@ -703,7 +703,8 @@ func writeDefinitionTerms(html string) string {
 	}
 	return replacePairedHTMLElementsLinear(html, []string{"dt"}, func(_, _, _, inner string) string {
 		term := replaceHTMLTagsQuoteAwareLinear(inner, func(t scannedTag) string {
-			if t.tagNameLower == "span" {
+			switch t.tagNameLower {
+			case "span", "em", "i", "b", "strong":
 				return ""
 			}
 			return t.rawTag
@@ -716,6 +717,10 @@ func writeDefinitionTerms(html string) string {
 			return ""
 		}
 		term = strings.TrimPrefix(strings.TrimSuffix(term, "**"), "**")
+		if term == "" {
+			return ""
+		}
+		term = escapeUnescapedStarsForBoldTerm(term)
 		return "\n\n**" + term + "**\n\n"
 	}, maxHTMLScanChars, 1800)
 }

@@ -206,6 +206,29 @@
     "ok": false
   },
   {
+    "fixture": "ghost-html-multipara.json",
+    "case": "positive",
+    "ok": true,
+    "doc": {
+      "title": "Rich Markdown Posts in Ghost",
+      "description": "Multi-paragraph posts preserve structure, quotes, and links.",
+      "author": "Ghost Team",
+      "publishedTime": "2026-11-01T12:00:00Z",
+      "markdown": "# Rich Markdown Posts in Ghost\n\n- **Author**: Ghost Team\n- **Published**: 2026-11-01T12:00:00Z\n\nOpening paragraph with a [Ghost documentation link](https://ghost.org/docs/) for readers.\n\n\u003e *Blockquotes stay separated as Markdown quotes rather than merging into surrounding text.*\n\nClosing paragraph confirming multi-paragraph formatting survives intact.",
+      "records": [
+        {
+          "source": "newsletter-archives",
+          "title": "Rich Markdown Posts in Ghost",
+          "url": "https://ghost.org/changelog/rich-markdown-posts/"
+        }
+      ],
+      "total": 1,
+      "returned": 1,
+      "truncated": false
+    },
+    "damaged": "35126323d1afb392"
+  },
+  {
     "fixture": "ghost-io-rss.json",
     "case": "positive",
     "ok": true,
@@ -254,7 +277,7 @@
       "returned": 1,
       "truncated": false
     },
-    "damaged": "cbbd09944c38e54b"
+    "damaged": "cad79189d7f60620"
   },
   {
     "fixture": "html-fallback.json",

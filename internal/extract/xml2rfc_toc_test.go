@@ -58,3 +58,46 @@ func TestXMRFCSkipsTableOfContentsBlock(t *testing.T) {
 		}
 	}
 }
+
+func TestXML2RFCWithoutWrapperDropsHtmlCloseAndEscapesStarTerm(t *testing.T) {
+	html := `<!doctype html><html><head><title>RFC 9309: Robots Exclusion Protocol</title></head><body>` +
+		`<div id="internal-metadata"><dl id="identifiers"><dt>Stream:</dt><dd>IETF</dd></dl></div>` +
+		`<h1 id="rfcnum">RFC 9309</h1><h1 id="title">Robots Exclusion Protocol</h1>` +
+		`<section id="section-5.1"><h3 id="name-simple-example"><a href="#section-5.1">5.1. </a><a href="#name-simple-example">Simple Example</a></h3>` +
+		`<p>The following example shows:</p>` +
+		`<dl class="dlParallel" id="section-5.1-2">` +
+		`<dt id="section-5.1-2.1"> *:</dt><dd>A group that is relevant to all user agents without an explicit group.</dd>` +
+		`<dt id="section-5.1-2.2"><code>*</code>:</dt><dd>Inline code wildcard term.</dd>` +
+		`</dl></section>` +
+		`<script>const toc = document.getElementById("toc");</script>` +
+		`</body>` + "\n" + `</html>` + "\n"
+
+	_, md, _, ok := extractXML2RFCMarkdown(html, "https://www.rfc-editor.org/rfc/rfc9309.html", "")
+	if !ok {
+		t.Fatal("wrapperless xml2rfc path did not match")
+	}
+	if strings.Contains(md, "</html>") || strings.Contains(md, "&lt;/html>") {
+		t.Fatalf("wrapperless xml2rfc leaked closing html tag:\n%s", md)
+	}
+	if strings.Contains(md, "*****") {
+		t.Fatalf("wrapperless xml2rfc emitted unescaped star collision:\n%s", md)
+	}
+	if !strings.Contains(md, `**\***: A group that is relevant`) {
+		t.Fatalf("expected escaped star bold term, got:\n%s", md)
+	}
+	if !strings.Contains(md, "**`*`**: Inline code wildcard term.") {
+		t.Fatalf("expected inline code star term preserved, got:\n%s", md)
+	}
+
+	// Verify the generic HTML definition-term writer also escapes literal '*' terms.
+	genericHTML := `<!doctype html><html><head><title>Wildcard Docs</title></head><body><main>` +
+		`<h1>Wildcard Docs</h1><dl><dt>*</dt><dd>Matches all user agents in the configuration file.</dd>` +
+		`<dt>*.example.com</dt><dd>Matches subdomains of example.com cleanly.</dd></dl></main></body></html>`
+	doc := ExtractHTMLDocumentFull(genericHTML, FullExtractOptions{BaseURL: "https://example.com/docs"})
+	if strings.Contains(doc.Markdown, "*****") || strings.Contains(doc.Markdown, "***.example.com**") {
+		t.Fatalf("generic definition list emitted star collision:\n%s", doc.Markdown)
+	}
+	if !strings.Contains(doc.Markdown, `**\***`) || !strings.Contains(doc.Markdown, `**\*.example.com**`) {
+		t.Fatalf("generic definition list missing escaped star terms:\n%s", doc.Markdown)
+	}
+}

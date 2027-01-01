@@ -20,7 +20,7 @@ func extractXML2RFCMarkdown(rawHTML, baseURL, docTitle string) (title, md string
 	r := &rfcReader{html: body, baseURL: baseURL, inWrapper: inWrapper, seenLinks: make(map[string]bool)}
 	r.out.Grow(len(body) / 2)
 	scanHTMLTagsLinear(body, r.onTag, maxHTMLScanChars, false)
-	if r.pos < len(body) && !inWrapper {
+	if !r.stopped && r.pos < len(body) && !inWrapper {
 		r.onText(body[r.pos:])
 	}
 
@@ -91,6 +91,7 @@ type rfcReader struct {
 	html      string
 	baseURL   string
 	inWrapper bool
+	stopped   bool
 	pos       int // behind the last tag
 	divDepth  int
 
@@ -142,12 +143,14 @@ func (r *rfcReader) onTag(tag scannedTag) bool {
 		} else if tag.isClosing {
 			r.divDepth--
 			if r.divDepth <= 0 {
+				r.stopped = true
 				return false
 			}
 		}
 	}
 	switch {
-	case tag.isClosing && name == "body":
+	case tag.isClosing && (name == "body" || name == "html"):
+		r.stopped = true
 		return false
 	case r.skipDepth > 0:
 		r.skip(name, opens, tag.isClosing)
@@ -484,7 +487,7 @@ func (r *rfcReader) onTerm(opens, closes bool) {
 		if term != "" {
 			r.breakLine(1)
 			r.out.WriteString("**")
-			r.out.WriteString(term)
+			r.out.WriteString(escapeUnescapedStarsForBoldTerm(term))
 			r.out.WriteString("**: ")
 		}
 		r.needSpace = false
@@ -620,4 +623,85 @@ func (r *rfcReader) breakLine(n int) {
 	for ; n > 0; n-- {
 		r.out.WriteByte('\n')
 	}
+}
+
+// escapeUnescapedStarsForBoldTerm escapes literal '*' characters outside matched inline code spans and
+// Markdown link destinations so wrapping a definition term in `**...**` never collides into `*****`.
+func escapeUnescapedStarsForBoldTerm(term string) string {
+	if !strings.ContainsRune(term, '*') {
+		return term
+	}
+	var out strings.Builder
+	out.Grow(len(term) + 8)
+	n := len(term)
+	for i := 0; i < n; {
+		switch term[i] {
+		case '`':
+			runEnd := i
+			for runEnd < n && term[runEnd] == '`' {
+				runEnd++
+			}
+			ticks := runEnd - i
+			closeStart := -1
+			for j := runEnd; j < n; {
+				if term[j] != '`' {
+					j++
+					continue
+				}
+				cEnd := j
+				for cEnd < n && term[cEnd] == '`' {
+					cEnd++
+				}
+				if cEnd-j == ticks {
+					closeStart = cEnd
+					break
+				}
+				j = cEnd
+			}
+			if closeStart > 0 {
+				out.WriteString(term[i:closeStart])
+				i = closeStart
+			} else {
+				out.WriteString(term[i:runEnd])
+				i = runEnd
+			}
+		case ']':
+			if i+1 < n && term[i+1] == '(' {
+				depth := 1
+				j := i + 2
+				for j < n && depth > 0 {
+					if term[j] == '\\' && j+1 < n {
+						j += 2
+						continue
+					}
+					if term[j] == '(' {
+						depth++
+					} else if term[j] == ')' {
+						depth--
+					}
+					j++
+				}
+				out.WriteString(term[i:j])
+				i = j
+				continue
+			}
+			out.WriteByte(']')
+			i++
+		case '\\':
+			if i+1 < n {
+				out.WriteString(term[i : i+2])
+				i += 2
+			} else {
+				out.WriteByte('\\')
+				i++
+			}
+		case '*':
+			out.WriteString(`\*`)
+			i++
+		default:
+			out.WriteByte(term[i])
+			i++
+		}
+	}
+	return out.String()
 }

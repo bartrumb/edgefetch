@@ -200,11 +200,16 @@ export interface InteractParams {
   sessionId?: string;
   keepSession?: boolean;
   closeSession?: boolean;
-  transcript?: boolean;
+  includeScreenshots?: boolean;
   actions?: InteractAction[];
-  formats?: Array<'markdown' | 'html' | 'screenshot'>;
+  /** `transcript` asks for the captions of a video page; there is no separate `transcript` flag. */
+  formats?: Array<'markdown' | 'html' | 'rawHtml' | 'screenshot' | 'transcript'>;
   waitForMs?: number;
   waitSelector?: string;
+  maxChars?: number;
+  offset?: number;
+  blockTrackers?: boolean;
+  visibility?: 'public' | 'private';
   site?: string;
 }
 
@@ -372,15 +377,19 @@ export interface ArtifactSet {
   visibility?: 'private';
 }
 
-export interface CatalogParams {
-  url: string;
+export interface CatalogOptions {
   platform?: 'auto' | 'shopify' | 'woocommerce';
+  collection?: string;
+  country?: string;
   maxPages?: number;
   pauseMs?: number;
   sync?: boolean;
   visibility?: 'public' | 'private';
   [key: string]: unknown;
 }
+
+/** A catalog call names a shop by `url`, or an earlier run by `catalogId` to read more of its records. */
+export type CatalogParams = CatalogOptions & ({ url: string; catalogId?: string } | { catalogId: string; url?: string });
 
 export interface CatalogRecordsFilter {
   offset?: number;

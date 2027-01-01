@@ -4137,7 +4137,10 @@ func runCleanPresetHTML(preset string, ctx *htmlReadContext, fallbackTitle strin
 			}
 			if !fromPre {
 				lowLine := strings.ToLower(fullTrim)
-				if lowLine == "</html>" || lowLine == "<html>" || lowLine == "</body>" || lowLine == "<body>" {
+				switch lowLine {
+				case "</html>", "<html>", "</body>", "<body>",
+					"&lt;/html>", "&lt;html>", "&lt;/body>", "&lt;body>",
+					"&lt;/html&gt;", "&lt;html&gt;", "&lt;/body&gt;", "&lt;body&gt;":
 					continue
 				}
 				cleanedLines = append(cleanedLines, rTrim)

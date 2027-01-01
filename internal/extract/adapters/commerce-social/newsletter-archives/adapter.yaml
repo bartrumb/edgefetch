@@ -1469,13 +1469,10 @@ htmlRoutes:
           cssHtmlToMd:
             - .gh-content
           steps:
-            - op: when
-              when:
-                var: ldBody200
-                op: truthy
-                not: true
-            - op: plainField
+            - op: stripLeadingH1
+            - op: truncate
               maxChars: 12000
+              ellipsis: ""
           markdownFormatted: true
         sp120_0:
           coalesceVars:
@@ -1487,16 +1484,14 @@ htmlRoutes:
                 num: 120
           markdownFormatted: true
         sp1:
-          cssText:
+          cssHtmlToMd:
             - .post-content
           steps:
-            - op: when
-              when:
-                var: ldBody200
-                op: truthy
-                not: true
-            - op: plainField
+            - op: stripLeadingH1
+            - op: truncate
               maxChars: 12000
+              ellipsis: ""
+          markdownFormatted: true
         sp120_1:
           coalesceVars:
             - sp1
@@ -1505,17 +1500,16 @@ htmlRoutes:
               when:
                 op: lenGte
                 num: 120
+          markdownFormatted: true
         sp2:
-          cssText:
+          cssHtmlToMd:
             - .newsletter-body
           steps:
-            - op: when
-              when:
-                var: ldBody200
-                op: truthy
-                not: true
-            - op: plainField
+            - op: stripLeadingH1
+            - op: truncate
               maxChars: 12000
+              ellipsis: ""
+          markdownFormatted: true
         sp120_2:
           coalesceVars:
             - sp2
@@ -1524,6 +1518,7 @@ htmlRoutes:
               when:
                 op: lenGte
                 num: 120
+          markdownFormatted: true
         ct0:
           cssText:
             - article
@@ -1643,8 +1638,33 @@ htmlRoutes:
           whenVars:
             - selNotTitle
           markdownFormatted: true
+        richBody:
+          coalesceVars:
+            - sp120_0
+            - sp120_1
+            - sp120_2
+          markdownFormatted: true
+        richNotTitle:
+          coalesceVars:
+            - richBody
+          steps:
+            - op: trimPrefix
+              prefix: "# "
+            - op: trim
+            - op: when
+              when:
+                op: equals
+                valueVar: title
+                ignoreCase: true
+                not: true
+        richClean:
+          template: "{richBody}"
+          whenVars:
+            - richNotTitle
+          markdownFormatted: true
         body:
           coalesceVars:
+            - richClean
             - ldBody200
             - selClean
             - ldBody

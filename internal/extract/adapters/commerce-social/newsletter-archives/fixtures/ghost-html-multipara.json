@@ -1,0 +1,12 @@
+{
+  "adapterId": "newsletter-archives",
+  "mode": "html",
+  "inputUrl": "https://ghost.org/changelog/rich-markdown-posts/",
+  "mockPayload": "<!doctype html><html><head><title>Rich Markdown Posts in Ghost</title><meta name=\"generator\" content=\"Ghost 6.0\" /><script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"Article\",\"headline\":\"Rich Markdown Posts in Ghost\",\"description\":\"Multi-paragraph posts preserve structure, quotes, and links.\",\"author\":{\"name\":\"Ghost Team\"},\"datePublished\":\"2026-11-01T12:00:00Z\",\"articleBody\":\"Flattened JSON-LD fallback text that lacks paragraphs and links and is longer than two hundred characters so we verify the rich HTML body takes precedence over plain JSON-LD articleBody when a dedicated content container exists.\"}</script></head><body><article><h1>Rich Markdown Posts in Ghost</h1><div class=\"gh-content\"><p>Opening paragraph with a <a href=\"https://ghost.org/docs/\">Ghost documentation link</a> for readers.</p><blockquote><p><em>Blockquotes stay separated as Markdown quotes rather than merging into surrounding text.</em></p></blockquote><p>Closing paragraph confirming multi-paragraph formatting survives intact.</p></div></article></body></html>",
+  "expectTitleIncludes": "Rich Markdown Posts in Ghost",
+  "expectMarkdownIncludes": [
+    "[Ghost documentation link](https://ghost.org/docs/)",
+    "> *Blockquotes stay separated as Markdown quotes rather than merging into surrounding text.*",
+    "Closing paragraph confirming multi-paragraph formatting survives intact."
+  ]
+}

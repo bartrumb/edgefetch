@@ -57,6 +57,7 @@ import { buildCanonicalMcpToolSchemas, MCP_TOOL_SCHEMAS } from './support/mcp-to
 import { handleMcpRequest } from '../src/mcp.ts';
 import { type McpServerDeps } from '../src/mcp-call.ts';
 import { buildOpenApiSpec, sanitizeOpenApiOrigin } from '../src/openapi.ts';
+import openApiDocument from '../openapi.json';
 import { ADMIN_COOKIE_NAME, OAUTH_SQLITE_SCHEMA, authorizeMcpRequest, createAdminSessionValue, createSqliteOAuthStore, handleOAuthRoute, isTrustedMcpBrowserOrigin, oauthCorsHeaders, readCookie, runWithCallerAuthContext, verifyAdminSessionCookie } from '../src/oauth.ts';
 import { type OAuthStore, type SqlStorageLike } from '../src/oauth/types.ts';
 import {
@@ -5240,6 +5241,36 @@ test('activity log, admin, compatibility routes, storage and ingest', async () =
       })).status,
       200,
     );
+    const jsonPage = await handleArtifactGetRequest({
+      request: new Request('https://hub/v1/artifacts/' + goodBlobSha + '?content=raw&format=json'),
+      url: new URL('https://hub/v1/artifacts/' + goodBlobSha + '?content=raw&format=json'),
+      blobSha256: goodBlobSha,
+      bucket: bucket as unknown as R2Bucket,
+    });
+    const jsonPageBody = (await jsonPage.json()) as Record<string, unknown>;
+    for (const key of openApiDocument.components.schemas.ArtifactPageResponse.required) {
+      assert.ok(key in jsonPageBody, `the JSON artifact page lacks ${key}, which openapi.json requires`);
+    }
+    assert.equal(jsonPageBody.ok, true);
+    assert.equal(jsonPageBody.blobSha256, goodBlobSha);
+    assert.equal(jsonPageBody.format, 'raw');
+    for (const [query, error] of [
+      ['content=RAW&format=json', 'invalid_content'],
+      ['content=json', 'invalid_content'],
+      ['format=yaml', 'invalid_format'],
+      ['content=raw&format=html', 'invalid_format'],
+    ] as const) {
+      const refused = await handleArtifactGetRequest({
+        request: new Request('https://hub/v1/artifacts/' + goodBlobSha + '?' + query),
+        url: new URL('https://hub/v1/artifacts/' + goodBlobSha + '?' + query),
+        blobSha256: goodBlobSha,
+        bucket: bucket as unknown as R2Bucket,
+      });
+      assert.equal(refused.status, 400, query);
+      const refusedBody = (await refused.json()) as { error?: string; message?: string };
+      assert.equal(refusedBody.error, error, query);
+      assert.ok(refusedBody.message, query);
+    }
     assert.equal(
       (await handleArtifactGetRequest({
         request: new Request('https://hub/v1/artifacts/' + expRowSha),

@@ -101,6 +101,55 @@ func Cut(total, offset, limit int, splits func(i int) bool) Page {
 	return p
 }
 
+// Refusals of a content or format parameter that names nothing the hubs serve.
+var (
+	InvalidContent = callerinput.Refusal{Status: 400, Code: "invalid_content", Message: "content must be raw or markdown."}
+	InvalidFormat  = callerinput.Refusal{Status: 400, Code: "invalid_format", Message: "format must be json, text, raw or markdown."}
+)
+
+// ContentChoice is what the content and format parameters of GET /v1/artifacts/<id> ask for.
+type ContentChoice struct {
+	// Form is "raw", "markdown", or empty for the form the artifact was stored in.
+	Form string
+	// JSON is true when format asks for a JSON reply.
+	JSON bool
+}
+
+// ReadContentChoice reads the content and format parameters, where an empty value is an absent one. content names the
+// form of the text. format names the encoding of the reply (json or text) or, for callers from before content
+// existed, the form of the text; content wins when both name a form. Any other value is refused, so that a caller
+// is never handed one form of an artifact labelled as another.
+func ReadContentChoice(content, format string) (ContentChoice, *callerinput.Refusal) {
+	content, format = strings.TrimSpace(content), strings.TrimSpace(format)
+	var choice ContentChoice
+	switch format {
+	case "", "text":
+	case "json":
+		choice.JSON = true
+	case "raw", "markdown":
+		choice.Form = format
+	default:
+		return ContentChoice{}, &InvalidFormat
+	}
+	switch content {
+	case "":
+	case "raw", "markdown":
+		choice.Form = content
+	default:
+		return ContentChoice{}, &InvalidContent
+	}
+	return choice, nil
+}
+
+// StoredForm reduces a requested format to the form of text it names: "raw", "markdown", or empty for any other value.
+func StoredForm(format string) string {
+	switch f := strings.ToLower(strings.TrimSpace(format)); f {
+	case "raw", "markdown":
+		return f
+	}
+	return ""
+}
+
 // HTTPRequest holds the query parameters and caller metadata of GET /v1/artifacts/<id>.
 type HTTPRequest struct {
 	BlobSHA256 string            `json:"blobSha256"`
@@ -162,11 +211,14 @@ func OpenHTTP(req HTTPRequest) HTTPPlan {
 		return refuse(400, "invalid_blob_sha256")
 	}
 	retention := oneOf("retention", "stored", "transient")
-	format := oneOf("content", "markdown", "raw")
-	if format == "" {
-		format = oneOf("format", "markdown", "raw")
+	choice, refusal := ReadContentChoice(req.Query["content"], req.Query["format"])
+	if refusal != nil {
+		plan := refuse(refusal.Status, refusal.Code)
+		plan.Body["message"] = refusal.Message
+		return plan
 	}
-	wantsJSON := req.Query["format"] == "json" || strings.Contains(strings.ToLower(req.Accept), "application/json")
+	format := choice.Form
+	wantsJSON := choice.JSON || strings.Contains(strings.ToLower(req.Accept), "application/json")
 	parseNum := func(name string) *float64 {
 		raw, present := req.Query[name]
 		if !present {

@@ -135,10 +135,9 @@ func (s *Server) readArtifactPage(_ context.Context, req ArtifactSliceRequest) (
 		}
 	}
 	storedFormat, _ := pg["format"].(string)
-	fmtOut := firstNonEmpty(req.Format, storedFormat, "markdown")
+	fmtOut := firstNonEmpty(storedFormat, "markdown")
 	var reqFmt, fmtFallback string
 	if storedFormat == "raw" {
-		fmtOut = "raw"
 		if req.Format == "markdown" {
 			reqFmt = "markdown"
 			fmtFallback = "raw_no_derived_markdown"

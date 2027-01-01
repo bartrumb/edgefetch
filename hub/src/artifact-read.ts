@@ -539,7 +539,7 @@ export async function handleArtifactGetRequest(params: {
   });
   if (!out.ok) return fail(out);
   const { page } = out;
-  if (opened.wantsJson) return json(200, page);
+  if (opened.wantsJson) return json(200, { ok: true, ...page });
   const { headers } = callCoreWasm<{ headers: Record<string, string> }>('artifact_http_headers', {
     blobSha256,
     cacheControl: opened.cacheControl,

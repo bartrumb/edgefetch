@@ -199,9 +199,14 @@ output ends up in a language model's context or in somebody's Markdown renderer.
   each opening tag. Fuzz tests have found quadratic cases in code that looked harmless.
 - The Markdown sanitizer runs on whole documents and again on page slices. A slice can begin inside a code fence,
   where text that was inert becomes live HTML. Read slices through `SanitizeMarkdownPageSlice`; do not cut the string
-  yourself. In Markdown format, raw `<` is escaped as `&lt;` outside fenced code blocks (including inside inline code
-  spans) to prevent CommonMark renderer XSS disagreements; callers needing unescaped inline generics or tags can read
-  artifacts with `format: "raw"`.
+  yourself. In Markdown format, raw `<` is escaped as `&lt;` outside fenced code blocks. Inside an inline code span it
+  stays raw only where every Markdown renderer finds the same span: each line, and each table cell of a line, of the
+  paragraph pairs all of its own backtick runs, no backslash stands before a run of two or more, and no backtick can
+  belong to a link destination, title, label or definition; a span that ends inside `[...]` counts as part of a label.
+  Otherwise every `<` in the paragraph is escaped, as it is in a paragraph that a page slice cuts. The first line of a
+  code fence keeps no `|`, because a renderer that looks for tables first would read the code as Markdown. Renderers
+  are the judge of these rules, not the sanitizer's own model: the hub test `sanitized-markdown-rendering` renders the
+  output with three of them. Callers needing unescaped text can read artifacts with `format: "raw"`.
 
 Adapters are YAML files that say how to read one site, usually by mapping a page URL to the site's public JSON. They
 live in `internal/extract/adapters/`, one directory each.

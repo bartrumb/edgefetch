@@ -204,7 +204,8 @@ func cleanFenceInfoStringLinear(rawInfo string) string {
 	sb.Grow(len(s))
 	for i := 0; i < len(s); i++ {
 		c := s[i]
-		if c == '[' || c == ']' || c == '<' || c == '>' {
+		// A `|` would let a reader that looks for tables first take the fence line for a table header.
+		if c == '[' || c == ']' || c == '<' || c == '>' || c == '|' {
 			continue
 		}
 		if c == '\t' {
@@ -1597,7 +1598,10 @@ func stashMarkdownInlineCodeSpansLinear(prose string, stash *[]string) string {
 			paraEnd = tickPos + nextSep
 		}
 		para := prose[paraStart:paraEnd]
-		if strings.IndexByte(para, '<') >= 0 || strings.IndexByte(para, '&') >= 0 || strings.Contains(para, ":::") {
+		// A backtick that a reader may take as part of a link title or label pairs differently there, so such a
+		// paragraph keeps no span out of the tag stripping below.
+		if (strings.IndexByte(para, '<') >= 0 || strings.IndexByte(para, '&') >= 0 || strings.Contains(para, ":::")) &&
+			!scanChunkCodeSpans(para).inLinkTail {
 			if modPara, paraChanged := stashMarkdownInlineCodeSpansPara(para, stash); paraChanged {
 				if !docChanged {
 					outDoc.Grow(nProse + 32)

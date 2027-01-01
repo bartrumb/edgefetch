@@ -6,26 +6,41 @@ import (
 )
 
 // SanitizeMarkdownPageSliceUTF16 is SanitizeMarkdownPageSlice for an offset in UTF-16 code units, as JavaScript counts
-// them.
+// them, and for a caller that passes only the part of the document up to the page's first line. following is the text
+// right after the page, as much of it as shows whether a blank line comes next (empty at the end of the document); nil
+// when the caller does not know it.
 func SanitizeMarkdownPageSliceUTF16(
 	rawFullMD string,
 	utf16Offset int,
 	rawSliceInput string,
+	following *string,
 	allowPdfPageMarkers bool,
 	checkpoints []MarkdownSliceCheckpoint,
 ) string {
 	byteOff := UTF16OffsetToByteOffset(rawFullMD, utf16Offset)
-	return SanitizeMarkdownPageSlice(rawFullMD, byteOff, rawSliceInput, allowPdfPageMarkers, checkpoints)
+	return sanitizePageOfDocument(rawFullMD, byteOff, rawSliceInput, following, allowPdfPageMarkers, checkpoints)
 }
 
 // SanitizeMarkdownPageSlice makes one page of a long document safe to show by itself. rawSliceInput is the page and
 // safeOffset the byte offset in rawFullMD where it starts. A page can start inside a code block or in the middle of a
-// line, so the document before it decides how its first line is read. checkpoints, in ascending order, save reading the
-// document from the start.
+// line, so the document before it decides how its first line is read. A page that starts or ends between two blank
+// lines does not show whole code spans there, so every `<` in that part is escaped. checkpoints, in ascending order,
+// save reading the document from the start.
 func SanitizeMarkdownPageSlice(
 	rawFullMD string,
 	safeOffset int,
 	rawSliceInput string,
+	allowPdfPageMarkers bool,
+	checkpoints []MarkdownSliceCheckpoint,
+) string {
+	return sanitizePageOfDocument(rawFullMD, safeOffset, rawSliceInput, nil, allowPdfPageMarkers, checkpoints)
+}
+
+func sanitizePageOfDocument(
+	rawFullMD string,
+	safeOffset int,
+	rawSliceInput string,
+	following *string,
 	allowPdfPageMarkers bool,
 	checkpoints []MarkdownSliceCheckpoint,
 ) string {
@@ -43,6 +58,7 @@ func SanitizeMarkdownPageSlice(
 	if page.text == "" {
 		return ""
 	}
+	page.cutFirstChunk, page.cutLastChunk = doc.cutsChunksOf(page.text, following)
 	if doc.offset > 0 && doc.text != "" {
 		page.continueFrom(doc)
 	}
@@ -86,6 +102,50 @@ func newSlicedDocument(raw string, offset int, checkpoints []MarkdownSliceCheckp
 	return slicedDocument{text: text, offset: min(offset, len(text)), checkpoints: checkpoints}
 }
 
+// cutsChunksOf reports whether a page that starts at the document's offset begins, and whether it ends, inside a chunk
+// (the text between blank lines). following is the text after the page when the document does not hold it. A page
+// whose end is not known counts as cut there.
+func (d slicedDocument) cutsChunksOf(page string, following *string) (first, last bool) {
+	first = d.offset > 0 && !isChunkBoundary(d.text[:d.offset], page)
+	switch {
+	case following != nil:
+		after, _ := normalizeSliceLineEndingsSlice(stripHiddenCharacters(*following))
+		last = !isChunkBoundary(page, after)
+	case strings.HasPrefix(d.text[d.offset:], page):
+		last = !isChunkBoundary(page, d.text[d.offset+len(page):])
+	default:
+		last = true
+	}
+	return first, last
+}
+
+// isChunkBoundary reports whether a blank line, or an end of the text, separates before from after.
+func isChunkBoundary(before, after string) bool {
+	if before == "" || after == "" {
+		return true
+	}
+	newlines := 0
+	for i := len(before) - 1; i >= 0 && newlines < 2; i-- {
+		switch before[i] {
+		case '\n':
+			newlines++
+		case ' ', '\t', '\r':
+		default:
+			i = 0
+		}
+	}
+	for i := 0; i < len(after) && newlines < 2; i++ {
+		switch after[i] {
+		case '\n':
+			newlines++
+		case ' ', '\t', '\r':
+		default:
+			i = len(after)
+		}
+	}
+	return newlines >= 2
+}
+
 // firstLine returns the position of the line in which the page starts, and the state of the fence recognizer there.
 func (d slicedDocument) firstLine() (pos int, state mdFenceRecognizerState) {
 	state.prevLineWasASCIIBlank = true
@@ -118,6 +178,8 @@ type markdownPage struct {
 	text           string
 	fence          RecognizeMarkdownFencesOptions // how the page starts: in prose or in a code block
 	needsBlankLine bool                           // what comes before the page must not run into its first line
+	cutFirstChunk  bool                           // the page starts inside a chunk of the document
+	cutLastChunk   bool                           // the page ends inside a chunk of the document
 }
 
 // continueFrom sets how the page starts and changes the rest of a broken line so that it reads as it did in doc.
@@ -188,17 +250,17 @@ func (p *markdownPage) sanitize(allowPdfPageMarkers bool) string {
 
 	// Sanitize before closing a cut-off trailing inline code span so `<` inside the
 	// truncated span is escaped fail-closed before closeCodeSpan appends the missing backticks.
-	out := sanitizeSliceSegmentsSlice(segments, allowPdfPageMarkers)
+	out := p.sanitizeSegments(segments, allowPdfPageMarkers)
 	_, segments = RecognizeAndHardenMarkdownFences(out, p.fence)
 	last := len(segments) - 1
 	if last >= 0 && last%2 == 0 { // the page ends in prose
 		if closed := closeCodeSpan(segments[last]); closed != segments[last] {
 			segments[last] = closed
 			_, segments = RecognizeAndHardenMarkdownFences(strings.Join(segments, ""), p.fence)
-			out = sanitizeSliceSegmentsSlice(segments, allowPdfPageMarkers)
+			out = p.sanitizeSegments(segments, allowPdfPageMarkers)
 			if strings.Contains(out, "```") || strings.Contains(out, "~~~") {
 				_, segments = RecognizeAndHardenMarkdownFences(out, p.fence)
-				out = sanitizeSliceSegmentsSlice(segments, allowPdfPageMarkers)
+				out = p.sanitizeSegments(segments, allowPdfPageMarkers)
 			}
 			return out
 		}
@@ -206,7 +268,7 @@ func (p *markdownPage) sanitize(allowPdfPageMarkers bool) string {
 	if strings.Contains(out, "```") || strings.Contains(out, "~~~") {
 		// Sanitizing the prose can make or break a fence.
 		_, segments = RecognizeAndHardenMarkdownFences(out, p.fence)
-		out = sanitizeSliceSegmentsSlice(segments, allowPdfPageMarkers)
+		out = p.sanitizeSegments(segments, allowPdfPageMarkers)
 	}
 	return out
 }
@@ -452,7 +514,8 @@ func countMarkdownFenceLines(s string) int {
 	return count
 }
 
-func sanitizeSliceSegmentsSlice(segs []string, allowPdfPageMarkers bool) string {
+// sanitizeSegments cleans the prose segments (the even ones) of a page and leaves its code blocks as they are.
+func (p *markdownPage) sanitizeSegments(segs []string, allowPdfPageMarkers bool) string {
 	var sb strings.Builder
 	total := 0
 	for _, s := range segs {
@@ -467,7 +530,8 @@ func sanitizeSliceSegmentsSlice(segs []string, allowPdfPageMarkers bool) string 
 		cleanProse := stripInvisibleSmugglingChars(seg)
 		cleanProse = escapeGfmTaskListCheckboxesLinear(cleanProse)
 		cleanProse = neutralizeAllUnsafeMarkdownLinksLinear(cleanProse)
-		cleanProse = escapeResidualLtPreservingCodeSpansLinear(cleanProse, allowPdfPageMarkers)
+		cleanProse = escapeResidualLtInChunks(cleanProse, allowPdfPageMarkers,
+			p.cutFirstChunk && idx == 0, p.cutLastChunk && idx == len(segs)-1)
 		sb.WriteString(cleanProse)
 	}
 	return sb.String()

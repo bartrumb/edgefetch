@@ -741,6 +741,14 @@ func sanitizeMarkdownPageSlice(fullMD string, safeOffset int, rawSlice string, a
 		}
 	}
 
+	// The page is a window of fullMD; a chunk that the window cuts has every `<` escaped.
+	cutFirst, cutLast := true, true
+	if safeOffset >= 0 && safeOffset <= len(fullMD) && strings.HasPrefix(fullMD[safeOffset:], rawSlice) {
+		end := safeOffset + len(rawSlice)
+		cutFirst = !isChunkBoundary(fullMD[:safeOffset], fullMD[safeOffset:])
+		cutLast = !isChunkBoundary(fullMD[:end], fullMD[end:])
+	}
+
 	_, segs := recognizeAndHardenMarkdownFences(reconstructed, true)
 	if len(segs) > 0 && (len(segs)-1)%2 == 0 {
 		if closedLast, changed := closeUnclosedInlineCodeInFinalProse(segs[len(segs)-1]); changed {
@@ -757,7 +765,7 @@ func sanitizeMarkdownPageSlice(fullMD string, safeOffset int, rawSlice string, a
 		p := stripInvisibleSmugglingChars(seg)
 		p = escapeGfmTaskListCheckboxesLinear(p)
 		p = neutralizeAllUnsafeMarkdownLinksLinear(p)
-		p = escapeResidualLtPreservingCodeSpansLinear(p, allowPdfPageMarkers)
+		p = escapeResidualLtInChunks(p, allowPdfPageMarkers, cutFirst && idx == 0, cutLast && idx == len(segs)-1)
 		p = escapePostStripProseFences(p)
 		segs[idx] = p
 	}
@@ -771,7 +779,7 @@ func sanitizeMarkdownPageSlice(fullMD string, safeOffset int, rawSlice string, a
 			}
 			p := stripInvisibleSmugglingChars(seg)
 			p = neutralizeAllUnsafeMarkdownLinksLinear(p)
-			p = escapeResidualLtPreservingCodeSpansLinear(p, allowPdfPageMarkers)
+			p = escapeResidualLtInChunks(p, allowPdfPageMarkers, cutFirst && idx == 0, cutLast && idx == len(reSegs)-1)
 			p = escapePostStripProseFences(p)
 			reSegs[idx] = p
 		}

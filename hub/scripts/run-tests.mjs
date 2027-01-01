@@ -121,6 +121,7 @@ const suiteSpecs = [
   ['test/fetch-fallbacks.test.ts', 'fetch-fallbacks.test.mjs'],
   ['test/large-adapter-pages.test.ts', 'large-adapter-pages.test.mjs'],
   ['test/markup-neutralization.test.ts', 'markup-neutralization.test.mjs'],
+  ['test/sanitized-markdown-rendering.test.ts', 'sanitized-markdown-rendering.test.mjs'],
   ['test/mcp-community-servers.test.ts', 'mcp-community-servers.test.mjs'],
   ['test/official-api-keys.test.ts', 'official-api-keys.test.mjs'],
   ['test/official-api-requests.test.ts', 'official-api-requests.test.mjs'],

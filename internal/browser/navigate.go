@@ -216,30 +216,47 @@ func navigateAndWait(
 		return 0, nil, rErr
 	}
 	if status == 0 && navOut.LoaderID != "" {
-		status = navigationTimingStatus(ctx, cdp, sessionID)
+		status = navigationTimingStatus(ctx, cdp, sess, sessionID)
 	}
 	return status, hdrs, nil
 }
 
-// navigationTimingStatus asks the page for the HTTP status of its own load. Chrome's response event can be missed on
-// a busy connection; its navigation timing entry keeps the status. 0 means the browser does not know it.
-func navigationTimingStatus(ctx context.Context, cdp *cdpConn, sessionID string) int {
-	var out struct {
-		Result struct {
-			Value json.RawMessage `json:"value"`
-		} `json:"result"`
+// navigationTimingStatus asks the browser for the HTTP status of the page's own load. Chrome's response event can be
+// missed on a busy connection; its navigation timing entry keeps the status. The question is put in the isolated world,
+// where the page's scripts cannot replace `performance`. 0 means the status is not known.
+func navigationTimingStatus(ctx context.Context, cdp *cdpConn, sess *retainedSession, sessionID string) int {
+	if sess == nil {
+		return 0
 	}
 	qctx, cancel := context.WithTimeout(ctx, 2*time.Second)
 	defer cancel()
-	if err := cdp.call(qctx, sessionID, "Runtime.evaluate", map[string]any{
-		"expression":    `performance.getEntriesByType("navigation")[0]?.responseStatus ?? 0`,
-		"returnByValue": true,
-	}, &out); err != nil {
-		return 0
+	ask := func(forceNewWorld bool) (int, error) {
+		ctxID, err := sess.ensureIsolatedWorld(qctx, cdp, sessionID, "", forceNewWorld)
+		if err != nil {
+			return 0, nil
+		}
+		var out struct {
+			Result struct {
+				Value json.RawMessage `json:"value"`
+			} `json:"result"`
+		}
+		if err := cdp.call(qctx, sessionID, "Runtime.evaluate", map[string]any{
+			"expression":    `performance.getEntriesByType("navigation")[0]?.responseStatus ?? 0`,
+			"returnByValue": true,
+			"contextId":     ctxID,
+		}, &out); err != nil {
+			return 0, err
+		}
+		status := 0
+		if json.Unmarshal(out.Result.Value, &status) != nil || status < 100 || status > 599 {
+			return 0, nil
+		}
+		return status, nil
 	}
-	status := 0
-	if json.Unmarshal(out.Result.Value, &status) != nil || status < 100 || status > 599 {
-		return 0
+	status, err := ask(false)
+	if err != nil && (strings.Contains(err.Error(), "Cannot find context") || strings.Contains(err.Error(), "Execution context")) {
+		// The world went with the document it was made for; the committed one gets a new world.
+		status, _ = ask(true)
 	}
 	return status
 }

@@ -230,3 +230,71 @@ func TestRobotsBypassRejectsBareStarAndAllowsExplicitStrictRobots(t *testing.T) 
 		t.Fatalf("expected unallowlisted strict_robots host to fail with strict-robots host message, got %+v", decExplicitDenied)
 	}
 }
+
+// An entry also covers its subdomains. A domain whose subdomains belong to unrelated tenants is refused in every form an
+// entry can arrive in: typed by the owner, set at startup, read back from storage, or sent to a node with a job.
+func TestRobotsBypassRefusesDomainsThatCoverOtherTenants(t *testing.T) {
+	for _, tc := range []struct{ entry, tenantURL string }{
+		// Parents of Public Suffix List private rules.
+		{"amazonaws.com", "https://other-bucket.s3.amazonaws.com/private/x"},
+		{"*.amazonaws.com", "https://abc123.execute-api.us-east-1.amazonaws.com/prod"},
+		{"windows.net", "https://otheraccount.blob.core.windows.net/c/x"},
+		{"core.windows.net", "https://otheraccount.blob.core.windows.net/c/x"},
+		{"on.aws", "https://abc.lambda-url.us-east-1.on.aws/"},
+		// Platforms the Public Suffix List does not name.
+		{"wordpress.com", "https://anyblog.wordpress.com/"},
+		{"azure.com", "https://tenant.eastus.cloudapp.azure.com/"},
+		{"tumblr.com", "https://anyblog.tumblr.com/"},
+		{"googleusercontent.com", "https://anyone.googleusercontent.com/x"},
+		{"substack.com", "https://anyone.substack.com/p/x"},
+		{"ampproject.org", "https://example-com.cdn.ampproject.org/c/x"},
+		{"googleapis.com", "https://storage.googleapis.com/other-bucket/x"},
+		// Names one step above the tenants of such a platform.
+		{"eastus.cloudapp.azure.com", "https://tenant.eastus.cloudapp.azure.com/"},
+		{"files.wordpress.com", "https://anyblog.files.wordpress.com/2026/01/x.jpg"},
+		{"lightning.force.com", "https://anyorg.lightning.force.com/"},
+		{"my.salesforce.com", "https://anyorg.my.salesforce.com/"},
+	} {
+		if canon, hErr := ValidateAdminRobotsBypassHost(tc.entry, false); hErr == nil || hErr.Error != "public_suffix_not_allowed" {
+			t.Errorf("%s: owner entry accepted as %q (err %+v)", tc.entry, canon, hErr)
+		}
+		if got := NormalizeStartupRobotsBypassHosts([]string{tc.entry}); len(got) != 0 {
+			t.Errorf("%s: startup entry kept as %v", tc.entry, got)
+		}
+		stored := fmt.Sprintf(`{"hosts":[%q]}`, strings.TrimPrefix(tc.entry, "*."))
+		if view := BuildRobotsBypassView([]string{tc.entry}, ParseStoredRobotsBypassRecord(stored, false)); len(view.EffectiveHosts) != 0 {
+			t.Errorf("%s: effective hosts %v", tc.entry, view.EffectiveHosts)
+		}
+		if got := SanitizeDispatchedRobotsBypassHosts([]string{tc.entry}, false); len(got) != 0 {
+			t.Errorf("%s: dispatched entry kept as %v", tc.entry, got)
+		}
+		// A list that was stored before the entry was refused must not match either.
+		if IsRobotsBypassHostAllowed(tc.tenantURL, []string{tc.entry}) {
+			t.Errorf("%s: still lets %s skip robots.txt", tc.entry, tc.tenantURL)
+		}
+		body := fmt.Sprintf(`{"options":{"respectRobots":false},"requests":[{"url":%q}]}`, tc.tenantURL)
+		if dec := CheckCallRobotsBypassPolicy(body, []string{tc.entry}); dec.OK {
+			t.Errorf("%s: call for %s allowed: %+v", tc.entry, tc.tenantURL, dec)
+		}
+	}
+
+	// A site of the owner's own is still accepted, with its subdomains, and so is one tenant's own name on a platform
+	// that the Public Suffix List does not name.
+	for entry, covered := range map[string]string{
+		"owned-example.com":              "https://docs.owned-example.com/a",
+		"docs.owned-example.com":         "https://api.docs.owned-example.com/a",
+		"myblog.wordpress.com":           "https://myblog.wordpress.com/2026/post",
+		"myvm.eastus.cloudapp.azure.com": "https://myvm.eastus.cloudapp.azure.com/status",
+	} {
+		canon, hErr := ValidateAdminRobotsBypassHost(entry, false)
+		if hErr != nil || canon != entry {
+			t.Errorf("%s: got %q, %+v", entry, canon, hErr)
+		}
+		if !IsRobotsBypassHostAllowed(covered, []string{entry}) {
+			t.Errorf("%s: does not cover %s", entry, covered)
+		}
+	}
+	if IsRobotsBypassHostAllowed("https://otherblog.wordpress.com/", []string{"myblog.wordpress.com"}) {
+		t.Error("one tenant's entry covers another tenant")
+	}
+}

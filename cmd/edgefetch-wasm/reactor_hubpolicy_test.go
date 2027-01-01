@@ -92,6 +92,21 @@ func TestRobotsBypassWasmOps(t *testing.T) {
 	if setWild["ok"] != false || setWild["status"] != float64(400) {
 		t.Fatalf("expected bare * rejected in robots_bypass_set, got %+v", setWild)
 	}
+	// The Worker has no host rules of its own: a domain whose subdomains belong to other tenants is refused by these ops.
+	if res := callHubPolicyOp(t, "robots_bypass_set", map[string]any{"hosts": []string{"amazonaws.com"}, "actor": "owner", "nowMs": 101}); res["ok"] != false || res["error"] != "public_suffix_not_allowed" {
+		t.Fatalf("expected amazonaws.com refused in robots_bypass_set, got %+v", res)
+	}
+	tenants := callHubPolicyOp(t, "robots_bypass_merge", map[string]any{"envRaw": "*.wordpress.com, windows.net", "storedJson": `{"hosts":["amazonaws.com"]}`})
+	if eff, _ := tenants["effectiveHosts"].([]any); len(eff) != 0 {
+		t.Fatalf("expected no effective hosts, got %+v", tenants)
+	}
+	chkTenant := callHubPolicyOp(t, "robots_bypass_check_call", map[string]any{
+		"rawBody":   `{"options":{"respectRobots":false},"requests":[{"url":"https://other-bucket.s3.amazonaws.com/x"}]}`,
+		"allowlist": []string{"amazonaws.com"},
+	})
+	if chkTenant["ok"] != false {
+		t.Fatalf("expected check_call refused for a tenant of amazonaws.com, got %+v", chkTenant)
+	}
 	chk := callHubPolicyOp(t, "robots_bypass_check_call", map[string]any{
 		"rawBody":   `{"options":{"respectRobots":false},"requests":[{"url":"https://sub.dyn.owned.com/x"}]}`,
 		"allowlist": []string{"dyn.owned.com"},

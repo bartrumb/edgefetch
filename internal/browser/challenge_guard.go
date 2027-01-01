@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"mime"
 	"net/http"
 	"net/url"
@@ -35,9 +36,9 @@ type blockedChallenge struct {
 }
 
 // fetchPatterns returns the Fetch.enable patterns. Top-level and child Document responses are always paused, so a page
-// that passes its own browser check (a proof of work, for example) is refused before its script can run; requests are
-// paused only when origin-scoped headers or tracker blocking need them, and Document requests alone when they are
-// signed (signDocs). Fetch.enable replaces the earlier patterns, so every call must list all of them.
+// that passes its own browser check (a proof of work, for example) is refused before its script can run; all requests
+// are paused when robots.txt checks, origin-scoped headers or tracker blocking need them, and Document requests alone
+// when they are only signed (signDocs). Fetch.enable replaces the earlier patterns, so every call must list all of them.
 func fetchPatterns(withRequests, signDocs bool) []map[string]any {
 	doc := map[string]any{"urlPattern": "*", "resourceType": "Document", "requestStage": "Response"}
 	if withRequests {
@@ -82,6 +83,9 @@ func (s *retainedSession) ensureChallengeGuard(ctx context.Context, cdp *cdpConn
 		s.mu.Unlock()
 		return fmt.Errorf("enable CDP challenge guard: %w", err)
 	}
+	if withReqs {
+		s.enableFetchOnOOPIFs(ctx, cdp)
+	}
 	return nil
 }
 
@@ -107,6 +111,7 @@ func (s *retainedSession) ensureActionDocumentRobotsGuard(ctx context.Context, c
 	s.subresourceRobotsGuardOn = true
 	s.challengeGuardOn = true
 	s.mu.Unlock()
+	s.enableFetchOnOOPIFs(ctx, cdp)
 	return nil
 }
 
@@ -273,20 +278,25 @@ func (r *Renderer) sessionByContext(browserContextID string) *retainedSession {
 	return nil
 }
 
-func (r *Renderer) noteBrowserGuardOverflow() {
-	if r == nil {
-		return
-	}
-	err := errors.New("browser document guard event queue overflowed; failing closed")
+// activeSessions returns the sessions that have an open tab.
+func (r *Renderer) activeSessions() []*retainedSession {
 	r.mu.Lock()
+	defer r.mu.Unlock()
 	sessions := make([]*retainedSession, 0, len(r.activeByTarget))
 	for _, s := range r.activeByTarget {
 		if s != nil {
 			sessions = append(sessions, s)
 		}
 	}
-	r.mu.Unlock()
-	for _, s := range sessions {
+	return sessions
+}
+
+func (r *Renderer) noteBrowserGuardOverflow() {
+	if r == nil {
+		return
+	}
+	err := errors.New("browser document guard event queue overflowed; failing closed")
+	for _, s := range r.activeSessions() {
 		s.setRobotsBlocked(err)
 	}
 }
@@ -306,6 +316,8 @@ func (r *Renderer) enableBrowserDocumentGuardLocked(ctx context.Context, cdp *cd
 			}
 			return ev.Method == "Target.targetCreated" ||
 				ev.Method == "Target.targetDestroyed" ||
+				ev.Method == "Target.attachedToTarget" ||
+				ev.Method == "Target.detachedFromTarget" ||
 				ev.Method == "Fetch.requestPaused" ||
 				ev.Method == "Browser.downloadWillBegin"
 		},
@@ -330,6 +342,16 @@ func (r *Renderer) enableBrowserDocumentGuardLocked(ctx context.Context, cdp *cd
 	}, nil); err != nil {
 		unsub()
 		return fmt.Errorf("enable browser document guard: %w", err)
+	}
+	// A page's own session does not see shared workers, nor a service worker whose scope does not cover the page. The
+	// browser session does, and holds each one at its start until the tab that owns its context has paused its requests.
+	if err := cdp.call(gctx, "", "Target.setAutoAttach", map[string]any{
+		"autoAttach":             true,
+		"waitForDebuggerOnStart": true,
+		"flatten":                true,
+		"filter":                 []map[string]any{{"type": "service_worker"}, {"type": "shared_worker"}},
+	}, nil); err != nil && r.log != nil {
+		r.log.Warn("browser_worker_guard_unavailable", slog.String("error", err.Error()))
 	}
 	go r.runBrowserDocumentGuard(cdp, events, unsub)
 	return nil
@@ -412,6 +434,37 @@ func (r *Renderer) runBrowserDocumentGuard(cdp *cdpConn, events <-chan cdpEvent,
 					defer cancel()
 					_ = cdp.call(cctx, "", "Target.closeTarget", map[string]any{"targetId": targetID}, nil)
 				}()
+
+			case "Target.attachedToTarget":
+				var att struct {
+					SessionID          string `json:"sessionId"`
+					WaitingForDebugger bool   `json:"waitingForDebugger"`
+					TargetInfo         struct {
+						TargetID         string `json:"targetId"`
+						Type             string `json:"type"`
+						BrowserContextID string `json:"browserContextId"`
+					} `json:"targetInfo"`
+				}
+				if json.Unmarshal(ev.Params, &att) != nil || att.SessionID == "" {
+					continue
+				}
+				isWorker := att.TargetInfo.Type == "service_worker" || att.TargetInfo.Type == "shared_worker"
+				if sess := r.sessionByContext(att.TargetInfo.BrowserContextID); isWorker && sess != nil {
+					sess.guardWorkerTarget(cdp, att.TargetInfo.Type, att.TargetInfo.TargetID, att.SessionID)
+				} else if att.WaitingForDebugger {
+					// Not a tab's worker: one of the browser's own, or one whose tab has closed.
+					go func(childSID string) { _ = callChildTarget(cdp, childSID, "Runtime.runIfWaitingForDebugger", nil) }(att.SessionID)
+				}
+
+			case "Target.detachedFromTarget":
+				var det struct {
+					SessionID string `json:"sessionId"`
+				}
+				if json.Unmarshal(ev.Params, &det) == nil && det.SessionID != "" {
+					for _, sess := range r.activeSessions() {
+						sess.noteWorkerDetached("", det.SessionID)
+					}
+				}
 
 			case "Target.targetDestroyed":
 				var td struct {

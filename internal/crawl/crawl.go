@@ -561,13 +561,19 @@ func NewCrawler(transport http.RoundTripper, allow func(*url.URL) error, userAge
 			return nil
 		}
 		hs := c.hostStateFor(host)
-		if err := hs.Acquire(ctx); err != nil {
-			return err
+		// The browser asks this for every request of a page. Rules that are already held are read without the host's
+		// turn, which another request to the same host can hold for its whole pacing wait. Only a robots.txt that
+		// has yet to be fetched is a request to the host, and waits for the turn like any other.
+		res, known := c.checkRobotsFromCache(hs, rawURL, c.userAgent)
+		if !known {
+			if err := hs.Acquire(ctx); err != nil {
+				return err
+			}
+			res.allowed, _, _, res.reason = c.checkRobots(ctx, hs, rawURL)
+			hs.Release()
 		}
-		defer hs.Release()
-		allowed, _, _, reason := c.checkRobots(ctx, hs, rawURL)
-		if !allowed {
-			return errors.New(reason)
+		if !res.allowed {
+			return errors.New(res.reason)
 		}
 		return nil
 	}

@@ -56,9 +56,10 @@ func (r *Renderer) botSignatureHeaders(method, rawURL string) map[string]string 
 	return out
 }
 
-// continueSignedDocumentRequest answers a request-stage pause on a session that only pauses Document requests to sign
-// them (no origin-scoped headers or tracker blocking).
-func (s *retainedSession) continueSignedDocumentRequest(cdp *cdpConn, rawParams json.RawMessage) {
+// continueGuardedRequest answers a request-stage pause on a session that has no caller headers and blocks no trackers.
+// Such a session pauses requests for two reasons only: to check them against the URL policy and robots.txt, and to sign
+// Document requests. Every request is checked, whatever its type.
+func (s *retainedSession) continueGuardedRequest(cdp *cdpConn, rawParams json.RawMessage) {
 	var paused struct {
 		RequestID    string `json:"requestId"`
 		FrameID      string `json:"frameId"`
@@ -79,17 +80,21 @@ func (s *retainedSession) continueSignedDocumentRequest(cdp *cdpConn, rawParams 
 	isDoc := strings.EqualFold(paused.ResourceType, "Document")
 	isMainDoc := isDoc && !isChildFrame
 	go func() {
+		var err error
 		if isDoc {
-			if err := s.checkPausedDocumentRequest(paused.Request.URL, isMainDoc); err != nil {
-				replyToPausedRequest(cdp, cdpSID, "Fetch.failRequest", map[string]any{
-					"requestId":   paused.RequestID,
-					"errorReason": "BlockedByClient",
-				})
-				return
-			}
+			err = s.checkPausedDocumentRequest(paused.Request.URL, isMainDoc)
+		} else {
+			err = s.checkPausedSubresourceRequest(paused.Request.URL)
+		}
+		if err != nil {
+			replyToPausedRequest(cdp, cdpSID, "Fetch.failRequest", map[string]any{
+				"requestId":   paused.RequestID,
+				"errorReason": "BlockedByClient",
+			})
+			return
 		}
 		params := map[string]any{"requestId": paused.RequestID}
-		if strings.EqualFold(paused.ResourceType, "Document") {
+		if isDoc {
 			if sig := s.renderer.botSignatureHeaders(paused.Request.Method, paused.Request.URL); len(sig) > 0 {
 				params["headers"] = mergeCDPRequestHeaders(paused.Request.Headers, sig)
 			}

@@ -113,13 +113,17 @@ substitution), but do not include a secret version counter, so an attacker with 
 back a single row to an older ciphertext captured under the same key.
 
 **robots.txt** is a courtesy, not a security boundary, but people ask. Callers cannot switch it off. Hub and node
-operators can exempt external public domains (explicit names or `*.domain`; IP literals and internal/LAN hosts remain
-blocked) via `ROBOTS_BYPASS_HOSTS` / `EDGEFETCH_ROBOTS_BYPASS_HOSTS` or `/admin` Settings, and each bypassed fetch is
-recorded. Explicit `429`, `5xx`, and non-timeout mid-stream read errors on `/robots.txt` discard partial rules and hold
-requests for 60 seconds (`robots_unreachable`). A 5-second response-body tarpit timeout applies complete lines already
-received for 60 seconds, pre-header connect or DNS timeouts proceed and re-check after 60 seconds, and missing (`4xx`
-other than `429`) or chains exceeding five redirects proceed and cache for up to 24 hours. The browser extension in
-`extensions/browser-clipper` is a user-initiated tab clipper only; remote browser-node mode has been removed.
+operators can exempt external public domains (a hostname entry such as `example.com`, or `*.example.com`, which is the
+same entry: both cover the host and all its subdomains; public suffixes, shared-hosting domains whose subdomains belong
+to other tenants such as `amazonaws.com` or `wordpress.com`, IP literals and internal/LAN hosts are refused) via
+`ROBOTS_BYPASS_HOSTS` / `EDGEFETCH_ROBOTS_BYPASS_HOSTS` or `/admin` Settings, and each bypassed fetch is recorded. A
+browser render checks the page's documents and the `http(s)` requests of its frames and workers; it cannot check
+WebSocket handshakes, which the DevTools protocol does not let it pause. Explicit `429`, `5xx`, and non-timeout
+mid-stream read errors on `/robots.txt` discard partial rules and hold requests for 60 seconds (`robots_unreachable`). A
+5-second response-body tarpit timeout applies complete lines already received for 60 seconds, pre-header connect or DNS
+timeouts proceed and re-check after 60 seconds, and missing (`4xx` other than `429`) or chains exceeding five redirects
+proceed and cache for up to 24 hours. The browser extension in `extensions/browser-clipper` is a user-initiated tab
+clipper only; remote browser-node mode has been removed.
 
 ## What is left to you
 

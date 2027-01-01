@@ -90,7 +90,7 @@ type retainedSession struct {
 	elementRefs                 map[int]elementRef // `observe` ref -> backendNodeId (cleared on top-level commit, frame commit/detach, or next observe)
 	elementRefsEpoch            int                // incremented by every `observe`; > 0 means refs were issued at least once
 	oopifSessions               map[string]string  // cross-origin iframe targetId/frameId -> flattened child CDP sessionId (bounded <= 64)
-	workerSessions              map[string]string  // worker/shared_worker/service_worker targetId -> flattened child CDP sessionId (bounded <= 64)
+	workerSessions              map[string]string  // flattened child CDP sessionId of a worker, shared worker or service worker -> its targetId (bounded <= 64)
 }
 
 func (s *retainedSession) noteOOPIFAttached(targetID, childSID string) {
@@ -131,39 +131,101 @@ func (s *retainedSession) noteOOPIFDetached(targetID, childSID string) {
 	s.mu.Unlock()
 }
 
-func (s *retainedSession) noteWorkerAttached(targetID, childSID string) {
+// noteWorkerAttached records a worker's CDP session and reports whether there was room for it. The key is the CDP
+// session, not the target: a service worker can be attached both under its page and under the browser, and each of those
+// sessions pauses requests that need an answer.
+func (s *retainedSession) noteWorkerAttached(targetID, childSID string) bool {
 	if s == nil || childSID == "" {
-		return
-	}
-	if targetID == "" {
-		targetID = childSID
+		return false
 	}
 	s.mu.Lock()
+	defer s.mu.Unlock()
 	if s.workerSessions == nil {
 		s.workerSessions = make(map[string]string)
 	}
-	if len(s.workerSessions) < 64 {
-		s.workerSessions[targetID] = childSID
+	if _, known := s.workerSessions[childSID]; !known && len(s.workerSessions) >= 64 {
+		return false
 	}
-	s.mu.Unlock()
+	s.workerSessions[childSID] = targetID
+	return true
 }
 
+// noteWorkerDetached forgets one worker session. A detach event that names only the target ends all its sessions.
 func (s *retainedSession) noteWorkerDetached(targetID, childSID string) {
 	if s == nil {
 		return
 	}
 	s.mu.Lock()
-	if targetID != "" && s.workerSessions != nil {
-		delete(s.workerSessions, targetID)
-	}
-	if childSID != "" && s.workerSessions != nil {
-		for k, v := range s.workerSessions {
-			if v == childSID {
-				delete(s.workerSessions, k)
+	if childSID != "" {
+		delete(s.workerSessions, childSID)
+	} else if targetID != "" {
+		for sid, tid := range s.workerSessions {
+			if tid == targetID {
+				delete(s.workerSessions, sid)
 			}
 		}
 	}
 	s.mu.Unlock()
+}
+
+// guardWorkerTarget prepares a worker that Chromium holds at its first statement, then lets it run. A dedicated worker
+// has no Fetch domain: its requests are paused on the session of the frame that owns it. Service and shared workers send
+// requests of their own, so they run only once their requests are paused, whenever robots.txt is checked or trackers are
+// blocked. One that cannot be paused stays stopped.
+func (s *retainedSession) guardWorkerTarget(cdp *cdpConn, targetType, targetID, childSID string) {
+	if s == nil || cdp == nil || childSID == "" {
+		return
+	}
+	tracked := s.noteWorkerAttached(targetID, childSID)
+	s.mu.Lock()
+	pauseRequests := s.blockTrackersStep || (s.renderer != nil && s.renderer.CheckRobots != nil)
+	ua := s.activeUserAgent
+	lang := s.activeAcceptLanguage
+	s.mu.Unlock()
+	ownRequests := targetType != "worker"
+	go func() {
+		if pauseRequests {
+			err := errors.New("worker session table is full")
+			if tracked {
+				err = callChildTarget(cdp, childSID, "Fetch.enable", map[string]any{
+					"patterns": []map[string]any{{"urlPattern": "*"}},
+				})
+			}
+			if err != nil && ownRequests {
+				return
+			}
+		}
+		_ = callChildTarget(cdp, childSID, "Target.setAutoAttach", map[string]any{
+			"autoAttach":             true,
+			"waitForDebuggerOnStart": true,
+			"flatten":                true,
+		})
+		if ua != "" {
+			// A service worker answers Network commands only once it runs, so this one is sent without waiting.
+			pctx, pcancel := context.WithTimeout(context.Background(), childTargetCallTimeout)
+			_ = cdp.post(pctx, childSID, "Network.setUserAgentOverride", map[string]any{
+				"userAgent":      ua,
+				"acceptLanguage": lang,
+			})
+			pcancel()
+		}
+		_ = callChildTarget(cdp, childSID, "Runtime.runIfWaitingForDebugger", nil)
+	}()
+}
+
+// childTargetCallTimeout bounds one setup command to a frame or worker that has just been attached.
+const childTargetCallTimeout = 2 * time.Second
+
+// callChildTarget sends one setup command with a deadline of its own, so a slow command cannot use up the time of the
+// commands after it.
+func callChildTarget(cdp *cdpConn, childSID, method string, params map[string]any) error {
+	ctx, cancel := context.WithTimeout(context.Background(), childTargetCallTimeout)
+	defer cancel()
+	var p any
+	if params != nil {
+		p = params
+	}
+	return cdp.call(ctx, childSID, method, p, nil)
 }
 
 func (s *retainedSession) isChildSession(cdpSID string) bool {
@@ -177,12 +239,8 @@ func (s *retainedSession) isChildSession(cdpSID string) bool {
 			return true
 		}
 	}
-	for _, v := range s.workerSessions {
-		if v == cdpSID {
-			return true
-		}
-	}
-	return false
+	_, isWorker := s.workerSessions[cdpSID]
+	return isWorker
 }
 
 func (s *retainedSession) setStepContext(ctx context.Context) {
@@ -393,10 +451,12 @@ func (s *retainedSession) ensureFetchInterceptionEnabled(ctx context.Context, cd
 	return nil
 }
 
+// enableFetchOnOOPIFs pauses the requests of the frames and workers that are already attached. A dedicated worker
+// refuses the command; its requests are paused with those of its frame.
 func (s *retainedSession) enableFetchOnOOPIFs(ctx context.Context, cdp *cdpConn) {
 	s.mu.Lock()
 	signDocs := s.docRequestGuardOn || (s.renderer != nil && s.renderer.signsDocuments())
-	blockTrackers := s.blockTrackersStep
+	pauseWorkers := s.blockTrackersStep || (s.renderer != nil && s.renderer.CheckRobots != nil)
 	oopifs := make([]string, 0, len(s.oopifSessions))
 	for _, sid := range s.oopifSessions {
 		if sid != "" {
@@ -404,11 +464,9 @@ func (s *retainedSession) enableFetchOnOOPIFs(ctx context.Context, cdp *cdpConn)
 		}
 	}
 	workers := make([]string, 0, len(s.workerSessions))
-	if blockTrackers {
-		for _, sid := range s.workerSessions {
-			if sid != "" {
-				workers = append(workers, sid)
-			}
+	if pauseWorkers {
+		for sid := range s.workerSessions {
+			workers = append(workers, sid)
 		}
 	}
 	s.mu.Unlock()
@@ -476,12 +534,23 @@ func (s *retainedSession) startEventObserver(cdp *cdpConn) {
 								s.noteOOPIFAttached(att.TargetInfo.TargetID, att.SessionID)
 							}
 							s.mu.Lock()
+							checkRobots := s.renderer != nil && s.renderer.CheckRobots != nil
 							signChildDocs := s.docRequestGuardOn || (s.renderer != nil && s.renderer.signsDocuments())
-							enableChildFetch := s.blockTrackersStep || s.fetchEnabled || (s.renderer != nil && s.renderer.signsDocuments())
+							enableChildFetch := checkRobots || s.blockTrackersStep || s.fetchEnabled || (s.renderer != nil && s.renderer.signsDocuments())
 							childUA := s.activeUserAgent
 							childLang := s.activeAcceptLanguage
 							s.mu.Unlock()
-							go func(childSID string, childFetch, signDocs bool, ua, lang string) {
+							go func(childSID string, childFetch, mustPause, signDocs bool, ua, lang string) {
+								// Fetch comes first and has a deadline of its own: the frame must not run with its requests
+								// unchecked because an earlier command was slow.
+								if childFetch {
+									err := callChildTarget(cdp, childSID, "Fetch.enable", map[string]any{
+										"patterns": fetchPatterns(true, signDocs),
+									})
+									if err != nil && mustPause {
+										return
+									}
+								}
 								ectx, ecancel := context.WithTimeout(context.Background(), 2*time.Second)
 								defer ecancel()
 								defer func() {
@@ -500,49 +569,14 @@ func (s *retainedSession) startEventObserver(cdp *cdpConn) {
 										"acceptLanguage": lang,
 									}, nil)
 								}
-								if childFetch {
-									_ = cdp.call(ectx, childSID, "Fetch.enable", map[string]any{
-										"patterns": fetchPatterns(true, signDocs),
-									}, nil)
-								}
 								_ = cdp.call(ectx, childSID, "Target.setAutoAttach", map[string]any{
 									"autoAttach":             true,
 									"waitForDebuggerOnStart": true,
 									"flatten":                true,
 								}, nil)
-							}(att.SessionID, enableChildFetch, signChildDocs, childUA, childLang)
+							}(att.SessionID, enableChildFetch, checkRobots, signChildDocs, childUA, childLang)
 						case "worker", "shared_worker", "service_worker":
-							s.noteWorkerAttached(att.TargetInfo.TargetID, att.SessionID)
-							s.mu.Lock()
-							enableWorkerFetch := s.blockTrackersStep
-							childUA := s.activeUserAgent
-							childLang := s.activeAcceptLanguage
-							s.mu.Unlock()
-							go func(childSID string, workerFetch bool, ua, lang string) {
-								ectx, ecancel := context.WithTimeout(context.Background(), 2*time.Second)
-								defer ecancel()
-								defer func() {
-									rctx, rcancel := context.WithTimeout(context.Background(), 2*time.Second)
-									_ = cdp.call(rctx, childSID, "Runtime.runIfWaitingForDebugger", nil, nil)
-									rcancel()
-								}()
-								if ua != "" {
-									_ = cdp.call(ectx, childSID, "Network.setUserAgentOverride", map[string]any{
-										"userAgent":      ua,
-										"acceptLanguage": lang,
-									}, nil)
-								}
-								if workerFetch {
-									_ = cdp.call(ectx, childSID, "Fetch.enable", map[string]any{
-										"patterns": []map[string]any{{"urlPattern": "*"}},
-									}, nil)
-								}
-								_ = cdp.call(ectx, childSID, "Target.setAutoAttach", map[string]any{
-									"autoAttach":             true,
-									"waitForDebuggerOnStart": true,
-									"flatten":                true,
-								}, nil)
-							}(att.SessionID, enableWorkerFetch, childUA, childLang)
+							s.guardWorkerTarget(cdp, att.TargetInfo.Type, att.TargetInfo.TargetID, att.SessionID)
 						default:
 							go func(childSID string) {
 								rctx, rcancel := context.WithTimeout(context.Background(), 2*time.Second)
@@ -592,7 +626,7 @@ func (s *retainedSession) startEventObserver(cdp *cdpConn) {
 						if s.isFetchEnabled() {
 							s.handleRequestPaused(cdp, ev.Params)
 						} else {
-							s.continueSignedDocumentRequest(cdp, ev.Params)
+							s.continueGuardedRequest(cdp, ev.Params)
 						}
 					}
 				}

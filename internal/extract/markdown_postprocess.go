@@ -134,6 +134,7 @@ func ExtractPDFTitle(md, urlStr string) string {
 	if limit > 14 {
 		limit = 14
 	}
+	firstSingle := ""
 	for _, rawLine := range scanLines[:limit] {
 		line := strings.TrimLeft(rawLine, "#")
 		line = strings.Join(strings.Fields(line), " ")
@@ -157,9 +158,19 @@ func ExtractPDFTitle(md, urlStr string) string {
 					words[wi] = strings.ToUpper(w[:1]) + w[1:]
 				}
 			}
-			return strings.Join(words, " ")
+			line = strings.Join(words, " ")
+		}
+		// Prefer a multi-word title line over a bare single-word stub like "Form".
+		if !strings.Contains(line, " ") {
+			if firstSingle == "" {
+				firstSingle = line
+			}
+			continue
 		}
 		return line
+	}
+	if firstSingle != "" {
+		return firstSingle
 	}
 	if urlStr != "" {
 		if u, err := url.Parse(urlStr); err == nil {
@@ -746,7 +757,7 @@ func sanitizeMarkdownPageSlice(fullMD string, safeOffset int, rawSlice string, a
 		p := stripInvisibleSmugglingChars(seg)
 		p = escapeGfmTaskListCheckboxesLinear(p)
 		p = neutralizeAllUnsafeMarkdownLinksLinear(p)
-		p = escapeAllResidualLtInProseLinear(p, allowPdfPageMarkers)
+		p = escapeResidualLtPreservingCodeSpansLinear(p, allowPdfPageMarkers)
 		p = escapePostStripProseFences(p)
 		segs[idx] = p
 	}
@@ -760,7 +771,7 @@ func sanitizeMarkdownPageSlice(fullMD string, safeOffset int, rawSlice string, a
 			}
 			p := stripInvisibleSmugglingChars(seg)
 			p = neutralizeAllUnsafeMarkdownLinksLinear(p)
-			p = escapeAllResidualLtInProseLinear(p, allowPdfPageMarkers)
+			p = escapeResidualLtPreservingCodeSpansLinear(p, allowPdfPageMarkers)
 			p = escapePostStripProseFences(p)
 			reSegs[idx] = p
 		}

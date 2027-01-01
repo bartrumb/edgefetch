@@ -37,11 +37,12 @@ const (
 	// MaxJSObjectRequirePaths caps the `requirePaths` of one jsObjects entry.
 	MaxJSObjectRequirePaths = 4
 
-	// MaxNuxtDataSpecs / DefaultNuxtDataObjects / MaxNuxtDataObjects / MaxNuxtDataDerefDepth bound `source.html.nuxtData`.
-	MaxNuxtDataSpecs       = 4
-	DefaultNuxtDataObjects = 60
-	MaxNuxtDataObjects     = 200
-	MaxNuxtDataDerefDepth  = 4
+	// MaxNuxtDataSpecs / DefaultNuxtDataObjects / MaxNuxtDataObjects / MaxNuxtDataDerefDepth / MaxNuxtDataFlatArrayItems bound `source.html.nuxtData`.
+	MaxNuxtDataSpecs          = 4
+	DefaultNuxtDataObjects    = 60
+	MaxNuxtDataObjects        = 200
+	MaxNuxtDataDerefDepth     = 4
+	MaxNuxtDataFlatArrayItems = 16384
 )
 
 // readJSONLdNamed evaluates one entry: every visited node whose `@type` contains a wanted type, in visit order.
@@ -499,6 +500,26 @@ func ValidateHTMLScriptState(hs *HTMLSourceSpec, scope string) string {
 				return msg
 			}
 		}
+		if nd.Path != "" {
+			if len(nd.Path) > 128 {
+				return fmt.Sprintf("%s.path exceeds 128 characters", at)
+			}
+			segs := strings.Split(nd.Path, ".")
+			if len(segs) > 8 {
+				return fmt.Sprintf("%s.path allows at most 8 segments", at)
+			}
+			for _, seg := range segs {
+				if seg == "" {
+					return fmt.Sprintf("%s.path contains an empty segment", at)
+				}
+				for i := 0; i < len(seg); i++ {
+					c := seg[i]
+					if !((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_' || c == '-') {
+						return fmt.Sprintf("%s.path contains invalid character %q", at, c)
+					}
+				}
+			}
+		}
 		if nd.MaxBytes < 0 || nd.MaxBytes > MaxJSObjectBytes {
 			return fmt.Sprintf("%s.maxBytes must be 0..%d", at, MaxJSObjectBytes)
 		}
@@ -577,9 +598,9 @@ func readNuxtDataObjects(body string, spec HTMLNuxtDataSpec) []any {
 	if rawJSON == "" || len(rawJSON) > maxBytes {
 		return out
 	}
-	parsed, okP := decodeBoundedJSONWithArrayCap([]byte(rawJSON), maxBytes, DefaultJSObjectDepth, 0, MaxCollectionItems)
+	parsed, okP := decodeBoundedJSONWithArrayCap([]byte(rawJSON), maxBytes, DefaultJSObjectDepth, 0, MaxNuxtDataFlatArrayItems)
 	if !okP && strings.IndexByte(rawJSON, '&') >= 0 {
-		parsed, okP = decodeBoundedJSONWithArrayCap([]byte(stdhtml.UnescapeString(rawJSON)), maxBytes, DefaultJSObjectDepth, 0, MaxCollectionItems)
+		parsed, okP = decodeBoundedJSONWithArrayCap([]byte(stdhtml.UnescapeString(rawJSON)), maxBytes, DefaultJSObjectDepth, 0, MaxNuxtDataFlatArrayItems)
 	}
 	if !okP {
 		return out
@@ -678,6 +699,60 @@ func readNuxtDataObjects(body string, spec HTMLNuxtDataSpec) []any {
 		default:
 			return nil
 		}
+	}
+	unwrap := func(val any) any {
+		for steps := 0; steps < 8; steps++ {
+			if idx, okIdx := idxOf(val); okIdx {
+				val = arr[idx]
+				continue
+			}
+			if tv, okArr := val.([]any); okArr && len(tv) == 2 {
+				if tag, okTag := tv[0].(string); okTag && isWrapperTag(tag) {
+					val = tv[1]
+					continue
+				}
+			}
+			break
+		}
+		return val
+	}
+	if rootPath := strings.TrimSpace(spec.Path); rootPath != "" {
+		cur := unwrap(arr[0])
+		for _, seg := range strings.Split(rootPath, ".") {
+			seg = strings.TrimSpace(seg)
+			if seg == "" {
+				return out
+			}
+			m, okM := cur.(map[string]any)
+			if !okM {
+				return out
+			}
+			next, exists := m[seg]
+			if !exists {
+				return out
+			}
+			cur = unwrap(next)
+		}
+		switch tv := cur.(type) {
+		case []any:
+			for _, elem := range tv {
+				if len(out) >= maxObjs {
+					break
+				}
+				m, isMap := unwrap(elem).(map[string]any)
+				if !isMap || len(m) == 0 {
+					continue
+				}
+				if hydrated, okM := hydrateValue(m, 0).(map[string]any); okM && len(hydrated) > 0 {
+					out = append(out, hydrated)
+				}
+			}
+		case map[string]any:
+			if hydrated, okM := hydrateValue(tv, 0).(map[string]any); okM && len(hydrated) > 0 {
+				out = append(out, hydrated)
+			}
+		}
+		return out
 	}
 	for _, entry := range arr {
 		if len(out) >= maxObjs {

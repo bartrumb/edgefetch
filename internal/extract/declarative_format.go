@@ -1283,7 +1283,7 @@ func cleanStackExchangeMarkdown(raw any) string {
 		if !isBlank {
 			pendingLang = ""
 		}
-		out = append(out, line)
+		out = append(out, dsl.ResolveSEProtocolRelativeLinks(line))
 		canStartIndented = isSECodePrecedingLine(line)
 	}
 	closeIndented()

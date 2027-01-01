@@ -1116,11 +1116,50 @@ func cleanStackExchangeMarkdown(raw any) string {
 		if !isBlank {
 			pendingLang = ""
 		}
-		out = append(out, line)
+		out = append(out, ResolveSEProtocolRelativeLinks(line))
 		canStartIndented = isSECodePrecedingLine(line)
 	}
 	closeIndented()
 	return strings.TrimSpace(strings.Join(out, "\n"))
+}
+
+// ResolveSEProtocolRelativeLinks upgrades protocol-relative Stack Exchange inline and reference link targets (`//host/...`) to `https://`.
+func ResolveSEProtocolRelativeLinks(line string) string {
+	if !strings.Contains(line, "//") {
+		return line
+	}
+	var sb strings.Builder
+	sb.Grow(len(line) + 12)
+	last := 0
+	for i := 0; i+2 < len(line); i++ {
+		isHostChar := func(b byte) bool {
+			return (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z') || (b >= '0' && b <= '9')
+		}
+		if line[i] == ']' && i+4 < len(line) && line[i+1] == '(' && line[i+2] == '/' && line[i+3] == '/' && isHostChar(line[i+4]) {
+			sb.WriteString(line[last : i+2])
+			sb.WriteString("https://")
+			last = i + 4
+			i += 3
+			continue
+		}
+		if line[i] == ']' && line[i+1] == ':' {
+			j := i + 2
+			for j < len(line) && (line[j] == ' ' || line[j] == '\t') {
+				j++
+			}
+			if j+2 < len(line) && line[j] == '/' && line[j+1] == '/' && isHostChar(line[j+2]) {
+				sb.WriteString(line[last:j])
+				sb.WriteString("https://")
+				last = j + 2
+				i = j + 1
+			}
+		}
+	}
+	if last == 0 {
+		return line
+	}
+	sb.WriteString(line[last:])
+	return sb.String()
 }
 
 func lookupPubchemTocField(obj map[string]any, targetHeading string, depth int) string {

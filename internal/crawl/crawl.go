@@ -1299,6 +1299,7 @@ type streamedPDFResult struct {
 	rawBytes    int
 	sha256Hex   string
 	text        string
+	title       string
 	usedPoppler bool
 	err         error
 	spooled     *spooledResult // set instead of the PDF fields for a body over the byte cap handled on the node
@@ -1452,6 +1453,9 @@ func (c *Crawler) fetchSingleHop(ctx context.Context, r Request, opts Options) (
 				}
 				res.Outcome, res.Problem = classify.OutcomeOK, ""
 				res.Markdown = pdfTxt
+				if res.Title == "" && pdfStream.title != "" {
+					res.Title = pdfStream.title
+				}
 				if hasFormat(r.Formats, "text") {
 					res.Text = pdfTxt
 				}
@@ -1755,10 +1759,15 @@ func (c *Crawler) onceWithPDFStreamTimed(ctx context.Context, r Request, accept 
 				_ = tmpFile.Close()
 				sum := hasher.Sum(nil)
 				txt, usedPoppler, extErr := extract.ReadPDFFile(actx, tmpPath, r.pdfReadOptions())
+				pdfTitle := ""
+				if extErr == nil {
+					pdfTitle = extract.PDFFileInfoTitle(actx, tmpPath)
+				}
 				return resp.StatusCode, resp.Header, nil, false, pdfMax, &streamedPDFResult{
 					rawBytes:    int(totalWritten),
 					sha256Hex:   hex.EncodeToString(sum),
 					text:        txt,
+					title:       pdfTitle,
 					usedPoppler: usedPoppler,
 					err:         extErr,
 				}, tm, botSigned, nil

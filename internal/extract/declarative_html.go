@@ -1341,7 +1341,8 @@ func runMarkdownCleanPresetDeclHTML(preset string, ctx *htmlExtractContextDeclHT
 			return attrHasTokenLinearDeclHTML(a, "class", "newpage")
 		}, 400)
 		var sourceText string
-		if len(preBlocks) > 0 {
+		fromPre := len(preBlocks) > 0
+		if fromPre {
 			parts := make([]string, len(preBlocks))
 			for i, inner := range preBlocks {
 				parts[i] = stdhtml.UnescapeString(stripTagsPreservingNewlinesDeclHTML(inner))
@@ -1372,6 +1373,14 @@ func runMarkdownCleanPresetDeclHTML(preset string, ctx *htmlExtractContextDeclHT
 			}
 			fullTrim := strings.TrimLeft(rTrim, " \t")
 			if strings.HasPrefix(fullTrim, "RFC ") && strings.Contains(fullTrim, "  ") && reIETFRFCHeaderDeclHTML.MatchString(fullTrim) {
+				continue
+			}
+			if !fromPre {
+				lowLine := strings.ToLower(fullTrim)
+				if lowLine == "</html>" || lowLine == "<html>" || lowLine == "</body>" || lowLine == "<body>" {
+					continue
+				}
+				cleanedLines = append(cleanedLines, rTrim)
 				continue
 			}
 			if rawLine == fullTrim && len(fullTrim) > 2 && fullTrim[0] >= '0' && fullTrim[0] <= '9' {

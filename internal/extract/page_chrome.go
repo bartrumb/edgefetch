@@ -258,11 +258,60 @@ func OriginMarkdown(md string) (title, description, body string) {
 	title, description, body = ParseMarkdownFrontmatter(md)
 	title = SanitizeScrapedMetadataField(title, 512)
 	description = SanitizeScrapedMetadataField(description, 2000)
-	body = NormalizeMarkdownFencesAndHTML(body)
+	body = trimATXHeadingTrailingSpaces(NormalizeMarkdownFencesAndHTML(body))
 	if title != "" && strings.TrimSpace(body) != "" && firstH1Offset(body) < 0 {
 		body = "# " + title + "\n\n" + strings.TrimLeft(body, "\r\n")
 	}
 	return title, description, body
+}
+
+// FirstMarkdownH1Title returns the first level-1 ATX heading outside code fences, sanitized for metadata.
+func FirstMarkdownH1Title(md string) string {
+	h1 := firstH1HeadingText(md)
+	if h1 == "" {
+		return ""
+	}
+	return SanitizeScrapedMetadataField(h1, 512)
+}
+
+func trimATXHeadingTrailingSpaces(md string) string {
+	if !strings.Contains(md, "# ") {
+		return md
+	}
+	parts := SplitMarkdownByCodeFences(md)
+	changed := false
+	for idx := 0; idx < len(parts); idx += 2 {
+		lines := strings.Split(parts[idx], "\n")
+		for li, line := range lines {
+			trimmedStart := strings.TrimLeft(line, " ")
+			if len(trimmedStart) > 2 && trimmedStart[0] == '#' {
+				hashes := len(trimmedStart) - len(strings.TrimLeft(trimmedStart, "#"))
+				if hashes <= 6 && hashes < len(trimmedStart) && trimmedStart[hashes] == ' ' {
+					if r := strings.TrimRight(line, " \t"); r != line {
+						lines[li] = r
+						changed = true
+					}
+				}
+			}
+		}
+		parts[idx] = strings.Join(lines, "\n")
+	}
+	if !changed {
+		return md
+	}
+	return strings.Join(parts, "")
+}
+
+func firstH1HeadingText(md string) string {
+	off := firstH1Offset(md)
+	if off < 0 {
+		return ""
+	}
+	rest := md[off:]
+	if nl := strings.IndexByte(rest, '\n'); nl >= 0 {
+		rest = rest[:nl]
+	}
+	return strings.TrimSpace(strings.TrimPrefix(strings.TrimLeft(rest, " \t"), "# "))
 }
 
 // IsRawMarkdownTextReply reports whether rawURL and contentType identify a raw Markdown document served as text/plain

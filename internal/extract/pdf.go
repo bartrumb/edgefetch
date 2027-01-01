@@ -89,6 +89,38 @@ func ReadPDF(ctx context.Context, pdfBytes []byte, opts PDFReadOptions) (text st
 	return text, false, err
 }
 
+// PDFInfoTitle returns the document /Title from the PDF trailer /Info dictionary when present and non-stub.
+func PDFInfoTitle(ctx context.Context, pdfBytes []byte) (title string) {
+	if !IsPDFBytes(pdfBytes) || len(pdfBytes) > 8<<20 {
+		return ""
+	}
+	defer func() {
+		if recover() != nil {
+			title = ""
+		}
+	}()
+	tctx, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
+	t := strings.Join(strings.Fields(pdftext.InfoTitle(tctx, pdfBytes)), " ")
+	if len(t) < 3 || !strings.Contains(t, " ") {
+		return ""
+	}
+	return truncateUTF8Safe(t, 240)
+}
+
+// PDFFileInfoTitle returns the document /Title from a PDF file's /Info dictionary when the file is at most 8 MiB.
+func PDFFileInfoTitle(ctx context.Context, pdfPath string) string {
+	fi, err := os.Stat(pdfPath)
+	if err != nil || fi.Size() <= 0 || fi.Size() > 8<<20 {
+		return ""
+	}
+	buf, err := os.ReadFile(pdfPath)
+	if err != nil {
+		return ""
+	}
+	return PDFInfoTitle(ctx, buf)
+}
+
 func pdfPageLimit(maxPages int) int {
 	if maxPages <= 0 {
 		return 60
@@ -116,7 +148,8 @@ func runPDFToText(ctx context.Context, timeout time.Duration, source string, std
 	defer cancel()
 
 	// pdftotext ends each page with a form feed. One page more than the limit shows whether there are any.
-	cmd := exec.CommandContext(ctx, bin, "-layout", "-enc", "UTF-8", "-l", strconv.Itoa(opts.MaxPages+1), source, "-")
+	// Reading-order mode avoids interleaving two-column prose line by line.
+	cmd := exec.CommandContext(ctx, bin, "-enc", "UTF-8", "-l", strconv.Itoa(opts.MaxPages+1), source, "-")
 	cmd.Env = sanitizedPopplerEnv()
 	cmd.Stdin = stdin
 	cmd.Stderr = io.Discard

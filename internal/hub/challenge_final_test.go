@@ -72,8 +72,8 @@ func TestResolvePreFetchTwinStopsOnASameHostChallenge(t *testing.T) {
 		asked = append(asked, call.Requests[0].URL)
 		return crawl.FetchReply{Results: []crawl.Result{{Status: 200, Outcome: classify.OutcomeOK, Body: browserCheckPage, ContentType: "text/html"}}}, "agent:old-node", nil
 	}
-	// Wikipedia's summary endpoint is on the article's host, so its challenge ends the scrape.
-	doc, ok := ResolvePreFetchTwin(context.Background(), "https://en.wikipedia.org/wiki/Go_(programming_language)", nil, fetch, nil)
+	// Discourse's JSON endpoint is on the topic's host, so its challenge ends the scrape.
+	doc, ok := ResolvePreFetchTwin(context.Background(), "https://meta.discourse.org/t/welcome-to-discourse/1", nil, fetch, nil)
 	if ok || doc == nil || doc.Result.Outcome != classify.OutcomeChallenge {
 		t.Fatalf("same host: doc=%+v ok=%v, want a final challenge", doc, ok)
 	}
@@ -81,7 +81,7 @@ func TestResolvePreFetchTwinStopsOnASameHostChallenge(t *testing.T) {
 	if doc, ok = ResolvePreFetchTwin(context.Background(), "https://www.npmjs.com/package/left-pad", nil, fetch, nil); ok || doc == nil || !doc.SourceFailed {
 		t.Fatalf("other host: doc=%+v ok=%v, want a failure that is not final", doc, ok)
 	}
-	if len(asked) == 0 || !strings.Contains(asked[0], "en.wikipedia.org") {
+	if len(asked) == 0 || !strings.Contains(asked[0], "meta.discourse.org") {
 		t.Fatalf("asked = %v", asked)
 	}
 }

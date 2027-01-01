@@ -1135,30 +1135,22 @@ func detectFenceLang(filePath string) (string, bool) {
 func firstMarkdownH1(s string) string {
 	pos := 0
 	for pos < len(s) {
-		if pos == 0 && strings.HasPrefix(s, "# ") {
-			nl := strings.IndexByte(s[2:], '\n')
-			lineRest := s[2:]
-			if nl >= 0 {
-				lineRest = lineRest[:nl]
-			}
-			if h := strings.TrimSpace(lineRest); h != "" {
+		nl := strings.IndexByte(s[pos:], '\n')
+		line := s[pos:]
+		nextPos := len(s)
+		if nl >= 0 {
+			line = s[pos : pos+nl]
+			nextPos = pos + nl + 1
+		}
+		if strings.HasPrefix(line, "## ") || strings.HasPrefix(line, "### ") {
+			return ""
+		}
+		if strings.HasPrefix(line, "# ") {
+			if h := strings.TrimSpace(line[2:]); h != "" {
 				return h
 			}
 		}
-		rel := strings.Index(s[pos:], "\n# ")
-		if rel < 0 {
-			return ""
-		}
-		start := pos + rel + 3
-		nl := strings.IndexByte(s[start:], '\n')
-		lineRest := s[start:]
-		if nl >= 0 {
-			lineRest = lineRest[:nl]
-		}
-		if h := strings.TrimSpace(lineRest); h != "" {
-			return h
-		}
-		pos = start
+		pos = nextPos
 	}
 	return ""
 }

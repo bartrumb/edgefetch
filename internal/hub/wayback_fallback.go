@@ -121,7 +121,7 @@ func (h *RouteHandler) waybackAnswer(ctx context.Context, r scrapeRun) *scrapeAn
 	if extract.IsRawMarkdownTextReply(r.u, snap.contentType) {
 		t, d, body := extract.OriginMarkdown(snap.body)
 		md = strings.TrimSpace(extract.SanitizeMarkdown(body, r.u))
-		text, docTitle, docDesc = md, t, d
+		text, docTitle, docDesc = md, firstNonEmpty(t, extract.FirstMarkdownH1Title(body)), d
 	} else {
 		doc := extract.ExtractHTMLDocumentFull(snap.body, extract.FullExtractOptions{
 			BaseURL: r.u, OnlyMainContent: r.opts.onlyMain, IncludeImages: r.opts.includeImages,

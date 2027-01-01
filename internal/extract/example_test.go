@@ -26,7 +26,7 @@ func ExampleExtractHTMLDocumentFull() {
 	// Output:
 	// # Async Runtime
 	//
-	// Returns `Promise&lt;void>` when complete.
+	// Returns `Promise<void>` when complete.
 }
 
 func ExampleParseLlmsTxt() {

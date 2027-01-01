@@ -156,7 +156,7 @@ func optionalBool(v any) *bool {
 
 func (h *RouteHandler) companyPage(ctx context.Context, pageURL string, hdr http.Header, ownerID string, ephemeral bool) *company.HomepageInput {
 	out, _, status := h.ExecuteScrape(ctx, ScrapeRequest{
-		URL: pageURL, Formats: []any{"markdown", "rawHtml"}, RenderMode: "auto", Ephemeral: ephemeral, skipRouteSpan: true,
+		URL: pageURL, Formats: []any{"markdown", "rawHtml"}, RenderMode: "off", Ephemeral: ephemeral, skipRouteSpan: true,
 	}, hdr, ownerID)
 	if status != http.StatusOK || out["ok"] == false {
 		return nil

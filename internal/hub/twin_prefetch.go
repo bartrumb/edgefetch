@@ -112,32 +112,6 @@ func resolveTwinCandidate(u string, pageKeyTwins *bool) (twinCandidate, bool) {
 	if twin, ok := extract.ResolveDeclarativeTwinWithOptions(u, extract.DeclarativeResolveOptions{AllowPageKeyTwins: pageKeyTwins}); ok {
 		return twinCandidateFromMatch(twin, pageKeyTwins), true
 	}
-	if wiki := extract.ParseWikipediaArticleURL(u); wiki != nil {
-		return twinCandidate{
-			id:       "wikipedia",
-			fetchURL: "https://" + wiki.Host + "/api/rest_v1/page/summary/" + wiki.EncodedTitle,
-			accept:   "application/json",
-			kind:     classify.KindJSON,
-			format: func(rawBody, finalURL string, _ map[string]string) (*extract.DeclarativeFormattedDoc, bool) {
-				fu, fErr := url.Parse(finalURL)
-				if fErr != nil || fu.Scheme != "https" || !strings.EqualFold(fu.Hostname(), wiki.Host) {
-					return nil, false
-				}
-				var sum struct {
-					Title       string `json:"title"`
-					Description string `json:"description"`
-					Extract     string `json:"extract"`
-				}
-				if json.Unmarshal([]byte(rawBody), &sum) != nil || strings.TrimSpace(sum.Extract) == "" {
-					return nil, false
-				}
-				return &extract.DeclarativeFormattedDoc{
-					Title: sum.Title, Description: sum.Description, Links: []string{wiki.CanonicalURL},
-					Markdown: "# " + sum.Title + "\n\n" + extract.CleanMediaWikiMarkdown(sum.Extract),
-				}, true
-			},
-		}, true
-	}
 	return twinCandidate{}, false
 }
 

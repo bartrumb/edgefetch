@@ -242,7 +242,7 @@ dslV2:
     titleTemplate: "[{key}] {summary}"
     descriptionVar: descShort
     authorVar: reporter
-    publishedTimeVar: updated
+    publishedTimeVar: created
     bullets:
       - label: Issue Key
         template: "`{key}`"

@@ -1466,7 +1466,7 @@ htmlRoutes:
                 num: 200
           markdownFormatted: true
         sp0:
-          cssText:
+          cssHtmlToMd:
             - .gh-content
           steps:
             - op: when
@@ -1476,6 +1476,7 @@ htmlRoutes:
                 not: true
             - op: plainField
               maxChars: 12000
+          markdownFormatted: true
         sp120_0:
           coalesceVars:
             - sp0
@@ -1484,6 +1485,7 @@ htmlRoutes:
               when:
                 op: lenGte
                 num: 120
+          markdownFormatted: true
         sp1:
           cssText:
             - .post-content

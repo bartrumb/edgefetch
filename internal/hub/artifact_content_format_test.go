@@ -127,12 +127,19 @@ func TestArtifactReadMatchesItsOpenAPIDescription(t *testing.T) {
 			declared[p.Name] = p.Schema.Enum
 		}
 	}
-	if !slices.Equal(declared["content"], []string{"raw", "markdown"}) || !slices.Equal(declared["format"], []string{"json", "text", "raw", "markdown"}) {
+	if !slices.Equal(declared["content"], []string{"raw", "markdown"}) || !slices.Equal(declared["format"], []string{"json", "text", "raw", "markdown", "image"}) {
 		t.Fatalf("declared content=%v format=%v", declared["content"], declared["format"])
 	}
 	for _, name := range []string{"content", "format"} {
 		for _, value := range declared[name] {
-			if rec, out := doJSONReq(t, h, http.MethodGet, "/v1/artifacts/"+id+"?"+name+"="+value, nil, nil, nil); rec.Code != http.StatusOK {
+			rec, out := doJSONReq(t, h, http.MethodGet, "/v1/artifacts/"+id+"?"+name+"="+value, nil, nil, nil)
+			if name == "format" && value == "image" {
+				if rec.Code != http.StatusBadRequest || out["error"] != "invalid_format" {
+					t.Errorf("self-hosted hub format=image answered %d %v, want 400 invalid_format", rec.Code, out)
+				}
+				continue
+			}
+			if rec.Code != http.StatusOK {
 				t.Errorf("%s=%s is declared but answered %d %v", name, value, rec.Code, out)
 			}
 		}

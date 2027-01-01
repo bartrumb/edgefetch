@@ -4,7 +4,7 @@
   "info": {
     "title": "EdgeFetch Hub API",
     "summary": "Self-hosted web scraping, search, browser automation, and MCP coordinator for AI agents.",
-    "version": "2.9.35",
+    "version": "2.9.36",
     "description": "EdgeFetch Hub coordinates polite outbound-only Go worker nodes (HTTP/1.1 origin default, Headless Chromium, Poppler PDF/OCR, and built-in keyless site adapters) with robots.txt and Content-Signal enforcement, D1 FTS5 hybrid search, R2 content-addressed artifacts, self-hosted OAuth 2.1 PKCE, and Streamable HTTP Model Context Protocol (`POST /mcp`).",
     "contact": {
       "name": "EdgeFetch",
@@ -725,7 +725,7 @@
         ],
         "operationId": "getArtifact",
         "summary": "Read or page a stored artifact from R2",
-        "description": "Streams or pages a content-addressed R2 artifact (`64`-char hex `blobSha256`, `md:<sha256>` derived Markdown, or `set:<sha256>` for a large download stored in blocks) using character `offset` and `limit`. Pass `content` for the form of the text and `format=json` for a JSON page; the SDKs send `content=raw&format=json`.",
+        "description": "Streams or pages a content-addressed R2 artifact (`64`-char hex `blobSha256`, `md:<sha256>` derived Markdown, or `set:<sha256>` for a large download stored in blocks) using character `offset` and `limit`, or streams a cached search picture by its SHA-256 on the Cloudflare Hub when `format=image`. Pass `content` for the form of the text and `format=json` for a JSON page; the SDKs send `content=raw&format=json`.",
         "security": [
           {
             "bearerAuth": []
@@ -763,14 +763,15 @@
             "name": "format",
             "in": "query",
             "required": false,
-            "description": "Encoding of the reply: `json` for an `ArtifactPageResponse`, `text` (the default) for the page as plain text with its paging in `X-Artifact-*` headers. The self-hosted hub always replies with JSON. `raw` and `markdown` are accepted as an older way to set `content`. Any other value is `400 invalid_format`.",
+            "description": "Encoding of the reply: `json` for an `ArtifactPageResponse`, `text` (the default) for the page as plain text with its paging in `X-Artifact-*` headers, or `image` on the Cloudflare Hub to stream a cached search picture from R2 with `ETag` and single-range `Range` support (the self-hosted hub serves cached pictures by artifact ID as JSON or via MCP `read_artifact`, and returns `400 invalid_format` for `format=image`). The self-hosted hub always replies with JSON. `raw` and `markdown` are accepted as an older way to set `content`. Any other value is `400 invalid_format`.",
             "schema": {
               "type": "string",
               "enum": [
                 "json",
                 "text",
                 "raw",
-                "markdown"
+                "markdown",
+                "image"
               ]
             }
           },
@@ -819,11 +820,20 @@
               "maximum": 1048576,
               "default": 65536
             }
+          },
+          {
+            "name": "Range",
+            "in": "header",
+            "required": false,
+            "description": "Optional single HTTP byte range (for example `bytes=0-1023`) when streaming a cached search picture on the Cloudflare Hub (`format=image`).",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
           "200": {
-            "description": "One page of the artifact: JSON when `format=json` or `Accept: application/json` is sent (and always from the self-hosted hub), otherwise plain text.",
+            "description": "One page of the artifact (JSON when `format=json` or `Accept: application/json` is sent, and always from the self-hosted hub; otherwise plain text), or the full cached search picture stream when `format=image` on the Cloudflare Hub.",
             "content": {
               "application/json": {
                 "schema": {
@@ -834,8 +844,28 @@
                 "schema": {
                   "type": "string"
                 }
+              },
+              "image/*": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
               }
             }
+          },
+          "206": {
+            "description": "Requested single byte range of a cached search picture (`format=image` on the Cloudflare Hub with a valid `Range` header), carrying `Content-Range` and `ETag`.",
+            "content": {
+              "image/*": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Cached search picture not modified (`format=image` on the Cloudflare Hub when `If-None-Match` or `If-Modified-Since` matches)."
           },
           "400": {
             "description": "Malformed artifact ID, or a `content` or `format` value outside its list (`invalid_content`, `invalid_format`).",
@@ -846,6 +876,12 @@
                 }
               }
             }
+          },
+          "412": {
+            "description": "Precondition failed on a cached search picture (`format=image` on the Cloudflare Hub when `If-Match` or `If-Unmodified-Since` does not hold)."
+          },
+          "416": {
+            "description": "Requested byte range is empty (`format=image` on the Cloudflare Hub), carrying `Content-Range: bytes */<size>`."
           },
           "401": {
             "description": "Missing or invalid Bearer token / OAuth 2.1 access token.",

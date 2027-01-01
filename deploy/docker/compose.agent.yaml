@@ -8,7 +8,7 @@
 # public 443/TCP and your upstream DNS resolver.
 services:
   edgefetch-agent:
-    image: ghcr.io/bartrumb/edgefetch-agent:2.9.35
+    image: ghcr.io/bartrumb/edgefetch-agent:2.9.36
     container_name: edgefetch-agent
     restart: unless-stopped
     security_opt:

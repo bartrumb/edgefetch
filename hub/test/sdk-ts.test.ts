@@ -605,7 +605,7 @@ test('the artifact URLs the SDK sends use only parameters and values that openap
     if (param.in === 'query') declared.set(param.name, param.schema as { enum?: string[] });
   }
   assert.deepEqual(declared.get('content')?.enum, ['raw', 'markdown']);
-  assert.deepEqual(declared.get('format')?.enum, ['json', 'text', 'raw', 'markdown']);
+  assert.deepEqual(declared.get('format')?.enum, ['json', 'text', 'raw', 'markdown', 'image']);
   assert.equal(calls.length, 3);
   for (const call of calls) {
     for (const [name, value] of new URL(call.url).searchParams) {

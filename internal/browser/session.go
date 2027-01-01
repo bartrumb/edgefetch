@@ -21,6 +21,7 @@ type retainedSession struct {
 	inUse                       bool // guarded by Renderer.mu
 	id                          string
 	ownerKey                    string
+	quotaKey                    string           // whose limit on kept sessions this one counts against
 	isolatedWorlds              map[string]int64 // "<cdpSessionID>|<frameID>" -> isolated world executionContextId
 	browserContextID            string
 	targetID                    string

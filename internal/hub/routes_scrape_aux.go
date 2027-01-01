@@ -223,6 +223,7 @@ func (h *RouteHandler) ExecuteInteract(ctx context.Context, payload map[string]a
 	pageReq.interactSpec = &crawl.InteractSpec{
 		SessionID:          backendSID,
 		OwnerKey:           principalKey,
+		QuotaKey:           ownerID,
 		KeepSession:        keepReq && !closeReq,
 		CloseSession:       closeReq,
 		IncludeScreenshots: includeShots,

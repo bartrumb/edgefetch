@@ -187,6 +187,10 @@ must do its own address check.
   interception for the missing ones stops without an error.
 - The DOM is capped at 16 MiB, below the 24 MiB message limit. An oversized message closes the DevTools connection, and
   every tab shares that connection.
+- A node keeps at most 8 browser sessions open, and 4 per user, counted over all of that user's keys and grants
+  (`makeRoomLocked` in `internal/browser/session_lifecycle.go`). A user at a limit loses their own oldest idle session.
+  Only a user with no session at all may take the place of the pool's oldest idle one. A session in use is never
+  closed, so nobody can push others out by keeping sessions busy.
 - `interact` can address elements by the number `observe` gave them. If the page has changed, the action fails with
   `ErrStaleRef`. It never falls back to a similar element, because the wrong element could be a "buy" button.
 

@@ -877,12 +877,6 @@
               }
             }
           },
-          "412": {
-            "description": "Precondition failed on a cached search picture (`format=image` on the Cloudflare Hub when `If-Match` or `If-Unmodified-Since` does not hold)."
-          },
-          "416": {
-            "description": "Requested byte range is empty (`format=image` on the Cloudflare Hub), carrying `Content-Range: bytes */<size>`."
-          },
           "401": {
             "description": "Missing or invalid Bearer token / OAuth 2.1 access token.",
             "headers": {
@@ -920,6 +914,12 @@
                 }
               }
             }
+          },
+          "412": {
+            "description": "Precondition failed on a cached search picture (`format=image` on the Cloudflare Hub when `If-Match` or `If-Unmodified-Since` does not hold)."
+          },
+          "416": {
+            "description": "Requested byte range is empty (`format=image` on the Cloudflare Hub), carrying `Content-Range: bytes */<size>`."
           }
         }
       }

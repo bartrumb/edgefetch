@@ -18,7 +18,8 @@ import { cacheSearchPhotos, type PhotoDispatchFn, pruneExpiredCachedPhotos } fro
 import { r2PhotoKey } from '../src/storage';
 import { connectTestNode } from './helpers/test-node.mjs';
 import { executeSearchCall, resetSearchProviderPacingForTests } from '../src/web-search';
-import { NodeSqliteD1Database } from './stubs/cf-storage-mocks.ts';
+import { callCoreWasm } from '../src/wasm-bridge';
+import { LocalAgentHubCoordinator, NodeSqliteD1Database } from './stubs/cf-storage-mocks.ts';
 import { createMemoryOAuthStore } from './support/stores.ts';
 
 const TEST_CALLER_TOKEN = 't'.repeat(32);
@@ -749,4 +750,40 @@ test('the cleanup removes a picture with the last row that names it', async () =
   assert.equal(r2.objects.size, 0);
   assert.equal((await metaDb.prepare('SELECT COUNT(*) AS n FROM cached_photos').first<{ n: number }>())?.n, 0);
   assert.equal(await pruneExpiredCachedPhotos(metaDb, r2.bucket), 0);
+});
+
+test('the coordinator knows that a job uploads pictures and for whom, and the node is not told', async () => {
+  const coordinator = new LocalAgentHubCoordinator(':memory:', { CALLER_TOKEN: 'photo-job-token-0123456789' });
+  const hub = coordinator.hub;
+  const node = coordinator.connectNode({ siteId: 'site-p', arch: 'amd64', version: '2.9.35', publicIp: '203.0.113.10', capabilities: 'artifacts-v1' });
+  const url = 'https://cdn.example/a.png';
+  const { call } = callCoreWasm<{ call: Record<string, unknown> }>('photo_inspect', { mode: 'call', ask: { url, maxSeconds: 5 } });
+  const upload = { mode: 'r2' as const, retention: 'stored' as const, maxContentBytes: 8 << 20 };
+  const dispatched = hub.dispatchFetch(JSON.stringify(call), {}, 'site-p', { ...upload, photo: { userId: 'gh_101' } });
+  await new Promise((r) => setTimeout(r, 15));
+  const frame = node.sentMessages.map((m) => JSON.parse(m) as { jobId?: string; jobNonce: string; artifacts?: unknown }).find((m) => m.jobId)!;
+  assert.deepEqual(frame.artifacts, upload);
+
+  const png = makePng(1, 1, 0x42);
+  const artifact = {
+    blobSha256: createHash('sha256').update(gzipSync(png)).digest('hex'),
+    contentSha256: await sha256Hex(png),
+    contentBytes: png.byteLength,
+    storedBytes: gzipSync(png).byteLength,
+    encoding: 'gzip',
+    retention: 'stored',
+  };
+  const claim = { jobId: frame.jobId!, jobNonce: frame.jobNonce, requestId: 'photo-1', siteId: 'site-p', ...artifact };
+  assert.deepEqual(await hub.authorizeArtifactUpload({ ...claim, retention: 'stored' }), { ok: true, photo: { userId: 'gh_101' } });
+  assert.equal((await hub.authorizeArtifactUpload({ ...claim, retention: 'stored', confirmOnly: true, storedBytes: 0, contentBytes: 0 })).ok, true);
+
+  // The node's reply names the upload (its shape is checked against the real upload code in internal/agent).
+  const reply = { results: [{ id: 'photo-1', url, finalUrl: url, status: 200, outcome: 'ok', contentType: 'image/png', etag: '"v1"', bodyOmitted: true, artifact }] };
+  assert.equal((await hub.completeJob(frame.jobId!, frame.jobNonce, 'site-p', JSON.stringify(reply))).ok, true);
+  const out = await dispatched;
+  assert.equal(out.ok, true);
+  const result = out.ok ? (JSON.parse(out.bodyText) as { results: Array<Record<string, unknown>> }).results[0]! : {};
+  assert.deepEqual(callCoreWasm('photo_inspect', { mode: 'reply', result }), {
+    state: 'stored', contentSha256: artifact.contentSha256, contentBytes: png.byteLength, contentType: 'image/png', etag: '"v1"',
+  });
 });

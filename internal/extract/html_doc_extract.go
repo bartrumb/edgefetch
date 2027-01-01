@@ -232,8 +232,6 @@ var (
 	reCalloutTitleElem  = newLazyRegexp(`(?is)<(p|div)\b[^>]{0,600}\b(?:markdown-alert-title|admonition-title|callout-title|starlight-aside__title|custom-block-title)\b[^>]{0,600}>([\s\S]{0,600}?)</(?:p|div)>`)
 	reCalloutClassType  = newLazyRegexp(`(?i)\b(?:markdown-alert-([a-z]+)|theme-admonition-([a-z]+)|starlight-aside--([a-z]+)|(note|tip|info|warning|caution|danger|important))\b`)
 	reSummarySeeAll     = newLazyRegexp(`(?i)\s+(?:see all(?:\s+hide)?|show more(?:\s+show less)?)$`)
-	reDtStarSpace       = newLazyRegexp(`\*([^*\n]+)\*([A-Za-z0-9_` + "`" + `])`)
-	reDtStarPlain       = newLazyRegexp(`\*([^*\n]+)\*`)
 	reBlockInsideInline = newLazyRegexp(`(?i)<(?:li|ul|ol|table|blockquote|pre)\b`)
 	reListBlockContent  = newLazyRegexp("(?m)```|~~~|@@(?:EFFENCE|EFCODE)_\\d+@@|^\\s*(?:#{1,6}\\s|\\|\\s|>\\s)")
 	reSentinelHnCode    = newLazyRegexp(`@@HNCODE_(\d+)@@`)

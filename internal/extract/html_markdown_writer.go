@@ -58,6 +58,7 @@ func (w *htmlMarkdownWriter) write(html string) string {
 	md = writeSummaries(md)
 	md = writeSelects(md)
 	md = w.writeInlineLinks(md)
+	md = plainDefinitionTerms(md)
 	for _, mark := range textMarks {
 		md = mark.write(md)
 	}
@@ -697,31 +698,44 @@ func hasTrailingHTMLInlineSpace(s string) bool {
 	return false
 }
 
+// plainDefinitionTerms removes the emphasis tags inside each <dt>. A term is written bold as a whole, and taking the
+// tags out before textMarks turns them into stars means that every '*' left in a term is one the page's text holds.
+func plainDefinitionTerms(html string) string {
+	if indexFoldASCIIExtract(html, "<dt") < 0 {
+		return html
+	}
+	return replacePairedHTMLElementsLinear(html, []string{"dt"}, func(full, _, attrs, inner string) string {
+		if inner == "" || strings.IndexByte(inner, '<') < 0 {
+			return full
+		}
+		plain := replaceHTMLTagsQuoteAwareLinear(inner, func(t scannedTag) string {
+			switch t.tagNameLower {
+			case "em", "i", "b", "strong":
+				return ""
+			}
+			return t.rawTag
+		}, 2000, false)
+		return "<dt" + attrs + ">" + plain + "</dt>"
+	}, maxHTMLScanChars, 1800)
+}
+
 func writeDefinitionTerms(html string) string {
 	if indexFoldASCIIExtract(html, "<dt") < 0 {
 		return html
 	}
 	return replacePairedHTMLElementsLinear(html, []string{"dt"}, func(_, _, _, inner string) string {
 		term := replaceHTMLTagsQuoteAwareLinear(inner, func(t scannedTag) string {
-			switch t.tagNameLower {
-			case "span", "em", "i", "b", "strong":
+			if t.tagNameLower == "span" {
 				return ""
 			}
 			return t.rawTag
 		}, 2000, false)
-		// The term becomes bold as a whole, so emphasis inside it goes.
-		term = reDtStarSpace.ReplaceAllString(term, "$1 $2")
-		term = reDtStarPlain.ReplaceAllString(term, "$1")
 		term = cleanHeadingPermalinks(cleanInlineHTMLMarkdownProse(term))
 		if term == "" {
 			return ""
 		}
-		term = strings.TrimPrefix(strings.TrimSuffix(term, "**"), "**")
-		if term == "" {
-			return ""
-		}
-		term = escapeUnescapedStarsForBoldTerm(term)
-		return "\n\n**" + term + "**\n\n"
+		// plainDefinitionTerms left no emphasis marks, so a star here is text: it is escaped, never removed.
+		return "\n\n**" + escapeUnescapedStarsForBoldTerm(term) + "**\n\n"
 	}, maxHTMLScanChars, 1800)
 }
 

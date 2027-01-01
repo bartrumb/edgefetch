@@ -630,12 +630,14 @@ func (r *rfcReader) breakLine(n int) {
 	}
 }
 
-// escapeUnescapedStarsForBoldTerm escapes literal '*' characters outside matched inline code spans and
-// Markdown link destinations so wrapping a definition term in `**...**` never collides into `*****`.
+// escapeUnescapedStarsForBoldTerm escapes the literal '*' characters of a definition term, and a backslash at its end,
+// so that wrapping the term in `**...**` gives one bold run. Inline code spans and the destinations of Markdown links
+// are copied as they are: a star there is part of the code or of the address.
 func escapeUnescapedStarsForBoldTerm(term string) string {
-	if !strings.ContainsRune(term, '*') {
+	if !strings.ContainsRune(term, '*') && !strings.HasSuffix(term, `\`) {
 		return term
 	}
+	closeOf := linkDestinationEnds(term)
 	var out strings.Builder
 	out.Grow(len(term) + 8)
 	n := len(term)
@@ -671,23 +673,9 @@ func escapeUnescapedStarsForBoldTerm(term string) string {
 				i = runEnd
 			}
 		case ']':
-			if i+1 < n && term[i+1] == '(' {
-				depth := 1
-				j := i + 2
-				for j < n && depth > 0 {
-					if term[j] == '\\' && j+1 < n {
-						j += 2
-						continue
-					}
-					if term[j] == '(' {
-						depth++
-					} else if term[j] == ')' {
-						depth--
-					}
-					j++
-				}
-				out.WriteString(term[i:j])
-				i = j
+			if end := closeOf[i]; end > 0 {
+				out.WriteString(term[i:end])
+				i = end
 				continue
 			}
 			out.WriteByte(']')
@@ -697,7 +685,8 @@ func escapeUnescapedStarsForBoldTerm(term string) string {
 				out.WriteString(term[i : i+2])
 				i += 2
 			} else {
-				out.WriteByte('\\')
+				// A lone backslash at the end would escape the first star of the closing mark.
+				out.WriteString(`\\`)
 				i++
 			}
 		case '*':
@@ -709,4 +698,33 @@ func escapeUnescapedStarsForBoldTerm(term string) string {
 		}
 	}
 	return out.String()
+}
+
+// linkDestinationEnds maps the index of each `]` that starts a Markdown link destination `](...)` to the index behind
+// its closing parenthesis. A `](` whose parenthesis is never closed is not in the map: it is text. One pass over term
+// pairs all parentheses, so a term with many unclosed ones is still read in linear time.
+func linkDestinationEnds(term string) map[int]int {
+	if !strings.Contains(term, "](") {
+		return nil
+	}
+	ends := make(map[int]int)
+	var open []int // indexes of the '(' that are not closed yet
+	for i := 0; i < len(term); i++ {
+		switch term[i] {
+		case '\\':
+			i++
+		case '(':
+			open = append(open, i)
+		case ')':
+			if len(open) == 0 {
+				continue
+			}
+			start := open[len(open)-1]
+			open = open[:len(open)-1]
+			if start > 0 && term[start-1] == ']' {
+				ends[start-1] = i + 1
+			}
+		}
+	}
+	return ends
 }

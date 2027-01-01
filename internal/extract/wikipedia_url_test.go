@@ -19,9 +19,9 @@ func TestParseWikipediaArticleURL(t *testing.T) {
 		"https://en.wikipedia.org/wiki/Rust?title=Rust&title=Special:Search":   "",
 		"https://en.wikipedia.org/w/index.php?title=Special:Search&title=Rust": "",
 
-		"not-a-url":                          "",
-		"ftp://en.wikipedia.org/wiki/HTTP":   "",
-		"https://en.wikipedia.org/w/api.php": "",
+		"not-a-url":                                                   "",
+		"ftp://en.wikipedia.org/wiki/HTTP":                            "",
+		"https://en.wikipedia.org/w/api.php":                          "",
 		"https://en.wikipedia.org/w/api.php?action=render&oldid=123":  "",
 		"https://en.wikipedia.org/wiki/HTTP/2?action=edit":            "",
 		"https://en.wikipedia.org/w/index.php?title=Special:Search":   "",

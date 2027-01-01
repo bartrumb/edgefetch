@@ -42,7 +42,7 @@ func TestCoursedogDepartmentsAreNotCourses(t *testing.T) {
 	if strings.Contains(res.Markdown, "## Catalog Entries") {
 		t.Errorf("departments are listed as catalog entries:\n%s", res.Markdown)
 	}
-	if strings.Contains(res.Markdown, "Only the first") {
+	if strings.Contains(res.Markdown, "This list stops") {
 		t.Errorf("a complete list is marked as cut:\n%s", res.Markdown)
 	}
 	if len(res.Records) != 3 {
@@ -72,7 +72,7 @@ func TestCoursedogSaysWhenTheDepartmentListIsCut(t *testing.T) {
 	if !strings.Contains(res.Markdown, "Department 199") || strings.Contains(res.Markdown, "Department 200") {
 		t.Errorf("the list does not end at the 200th department")
 	}
-	if !strings.Contains(res.Markdown, "Only the first 200 departments are listed.") {
+	if !strings.Contains(res.Markdown, "This list stops at 200 departments; the catalog may hold more.") {
 		t.Errorf("the cut list has no note:\n%s", res.Markdown[max(0, len(res.Markdown)-300):])
 	}
 }

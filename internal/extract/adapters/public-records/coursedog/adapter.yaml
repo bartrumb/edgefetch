@@ -518,7 +518,7 @@ htmlRoutes:
         deptCount:
           lenOf: nuxtDepts
         courseCapNote:
-          literal: Only the first 30 courses found on this page are listed.
+          literal: This list stops at 30 courses; the page may hold more.
           steps:
             - op: when
               when:
@@ -527,7 +527,7 @@ htmlRoutes:
                 num: 29
               else: ""
         deptCapNote:
-          literal: Only the first 200 departments are listed.
+          literal: This list stops at 200 departments; the catalog may hold more.
           steps:
             - op: when
               when:

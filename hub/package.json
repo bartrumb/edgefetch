@@ -34,14 +34,14 @@
     }
   },
   "devDependencies": {
-    "@cloudflare/workers-types": "^5.20261217.1",
+    "@cloudflare/workers-types": "^5.20261225.1",
     "commonmark": "0.31.2",
     "esbuild": "^0.28.2",
     "markdown-it": "15.3.0",
     "marked": "18.4.5",
-    "miniflare": "5.20261216.0",
+    "miniflare": "5.20261217.1",
     "typescript": "^7.1.2",
-    "wrangler": "^4.176.0",
+    "wrangler": "^4.177.0",
     "yaml": "2.9.1"
   },
   "dependencies": {

@@ -5,7 +5,8 @@ import "strings"
 // A Markdown reader pairs backticks after it has split the text into blocks, table cells and links, and readers differ
 // in how they do that. The sanitizer does not know which reader comes next, so it keeps a `<` raw only where every
 // reader finds the same code spans: in a chunk (the text between blank lines) in which each line, and each table cell
-// of a line, pairs all of its own backtick runs, and nothing lets a reader take a backtick for something else.
+// of a line, pairs all of its own backtick runs, and nothing lets a reader take a backtick for something else: a link
+// destination, title or label, a definition, or a bare address.
 
 // codeSpanRange is the content of one inline code span: the bytes between its opening and closing backtick runs.
 type codeSpanRange struct{ openEnd, closeStart int }
@@ -36,6 +37,11 @@ func scanChunkCodeSpans(chunk string) chunkCodeSpans {
 	afterComplexTail := false // a link tail with a title, nested brackets or a line break: its end is not known
 	openLen, openEnd := 0, 0  // the backtick run that waits for its partner in this cell
 	wordHasURL := false       // a bare URL outside a span takes the characters up to the next space, backticks included
+	// Some readers take `[label]` whole when the label is defined, whatever backticks it holds, so a `[...]` must not
+	// start outside a span and end inside one, or the other way round.
+	openBrackets := 0      // `[` outside a span that wait for their `]`
+	spanInBracket := false // the waiting run opened after such a `[`
+	spanBrackets := 0      // `[` inside the waiting run's span that wait for their `]`
 	lineStart := true
 	lineMayBeDefinition, lineIsDefinition, lineHasTick := false, false, false
 	n := len(chunk)
@@ -71,6 +77,23 @@ func scanChunkCodeSpans(chunk string) chunkCodeSpans {
 			}
 		case ' ', '\t':
 			wordHasURL = false
+		case '[':
+			if openLen != 0 {
+				spanBrackets++
+			} else {
+				openBrackets++
+			}
+		case ']':
+			switch {
+			case openLen == 0:
+				if openBrackets > 0 && chunk[i-1] != '\\' {
+					openBrackets--
+				}
+			case spanInBracket:
+				res.unpaired = true
+			case spanBrackets > 0:
+				spanBrackets--
+			}
 		case ':':
 			if openLen == 0 && strings.HasPrefix(chunk[i:], "://") {
 				wordHasURL = true
@@ -110,7 +133,12 @@ func scanChunkCodeSpans(chunk string) chunkCodeSpans {
 			switch {
 			case openLen == 0:
 				openLen, openEnd = end-i, end
-			case end-i == openLen:
+				spanInBracket, spanBrackets = openBrackets > 0, 0
+			case end-i != openLen: // a run of another length is text of the span
+			case spanBrackets > 0:
+				res.unpaired = true
+				openLen = 0
+			default:
 				res.spans = append(res.spans, codeSpanRange{openEnd: openEnd, closeStart: i})
 				openLen = 0
 			}

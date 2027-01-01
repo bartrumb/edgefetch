@@ -1,11 +1,14 @@
 // Clean Markdown must stay clean after a Markdown renderer has read it. Go decides what a code span is
-// (`internal/extract`); here two renderers that pass raw HTML through read what Go returned, for whole documents and
-// for pages of them, and nothing but the elements of Markdown itself may come out.
+// (`internal/extract`); here three renderers that pass raw HTML through read what Go returned, for whole documents and
+// for pages of them, and nothing but the elements of Markdown itself may come out. The three differ where it counts:
+// commonmark follows the specification, markdown-it looks for tables before code fences, and marked takes a defined
+// `[label]` whole.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import * as commonmark from 'commonmark';
 import MarkdownIt from 'markdown-it';
+import { marked, type Token } from 'marked';
 
 import { cleanPage } from '../src/markdown-checks.ts';
 import { cleanDocument } from './support/markdown-checks.ts';
@@ -75,6 +78,12 @@ function renderedMarkup(markdown: string): string[] {
   };
   visit(markdownIt.parse(markdown, {}) as MarkdownItToken[]);
   found.push(...foreignMarkup(markdownIt.render(markdown)).map((f) => `markdown-it html: ${f}`));
+
+  const tokens = marked.lexer(markdown, { gfm: true });
+  marked.walkTokens(tokens, (token: Token) => {
+    if (token.type === 'html') found.push(`marked html token: ${token.raw.slice(0, 80)}`);
+  });
+  found.push(...foreignMarkup(marked.parser(tokens, { gfm: true })).map((f) => `marked html: ${f}`));
   return found;
 }
 
@@ -110,6 +119,14 @@ const shells: Record<string, (payload: string) => string> = {
   'link destination in angle brackets': (p) => `[a](</u\`>) d \` e \` ${p} \` f`,
   'image title': (p) => `![a](https://example.com/i.png "t\`") d \` e \` ${p} \` f`,
   'reference link label': (p) => `[a][x\`y] d \` e \` ${p} \` f\n\n[x\`y]: /u`,
+  'shortcut reference label': (p) => `[a\`b] \` \`${p}\`\n\n[a\`b]: /u`,
+  'collapsed reference label': (p) => `[a\`b][] \` \`${p}\`\n\n[a\`b]: /u`,
+  'image reference label': (p) => `![a\`b] \` \`${p}\`\n\n[a\`b]: /u`,
+  'reference label over two lines': (p) => `[a\n\`b] \` \`${p}\`\n\n[a\n\`b]: /u`,
+  'reference label in a list item': (p) => `- [a\`b] \` \`${p}\`\n\n[a\`b]: /u`,
+  'footnote label': (p) => `[^a\`b] \` \`${p}\`\n\n[^a\`b]: note`,
+  'reference label that starts in a span': (p) => `_y \`a[\` b] \`x_ ${p}\`\n\n[\` b]: /u`,
+  'reference label after an escaped bracket': (p) => `[a \\] \`b] \` c \`${p}\`\n\n[a \\] \`b]: /u`,
   'table cells': (p) => `| h1 | h2 |\n| --- | --- |\n| \` | \` c \` ${p} \` |`,
   'table cells with text': (p) => `| h1 | h2 |\n| --- | --- |\n| key \` | press \` then \`${p}\` ok |`,
   'table without outer pipes': (p) => `h1 | h2\n--- | ---\n\`a | ${p}\` b`,
@@ -128,6 +145,8 @@ const shells: Record<string, (payload: string) => string> = {
   'comment around a backtick': (p) => `a <!-- \` --> b \` c \` ${p} \` d`,
   'autolink around a backtick': (p) => `<https://example.com/\`> b \` c \` ${p} \` d`,
   'emphasis around a backtick': (p) => `*a \`* ${p} \`*`,
+  'fence line that reads as a table header': (p) => `\`\`\` a | b\n--- | ---\n${p}\n\`\`\``,
+  'tilde fence line that reads as a table header': (p) => `~~~ a | b\n--- | ---\n${p}\n~~~`,
   'plain span': (p) => `a \`${p}\` b`,
   'no span': (p) => `a ${p} b`,
 };
@@ -180,6 +199,7 @@ test('code that holds < stays readable where every renderer reads the same span'
     '- `Vec<T>` one\n- `Option<T>` two': ['<code>Vec&lt;T&gt;</code>', '<code>Option&lt;T&gt;</code>'],
     '| Type | Use |\n| --- | --- |\n| `Vec<T>` | a list |': ['<code>Vec&lt;T&gt;</code>'],
     'See [the docs](https://example.com/docs) for `Vec<T>`.': ['<code>Vec&lt;T&gt;</code>'],
+    '[`Vec<T>`](https://example.com/vec) holds `Map<K, V[]>` values.': ['<code>Vec&lt;T&gt;</code>', '<code>Map&lt;K, V[]&gt;</code>'],
   };
   for (const [markdown, wants] of Object.entries(readable)) {
     const clean = cleanDocument(markdown);
@@ -187,7 +207,12 @@ test('code that holds < stays readable where every renderer reads the same span'
     assert.deepEqual(renderedMarkup(clean), []);
     const page = cleanPage({ text: clean, checkpoints: [] }, 0, clean);
     assert.equal(page, markdown, 'a page that is the whole document');
-    for (const html of [commonmarkWriter.render(commonmarkParser.parse(clean)), markdownIt.render(clean)]) {
+    const rendered = [
+      commonmarkWriter.render(commonmarkParser.parse(clean)),
+      markdownIt.render(clean),
+      marked.parse(clean, { gfm: true, async: false }),
+    ];
+    for (const html of rendered) {
       for (const want of wants) assert.ok(html.includes(want), `${want} in ${html}`);
     }
   }

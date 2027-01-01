@@ -13,6 +13,7 @@ import (
 	stdhtml "html"
 	"math"
 	"net/url"
+	"sort"
 	"strconv"
 	"strings"
 	"unicode"
@@ -1395,6 +1396,35 @@ func SanitizeRecordKey(k string) string {
 	return clean
 }
 
+// recordKey is a key of a record as the route wrote it, and as SanitizeRecordKey leaves it.
+type recordKey struct{ raw, clean string }
+
+// recordKeysForCleaning lists the keys of rec in the order their values are cleaned. Two keys can get the same name
+// only when cleaning changes both of them (a changed key always gives way to a key that already has its name). So
+// the unchanged keys come first, in any order, and the changed ones follow in sorted order: the same key is then kept
+// on every run, and the keys of an ordinary record, where cleaning changes nothing, are not sorted.
+func recordKeysForCleaning(rec map[string]any) []recordKey {
+	keys := make([]recordKey, 0, len(rec))
+	changed := 0
+	for k := range rec {
+		ck := SanitizeRecordKey(k)
+		if ck != k {
+			changed++
+		}
+		keys = append(keys, recordKey{raw: k, clean: ck})
+	}
+	if changed > 1 {
+		sort.Slice(keys, func(i, j int) bool {
+			ci, cj := keys[i].raw != keys[i].clean, keys[j].raw != keys[j].clean
+			if ci != cj {
+				return cj
+			}
+			return ci && keys[i].raw < keys[j].raw
+		})
+	}
+	return keys
+}
+
 func estimateRecordBytes(v any) int {
 	switch tv := v.(type) {
 	case string:
@@ -1445,10 +1475,9 @@ func sanitizeEmittedDocument(doc *Document, hooks *SanitizerHooks) (*Document, b
 	totalRecBytes := 0
 	keepRecords := len(doc.Records)
 	for ri, rec := range doc.Records {
-		// Sorted, so that when two keys clean to the same name the same one is kept on every run.
-		for _, k := range sortedMapKeys(rec) {
+		for _, key := range recordKeysForCleaning(rec) {
+			k, ck := key.raw, key.clean
 			v := rec[k]
-			ck := SanitizeRecordKey(k)
 			if ck == "" {
 				delete(rec, k)
 				continue

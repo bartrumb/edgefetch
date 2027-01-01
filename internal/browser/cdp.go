@@ -285,8 +285,13 @@ func (t *wsCDPTransport) readFrame() ([]byte, error) {
 	}
 }
 
+// writeFrame does not pass on the caller's cancellation: the WebSocket library closes the whole connection when a write
+// is cancelled, and every tab shares that connection.
 func (t *wsCDPTransport) writeFrame(ctx context.Context, payload []byte) error {
-	wctx, cancel := context.WithTimeout(ctx, 15*time.Second)
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	wctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 15*time.Second)
 	defer cancel()
 	return t.conn.Write(wctx, websocket.MessageText, payload)
 }
@@ -674,6 +679,10 @@ func (c *cdpConn) subscribeFiltered(bufSize int, keep func(cdpEvent) bool, onDro
 }
 
 func (c *cdpConn) call(ctx context.Context, sessionID, method string, params any, out any) error {
+	// A command whose time is already up is not sent: nothing would wait for its answer.
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	id := c.nextID.Add(1)
 	replyCh := make(chan cdpEnvelope, 1)
 
@@ -732,6 +741,25 @@ func (c *cdpConn) call(ctx context.Context, sessionID, method string, params any
 		c.mu.Unlock()
 		return ctx.Err()
 	}
+}
+
+// post sends a command and does not wait for the answer. It is for a target that answers only once it runs, such as a
+// service worker held at its first statement; the answer is dropped when it comes.
+func (c *cdpConn) post(ctx context.Context, sessionID, method string, params any) error {
+	c.mu.Lock()
+	closed := c.closed
+	c.mu.Unlock()
+	if closed {
+		return c.crashError("")
+	}
+	payload, err := json.Marshal(cdpRequest{ID: c.nextID.Add(1), SessionID: sessionID, Method: method, Params: params})
+	if err != nil {
+		return err
+	}
+	if c.writeOverride != nil {
+		return c.writeOverride(string(payload))
+	}
+	return c.tr.writeFrame(ctx, payload)
 }
 
 func (c *cdpConn) isClosed() bool {

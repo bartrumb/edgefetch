@@ -37,6 +37,7 @@ Extracts Ghost Content API posts, scoped Beehiiv/Ghost/Buttondown RSS feeds, and
 - [`fixtures/default.json`](./fixtures/default.json)
 - [`fixtures/ghost-api-list.json`](./fixtures/ghost-api-list.json)
 - [`fixtures/ghost-api-single.json`](./fixtures/ghost-api-single.json)
+- [`fixtures/ghost-html-multipara.json`](./fixtures/ghost-html-multipara.json)
 - [`fixtures/ghost-io-rss.json`](./fixtures/ghost-io-rss.json)
 - [`fixtures/html-fallback.json`](./fixtures/html-fallback.json)
 

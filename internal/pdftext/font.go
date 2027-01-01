@@ -131,7 +131,14 @@ func (f *file) encoding(d, desc dict) [256]string {
 		}
 	}
 	code := 0
-	for _, v := range f.arr(e["Differences"]) {
+	diffs := f.arr(e["Differences"])
+	if len(diffs) > 512 {
+		diffs = diffs[:512]
+	}
+	for _, v := range diffs {
+		if !f.budget.ok() {
+			break
+		}
 		switch v := f.get(v).(type) {
 		case float64:
 			if n, ok := finiteInt(v, 0, 255); ok {
@@ -402,7 +409,11 @@ func glyphText(s string) string {
 	}
 	if strings.Contains(s, "_") {
 		var sb strings.Builder
-		for _, part := range strings.Split(s, "_") {
+		parts := strings.SplitN(s, "_", 9)
+		if len(parts) > 8 {
+			parts = parts[:8]
+		}
+		for _, part := range parts {
 			if part != "" {
 				sb.WriteString(glyphText(part))
 			}

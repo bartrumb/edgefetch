@@ -205,11 +205,12 @@ func (r *delimitedReader) quotedRecords(raw string) func() ([]string, error) {
 		comment = rune(r.spec.Comment[0])
 	}
 	cr := NewBoundedCSVReader(raw, BoundedCSVOptions{
-		Comma:       r.comma,
-		Comment:     comment,
-		QuoteMode:   mode,
-		FixedFields: r.spec.FixedFields,
-		MaxKeepCols: MaxDelimitedCols + 1,
+		Comma:        r.comma,
+		Comment:      comment,
+		QuoteMode:    mode,
+		FixedFields:  r.spec.FixedFields,
+		MaxKeepCols:  MaxDelimitedCols + 1,
+		MaxCellBytes: 8192,
 	})
 	return cr.Read
 }
@@ -226,11 +227,12 @@ func unquotedRecords(raw, sep string, spec DelimitedSpec) func() ([]string, erro
 		comment = rune(spec.Comment[0])
 	}
 	cr := NewBoundedCSVReader(raw, BoundedCSVOptions{
-		Comma:       comma,
-		Comment:     comment,
-		QuoteMode:   CSVQuotesNone,
-		FixedFields: spec.FixedFields,
-		MaxKeepCols: MaxDelimitedCols + 1,
+		Comma:        comma,
+		Comment:      comment,
+		QuoteMode:    CSVQuotesNone,
+		FixedFields:  spec.FixedFields,
+		MaxKeepCols:  MaxDelimitedCols + 1,
+		MaxCellBytes: 8192,
 	})
 	return cr.Read
 }

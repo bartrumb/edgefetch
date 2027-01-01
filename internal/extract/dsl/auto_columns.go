@@ -703,7 +703,8 @@ func (t autoColumnsTable) addRecordFields(ac *AutoColumnsSpec, row map[string]an
 					recKey = "col" + strconv.Itoa(i+1)
 				}
 			}
-			if recKey == "" || recKey == "__proto__" || recKey == "constructor" || recKey == "prototype" {
+			recKey = SanitizeRecordKey(recKey)
+			if recKey == "" {
 				continue
 			}
 			if n := seenKeys[recKey]; n > 0 {
@@ -729,10 +730,14 @@ func (t autoColumnsTable) addRecordFields(ac *AutoColumnsSpec, row map[string]an
 	}
 	if r.Keys != "row" {
 		for _, k := range t.keys {
+			ck := SanitizeRecordKey(k)
+			if ck == "" {
+				continue
+			}
 			rawVal, hasKey := row[k]
 			v := autoColumnsCellPlain(rawVal, maxChars)
 			if v != "" || (r.KeepEmptyValues && hasKey) {
-				rec[k] = v
+				rec[ck] = v
 			}
 		}
 		return
@@ -746,10 +751,14 @@ func (t autoColumnsTable) addRecordFields(ac *AutoColumnsSpec, row map[string]an
 		if added >= maxFields {
 			break
 		}
+		ck := SanitizeRecordKey(k)
+		if ck == "" {
+			continue
+		}
 		rawVal, hasKey := row[k]
 		v := autoColumnsCellPlain(rawVal, maxChars)
 		if v != "" || (r.KeepEmptyValues && hasKey) {
-			rec[k] = v
+			rec[ck] = v
 			added++
 		}
 	}

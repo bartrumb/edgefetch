@@ -143,6 +143,39 @@ func HasPrivateSharedHostingSuffix(host string) bool {
 	return loadPSL().wildcards[strings.Join(labels, ".")]
 }
 
+var (
+	pslPrivateParentsOnce sync.Once
+	pslPrivateParents     map[string]bool
+)
+
+// IsParentOfPrivateSuffix reports whether a rule of the PSL PRIVATE DOMAINS section lies at or below host, as
+// `s3.amazonaws.com` lies below `amazonaws.com`. Such a host can be a registrable domain of its own, but names under it
+// belong to unrelated tenants, so a rule that also covers its subdomains must not name it.
+func IsParentOfPrivateSuffix(host string) bool {
+	labels, ok := normalizePSLHostLabels(host)
+	if !ok {
+		return false
+	}
+	pslPrivateParentsOnce.Do(func() {
+		t := loadPSL()
+		parents := make(map[string]bool, 2048)
+		add := func(rule string, private bool) {
+			for private && rule != "" {
+				parents[rule] = true
+				_, rule, _ = strings.Cut(rule, ".")
+			}
+		}
+		for rule, private := range t.exact {
+			add(rule, private)
+		}
+		for rule, private := range t.wildcards {
+			add(rule, private)
+		}
+		pslPrivateParents = parents
+	})
+	return pslPrivateParents[strings.Join(labels, ".")]
+}
+
 func normalizeCleanPSLHost(rawHost string) (string, bool) {
 	start := 0
 	end := len(rawHost)

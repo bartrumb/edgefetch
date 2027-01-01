@@ -574,7 +574,37 @@ func ValidateAdminRobotsBypassHost(raw string, allowPrivate bool) (string, *Robo
 		}
 	}
 
+	// An entry also covers its subdomains, so it must not be a domain whose subdomains belong to other people.
+	if extract.IsParentOfPrivateSuffix(canon) || coversTenantPlatform(canon) {
+		return "", &RobotsBypassError{
+			Status:  400,
+			Error:   "public_suffix_not_allowed",
+			Message: fmt.Sprintf("Shared-hosting domain %q cannot be added to robots_bypass_hosts: its subdomains belong to other sites. List your own hostname under it instead.", canon),
+		}
+	}
+
 	return canon, nil
+}
+
+// tenantPlatformHosts are domains that hand out subdomains to unrelated tenants and are not in the Public Suffix List.
+// The list is a backstop for well-known platforms, not a complete one; the owner still vouches for every entry.
+var tenantPlatformHosts = []string{
+	"wordpress.com", "wpcomstaging.com", "wpengine.com", "kinsta.cloud", "tumblr.com", "substack.com", "medium.com",
+	"ghost.io", "squarespace.com", "weebly.com", "godaddysites.com", "jimdosite.com", "mystrikingly.com", "typepad.com",
+	"livejournal.com", "neocities.org", "bandcamp.com", "itch.io", "glitch.me", "b-cdn.net", "cdn.ampproject.org",
+	"googleusercontent.com", "storage.googleapis.com", "sharepoint.com", "atlassian.net", "zendesk.com", "freshdesk.com",
+	"force.com", "my.site.com", "hubspotpagebuilder.com", "cloudapp.azure.com",
+}
+
+// coversTenantPlatform reports whether an entry for host would cover every tenant of a listed platform: host is the
+// platform's domain or a parent of it.
+func coversTenantPlatform(host string) bool {
+	for _, platform := range tenantPlatformHosts {
+		if host == platform || strings.HasSuffix(platform, "."+host) {
+			return true
+		}
+	}
+	return false
 }
 
 // ValidateAdminRobotsBypassHosts validates up to MaxRobotsBypassHosts (64) Admin Console entries and deduplicates them.

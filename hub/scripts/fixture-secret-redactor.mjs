@@ -11,6 +11,12 @@
  *   - AWS Access Key IDs (`AKIA...`, `ASIA...`)
  *   - Slack tokens (`xoxa-...`, `xoxb-...`, `xoxp-...`, `xoxr-...`, `xoxs-...`)
  *   - 3-part base64url JWTs (`eyJ...eyJ...sig` -> `eyJREDACTED0...eyJREDACTED0...REDACTED0...`)
+ *   - `sk_live_` / `pk_test_` style keys and `pk.eyJ...` map tokens
+ *   - values stored under a credential name, in any spelling of it: a quoted `apiKey`, `accessToken`, `searchKey`...
+ *     value, or a `?key=` / `?api_key=` / `?access_token=` / `?x-algolia-api-key=` query value
+ *
+ * A token with a fixed prefix is matched wherever it stands. A token without one (a bare hex string) is matched by the
+ * name it is stored under, so the name lists below are the place to add a new spelling.
  */
 
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
@@ -22,10 +28,34 @@ function padToLength(prefix, targetLen) {
   return prefix + '0'.repeat(targetLen - prefix.length);
 }
 
+// Names a page or an API gives to a credential, with the environment some configs append (`apiKeyProduction`). A
+// quoted value or a query value stored under one of them is redacted when it looks generated: 16 to 128 token
+// characters with at least one digit and one letter. The quotes may be escaped several times over, as in JSON kept
+// inside a JSON string.
+const CREDENTIAL_NAME =
+  '(?:api[_-]?key|access[_-]?token|search[_-]?key|auth[_-]?token|client[_-]?secret|subscription[_-]?key|passkey)(?:[_-]?(?:production|prod|staging|stage|dev|test|live|public))?';
+const QUOTE = '\\\\{0,7}["\']';
+const GENERATED_VALUE = '(?![^"\'\\&\\s]*(?:REDACTED|YOUR_))(?=[0-9A-Za-z_.~+/=-]*[0-9])(?=[0-9A-Za-z_.~+/=-]*[A-Za-z])[0-9A-Za-z_.~+/=-]{16,128}';
+const NAMED_CREDENTIAL_RE = new RegExp(
+  `(${CREDENTIAL_NAME}(?:${QUOTE})?\\s{0,8}[:=]\\s{0,8}${QUOTE})${GENERATED_VALUE}(?=${QUOTE})`,
+  'gi',
+);
+const CREDENTIAL_QUERY_RE = new RegExp(
+  `([?&](?:amp;)?(?:x-algolia-api-key|[0-9A-Za-z_.-]{0,48}${CREDENTIAL_NAME})=)${GENERATED_VALUE.replace('{16,128}', '{16,128}(?![0-9A-Za-z_.~+/=-])')}`,
+  'gi',
+);
+
+// Keeps the name part of a match (its first capture group) and replaces the value after it, at the same length.
+function redactAfterName(match, name) {
+  return `${name}${padToLength('REDACTED', match.length - name.length)}`;
+}
+
 export const SECRET_PATTERNS = [
   {
     name: 'google_api_key',
-    regex: /\bAIza(?!REDACTED)[0-9A-Za-z_-]{35}\b/g,
+    // No word boundary in front: a key can follow an underscore (`key_AIza...`). A letter, digit, `+` or `/` in front
+    // means the text is the inside of a longer encoded value.
+    regex: /(?<![0-9A-Za-z+/])AIza(?!REDACTED)[0-9A-Za-z_-]{35}\b/g,
     redact: (m) => padToLength('AIzaREDACTED', m.length),
   },
   {
@@ -39,6 +69,19 @@ export const SECRET_PATTERNS = [
     name: 'sk_token',
     regex: /\bsk-(?!REDACTED)(?:proj-|live-|test-|ant-)?[0-9A-Za-z_-]{20,}\b/g,
     redact: (m) => padToLength('sk-REDACTED-', m.length),
+  },
+  {
+    name: 'prefixed_live_or_test_key',
+    regex: /(?<![0-9A-Za-z])[spr]k_(?:live|test)_(?!REDACTED)[0-9A-Za-z]{10,}/g,
+    redact: (m) => padToLength(`${m.slice(0, m.indexOf('_', 3) + 1)}REDACTED`, m.length),
+  },
+  {
+    name: 'map_access_token',
+    regex: /(?<![0-9A-Za-z])[ps]k\.eyJ(?!REDACTED)[0-9A-Za-z_-]{20,}\.(?!REDACTED)[0-9A-Za-z_-]{10,}/g,
+    redact: (m) => {
+      const [kind, payload, sig] = m.split('.');
+      return `${kind}.${padToLength('eyJREDACTED', payload.length)}.${padToLength('REDACTED', sig.length)}`;
+    },
   },
   {
     name: 'github_token',
@@ -140,6 +183,24 @@ export const SECRET_PATTERNS = [
     redact: (m) =>
       m.replace(/((?:\\?["'])?X-Algolia-API-Key(?:\\?["'])?\s*[:=]\s*\\?["'])([0-9a-f]{32})(\\?["'])/i, (_, pre, key, post) => `${pre}${padToLength('REDACTED', key.length)}${post}`),
   },
+  // The three patterns below go by the name a value is stored under. They come last, so a value one of the families
+  // above already replaced keeps that family's placeholder.
+  {
+    name: 'named_credential_value',
+    regex: NAMED_CREDENTIAL_RE,
+    redact: redactAfterName,
+  },
+  {
+    name: 'credential_query_value',
+    regex: CREDENTIAL_QUERY_RE,
+    redact: redactAfterName,
+  },
+  {
+    // `key` and `token` alone name many harmless things, so only a long hex value counts under them.
+    name: 'hex_key_query_value',
+    regex: /([?&](?:amp;)?(?:key|token)=)(?!REDACTED)[0-9a-f]{32,64}(?![0-9A-Za-z_-])/gi,
+    redact: redactAfterName,
+  },
 ];
 
 export function redactFixtureSecrets(inputText) {
@@ -148,28 +209,30 @@ export function redactFixtureSecrets(inputText) {
   let totalRedacted = 0;
   for (const pat of SECRET_PATTERNS) {
     pat.regex.lastIndex = 0;
-    text = text.replace(pat.regex, (match) => {
+    text = text.replace(pat.regex, (match, ...groups) => {
       counts[pat.name]++;
       totalRedacted++;
-      return pat.redact(match);
+      return pat.redact(match, ...groups);
     });
   }
   return { redacted: text, counts, totalRedacted };
 }
 
+// Reports each value redactFixtureSecrets would replace, once: a later pattern sees the text as the earlier ones
+// leave it, so a value two patterns describe is counted for the first.
 export function scanTextForSecrets(inputText) {
-  const text = String(inputText ?? '');
+  let text = String(inputText ?? '');
   const findings = [];
   for (const pat of SECRET_PATTERNS) {
     pat.regex.lastIndex = 0;
-    let m;
-    while ((m = pat.regex.exec(text)) !== null) {
+    text = text.replace(pat.regex, (match, ...groups) => {
       findings.push({
         kind: pat.name,
-        length: m[0].length,
-        preview: `${m[0].slice(0, 5)}...REDACTED`,
+        length: match.length,
+        preview: `${match.slice(0, 5)}...REDACTED`,
       });
-    }
+      return pat.redact(match, ...groups);
+    });
   }
   return findings;
 }

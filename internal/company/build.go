@@ -2,7 +2,6 @@ package company
 
 import (
 	"context"
-	"strings"
 	"sync"
 	"time"
 )
@@ -76,8 +75,14 @@ func Build(ctx context.Context, req Request, fetch Fetchers) (BuiltProfile, erro
 		func() { in.Homepage = fetch.page(firstCtx, urls["homepage"]) },
 		func() { in.GitHubOrgJSON = fetch.json(firstCtx, urls["github_org"]) },
 	)
-	if in.Homepage == nil || !strings.Contains(strings.ToLower(in.Homepage.HTML), "application/ld+json") {
-		in.About = fetch.page(firstCtx, urls["about"])
+	// The about page is read after the homepage, and only when the homepage leaves something for it to add.
+	aboutSkipped := ""
+	if urls["about"] != "" && fetch.Page != nil {
+		if homepageCoversAbout(in.Homepage, in.Domain) {
+			aboutSkipped = "covered_by_homepage"
+		} else if in.About = fetch.page(firstCtx, urls["about"]); in.About == nil && firstCtx.Err() != nil {
+			aboutSkipped = "deadline_exceeded"
+		}
 	}
 	cancelFirst()
 
@@ -140,6 +145,9 @@ func Build(ctx context.Context, req Request, fetch Fetchers) (BuiltProfile, erro
 		}
 	}
 	out.Profile = Merge(in)
+	if aboutSkipped != "" {
+		out.Profile.SkippedSources = append(out.Profile.SkippedSources, SkippedSource{Source: "about", Reason: aboutSkipped})
+	}
 	for _, s := range deadlineSkipped {
 		out.Profile.SkippedSources = append(out.Profile.SkippedSources, SkippedSource{Source: s, Reason: "deadline_exceeded"})
 	}
@@ -147,6 +155,24 @@ func Build(ctx context.Context, req Request, fetch Fetchers) (BuiltProfile, erro
 		out.GoogleMaps = "used"
 	}
 	return out, nil
+}
+
+// homepageCoversAbout reports whether the homepage's own Organization JSON-LD already gives every field the about
+// page is read for: description, founding year, headquarters and social profiles. Other JSON-LD on the homepage
+// (WebSite, BreadcrumbList, Product) says nothing about the company, so it does not stand in for the about page.
+func homepageCoversAbout(home *HomepageInput, domain string) bool {
+	if home == nil || home.HTML == "" {
+		return false
+	}
+	if domain != "" && home.FinalURL != "" && !urlMatchesDomain(home.FinalURL, domain) {
+		return false
+	}
+	org := findOrganization(home.HTML, domain)
+	return org != nil &&
+		jsonldStr(org, "description", maxDescLen) != "" &&
+		plausibleYear(leadingYear(jsonldStr(org, "foundingDate", 40))) &&
+		jsonldLocation(org) != nil &&
+		len(anyStrings(org["sameAs"], 50)) > 0
 }
 
 // wikidataEntityFromAllowedPages discovers candidate Wikidata QIDs from the company's own pages or

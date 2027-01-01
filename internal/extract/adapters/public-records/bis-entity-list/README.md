@@ -11,8 +11,8 @@ Extracts Bureau of Industry and Security (BIS) EAR Part 744 / Entity List guidan
 
 ## Example URLs
 
-- `https://www.bis.gov/about-bis`
 - `https://www.bis.gov/press-release/bis-issues-rule-addressing-remote-access-american-super-intelligence-technology`
+- `https://www.bis.gov/about-bis`
 - `https://www.bis.gov/press-release/bis-reaches-administrative-enforcement-settlement-lambda-research-corporation`
 
 ## Routes
@@ -29,5 +29,5 @@ Extracts Bureau of Industry and Security (BIS) EAR Part 744 / Entity List guidan
 
 ```bash
 npm --prefix hub run adapter:test -- bis-entity-list
-./edgefetch adapter-where https://www.bis.gov/about-bis
+./edgefetch adapter-where https://www.bis.gov/press-release/bis-issues-rule-addressing-remote-access-american-super-intelligence-technology
 ```

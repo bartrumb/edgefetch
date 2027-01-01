@@ -385,7 +385,7 @@ both.
 | `EDGEFETCH_DATA_DIR` | none; `/data/hub` in images | Where the hub keeps its data. Empty means memory only. | Go |
 | `EDGEFETCH_BIND_ADDR`, `PORT` | `:8080` | Listen address, or only the port. `--addr=` wins over both. | Go |
 | `EDGEFETCH_ALLOW_UNAUTHENTICATED` | off | Allows a public listen address without a token. | Go |
-| `EDGEFETCH_PUBLIC_ORIGIN` | from the request | The hub's public address, for OAuth behind a proxy. | both |
+| `EDGEFETCH_PUBLIC_ORIGIN` | from the request | The hub's public address, for OAuth and `/openapi.json` behind a proxy. A value that is not an `http(s)` address stops the hub at startup. | both |
 | `EDGEFETCH_TRUST_PROXY` | off | Takes the client address from `X-Forwarded-For`. Only behind your own proxy. | Go |
 | `EDGEFETCH_DISABLE_FALLBACK_CRAWLER` | off | The hub does not fetch pages itself. | Go |
 | `EDGEFETCH_DISABLE_LOCAL_AGENT` | off | The all-in-one image starts no node. | Go |

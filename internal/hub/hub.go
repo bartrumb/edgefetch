@@ -667,7 +667,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 
 	case r.URL.Path == "/openapi.json":
-		s.handleOpenAPI(w, r)
+		s.handleOpenAPI(w, r, origin)
 		return
 
 	case faviconForPath(r.URL.Path) != nil && (r.Method == http.MethodGet || r.Method == http.MethodHead):

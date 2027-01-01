@@ -21,6 +21,7 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/hub/hubauth"
 	"github.com/bartrumb/edgefetch/v2/internal/hub/hubstore"
 	"github.com/bartrumb/edgefetch/v2/internal/hubevent"
+	"github.com/bartrumb/edgefetch/v2/internal/hubrules"
 	"github.com/bartrumb/edgefetch/v2/internal/mcpfed"
 	"github.com/bartrumb/edgefetch/v2/internal/release"
 	"github.com/coder/websocket"
@@ -80,7 +81,12 @@ func (s *Server) newWiring() *hubWiring {
 			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 		}
 	}
-	w.publicOrigin = strings.TrimSpace(s.cfg.PublicOrigin)
+	// Only a canonical origin is kept: it is written into OAuth metadata, the API description and links.
+	if raw := strings.TrimSpace(s.cfg.PublicOrigin); raw != "" {
+		if w.publicOrigin, _, _ = hubrules.ParsePublicOrigin(raw); w.publicOrigin == "" {
+			s.log.Error("hub_public_origin_ignored", slog.String("error", "PublicOrigin is not an http(s) origin; the address of each request is used instead"))
+		}
+	}
 	if w.publicOrigin == "" {
 		w.publicOrigin = hubauth.ResolveConfiguredPublicOrigin(w.getenv)
 	}

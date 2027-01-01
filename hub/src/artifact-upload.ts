@@ -1,4 +1,7 @@
-/** `PUT /agent/artifacts/<sha256>`: a node stores a body it fetched, gzipped, under the hash of the gzip bytes. */
+/**
+ * `PUT /agent/artifacts/<sha256>`: a node stores a body it fetched, gzipped, under the hash of the gzip bytes. A picture
+ * for a search result is unpacked on the way and kept as it came, under the hash of its own bytes.
+ */
 import {
   type ArtifactSetPartKind,
   type ArtifactSetSummary,
@@ -6,11 +9,12 @@ import {
   r2SetPartKey,
 } from './artifact-set';
 import { rememberDecodedArtifact, resetDecodedArtifactsForTests } from './artifact-hydrate';
-import { gunzip, readCapped, sha256Hex, TooLarge } from './bytes';
+import { bytesToBase64, gunzip, readCapped, sha256Hex, TooLarge } from './bytes';
 import { SizeCappedCache } from './size-capped-cache';
 import {
   type ArtifactRetention,
   r2ArtifactKey,
+  r2PhotoKey,
 } from './storage';
 import { callCoreWasm } from './wasm-bridge';
 
@@ -55,7 +59,7 @@ type AuthorizeArtifactUpload = (
     storedBytes: number;
     contentBytes: number;
   } & ArtifactSetPartAuthorization,
-) => Promise<{ ok: true; setUserId?: string } | Refusal>;
+) => Promise<{ ok: true; setUserId?: string; photo?: { userId?: string } } | Refusal>;
 
 type Refusal = { ok: false; status: number; error: string };
 const refused = (status: number, error: string): Refusal => ({ ok: false, status, error });
@@ -219,6 +223,15 @@ export async function handleAgentArtifactUpload(params: {
   if (!allowed.ok) return refuse(allowed);
   times.done('authz');
 
+  const confirm = (part: ArtifactSetPartAuthorization = {}) =>
+    authorizeJobUpload({ ...job, siteId, blobSha256, confirmOnly: true, storedBytes: 0, contentBytes: 0, ...part });
+
+  if (allowed.photo && !setPart) {
+    const res = await storePhoto({ bucket, body: request.body, claim, userId: allowed.photo.userId, confirm });
+    times.done('photo');
+    return times.addTo(res);
+  }
+
   // Needs only the hash, so it runs while the body arrives. It is not used before the node has shown it has the bytes:
   // otherwise a node could claim an artifact it knows only by name.
   const rowLookup = setPart ? undefined : findRow(metaDb, blobSha256);
@@ -230,9 +243,6 @@ export async function handleAgentArtifactUpload(params: {
   if (!verified.ok) return refuse(verified);
   const { content } = verified;
   times.done('verify');
-
-  const confirm = (part: ArtifactSetPartAuthorization = {}) =>
-    authorizeJobUpload({ ...job, siteId, blobSha256, confirmOnly: true, storedBytes: 0, contentBytes: 0, ...part });
 
   if (setPart) {
     const res = await storeSetPart({ bucket, kind: setPart, blobSha256, claim, gzip, content, userId: allowed.setUserId, confirm, now });
@@ -279,6 +289,140 @@ export async function handleAgentArtifactUpload(params: {
     if (other) return finishStored({ key, retention, uploadedAt: other.uploaded.getTime() }, 'r2head');
     return Response.json({ error: putErr.code, message: putErr.message }, { status: putErr.status });
   }
+}
+
+/** What Go says about the start of a picture (`websearch.InspectPhotoResponse`), and how much of one to look at. */
+interface PhotoInfo {
+  valid: boolean;
+  mimeType?: string;
+  format?: string;
+  width: number;
+  height: number;
+  more?: boolean;
+}
+
+/** Go's limits for pictures (`internal/websearch`), and the prefix of their names in the bucket. */
+interface PhotoLimits {
+  maxBytes: number;
+  sniffBytes: number;
+  sniffMaxBytes: number;
+  prefix: string;
+}
+
+let cachedPhotoLimits: PhotoLimits | undefined;
+
+export function photoLimits(): PhotoLimits {
+  cachedPhotoLimits ??= callCoreWasm<PhotoLimits>('photo_inspect', { mode: 'limits' });
+  return cachedPhotoLimits;
+}
+
+/**
+ * Stores a picture as the site sent it. Only its start is held in memory, to see that it is an image before anything
+ * is written; the rest goes from the node's request to the bucket as it arrives. The bucket checks the bytes against
+ * the hash the node declared and refuses the object otherwise, so the gzip wrapping needs no hash check of its own.
+ */
+async function storePhoto(p: {
+  bucket: R2Bucket;
+  body: ReadableStream<Uint8Array>;
+  claim: UploadClaim;
+  userId: string | undefined;
+  confirm: () => ReturnType<AuthorizeArtifactUpload>;
+}): Promise<Response> {
+  const { bucket } = p;
+  const { contentSha256, contentBytes } = p.claim;
+  const limits = photoLimits();
+  const reader = gunzip(p.body).getReader();
+  const refuse = async (status: number, error: string): Promise<Response> => {
+    await reader.cancel().catch(() => undefined);
+    return Response.json({ error }, { status });
+  };
+  if (contentBytes <= 0 || contentBytes > limits.maxBytes) return refuse(413, 'content_bytes_exceeds_limit');
+  const key = r2PhotoKey(contentSha256, p.userId);
+  const confirmed = async (deduplicated: boolean): Promise<Response> => {
+    // As for any artifact: the job hears of the object only once the bucket holds it.
+    const answer = await p.confirm();
+    if (!answer.ok) return Response.json({ error: answer.error }, { status: answer.status });
+    return Response.json({ ok: true, stored: !deduplicated, deduplicated, key });
+  };
+  // The same picture, from another address or an earlier search: it was checked when it was stored.
+  if ((await bucket.head(key)) !== null) {
+    await reader.cancel().catch(() => undefined);
+    return confirmed(true);
+  }
+
+  const head = new Uint8Array(Math.min(contentBytes, limits.sniffMaxBytes));
+  let have = 0;
+  /** What the last chunk held beyond `head`. */
+  let beyond: Uint8Array | undefined;
+  let ended = false;
+  let info: PhotoInfo = { valid: false, width: 0, height: 0 };
+  try {
+    for (let want = Math.min(head.length, limits.sniffBytes); ; want = Math.min(head.length, want * 2)) {
+      while (have < want && !ended) {
+        const { done, value } = await reader.read();
+        if (done) {
+          ended = true;
+        } else {
+          const fits = value.subarray(0, head.length - have);
+          head.set(fits, have);
+          have += fits.byteLength;
+          if (fits.byteLength < value.byteLength) beyond = value.subarray(fits.byteLength);
+        }
+      }
+      info = callCoreWasm<PhotoInfo>('photo_inspect', { mode: 'bytes', headBase64: bytesToBase64(head.subarray(0, have)) });
+      // A JPEG's size can lie behind more metadata than was read, so more of it is read: up to `sniffMaxBytes`.
+      if (info.valid || !info.more || ended || have >= head.length) break;
+    }
+  } catch {
+    return refuse(400, 'corrupt_gzip');
+  }
+  if (!info.valid || !info.mimeType) return refuse(422, 'not_image');
+
+  let sent = have + (beyond?.byteLength ?? 0);
+  let problem = sent > contentBytes ? 'content_bytes_mismatch' : '';
+  const rest = new ReadableStream<Uint8Array>({
+    start(controller) {
+      if (problem) return controller.error(new Error(problem));
+      controller.enqueue(head.subarray(0, have));
+      if (beyond) controller.enqueue(beyond);
+      if (!ended) return;
+      if (sent !== contentBytes) return controller.error(new Error((problem = 'content_bytes_mismatch')));
+      controller.close();
+    },
+    async pull(controller) {
+      try {
+        const { done, value } = await reader.read();
+        if (!done) sent += value.byteLength;
+        if (done ? sent !== contentBytes : sent > contentBytes) throw new Error((problem = 'content_bytes_mismatch'));
+        if (done) return controller.close();
+        controller.enqueue(value);
+      } catch (err) {
+        problem ||= 'corrupt_gzip';
+        await reader.cancel().catch(() => undefined);
+        controller.error(err);
+      }
+    },
+    cancel: (reason) => reader.cancel(reason),
+  });
+  // R2 takes a stream only when its length is known. Outside workerd (unit tests) there is no such stream.
+  const sized = typeof FixedLengthStream === 'function' ? new FixedLengthStream(contentBytes) : undefined;
+  const piped = sized ? rest.pipeTo(sized.writable).catch(() => undefined) : undefined;
+  try {
+    await bucket.put(key, sized ? sized.readable : rest, {
+      sha256: contentSha256,
+      httpMetadata: { contentType: info.mimeType },
+      customMetadata: { format: info.format ?? '', width: String(info.width), height: String(info.height) },
+    });
+    await piped;
+  } catch (e) {
+    if (problem) return refuse(400, problem);
+    const putErr = callCoreWasm<{ checksumMismatch: boolean; status: number; code: string; message: string }>('upload_put_error', {
+      message: (e instanceof Error ? e.message : String(e)).slice(0, 1024),
+    });
+    await reader.cancel().catch(() => undefined);
+    return Response.json({ error: putErr.checksumMismatch ? 'content_sha256_mismatch' : putErr.code, message: putErr.message }, { status: putErr.status });
+  }
+  return confirmed(false);
 }
 
 /**

@@ -27,7 +27,7 @@ export const handleSearch = callerRoute(
       userId,
       askNode,
       selfHost: url.hostname,
-      ...(env.AGENT_HUB ? { dispatchFetch: (raw, trace) => dispatchAcrossShards(raw, trace) } : {}),
+      ...(env.AGENT_HUB ? { dispatchFetch: (raw, trace, policy) => dispatchAcrossShards(raw, trace, undefined, policy) } : {}),
     });
     // `via` (the upstream search providers used) in the body too, matching the MCP search tool.
     return { ...out, body: { via: out.via, ...out.body } };

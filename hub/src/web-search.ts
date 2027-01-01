@@ -9,7 +9,6 @@ import { detectPromptInjection } from './markdown-checks';
 import type { AskNode, NodeCall } from './node-processing';
 import { getActiveRequestTracer, type RequestTracer, type TraceContext } from './otel';
 import { cacheSearchPhotos, type PhotoDispatchFn } from './photo-cache';
-import { resolveOperatorUserAgent } from './keyed-fetch';
 import { D1FtsSearchIndex } from './search-index';
 import {
   forgetMonthSpendForTests,
@@ -123,7 +122,7 @@ interface SearchParams {
   callerScopes?: readonly string[];
   /** Optional Hub hostname excluded from photo fetches. */
   selfHost?: string;
-  /** Optional node dispatcher so production photo caching routes outbound image fetches through worker nodes. */
+  /** Sends a picture's call to a node. Without it, pictures that are not cached yet are skipped: the hub fetches none itself. */
   dispatchFetch?: PhotoDispatchFn;
 }
 
@@ -285,7 +284,6 @@ async function searchSingle(host: SearchHost): Promise<SearchReply> {
   ) {
     const rawMaxAge = payload.maxAgeMs ?? payload.max_age_ms;
     const cacheMaxAgeMs = typeof rawMaxAge === 'number' && Number.isFinite(rawMaxAge) && rawMaxAge >= 0 ? rawMaxAge : undefined;
-    const userAgent = resolveOperatorUserAgent(env);
     await cacheSearchPhotos({
       results: body.results as Json[],
       env,
@@ -294,8 +292,6 @@ async function searchSingle(host: SearchHost): Promise<SearchReply> {
       noCache: payload.noCache === true || payload.no_cache === true,
       ...(cacheMaxAgeMs !== undefined ? { cacheMaxAgeMs } : {}),
       ...(host.selfHost ? { selfHost: host.selfHost } : {}),
-      ...(userAgent ? { userAgent } : {}),
-      ...(host.providerFetchFn ? { fetchFn: host.providerFetchFn } : {}),
       ...(host.dispatchFetch ? { dispatchFetch: host.dispatchFetch } : {}),
     });
     body.images = body.results;

@@ -4,8 +4,13 @@ import (
 	"bytes"
 	"context"
 	"encoding/binary"
+	"errors"
+	"fmt"
 	"io"
+	"net"
 	"net/http"
+	"net/http/httptest"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -264,5 +269,203 @@ func TestPhotoCacheHonorsMaxItemsCrawlDelayAndSkipsBadHeaders(t *testing.T) {
 	})
 	if slowRes[0].ArtifactID == "" || slowRes[1].PhotoSkipped != "crawl_delay_exceeds_budget" || hits.Load() != 1 {
 		t.Fatalf("expected 2nd slow-host photo skipped for crawl-delay, got %+v hits=%d", slowRes, hits.Load())
+	}
+}
+
+func TestPhotoCacheGivesItsPlacesToHitsWithAPicture(t *testing.T) {
+	store, err := NewStore("", 8<<20)
+	if err != nil {
+		t.Fatal(err)
+	}
+	client := &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		if r.URL.Path == "/robots.txt" {
+			return httpResp(404, nil, nil), nil
+		}
+		return httpResp(200, makeTestPNG(10, 10), map[string]string{"Content-Type": "image/png"}), nil
+	})}
+	var hits []websearch.Result
+	for i := range DefaultPhotoMaxItems {
+		hits = append(hits, websearch.Result{URL: fmt.Sprintf("https://page.example.com/%d", i)})
+	}
+	for i := range DefaultPhotoMaxItems + 2 {
+		hits = append(hits, websearch.Result{ImageURL: fmt.Sprintf("https://h%d.example.com/p.png", i)})
+	}
+	out := CacheSearchPhotos(context.Background(), hits, PhotoCacheOptions{Store: store, Client: client, Robots: politeness.NewRegistry()})
+	for i, hit := range out {
+		switch {
+		case i < DefaultPhotoMaxItems:
+			if hit.PhotoSHA256 != "" || hit.PhotoSkipped != "" {
+				t.Errorf("hit %d has no picture, got sha=%q skipped=%q", i, hit.PhotoSHA256, hit.PhotoSkipped)
+			}
+		case i < 2*DefaultPhotoMaxItems:
+			if hit.PhotoSHA256 == "" {
+				t.Errorf("hit %d: picture not cached, skipped=%q", i, hit.PhotoSkipped)
+			}
+		default:
+			if hit.PhotoSHA256 != "" || hit.PhotoSkipped != "over_limit" {
+				t.Errorf("hit %d is past the limit, got sha=%q skipped=%q", i, hit.PhotoSHA256, hit.PhotoSkipped)
+			}
+		}
+	}
+}
+
+// Three hits on three hosts whose pictures all redirect to one host: that host is asked once per pause, not three times
+// at once.
+func TestPhotoFetchesThatMeetOnOneHostKeepItsPause(t *testing.T) {
+	var mu sync.Mutex
+	var cdnAt []time.Time
+	site := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.URL.Path == "/robots.txt":
+			http.NotFound(w, r)
+		case r.Host != "cdn.example.com":
+			http.Redirect(w, r, "https://cdn.example.com"+r.URL.Path, http.StatusFound)
+		default:
+			mu.Lock()
+			cdnAt = append(cdnAt, time.Now())
+			mu.Unlock()
+			w.Header().Set("Content-Type", "image/png")
+			_, _ = w.Write(append(makeTestPNG(10, 10), r.URL.Path...))
+		}
+	}))
+	defer site.Close()
+	client := site.Client()
+	client.Transport.(*http.Transport).DialContext = func(ctx context.Context, network, _ string) (net.Conn, error) {
+		return (&net.Dialer{}).DialContext(ctx, network, site.Listener.Addr().String())
+	}
+	client.Transport.(*http.Transport).TLSClientConfig.InsecureSkipVerify = true // the test server's certificate is for 127.0.0.1
+
+	store, err := NewStore("", 8<<20)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var hits []websearch.Result
+	for _, host := range []string{"a", "b", "c"} {
+		hits = append(hits, websearch.Result{ImageURL: "https://" + host + ".example.com/" + host + ".png"})
+	}
+	out := CacheSearchPhotos(context.Background(), hits, PhotoCacheOptions{Store: store, Client: client, Robots: politeness.NewRegistry()})
+	for i, hit := range out {
+		if hit.PhotoSHA256 == "" {
+			t.Errorf("hit %d: picture not cached, skipped=%q", i, hit.PhotoSkipped)
+		}
+	}
+	if len(cdnAt) != 3 {
+		t.Fatalf("cdn.example.com got %d picture requests, want 3", len(cdnAt))
+	}
+	for i := 1; i < len(cdnAt); i++ {
+		if gap := cdnAt[i].Sub(cdnAt[i-1]); gap < minPhotoHostPause-50*time.Millisecond {
+			t.Errorf("requests %d and %d to cdn.example.com came %v apart, want the host's pause of %v", i, i+1, gap, minPhotoHostPause)
+		}
+	}
+}
+
+func TestPhotoRobotsFollowTheCrawlersRules(t *testing.T) {
+	redirect := func(to string) *http.Response { return httpResp(302, nil, map[string]string{"Location": to}) }
+	chain := 0
+	cases := []struct {
+		name        string
+		robots      func(r *http.Request) (*http.Response, error)
+		wantSkipped string
+	}{
+		{"the file does not arrive in time", func(r *http.Request) (*http.Response, error) {
+			<-r.Context().Done()
+			return nil, r.Context().Err()
+		}, ""},
+		{"the connection is refused", func(*http.Request) (*http.Response, error) { return nil, errors.New("dial tcp: connection refused") }, ""},
+		{"a redirect without an address", func(*http.Request) (*http.Response, error) { return httpResp(302, nil, nil), nil }, ""},
+		{"a redirect to what is no address", func(*http.Request) (*http.Response, error) { return redirect("https://a b/robots.txt"), nil }, ""},
+		{"there is no file", func(*http.Request) (*http.Response, error) { return httpResp(404, nil, nil), nil }, ""},
+		{"four redirects to the file", func(r *http.Request) (*http.Response, error) {
+			if chain++; chain <= 4 {
+				return redirect(fmt.Sprintf("https://img.example.com/step-%d", chain)), nil
+			}
+			return httpResp(200, []byte("User-agent: *\nAllow: /\n"), nil), nil
+		}, ""},
+		{"the file disallows the picture", func(*http.Request) (*http.Response, error) {
+			return httpResp(200, []byte("User-agent: *\nDisallow: /a.png\n"), nil), nil
+		}, "robots_disallowed"},
+		{"the server fails", func(*http.Request) (*http.Response, error) { return httpResp(500, nil, nil), nil }, "robots_unreachable"},
+		{"a redirect to a private address", func(*http.Request) (*http.Response, error) { return redirect("https://10.0.0.1/robots.txt"), nil }, "robots_unreachable"},
+		{"a redirect to the same file without TLS", func(*http.Request) (*http.Response, error) {
+			return redirect("http://img.example.com/robots.txt"), nil
+		}, "robots_unreachable"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			store, err := NewStore("", 8<<20)
+			if err != nil {
+				t.Fatal(err)
+			}
+			client := &http.Client{Timeout: 200 * time.Millisecond, Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+				if r.URL.Scheme != "https" || r.URL.Host != "img.example.com" {
+					t.Errorf("requested %s", r.URL)
+				}
+				if r.URL.Path != "/a.png" {
+					return tc.robots(r)
+				}
+				return httpResp(200, makeTestPNG(10, 10), map[string]string{"Content-Type": "image/png"}), nil
+			})}
+			out := CacheSearchPhotos(context.Background(), []websearch.Result{{ImageURL: "https://img.example.com/a.png"}},
+				PhotoCacheOptions{Store: store, Client: client, Robots: politeness.NewRegistry()})
+			if out[0].PhotoSkipped != tc.wantSkipped || (out[0].PhotoSHA256 != "") != (tc.wantSkipped == "") {
+				t.Fatalf("skipped=%q cached=%t, want skipped=%q", out[0].PhotoSkipped, out[0].PhotoSHA256 != "", tc.wantSkipped)
+			}
+		})
+	}
+}
+
+func TestPhotoCacheRemovesAPictureWithTheLastEntryThatNamesIt(t *testing.T) {
+	for _, onDisk := range []bool{false, true} {
+		dir := ""
+		if onDisk {
+			dir = t.TempDir()
+		}
+		store, err := NewStore(dir, 8<<20)
+		if err != nil {
+			t.Fatal(err)
+		}
+		pictures := map[string][]byte{"/one.png": makeTestPNG(1, 1), "/same.png": makeTestPNG(1, 1)}
+		client := &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+			if r.URL.Path == "/robots.txt" {
+				return httpResp(404, nil, nil), nil
+			}
+			return httpResp(200, pictures[r.URL.Path], map[string]string{"Content-Type": "image/png"}), nil
+		})}
+		search := func(urls ...string) []websearch.Result {
+			var hits []websearch.Result
+			for _, u := range urls {
+				hits = append(hits, websearch.Result{ImageURL: u})
+			}
+			return CacheSearchPhotos(context.Background(), hits, PhotoCacheOptions{Store: store, Client: client, Robots: politeness.NewRegistry(), NoCache: true})
+		}
+		stored := func(hit websearch.Result) bool {
+			_, status, _ := store.OpenArtifactText("", true, hit.ArtifactID)
+			return status == 200
+		}
+		first := search("https://a.example.com/one.png", "https://b.example.com/same.png")
+		if first[0].PhotoSHA256 == "" || first[0].ArtifactID != first[1].ArtifactID {
+			t.Fatalf("onDisk=%t: want one stored picture for both hits, got %+v", onDisk, first)
+		}
+		// One address gets a new picture: the old one stays for the other address.
+		pictures["/one.png"] = makeTestPNG(2, 2)
+		second := search("https://a.example.com/one.png")
+		if second[0].PhotoSHA256 == first[0].PhotoSHA256 || !stored(second[0]) || !stored(first[1]) {
+			t.Fatalf("onDisk=%t: the picture still in use must stay, got %+v", onDisk, second)
+		}
+		// The other address changes too: nothing names the first picture, so it goes.
+		pictures["/same.png"] = makeTestPNG(3, 3)
+		third := search("https://b.example.com/same.png")
+		if !stored(third[0]) || !stored(second[0]) {
+			t.Fatalf("onDisk=%t: the pictures in use must stay", onDisk)
+		}
+		if stored(first[0]) {
+			t.Fatalf("onDisk=%t: a picture that no entry names is still stored", onDisk)
+		}
+		store.mu.RLock()
+		blobs := len(store.state.Blobs)
+		store.mu.RUnlock()
+		if blobs != 2 {
+			t.Fatalf("onDisk=%t: %d stored blobs, want the 2 in use", onDisk, blobs)
+		}
 	}
 }

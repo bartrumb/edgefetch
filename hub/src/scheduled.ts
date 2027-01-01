@@ -18,7 +18,7 @@ export async function runScheduled(env: Env): Promise<void> {
       const deleted = await pruneExpiredFetchHistory(env.META, undefined, undefined, PRUNE_BATCH_LIMIT).catch(() => 0);
       if (deleted < PRUNE_BATCH_LIMIT) break;
     }
-    await pruneExpiredCachedPhotos(env.META).catch(() => 0);
+    await pruneExpiredCachedPhotos(env.META, env.ARTIFACTS).catch(() => 0);
   }
   const trackerBucket = env.ARTIFACTS ?? env.TRACKER_BUCKET;
   if (trackerBucket && !isTrackerListDisabled(env)) {

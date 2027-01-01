@@ -2,10 +2,13 @@ package hubstore
 
 import (
 	"context"
+	"errors"
 	"io"
 	"net"
 	"net/http"
 	"net/url"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"time"
@@ -148,16 +151,31 @@ func (s *Store) findPhotoByContentSHA(scope, contentSHA string) *photoCacheEntry
 func (s *Store) putPhotoEntry(entry *photoCacheEntry, ownerID string, isPrivate bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if _, exists := s.state.Photos[entry.Key]; !exists {
-		evictOldestEntry(s.state.Photos, MaxPhotoCacheEntries, func(v *photoCacheEntry) int64 {
-			if v == nil {
-				return 0
+	var dropped []*photoCacheEntry
+	if prev, exists := s.state.Photos[entry.Key]; exists {
+		dropped = append(dropped, prev)
+	} else {
+		for len(s.state.Photos) >= MaxPhotoCacheEntries {
+			oldestKey, oldestAt := "", int64(1<<63-1)
+			for k, v := range s.state.Photos {
+				if v == nil {
+					oldestKey, oldestAt = k, 0
+					break
+				}
+				if v.FetchedAtMs < oldestAt {
+					oldestKey, oldestAt = k, v.FetchedAtMs
+				}
 			}
-			return v.FetchedAtMs
-		})
+			if oldestKey == "" {
+				break
+			}
+			dropped = append(dropped, s.state.Photos[oldestKey])
+			delete(s.state.Photos, oldestKey)
+		}
 	}
 	cp := *entry
 	s.state.Photos[entry.Key] = &cp
+	s.dropUnusedPhotoBlobsLocked(dropped)
 	s.evictMemArtifactsLocked(entry.ArtifactID)
 	s.state.Artifacts[entry.ArtifactID] = &markdownArtifactRecord{
 		ID:         entry.ArtifactID,
@@ -173,6 +191,42 @@ func (s *Store) putPhotoEntry(entry *photoCacheEntry, ownerID string, isPrivate 
 		CreatedAt:  entry.FetchedAtMs,
 	}
 	_ = s.saveStateLocked()
+}
+
+// dropUnusedPhotoBlobsLocked removes the stored picture, and the artifact that served it, of entries that left the
+// cache, unless another entry still has the same picture. Without it a picture outlived every result that named it.
+func (s *Store) dropUnusedPhotoBlobsLocked(dropped []*photoCacheEntry) {
+	for _, gone := range dropped {
+		if gone == nil || gone.BlobSHA == "" {
+			continue
+		}
+		blobInUse, artifactInUse := false, false
+		for _, e := range s.state.Photos {
+			if e == nil {
+				continue
+			}
+			blobInUse = blobInUse || (e.Namespace == gone.Namespace && e.BlobSHA == gone.BlobSHA)
+			artifactInUse = artifactInUse || e.ArtifactID == gone.ArtifactID
+		}
+		if !artifactInUse {
+			delete(s.state.Artifacts, gone.ArtifactID)
+		}
+		if blobInUse {
+			continue
+		}
+		ns := sanitizeIdentifier(gone.Namespace, "default", 64)
+		key := ns + "\x00" + gone.BlobSHA
+		if s.dataDir != "" {
+			if isValidSHA256Hex(gone.BlobSHA) {
+				_ = os.Remove(filepath.Join(s.dataDir, "artifacts", blobNamespaceDir(ns), gone.BlobSHA[:2], gone.BlobSHA+".gz"))
+			}
+		} else if blob, ok := s.memBlobs[key]; ok {
+			s.curMemBytes -= len(blob)
+			delete(s.memBlobs, key)
+			delete(s.memGen, key)
+		}
+		delete(s.state.Blobs, key)
+	}
 }
 
 func (s *Store) putPhotoBlob(namespace string, raw []byte) (blobSHA, contentSHA string, contentBytes, storedBytes int, err error) {
@@ -247,101 +301,97 @@ func fetchPhotoRobots(ctx context.Context, client *http.Client, reg *politeness.
 		close(fl.done)
 	}()
 
-	cacheDistressed := func(reason string) *politeness.RobotsEntry {
-		entry := &politeness.RobotsEntry{
-			Origin:     origin,
-			AgentToken: token,
-			Distressed: true,
-			Reason:     reason,
-			ExpiresAt:  now.Add(politeness.RobotsDistressTTL),
-		}
+	cache := func(entry *politeness.RobotsEntry) *politeness.RobotsEntry {
+		entry.Origin, entry.AgentToken = origin, token
 		hs.SetRobots(now, entry, 0)
 		fl.entry = entry
 		return entry
 	}
+	refuse := func(reason string) (*politeness.RobotsEntry, bool, string) {
+		cache(&politeness.RobotsEntry{Distressed: true, Reason: reason, ExpiresAt: now.Add(politeness.RobotsDistressTTL)})
+		return nil, false, "robots_unreachable"
+	}
+	// A file that does not arrive, and a redirect that leads nowhere, mean a site without rules, as for the crawler.
+	noRules := func(ttl time.Duration) (*politeness.RobotsEntry, bool, string) {
+		return cache(&politeness.RobotsEntry{ExpiresAt: now.Add(ttl)}), true, ""
+	}
 
-	robotsURL := origin + "/robots.txt"
-	cur := robotsURL
-	for hops := 0; hops <= maxPhotoRedirects; hops++ {
-		if _, ok := websearch.ValidatePhotoFetchURL(cur, selfHost); !ok {
-			cacheDistressed("robots_invalid_redirect")
-			return nil, false, "robots_disallowed"
+	// politeness.RobotsAnswer.Step decides each step, as it does for the nodes and the Worker, so this hub follows the
+	// same redirects, refuses the same answers and allows the same ones.
+	cur := ""
+	answer := politeness.RobotsAnswer{Next: origin + "/robots.txt", SelfHost: selfHost}
+	var visited []string
+	redirects, retried := 0, false
+	for {
+		if deadline, ok := ctx.Deadline(); ok {
+			remainingMs := time.Until(deadline).Milliseconds()
+			answer.RemainingMs = &remainingMs
+		}
+		step := answer.Step()
+		switch {
+		case step.Refusal != "":
+			return refuse(step.Refusal)
+		case step.Allowed && answer.Next == "" && answer.Status < 400:
+			return noRules(politeness.RobotsDistressTTL)
+		case step.Allowed:
+			return noRules(politeness.RobotsCacheTTL)
+		case step.Again:
+			retried = true
+		case step.Ask:
+			if answer.Status != 0 {
+				redirects++
+			}
+			if cur = answer.Next; step.UpgradedNext != "" {
+				cur = step.UpgradedNext
+			}
 		}
 		req, err := http.NewRequestWithContext(ctx, http.MethodGet, cur, nil)
 		if err != nil {
-			return nil, false, "fetch_error"
+			return refuse("robots_unreachable: robots.txt request invalid")
 		}
 		req.Header.Set("User-Agent", ua)
+		req.Header.Set("Accept", "text/plain,*/*;q=0.8")
 		resp, err := client.Do(req)
 		if err != nil {
 			if ctx.Err() != nil {
 				return nil, false, "timeout"
 			}
-			cacheDistressed("robots_unreachable")
-			return nil, false, "robots_unreachable"
+			return noRules(politeness.RobotsDistressTTL)
 		}
-		status := resp.StatusCode
-		loc := strings.TrimSpace(resp.Header.Get("Location"))
-		var body []byte
-		truncated := false
-		if status >= 200 && status < 300 {
-			raw, rErr := io.ReadAll(io.LimitReader(resp.Body, politeness.RobotsMaxBytes+1))
-			_ = resp.Body.Close()
-			if rErr != nil {
-				cacheDistressed("robots_read_error")
-				return nil, false, "robots_unreachable"
+		visited = append(visited, cur)
+		answer = politeness.RobotsAnswer{Status: resp.StatusCode, Current: cur, Visited: visited, Redirects: redirects, Retried: retried, SelfHost: selfHost}
+		// The client has already failed on a Location that is no address, which counts as a file that did not arrive.
+		if loc := strings.TrimSpace(resp.Header.Get("Location")); loc != "" {
+			if ref, err := url.Parse(loc); err == nil {
+				answer.Next = req.URL.ResolveReference(ref).String()
 			}
-			if len(raw) > politeness.RobotsMaxBytes {
-				truncated = true
-				raw = raw[:politeness.RobotsMaxBytes]
-			}
-			body = raw
-		} else {
-			_ = resp.Body.Close()
 		}
-		if status == 301 || status == 302 || status == 303 || status == 307 || status == 308 {
-			if loc == "" {
-				cacheDistressed("robots_invalid_redirect")
-				return nil, false, "robots_unreachable"
-			}
-			nextURL, err := url.Parse(loc)
-			if err != nil {
-				cacheDistressed("robots_invalid_redirect")
-				return nil, false, "robots_unreachable"
-			}
-			base, _ := url.Parse(cur)
-			cur = base.ResolveReference(nextURL).String()
+		if !answer.Step().Read {
+			_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
+			_ = resp.Body.Close()
 			continue
 		}
-		if reason := politeness.RobotsUnreachable(status); reason != "" {
-			cacheDistressed(reason)
-			return nil, false, "robots_unreachable"
-		}
-		var entry *politeness.RobotsEntry
-		if status >= 200 && status < 300 {
-			text := string(body)
-			if truncated {
-				text = politeness.TrimToCompleteRobotsLines(text)
-			}
-			entry = politeness.ParseRobotsTxt(text, token, now.Add(politeness.RobotsCacheTTL))
-			entry.Origin = origin
-			entry.AgentToken = token
-		} else {
-			entry = &politeness.RobotsEntry{
-				Origin:     origin,
-				AgentToken: token,
-				ExpiresAt:  now.Add(politeness.RobotsCacheTTL),
+		raw, readErr := io.ReadAll(io.LimitReader(resp.Body, politeness.RobotsMaxBytes+1))
+		_ = resp.Body.Close()
+		ttl := politeness.RobotsCacheTTL
+		switch {
+		case readErr != nil && ctx.Err() != nil:
+			return nil, false, "timeout"
+		case readErr != nil && !errors.Is(readErr, context.DeadlineExceeded) && !os.IsTimeout(readErr):
+			return refuse("robots_unreachable: mid-stream read error")
+		case readErr != nil, len(raw) > politeness.RobotsMaxBytes:
+			// The file stalled or is longer than is read: the whole lines that came count.
+			raw = []byte(politeness.TrimToCompleteRobotsLines(string(raw[:min(len(raw), politeness.RobotsMaxBytes)])))
+			if readErr != nil {
+				ttl = politeness.RobotsDistressTTL
 			}
 		}
-		hs.SetRobots(now, entry, 0)
-		fl.entry = entry
+		entry := cache(politeness.ParseRobotsTxt(string(raw), token, now.Add(ttl)))
 		if !entry.Allowed(u.RequestURI()) {
 			return entry, false, "robots_disallowed"
 		}
 		return entry, true, ""
 	}
-	cacheDistressed("robots_too_many_redirects")
-	return nil, false, "robots_unreachable"
 }
 
 func applyCachedPhotoFields(r *websearch.Result, e *photoCacheEntry, publicOrigin string, cached, updated bool) {
@@ -402,7 +452,7 @@ func CacheSearchPhotos(ctx context.Context, results []websearch.Result, opts Pho
 	if reg == nil {
 		reg = defaultPhotoRobots
 	}
-	limit := min(len(out), DefaultPhotoMaxItems)
+	limit := DefaultPhotoMaxItems
 	if opts.MaxItems > 0 && opts.MaxItems < limit {
 		limit = opts.MaxItems
 	}
@@ -420,9 +470,15 @@ func CacheSearchPhotos(ctx context.Context, results []websearch.Result, opts Pho
 
 	byHost := make(map[string][]int)
 	var hostOrder []string
-	for i := range limit {
+	// Only a hit with a picture takes one of the places, and a hit beyond them says so.
+	withPicture := 0
+	for i := range out {
 		rawURL := strings.TrimSpace(out[i].ImageURL)
 		if rawURL == "" {
+			continue
+		}
+		if withPicture++; withPicture > limit {
+			out[i].PhotoSkipped = "over_limit"
 			continue
 		}
 		cleanURL, ok := websearch.ValidatePhotoFetchURL(rawURL, selfHost)
@@ -431,7 +487,7 @@ func CacheSearchPhotos(ctx context.Context, results []websearch.Result, opts Pho
 			continue
 		}
 		u, _ := url.Parse(cleanURL)
-		h := strings.ToLower(u.Hostname())
+		h := politeness.CanonicalHost(u.Hostname())
 		if _, seen := byHost[h]; !seen {
 			hostOrder = append(hostOrder, h)
 		}
@@ -465,7 +521,14 @@ func CacheSearchPhotos(ctx context.Context, results []websearch.Result, opts Pho
 	return out
 }
 
+// waitPhotoHostTurn waits for the host's pause and takes the next slot. It holds the host for both, so that fetches
+// which reach one host together (several searches, or redirects from other hosts) go one after another, each a pause
+// after the one before, and do not all find the host free.
 func waitPhotoHostTurn(ctx context.Context, hs *politeness.HostState, crawlDelay time.Duration, nowFn func() time.Time) (bool, string) {
+	if hs.Acquire(ctx) != nil {
+		return false, "timeout"
+	}
+	defer hs.Release()
 	now := nowFn()
 	wait := max(minPhotoHostPause, crawlDelay)
 	if rem := hs.WaitDelay(now); rem > 0 {

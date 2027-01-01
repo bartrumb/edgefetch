@@ -543,6 +543,11 @@ jobs:
         if: needs.changes.outputs.regen_only != 'true'
         working-directory: .
         run: node --test scripts/release-version.test.mjs
+      - name: Test the adapter repair validator, health report escaping and auto-heal patch guard
+        if: needs.changes.outputs.regen_only != 'true'
+        working-directory: .
+        # These guard the weekly adapter-rot-monitor workflow, which has no pull-request run of its own.
+        run: node --test scripts/adapter-auto-heal.test.mjs scripts/adapter-rot-report.test.mjs scripts/autoheal-patch-guard.test.mjs
 
   hub-e2e:
     name: Hub End-to-End Tests

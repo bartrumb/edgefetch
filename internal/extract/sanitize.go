@@ -71,11 +71,12 @@ func SanitizeScrapedMarkdown(md string) string {
 }
 
 // SanitizeMarkdown enforces the fail-closed Markdown sanitization contract:
-//   - ONLY top-level CommonMark fenced code blocks (`0..3` spaces, zero tabs, zero open containers) preceded by a
+//   - Top-level CommonMark fenced code blocks (`0..3` spaces, zero tabs, zero open containers) preceded by a
 //     blank line or start of document keep raw content.
-//   - Outside those top-level fences (including inside any container/list/blockquote fence or inline backtick code span),
-//     EVERY residual `<` is escaped to `&lt;` and EVERY disallowed inline `](...)` or reference `[id]: ...`
-//     link destination is neutralized.
+//   - Outside those top-level fences and balanced single-line inline backtick code spans (paired across the
+//     paragraph per CommonMark §6.1, failing closed on any cross-line/unbalanced/ambiguous construct), EVERY
+//     residual `<` is escaped to `&lt;` and EVERY disallowed inline `](...)` or reference `[id]: ...` link
+//     destination is neutralized.
 //   - Runs in strictly O(N) linear time (<40ms on 7M `[` / 3.5M `](` / 2M `<`).
 func SanitizeMarkdown(md, baseURL string) string {
 	return SanitizeMarkdownWithOptions(md, baseURL, false)
@@ -95,84 +96,11 @@ func canFastEscapeCodeSpanOnlyLtInProse(prose string) bool {
 		strings.IndexByte(prose, '?') >= 0 ||
 		strings.Contains(prose, "\n## ") ||
 		strings.Contains(prose, "```") ||
-		strings.Contains(prose, "\n\n\n") {
-		return false
-	}
-	if strings.IndexByte(prose, '`') >= 0 {
+		strings.Contains(prose, "\n\n\n") ||
+		strings.IndexByte(prose, '`') >= 0 {
 		return false
 	}
 	return strings.IndexByte(prose, '>') < 0 && !strings.Contains(prose, "<!--")
-	n := len(prose)
-	var scannedByLen [32]int
-	pos := 0
-	for pos < n {
-		nlRel := strings.IndexByte(prose[pos:], '\n')
-		lineEnd := n
-		if nlRel >= 0 {
-			lineEnd = pos + nlRel
-		}
-		for k := range scannedByLen {
-			scannedByLen[k] = pos
-		}
-		i := pos
-		for i < lineEnd {
-			ch := prose[i]
-			if ch == '<' {
-				return false
-			}
-			if ch == '`' {
-				if i > pos {
-					prev := prose[i-1]
-					if prev == '\\' || prev == '_' || prev == '*' {
-						return false
-					}
-				}
-				tEnd := i + 1
-				for tEnd < lineEnd && prose[tEnd] == '`' {
-					tEnd++
-				}
-				tickLen := tEnd - i
-				if tickLen >= 32 {
-					return false
-				}
-				search := tEnd
-				if scannedByLen[tickLen] > search {
-					search = scannedByLen[tickLen]
-				}
-				closeStart := -1
-				for search < lineEnd {
-					rel := strings.IndexByte(prose[search:lineEnd], '`')
-					if rel < 0 {
-						scannedByLen[tickLen] = lineEnd
-						break
-					}
-					hit := search + rel
-					cEnd := hit + 1
-					for cEnd < lineEnd && prose[cEnd] == '`' {
-						cEnd++
-					}
-					if cEnd-hit == tickLen {
-						closeStart = hit
-						scannedByLen[tickLen] = cEnd
-						break
-					}
-					search = cEnd
-					scannedByLen[tickLen] = cEnd
-				}
-				if closeStart < 0 {
-					return false
-				}
-				i = closeStart + tickLen
-				continue
-			}
-			i++
-		}
-		if nlRel < 0 {
-			break
-		}
-		pos = lineEnd + 1
-	}
-	return true
 }
 
 func stripMintlifyDocHygieneBanners(s string) string {

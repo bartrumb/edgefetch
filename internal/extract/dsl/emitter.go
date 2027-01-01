@@ -1132,7 +1132,18 @@ func detectFenceLang(filePath string) (string, bool) {
 	return ext, false
 }
 
+// maxMarkdownTitleLeadBlocks is how many blocks (paragraphs, lists, code fences) may come before the H1 that names a
+// Markdown document: enough for a logo, badges and a short introduction.
+const maxMarkdownTitleLeadBlocks = 8
+
+// firstMarkdownH1 returns the text of the level-1 ATX heading that titles a Markdown document, or "". The heading
+// counts only near the top: a line inside a code fence is not a heading, and an H1 that comes after another heading
+// (ATX or setext) or after more than maxMarkdownTitleLeadBlocks blocks is a section, not the title.
 func firstMarkdownH1(s string) string {
+	var fenceChar byte
+	fenceLen := 0
+	blocks := 0
+	inBlock := false
 	pos := 0
 	for pos < len(s) {
 		nl := strings.IndexByte(s[pos:], '\n')
@@ -1142,17 +1153,68 @@ func firstMarkdownH1(s string) string {
 			line = s[pos : pos+nl]
 			nextPos = pos + nl + 1
 		}
-		if strings.HasPrefix(line, "## ") || strings.HasPrefix(line, "### ") {
+		pos = nextPos
+		if fenceLen > 0 {
+			if isFenceCloseLine(line, fenceChar, fenceLen) {
+				fenceChar, fenceLen = 0, 0
+				inBlock = false
+			}
+			continue
+		}
+		text := strings.TrimRight(line, " \t\r")
+		if text == "" {
+			inBlock = false
+			continue
+		}
+		if ch, n := parseFenceMarker(line); n > 0 {
+			fenceChar, fenceLen = ch, n
+			blocks++
+			inBlock = true
+		} else if level, heading := atxHeadingLine(text); level > 0 {
+			if level == 1 && heading != "" {
+				return heading
+			}
+			if level > 1 {
+				return ""
+			}
+			inBlock = false
+		} else if inBlock && isSetextUnderline(text) {
+			return ""
+		} else if !inBlock {
+			blocks++
+			inBlock = true
+		}
+		if blocks > maxMarkdownTitleLeadBlocks {
 			return ""
 		}
-		if strings.HasPrefix(line, "# ") {
-			if h := strings.TrimSpace(line[2:]); h != "" {
-				return h
-			}
-		}
-		pos = nextPos
 	}
 	return ""
+}
+
+// atxHeadingLine reports the level (1..6) and text of an ATX heading line, or 0 when line is not one.
+func atxHeadingLine(line string) (int, string) {
+	i := 0
+	for i < len(line) && i < 3 && line[i] == ' ' {
+		i++
+	}
+	level := 0
+	for i < len(line) && line[i] == '#' {
+		level++
+		i++
+	}
+	if level == 0 || level > 6 || (i < len(line) && line[i] != ' ' && line[i] != '\t') {
+		return 0, ""
+	}
+	return level, strings.TrimSpace(line[i:])
+}
+
+// isSetextUnderline reports whether line is a run of '=' or '-' that turns the paragraph line above it into a heading.
+func isSetextUnderline(line string) bool {
+	line = strings.TrimSpace(line)
+	if line == "" || (line[0] != '=' && line[0] != '-') {
+		return false
+	}
+	return strings.Trim(line, line[:1]) == ""
 }
 
 // convertMarkdownBodyHTML runs the host's ConvertMarkdownHTML hook over a Markdown document body (README / model

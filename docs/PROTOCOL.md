@@ -1,4 +1,4 @@
-# EdgeFetch Hub ↔ Go Agent Wire Protocol (`v2.1`)
+# EdgeFetch Hub ↔ Go Agent Wire Protocol
 
 This document specifies the control-plane and out-of-band artifact streaming protocol between the **Cloudflare Hub** (`AgentHubDO` Hibernating WebSocket Durable Object + Worker R2 gateway) and **EdgeFetch Go Standby Nodes** (`internal/agent` + `internal/ws`). For end-to-end codebase diagrams (including `relay`, WASI boundaries, and package ownership), see [ARCHITECTURE.md](ARCHITECTURE.md).
 
@@ -26,7 +26,7 @@ sequenceDiagram
     Agent->>Worker: GET /agent/ws (Upgrade: websocket, Bearer AGENT_TOKEN, X-Agent-*)
     Worker->>DO: Forward authenticated WebSocket upgrade
     DO-->>Agent: 101 Switching Protocols + {"type":"hello","site":"..."}
-    Agent->>DO: {"type":"agent_hello","version":"2.1.0","capabilities":[...]}
+    Agent->>DO: {"type":"agent_hello","version":"<release>","capabilities":[...]}
 
     loop Every 30s while idle ($0 DO duration)
         Agent->>Worker: WebSocket text frame "ping"
@@ -64,7 +64,7 @@ sequenceDiagram
 | `Authorization` | Yes | `Bearer <token>` | Must match `AGENT_TOKEN` (or the site's entry in `AGENT_TOKENS`) via constant-time SHA-256 comparison (`>= 24` chars). |
 | `X-Agent-Site` | Yes | `mac-mini-arm64` | Lowercase node ID matching `^[a-z0-9][a-z0-9_-]{0,31}$`. Only 1 active socket per `site`; reconnects evict stale sockets cleanly. |
 | `X-Agent-Arch` | Yes | `arm64` / `amd64` | Go `runtime.GOARCH`. |
-| `X-Agent-Version` | Yes | `2.1.0` | Binary version reported in `/admin` fleet telemetry. |
+| `X-Agent-Version` | Yes | `<release>` | Binary version reported in `/admin` fleet telemetry. |
 | `X-Agent-Capabilities` | Yes | `artifacts-v1,site-doc-v1,artifact-sets-v1,browser-v1,pdf-v1` | Comma-separated capability tokens used by `AgentHubDO` to route `kind: "render"` / `interact` jobs exclusively to Chromium-capable nodes (plus `bot-auth-v1` when request signing is active). |
 | `X-Agent-Max-Jobs` | No | `3` | Jobs the node runs at once. The hub clamps it to `1`-`4`; a missing or invalid value means `1`. |
 
@@ -80,7 +80,7 @@ Immediately after receiving `101 Switching Protocols`, the Go agent transmits a 
 ```json
 {
   "type": "agent_hello",
-  "version": "2.1.0",
+  "version": "<release>",
   "arch": "arm64",
   "goVersion": "go1.26.2",
   "capabilities": ["artifacts-v1", "site-doc-v1", "artifact-sets-v1", "browser-v1", "pdf-v1"],

@@ -147,9 +147,13 @@ test('EdgeFetchClient validates baseUrl, rejects non-JSON 200, guards hosts(limi
   await client.hosts(Number.POSITIVE_INFINITY);
   const callerController = new AbortController();
   await client.capabilities({ signal: callerController.signal });
+  await client.readArtifact('sha/1', 10, 20, 'raw');
+  await client.readArtifact('sha/1', 0, 50, 'markdown');
 
   assert.equal(seenUrls[0], 'https://hub.example.com/v1/hosts?limit=100');
   assert.equal(seenUrls[1], 'https://hub.example.com/v1/hosts?limit=100');
+  assert.equal(seenUrls[3], 'https://hub.example.com/v1/artifacts/sha%2F1?content=raw&format=json&offset=10&limit=20');
+  assert.equal(seenUrls[4], 'https://hub.example.com/v1/artifacts/sha%2F1?format=markdown&offset=0&limit=50');
   assert.ok(seenSignals[0] instanceof AbortSignal, 'default request should attach AbortSignal timeout');
   assert.equal(seenSignals[2], callerController.signal, 'caller-supplied signal should be forwarded');
 });

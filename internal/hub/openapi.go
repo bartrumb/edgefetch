@@ -18,7 +18,12 @@ const defaultGoOpenAPIOrigin = "https://edgefetch.dev"
 
 var reStrictOpenAPIHost = regexp.MustCompile(`^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*|\[::1\])(?::[1-9]\d{0,4})?$`)
 
-func sanitizeGoOpenAPIOrigin(r *http.Request) string {
+func sanitizeGoOpenAPIOriginWithConfigured(r *http.Request, configuredOrigin string) string {
+	if orig := strings.TrimRight(strings.TrimSpace(configuredOrigin), "/"); orig != "" {
+		if u, err := url.Parse(orig); err == nil && (u.Scheme == "https" || u.Scheme == "http") && u.Host != "" && u.User == nil {
+			return u.Scheme + "://" + u.Host
+		}
+	}
 	rawHost := strings.ToLower(strings.TrimSpace(r.Host))
 	if rawHost == "" && r.URL != nil {
 		rawHost = strings.ToLower(strings.TrimSpace(r.URL.Host))
@@ -104,7 +109,7 @@ func (s *Server) handleOpenAPI(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	origin := sanitizeGoOpenAPIOrigin(r)
+	origin := sanitizeGoOpenAPIOriginWithConfigured(r, firstNonEmpty(s.configuredOrigin, s.cfg.PublicOrigin))
 	body := strings.ReplaceAll(hubOpenAPITemplate(), openAPIOriginPlaceholder, origin)
 
 	w.Header().Set("Content-Type", resolveGoOpenAPIContentType(r.Header.Get("Accept")))

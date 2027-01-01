@@ -23,28 +23,34 @@ func TestArchitectureDocCoversAllPackages(t *testing.T) {
 	}
 	doc := strings.ReplaceAll(string(raw), "\r\n", "\n")
 
-	// 1. Every top-level Go package directory under cmd/ and internal/ must be documented in docs/ARCHITECTURE.md.
+	// 1. Every Go package directory under cmd/ and internal/ (including nested sub-packages) must be documented in docs/ARCHITECTURE.md.
 	for _, parent := range []string{"cmd", "internal"} {
-		entries, err := os.ReadDir(filepath.Join(repoRoot, parent))
-		if err != nil {
-			t.Fatalf("readdir %s: %v", parent, err)
-		}
-		for _, e := range entries {
-			if !e.IsDir() {
-				continue
+		root := filepath.Join(repoRoot, parent)
+		if err := filepath.WalkDir(root, func(path string, d os.DirEntry, walkErr error) error {
+			if walkErr != nil {
+				return walkErr
 			}
-			dir := filepath.Join(repoRoot, parent, e.Name())
-			goFiles, err := filepath.Glob(filepath.Join(dir, "*.go"))
+			if !d.IsDir() || path == root {
+				return nil
+			}
+			goFiles, err := filepath.Glob(filepath.Join(path, "*.go"))
 			if err != nil {
-				t.Fatalf("glob %s: %v", dir, err)
+				return err
 			}
 			if len(goFiles) == 0 {
-				continue
+				return nil
 			}
-			rel := parent + "/" + e.Name()
+			rel, err := filepath.Rel(repoRoot, path)
+			if err != nil {
+				return err
+			}
+			rel = filepath.ToSlash(rel)
 			if !strings.Contains(doc, "`"+rel+"`") {
 				t.Errorf("docs/ARCHITECTURE.md is missing package %q; update the architecture map when adding or renaming packages", rel)
 			}
+			return nil
+		}); err != nil {
+			t.Fatalf("walk %s: %v", parent, err)
 		}
 	}
 

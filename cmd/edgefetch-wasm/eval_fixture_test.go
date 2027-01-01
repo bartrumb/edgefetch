@@ -272,3 +272,88 @@ dslV2:
 		t.Fatalf("expected sorted CSV records with CVE-2026-1003 first, got %+v", csvOut.Doc.Records)
 	}
 }
+
+func TestEvalAdapterFixtureCompanionURLAndThinPageText(t *testing.T) {
+	twinYAML := `
+id: demo-companion
+name: Demo Companion
+category: developer
+dsl: 2
+description: Exposes companionUrl on resolved twin metadata.
+domains:
+  - comp.example.com
+exampleUrls:
+  - https://comp.example.com/pkg/demo
+match:
+  exactSegments: true
+  pathSegments:
+    - pkg
+    - param: name
+      charset: pkg
+twin:
+  fetchUrl: https://comp.example.com/api/v1/{name}.json
+  companion:
+    fetchUrl: https://comp.example.com/api/v1/{name}/extra.json
+    intoField: _extra
+    accept: application/json
+  kind: json
+  accept: application/json
+dslV2:
+  source:
+    kind: json
+  vars:
+    name:
+      paths: [name]
+  emit:
+    titleTemplate: "{name}"
+`
+	twinOut := evalAdapterFixture(adapterFixtureEvalInput{
+		ManifestYAML: twinYAML,
+		URL:          "https://comp.example.com/pkg/demo",
+		ContentType:  "application/json",
+		Body:         `{"name":"demo"}`,
+	}, defaultHTMLToMD)
+	if !twinOut.OK || twinOut.Twin == nil || twinOut.Twin.CompanionURL != "https://comp.example.com/api/v1/demo/extra.json" {
+		t.Fatalf("expected companionUrl in twin metadata, got %+v", twinOut.Twin)
+	}
+
+	htmlYAML := `
+id: demo-thin
+name: Demo Thin Card
+category: developer
+dsl: 2
+description: Emits a short card so CurrentMD appends Page Text.
+domains:
+  - thin.example.com
+exampleUrls:
+  - https://thin.example.com/item/1
+htmlRoutes:
+  - id: demo-thin
+    match:
+      pathPrefix: /item/
+    mode: dsl_v2
+    dslV2:
+      source:
+        kind: html
+      vars:
+        title:
+          cssText: [h1]
+          trim: true
+      emit:
+        titleTemplate: "{title}"
+`
+	pageMD := "# Widget\n\n" + strings.TrimSpace(strings.Repeat("detailed paragraph prose for testing ", 50))
+	htmlOut := evalAdapterFixture(adapterFixtureEvalInput{
+		ManifestYAML: htmlYAML,
+		URL:          "https://thin.example.com/item/1",
+		ContentType:  "text/html",
+		Body:         `<!doctype html><html><body><h1>Widget</h1></body></html>`,
+		CurrentMD:    pageMD,
+	}, defaultHTMLToMD)
+	if !htmlOut.OK || !htmlOut.Extracted || htmlOut.Doc == nil {
+		t.Fatalf("expected HTML extraction to succeed, got %+v", htmlOut)
+	}
+	if !strings.Contains(htmlOut.Doc.Markdown, "## Page Text") || !strings.Contains(htmlOut.Doc.Markdown, "detailed paragraph prose") {
+		t.Fatalf("expected ## Page Text appended from CurrentMD, got:\n%s", htmlOut.Doc.Markdown)
+	}
+}

@@ -2,7 +2,7 @@
   "adapterId": "coursedog",
   "mode": "html",
   "inputUrl": "https://catalog.pratt.edu/courses",
-  "mockPayload": "<!doctype html><html><head><title>Courses | Pratt Institute Catalog</title><meta property=\"og:site_name\" content=\"Pratt Institute\"><link rel=\"preconnect\" href=\"https://static.catalog.prod.coursedog.com\"><script id=\"__NUXT_DATA__\" type=\"application/json\">[{\"code\":1,\"longName\":2,\"description\":3},\"ARCH-101\",\"Architectural Design I\",\"Introduction to spatial composition and tectonic systems.\"]</script></head><body><h1>Courses</h1><main><a href=\"/courses/ARCH-101\">ARCH-101 - Architectural Design I</a><p>Explore undergraduate and graduate studio offerings across Pratt Institute.</p></main></body></html>",
+  "mockPayload": "<!doctype html><html><head><title>Courses | Pratt Institute Catalog</title><meta property=\"og:site_name\" content=\"Pratt Institute\"><script type=\"module\" src=\"https://static.catalog.prod.coursedog.com/0324378/_nuxt/BOz0YsMZ.js\" crossorigin></script><script id=\"__NUXT_DATA__\" type=\"application/json\">[{\"code\":1,\"longName\":2,\"description\":3},\"ARCH-101\",\"Architectural Design I\",\"Introduction to spatial composition and tectonic systems.\"]</script></head><body><h1>Courses</h1><main><a href=\"/courses/ARCH-101\">ARCH-101 - Architectural Design I</a><p>Explore undergraduate and graduate studio offerings across Pratt Institute.</p></main></body></html>",
   "expectTitleIncludes": "Courses",
   "expectMarkdownIncludes": [
     "Pratt Institute",

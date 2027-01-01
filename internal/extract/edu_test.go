@@ -67,7 +67,7 @@ func TestEduHTMLModesPositiveAndNegative(t *testing.T) {
 	}
 
 	// 6. coursedog SSR __NUXT_DATA__ + rendered DOM
-	cdHTML := `<!doctype html><html><head><title>Courses | Pratt Institute Catalog</title><link rel="preconnect" href="https://static.catalog.prod.coursedog.com"><script id="__NUXT_DATA__" type="application/json">[{"code":1,"longName":2,"description":3},"ARCH-101","Architectural Design I","Introduction to spatial composition and tectonic systems."]</script></head><body><h1>Courses</h1><main><a href="/courses/ARCH-101">ARCH-101 - Architectural Design I</a><p>Explore undergraduate and graduate studio offerings.</p></main></body></html>`
+	cdHTML := `<!doctype html><html><head><title>Courses | Pratt Institute Catalog</title><script type="module" src="https://static.catalog.prod.coursedog.com/0324378/_nuxt/BOz0YsMZ.js" crossorigin></script><script id="__NUXT_DATA__" type="application/json">[{"code":1,"longName":2,"description":3},"ARCH-101","Architectural Design I","Introduction to spatial composition and tectonic systems."]</script></head><body><h1>Courses</h1><main><a href="/courses/ARCH-101">ARCH-101 - Architectural Design I</a><p>Explore undergraduate and graduate studio offerings.</p></main></body></html>`
 	cdRes := readPage("coursedog", cdHTML, "https://catalog.pratt.edu/courses", "")
 	if cdRes == nil || cdRes.ExtractorID != "coursedog" || !strings.Contains(cdRes.Markdown, "ARCH-101") || !strings.Contains(cdRes.Markdown, "Architectural Design I") {
 		t.Fatalf("coursedog positive failed: %+v", cdRes)

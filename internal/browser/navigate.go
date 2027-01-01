@@ -244,10 +244,6 @@ func navigationTimingStatus(ctx context.Context, cdp *cdpConn, sessionID string)
 	return status
 }
 
-func waitForCSSSelector(ctx context.Context, cdp *cdpConn, sessionID, selector string, maxWait time.Duration) error {
-	return waitForCSSSelectorInSession(ctx, cdp, nil, sessionID, selector, maxWait)
-}
-
 func waitForCSSSelectorInSession(ctx context.Context, cdp *cdpConn, sess *retainedSession, sessionID, selector string, maxWait time.Duration) error {
 	selJSON, _ := json.Marshal(selector)
 	// Light DOM first; then pierce open (native or LWC synthetic) shadow roots, since web-component content such as

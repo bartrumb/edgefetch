@@ -1571,12 +1571,12 @@ func TestRendererActionsSessionsValidationAndErrorsOverMockCDP(t *testing.T) {
 
 	// waitForCSSSelector timeout + ctx.Done() + evalBool error; runAction wait >15s + ctx.Done() + post-action >5s + ctx.Done().
 	waitSelPolls.Store(-1000)
-	if err := waitForCSSSelector(context.Background(), r.cdp, "", "#never", 20*time.Millisecond); err == nil {
+	if err := waitForCSSSelectorInSession(context.Background(), r.cdp, nil, "", "#never", 20*time.Millisecond); err == nil {
 		t.Fatal("expected waitForCSSSelector timeout")
 	}
 	ctxWaitCancel, cancelWait := context.WithTimeout(context.Background(), 20*time.Millisecond)
 	defer cancelWait()
-	if err := waitForCSSSelector(ctxWaitCancel, r.cdp, "", "#never", time.Second); !errors.Is(err, context.DeadlineExceeded) {
+	if err := waitForCSSSelectorInSession(ctxWaitCancel, r.cdp, nil, "", "#never", time.Second); !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatalf("expected waitForCSSSelector DeadlineExceeded, got %v", err)
 	}
 	if err := r.runAction(ctxWaitCancel, r.cdp, &retainedSession{}, nil, InteractAction{Type: "wait", WaitMs: 20_000}, nil, nil, nil, nil); err == nil {
@@ -1590,7 +1590,7 @@ func TestRendererActionsSessionsValidationAndErrorsOverMockCDP(t *testing.T) {
 	mu.Lock()
 	failEval = true
 	mu.Unlock()
-	if err := waitForCSSSelector(context.Background(), r.cdp, "", "#err", time.Second); err == nil {
+	if err := waitForCSSSelectorInSession(context.Background(), r.cdp, nil, "", "#err", time.Second); err == nil {
 		t.Fatal("expected evalBool error")
 	}
 	mu.Lock()

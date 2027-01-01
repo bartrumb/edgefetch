@@ -200,6 +200,38 @@ test('v1 interact propagates authenticated principal and userId to askNode', asy
   assert.ok(captured?.principal && captured.principal.length > 0);
 });
 
+test('a page for any collection of a member at the search quota is not stored', async () => {
+  const { maxMemberSearchChunks } = oauthLimits().callerLimits;
+  const statements: string[] = [];
+  const counted: string[] = [];
+  // The member holds the whole quota in one collection; the page goes to another one.
+  const memberAtQuota = {
+    prepare(q: string) {
+      statements.push(q);
+      const run = async () => ({ meta: { size_after: 1 }, results: [] });
+      return {
+        run,
+        bind(...args: unknown[]) {
+          if (q.includes('LIKE ? ESCAPE')) counted.push(String(args[0]));
+          return { run, first: async () => ({ cnt: maxMemberSearchChunks, bytes: 0 }) };
+        },
+      };
+    },
+    batch: async (batch: unknown[]) => batch.map(() => ({ meta: { size_after: 1 }, results: [] })),
+  } as unknown as D1Database;
+  const page = { documentId: 'd1', pageId: 'p1', url: 'https://example.com/a', title: 'A', markdown: '# A\n\nSome text.', fetchedAt: 1 };
+
+  const refused = await new D1FtsSearchIndex(memberAtQuota).replacePageChunks({ ...page, collectionId: 'private:gh_alice:second' });
+  assert.equal(refused.status, 'capacity_reached');
+  assert.deepEqual(counted, ['private:gh\\_alice:%'], 'the count is over all collections of the member');
+  assert.equal(statements.some((q) => /INSERT INTO chunks|DELETE FROM chunks/.test(q)), false, 'nothing is written or removed');
+
+  statements.length = 0;
+  const ownerPage = await new D1FtsSearchIndex(memberAtQuota).replacePageChunks({ ...page, collectionId: 'notes' });
+  assert.notEqual(ownerPage.status, 'capacity_reached', 'the quota is a member quota');
+  assert.equal(statements.some((q) => q.includes('INSERT INTO chunks')), true);
+});
+
 test('ingest-tab rate window, member search quota, webhook signing, connector start, and error masking', async () => {
   resetIngestTabRateWindowsForTests();
   const { maxIngestTabsPerMinute, maxMemberSearchChunks } = oauthLimits().callerLimits;

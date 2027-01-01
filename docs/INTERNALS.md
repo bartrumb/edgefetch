@@ -305,6 +305,9 @@ Fetched bodies and derived Markdown are stored by content hash: in R2 with D1 ta
   `MATCH` has its own query language.
 - Replacing a page in the search index is one D1 batch. Triggers update the FTS table, so a delete and insert in
   separate batches can leave old hits behind.
+- A member's search quota (`MaxMemberSearchChunks`, `MaxMemberSearchBytes`) is one for all the member's collections,
+  and it holds where a page is written: `ReplacePageChunks` in the Go hub, `replace` in `hub/src/search-index.ts`. A
+  check in one route, or a count per collection, lets a new collection name or another route start from zero.
 - The URL query is removed before a URL is written to the activity log or fetch history. Queries contain tokens.
 
 ## Users, keys and OAuth

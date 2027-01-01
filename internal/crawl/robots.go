@@ -96,23 +96,8 @@ func (c *Crawler) checkRobotsDetailed(ctx context.Context, hs *politeness.HostSt
 	if strings.TrimSpace(userAgent) == "" {
 		userAgent = c.userAgent
 	}
-	origin := robotsOriginURL(u)
-	wantToken := politeness.CanonicalProductToken(userAgent)
-	now := c.Now()
-	entry := hs.CachedRobotsFor(now, origin, wantToken)
+	entry := c.cachedRobotsEntry(hs, u, userAgent)
 	fetched := false
-	if entry == nil {
-		if rawEntry := hs.CachedRobotsRawForOrigin(now, origin); rawEntry != nil {
-			reparsed := politeness.ParseRobotsTxt(rawEntry.RawBody, wantToken, rawEntry.ExpiresAt)
-			reparsed.Origin = origin
-			reparsed.RawFromURL = rawEntry.RawFromURL
-			reparsed.RawFinalURL = rawEntry.RawFinalURL
-			reparsed.RawStatus = rawEntry.RawStatus
-			reparsed.RawBody = rawEntry.RawBody
-			hs.SetRobots(now, reparsed, 0)
-			entry = reparsed
-		}
-	}
 	if entry == nil {
 		if ctx.Err() != nil {
 			return robotsCheckResult{
@@ -125,6 +110,54 @@ func (c *Crawler) checkRobotsDetailed(ctx context.Context, hs *politeness.HostSt
 		hs.SetRobots(c.Now(), entry, pause)
 		fetched = true
 	}
+	return robotsVerdict(entry, u, fetched)
+}
+
+// checkRobotsFromCache answers from the rules the crawler already holds for the URL's site. It reports false when
+// robots.txt has yet to be fetched. It sends nothing, so the caller does not need the host's turn.
+func (c *Crawler) checkRobotsFromCache(hs *politeness.HostState, rawURL, userAgent string) (robotsCheckResult, bool) {
+	u, err := url.Parse(rawURL)
+	if err != nil {
+		return robotsCheckResult{reason: RedactEmbeddedURLs(err.Error())}, true
+	}
+	if u.Path == "/robots.txt" {
+		return robotsCheckResult{allowed: true}, true
+	}
+	if strings.TrimSpace(userAgent) == "" {
+		userAgent = c.userAgent
+	}
+	entry := c.cachedRobotsEntry(hs, u, userAgent)
+	if entry == nil {
+		return robotsCheckResult{}, false
+	}
+	return robotsVerdict(entry, u, false), true
+}
+
+// cachedRobotsEntry returns the fresh rules held for u's origin and this user agent, or nil. Rules that were parsed for
+// another user agent are parsed again from the stored file.
+func (c *Crawler) cachedRobotsEntry(hs *politeness.HostState, u *url.URL, userAgent string) *politeness.RobotsEntry {
+	origin := robotsOriginURL(u)
+	wantToken := politeness.CanonicalProductToken(userAgent)
+	now := c.Now()
+	if entry := hs.CachedRobotsFor(now, origin, wantToken); entry != nil {
+		return entry
+	}
+	rawEntry := hs.CachedRobotsRawForOrigin(now, origin)
+	if rawEntry == nil {
+		return nil
+	}
+	reparsed := politeness.ParseRobotsTxt(rawEntry.RawBody, wantToken, rawEntry.ExpiresAt)
+	reparsed.Origin = origin
+	reparsed.RawFromURL = rawEntry.RawFromURL
+	reparsed.RawFinalURL = rawEntry.RawFinalURL
+	reparsed.RawStatus = rawEntry.RawStatus
+	reparsed.RawBody = rawEntry.RawBody
+	hs.SetRobots(now, reparsed, 0)
+	return reparsed
+}
+
+// robotsVerdict applies one site's rules to u.
+func robotsVerdict(entry *politeness.RobotsEntry, u *url.URL, fetched bool) robotsCheckResult {
 	if entry.DNSNotFound {
 		return robotsCheckResult{
 			dnsNotFound: true,

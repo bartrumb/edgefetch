@@ -248,7 +248,34 @@ func validateRouteTwin(scope string, twin DeclarativeTwinSpec) error {
 	if err := validateTwinCompanion(scope, twin); err != nil {
 		return err
 	}
+	if err := validateTemplatedFetchHosts(scope, twin); err != nil {
+		return err
+	}
 	return validateTwinFetchURL(scope, twin.FetchURL)
+}
+
+// validateTemplatedFetchHosts checks each fetch template whose host holds placeholders: the host must end with a
+// fixed domain, and no placeholder in it may be a rawPathParams entry, whose value keeps its slashes.
+func validateTemplatedFetchHosts(scope string, twin DeclarativeTwinSpec) error {
+	templates := []string{twin.FetchURL, twin.FallbackFetchURL}
+	if twin.Companion != nil {
+		templates = append(templates, twin.Companion.FetchURL)
+	}
+	for _, template := range templates {
+		hostTemplate, ok := templatedFetchHost(template)
+		if !ok {
+			continue
+		}
+		if _, ok := fixedDomainOfHostTemplate(hostTemplate); !ok {
+			return fmt.Errorf("%s twin fetch host %q must end with a fixed domain after its last placeholder", scope, hostTemplate)
+		}
+		for _, name := range twin.RawPathParams {
+			if strings.Contains(hostTemplate, "{"+name+"}") {
+				return fmt.Errorf("%s twin.rawPathParams entry %q fills the host of %q; raw values are for the path only", scope, name, template)
+			}
+		}
+	}
+	return nil
 }
 
 func validateTwinCompanion(scope string, twin DeclarativeTwinSpec) error {

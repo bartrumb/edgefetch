@@ -271,12 +271,12 @@ match:
 
 | Field | Meaning and limits |
 |---|---|
-| `fetchUrl` | `https` URL with `{param}` captures. `{requestUrl}`, `https://{host}/...` and `{origin}/...` are also valid. Port 443 only. |
+| `fetchUrl` | `https` URL with `{param}` captures. `{requestUrl}`, `https://{host}/...` and `{origin}/...` are also valid. Port 443 only. A capture in the host must be followed by a fixed domain (`https://{tenant}.api.example.com/...`), and the request is sent only when the built host still ends with it. |
 | `kind`, `accept` | `json` or `text`, and the `Accept` header. |
 | `maxBytes` | Largest body: 16384 to 4194304. |
 | `setQueryParams`, `defaultQueryParams`, `forwardQueryParams` | Fixed parameters, parameters used when the URL has none, and names copied from the URL. |
 | `overridePathIf` | Replaces the path with `newPath` when it is in `matchPaths`. |
-| `rawPathParams` | Captures inserted without percent-encoding of `/`. |
+| `rawPathParams` | Captures inserted without percent-encoding of `/`. Path only: a capture used in the host of a fetch URL cannot be listed. |
 | `method`, `requestBody`, `contentType` | `GET` or `POST`; body at most 16384 bytes. |
 | `headers` | At most 8, 2048 bytes in all. Credentials, cookies, `Host`, `User-Agent` and proxy headers are refused. |
 | `fallbackFetchUrl` | Second URL on the same host, fetched when the first yields nothing, for example because it exceeds `maxBytes`. |

@@ -16,6 +16,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/bartrumb/edgefetch/v2/internal/extract"
+	"github.com/bartrumb/edgefetch/v2/internal/hubrules"
 	"github.com/bartrumb/edgefetch/v2/internal/passages"
 )
 
@@ -289,16 +290,36 @@ func (idx *CollectionIndex) ReplacePageChunks(storageKey, displayCollection, pag
 	return len(chunks), pageID
 }
 
+// CheckMemberQuota reports whether adding addChunks / addBytes to storageKey stays within configured per-member limits.
+func (idx *CollectionIndex) CheckMemberQuota(storageKey string, addChunks int, addBytes int64) bool {
+	if strings.TrimSpace(storageKey) == "" {
+		storageKey = "default"
+	}
+	limits := hubrules.CallerConcurrencyLimits()
+	idx.mu.RLock()
+	defer idx.mu.RUnlock()
+	var totalChunks int
+	var totalBytes int64
+	for _, pr := range idx.pages[storageKey] {
+		totalChunks += len(pr.Chunks)
+		for _, ch := range pr.Chunks {
+			totalBytes += int64(len(ch))
+		}
+	}
+	return totalChunks+addChunks <= limits.MaxMemberSearchChunks && totalBytes+addBytes <= limits.MaxMemberSearchBytes
+}
+
 // Search ranks chunks in storageKey via BM25 (`k1=1.2`, `b=0.75`) with prefix-match fallback and optional host filtering.
 func (idx *CollectionIndex) Search(storageKey, query string, limit int, hostFilter string) []CollectionHit {
 	if strings.TrimSpace(storageKey) == "" {
 		storageKey = "default"
 	}
-	if limit <= 0 {
-		limit = 10
-	} else if limit > 100 {
-		limit = 100
+	var rawLimit *float64
+	if limit > 0 {
+		f := float64(limit)
+		rawLimit = &f
 	}
+	limit = passages.ClampSearchLimit(rawLimit)
 	rawTerms := tokenizeBM25(query)
 	if len(rawTerms) == 0 {
 		return []CollectionHit{}

@@ -29,6 +29,10 @@ const (
 // plan turns a tool call of the model into a request for the host, or into its result when nothing has to be asked or
 // the rules refuse it.
 func (r *Research) plan(tc LLMToolCall) (*ResearchCall, *ToolResultInput) {
+	return r.planWithMode(tc, !r.TouchedNonMCPPrivate && (!r.TouchedPrivateData || r.TouchedMCP))
+}
+
+func (r *Research) planWithMode(tc LLMToolCall, allowBatchMCP bool) (*ResearchCall, *ToolResultInput) {
 	call := &ResearchCall{Tool: tc.Name, KeepNothing: r.private()}
 	args := tc.Arguments
 	refuse := func(body map[string]any) (*ResearchCall, *ToolResultInput) {
@@ -117,6 +121,10 @@ func (r *Research) plan(tc LLMToolCall) (*ResearchCall, *ToolResultInput) {
 		if mode := stringArg(args, "renderMode"); mode != "" {
 			call.Payload["renderMode"] = mode
 		}
+		if r.TouchedPrivateData {
+			call.Query = ""
+			call.Payload["renderMode"] = "off"
+		}
 		if len(r.In.Languages) > 0 {
 			call.Payload["headers"] = map[string]any{"Accept-Language": strings.Join(r.In.Languages, ", ")}
 		}
@@ -152,6 +160,11 @@ func (r *Research) plan(tc LLMToolCall) (*ResearchCall, *ToolResultInput) {
 					if navURL := stringArg(m, "url"); navURL != "" && !r.isAllowedAfterPrivateRead(navURL) {
 						return privateRestricted()
 					}
+					continue
+				}
+				switch kind {
+				case "fill", "write", "type", "press", "click", "select", "executejavascript":
+					return privateRestricted()
 				}
 			}
 		}
@@ -178,6 +191,7 @@ func (r *Research) plan(tc LLMToolCall) (*ResearchCall, *ToolResultInput) {
 			return refuse(map[string]any{"ok": false, "status": 403, "error": "artifact_out_of_scope"})
 		}
 		if !slices.Contains(r.Artifacts, artifactKey(id)) {
+			r.TouchedNonMCPPrivate = true
 			r.touchPrivateData()
 			call.KeepNothing = true
 		}
@@ -204,6 +218,7 @@ func (r *Research) plan(tc LLMToolCall) (*ResearchCall, *ToolResultInput) {
 		if !r.In.HasSearchCollection {
 			return refuse(map[string]any{"error": "unknown_tool"})
 		}
+		r.TouchedNonMCPPrivate = true
 		r.touchPrivateData()
 		call.KeepNothing = true
 		collection := stringArg(args, "collectionId")
@@ -229,6 +244,9 @@ func (r *Research) plan(tc LLMToolCall) (*ResearchCall, *ToolResultInput) {
 			args = map[string]any{"action": "call_tool", "server": server, "tool": tool, "arguments": args}
 		case tc.Name != "query_mcp":
 			return refuse(map[string]any{"error": "invalid_tool_identifier", "message": "Invalid or ambiguous composite MCP tool identifier."})
+		}
+		if r.TouchedPrivateData && !allowBatchMCP {
+			return privateRestricted()
 		}
 		call.Op, call.Tool, call.Payload = "query_mcp", "query_mcp", map[string]any{}
 		for _, k := range []string{"action", "server", "tool", "arguments"} {

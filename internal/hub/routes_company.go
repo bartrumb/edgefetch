@@ -319,6 +319,7 @@ func isWorkplaceModeLabel(s string) bool {
 // recordSalaries remembers the pay ranges of a jobs answer for the salaries tool.
 func (h *RouteHandler) recordSalaries(ctx context.Context, found []jobs.StructuredJobRecord) {
 	observations, _ := jobs.SalaryObservationsFromJobs(found, time.Now().UnixMilli())
+	observations = jobs.ValidateSalaryObservations(observations)
 	if c, relayed := relayCallerOf(ctx); relayed {
 		if c.KeepSalaries != nil && len(observations) > 0 {
 			c.KeepSalaries(observations)

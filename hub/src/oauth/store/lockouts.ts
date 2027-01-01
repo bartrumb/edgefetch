@@ -88,11 +88,13 @@ export function lockoutMethods(db: OAuthDb): Pick<OAuthStore, 'checkAuthLockout'
         return plan.decision;
       }
       if (plan.kind === 'insert_failure') {
-        // Evict non-locked single-attempt buckets first so IPv6 sprays cannot displace active lockouts.
+        // Evict non-locked single-attempt buckets first so IPv6 sprays cannot displace active lockouts
+        // or the global registration bucket.
         sql.exec(
           `DELETE FROM auth_failures
            WHERE bucket IN (
              SELECT bucket FROM auth_failures
+             WHERE bucket != 'reg:__global__'
              ORDER BY (count >= ?) DESC, reset_at DESC
              LIMIT -1 OFFSET ?
            )`,

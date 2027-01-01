@@ -177,6 +177,14 @@ func (m *Manager) HandleRegister(w http.ResponseWriter, r *http.Request, origin 
 		oauthRefuse(w, isHTTPS, finish, refused)
 		return
 	}
+	globalWindow := time.Duration(hubrules.GlobalRegistrationWindowMs) * time.Millisecond
+	if retry := m.takeAttempt("reg:__global__", now, globalWindow, hubrules.MaxGlobalRegistrationsPerMinute); retry > 0 {
+		w.Header().Set("Retry-After", strconv.FormatInt(retry, 10))
+		limitRefusal := hubrules.OAuthRefused("registration_limit")
+		m.logRejectedRegistration(r, string(buf), limitRefusal)
+		oauthRefuse(w, isHTTPS, finish, limitRefusal)
+		return
+	}
 	client.ClientID = "mcp_" + randomHex(12)
 	replyClient := client
 	if client.NeedsSecret() {
@@ -213,26 +221,48 @@ func (m *Manager) logRejectedToken(r *http.Request, grantType, clientID, authMet
 	)
 }
 
-// storeClient saves a client. If there are too many, the oldest one without a grant goes.
+// storeClient saves a client. Ungranted clients with no pending authorization code are evicted only outside the
+// ProtectedRecentOAuthClients newest entries once older than PendingClientProtectMs, with a hard ceiling of MaxStoredOAuthClients.
 func (m *Manager) storeClient(c hubrules.Client, now time.Time) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if _, known := m.st.Clients[c.ClientID]; !known && len(m.st.Clients) >= 512 {
+	nowMs := now.UnixMilli()
+	if _, known := m.st.Clients[c.ClientID]; !known && len(m.st.Clients) >= hubrules.ProtectedRecentOAuthClients {
 		active := map[string]bool{}
 		for _, g := range m.st.Grants {
 			if !g.Revoked {
 				active[g.ClientID] = true
 			}
 		}
-		oldest := ""
-		for id, client := range m.st.Clients {
-			if !active[id] && (oldest == "" || client.CreatedAt < m.st.Clients[oldest].CreatedAt) {
-				oldest = id
+		for _, cd := range m.st.Codes {
+			if cd.ExpiresAt > nowMs {
+				active[cd.ClientID] = true
 			}
 		}
-		delete(m.st.Clients, oldest)
+		type candidate struct {
+			id        string
+			createdAt int64
+		}
+		var ungranted []candidate
+		for id, client := range m.st.Clients {
+			if !active[id] {
+				ungranted = append(ungranted, candidate{id: id, createdAt: client.CreatedAt})
+			}
+		}
+		slices.SortFunc(ungranted, func(a, b candidate) int {
+			if a.createdAt != b.createdAt {
+				return int(b.createdAt - a.createdAt)
+			}
+			return strings.Compare(a.id, b.id)
+		})
+		protectBefore := nowMs - hubrules.PendingClientProtectMs
+		for i := hubrules.ProtectedRecentOAuthClients - 1; i < len(ungranted); i++ {
+			if ungranted[i].createdAt <= protectBefore || i >= hubrules.MaxStoredOAuthClients-1 {
+				delete(m.st.Clients, ungranted[i].id)
+			}
+		}
 	}
-	stored := OAuthClient{ClientID: c.ClientID, ClientName: c.ClientName, RedirectURIs: c.RedirectURIs, CreatedAt: now.UnixMilli()}
+	stored := OAuthClient{ClientID: c.ClientID, ClientName: c.ClientName, RedirectURIs: c.RedirectURIs, CreatedAt: nowMs}
 	if c.NeedsSecret() && c.ClientSecretHash != "" {
 		stored.TokenEndpointAuthMethod = c.EffectiveAuthMethod()
 		stored.ClientSecretHash = c.ClientSecretHash
@@ -340,7 +370,18 @@ func consentCookie(value string, maxAge int, isHTTPS bool) *http.Cookie {
 
 func (m *Manager) showConsent(w http.ResponseWriter, r *http.Request, origin string, span *otel.ActiveSpan, finish func(int, string), refuse func(*hubrules.Refusal)) {
 	isHTTPS, now := isHTTPSOrigin(origin), m.cfg.Now()
-	client := m.findClient(r.Context(), strings.TrimSpace(r.URL.Query().Get("client_id")), origin)
+	clientID := strings.TrimSpace(r.URL.Query().Get("client_id"))
+	m.mu.Lock()
+	_, knownClient := m.st.Clients[clientID]
+	m.mu.Unlock()
+	if !knownClient && hubrules.IsClientDocument(clientID, origin, m.cfg.RedirectAllowlist) {
+		if retry := m.takeAttempt("cimd:"+ResolveClientIP(r, m.cfg.TrustProxy, m.cfg.TrustFly), now, attemptWindow, hubrules.MaxRegistrations); retry > 0 {
+			w.Header().Set("Retry-After", strconv.FormatInt(retry, 10))
+			oauthHTMLErr(w, isHTTPS, finish, http.StatusTooManyRequests, "rate_limited", "Too many client metadata lookups; please retry shortly.")
+			return
+		}
+	}
+	client := m.findClient(r.Context(), clientID, origin)
 	consent, refused := hubrules.CheckAuthorize(r.URL.RawQuery, client, origin, m.cfg.RedirectAllowlist)
 	if refused != nil {
 		refuse(refused)

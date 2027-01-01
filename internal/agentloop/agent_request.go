@@ -119,7 +119,8 @@ func PlanAgentRun(r AgentRequest) (AgentPlan, *AgentRefusal) {
 	}
 	mayCallMCP := r.MayCallMCP
 	if r.Principal != "" {
-		mayCallMCP = !strings.HasPrefix(r.Principal, "oauth:") || slices.Contains(r.Scopes, "mcp:call")
+		needsScope := strings.HasPrefix(r.Principal, "oauth:") || strings.HasPrefix(r.Principal, "key:")
+		mayCallMCP = !needsScope || slices.Contains(r.Scopes, "mcp:call")
 	}
 	if plan.MCP, refusal = mcpWishes(payload, mayCallMCP); refusal != nil {
 		return plan, refusal

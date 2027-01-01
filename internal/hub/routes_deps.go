@@ -250,6 +250,7 @@ type RouteDeps struct {
 	GetAsyncJob          func(ctx context.Context, kind, id, ownerID string) (*AsyncJobRecord, bool)
 	CancelAsyncJob       func(ctx context.Context, kind, id, ownerID string) bool
 	IngestCollectionPage func(ctx context.Context, doc CollectionDocInput) (indexedChunks int, err error)
+	CheckCollectionQuota func(ownerID, collectionID string, addChunks int, addBytes int64) bool
 	SearchCollection     func(ctx context.Context, collectionID, query, ownerID string, limit int) ([]CollectionSearchHit, error)
 	ExecuteWebSearch     func(ctx context.Context, req WebSearchRequest) (*WebSearchResponse, error)
 	SearchSpend          func(days int, now time.Time) []hubstore.SearchSpendDay
@@ -269,8 +270,14 @@ type interactSessionEntry struct {
 	url              string
 	backendSessionID string
 	principalKey     string
+	quotaOwnerKey    string
 	siteID           string
 	expiresAt        time.Time
+}
+
+type ingestTabRateWindow struct {
+	count   int
+	resetAt time.Time
 }
 
 type memoryArtifactEntry struct {
@@ -287,6 +294,7 @@ type MemoryRouteStore struct {
 	jobs             map[string]AsyncJobRecord
 	collections      map[string][]CollectionDocInput
 	interactSessions map[string]interactSessionEntry
+	ingestTabRates   map[string]ingestTabRateWindow
 }
 
 func NewMemoryRouteStore() *MemoryRouteStore {
@@ -296,6 +304,7 @@ func NewMemoryRouteStore() *MemoryRouteStore {
 		jobs:             make(map[string]AsyncJobRecord),
 		collections:      make(map[string][]CollectionDocInput),
 		interactSessions: make(map[string]interactSessionEntry),
+		ingestTabRates:   make(map[string]ingestTabRateWindow),
 	}
 }
 

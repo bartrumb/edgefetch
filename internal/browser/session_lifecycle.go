@@ -78,9 +78,17 @@ func (r *Renderer) countSessionsByOwnerLocked(ownerKey string) int {
 }
 
 func (r *Renderer) evictOldestSessionForOwnerLocked(cdp *cdpConn, ownerKey string) bool {
+	return r.evictOldestMatchingSessionLocked(cdp, func(s *retainedSession) bool { return s.ownerKey == ownerKey })
+}
+
+func (r *Renderer) evictOldestIdleSessionLocked(cdp *cdpConn) bool {
+	return r.evictOldestMatchingSessionLocked(cdp, func(*retainedSession) bool { return true })
+}
+
+func (r *Renderer) evictOldestMatchingSessionLocked(cdp *cdpConn, match func(*retainedSession) bool) bool {
 	var oldest *retainedSession
 	for _, s := range r.sessions {
-		if s.inUse || s.ownerKey != ownerKey {
+		if s.inUse || !match(s) {
 			continue
 		}
 		if oldest == nil || s.lastUsed.Before(oldest.lastUsed) {
@@ -348,7 +356,7 @@ func (r *Renderer) openSession(ctx context.Context, cdp *cdpConn, task Task) (*r
 			}
 		}
 		if len(r.sessions) >= maxActiveSessions {
-			if !r.evictOldestSessionForOwnerLocked(cdp, ownerKey) {
+			if !r.evictOldestSessionForOwnerLocked(cdp, ownerKey) && !r.evictOldestIdleSessionLocked(cdp) {
 				r.mu.Unlock()
 				return nil, ErrSessionPoolFull
 			}
@@ -509,7 +517,7 @@ func (r *Renderer) leaveSession(cdp *cdpConn, sess *retainedSession, closeIt boo
 			}
 		}
 		if len(r.sessions) >= maxActiveSessions {
-			if !r.evictOldestSessionForOwnerLocked(cdp, sess.ownerKey) {
+			if !r.evictOldestSessionForOwnerLocked(cdp, sess.ownerKey) && !r.evictOldestIdleSessionLocked(cdp) {
 				r.mu.Unlock()
 				closeNow()
 				return false

@@ -162,6 +162,54 @@ func TestSecurityReviewAgentAndInteractRegressions(t *testing.T) {
 		}
 	})
 
+	t.Run("InteractQuotaAcrossRotatedClientsAndCloseOnEvict", func(t *testing.T) {
+		var closedSIDs []string
+		h := NewRouteHandler(RouteDeps{
+			HasBrowserCapability: func() bool { return true },
+			SessionSecret:        "test_session_secret_0123456789abcdef",
+			DispatchFetch: func(_ context.Context, call crawl.FetchCall, _, _ string, _ http.Header) (crawl.FetchReply, string, int, error) {
+				req0 := call.Requests[0]
+				if req0.Interact != nil && req0.Interact.CloseSession {
+					closedSIDs = append(closedSIDs, req0.Interact.SessionID)
+				}
+				return crawl.FetchReply{
+					Results: []crawl.Result{{
+						ID:        req0.ID,
+						URL:       req0.URL,
+						FinalURL:  req0.URL,
+						Status:    200,
+						Outcome:   classify.OutcomeOK,
+						SessionID: "bsid_" + req0.ID,
+						Body:      "<html><body>ok</body></html>",
+					}},
+				}, "agent:site-1", 200, nil
+			},
+		})
+		for i := 0; i < 34; i++ {
+			ctx := WithPrincipal(context.Background(), AuthPrincipal{
+				Authenticated: true,
+				Kind:          "oauth",
+				UserID:        "owner",
+				ClientID:      fmt.Sprintf("client_%d", i),
+				GrantID:       fmt.Sprintf("grant_%d", i),
+				Scopes:        []string{"crawl:fetch"},
+			})
+			_, _, st := h.ExecuteInteract(ctx, map[string]any{"url": "https://example.com/", "keepSession": true}, nil, "owner")
+			if st != http.StatusOK {
+				t.Fatalf("interact %d failed: %d", i, st)
+			}
+		}
+		h.mem.mu.RLock()
+		count := len(h.mem.interactSessions)
+		h.mem.mu.RUnlock()
+		if count > 32 {
+			t.Fatalf("expected per-owner session cap <= 32 across rotated clients, got %d", count)
+		}
+		if len(closedSIDs) == 0 {
+			t.Fatal("expected evicted backend sessions to be closed")
+		}
+	})
+
 	t.Run("F04_And_F05_ReadArtifactOverflowUTF8AndTenantIsolation", func(t *testing.T) {
 		h := NewRouteHandler(RouteDeps{})
 		// Persist a multi-byte UTF-8 private artifact owned by user_alice

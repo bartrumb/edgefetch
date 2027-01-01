@@ -61,4 +61,17 @@ func TestIngestTabOriginReflectionAndExtensionAllowlist(t *testing.T) {
 	if acao := optRec.Header().Get("Access-Control-Allow-Origin"); acao != "" {
 		t.Fatalf("expected no ACAO for disallowed web origin, got %q", acao)
 	}
+
+	// Per-caller rate limit on /v1/ingest-tab returns 429 user_quota_exceeded past 30/min.
+	saw429 := false
+	for i := 0; i < 35; i++ {
+		rec := post("chrome-extension://"+allowedID, "1")
+		if rec.Code == http.StatusTooManyRequests {
+			saw429 = true
+			break
+		}
+	}
+	if !saw429 {
+		t.Fatal("expected 429 user_quota_exceeded after exceeding per-caller ingest-tab rate limit")
+	}
 }

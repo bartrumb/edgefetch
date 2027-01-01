@@ -165,11 +165,14 @@ func (m *Manager) dropAttemptBucketLocked(nowMs int64) {
 			delete(m.loginFails, name)
 			continue
 		}
+		if name == "reg:__global__" {
+			continue
+		}
 		if least := m.loginFails[evict]; evict == "" || b.Count < least.Count || b.Count == least.Count && b.ResetAt < least.ResetAt {
 			evict = name
 		}
 	}
-	if len(m.loginFails) >= maxAttemptBuckets {
+	if len(m.loginFails) >= maxAttemptBuckets && evict != "" {
 		delete(m.loginFails, evict)
 	}
 }

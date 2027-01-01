@@ -506,8 +506,11 @@ func (h *RouteHandler) publicOriginOf(r *http.Request) string {
 			return orig
 		}
 	}
-	if orig := firstNonEmpty(h.deps.PublicOrigin, h.getenv("EDGEFETCH_PUBLIC_ORIGIN")); orig != "" {
-		return strings.TrimRight(orig, "/")
+	if orig := strings.TrimRight(h.deps.PublicOrigin, "/"); orig != "" {
+		return orig
+	}
+	if orig, _, _ := hubrules.ParsePublicOrigin(h.getenv("EDGEFETCH_PUBLIC_ORIGIN")); orig != "" {
+		return orig
 	}
 	if r == nil {
 		return "http://127.0.0.1"

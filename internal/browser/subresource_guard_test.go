@@ -359,3 +359,34 @@ func TestCDPCallWithExpiredContextLeavesTheConnectionOpen(t *testing.T) {
 		t.Errorf("connection unusable afterwards: %v", err)
 	}
 }
+
+// A caller that has already given up still has its tab and browser context closed.
+func TestCloseTabRunsAfterTheCallerHasGivenUp(t *testing.T) {
+	base := newFilterTestCDPTransport()
+	conn := newCDPConn(&scriptedCDPTransport{filterTestCDPTransport: base})
+	defer func() { _ = conn.close() }()
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	closeTab(ctx, conn, "tab-1", "ctx-1")
+	sent := methodsSentTo(base, "")
+	if indexOf(sent, "Target.closeTarget") < 0 || indexOf(sent, "Target.disposeBrowserContext") < 0 {
+		t.Errorf("commands sent for a cancelled caller: %v", sent)
+	}
+}
+
+// A frame's request is checked whatever type Chromium gives it, also none.
+func TestRobotsGuardChecksFrameRequestsThatNameNoType(t *testing.T) {
+	_, _, tr := robotsGuardedSession(t, true, nil)
+	tr.inCh <- attachedTarget("main-sid", "frame-sid", "frame-target", "iframe", "ctx-1")
+	waitForWrittenFrame(t, tr, func(q cdpRequest) bool {
+		return q.SessionID == "frame-sid" && q.Method == "Runtime.runIfWaitingForDebugger"
+	})
+	tr.inCh <- pausedRequestEvent("frame-sid", "untyped", "", "https://shop.example/private-api")
+	if got := replyTo(t, tr, "frame-sid", "untyped"); got != "Fetch.failRequest" {
+		t.Errorf("disallowed request with no type: %s", got)
+	}
+	tr.inCh <- pausedRequestEvent("frame-sid", "untyped-ok", "", "https://shop.example/assets/app.js")
+	if got := replyTo(t, tr, "frame-sid", "untyped-ok"); got != "Fetch.continueRequest" {
+		t.Errorf("allowed request with no type: %s", got)
+	}
+}

@@ -660,10 +660,7 @@ func (r *Renderer) idleReaperLoop(target *cdpConn, interval time.Duration) {
 			}
 			r.mu.Unlock()
 			for _, s := range expired {
-				cctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-				_ = target.call(cctx, "", "Target.closeTarget", map[string]any{"targetId": s.targetID}, nil)
-				_ = target.call(cctx, "", "Target.disposeBrowserContext", map[string]any{"browserContextId": s.browserContextID}, nil)
-				cancel()
+				closeTab(context.Background(), target, s.targetID, s.browserContextID)
 			}
 			r.mu.Lock()
 			if r.closed || r.cdp != target {

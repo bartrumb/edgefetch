@@ -293,10 +293,23 @@ func (t Task) viewport() (width, height int, pixelRatio float64) {
 	return min(width, maxScreenshotWidth), min(height, maxScreenshotHeight), pixelRatio
 }
 
-// closeTab closes a tab and its browser context.
+// closeTabCallTimeout bounds each of the two commands that close a tab.
+const closeTabCallTimeout = 3 * time.Second
+
+// closeTab closes a tab and its browser context. Each command has a deadline of its own and ignores the caller's
+// cancellation: a caller that has given up, or a slow first command, must not leave the tab or its context open.
 func closeTab(ctx context.Context, cdp *cdpConn, targetID, browserContextID string) {
-	_ = cdp.call(ctx, "", "Target.closeTarget", map[string]any{"targetId": targetID}, nil)
-	disposeBrowserContext(ctx, cdp, browserContextID)
+	for _, cmd := range []struct {
+		method string
+		params map[string]any
+	}{
+		{"Target.closeTarget", map[string]any{"targetId": targetID}},
+		{"Target.disposeBrowserContext", map[string]any{"browserContextId": browserContextID}},
+	} {
+		cctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), closeTabCallTimeout)
+		_ = cdp.call(cctx, "", cmd.method, cmd.params, nil)
+		cancel()
+	}
 }
 
 func disposeBrowserContext(ctx context.Context, cdp *cdpConn, browserContextID string) {

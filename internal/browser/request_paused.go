@@ -202,7 +202,8 @@ func (s *retainedSession) handleOOPIFRequestPaused(cdp *cdpConn, childSID string
 		return
 	}
 	isDoc := strings.EqualFold(req.ResourceType, "Document")
-	isSubresource := !isDoc && req.ResourceType != ""
+	// Anything that is not a Document is checked, also a request that names no type.
+	isSubresource := !isDoc
 	s.mu.Lock()
 	blocked := isSubresource && s.isBlockedTrackerLocked(req.Request.URL)
 	if blocked {

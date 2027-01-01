@@ -22,7 +22,8 @@ var (
 type Object struct {
 	// Kind is "artifact" (a gzipped body), "derived" (something made from a body, such as its Markdown), "manifest" (the
 	// results a job hands to the ingest workflow), "catalog" (the products of a shop, where JobID names the run), or
-	// "set-block" and "set-index" (the parts of an artifact set).
+	// "set-block" and "set-index" (the parts of an artifact set), or "photo" (a picture of a search result, as it came,
+	// under the hash of its bytes).
 	Kind      string `json:"kind"`
 	SHA256    string `json:"sha256"`
 	Retention string `json:"retention"` // "stored" or "transient"
@@ -32,6 +33,9 @@ type Object struct {
 	// UserID is set when the object is private to a user.
 	UserID *string `json:"userId"`
 }
+
+// PhotoPrefix is in front of every picture, so that one listing finds them all.
+const PhotoPrefix = "photos/"
 
 // Key returns the object's name in the bucket.
 func Key(o Object) (string, error) {
@@ -49,6 +53,8 @@ func Key(o Object) (string, error) {
 	switch o.Kind {
 	case "artifact":
 		return private + prefix + "/sha256/" + o.SHA256[:2] + "/" + o.SHA256 + ".gz", nil
+	case "photo": // no expiry rule covers these: the hub removes a picture when no search result names it any more
+		return PhotoPrefix + private + "sha256/" + o.SHA256[:2] + "/" + o.SHA256, nil
 	case "set-block": // the prefix stays in front, so that the expiry rules also cover a user's sets
 		return prefix + "/" + private + "sha256/" + o.SHA256[:2] + "/" + o.SHA256 + ".gz", nil
 	case "set-index":

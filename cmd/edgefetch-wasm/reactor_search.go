@@ -6,6 +6,7 @@ import (
 	"errors"
 
 	"github.com/bartrumb/edgefetch/v2/internal/callerinput"
+	"github.com/bartrumb/edgefetch/v2/internal/storagekeys"
 	"github.com/bartrumb/edgefetch/v2/internal/tenant"
 	"github.com/bartrumb/edgefetch/v2/internal/websearch"
 )
@@ -33,12 +34,14 @@ func handleSearchRPC(op string, payload json.RawMessage) (any, bool, error) {
 		})
 	case "photo_inspect":
 		return answerWith(payload, func(in struct {
-			Mode        string `json:"mode"`
-			URL         string `json:"url"`
-			SelfHost    string `json:"selfHost"`
-			HeadBase64  string `json:"headBase64"`
-			ContentType string `json:"contentType"`
-			Sources     any    `json:"sources"`
+			Mode        string                    `json:"mode"`
+			URL         string                    `json:"url"`
+			SelfHost    string                    `json:"selfHost"`
+			HeadBase64  string                    `json:"headBase64"`
+			ContentType string                    `json:"contentType"`
+			Sources     any                       `json:"sources"`
+			Ask         websearch.PhotoAsk        `json:"ask"`
+			Result      websearch.PhotoNodeResult `json:"result"`
 		}) any {
 			switch in.Mode {
 			case "url":
@@ -50,6 +53,15 @@ func handleSearchRPC(op string, payload json.RawMessage) (any, bool, error) {
 					return websearch.PhotoInfo{}
 				}
 				return websearch.InspectPhotoResponse(raw, in.ContentType)
+			case "call": // the call a node gets for one picture
+				return map[string]any{"call": websearch.PhotoCall(in.Ask)}
+			case "reply": // what the node's result means for the picture
+				return websearch.ReadPhotoReply(in.Result)
+			case "limits":
+				return map[string]any{
+					"maxBytes": websearch.PhotoMaxBytes, "sniffBytes": websearch.PhotoSniffBytes, "sniffMaxBytes": websearch.PhotoSniffMaxBytes,
+					"requestId": websearch.PhotoRequestID, "prefix": storagekeys.PhotoPrefix,
+				}
 			case "groups":
 				groups := websearch.RequestedSourceGroups(in.Sources)
 				if groups == nil {

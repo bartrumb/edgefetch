@@ -6,6 +6,7 @@ import (
 	"net/url"
 	"strings"
 
+	"github.com/bartrumb/edgefetch/v2/internal/artifactset"
 	"github.com/bartrumb/edgefetch/v2/internal/publichost"
 )
 
@@ -16,6 +17,8 @@ type PhotoInfo struct {
 	Format   string `json:"format,omitempty"`
 	Width    int    `json:"width"`
 	Height   int    `json:"height"`
+	// More is set when the bytes begin like a JPEG but end before its size: the answer needs more of the file.
+	More bool `json:"more,omitempty"`
 }
 
 var (
@@ -58,7 +61,10 @@ func InspectPhotoResponse(head []byte, contentType string) PhotoInfo {
 		if head[3] < 0xc0 || head[3] > 0xfe {
 			return PhotoInfo{}
 		}
-		w, h := parseJPEGDims(head)
+		w, h, cut := parseJPEGDims(head)
+		if cut {
+			return PhotoInfo{More: true}
+		}
 		if !validPhotoDim(w) || !validPhotoDim(h) {
 			return PhotoInfo{}
 		}
@@ -123,17 +129,19 @@ func isDisallowedPhotoContentType(contentType string) bool {
 
 func validPhotoDim(n int) bool { return n >= 1 && n <= maxImageDimension }
 
-func parseJPEGDims(data []byte) (w, h int) {
+// parseJPEGDims reads the size from the first frame header. Metadata before it (EXIF, colour profiles, a preview) can
+// take any number of 64 KiB segments, so cut reports that data ended inside a segment or before the frame header.
+func parseJPEGDims(data []byte) (w, h int, cut bool) {
 	i := 2
 	for i+1 < len(data) {
 		if data[i] != 0xff {
-			return 0, 0
+			return 0, 0, false
 		}
 		for i < len(data) && data[i] == 0xff {
 			i++
 		}
 		if i >= len(data) {
-			return 0, 0
+			return 0, 0, true
 		}
 		marker := data[i]
 		i++
@@ -141,29 +149,32 @@ func parseJPEGDims(data []byte) (w, h int) {
 			continue
 		}
 		if marker == 0xd9 || marker == 0xda {
-			return 0, 0
+			return 0, 0, false
 		}
 		if i+2 > len(data) {
-			return 0, 0
+			return 0, 0, true
 		}
 		segLen := int(binary.BigEndian.Uint16(data[i : i+2]))
 		if segLen < 2 {
-			return 0, 0
+			return 0, 0, false
 		}
 		if isJPEGSOFMarker(marker) {
-			if i+7 > len(data) || segLen < 7 {
-				return 0, 0
+			if segLen < 7 {
+				return 0, 0, false
+			}
+			if i+7 > len(data) {
+				return 0, 0, true
 			}
 			h = int(binary.BigEndian.Uint16(data[i+3 : i+5]))
 			w = int(binary.BigEndian.Uint16(data[i+5 : i+7]))
-			return w, h
+			return w, h, false
 		}
 		if i+segLen > len(data) {
-			return 0, 0
+			return 0, 0, true
 		}
 		i += segLen
 	}
-	return 0, 0
+	return 0, 0, true
 }
 
 func isJPEGSOFMarker(m byte) bool {
@@ -274,4 +285,138 @@ func ValidatePhotoFetchURL(rawURL, selfHost string) (string, bool) {
 		return "", false
 	}
 	return u.String(), true
+}
+
+const (
+	// PhotoMaxBytes is the largest picture a hub keeps.
+	PhotoMaxBytes = 8 << 20
+	// PhotoSniffBytes is how much of a picture a hub reads at first to tell what it is, and PhotoSniffMaxBytes how much
+	// it reads at most when InspectPhotoResponse asks for more.
+	PhotoSniffBytes    = 64 << 10
+	PhotoSniffMaxBytes = 1 << 20
+	// PhotoAccept is the Accept header of a request for a picture.
+	PhotoAccept = "image/avif,image/webp,image/png,image/jpeg,image/gif,*/*;q=0.5"
+	// PhotoRequestID names the one request of a photo call.
+	PhotoRequestID = "photo-1"
+	// PhotoHostPauseMs is the least time between two requests for pictures to one host, and PhotoTimeoutMs the most one
+	// request may take.
+	PhotoHostPauseMs = 1000
+	PhotoTimeoutMs   = 5000
+)
+
+// PhotoAsk is one picture that the Cloudflare hub wants a node to fetch.
+type PhotoAsk struct {
+	URL string `json:"url"`
+	// ETag and LastModified are what the site said about the copy the hub has, so that an unchanged picture costs a 304.
+	ETag         string `json:"etag,omitempty"`
+	LastModified string `json:"lastModified,omitempty"`
+	MaxSeconds   int    `json:"maxSeconds"`
+}
+
+// PhotoCall is the call a node gets for one picture: crawl.FetchCall as JSON. The node obeys robots.txt and the host's
+// pace on every hop, as for any request, and uploads the bytes instead of sending them through the hub's reply.
+func PhotoCall(ask PhotoAsk) map[string]any {
+	request := map[string]any{"id": PhotoRequestID, "url": ask.URL, "kind": "binary", "accept": PhotoAccept}
+	if ask.ETag != "" {
+		request["ifNoneMatch"] = ask.ETag
+	}
+	if ask.LastModified != "" {
+		request["ifModifiedSince"] = ask.LastModified
+	}
+	return map[string]any{
+		"requests": []any{request},
+		"options": map[string]any{
+			"includeBody":   true,
+			"respectRobots": true,
+			"maxBytes":      PhotoMaxBytes,
+			"pauseMs":       PhotoHostPauseMs,
+			"timeoutMs":     PhotoTimeoutMs,
+			"retries":       0,
+		},
+		"maxSeconds": min(max(ask.MaxSeconds, 1), 8),
+	}
+}
+
+// PhotoNodeResult is what PhotoReply reads of a node's result (crawl.Result).
+type PhotoNodeResult struct {
+	Status        int    `json:"status"`
+	Outcome       string `json:"outcome"`
+	Problem       string `json:"problem"`
+	ContentType   string `json:"contentType"`
+	ETag          string `json:"etag"`
+	LastModified  string `json:"lastModified"`
+	Truncated     bool   `json:"truncated"`
+	Body          string `json:"body"`
+	ArtifactError string `json:"artifactError"`
+	Artifact      *struct {
+		ContentSHA256 string `json:"contentSha256"`
+		ContentBytes  int    `json:"contentBytes"`
+	} `json:"artifact"`
+}
+
+// PhotoReply is what a node's result means for the picture.
+type PhotoReply struct {
+	// State is "stored" (the node uploaded the bytes), "not_modified" (the hub's copy is current) or "skip".
+	State string `json:"state"`
+	// Reason says why there is no picture, as the search result's photoSkipped.
+	Reason        string `json:"reason,omitempty"`
+	ContentSHA256 string `json:"contentSha256,omitempty"`
+	ContentBytes  int    `json:"contentBytes,omitempty"`
+	ContentType   string `json:"contentType,omitempty"`
+	ETag          string `json:"etag,omitempty"`
+	LastModified  string `json:"lastModified,omitempty"`
+}
+
+// ReadPhotoReply judges a node's result for a PhotoCall.
+func ReadPhotoReply(r PhotoNodeResult) PhotoReply {
+	skip := func(reason string) PhotoReply { return PhotoReply{State: "skip", Reason: reason} }
+	etag, lastModified := strings.TrimSpace(r.ETag), strings.TrimSpace(r.LastModified)
+	problem := strings.ToLower(r.Problem)
+	if code, _, found := strings.Cut(problem, ":"); found {
+		switch code {
+		case "bad_requests", "bad_kind", "bad_url", "robots_required":
+			return skip("node_refused")
+		}
+	}
+	switch {
+	case r.Status == 304:
+		return PhotoReply{State: "not_modified", ETag: etag, LastModified: lastModified}
+	case r.Outcome == "dns_not_found" || r.Outcome == "blocked_ssrf":
+		return skip("invalid_url")
+	case strings.Contains(problem, "robots"):
+		if strings.Contains(problem, "robots_unreachable") {
+			return skip("robots_unreachable")
+		}
+		return skip("robots_disallowed")
+	case r.Outcome == "too_large" || r.Truncated || strings.Contains(r.ArtifactError, "exceeds artifact maxContentBytes"):
+		return skip("too_large")
+	case r.Status == 429 || r.Outcome == "rate_limited":
+		return skip("rate_limited")
+	case r.Outcome == "not_tried" || strings.Contains(problem, "deadline exceeded") || strings.Contains(problem, "timeout"):
+		return skip("timeout")
+	case strings.Contains(problem, "redirect"):
+		return skip("too_many_redirects")
+	case r.Outcome != "ok" || r.Status != 200:
+		if r.Status >= 400 {
+			return skip("http_error")
+		}
+		return skip("fetch_error")
+	case r.ArtifactError != "":
+		return skip("storage_error")
+	case r.Artifact == nil:
+		if r.Body != "" {
+			return skip("node_cannot_upload") // a node without artifact uploads sent the bytes in its reply
+		}
+		return skip("empty_body")
+	case r.Artifact.ContentBytes <= 0:
+		return skip("empty_body")
+	case r.Artifact.ContentBytes > PhotoMaxBytes:
+		return skip("too_large")
+	case !artifactset.IsSHA256(r.Artifact.ContentSHA256):
+		return skip("storage_error")
+	}
+	return PhotoReply{
+		State: "stored", ContentSHA256: r.Artifact.ContentSHA256, ContentBytes: r.Artifact.ContentBytes,
+		ContentType: r.ContentType, ETag: etag, LastModified: lastModified,
+	}
 }

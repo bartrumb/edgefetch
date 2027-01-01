@@ -67,6 +67,15 @@ type UploadPolicy struct {
 	Sets            *SetLimit `json:"sets,omitempty"`
 	// SetUserID is whose private storage the sets go to. Nodes never get to see it.
 	SetUserID string `json:"setUserId,omitempty"`
+	// Photo is set when the bodies are pictures for search results: the hub checks that each is an image and keeps it
+	// under the hash of its bytes. Nodes never get to see it.
+	Photo *PhotoTarget `json:"photo,omitempty"`
+}
+
+// PhotoTarget says whose pictures a call fetches.
+type PhotoTarget struct {
+	// UserID is whose private storage they go to, or "" for the storage that everybody reads.
+	UserID string `json:"userId,omitempty"`
 }
 
 // SetLimit is the most text in one set.

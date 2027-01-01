@@ -1445,11 +1445,8 @@ func sanitizeEmittedDocument(doc *Document, hooks *SanitizerHooks) (*Document, b
 	totalRecBytes := 0
 	keepRecords := len(doc.Records)
 	for ri, rec := range doc.Records {
-		keys := make([]string, 0, len(rec))
-		for k := range rec {
-			keys = append(keys, k)
-		}
-		for _, k := range keys {
+		// Sorted, so that when two keys clean to the same name the same one is kept on every run.
+		for _, k := range sortedMapKeys(rec) {
 			v := rec[k]
 			ck := SanitizeRecordKey(k)
 			if ck == "" {
@@ -1516,7 +1513,13 @@ func sanitizeEmittedDocument(doc *Document, hooks *SanitizerHooks) (*Document, b
 		totalRecBytes += recBytes
 	}
 	if keepRecords < len(doc.Records) {
+		// The answer must say that it holds fewer records than the route produced.
 		doc.Records = doc.Records[:keepRecords]
+		cut := true
+		doc.Truncated = &cut
+		if doc.Returned == nil || *doc.Returned > keepRecords {
+			doc.Returned = &keepRecords
+		}
 	}
 	if doc.Pagination != nil && doc.Pagination.NextURL != "" {
 		cleanNext := strings.TrimSpace(doc.Pagination.NextURL)

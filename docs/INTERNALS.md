@@ -109,14 +109,36 @@ content:
   and matching must stay linear.
 - `Content-Signal: ai-input=no` disallows the whole host for the group it applies to.
 - A caller cannot turn robots off alone. The host must also be on the operator's bypass list (`ROBOTS_BYPASS_HOSTS` or
-  `/admin` Settings: domains or `*.domain`), which also overrides `strict_robots` adapter hosts when listed. The bypass
-  appears in the trace. See `shouldCheckRobots` in `internal/crawl/crawl.go` and `internal/mcpfed/robots_bypass.go`.
+  `/admin` Settings), which also overrides `strict_robots` adapter hosts when listed. The bypass appears in the trace.
+  See `shouldCheckRobots` in `internal/crawl/crawl.go` and `internal/mcpfed/robots_bypass.go`.
+- A bypass entry is a hostname, and it covers that host and every subdomain of it. `example.com` and `*.example.com`
+  are the same entry. Because of that, an entry is refused when its subdomains belong to other people: a public suffix
+  (`com`, `github.io`), a name under a shared-hosting suffix of the Public Suffix List, a domain that such a suffix
+  lies under (`amazonaws.com`, `windows.net`), and a short list of multi-tenant platforms the Public Suffix List does
+  not name (`wordpress.com`, `googleusercontent.com`; `tenantPlatformHosts`). An entry that was stored before it was
+  refused stops matching. The platform list is a backstop, not a complete one: the operator still vouches for every
+  entry. The Worker has no rules of its own here; it calls the Go code through the `robots_bypass_*` WASM operations.
 - Browser renders and `interact` sessions check `robots.txt` before Chromium sends any Document request — covering entry
   URLs, initial-load script or meta-refresh redirects, click and script navigations, child iframes (including OOPIFs),
   and blocked popups (`target="_blank"` / `window.open`). Chromium is launched with `--user-agent` set to EdgeFetch,
   `--block-new-web-contents`, and `{"net":{"network_prediction_options":2}}` in `Default/Preferences` (disabling
   `<script type="speculationrules">` prefetch and prerender); operators can also disable `interact`'s
   `executeJavascript` action with `EDGEFETCH_DISABLE_INTERACT_JS=1`.
+- The other requests of a page are checked too. Whenever robots checking is on, Chromium pauses every `http(s)`
+  request (CDP `Fetch`) and the answer comes from `checkPausedSubresourceRequest`: scripts, styles, images, fonts,
+  `fetch`, XHR, beacons, preloads and each redirect hop of them. This does not depend on tracker blocking or on caller
+  headers. It covers the page, same-site and cross-site iframes, dedicated workers (Chromium pauses their requests on
+  the frame that owns them), and service and shared workers. A page's own session does not see every worker, so the
+  browser session also attaches to service and shared workers (`Target.setAutoAttach` with a type filter). Each frame
+  and worker is held at its first statement until its requests are paused; one whose requests cannot be paused stays
+  stopped. A request that robots.txt disallows fails in the page with `BlockedByClient`.
+- The check for such a request reads the rules the crawler already holds and does not wait for the host's turn. Only
+  a `robots.txt` that has yet to be fetched waits for it, like any request to the host.
+- What the browser check does not cover: a WebSocket handshake (`ws:`, `wss:`). CDP cannot pause or refuse one, and
+  RFC 9309 defines robots.txt for `http(s)` URLs only. The address check at dial time still applies to it. A Chromium
+  that does not support the type filter of `Target.setAutoAttach` logs `browser_worker_guard_unavailable`; there, shared
+  workers and service workers outside the page's scope are not checked. Requests that Chromium makes for itself
+  (component updates, for example) are not a page's requests and are not checked.
 
 ## Keeping requests on the public internet
 

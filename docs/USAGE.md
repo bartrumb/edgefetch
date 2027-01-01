@@ -433,7 +433,7 @@ path prefix. Loopback addresses (`http://127.0.0.1`, `http://localhost`, `http:/
 | `EDGEFETCH_PAUSE_JITTER_MS` | `400` | Random extra delay, up to 30000 ms. Add-on: `pause_jitter_ms`. |
 | `EDGEFETCH_MAX_JOBS` | `3`, or fewer with little memory | Jobs at the same time, 1 to 4. Add-on: `max_jobs`. |
 | `EDGEFETCH_ALLOWED_HOSTS` | all public hosts | Fetch only from these domains and their subdomains. Add-on: `allowed_hosts`. |
-| `EDGEFETCH_ROBOTS_BYPASS_HOSTS` | none | External public domains or `*.domain` where `respectRobots: false` is permitted on standalone nodes (logged per request). Add-on: `robots_bypass_hosts`. |
+| `EDGEFETCH_ROBOTS_BYPASS_HOSTS` | none | External public hostnames (`example.com` and `*.example.com` are the same entry: the host and all its subdomains) where `respectRobots: false` is permitted on standalone nodes (logged per request). Add-on: `robots_bypass_hosts`. |
 | `EDGEFETCH_MAX_FEED_BYTES` | 256 MiB | Largest feed or file to download, at most 1 GiB. Uses temporary disk space. |
 | `EDGEFETCH_MAX_PDF_BYTES` | 64 MiB | Largest PDF, at most 256 MiB. |
 | `EDGEFETCH_PROXY_URL` | none | SOCKS5 proxy for site traffic. `--proxy=` wins. |

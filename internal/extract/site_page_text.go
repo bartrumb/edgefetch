@@ -17,15 +17,32 @@ const (
 	maxControlArticleWords = 60
 )
 
+// SiteMarkdownWithPageText is the rule a scrape applies to a site adapter's Markdown: the page's own text goes below
+// a thin card, unless the caller asked for more than the main content, the adapter declares its output complete, or
+// the card is long enough to carry the page already. pageMarkdown is only called when the text is needed. The adapter
+// evaluator calls this too, so that it shows what a scrape returns.
+func SiteMarkdownWithPageText(siteMD string, onlyMainContent, completeOutput bool, pageMarkdown func() string) string {
+	if !onlyMainContent || completeOutput || len(siteMD) > maxThinSiteMarkdownBytes {
+		return siteMD
+	}
+	return appendPageTextToThinSiteMarkdown(siteMD, pageMarkdown())
+}
+
+// MainContentMarkdown is the Markdown of a page's main content as a scrape has it before a site adapter replaces it.
+func MainContentMarkdown(rawHTML, baseURL string) string {
+	p := newHTMLPage(rawHTML, FullExtractOptions{BaseURL: baseURL, OnlyMainContent: true})
+	if p.hasTags {
+		p.htmlPageMetadata = readHTMLPageMetadata(p.html, p.baseURL)
+		p.detectKnownPage()
+	}
+	p.buildGenericBody()
+	return p.md
+}
+
 // appendPageTextToThinSiteMarkdown keeps a page's own text when a site adapter returned only a summary of it. Many
 // adapters emit a short card built from structured data; used alone it would drop the article it describes. The page
 // text is added below the card when the card holds less than half of the page's words, without the blocks the card
 // already has.
-// AppendPageTextToThinSiteMarkdown appends missing page prose below a short site-adapter card.
-func AppendPageTextToThinSiteMarkdown(siteMD, pageMD string) string {
-	return appendPageTextToThinSiteMarkdown(siteMD, pageMD)
-}
-
 func appendPageTextToThinSiteMarkdown(siteMD, pageMD string) string {
 	pageWords := countTextWords(pageMD)
 	if pageWords < minPageTextWords || countSiteProseWords(siteMD)*2 >= pageWords {

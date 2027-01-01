@@ -30,7 +30,7 @@
       "returned": 2,
       "truncated": false
     },
-    "damaged": "9adb2f385f8edf87"
+    "damaged": "74e9c1d738bcaa89"
   },
   {
     "fixture": "default.json",
@@ -145,6 +145,6 @@
       "returned": 1,
       "truncated": false
     },
-    "damaged": "20e685862f7d03c8"
+    "damaged": "0a006f793ebe17ca"
   }
 ]

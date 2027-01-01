@@ -2288,6 +2288,9 @@
                       "maxObjects": {
                         "type": "integer"
                       },
+                      "path": {
+                        "type": "string"
+                      },
                       "scriptId": {
                         "type": "string"
                       }

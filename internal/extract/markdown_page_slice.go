@@ -186,14 +186,23 @@ func (p *markdownPage) sanitize(allowPdfPageMarkers bool) string {
 	_, segments := RecognizeAndHardenMarkdownFences(p.text, p.fence)
 	p.fence.InitialReopenedFence = nil // the text has its opening fence from here on
 
+	// Sanitize before closing a cut-off trailing inline code span so `<` inside the
+	// truncated span is escaped fail-closed before closeCodeSpan appends the missing backticks.
+	out := sanitizeSliceSegmentsSlice(segments, allowPdfPageMarkers)
+	_, segments = RecognizeAndHardenMarkdownFences(out, p.fence)
 	last := len(segments) - 1
 	if last >= 0 && last%2 == 0 { // the page ends in prose
 		if closed := closeCodeSpan(segments[last]); closed != segments[last] {
 			segments[last] = closed
 			_, segments = RecognizeAndHardenMarkdownFences(strings.Join(segments, ""), p.fence)
+			out = sanitizeSliceSegmentsSlice(segments, allowPdfPageMarkers)
+			if strings.Contains(out, "```") || strings.Contains(out, "~~~") {
+				_, segments = RecognizeAndHardenMarkdownFences(out, p.fence)
+				out = sanitizeSliceSegmentsSlice(segments, allowPdfPageMarkers)
+			}
+			return out
 		}
 	}
-	out := sanitizeSliceSegmentsSlice(segments, allowPdfPageMarkers)
 	if strings.Contains(out, "```") || strings.Contains(out, "~~~") {
 		// Sanitizing the prose can make or break a fence.
 		_, segments = RecognizeAndHardenMarkdownFences(out, p.fence)
@@ -458,7 +467,7 @@ func sanitizeSliceSegmentsSlice(segs []string, allowPdfPageMarkers bool) string 
 		cleanProse := stripInvisibleSmugglingChars(seg)
 		cleanProse = escapeGfmTaskListCheckboxesLinear(cleanProse)
 		cleanProse = neutralizeAllUnsafeMarkdownLinksLinear(cleanProse)
-		cleanProse = escapeAllResidualLtInProseLinear(cleanProse, allowPdfPageMarkers)
+		cleanProse = escapeResidualLtPreservingCodeSpansLinear(cleanProse, allowPdfPageMarkers)
 		sb.WriteString(cleanProse)
 	}
 	return sb.String()

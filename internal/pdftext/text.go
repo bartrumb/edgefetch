@@ -32,6 +32,49 @@ func PagedText(ctx context.Context, b []byte, maxPages int) (text string, more b
 	return readText(ctx, b, maxPages, "\n\n\f")
 }
 
+// InfoTitle returns the PDF trailer /Info dictionary's /Title string when present and readable.
+func InfoTitle(ctx context.Context, b []byte) string {
+	f := parse(ctx, b)
+	if ctx.Err() != nil || f.locked || f.info == nil {
+		return ""
+	}
+	raw, ok := f.dict(f.info)["Title"].([]byte)
+	if !ok || len(raw) == 0 {
+		return ""
+	}
+	if len(raw) > 1024 {
+		raw = raw[:1024]
+	}
+	if len(raw) >= 2 && raw[0] == 0xfe && raw[1] == 0xff {
+		raw = raw[2:]
+		if len(raw)%2 == 1 {
+			raw = raw[:len(raw)-1]
+		}
+		var sb strings.Builder
+		for i := 0; i+1 < len(raw); i += 2 {
+			r := rune(uint16(raw[i])<<8 | uint16(raw[i+1]))
+			if r >= 0xd800 && r <= 0xdbff && i+3 < len(raw) {
+				lo := rune(uint16(raw[i+2])<<8 | uint16(raw[i+3]))
+				if lo >= 0xdc00 && lo <= 0xdfff {
+					r = 0x10000 + ((r - 0xd800) << 10) + (lo - 0xdc00)
+					i += 2
+				}
+			}
+			sb.WriteRune(r)
+		}
+		return strings.Join(strings.Fields(sb.String()), " ")
+	}
+	if utf8.Valid(raw) {
+		return strings.Join(strings.Fields(string(raw)), " ")
+	}
+	var sb strings.Builder
+	sb.Grow(len(raw))
+	for _, c := range raw {
+		sb.WriteRune(rune(c))
+	}
+	return strings.Join(strings.Fields(sb.String()), " ")
+}
+
 func readText(ctx context.Context, b []byte, maxPages int, pageBreak string) (text string, more bool, err error) {
 	f := parse(ctx, b)
 	if err := ctx.Err(); err != nil {

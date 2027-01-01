@@ -98,9 +98,10 @@ func canFastEscapeCodeSpanOnlyLtInProse(prose string) bool {
 		strings.Contains(prose, "\n\n\n") {
 		return false
 	}
-	if strings.IndexByte(prose, '`') < 0 {
-		return strings.IndexByte(prose, '>') < 0 && !strings.Contains(prose, "<!--")
+	if strings.IndexByte(prose, '`') >= 0 {
+		return false
 	}
+	return strings.IndexByte(prose, '>') < 0 && !strings.Contains(prose, "<!--")
 	n := len(prose)
 	var scannedByLen [32]int
 	pos := 0
@@ -349,7 +350,7 @@ func SanitizeMarkdownWithOptions(md, baseURL string, allowPdfPageMarkers bool) s
 			}
 			p := stripInvisibleSmugglingChars(rp)
 			p = neutralizeAllUnsafeMarkdownLinksLinear(p)
-			p = escapeAllResidualLtInProseLinear(p, allowPdfPageMarkers)
+			p = escapeResidualLtPreservingCodeSpansLinear(p, allowPdfPageMarkers)
 			p = escapePostStripProseFences(p)
 			rsb.WriteString(p)
 		}
@@ -933,7 +934,7 @@ func sanitizeProseSegment(part, baseURL string, allowPdfPageMarkers bool, isLast
 	if !alreadyResolvedLinks || detached != proseAfterLinks {
 		resolved = sanitizeAndResolveMarkdownProseLinksLinear(detached, baseURL)
 	}
-	escaped := escapeAllResidualLtInProseLinear(resolved, allowPdfPageMarkers)
+	escaped := escapeResidualLtPreservingCodeSpansLinear(resolved, allowPdfPageMarkers)
 	fenceSafe := escapePostStripProseFences(escaped)
 	collapsed := collapseExcessBlankLines(fenceSafe)
 	hadTrailingBlankLine := !isLastSegment && strings.HasSuffix(part, "\n\n")

@@ -218,8 +218,13 @@ htmlRoutes:
           nuxtData:
             nuxt:
               scriptId: __NUXT_DATA__
-              maxBytes: 524288
+              maxBytes: 900000
               maxObjects: 120
+            depts:
+              scriptId: __NUXT_DATA__
+              path: pinia.departments.all
+              maxBytes: 900000
+              maxObjects: 200
           selectAll:
             anchors:
               css: a[href]
@@ -301,10 +306,25 @@ htmlRoutes:
             keyPaths:
               - aHref
           limit: 25
+        nuxtDepts:
+          arrayPath: depts
+          filter:
+            all:
+              - field: displayName
+                op: truthy
+              - field: id
+                op: matches
+                value: "^[A-Za-z0-9_-]{2,24}$"
+          dedupeBy:
+            keyPaths:
+              - id
+              - displayName
+          limit: 30
         allCatalogEntries:
           concat:
             - nuxtCourses
             - domCatalogLinks
+            - nuxtDepts
           limit: 30
         cleanParas:
           arrayPath: paras
@@ -507,6 +527,7 @@ htmlRoutes:
                 paths:
                   - code
                   - courseNumber
+                  - id
                 pathTypes:
                   - string
                 steps:
@@ -517,6 +538,7 @@ htmlRoutes:
                   - longName
                   - name
                   - title
+                  - displayName
                 pathTypes:
                   - string
                 steps:

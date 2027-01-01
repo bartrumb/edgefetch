@@ -2,6 +2,7 @@ package company
 
 import (
 	"context"
+	"strings"
 	"sync"
 	"time"
 )
@@ -39,7 +40,8 @@ type Fetchers struct {
 // BuiltProfile is a company profile plus whether Google Maps contributed to it.
 type BuiltProfile struct {
 	Profile
-	GoogleMaps string `json:"googleMaps"`
+	GoogleMaps string   `json:"googleMaps"`
+	Warnings   []string `json:"warnings,omitempty"`
 }
 
 // Build fetches every source of a company profile and merges them. It returns an error only when the input names no
@@ -72,9 +74,11 @@ func Build(ctx context.Context, req Request, fetch Fetchers) (BuiltProfile, erro
 	firstCtx, cancelFirst := context.WithTimeout(ctx, firstFetchBudget)
 	parallel(
 		func() { in.Homepage = fetch.page(firstCtx, urls["homepage"]) },
-		func() { in.About = fetch.page(firstCtx, urls["about"]) },
 		func() { in.GitHubOrgJSON = fetch.json(firstCtx, urls["github_org"]) },
 	)
+	if in.Homepage == nil || !strings.Contains(strings.ToLower(in.Homepage.HTML), "application/ld+json") {
+		in.About = fetch.page(firstCtx, urls["about"])
+	}
 	cancelFirst()
 
 	// Wikidata's robots.txt disallows /w/api.php; resolve the entity directly via robots-allowed
@@ -118,13 +122,27 @@ func Build(ctx context.Context, req Request, fetch Fetchers) (BuiltProfile, erro
 	if in.SECSkippedReason == "" && secSubURL != "" && in.SECSubmissionsJSON == "" {
 		in.SECSkippedReason = "upstream_unavailable"
 	}
+	var deadlineSkipped []string
+	if ctx.Err() != nil {
+		if in.WikidataEntityJSON == "" {
+			deadlineSkipped = append(deadlineSkipped, "wikidata")
+		}
+		if secSubURL != "" && in.SECSubmissionsJSON == "" {
+			deadlineSkipped = append(deadlineSkipped, "sec_edgar")
+		}
+		out.Warnings = append(out.Warnings, "company profile budget reached before all optional sources finished")
+	}
 	if hiring != nil {
 		select {
 		case in.ATS = <-hiring:
 		case <-ctx.Done():
+			deadlineSkipped = append(deadlineSkipped, "hiring")
 		}
 	}
 	out.Profile = Merge(in)
+	for _, s := range deadlineSkipped {
+		out.Profile.SkippedSources = append(out.Profile.SkippedSources, SkippedSource{Source: s, Reason: "deadline_exceeded"})
+	}
 	if out.Profile.Place != nil {
 		out.GoogleMaps = "used"
 	}
@@ -179,26 +197,43 @@ func (f Fetchers) wikidataEntityFromAllowedPages(ctx context.Context, in *MergeI
 		}
 		pageHTMLs = append(pageHTMLs, p.HTML)
 	}
-	if followups, ok := tryQIDs(collectQIDs(pageHTMLs...)); ok {
-		return followups
+	if qids := collectQIDs(pageHTMLs...); len(qids) > 0 {
+		if followups, ok := tryQIDs(qids[:1]); ok {
+			return followups
+		}
+		if len(qids) > 1 {
+			if followups, ok := tryQIDs(qids[1:]); ok {
+				return followups
+			}
+		}
 	}
 
 	wikiURLs := WikipediaCandidateURLs(plan.Name, plan.Domain)
-	pages := make([]*HomepageInput, len(wikiURLs))
-	fns := make([]func(), len(wikiURLs))
-	for i, wu := range wikiURLs {
-		i, wu := i, wu
-		fns[i] = func() { pages[i] = f.page(ctx, wu) }
-	}
-	parallel(fns...)
-	var wikiHTMLs []string
-	for _, p := range pages {
-		if p != nil {
-			wikiHTMLs = append(wikiHTMLs, p.HTML)
+	if len(wikiURLs) > 0 {
+		if first := f.page(ctx, wikiURLs[0]); first != nil {
+			if followups, ok := tryQIDs(collectQIDs(first.HTML)); ok {
+				return followups
+			}
 		}
 	}
-	if followups, ok := tryQIDs(collectQIDs(wikiHTMLs...)); ok {
-		return followups
+	if len(wikiURLs) > 1 {
+		rest := wikiURLs[1:]
+		pages := make([]*HomepageInput, len(rest))
+		fns := make([]func(), len(rest))
+		for i, wu := range rest {
+			i, wu := i, wu
+			fns[i] = func() { pages[i] = f.page(ctx, wu) }
+		}
+		parallel(fns...)
+		var wikiHTMLs []string
+		for _, p := range pages {
+			if p != nil {
+				wikiHTMLs = append(wikiHTMLs, p.HTML)
+			}
+		}
+		if followups, ok := tryQIDs(collectQIDs(wikiHTMLs...)); ok {
+			return followups
+		}
 	}
 	return EntityFollowups{}
 }

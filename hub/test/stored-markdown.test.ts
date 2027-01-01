@@ -56,12 +56,17 @@ test('every page of a stored document is safe, wherever it starts', async (t) =>
   );
   const whole = await page(sha, { limit: 10_000 });
   assert.equal(whole.content.includes('\r'), false);
+  const cutOff = await page(sha, { offset: 1, limit: 29 });
+  assert.match(cutOff.content, /Inline `&lt;`$/);
   for (let offset = 0; offset <= whole.totalChars; offset++) {
     const part = await page(sha, { offset, limit: 29 });
     assert.equal(part.totalChars, whole.totalChars);
     assert.equal(part.offset, offset);
-    // Outside the one real fence, "<" is always escaped. A page that starts in the fence reopens it.
-    const prose = part.content.replace(/^```[^\n]*\n[^]*?(?:\n```|$)/gm, '');
+    // Outside real fences and balanced single-line inline code spans, "<" is always escaped.
+    // A page that starts in the fence reopens it; a page that cuts an inline code span escapes "<" before closing it.
+    const prose = part.content
+      .replace(/^```[^\n]*\n[^]*?(?:\n```|$)/gm, '')
+      .replace(/(`+)([^\n`]|(?!\1)`)*?\1/g, '');
     assert.equal(/<(?!https?:)/.test(prose), false, `offset ${offset}: ${JSON.stringify(part.content)}`);
     assert.equal(/\]\((?:javascript|vbscript):/i.test(prose), false, `offset ${offset}: ${JSON.stringify(part.content)}`);
   }

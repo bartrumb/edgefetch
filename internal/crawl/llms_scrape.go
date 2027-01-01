@@ -724,6 +724,9 @@ func (c *Crawler) enrichResult(ctx context.Context, r Request, opts Options, raw
 			if r.RedactPII {
 				pdfTxt = extract.RedactPII(pdfTxt)
 			}
+			if res.Title == "" {
+				res.Title = extract.PDFInfoTitle(ctx, rawBody)
+			}
 			if wantMarkdown {
 				res.Markdown = pdfTxt
 			}
@@ -1062,6 +1065,9 @@ func (c *Crawler) offloadOverBudgetDocumentOnNode(
 		title, description, body := extract.OriginMarkdown(rawStr)
 		if res.Title == "" {
 			res.Title = title
+		}
+		if res.Title == "" {
+			res.Title = extract.FirstMarkdownH1Title(body)
 		}
 		if res.Description == "" {
 			res.Description = description

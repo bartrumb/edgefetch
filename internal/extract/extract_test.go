@@ -131,7 +131,7 @@ func TestCodeStashPreservesGenericsHeadersAndMultiBackticks(t *testing.T) {
 int main(void) { return 0; }</code></pre>
 	</main></body></html>`
 	got := ExtractHTMLDocumentFull(raw, FullExtractOptions{OnlyMainContent: true})
-	if !strings.Contains(got.Markdown, "`Promise&lt;Array&lt;string>>`") {
+	if !strings.Contains(got.Markdown, "`Promise<Array<string>>`") {
 		t.Fatalf("generic angle brackets stripped from inline code: %s", got.Markdown)
 	}
 	if !strings.Contains(got.Markdown, "`` use `tick` literals ``") {

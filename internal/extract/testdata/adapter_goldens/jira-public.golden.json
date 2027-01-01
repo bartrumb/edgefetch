@@ -7,7 +7,7 @@
       "title": "[MDEV-30000] Optimize InnoDB adaptive hash index contention",
       "description": "Reduce latch contention on multi-core ARM64 workloads.",
       "author": "MariaDB Engineer",
-      "publishedTime": "2026-11-01",
+      "publishedTime": "2023-01-15",
       "markdown": "# \\[MDEV-30000\\] Optimize InnoDB adaptive hash index contention\n\n- **Issue Key**: `MDEV-30000`\n- **Project**: MariaDB Server\n- **Type**: Bug\n- **Status**: Closed (Fixed)\n- **Priority**: Major\n- **Reporter**: MariaDB Engineer\n- **Created**: 2023-01-15\n- **Updated**: 2026-11-01\n\n## Description\n\nReduce latch contention on multi-core ARM64 workloads.\n\n## Comments\n\n| Date | Author | Comment |\n| --- | --- | --- |\n| 2026-11-01 | Reviewer | Merged into 11.4. |",
       "links": [
         "https://jira.mariadb.org/rest/api/2/issue/MDEV-30000"
@@ -22,7 +22,7 @@
         }
       ]
     },
-    "damaged": "1fb66f038f42f867"
+    "damaged": "9c0a378fb45e5e01"
   },
   {
     "fixture": "default.json",
@@ -52,7 +52,7 @@
       "title": "[MDEV-30001] Checkpoint flush stalls under heavy write load",
       "description": "When concurrent write transactions saturate the InnoDB redo log during backup checkpointing, background page flushing lags behind the checkpoint watermark and stalls foreground writers for several seconds until dirty buffer pool pages are drained and…",
       "author": "QA Engineer",
-      "publishedTime": "2026-12-28",
+      "publishedTime": "2026-12-01",
       "markdown": "# \\[MDEV-30001\\] Checkpoint flush stalls under heavy write load\n\n- **Issue Key**: `MDEV-30001`\n- **Project**: MariaDB Server\n- **Type**: Bug\n- **Status**: Open\n- **Priority**: Major\n- **Reporter**: QA Engineer\n- **Created**: 2026-12-01\n- **Updated**: 2026-12-28\n\n## Description\n\nWhen concurrent write transactions saturate the InnoDB redo log during backup checkpointing, background page flushing lags behind the checkpoint watermark and stalls foreground writers for several seconds until dirty buffer pool pages are drained and persisted cleanly to disk across multiple tablespaces without losing durability guarantees.",
       "links": [
         "https://home.jira.mariadb.org/rest/api/2/issue/MDEV-30001"
@@ -67,7 +67,7 @@
         }
       ]
     },
-    "damaged": "54c45e2121ea4347"
+    "damaged": "7f5996ccdc36be29"
   },
   {
     "fixture": "jira-browse-html.json",
@@ -99,7 +99,7 @@
       "title": "[JRASERVER-71500] Support OAuth 2.0 incoming mail",
       "description": "Enable modern OAuth 2.0 authentication for IMAP mail handlers.",
       "author": "Alice Reporter",
-      "publishedTime": "2025-06-15",
+      "publishedTime": "2024-02-10",
       "markdown": "# \\[JRASERVER-71500\\] Support OAuth 2.0 incoming mail\n\n- **Issue Key**: `JRASERVER-71500`\n- **Project**: Jira Server and Data Center\n- **Type**: Suggestion\n- **Status**: Resolved (Done)\n- **Priority**: High\n- **Reporter**: Alice Reporter\n- **Assignee**: Bob Assignee\n- **Created**: 2024-02-10\n- **Updated**: 2025-06-15\n\n## Description\n\nEnable modern OAuth 2.0 authentication for IMAP mail handlers.\n\n## Comments\n\n| Date | Author | Comment |\n| --- | --- | --- |\n| 2025-06-15 | Bob Assignee | Shipped in LTS release. |",
       "links": [
         "https://jira.atlassian.com/rest/api/3/issue/JRASERVER-71500"
@@ -114,6 +114,6 @@
         }
       ]
     },
-    "damaged": "f2d75d85663ef125"
+    "damaged": "1b71dc4152068470"
   }
 ]

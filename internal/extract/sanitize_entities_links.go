@@ -1104,6 +1104,166 @@ func escapeAllResidualLtInProseLinear(prose string, allowPdfPageMarkers bool) st
 	return strings.Join(lines, "\n")
 }
 
+// escapeResidualLtPreservingCodeSpansLinear escapes every `<` outside balanced single-line CommonMark
+// backtick code spans, pairing backtick runs across the entire paragraph (CommonMark §6.1) in O(N) time
+// and failing closed (escaping `<` to `&lt;`) on any cross-line span, blockquote, comment, fence marker,
+// table-pipe split, or unbalanced run.
+func escapeResidualLtPreservingCodeSpansLinear(prose string, allowPdfPageMarkers bool) string {
+	if prose == "" || strings.IndexByte(prose, '<') < 0 {
+		return prose
+	}
+	if strings.IndexByte(prose, '`') < 0 {
+		return escapeAllResidualLtInProseLinear(prose, allowPdfPageMarkers)
+	}
+	var out strings.Builder
+	out.Grow(len(prose) + 16)
+	pos := 0
+	n := len(prose)
+	for pos < n {
+		paraEnd := n
+		sepEnd := n
+		for i := pos; i < n; i++ {
+			if prose[i] != '\n' {
+				continue
+			}
+			j := i + 1
+			for j < n && (prose[j] == ' ' || prose[j] == '\t') {
+				j++
+			}
+			if j < n && prose[j] == '\n' {
+				paraEnd = i
+				sepEnd = j + 1
+				break
+			}
+		}
+		out.WriteString(escapeParagraphLtPreservingCodeSpans(prose[pos:paraEnd], allowPdfPageMarkers))
+		if sepEnd > paraEnd {
+			out.WriteString(prose[paraEnd:sepEnd])
+		}
+		pos = sepEnd
+	}
+	return out.String()
+}
+
+func isParagraphAmbiguousForCodeSpans(para string) bool {
+	if strings.Contains(para, "<!--") || strings.Contains(para, "```") || strings.Contains(para, "~~~") {
+		return true
+	}
+	lineStart := 0
+	for lineStart <= len(para) {
+		rel := strings.IndexByte(para[lineStart:], '\n')
+		lineEnd := len(para)
+		if rel >= 0 {
+			lineEnd = lineStart + rel
+		}
+		trimmed := strings.TrimLeft(para[lineStart:lineEnd], " \t")
+		if strings.HasPrefix(trimmed, ">") {
+			return true
+		}
+		if rel < 0 {
+			break
+		}
+		lineStart = lineEnd + 1
+	}
+	return false
+}
+
+func lineIsPipeTableAt(para string, start, end int) bool {
+	ls := strings.LastIndexByte(para[:start], '\n') + 1
+	le := len(para)
+	if rel := strings.IndexByte(para[end:], '\n'); rel >= 0 {
+		le = end + rel
+	}
+	trimmed := strings.TrimSpace(para[ls:le])
+	return strings.HasPrefix(trimmed, "|") || strings.HasSuffix(trimmed, "|")
+}
+
+func escapeParagraphLtPreservingCodeSpans(para string, allowPdfPageMarkers bool) string {
+	if strings.IndexByte(para, '<') < 0 {
+		return para
+	}
+	if strings.IndexByte(para, '`') < 0 || isParagraphAmbiguousForCodeSpans(para) {
+		return escapeAllResidualLtInProseLinear(para, allowPdfPageMarkers)
+	}
+	type btRun struct {
+		start   int
+		end     int
+		length  int
+		escaped bool
+	}
+	var runs []btRun
+	byLen := make(map[int][]int)
+	for i := 0; i < len(para); {
+		if para[i] != '`' {
+			i++
+			continue
+		}
+		end := i
+		for end < len(para) && para[end] == '`' {
+			end++
+		}
+		bs := 0
+		for k := i - 1; k >= 0 && para[k] == '\\'; k-- {
+			bs++
+		}
+		length := end - i
+		idx := len(runs)
+		runs = append(runs, btRun{start: i, end: end, length: length, escaped: bs%2 == 1})
+		byLen[length] = append(byLen[length], idx)
+		i = end
+	}
+	if len(runs) < 2 {
+		return escapeAllResidualLtInProseLinear(para, allowPdfPageMarkers)
+	}
+	cursors := make(map[int]int, len(byLen))
+	type spanRange struct{ openEnd, closeStart int }
+	var safeSpans []spanRange
+	for r := 0; r < len(runs); {
+		if runs[r].escaped {
+			r++
+			continue
+		}
+		idxs := byLen[runs[r].length]
+		cur := cursors[runs[r].length]
+		for cur < len(idxs) && idxs[cur] <= r {
+			cur++
+		}
+		cursors[runs[r].length] = cur
+		if cur >= len(idxs) {
+			r++
+			continue
+		}
+		closeIdx := idxs[cur]
+		cursors[runs[r].length] = cur + 1
+		spanStart := runs[r].end
+		spanEnd := runs[closeIdx].start
+		spanText := para[spanStart:spanEnd]
+		hasNL := strings.IndexByte(spanText, '\n') >= 0 || strings.IndexByte(spanText, '\r') >= 0
+		tableSplit := strings.IndexByte(spanText, '|') >= 0 && lineIsPipeTableAt(para, runs[r].start, runs[closeIdx].end)
+		if !hasNL && !tableSplit {
+			safeSpans = append(safeSpans, spanRange{openEnd: spanStart, closeStart: spanEnd})
+		}
+		r = closeIdx + 1
+	}
+	if len(safeSpans) == 0 {
+		return escapeAllResidualLtInProseLinear(para, allowPdfPageMarkers)
+	}
+	var sb strings.Builder
+	sb.Grow(len(para) + 16)
+	cursor := 0
+	for _, sp := range safeSpans {
+		if sp.openEnd > cursor {
+			sb.WriteString(escapeAllResidualLtInProseLinear(para[cursor:sp.openEnd], allowPdfPageMarkers))
+		}
+		sb.WriteString(para[sp.openEnd:sp.closeStart])
+		cursor = sp.closeStart
+	}
+	if cursor < len(para) {
+		sb.WriteString(escapeAllResidualLtInProseLinear(para[cursor:], allowPdfPageMarkers))
+	}
+	return sb.String()
+}
+
 func decodeMarkdownEntities(input string) string {
 	return stripInvisibleSmugglingChars(decodeMarkdownEntitiesRaw(input))
 }

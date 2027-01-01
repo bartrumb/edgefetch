@@ -119,6 +119,28 @@ func TestNuxtDataFlatArrayHydration(t *testing.T) {
 	}
 }
 
+func TestNuxtDataPathHydration(t *testing.T) {
+	// Include >2000 scalar padding entries before departments so flat-array cap above MaxCollectionItems is exercised.
+	var sb strings.Builder
+	sb.WriteString(`<!doctype html><html><body><script id="__NUXT_DATA__" type="application/json">[{"pinia":1},["Reactive",2],{"departments":3},{"all":4},[2005]`)
+	for i := 5; i < 2005; i++ {
+		sb.WriteString(`,""`)
+	}
+	sb.WriteString(`,{"id":2006,"displayName":2007},"ARCHG","Architecture - Graduate"]</script></body></html>`)
+	objs := readNuxtDataObjects(sb.String(), HTMLNuxtDataSpec{Path: "pinia.departments.all", MaxBytes: 64000, MaxObjects: 10})
+	if len(objs) != 1 {
+		t.Fatalf("expected 1 hydrated department object, got %d: %+v", len(objs), objs)
+	}
+	m, ok := objs[0].(map[string]any)
+	if !ok || m["id"] != "ARCHG" || m["displayName"] != "Architecture - Graduate" {
+		t.Fatalf("unexpected department object: %#v", objs[0])
+	}
+	bad := HTMLSourceSpec{NuxtData: map[string]HTMLNuxtDataSpec{"depts": {Path: "pinia..all"}}}
+	if msg := ValidateHTMLScriptState(&bad, "test"); msg == "" {
+		t.Fatalf("expected empty path segment to fail validation")
+	}
+}
+
 func TestAutoColumnsDefaultFirstHeaderAndWAFRealBody(t *testing.T) {
 	sec := SectionSpec{
 		ArrayPath: "rows",

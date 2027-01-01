@@ -556,8 +556,8 @@ func TestYAMLAndSanitizerHardening(t *testing.T) {
 	if strings.Contains(cleanMd, "<img src=x") {
 		t.Fatalf("expected raw <img onerror> escaped outside code spans, got: %s", cleanMd)
 	}
-	if !strings.Contains(cleanMd, "`&lt;script>inCode()&lt;/script>`") || !strings.Contains(cleanMd, "<script>fenced()</script>") {
-		t.Fatalf("expected inline code `<` escaped fail-closed and fenced code preserved intact, got: %s", cleanMd)
+	if !strings.Contains(cleanMd, "`<script>inCode()</script>`") || !strings.Contains(cleanMd, "<script>fenced()</script>") {
+		t.Fatalf("expected balanced inline code and fenced code preserved intact, got: %s", cleanMd)
 	}
 }
 

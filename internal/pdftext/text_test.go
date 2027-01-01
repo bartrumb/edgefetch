@@ -264,6 +264,17 @@ func TestWorkAndOutputBounds(t *testing.T) {
 	})
 }
 
+func TestInfoTitle(t *testing.T) {
+	asciiPDF := []byte("%PDF-1.4\n1 0 obj << /Title (Form W-9 (Rev. March 2024)) >> endobj\ntrailer << /Root 2 0 R /Info 1 0 R >>\n%%EOF")
+	if got := InfoTitle(context.Background(), asciiPDF); got != "Form W-9 (Rev. March 2024)" {
+		t.Fatalf("ascii title: got %q", got)
+	}
+	utf16PDF := []byte("%PDF-1.4\n1 0 obj << /Title <FEFF0046006F0072006D00200057002D0039> >> endobj\ntrailer << /Root 2 0 R /Info 1 0 R >>\n%%EOF")
+	if got := InfoTitle(context.Background(), utf16PDF); got != "Form W-9" {
+		t.Fatalf("utf16 title: got %q", got)
+	}
+}
+
 func FuzzText(f *testing.F) {
 	f.Add(build(helvetica, []string{"BT /F1 10 Tf 72 700 Td [(Attention) -250 (is)] TJ ET"}))
 	f.Add([]byte("%PDF-1.4\n1 0 obj [[[[<</A(\\"))

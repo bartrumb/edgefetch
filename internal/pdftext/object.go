@@ -485,6 +485,7 @@ func unescapeName(b []byte) string {
 type file struct {
 	objs     map[int]any
 	root     any
+	info     any
 	locked   bool
 	inflated int
 	budget   *parseBudget
@@ -578,6 +579,9 @@ func parse(ctx context.Context, b []byte) *file {
 func (f *file) trailer(d dict) {
 	if d["Root"] != nil {
 		f.root = d["Root"]
+	}
+	if d["Info"] != nil {
+		f.info = d["Info"]
 	}
 	f.locked = f.locked || d["Encrypt"] != nil
 }

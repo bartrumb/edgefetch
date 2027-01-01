@@ -323,8 +323,10 @@ type HTMLSourceSpec struct {
 
 // HTMLNuxtDataSpec decodes a Nuxt 3 / devalue flat-indexed `<script id="__NUXT_DATA__">` JSON payload (`[root, ...]`)
 // into a bounded slice of dereferenced object maps (`<= MaxNuxtDataObjects`).
+// When Path is set (e.g. `pinia.departments.all`), only objects reachable at that dot-path from the root are hydrated.
 type HTMLNuxtDataSpec struct {
 	ScriptID   string `json:"scriptId,omitempty"`
+	Path       string `json:"path,omitempty"`
 	MaxBytes   int    `json:"maxBytes,omitempty"`
 	MaxObjects int    `json:"maxObjects,omitempty"`
 }

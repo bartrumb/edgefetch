@@ -1028,7 +1028,8 @@ func (h *RouteHandler) buildExtractedScrapeOutput(
 			title, description, body := extract.OriginMarkdown(srcMD)
 			res.Markdown = body
 			res.Text = body
-			res.Title, res.Description = firstNonEmpty(res.Title, title), firstNonEmpty(res.Description, description)
+			res.Title = firstNonEmpty(res.Title, title, extract.FirstMarkdownH1Title(body))
+			res.Description = firstNonEmpty(res.Description, description)
 		}
 	}
 	isHTML := docformat.LooksLikeHTML(rawBody, res.ContentType) && res.ContentSource != "origin-markdown" && !rawMarkdownText
@@ -1253,8 +1254,8 @@ func (h *RouteHandler) buildExtractedScrapeOutput(
 // describeNodeReading fills in what a node, or the formatter of a data document, read from a body that is not an HTML page
 // at hand.
 func describeNodeReading(in *scrapeEnvelopeInput, res crawl.Result, dataDoc *docformat.Doc, rawBody, finalURL string, opts scrapeOptions) {
-	in.Markdown = extract.SanitizeScrapedMarkdown(strings.ReplaceAll(res.Markdown, "\f", ""))
-	in.Text = extract.SanitizeScrapedMarkdown(strings.ReplaceAll(res.Text, "\f", ""))
+	in.Markdown, _, _, _, _ = extract.FinalizeScrapedMarkdown(strings.ReplaceAll(res.Markdown, "\f", ""), finalURL, extract.FullExtractOptions{IncludeImages: opts.includeImages})
+	in.Text, _, _, _, _ = extract.FinalizeScrapedMarkdown(strings.ReplaceAll(res.Text, "\f", ""), finalURL, extract.FullExtractOptions{IncludeImages: opts.includeImages})
 	in.Title, in.Description, in.Language, in.CanonicalURL, in.Favicon = res.Title, res.Description, res.Language, res.CanonicalURL, res.Favicon
 	in.Author, in.PublishedTime, in.ModifiedTime, in.SiteName = res.Author, res.PublishedTime, res.ModifiedTime, res.SiteName
 	in.Links, in.Images, in.ContentSource = res.Links, res.Images, res.ContentSource

@@ -380,16 +380,101 @@ func TestSanitizeScrapedMarkdownAllCorpusVectorsAndIdempotency(t *testing.T) {
 		assertSanitizedMarkdownSafeAndIdempotent(t, name, input)
 	}
 
-	// Fail-closed rule: inline code spans escape `<` to `&lt;`, while recognized fenced code blocks preserve `<` verbatim!
-	if got := SanitizeScrapedMarkdown("Returns `Promise<void>` over HTTP/2."); !strings.Contains(got, "`Promise&lt;void>`") {
-		t.Fatalf("expected `Promise&lt;void>` escaped fail-closed in inline code span, got %q", got)
+	// Inline code spans paired at the paragraph level per CommonMark §6.1 preserve literal `<`,
+	// while prose, unbalanced spans, cross-line spans, and fenced-block boundaries stay fail-closed!
+	if got := SanitizeScrapedMarkdown("Returns `Promise<void>` over HTTP/2."); !strings.Contains(got, "`Promise<void>`") {
+		t.Fatalf("expected balanced single-line code span `Promise<void>` preserved, got %q", got)
+	}
+	if got := SanitizeScrapedMarkdown("Returns `Vec<T>` and `<SomeContext>`."); !strings.Contains(got, "`Vec<T>`") || !strings.Contains(got, "`<SomeContext>`") {
+		t.Fatalf("expected generics and JSX code spans preserved, got %q", got)
+	}
+	if got := SanitizeScrapedMarkdown("line1 `foo\nline2 `<script>alert(1)</script>`"); strings.Contains(strings.ToLower(got), "<script") {
+		t.Fatalf("expected cross-line unclosed backtick to leave raw HTML `<script>` outside code span and neutralized, got %q", got)
+	}
+	if got := SanitizeScrapedMarkdown("line1 `foo\nline2 `a < b`"); !strings.Contains(got, "a &lt; b") {
+		t.Fatalf("expected cross-line unclosed backtick to close on line 2 and escape `<` outside code span, got %q", got)
+	}
+	if got := SanitizeScrapedMarkdown("line1 `foo\nline2 `Vec<T>`"); strings.Contains(got, "Vec<T>") {
+		t.Fatalf("expected cross-line unclosed backtick not to preserve raw `Vec<T>` outside code span, got %q", got)
 	}
 	if got := SanitizeScrapedMarkdown("```html\n<script>const ok = true;</script>\n```"); !strings.Contains(got, "<script>const ok = true;</script>") {
 		t.Fatalf("expected fenced code block contents preserved verbatim, got %q", got)
 	}
-	if got := SanitizeScrapedMarkdown("| Col | Type |\n|---|---|\n| ret | `Promise<void>` |"); !strings.Contains(got, "`Promise&lt;void>`") {
-		t.Fatalf("expected single-cell table code span `Promise&lt;void>` escaped fail-closed, got %q", got)
+	if got := SanitizeScrapedMarkdown("| Col | Type |\n|---|---|\n| ret | `Promise<void>` |"); !strings.Contains(got, "`Promise<void>`") {
+		t.Fatalf("expected single-cell table code span `Promise<void>` preserved, got %q", got)
 	}
+}
+
+func escapeParagraphLtMaskForTest(prose string) string {
+	// Independent paragraph-level CommonMark §6.1 backtick-span masker:
+	// strips only balanced single-line spans inside unambiguous paragraphs (no blockquote, comment, fence, or table-pipe split).
+	var out strings.Builder
+	for _, para := range strings.Split(prose, "\n\n") {
+		if strings.Contains(para, "<!--") || strings.Contains(para, "```") || strings.Contains(para, "~~~") {
+			out.WriteString(para)
+			continue
+		}
+		bq := false
+		for _, ln := range strings.Split(para, "\n") {
+			if strings.HasPrefix(strings.TrimLeft(ln, " \t"), ">") {
+				bq = true
+				break
+			}
+		}
+		if bq {
+			out.WriteString(para)
+			continue
+		}
+		i := 0
+		for i < len(para) {
+			if para[i] != '`' {
+				out.WriteByte(para[i])
+				i++
+				continue
+			}
+			bs := 0
+			for k := i - 1; k >= 0 && para[k] == '\\'; k-- {
+				bs++
+			}
+			j := i
+			for j < len(para) && para[j] == '`' {
+				j++
+			}
+			if bs%2 == 1 {
+				out.WriteString(para[i:j])
+				i = j
+				continue
+			}
+			runLen := j - i
+			closeAt := -1
+			for p := j; p < len(para); {
+				if para[p] != '`' {
+					p++
+					continue
+				}
+				q := p
+				for q < len(para) && para[q] == '`' {
+					q++
+				}
+				if q-p == runLen {
+					closeAt = p
+					break
+				}
+				p = q
+			}
+			if closeAt < 0 {
+				out.WriteString(para[i:j])
+				i = j
+				continue
+			}
+			span := para[j:closeAt]
+			if strings.ContainsAny(span, "\r\n") || (strings.Contains(span, "|") && strings.Contains(para, "|")) {
+				out.WriteString(para[i : closeAt+runLen])
+			}
+			i = closeAt + runLen
+		}
+	}
+	return out.String()
 }
 
 func TestFailClosedSanitizerEverywhereOutsideFences(t *testing.T) {
@@ -469,12 +554,14 @@ func TestFailClosedSanitizerEverywhereOutsideFences(t *testing.T) {
 		if got2 := SanitizeMarkdown(got, "https://example.com/base/page"); got2 != got {
 			t.Fatalf("[%s] non-idempotent:\n  got1=%q\n  got2=%q", name, got, got2)
 		}
-		// Strip ONLY strictly valid top-level CommonMark fences and verify ZERO raw `<` and ZERO unsafe link/ref schemes remain ANYWHERE (even inside backticks)!
+		// Strip ONLY strictly valid top-level CommonMark fences and verify ZERO disallowed link/ref schemes survive
+		// and ZERO raw `<` survives outside balanced single-line CommonMark code spans paired per paragraph.
 		parts := splitMarkdownByCodeFences(got)
 		for idx := 0; idx < len(parts); idx += 2 {
 			prose := parts[idx]
-			if strings.IndexByte(prose, '<') >= 0 {
-				t.Fatalf("[%s] FAIL-CLOSED VIOLATION: raw `<` survived outside fenced code block!\n  in =%q\n  out=%q\n  prose=%q", name, md, got, prose)
+			outsideSpans := escapeParagraphLtMaskForTest(prose)
+			if strings.IndexByte(outsideSpans, '<') >= 0 {
+				t.Fatalf("[%s] FAIL-CLOSED VIOLATION: raw `<` survived outside fenced code block or balanced single-line code span!\n  in =%q\n  out=%q\n  prose=%q", name, md, got, prose)
 			}
 			for _, m := range reInlineDest.FindAllStringSubmatch(prose, -1) {
 				dest := m[1]
@@ -728,7 +815,7 @@ func TestLegitimate12DocumentAlterationSuite(t *testing.T) {
 		{
 			id:            "08_technical_prose_inline_generics",
 			baseURL:       "https://docs.example.com/api/client",
-			maxAlteredPct: 4.5,
+			maxAlteredPct: 0.0,
 			md: strings.Join([]string{
 				"# Batch Query Client",
 				"",
@@ -738,7 +825,7 @@ func TestLegitimate12DocumentAlterationSuite(t *testing.T) {
 				"Returns `Promise<Array<Record<string, unknown>>>` on success, or throws a typed `BatchClientError`",
 				"carrying the upstream HTTP status code and structured retry metadata.",
 			}, "\n"),
-			mustContain: []string{"`Promise&lt;Array&lt;Record&lt;string, unknown>>>`"},
+			mustContain: []string{"`Promise<Array<Record<string, unknown>>>`"},
 		},
 		{
 			id:            "09_changelog_release_notes",
@@ -820,8 +907,9 @@ func TestLegitimate12DocumentAlterationSuite(t *testing.T) {
 		}
 		parts := splitMarkdownByCodeFences(out)
 		for idx := 0; idx < len(parts); idx += 2 {
-			if strings.IndexByte(parts[idx], '<') >= 0 {
-				t.Fatalf("[%s] raw `<` survived outside fenced code block: %q", d.id, parts[idx])
+			prose := stripSafeInlineCodeSpansForTest(parts[idx])
+			if strings.IndexByte(prose, '<') >= 0 {
+				t.Fatalf("[%s] raw `<` survived outside code spans/fences: %q", d.id, prose)
 			}
 		}
 		for _, want := range d.mustContain {
@@ -877,6 +965,95 @@ func TestHeldOutLinearHtmlCommentsAndParity(t *testing.T) {
 	}
 }
 
+func stripSafeInlineCodeSpansForTest(prose string) string {
+	// Replace only balanced single-line inline code spans outside ambiguous paragraphs with empty text
+	// so raw `<` assertions stay strict for all prose, cross-line spans, and unbalanced backticks.
+	var out strings.Builder
+	out.Grow(len(prose))
+	pos := 0
+	for pos < len(prose) {
+		paraEnd := len(prose)
+		sepEnd := len(prose)
+		for i := pos; i < len(prose); i++ {
+			if prose[i] != '\n' {
+				continue
+			}
+			j := i + 1
+			for j < len(prose) && (prose[j] == ' ' || prose[j] == '\t') {
+				j++
+			}
+			if j < len(prose) && prose[j] == '\n' {
+				paraEnd = i
+				sepEnd = j + 1
+				break
+			}
+		}
+		para := prose[pos:paraEnd]
+		if strings.IndexByte(para, '`') < 0 || isParagraphAmbiguousForCodeSpans(para) {
+			out.WriteString(para)
+		} else {
+			type btRun struct {
+				start, end, length int
+				escaped            bool
+			}
+			var runs []btRun
+			byLen := make(map[int][]int)
+			for i := 0; i < len(para); {
+				if para[i] != '`' {
+					i++
+					continue
+				}
+				end := i
+				for end < len(para) && para[end] == '`' {
+					end++
+				}
+				bs := 0
+				for k := i - 1; k >= 0 && para[k] == '\\'; k-- {
+					bs++
+				}
+				byLen[end-i] = append(byLen[end-i], len(runs))
+				runs = append(runs, btRun{start: i, end: end, length: end - i, escaped: bs%2 == 1})
+				i = end
+			}
+			cursors := make(map[int]int, len(byLen))
+			writePos := 0
+			for r := 0; r < len(runs); {
+				if runs[r].escaped {
+					r++
+					continue
+				}
+				idxs := byLen[runs[r].length]
+				cur := cursors[runs[r].length]
+				for cur < len(idxs) && idxs[cur] <= r {
+					cur++
+				}
+				cursors[runs[r].length] = cur
+				if cur >= len(idxs) {
+					r++
+					continue
+				}
+				closeIdx := idxs[cur]
+				cursors[runs[r].length] = cur + 1
+				spanText := para[runs[r].end:runs[closeIdx].start]
+				hasNL := strings.IndexByte(spanText, '\n') >= 0 || strings.IndexByte(spanText, '\r') >= 0
+				tableSplit := strings.IndexByte(spanText, '|') >= 0 && lineIsPipeTableAt(para, runs[r].start, runs[closeIdx].end)
+				if !hasNL && !tableSplit {
+					out.WriteString(para[writePos:runs[r].end])
+					out.WriteString(para[runs[closeIdx].start:runs[closeIdx].end])
+					writePos = runs[closeIdx].end
+				}
+				r = closeIdx + 1
+			}
+			out.WriteString(para[writePos:])
+		}
+		if sepEnd > paraEnd {
+			out.WriteString(prose[paraEnd:sepEnd])
+		}
+		pos = sepEnd
+	}
+	return out.String()
+}
+
 func assertNoProseRawLtOrBadLinks(t *testing.T, label, input, got string) {
 	t.Helper()
 	reInlineDest := regexp.MustCompile(`\]\(\s*(?:<([^>\n]*)>|([^\s)]+))`)
@@ -889,8 +1066,8 @@ func assertNoProseRawLtOrBadLinks(t *testing.T, label, input, got string) {
 	parts := splitMarkdownByCodeFences(got)
 	for i := 0; i < len(parts); i += 2 {
 		prose := parts[i]
-		if strings.IndexByte(prose, '<') >= 0 {
-			t.Fatalf("[%s] raw `<` survived in prose outside fenced code block!\n  in   =%q\n  out  =%q\n  prose=%q", label, input, got, prose)
+		if nonCodeProse := stripSafeInlineCodeSpansForTest(prose); strings.IndexByte(nonCodeProse, '<') >= 0 {
+			t.Fatalf("[%s] raw `<` survived in prose outside code spans/fences!\n  in   =%q\n  out  =%q\n  prose=%q", label, input, got, nonCodeProse)
 		}
 		for _, m := range reInlineDest.FindAllStringSubmatch(prose, -1) {
 			dest := m[1]
@@ -971,16 +1148,16 @@ func TestUnclosedTagsAndCommentsBeforeFencePreserveNewlineAndFenceIsolation(t *t
 		}
 	}
 
-	// Inline code spans MUST escape `<` to `&lt;` in Go SanitizeMarkdown (never leaving raw `<` outside real fences).
-	inlineCases := []string{
-		"Generic `Promise<User>` and ``Map<string, Array<int>>`` in docs.",
-		"Attack `` `<img src=x onerror=alert(1)>` `` in inline code.",
+	// Balanced single-line inline code spans preserve `<`, while unbalanced/cross-line spans still fail closed.
+	inlineCases := []struct{ in, want string }{
+		{"Generic `Promise<User>` and ``Map<string, Array<int>>`` in docs.", "`Promise<User>`"},
+		{"Attack `` `<img src=x onerror=alert(1)>` `` in inline code.", "`` `<img src=x onerror=alert(1)>` ``"},
 	}
-	for _, in := range inlineCases {
-		got := SanitizeMarkdown(in, "https://example.com/")
-		assertNoProseRawLtOrBadLinks(t, "inline_code_lt", in, got)
-		if !strings.Contains(got, "&lt;") {
-			t.Fatalf("expected inline code `<` to be escaped as `&lt;`, got %q", got)
+	for _, tc := range inlineCases {
+		got := SanitizeMarkdown(tc.in, "https://example.com/")
+		assertNoProseRawLtOrBadLinks(t, "inline_code_lt", tc.in, got)
+		if !strings.Contains(got, tc.want) {
+			t.Fatalf("expected balanced inline code preserved (%q), got %q", tc.want, got)
 		}
 	}
 }
@@ -1038,8 +1215,8 @@ func TestTabIndentedFenceClosersAndOpenersInsideListItems(t *testing.T) {
 	if !strings.Contains(gotCanonical, "safe_code(a &lt; b)") {
 		t.Fatalf("expected list-item fence body `<` to be escaped per R11-S1/S3, got:\n%s", gotCanonical)
 	}
-	if strings.Contains(gotCanonical, "onerror=") || !strings.Contains(gotCanonical, "`Vec&lt;int>`") {
-		t.Fatalf("expected post-tab-closer prose to strip `<img onerror=...>` and escape inline `<int>`, got:\n%s", gotCanonical)
+	if strings.Contains(gotCanonical, "onerror=") || !strings.Contains(gotCanonical, "`Vec<int>`") {
+		t.Fatalf("expected post-tab-closer prose to strip `<img onerror=...>` and preserve balanced inline `<int>`, got:\n%s", gotCanonical)
 	}
 	if strings.Contains(gotCanonical, "\t```") {
 		t.Fatalf("expected ambiguous tab-indented fence closer inside list item to be escaped, got:\n%q", gotCanonical)

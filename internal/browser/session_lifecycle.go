@@ -67,21 +67,41 @@ func (r *Renderer) reapExpiredSessions(ctx context.Context, cdp *cdpConn) {
 	}
 }
 
-func (r *Renderer) countSessionsByOwnerLocked(ownerKey string) int {
+func (r *Renderer) countSessionsByOwnerLocked(quotaKey string) int {
 	n := 0
 	for _, s := range r.sessions {
-		if s.ownerKey == ownerKey {
+		if s.quotaKey == quotaKey {
 			n++
 		}
 	}
 	return n
 }
 
-func (r *Renderer) evictOldestSessionForOwnerLocked(cdp *cdpConn, ownerKey string) bool {
-	return r.evictOldestMatchingSessionLocked(cdp, func(s *retainedSession) bool { return s.ownerKey == ownerKey })
+func (r *Renderer) evictOldestSessionForOwnerLocked(cdp *cdpConn, quotaKey string) bool {
+	return r.evictOldestMatchingSessionLocked(cdp, func(s *retainedSession) bool { return s.quotaKey == quotaKey })
 }
 
-func (r *Renderer) evictOldestIdleSessionLocked(cdp *cdpConn) bool {
+// makeRoomLocked frees a place for one more kept session of quotaKey and reports whether there is one. An owner at its
+// own limit, or in a full pool, gives up its oldest idle session. Only an owner that keeps no session at all may take
+// the place of the pool's oldest idle session, so that an owner cannot push the others out by keeping its own sessions
+// busy. A session in use is never closed.
+func (r *Renderer) makeRoomLocked(cdp *cdpConn, quotaKey string) bool {
+	if quotaKey != "" {
+		for r.countSessionsByOwnerLocked(quotaKey) >= maxPerOwnerSessions {
+			if !r.evictOldestSessionForOwnerLocked(cdp, quotaKey) {
+				return false
+			}
+		}
+	}
+	if len(r.sessions) < maxActiveSessions {
+		return true
+	}
+	if r.evictOldestSessionForOwnerLocked(cdp, quotaKey) {
+		return true
+	}
+	if r.countSessionsByOwnerLocked(quotaKey) > 0 {
+		return false
+	}
 	return r.evictOldestMatchingSessionLocked(cdp, func(*retainedSession) bool { return true })
 }
 
@@ -360,21 +380,17 @@ func openTab(ctx context.Context, cdp *cdpConn, width, height int, keep, require
 // and tracker blocking.
 func (r *Renderer) openSession(ctx context.Context, cdp *cdpConn, task Task) (*retainedSession, error) {
 	ownerKey := strings.TrimSpace(task.OwnerKey)
+	quotaKey := strings.TrimSpace(task.QuotaKey)
+	if quotaKey == "" {
+		quotaKey = ownerKey
+	}
 	if task.KeepSession && !task.CloseSession {
 		r.mu.Lock()
-		if ownerKey != "" && r.countSessionsByOwnerLocked(ownerKey) >= maxPerOwnerSessions {
-			if !r.evictOldestSessionForOwnerLocked(cdp, ownerKey) {
-				r.mu.Unlock()
-				return nil, ErrSessionPoolFull
-			}
-		}
-		if len(r.sessions) >= maxActiveSessions {
-			if !r.evictOldestSessionForOwnerLocked(cdp, ownerKey) && !r.evictOldestIdleSessionLocked(cdp) {
-				r.mu.Unlock()
-				return nil, ErrSessionPoolFull
-			}
-		}
+		hasRoom := r.makeRoomLocked(cdp, quotaKey)
 		r.mu.Unlock()
+		if !hasRoom {
+			return nil, ErrSessionPoolFull
+		}
 	}
 
 	width, height, pixelRatio := task.viewport()
@@ -398,6 +414,7 @@ func (r *Renderer) openSession(ctx context.Context, cdp *cdpConn, task Task) (*r
 	sess := &retainedSession{
 		id:                   randomSessionID(),
 		ownerKey:             ownerKey,
+		quotaKey:             quotaKey,
 		inUse:                true,
 		browserContextID:     contextID,
 		targetID:             targetID,
@@ -519,23 +536,10 @@ func (r *Renderer) leaveSession(cdp *cdpConn, sess *retainedSession, closeIt boo
 		r.mu.Unlock()
 		return false
 	}
-	if _, alreadyPresent := r.sessions[sess.id]; !alreadyPresent {
-		if sess.ownerKey != "" {
-			for r.countSessionsByOwnerLocked(sess.ownerKey) >= maxPerOwnerSessions {
-				if !r.evictOldestSessionForOwnerLocked(cdp, sess.ownerKey) {
-					r.mu.Unlock()
-					closeNow()
-					return false
-				}
-			}
-		}
-		if len(r.sessions) >= maxActiveSessions {
-			if !r.evictOldestSessionForOwnerLocked(cdp, sess.ownerKey) && !r.evictOldestIdleSessionLocked(cdp) {
-				r.mu.Unlock()
-				closeNow()
-				return false
-			}
-		}
+	if _, alreadyPresent := r.sessions[sess.id]; !alreadyPresent && !r.makeRoomLocked(cdp, sess.quotaKey) {
+		r.mu.Unlock()
+		closeNow()
+		return false
 	}
 	sess.lastUsed = time.Now()
 	r.sessions[sess.id] = sess

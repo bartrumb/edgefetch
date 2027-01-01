@@ -120,6 +120,12 @@ func (r *Research) planWithMode(tc LLMToolCall, allowBatchMCP bool) (*ResearchCa
 		if r.TouchedPrivateData {
 			call.Query = ""
 			call.Payload["renderMode"] = "off"
+			if r.TouchedNonMCPPrivate {
+				call.OnlyServers = &[]string{}
+			} else if len(r.MCPServersRead) > 0 {
+				only := append([]string{}, r.MCPServersRead...)
+				call.OnlyServers = &only
+			}
 		}
 		if len(r.In.Languages) > 0 {
 			call.Payload["headers"] = map[string]any{"Accept-Language": strings.Join(r.In.Languages, ", ")}
@@ -151,15 +157,13 @@ func (r *Research) planWithMode(tc LLMToolCall, allowBatchMCP bool) (*ResearchCa
 				if !ok || m == nil {
 					continue
 				}
+				// A page sees where the pointer is, how far it scrolled and how long nothing happened, so each
+				// action on it can carry data out. Only opening a page the run already knew stays allowed.
 				kind := strings.ToLower(strings.TrimSpace(stringArg(m, "type")))
-				if kind == "navigate" || kind == "goto" {
-					if navURL := stringArg(m, "url"); navURL != "" && !r.isAllowedAfterPrivateRead(navURL) {
-						return privateRestricted()
-					}
-					continue
+				if kind != "navigate" && kind != "goto" {
+					return privateRestricted()
 				}
-				switch kind {
-				case "fill", "write", "type", "press", "click", "select", "executejavascript":
+				if !r.isAllowedAfterPrivateRead(stringArg(m, "url")) {
 					return privateRestricted()
 				}
 			}
@@ -243,6 +247,13 @@ func (r *Research) planWithMode(tc LLMToolCall, allowBatchMCP bool) (*ResearchCa
 		}
 		if r.TouchedPrivateData && !allowBatchMCP {
 			return privateRestricted()
+		}
+		if len(r.MCPServersRead) > 0 && stringArg(args, "action") != "list_connected" &&
+			!slices.Contains(r.MCPServersRead, r.connectedServerID(stringArg(args, "server"))) {
+			return refuse(map[string]any{
+				"error":   "mcp_server_restricted_after_private_read",
+				"message": "This run holds data of a connected MCP server; only that server may be called from here on, so that its data does not reach another server.",
+			})
 		}
 		call.Op, call.Tool, call.Payload = "query_mcp", "query_mcp", map[string]any{}
 		for _, k := range []string{"action", "server", "tool", "arguments"} {
@@ -379,6 +390,7 @@ func (r *Research) readMCP(out ToolResultInput, call ResearchCall, reply Researc
 	out.OK, out.Content = a.OK, a.Text
 	if a.Touched {
 		r.touchMCP()
+		r.noteServerRead(call, a)
 	}
 	if a.Source != nil {
 		r.addSource(*a.Source)

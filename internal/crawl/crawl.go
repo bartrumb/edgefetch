@@ -41,8 +41,10 @@ const DefaultUserAgent = extract.DefaultPolicyUserAgent
 
 // InteractSpec configures stateful or single-turn headless Chromium interaction (`firecrawl_interact` parity).
 type InteractSpec struct {
-	SessionID          string                   `json:"sessionId,omitempty"`
-	OwnerKey           string                   `json:"ownerKey,omitempty"`
+	SessionID string `json:"sessionId,omitempty"`
+	OwnerKey  string `json:"ownerKey,omitempty"`
+	// QuotaKey names the user whose kept sessions are counted together, whichever key or grant opened them.
+	QuotaKey           string                   `json:"quotaKey,omitempty"`
 	KeepSession        bool                     `json:"keepSession,omitempty"`
 	CloseSession       bool                     `json:"closeSession,omitempty"`
 	IncludeScreenshots bool                     `json:"includeScreenshots,omitempty"`

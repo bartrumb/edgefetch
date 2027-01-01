@@ -117,6 +117,21 @@ func (m *agentRunMCP) serverIDSet() map[string]bool {
 	return out
 }
 
+// serversForPage gives the servers of the run that may read a page: all of them, or those the call is limited to.
+func (m *agentRunMCP) serversForPage(only *[]string) map[string]bool {
+	all := m.serverIDSet()
+	if only == nil {
+		return all
+	}
+	out := map[string]bool{}
+	for _, id := range *only {
+		if all[id] {
+			out[id] = true
+		}
+	}
+	return out
+}
+
 // runAgentLater answers with the ID of the run as soon as it has begun. The run outlives its request and ends when it is
 // cancelled or the hub shuts down.
 func (h *RouteHandler) runAgentLater(ctx context.Context, run agentRun) (map[string]any, int) {
@@ -340,8 +355,8 @@ func (h *RouteHandler) agentCallWithRun(ctx context.Context, c agentloop.Researc
 		if ephemeral || c.KeepNothing {
 			req.Ephemeral = true
 		}
-		if runMCP != nil && len(runMCP.servers) > 0 {
-			if page, ok := h.tryScrapeViaConnectedMcp(ctx, p, req.URL, firstNonEmpty(c.Query, req.Query), runMCP.wishes.PreferMCP, runMCP.serverIDSet(), runMCP.wishes.AllowedTools); ok {
+		if pageServers := runMCP.serversForPage(c.OnlyServers); len(pageServers) > 0 {
+			if page, ok := h.tryScrapeViaConnectedMcp(ctx, p, req.URL, firstNonEmpty(c.Query, req.Query), runMCP.wishes.PreferMCP, pageServers, runMCP.wishes.AllowedTools); ok {
 				ans := agentloop.ServerReadPage(req.URL, *page)
 				return agentloop.ResearchReply{Status: http.StatusOK, Via: page.Via, MCP: &ans}
 			}

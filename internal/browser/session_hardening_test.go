@@ -371,15 +371,15 @@ func TestRetainedSessionExclusivityLeaseAndEvictionProtection(t *testing.T) {
 		t.Fatal("reapExpiredSessions must skip in-use sessions")
 	}
 
-	// evictOldestIdleSessionLocked skips in-use sessions and evicts another owner's oldest idle session.
+	// Evicting the pool's oldest idle session skips in-use sessions and takes another owner's idle one.
 	r.mu.Lock()
-	r.sessions["other_idle"] = &retainedSession{id: "other_idle", ownerKey: "other", targetID: "t_other", lastUsed: time.Now().Add(-5 * time.Minute)}
-	evicted := r.evictOldestIdleSessionLocked(cdp)
+	r.sessions["other_idle"] = &retainedSession{id: "other_idle", ownerKey: "other", quotaKey: "other", targetID: "t_other", lastUsed: time.Now().Add(-5 * time.Minute)}
+	evicted := r.evictOldestMatchingSessionLocked(cdp, func(*retainedSession) bool { return true })
 	_, hasOther := r.sessions["other_idle"]
 	_, stillHasInUse := r.sessions[sid]
 	r.mu.Unlock()
 	if !evicted || hasOther || !stillHasInUse {
-		t.Fatalf("evictOldestIdleSessionLocked failed: evicted=%v hasOther=%v stillHasInUse=%v", evicted, hasOther, stillHasInUse)
+		t.Fatalf("evicting the oldest idle session failed: evicted=%v hasOther=%v stillHasInUse=%v", evicted, hasOther, stillHasInUse)
 	}
 
 	// Release turn 2 and verify inUse clears so turn 3 succeeds (including after a failed resumeSession).

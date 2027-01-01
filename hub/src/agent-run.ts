@@ -22,6 +22,8 @@ interface RunCall {
   tool: string;
   query?: string;
   keepNothing?: boolean;
+  /** Set once the run holds private data: the only connected servers that may read the page. */
+  onlyServers?: string[];
 }
 
 interface RunReply {
@@ -272,7 +274,7 @@ async function perform(call: RunCall, host: RunHost): Promise<RunReply> {
     case 'query_mcp':
       return { status: 200, mcp: await host.mcps!.query(effectivePayload) };
     case 'scrape': {
-      const mcp = await host.mcps?.scrape(String(effectivePayload.url), call.query);
+      const mcp = await host.mcps?.scrape(String(effectivePayload.url), call.query, call.onlyServers);
       if (mcp) return { status: 200, mcp };
     }
   }

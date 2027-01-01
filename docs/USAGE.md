@@ -286,6 +286,11 @@ self-hosted hub keeps large downloads for 24 hours, up to 4 GiB in total.
 **Questions about a file.** Send `artifactId` and a `prompt` to `/v1/agent`. The model sees only that file, and the hub
 checks each quote in the answer against it. This needs a [language model](#search-and-language-models).
 
+**Private data in a research run.** After a run has read one of your collections or stored files, it can no longer
+search the web, call a connected MCP server, or open a page it had not seen before. After a connected MCP server has
+answered, the run can still call that server, but no other one. A follow-up run on the same `threadId` keeps these
+limits. To combine the data of two servers, use one run for each.
+
 **Your own sites.** `respectRobots: false` is accepted only for hosts listed in `ROBOTS_BYPASS_HOSTS` on the hub or
 under **Settings** in `/admin`; others get `400 robots_required`. `example.com` and `*.example.com` both cover the site
 and all its subdomains (including adapters marked `strict_robots`; IP addresses and internal/LAN hosts remain blocked).

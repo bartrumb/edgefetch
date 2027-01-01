@@ -209,6 +209,10 @@ must do its own address check.
   interception for the missing ones stops without an error.
 - The DOM is capped at 16 MiB, below the 24 MiB message limit. An oversized message closes the DevTools connection, and
   every tab shares that connection.
+- A node keeps at most 8 browser sessions open, and 4 per user, counted over all of that user's keys and grants
+  (`makeRoomLocked` in `internal/browser/session_lifecycle.go`). A user at a limit loses their own oldest idle session.
+  Only a user with no session at all may take the place of the pool's oldest idle one. A session in use is never
+  closed, so nobody can push others out by keeping sessions busy.
 - `interact` can address elements by the number `observe` gave them. If the page has changed, the action fails with
   `ErrStaleRef`. It never falls back to a similar element, because the wrong element could be a "buy" button.
 
@@ -328,6 +332,9 @@ Fetched bodies and derived Markdown are stored by content hash: in R2 with D1 ta
   `MATCH` has its own query language.
 - Replacing a page in the search index is one D1 batch. Triggers update the FTS table, so a delete and insert in
   separate batches can leave old hits behind.
+- A member's search quota (`MaxMemberSearchChunks`, `MaxMemberSearchBytes`) is one for all the member's collections,
+  and it holds where a page is written: `ReplacePageChunks` in the Go hub, `replace` in `hub/src/search-index.ts`. A
+  check in one route, or a count per collection, lets a new collection name or another route start from zero.
 - The URL query is removed before a URL is written to the activity log or fetch history. Queries contain tokens.
 
 ## Users, keys and OAuth
@@ -369,6 +376,15 @@ write.
   a model sees them. Do not pass a remote string through because it looks like a label.
 - `mcpServers` selects by exact ID or slug. Prefix matching would let someone register a similar name and receive
   calls.
+- Once an agent run holds private data, what it may still send out is fixed (`planWithMode` in
+  `internal/agentloop/research_tools.go`). After a collection or a stored artifact was read: no web search, no connected
+  server, and only the pages the run knew before. After a connected server answered: the same, except that this server
+  stays callable. Another server is refused, even one the request enabled, because text from the first could tell the
+  model to pass its data on. Servers asked in the same round, before any of them answered, all stay callable. In a
+  browser session the run may open a page it knew before and read it, and nothing else: a page can observe every pointer
+  move, scroll and pause.
+- The record of a run says what private data its findings hold (`privateRead`, `privateMcpServers`), and a follow-up
+  run on the thread starts with those limits. A private record that does not say is treated as holding a collection.
 - Tool results are cut to fit the model's context. `search_artifact` is given a smaller limit than the general cap. If
   it were not, the cut could remove matches that the next-page cursor already counts as delivered.
 

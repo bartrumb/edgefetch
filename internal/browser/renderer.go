@@ -22,7 +22,8 @@ import (
 // EdgeFetch halts immediately and never attempts to solve, click through, or wait out challenges.
 var ErrChallengeDetected = errors.New("anti-bot challenge detected in rendered DOM")
 
-// ErrSessionPoolFull is returned when a kept interact session cannot be opened without evicting another owner's session.
+// ErrSessionPoolFull is returned when a kept interact session cannot be opened: the pool is full and the caller has no
+// idle session of its own to give up.
 var ErrSessionPoolFull = errors.New("browser session pool is full")
 
 const (
@@ -89,7 +90,8 @@ type Task struct {
 	BlockTrackers            *bool // nil defaults to true when a tracker list is loaded on Renderer; false disables for this Task
 	Actions                  []InteractAction
 	SessionID                string // Optional existing session to resume
-	OwnerKey                 string // Optional caller/principal key scoping kept-session reuse and eviction
+	OwnerKey                 string // Optional caller/principal key scoping kept-session reuse
+	QuotaKey                 string // Optional user that the per-owner limit on kept sessions counts; OwnerKey when empty
 	KeepSession              bool   // Retain tab open for follow-up `interact` calls
 	CloseSession             bool   // Close `SessionID` immediately after or without running actions
 	IncludeActionScreenshots bool   // Forward action screenshots explicitly requested via screenshot actions or actions[].screenshot:true

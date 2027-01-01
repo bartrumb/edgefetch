@@ -249,6 +249,8 @@ func (idx *CollectionIndex) rebuildCollectionLocked(storageKey string) {
 }
 
 // ReplacePageChunks sanitizes title & Markdown, splits it into passages, and atomically replaces prior chunks for (storageKey, pageURL).
+// Every way to store a page ends here, so this is where a member's quota holds: a page that would take the member past
+// it is not stored, the page's earlier passages stay, and chunkCount is 0.
 func (idx *CollectionIndex) ReplacePageChunks(storageKey, displayCollection, pageURL, title, markdown string) (chunkCount int, pageID string) {
 	if strings.TrimSpace(storageKey) == "" {
 		storageKey = "default"
@@ -267,6 +269,13 @@ func (idx *CollectionIndex) ReplacePageChunks(storageKey, displayCollection, pag
 
 	idx.mu.Lock()
 	defer idx.mu.Unlock()
+	if member := memberKeyPrefix(storageKey); member != "" && len(chunks) > 0 {
+		limits := hubrules.CallerConcurrencyLimits()
+		usedChunks, usedBytes := idx.memberUsageLocked(member, pageID)
+		if usedChunks+len(chunks) > limits.MaxMemberSearchChunks || usedBytes+chunkBytes(chunks) > limits.MaxMemberSearchBytes {
+			return 0, pageID
+		}
+	}
 	collPages, ok := idx.pages[storageKey]
 	if !ok {
 		collPages = make(map[string]*persistedPageRecord)
@@ -290,7 +299,44 @@ func (idx *CollectionIndex) ReplacePageChunks(storageKey, displayCollection, pag
 	return len(chunks), pageID
 }
 
-// CheckMemberQuota reports whether adding addChunks / addBytes to storageKey stays within configured per-member limits.
+// memberKeyPrefix returns what the storage keys of all collections of one member start with (see ResolveCollectionKey),
+// or "" for a collection of the owner.
+func memberKeyPrefix(storageKey string) string {
+	rest, isMember := strings.CutPrefix(storageKey, "u:")
+	user, _, hasName := strings.Cut(rest, ":")
+	if !isMember || !hasName || user == "" {
+		return ""
+	}
+	return "u:" + user + ":"
+}
+
+func chunkBytes(chunks []string) (total int64) {
+	for _, ch := range chunks {
+		total += int64(len(ch))
+	}
+	return total
+}
+
+// memberUsageLocked counts what a member has stored in all their collections, without the page exceptPageID: a page
+// that is stored again replaces its earlier passages. A page ID contains its storage key, so it names one page.
+func (idx *CollectionIndex) memberUsageLocked(memberPrefix, exceptPageID string) (chunks int, bytes int64) {
+	for key, pages := range idx.pages {
+		if !strings.HasPrefix(key, memberPrefix) {
+			continue
+		}
+		for id, pr := range pages {
+			if id != exceptPageID {
+				chunks += len(pr.Chunks)
+				bytes += chunkBytes(pr.Chunks)
+			}
+		}
+	}
+	return chunks, bytes
+}
+
+// CheckMemberQuota reports whether adding addChunks / addBytes to storageKey stays within the limits of a member. A
+// member's quota is one for all their collections, so that a new collection name does not start a new one. For the
+// owner it counts the one collection.
 func (idx *CollectionIndex) CheckMemberQuota(storageKey string, addChunks int, addBytes int64) bool {
 	if strings.TrimSpace(storageKey) == "" {
 		storageKey = "default"
@@ -300,10 +346,12 @@ func (idx *CollectionIndex) CheckMemberQuota(storageKey string, addChunks int, a
 	defer idx.mu.RUnlock()
 	var totalChunks int
 	var totalBytes int64
-	for _, pr := range idx.pages[storageKey] {
-		totalChunks += len(pr.Chunks)
-		for _, ch := range pr.Chunks {
-			totalBytes += int64(len(ch))
+	if member := memberKeyPrefix(storageKey); member != "" {
+		totalChunks, totalBytes = idx.memberUsageLocked(member, "")
+	} else {
+		for _, pr := range idx.pages[storageKey] {
+			totalChunks += len(pr.Chunks)
+			totalBytes += chunkBytes(pr.Chunks)
 		}
 	}
 	return totalChunks+addChunks <= limits.MaxMemberSearchChunks && totalBytes+addBytes <= limits.MaxMemberSearchBytes

@@ -223,6 +223,7 @@ func (h *RouteHandler) ExecuteInteract(ctx context.Context, payload map[string]a
 	pageReq.interactSpec = &crawl.InteractSpec{
 		SessionID:          backendSID,
 		OwnerKey:           principalKey,
+		QuotaKey:           ownerID,
 		KeepSession:        keepReq && !closeReq,
 		CloseSession:       closeReq,
 		IncludeScreenshots: includeShots,
@@ -463,17 +464,32 @@ func (h *RouteHandler) checkMemberSearchQuota(ownerID, colID, markdown string) b
 	if h.deps.CheckCollectionQuota != nil {
 		return h.deps.CheckCollectionQuota(ownerID, colID, estChunks, estBytes)
 	}
-	limits := hubrules.CallerConcurrencyLimits()
-	key := ownerID + ":" + colID
 	h.mem.mu.RLock()
 	defer h.mem.mu.RUnlock()
+	return h.memCollectionsHaveRoomLocked(ownerID, colID, "", estChunks, estBytes)
+}
+
+// memCollectionsHaveRoomLocked is the quota of the collections kept in memory, which a hub without a collection index
+// uses. Like the index (hubstore.CheckMemberQuota), it counts all collections of a member together and one collection
+// of the owner, and leaves out the page that is stored again.
+func (h *RouteHandler) memCollectionsHaveRoomLocked(ownerID, colID, exceptURL string, addChunks int, addBytes int64) bool {
+	limits := hubrules.CallerConcurrencyLimits()
+	isOwner := ownerID == "" || ownerID == "owner"
 	var totalChunks int
 	var totalBytes int64
-	for _, doc := range h.mem.collections[key] {
-		totalChunks += max(1, (len(doc.Markdown)+1023)/1024)
-		totalBytes += int64(len(doc.Markdown))
+	for key, docs := range h.mem.collections {
+		if isOwner && key != ownerID+":"+colID || !isOwner && !strings.HasPrefix(key, ownerID+":") {
+			continue
+		}
+		for _, doc := range docs {
+			if exceptURL != "" && doc.URL == exceptURL && key == ownerID+":"+colID {
+				continue
+			}
+			totalChunks += max(1, (len(doc.Markdown)+1023)/1024)
+			totalBytes += int64(len(doc.Markdown))
+		}
 	}
-	return totalChunks+estChunks <= limits.MaxMemberSearchChunks && totalBytes+estBytes <= limits.MaxMemberSearchBytes
+	return totalChunks+addChunks <= limits.MaxMemberSearchChunks && totalBytes+addBytes <= limits.MaxMemberSearchBytes
 }
 
 // HandleIngestTab serves `OPTIONS / POST /v1/ingest-tab`.
@@ -532,6 +548,14 @@ func (h *RouteHandler) HandleIngestTab(w http.ResponseWriter, r *http.Request) {
 	}
 	span.SetAttribute("url.full", cleanURL)
 
+	// Before the page is rendered, so that a refused request costs little.
+	if !h.takeIngestTabRateSlot(ownerID, time.Now()) {
+		statusOut = http.StatusTooManyRequests
+		w.Header().Set("Retry-After", hubrules.CallerConcurrencyLimits().DefaultRetryAfterSec)
+		writeJSON(w, statusOut, map[string]any{"ok": false, "error": "user_quota_exceeded", "message": "Too many tab ingests this minute; please retry shortly."})
+		return
+	}
+
 	md := ""
 	title := strings.TrimSpace(extract.SanitizeScrapedMeta(clip.Title))
 	if strings.TrimSpace(clip.Markdown) != "" {
@@ -558,12 +582,6 @@ func (h *RouteHandler) HandleIngestTab(w http.ResponseWriter, r *http.Request) {
 	if md == "" {
 		statusOut = http.StatusBadRequest
 		writeJSON(w, statusOut, map[string]any{"ok": false, "error": "empty_content"})
-		return
-	}
-	if !h.takeIngestTabRateSlot(ownerID, time.Now()) {
-		statusOut = http.StatusTooManyRequests
-		w.Header().Set("Retry-After", hubrules.CallerConcurrencyLimits().DefaultRetryAfterSec)
-		writeJSON(w, statusOut, map[string]any{"ok": false, "error": "user_quota_exceeded", "message": "Too many tab ingests this minute; please retry shortly."})
 		return
 	}
 	if !h.checkMemberSearchQuota(ownerID, colID, md) {
@@ -632,6 +650,11 @@ func (h *RouteHandler) ingestCollectionDoc(ctx context.Context, doc CollectionDo
 	}
 	h.mem.mu.Lock()
 	key := doc.OwnerID + ":" + doc.CollectionID
+	if isMember := doc.OwnerID != "" && doc.OwnerID != "owner"; isMember &&
+		!h.memCollectionsHaveRoomLocked(doc.OwnerID, doc.CollectionID, doc.URL, max(1, (len(doc.Markdown)+1023)/1024), int64(len(doc.Markdown))) {
+		h.mem.mu.Unlock()
+		return 0
+	}
 	existing := h.mem.collections[key]
 	replaced := false
 	for i := range existing {

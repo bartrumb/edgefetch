@@ -111,6 +111,10 @@ type AgentRunRecord struct {
 	ExpiresAt             int64            `json:"expiresAt"`
 	Trace                 []AgentTraceSpan `json:"trace"`
 	ThreadMemory          string           `json:"threadMemory,omitempty"`
+	// PrivateRead says what private data ThreadMemory holds, and PrivateMCPServers which connected servers it came
+	// from. A follow-up run on the thread starts with the same limits. Neither is shown to the caller.
+	PrivateRead       string   `json:"privateRead,omitempty"`
+	PrivateMCPServers []string `json:"privateMcpServers,omitempty"`
 
 	// Set only on artifact runs (ArtifactQA).
 	ArtifactID       string          `json:"artifactId,omitempty"`
@@ -119,6 +123,14 @@ type AgentRunRecord struct {
 	Citations        []AgentCitation `json:"citations,omitempty"`
 	CitationsDropped int             `json:"citationsDropped,omitempty"`
 }
+
+// What AgentRunRecord.PrivateRead says. A record from before the field existed says nothing, which a follow-up run
+// reads as PrivateReadAny when the thread is private.
+const (
+	PrivateReadNone    = "none"
+	PrivateReadServers = "mcp"
+	PrivateReadAny     = "any"
+)
 
 // CachedMCPToolSpec describes a cached MCP tool schema on an enabled connector.
 type CachedMCPToolSpec struct {

@@ -134,7 +134,7 @@ const ADMIN_ROUTES: Array<[method: string, path: string, role: 'member' | 'owner
   ['GET', '/admin/api/policies', 'owner'],
   ['GET', '/admin/api/mcp/shares', 'member'],
   ['POST', '/admin/api/grants/revoke', 'member'],
-  ['POST', '/admin/api/mcp/probe', 'member'],
+  ['POST', '/admin/api/mcp/probe', 'owner'],
   ['POST', '/admin/mcp/oauth/start', 'member'],
   ['POST', '/admin/api/mcp/test', 'member'],
   ['POST', '/admin/api/mcp/connect', 'member'],
@@ -358,6 +358,16 @@ test('admin gates: session, then origin, then CSRF token, then role', async () =
     const owner = await call(method, path, as('owner'));
     assert.ok(!refused(owner.status), `${name} as the owner: ${owner.status} ${owner.text.slice(0, 200)}`);
   }
+
+  // Members may retest saved connectors, but probing an arbitrary unsaved MCP URL requires the owner role.
+  const memberUnsaved = await call('POST', '/admin/api/mcp/test', {
+    ...sameOrigin,
+    cookie: cookies.member,
+    'x-csrf-token': csrf.member,
+    'content-type': 'application/json',
+  }, JSON.stringify({ remoteUrl: 'https://remote.example.org/mcp' }));
+  assert.equal(memberUnsaved.status, 403, `unsaved mcp/test as member: ${memberUnsaved.status} ${memberUnsaved.text}`);
+  assert.ok(memberUnsaved.text.includes('forbidden_role'), `expected forbidden_role, got ${memberUnsaved.text}`);
 });
 
 test('handleCompatRoutes /v2/scrape enforces mcp:call scope even without ambient ALS context', async () => {

@@ -122,6 +122,10 @@ func (m *Manager) HandleAdminMcpTest(w http.ResponseWriter, r *http.Request, ses
 		m.testSavedConnector(w, r, sess, saved, sent, isHTTPS)
 		return
 	}
+	if !sess.IsOwner {
+		refuse(http.StatusForbidden, "forbidden_role", "Only the hub owner can test arbitrary unsaved MCP URLs.")
+		return
+	}
 	typed := ConnectedMcpServer{
 		ID: "unsaved", Name: server.Hostname, RemoteURL: server.RemoteURL, RemoteOrigin: server.RemoteOrigin,
 		Transport: server.Transport, Headers: map[string]string{},

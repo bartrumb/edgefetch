@@ -294,15 +294,29 @@ describe('signing in to a server (OAuth 2.1, PKCE, client registration)', () => 
     );
 
     await withFreshHub({ router }, async (hub) => {
+      const owner = await hub.adminLogin();
       const session = await hub.adminLogin({ userId: 'alice-oauth' });
 
-      // 1. Probe PRM + AS Metadata (exercises probeRemoteMcpOAuthMetadata)
-      const probeRes = await hub.fetch('/admin/api/mcp/probe', {
+      // 1. Members cannot probe arbitrary remote URLs; owners can probe PRM + AS Metadata.
+      const memberProbeRes = await hub.fetch('/admin/api/mcp/probe', {
         method: 'POST',
         headers: {
           cookie: session.cookie,
           origin: hub.origin,
           'x-csrf-token': session.csrf,
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify({ remoteUrl: notionRow.endpoint }),
+      });
+      assert.equal(memberProbeRes.status, 403);
+      assert.equal((await memberProbeRes.json()).error, 'forbidden_role');
+
+      const probeRes = await hub.fetch('/admin/api/mcp/probe', {
+        method: 'POST',
+        headers: {
+          cookie: owner.cookie,
+          origin: hub.origin,
+          'x-csrf-token': owner.csrf,
           'content-type': 'application/json',
         },
         body: JSON.stringify({ remoteUrl: notionRow.endpoint }),

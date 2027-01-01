@@ -42,6 +42,7 @@ import {
   pickProbeUrls,
   RAW_API_URL_RE,
 } from './adapter-live-sweep.mjs';
+import { parseYaml } from '../hub/scripts/compile-adapters.mjs';
 import { redactFixtureSecrets, scanTextForSecrets } from '../hub/scripts/fixture-secret-redactor.mjs';
 import { sanitizeReportText } from './adapter-rot-report.mjs';
 
@@ -120,14 +121,13 @@ export function normalizeDomain(d) {
 }
 
 export function extractDomainsFromYaml(yamlText) {
-  const m = /^domains:\s*\n((?:[ \t]+-[ \t]+.*\n?)+)/m.exec(yamlText || '');
-  if (!m) return [];
-  const domains = [];
-  for (const line of m[1].split(/\r?\n/)) {
-    const item = /^[ \t]+-[ \t]+["']?([^"'\s#]+)["']?/.exec(line);
-    if (item && item[1]) domains.push(item[1].trim());
+  try {
+    const { manifest } = parseYaml(yamlText, 'adapter.yaml');
+    if (!manifest || !Array.isArray(manifest.domains)) return [];
+    return manifest.domains.map((d) => String(d ?? '').trim()).filter(Boolean);
+  } catch {
+    return [];
   }
-  return domains;
 }
 
 export function promoteWorkingExampleUrl(yamlText, workingUrl) {
@@ -291,42 +291,102 @@ function parseHTTPSUrlNoCreds(raw) {
   }
 }
 
-export function extractFetchTargetsFromYaml(yamlText) {
-  const targets = new Set();
-  for (const m of String(yamlText || '').matchAll(/^\s*fetchUrl:\s*(.*)$/gm)) {
-    let raw = m[1].trim();
-    if (!raw || /^(?:\||>|\|-|>-|\|\+|>\+)$/.test(raw)) {
-      return { ok: false, reason: 'fetchUrl must be a single-line HTTPS URL or template' };
-    }
-    if ((raw.startsWith('"') && raw.endsWith('"') && raw.length >= 2) ||
-        (raw.startsWith("'") && raw.endsWith("'") && raw.length >= 2)) {
-      raw = raw.slice(1, -1).trim();
-    } else {
-      raw = raw.replace(/\s+#.*$/, '').trim();
-    }
-    if (!raw) {
-      return { ok: false, reason: 'empty fetchUrl value' };
-    }
-    if (raw === '{requestUrl}') {
-      targets.add('@requestUrl');
-      continue;
-    }
-    if (raw === 'https://{host}' || raw.startsWith('https://{host}/')) {
-      targets.add('@host');
-      continue;
-    }
-    if (raw === '{origin}' || raw.startsWith('{origin}/')) {
-      targets.add('@origin');
-      continue;
-    }
-    const sample = raw.replace(/\{[^{}]+\}/g, 'sample');
-    const u = parseHTTPSUrlNoCreds(sample);
-    if (!u) {
-      return { ok: false, reason: `invalid or non-HTTPS fetchUrl: ${raw}` };
-    }
-    targets.add(exactDomain(u.hostname));
+const FORBIDDEN_EXEC_KEYS = new Set(['script', 'eval', 'exec', 'command', 'shell']);
+
+function normalizeFetchTarget(raw) {
+  if (typeof raw !== 'string') {
+    return { ok: false, reason: 'fetchUrl must be a string' };
   }
-  return { ok: true, targets };
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.includes('\n') || trimmed.includes('\r') || trimmed.includes('\\') || /%5c/i.test(trimmed)) {
+    return { ok: false, reason: 'fetchUrl must be a single-line HTTPS URL or template without backslashes' };
+  }
+  if (trimmed === '{requestUrl}') return { ok: true, target: '@requestUrl' };
+  if (trimmed === 'https://{host}' || trimmed.startsWith('https://{host}/')) return { ok: true, target: '@host' };
+  if (trimmed === '{origin}' || trimmed.startsWith('{origin}/')) return { ok: true, target: '@origin' };
+  const sample = trimmed.replace(/\{[^{}]+\}/g, 'sample');
+  const u = parseHTTPSUrlNoCreds(sample);
+  if (!u) {
+    return { ok: false, reason: `invalid or non-HTTPS fetchUrl: ${trimmed}` };
+  }
+  return { ok: true, target: exactDomain(u.hostname) };
+}
+
+function inspectAdapterAst(root) {
+  const targets = new Set();
+  const methods = [];
+  const headers = [];
+  const strictRobots = [];
+  const minIntervals = [];
+  let forbiddenKey = '';
+
+  const walk = (node, path) => {
+    if (!node || typeof node !== 'object' || forbiddenKey) return;
+    if (Array.isArray(node)) {
+      for (let i = 0; i < node.length; i++) walk(node[i], `${path}[${i}]`);
+      return;
+    }
+    for (const k of Object.keys(node).sort()) {
+      const lower = k.toLowerCase();
+      if (FORBIDDEN_EXEC_KEYS.has(lower)) {
+        forbiddenKey = `${path ? `${path}.` : ''}${k}`;
+        return;
+      }
+      const val = node[k];
+      const nextPath = path ? `${path}.${k}` : k;
+      if (k === 'fetchUrl' || k === 'fallbackFetchUrl') {
+        const res = normalizeFetchTarget(val);
+        if (!res.ok) {
+          targets.add(`@INVALID:${res.reason}`);
+          return;
+        }
+        targets.add(res.target);
+      } else if (k === 'companion' && val && typeof val === 'object' && !Array.isArray(val) && 'fetchUrl' in val) {
+        const res = normalizeFetchTarget(val.fetchUrl);
+        if (!res.ok) {
+          targets.add(`@INVALID:${res.reason}`);
+          return;
+        }
+        targets.add(res.target);
+      } else if (k === 'method') {
+        methods.push(JSON.stringify([nextPath, val]));
+      } else if (k === 'headers') {
+        headers.push(JSON.stringify([nextPath, val]));
+      } else if (k === 'strict_robots') {
+        strictRobots.push(JSON.stringify([nextPath, val]));
+      } else if (k === 'min_interval_ms') {
+        minIntervals.push(JSON.stringify([nextPath, val]));
+      }
+      walk(val, nextPath);
+    }
+  };
+  walk(root, '');
+  if (forbiddenKey) {
+    return { ok: false, reason: `forbidden execution key in declarative adapter YAML: ${forbiddenKey}` };
+  }
+  for (const t of targets) {
+    if (t.startsWith('@INVALID:')) return { ok: false, reason: t.slice('@INVALID:'.length) };
+  }
+  return {
+    ok: true,
+    targets,
+    methods: JSON.stringify(methods.sort()),
+    headers: JSON.stringify(headers.sort()),
+    strictRobots: JSON.stringify(strictRobots.sort()),
+    minIntervals: JSON.stringify(minIntervals.sort()),
+  };
+}
+
+export function extractFetchTargetsFromYaml(yamlText) {
+  let manifest;
+  try {
+    ({ manifest } = parseYaml(yamlText, 'adapter.yaml'));
+  } catch (err) {
+    return { ok: false, reason: `YAML parse error: ${String(err?.message || err)}` };
+  }
+  const res = inspectAdapterAst(manifest);
+  if (!res.ok) return { ok: false, reason: res.reason };
+  return { ok: true, targets: res.targets };
 }
 
 export function escapeUntrustedPromptText(text) {
@@ -342,47 +402,64 @@ export function validateCandidateAdapterYaml(
   if (!yamlText || typeof yamlText !== 'string') {
     return { ok: false, reason: 'empty candidate YAML' };
   }
-  const gotId = (/^id:\s*["']?([^\s"']+)["']?\s*$/m.exec(yamlText) || [])[1] || '';
+  let manifest;
+  try {
+    ({ manifest } = parseYaml(yamlText, 'candidate.yaml'));
+  } catch (err) {
+    return { ok: false, reason: `invalid candidate YAML: ${String(err?.message || err)}` };
+  }
+  if (!manifest || typeof manifest !== 'object' || Array.isArray(manifest)) {
+    return { ok: false, reason: 'candidate YAML must be a mapping object' };
+  }
+  const gotId = String(manifest.id ?? '').trim();
   if (gotId !== id) {
     return { ok: false, reason: `id mismatch: expected ${id}, got ${gotId || '<missing>'}` };
   }
-  const gotCategory = (/^category:\s*["']?([^\s"']+)["']?\s*$/m.exec(yamlText) || [])[1] || '';
+  const gotCategory = String(manifest.category ?? '').trim();
   if (category && gotCategory !== category) {
     return { ok: false, reason: `category mismatch: expected ${category}, got ${gotCategory || '<missing>'}` };
   }
-  if (!/^dsl:\s*2\s*$/m.test(yamlText)) {
+  if (manifest.dsl !== 2) {
     return { ok: false, reason: 'candidate YAML must declare dsl: 2' };
   }
-  const authMode = (/^auth_mode:\s*(\S+)\s*$/m.exec(yamlText) || [])[1] || '';
+  const authMode = String(manifest.auth_mode ?? '').trim();
   if (!['pub', 'html', 'key', 'page-key'].includes(authMode)) {
     return { ok: false, reason: `invalid auth_mode: ${authMode || '<missing>'}` };
   }
-  if (/^\s*(?:script|eval|exec|command|shell)\s*:/im.test(yamlText)) {
-    return { ok: false, reason: 'forbidden execution key in declarative adapter YAML' };
+  const candAst = inspectAdapterAst(manifest);
+  if (!candAst.ok) {
+    return { ok: false, reason: candAst.reason };
   }
-  const header = parseHeader(yamlText);
-  if (header.exampleUrls.length === 0) {
+  const exampleUrls = Array.isArray(manifest.exampleUrls)
+    ? manifest.exampleUrls.map((u) => String(u ?? '').trim()).filter(Boolean)
+    : [];
+  if (exampleUrls.length === 0) {
     return { ok: false, reason: 'candidate YAML must include at least one https:// exampleUrl' };
   }
-  for (const u of header.exampleUrls) {
+  for (const u of exampleUrls) {
     if (!parseHTTPSUrlNoCreds(u)) {
       return { ok: false, reason: `invalid or non-HTTPS exampleUrl: ${u}` };
     }
   }
-  const domains = extractDomainsFromYaml(yamlText);
+  const domains = Array.isArray(manifest.domains)
+    ? manifest.domains.map((d) => String(d ?? '').trim()).filter(Boolean)
+    : [];
   if (domains.length === 0) {
     return { ok: false, reason: 'candidate YAML must declare at least one domain' };
   }
 
-  const candFetch = extractFetchTargetsFromYaml(yamlText);
-  if (!candFetch.ok) {
-    return { ok: false, reason: candFetch.reason };
+  let origManifest = null;
+  if (originalYaml !== undefined) {
+    try {
+      ({ manifest: origManifest } = parseYaml(originalYaml, 'original.yaml'));
+    } catch (err) {
+      return { ok: false, reason: `invalid original YAML: ${String(err?.message || err)}` };
+    }
   }
 
-  if (originalYaml !== undefined || originalDomains !== undefined) {
-    const allowedDomains = new Set(
-      (originalDomains ?? extractDomainsFromYaml(originalYaml)).map(exactDomain).filter(Boolean),
-    );
+  if (origManifest !== null || originalDomains !== undefined) {
+    const baseDomains = originalDomains ?? (Array.isArray(origManifest?.domains) ? origManifest.domains : []);
+    const allowedDomains = new Set(baseDomains.map(exactDomain).filter(Boolean));
     for (const d of domains) {
       if (!allowedDomains.has(exactDomain(d))) {
         return { ok: false, reason: `candidate adds or changes domain ${d}` };
@@ -390,26 +467,37 @@ export function validateCandidateAdapterYaml(
     }
   }
 
-  if (originalYaml !== undefined || originalExampleUrls !== undefined) {
-    const allowedUrls = new Set(
-      (originalExampleUrls ?? parseHeader(originalYaml).exampleUrls).map((u) => String(u || '').trim()).filter(Boolean),
-    );
-    for (const u of header.exampleUrls) {
-      if (!allowedUrls.has(String(u || '').trim())) {
+  if (origManifest !== null || originalExampleUrls !== undefined) {
+    const baseUrls = originalExampleUrls ?? (Array.isArray(origManifest?.exampleUrls) ? origManifest.exampleUrls : []);
+    const allowedUrls = new Set(baseUrls.map((u) => String(u ?? '').trim()).filter(Boolean));
+    for (const u of exampleUrls) {
+      if (!allowedUrls.has(u)) {
         return { ok: false, reason: `candidate adds or changes exampleUrl ${u}` };
       }
     }
   }
 
-  if (originalYaml !== undefined) {
-    const origFetch = extractFetchTargetsFromYaml(originalYaml);
-    if (!origFetch.ok) {
-      return { ok: false, reason: `original adapter ${origFetch.reason}` };
+  if (origManifest !== null) {
+    const origAst = inspectAdapterAst(origManifest);
+    if (!origAst.ok) {
+      return { ok: false, reason: `original adapter ${origAst.reason}` };
     }
-    for (const t of candFetch.targets) {
-      if (!origFetch.targets.has(t)) {
+    for (const t of candAst.targets) {
+      if (!origAst.targets.has(t)) {
         return { ok: false, reason: `candidate adds or changes fetchUrl target ${t}` };
       }
+    }
+    if (candAst.methods !== origAst.methods) {
+      return { ok: false, reason: 'candidate modifies HTTP method field' };
+    }
+    if (candAst.headers !== origAst.headers) {
+      return { ok: false, reason: 'candidate modifies request headers field' };
+    }
+    if (candAst.strictRobots !== origAst.strictRobots) {
+      return { ok: false, reason: 'candidate modifies strict_robots field' };
+    }
+    if (candAst.minIntervals !== origAst.minIntervals) {
+      return { ok: false, reason: 'candidate modifies min_interval_ms field' };
     }
   }
 
@@ -432,7 +520,7 @@ export function validateCandidateAdapterYaml(
       }
     }
   }
-  return { ok: true, domains, exampleUrls: header.exampleUrls, authMode };
+  return { ok: true, domains, exampleUrls, authMode };
 }
 
 function snapshotFiles(paths) {
@@ -712,6 +800,10 @@ export async function repairBrokenAdapterWithLLM(repoRoot, adapter, sweepEntry, 
         continue;
       }
       fixturePath = join(fixturesDir, fname);
+      if (existsSync(fixturePath)) {
+        lastFeedback = `witnessFixtureName ${JSON.stringify(fname)} already exists on disk; choose a new filename`;
+        continue;
+      }
       const rawFix = `${JSON.stringify(parsed.witnessFixture, null, 2)}\n`;
       fixtureJsonText = redactFixtureSecrets(rawFix).redacted;
       const secretHits = scanTextForSecrets(fixtureJsonText);
@@ -884,7 +976,8 @@ export function renderAutoHealFooter(report, { prUrl = '', hasPat = false } = {}
 
   for (const a of applied) {
     const detail = sanitizeReportText(a.explanation || a.reason || a.workingUrl || '');
-    lines.push(`- \`${a.id}\`: **${a.action}**${detail ? ` — ${detail}` : ''}`);
+    const verif = a.liveVerification ? ` (verification: \`${sanitizeReportText(a.liveVerification)}\`)` : '';
+    lines.push(`- \`${a.id}\`: **${a.action}**${verif}${detail ? ` — ${detail}` : ''}`);
   }
   const failed = actions.filter((a) => !a.applied);
   if (failed.length > 0) {
@@ -1053,8 +1146,12 @@ export async function runAutoHeal({
       continue;
     }
 
-    // Sandboxed LLM auto-repair for broken adapters
+    // Sandboxed LLM auto-repair for broken DSL v2 adapters
     if (entry.status === 'broken') {
+      if (adapter.dsl !== 2) {
+        skipped.push({ id, reason: 'not_dsl_v2' });
+        continue;
+      }
       if (llmRepairsAttempted >= maxRepairs) {
         skipped.push({ id, reason: 'max_repairs_cap_reached' });
         continue;
@@ -1083,13 +1180,23 @@ export async function runAutoHeal({
   };
 }
 
+export function minimalChildEnv(sourceEnv = process.env) {
+  const allow = ['PATH', 'HOME', 'TMPDIR', 'TMP', 'TEMP', 'LANG', 'LC_ALL', 'GOCACHE', 'GOPATH', 'GOMODCACHE', 'SYSTEMROOT', 'SystemRoot', 'WINDIR', 'windir'];
+  const out = { GOTELEMETRY: 'off' };
+  for (const k of allow) {
+    if (sourceEnv[k] !== undefined && sourceEnv[k] !== '') out[k] = sourceEnv[k];
+  }
+  return out;
+}
+
 function createRuntimeDeps(repoRoot, { goBin, hubUrl, token, cliBin }) {
   const tmpBin = join(tmpdir(), `edgefetch-autoheal-${process.pid}`);
-  const goEnv = { ...process.env, GOTELEMETRY: 'off' };
+  const goEnv = minimalChildEnv(process.env);
 
   const compileAdapters = async () => {
     await execFileAsync(process.execPath, ['scripts/compile-adapters.mjs'], {
       cwd: join(repoRoot, 'hub'),
+      env: goEnv,
       timeout: 120_000,
       maxBuffer: 16 * 1024 * 1024,
     });
@@ -1113,6 +1220,7 @@ function createRuntimeDeps(repoRoot, { goBin, hubUrl, token, cliBin }) {
   const checkSecretRedactor = async () => {
     await execFileAsync(process.execPath, ['hub/scripts/fixture-secret-redactor.mjs'], {
       cwd: repoRoot,
+      env: goEnv,
       timeout: 60_000,
       maxBuffer: 8 * 1024 * 1024,
     });
@@ -1122,6 +1230,7 @@ function createRuntimeDeps(repoRoot, { goBin, hubUrl, token, cliBin }) {
     try {
       const { stdout } = await execFileAsync(binPath, ['scrape', '--json', url], {
         cwd: repoRoot,
+        env: goEnv,
         encoding: 'utf8',
         timeout: 35_000,
         maxBuffer: 8 * 1024 * 1024,

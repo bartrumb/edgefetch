@@ -105,6 +105,41 @@ export const SECRET_PATTERNS = [
     regex: /\bpub(?!REDACTED)[0-9a-f]{32}\b/g,
     redact: (m) => padToLength('pubREDACTED', m.length),
   },
+  {
+    name: 'shopify_storefront_token',
+    regex: /((?:\\?["'])?(?:X-Shopify-Storefront-Access-Token|storefrontAccessToken)(?:\\?["'])?\s*[:=]\s*\\?["'])(?!REDACTED)[0-9a-f]{32}(\\?["'])/gi,
+    redact: (m) =>
+      m.replace(/((?:\\?["'])?(?:X-Shopify-Storefront-Access-Token|storefrontAccessToken)(?:\\?["'])?\s*[:=]\s*\\?["'])([0-9a-f]{32})(\\?["'])/i, (_, pre, key, post) => `${pre}${padToLength('REDACTED', key.length)}${post}`),
+  },
+  {
+    name: 'constructor_io_key',
+    regex: /\bkey_(?!REDACTED)[0-9A-Za-z]{16}\b/g,
+    redact: (m) => padToLength('key_REDACTED', m.length),
+  },
+  {
+    name: 'powerreviews_api_key',
+    regex: /((?:\\?["'])?pr_api_key(?:\\?["'])?\s*[:=]\s*\\?["'])(?!REDACTED)[0-9a-f-]{32,36}(\\?["'])/gi,
+    redact: (m) =>
+      m.replace(/((?:\\?["'])?pr_api_key(?:\\?["'])?\s*[:=]\s*\\?["'])([0-9a-f-]{32,36})(\\?["'])/i, (_, pre, key, post) => `${pre}${padToLength('REDACTED', key.length)}${post}`),
+  },
+  {
+    name: 'builder_io_api_key',
+    regex: /((?:[?&]|\\?["'])apiKey(?:\\?["'])?\s*[:=]\s*(?:\\?["'])?)(?!REDACTED|YOUR_API_KEY)(?=[0-9a-f]{32}\b)[0-9a-f]{32}/gi,
+    redact: (m) =>
+      m.replace(/([0-9a-f]{32})$/i, (key) => padToLength('REDACTED', key.length)),
+  },
+  {
+    name: 'bazaarvoice_passkey',
+    regex: /([?&]passkey=)(?!REDACTED|YOUR_API_KEY)[0-9A-Za-z]{20,40}\b/gi,
+    redact: (m) =>
+      m.replace(/([?&]passkey=)([0-9A-Za-z]{20,40})$/i, (_, pre, key) => `${pre}${padToLength('REDACTED', key.length)}`),
+  },
+  {
+    name: 'algolia_api_key_header',
+    regex: /((?:\\?["'])?X-Algolia-API-Key(?:\\?["'])?\s*[:=]\s*\\?["'])(?!REDACTED)[0-9a-f]{32}(\\?["'])/gi,
+    redact: (m) =>
+      m.replace(/((?:\\?["'])?X-Algolia-API-Key(?:\\?["'])?\s*[:=]\s*\\?["'])([0-9a-f]{32})(\\?["'])/i, (_, pre, key, post) => `${pre}${padToLength('REDACTED', key.length)}${post}`),
+  },
 ];
 
 export function redactFixtureSecrets(inputText) {

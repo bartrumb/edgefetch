@@ -27,6 +27,9 @@ export async function handleConnectorTest(c: AdminSessionContext): Promise<Respo
     }>('mcp_connector_test', { mode: 'open', form, selfHost });
     if (opened.refusal) return adminJson(opened.refusal.body, opened.refusal.status);
     if (opened.savedRef) return retest(c, opened.sent, opened.savedRef);
+    if (c.session.role !== 'owner') {
+      return adminJson({ ok: false, error: 'forbidden_role', message: 'Only the hub owner can test arbitrary unsaved MCP URLs.' }, 403);
+    }
 
     const { remoteUrl, remoteOrigin, transport, secret } = opened.server;
     return testReply({ remoteOrigin }, await testAndListRemoteMcpTools({ remoteUrl, transport, secret, fetchFn: safeFetch, selfHost }));

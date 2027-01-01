@@ -37,7 +37,8 @@ func TestRenderedPageStatus(t *testing.T) {
 	}
 }
 
-// chromeReporting is a DevTools endpoint with one page, and returns its address.
+// chromeReporting is a DevTools endpoint with one page, and returns its address. Its page world reports no navigation
+// timing; its isolated world (execution context 42) does.
 func chromeReporting(t *testing.T, event, timing int) string {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		conn, err := websocket.Accept(w, r, nil)
@@ -76,7 +77,11 @@ func chromeReporting(t *testing.T, event, timing int) string {
 			case "Runtime.evaluate":
 				result["result"] = map[string]any{"value": `{"url":"http://docs.example.com/a","html":"<html><body><main><h1>Guide</h1><p>How to look after a widget.</p></main></body></html>"}`}
 				if strings.Contains(string(raw), "responseStatus") {
-					result["result"] = map[string]any{"value": timing}
+					// The page's own scripts can replace `performance`, so only the isolated world is asked.
+					result["result"] = map[string]any{"value": 0}
+					if strings.Contains(string(raw), `"contextId":42`) {
+						result["result"] = map[string]any{"value": timing}
+					}
 				}
 			}
 			send(map[string]any{"id": req.ID, "result": result})

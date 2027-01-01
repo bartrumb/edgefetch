@@ -43,6 +43,11 @@ const (
 	MaxNuxtDataObjects        = 200
 	MaxNuxtDataDerefDepth     = 4
 	MaxNuxtDataFlatArrayItems = 16384
+	// MaxNuxtDataMapKeys caps the keys hydrated from one object, as the 32-element cut does for a list.
+	MaxNuxtDataMapKeys = 256
+	// MaxNuxtDataHydratedNodes is the budget of values one payload may hydrate into, over all of its objects. Entries
+	// refer to each other by index, so without it a payload of a few hundred bytes can expand to gigabytes.
+	MaxNuxtDataHydratedNodes = 200_000
 )
 
 // readJSONLdNamed evaluates one entry: every visited node whose `@type` contains a wanted type, in visit order.
@@ -542,7 +547,8 @@ func ValidateHTMLScriptState(hs *HTMLSourceSpec, scope string) string {
 }
 
 // readNuxtDataObjects decodes a Nuxt 3 / devalue flat-indexed JSON array inside `<script id="...">` into a slice of
-// dereferenced object maps (`<= MaxNuxtDataObjects`).
+// dereferenced object maps (`<= MaxNuxtDataObjects`). An entry that refers back to one of its own ancestors reads as
+// nil, and a payload that needs more than MaxNuxtDataHydratedNodes values yields nothing, like one that does not parse.
 func readNuxtDataObjects(body string, spec HTMLNuxtDataSpec) []any {
 	out := make([]any, 0)
 	scriptID := strings.TrimSpace(spec.ScriptID)
@@ -646,16 +652,30 @@ func readNuxtDataObjects(body string, spec HTMLNuxtDataSpec) []any {
 			return false
 		}
 	}
+	budget := MaxNuxtDataHydratedNodes
+	overBudget := false
+	spend := func(n int) bool {
+		if overBudget || n > budget {
+			overBudget = true
+			return false
+		}
+		budget -= n
+		return true
+	}
+	onPath := make(map[int]bool, MaxNuxtDataDerefDepth+1)
 	var resolveAt func(idx int, depth int) any
 	var hydrateValue func(val any, depth int) any
 	resolveAt = func(idx int, depth int) any {
-		if idx < 0 || idx >= len(arr) || depth > MaxNuxtDataDerefDepth {
+		if idx < 0 || idx >= len(arr) || depth > MaxNuxtDataDerefDepth || onPath[idx] {
 			return nil
 		}
-		return hydrateValue(arr[idx], depth)
+		onPath[idx] = true
+		res := hydrateValue(arr[idx], depth)
+		delete(onPath, idx)
+		return res
 	}
 	hydrateValue = func(val any, depth int) any {
-		if val == nil || depth > MaxNuxtDataDerefDepth {
+		if val == nil || depth > MaxNuxtDataDerefDepth || !spend(1) {
 			return nil
 		}
 		switch tv := val.(type) {
@@ -686,8 +706,16 @@ func readNuxtDataObjects(body string, spec HTMLNuxtDataSpec) []any {
 			if depth == MaxNuxtDataDerefDepth {
 				return nil
 			}
-			res := make(map[string]any, len(tv))
-			for _, k := range sortedMapKeys(tv) {
+			// The whole key set is charged, not only the keys kept, because sorting it is work done per visit.
+			if !spend(len(tv)) {
+				return nil
+			}
+			keys := sortedMapKeys(tv)
+			if len(keys) > MaxNuxtDataMapKeys {
+				keys = keys[:MaxNuxtDataMapKeys]
+			}
+			res := make(map[string]any, len(keys))
+			for _, k := range keys {
 				fv := tv[k]
 				if elemIdx, okIdx := idxOf(fv); okIdx {
 					res[k] = resolveAt(elemIdx, depth+1)
@@ -700,10 +728,13 @@ func readNuxtDataObjects(body string, spec HTMLNuxtDataSpec) []any {
 			return nil
 		}
 	}
-	unwrap := func(val any) any {
+	// unwrapAt also reports the index of the entry it ended on (-1 when val was given inline).
+	unwrapAt := func(val any) (any, int) {
+		at := -1
 		for steps := 0; steps < 8; steps++ {
 			if idx, okIdx := idxOf(val); okIdx {
 				val = arr[idx]
+				at = idx
 				continue
 			}
 			if tv, okArr := val.([]any); okArr && len(tv) == 2 {
@@ -714,10 +745,23 @@ func readNuxtDataObjects(body string, spec HTMLNuxtDataSpec) []any {
 			}
 			break
 		}
-		return val
+		return val, at
+	}
+	// hydrateObject hydrates the entry at idx (or an inline object when idx is -1) as one result object.
+	hydrateObject := func(m map[string]any, idx int) {
+		if idx >= 0 {
+			onPath[idx] = true
+			defer delete(onPath, idx)
+		}
+		if hydrated, okM := hydrateValue(m, 0).(map[string]any); okM && len(hydrated) > 0 {
+			out = append(out, hydrated)
+		}
 	}
 	if rootPath := strings.TrimSpace(spec.Path); rootPath != "" {
-		cur := unwrap(arr[0])
+		cur, curAt := unwrapAt(arr[0])
+		if curAt < 0 {
+			curAt = 0
+		}
 		for _, seg := range strings.Split(rootPath, ".") {
 			seg = strings.TrimSpace(seg)
 			if seg == "" {
@@ -731,7 +775,7 @@ func readNuxtDataObjects(body string, spec HTMLNuxtDataSpec) []any {
 			if !exists {
 				return out
 			}
-			cur = unwrap(next)
+			cur, curAt = unwrapAt(next)
 		}
 		switch tv := cur.(type) {
 		case []any:
@@ -739,22 +783,22 @@ func readNuxtDataObjects(body string, spec HTMLNuxtDataSpec) []any {
 				if len(out) >= maxObjs {
 					break
 				}
-				m, isMap := unwrap(elem).(map[string]any)
+				val, at := unwrapAt(elem)
+				m, isMap := val.(map[string]any)
 				if !isMap || len(m) == 0 {
 					continue
 				}
-				if hydrated, okM := hydrateValue(m, 0).(map[string]any); okM && len(hydrated) > 0 {
-					out = append(out, hydrated)
-				}
+				hydrateObject(m, at)
 			}
 		case map[string]any:
-			if hydrated, okM := hydrateValue(tv, 0).(map[string]any); okM && len(hydrated) > 0 {
-				out = append(out, hydrated)
-			}
+			hydrateObject(tv, curAt)
+		}
+		if overBudget {
+			return make([]any, 0)
 		}
 		return out
 	}
-	for _, entry := range arr {
+	for i, entry := range arr {
 		if len(out) >= maxObjs {
 			break
 		}
@@ -762,9 +806,10 @@ func readNuxtDataObjects(body string, spec HTMLNuxtDataSpec) []any {
 		if !isMap || len(m) == 0 {
 			continue
 		}
-		if hydrated, okM := hydrateValue(m, 0).(map[string]any); okM && len(hydrated) > 0 {
-			out = append(out, hydrated)
-		}
+		hydrateObject(m, i)
+	}
+	if overBudget {
+		return make([]any, 0)
 	}
 	return out
 }

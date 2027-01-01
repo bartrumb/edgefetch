@@ -1315,6 +1315,69 @@ func formatYAMLFrontmatterCard(rawMd, fallbackTitle string, hooks *SanitizerHook
 
 // ── MANDATORY STAGE 3 SANITIZER GATE (Fail-Closed Standalone + Hook Parity) ─────────────────────
 
+// MaxRecordKeyBytes caps sanitized record field keys, and MaxEmittedRecordBytes caps cumulative emitted record bytes.
+const (
+	MaxRecordKeyBytes     = 128
+	MaxEmittedRecordBytes = 2 << 20
+)
+
+// SanitizeRecordKey removes ASCII control and Unicode tag runes, rejects prototype keys, and truncates to MaxRecordKeyBytes on a UTF-8 boundary.
+func SanitizeRecordKey(k string) string {
+	var sb strings.Builder
+	sb.Grow(min(len(k), MaxRecordKeyBytes))
+	for _, r := range k {
+		if r < 0x20 || r == 0x7f || (r >= 0xE0000 && r <= 0xE007F) {
+			continue
+		}
+		if sb.Len()+utf8.RuneLen(r) > MaxRecordKeyBytes {
+			break
+		}
+		sb.WriteRune(r)
+	}
+	clean := strings.TrimSpace(sb.String())
+	if clean == "" || clean == "__proto__" || clean == "constructor" || clean == "prototype" {
+		return ""
+	}
+	return clean
+}
+
+func estimateRecordBytes(v any) int {
+	switch tv := v.(type) {
+	case string:
+		return len(tv)
+	case defaultEmptyString:
+		return len(tv)
+	case multilineRecordString:
+		return len(tv)
+	case []any:
+		n := 16
+		for _, el := range tv {
+			n += estimateRecordBytes(el)
+		}
+		return n
+	case defaultEmptyArray:
+		n := 16
+		for _, el := range tv {
+			n += estimateRecordBytes(el)
+		}
+		return n
+	case map[string]any:
+		n := 16
+		for k, el := range tv {
+			n += len(k) + estimateRecordBytes(el) + 8
+		}
+		return n
+	case defaultEmptyMap:
+		n := 16
+		for k, el := range tv {
+			n += len(k) + estimateRecordBytes(el) + 8
+		}
+		return n
+	default:
+		return 16
+	}
+}
+
 func sanitizeEmittedDocument(doc *Document, hooks *SanitizerHooks) (*Document, bool) {
 	if doc == nil {
 		return nil, false
@@ -1325,8 +1388,28 @@ func sanitizeEmittedDocument(doc *Document, hooks *SanitizerHooks) (*Document, b
 	doc.PublishedTime = sanitizeMetaField(doc.PublishedTime, hooks)
 	doc.NextCursor = sanitizeMetaField(doc.NextCursor, hooks)
 	doc.Markdown = sanitizeMarkdownBody(doc.Markdown, hooks)
-	for _, rec := range doc.Records {
-		for k, v := range rec {
+	totalRecBytes := 0
+	keepRecords := len(doc.Records)
+	for ri, rec := range doc.Records {
+		keys := make([]string, 0, len(rec))
+		for k := range rec {
+			keys = append(keys, k)
+		}
+		for _, k := range keys {
+			v := rec[k]
+			ck := SanitizeRecordKey(k)
+			if ck == "" {
+				delete(rec, k)
+				continue
+			}
+			if ck != k {
+				delete(rec, k)
+				if _, exists := rec[ck]; exists {
+					continue
+				}
+				k = ck
+				rec[k] = v
+			}
 			switch tv := v.(type) {
 			case string:
 				if tv != "" {
@@ -1371,6 +1454,15 @@ func sanitizeEmittedDocument(doc *Document, hooks *SanitizerHooks) (*Document, b
 				}
 			}
 		}
+		recBytes := estimateRecordBytes(rec)
+		if totalRecBytes+recBytes > MaxEmittedRecordBytes {
+			keepRecords = ri
+			break
+		}
+		totalRecBytes += recBytes
+	}
+	if keepRecords < len(doc.Records) {
+		doc.Records = doc.Records[:keepRecords]
 	}
 	if doc.Pagination != nil && doc.Pagination.NextURL != "" {
 		cleanNext := strings.TrimSpace(doc.Pagination.NextURL)

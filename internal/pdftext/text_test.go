@@ -240,6 +240,28 @@ func TestWorkAndOutputBounds(t *testing.T) {
 			raw:  []byte("1 1e30 <<>>"),
 		})
 	})
+
+	t.Run("inline image ID without EI stops and inline font dicts are cached", func(t *testing.T) {
+		raw := []byte("BT /F1 10 Tf BI /W 1 ID " + strings.Repeat("x", 256))
+		f := &file{objs: map[int]any{}, budget: newParseBudget(context.Background(), len(raw))}
+		r := &reader{file: f, ctx: context.Background(), fonts: map[any]*font{}}
+		r.run(raw, nil, state{ctm: identity, scale: 1}, 0)
+		if f.budget.scannedBytes < 256 {
+			t.Fatalf("expected inline image scan to charge budget, got %d", f.budget.scannedBytes)
+		}
+
+		inline := dict{"Type": name("Font"), "Subtype": name("Type1"), "BaseFont": name("Helvetica")}
+		ft1 := r.font(inline)
+		ft2 := r.font(inline)
+		if ft1 == nil || ft1 != ft2 {
+			t.Fatalf("expected inline font dict to be cached: %p vs %p", ft1, ft2)
+		}
+
+		longGlyph := strings.Repeat("A_", 40) + "B"
+		if got := glyphText(longGlyph); len(got) > 8 {
+			t.Fatalf("expected glyphText underscore split capped at 8 segments, got %q", got)
+		}
+	})
 }
 
 func FuzzText(f *testing.F) {

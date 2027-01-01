@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"math"
+	"reflect"
 	"slices"
 	"strings"
 	"unicode/utf8"
@@ -316,28 +317,52 @@ func (r *reader) run(content []byte, res dict, st state, depth int) {
 			}
 		case "ID": // the bytes of an inline picture follow
 			if j := bytes.Index(l.b[l.i:], []byte("EI")); j >= 0 {
+				if !r.file.budget.chargeBytes(j + 2) {
+					l.i = len(l.b)
+					return
+				}
 				l.i += j + 2
-				for l.i < len(l.b) && (!isSpace(l.b[l.i]) || !isSpace(l.b[l.i-3])) {
-					if j = bytes.Index(l.b[l.i:], []byte("EI")); j < 0 {
+				for l.i < len(l.b) && (!isSpace(l.b[l.i]) || l.i < 3 || !isSpace(l.b[l.i-3])) {
+					j = bytes.Index(l.b[l.i:], []byte("EI"))
+					if j < 0 || !r.file.budget.chargeBytes(j+2) {
+						l.i = len(l.b)
 						return
 					}
 					l.i += j + 2
 				}
+			} else {
+				_ = r.file.budget.chargeBytes(len(l.b) - l.i)
+				l.i = len(l.b)
+				return
 			}
 		}
 		args = args[:0]
 	}
 }
 
+const maxCachedFonts = 256
+
 func (r *reader) font(v any) *font {
-	key, ok := v.(ref)
-	if !ok {
+	var key any
+	switch t := v.(type) {
+	case ref:
+		key = t
+	case dict:
+		if t == nil {
+			return nil
+		}
+		key = reflect.ValueOf(t).Pointer()
+	default:
 		return r.file.font(v)
 	}
-	if r.fonts[key] == nil {
-		r.fonts[key] = r.file.font(v)
+	if ft, ok := r.fonts[key]; ok {
+		return ft
 	}
-	return r.fonts[key]
+	ft := r.file.font(v)
+	if len(r.fonts) < maxCachedFonts {
+		r.fonts[key] = ft
+	}
+	return ft
 }
 
 func (r *reader) stopped() bool {

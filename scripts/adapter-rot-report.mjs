@@ -52,6 +52,12 @@ export function computeRotDiff(baseline, current) {
   };
 }
 
+/**
+ * Makes a value safe to print in a GitHub issue or pull request body: no HTML, link, image, table or code markup,
+ * no link GitHub would create by itself (a scheme, `www.`, `mailto:`), no @mention and no #reference. Text read
+ * from a page or a tool answer can sit directly after a letter, digit or underscore, so nothing here depends on a
+ * word boundary.
+ */
 export function sanitizeReportText(value) {
   return String(value ?? '')
     .replace(/[\u0000-\u001f\u007f]+/g, ' ')
@@ -67,41 +73,52 @@ export function sanitizeReportText(value) {
     .replace(/\(/g, '&#40;')
     .replace(/\)/g, '&#41;')
     .replace(/\|/g, '&#124;')
-    .replace(/\b(https?):\/\//gi, '$1&#58;//')
-    .replace(/\bwww\./gi, 'www&#46;')
-    .replace(/\bGH-(\d+)\b/gi, 'GH&#45;$1');
+    .replace(/:\/\//g, '&#58;//')
+    .replace(/(mailto|xmpp):/gi, '$1&#58;')
+    .replace(/www\./gi, 'www&#46;')
+    .replace(/GH-(\d)/gi, 'GH&#45;$1');
+}
+
+/** Prints a value from a sweep or repair report as inline code. */
+export function reportCode(value) {
+  return `\`${sanitizeReportText(value)}\``;
+}
+
+function reportCount(value) {
+  const n = Number(value ?? 0);
+  return Number.isFinite(n) ? String(n) : '0';
 }
 
 function formatDetailLine(id, details) {
   const d = details?.[id];
-  if (!d) return `- \`${id}\``;
+  if (!d) return `- ${reportCode(id)}`;
   const parts = [];
-  if (d.to) parts.push(`to=${d.to}`);
-  if (d.outcome) parts.push(`outcome=${d.outcome}`);
-  if (d.status) parts.push(`status=${d.status}`);
+  if (d.to) parts.push(`to=${sanitizeReportText(d.to)}`);
+  if (d.outcome) parts.push(`outcome=${sanitizeReportText(d.outcome)}`);
+  if (d.status) parts.push(`status=${sanitizeReportText(d.status)}`);
   if (d.extractorId) parts.push(`extractorId=${sanitizeReportText(d.extractorId)}`);
   if (d.title) parts.push(`title=${JSON.stringify(sanitizeReportText(d.title))}`);
   if (d.problem) parts.push(`problem=${JSON.stringify(sanitizeReportText(d.problem))}`);
   if (d.workingFallbackUrl) parts.push(`workingFallbackUrl=${JSON.stringify(sanitizeReportText(d.workingFallbackUrl))}`);
   const suffix = d.upstreamOutage ? ' [upstream 5xx/timeout outage]' : '';
-  return parts.length > 0 ? `- \`${id}\` — ${parts.join(', ')}${suffix}` : `- \`${id}\`${suffix}`;
+  return parts.length > 0 ? `- ${reportCode(id)} — ${parts.join(', ')}${suffix}` : `- ${reportCode(id)}${suffix}`;
 }
 
 export function renderMarkdownReport(diff, runUrl = '', mode = 'cli') {
   const s = diff.summary || {};
   const viaLabel = mode === 'hub' ? 'via EdgeFetch Hub (residential nodes)' : 'via local CLI';
   const lines = [
-    `## Weekly Automated Adapter Live Health Report (${diff.checkedAt})`,
+    `## Weekly Automated Adapter Live Health Report (${sanitizeReportText(diff.checkedAt)})`,
     '',
-    `Probed **${diff.total}** declarative adapters ${viaLabel} under default keyless settings (\`extractorId === adapter.id\` required).`,
+    `Probed **${reportCount(diff.total)}** declarative adapters ${viaLabel} under default keyless settings (\`extractorId === adapter.id\` required).`,
     '',
     '| Status | Count |',
     '|---|---:|',
-    `| \`works\` | ${s.works ?? 0} |`,
-    `| \`needs_key\` | ${s.needs_key ?? 0} |`,
-    `| \`blocked_by_site\` | ${s.blocked_by_site ?? 0} |`,
-    `| \`robots\` | ${s.robots ?? 0} |`,
-    `| \`broken\` | ${s.broken ?? 0} |`,
+    `| \`works\` | ${reportCount(s.works)} |`,
+    `| \`needs_key\` | ${reportCount(s.needs_key)} |`,
+    `| \`blocked_by_site\` | ${reportCount(s.blocked_by_site)} |`,
+    `| \`robots\` | ${reportCount(s.robots)} |`,
+    `| \`broken\` | ${reportCount(s.broken)} |`,
     '',
   ];
   if (diff.regressions.length > 0) {
@@ -113,7 +130,7 @@ export function renderMarkdownReport(diff, runUrl = '', mode = 'cli') {
   }
   if (diff.recoveries.length > 0) {
     lines.push(`### Recoveries (\`broken\` -> \`works\`, ${diff.recoveries.length})`, '');
-    for (const id of diff.recoveries) lines.push(`- \`${id}\``);
+    for (const id of diff.recoveries) lines.push(`- ${reportCode(id)}`);
     lines.push('');
   }
   if (diff.robots?.length > 0) {

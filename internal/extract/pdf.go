@@ -89,7 +89,8 @@ func ReadPDF(ctx context.Context, pdfBytes []byte, opts PDFReadOptions) (text st
 	return text, false, err
 }
 
-// PDFInfoTitle returns the document /Title from the PDF trailer /Info dictionary when present and non-stub.
+// PDFInfoTitle returns the document /Title from the PDF trailer /Info dictionary when present and non-stub. The string
+// is the file author's, so it is cleaned like any scraped title: no raw '<', no link syntax, no control characters.
 func PDFInfoTitle(ctx context.Context, pdfBytes []byte) (title string) {
 	if !IsPDFBytes(pdfBytes) || len(pdfBytes) > 8<<20 {
 		return ""
@@ -105,7 +106,7 @@ func PDFInfoTitle(ctx context.Context, pdfBytes []byte) (title string) {
 	if len(t) < 3 || !strings.Contains(t, " ") {
 		return ""
 	}
-	return truncateUTF8Safe(t, 240)
+	return SanitizeScrapedMetadataField(t, 240)
 }
 
 // PDFFileInfoTitle returns the document /Title from a PDF file's /Info dictionary when the file is at most 8 MiB.

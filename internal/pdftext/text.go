@@ -32,47 +32,124 @@ func PagedText(ctx context.Context, b []byte, maxPages int) (text string, more b
 	return readText(ctx, b, maxPages, "\n\n\f")
 }
 
-// InfoTitle returns the PDF trailer /Info dictionary's /Title string when present and readable.
+const (
+	maxInfoTitleRawBytes = 4096 // of the stored string that are decoded
+	maxInfoTitleBytes    = 1024 // of the decoded title that are returned
+)
+
+// InfoTitle returns the PDF trailer /Info dictionary's /Title string when present and readable: decoded to UTF-8,
+// on one line, without control characters.
 func InfoTitle(ctx context.Context, b []byte) string {
 	f := parse(ctx, b)
 	if ctx.Err() != nil || f.locked || f.info == nil {
 		return ""
 	}
-	raw, ok := f.dict(f.info)["Title"].([]byte)
+	raw, ok := f.get(f.dict(f.info)["Title"]).([]byte)
 	if !ok || len(raw) == 0 {
 		return ""
 	}
-	if len(raw) > 1024 {
-		raw = raw[:1024]
-	}
-	if len(raw) >= 2 && raw[0] == 0xfe && raw[1] == 0xff {
-		raw = raw[2:]
-		if len(raw)%2 == 1 {
-			raw = raw[:len(raw)-1]
-		}
-		var sb strings.Builder
-		for i := 0; i+1 < len(raw); i += 2 {
-			r := rune(uint16(raw[i])<<8 | uint16(raw[i+1]))
-			if r >= 0xd800 && r <= 0xdbff && i+3 < len(raw) {
-				lo := rune(uint16(raw[i+2])<<8 | uint16(raw[i+3]))
-				if lo >= 0xdc00 && lo <= 0xdfff {
-					r = 0x10000 + ((r - 0xd800) << 10) + (lo - 0xdc00)
-					i += 2
-				}
+	title := strings.Join(strings.Fields(decodeTextString(raw)), " ")
+	if len(title) > maxInfoTitleBytes {
+		title = title[:maxInfoTitleBytes]
+		// Drop the bytes of a rune that the cut split.
+		for len(title) > 0 {
+			if r, size := utf8.DecodeLastRuneInString(title); r != utf8.RuneError || size != 1 {
+				break
 			}
-			sb.WriteRune(r)
+			title = title[:len(title)-1]
 		}
-		return strings.Join(strings.Fields(sb.String()), " ")
+		title = strings.TrimSpace(title)
 	}
-	if utf8.Valid(raw) {
-		return strings.Join(strings.Fields(string(raw)), " ")
+	return title
+}
+
+// decodeTextString decodes a PDF text string: UTF-16 or UTF-8 when it starts with that encoding's byte order mark,
+// otherwise UTF-8 when the bytes are valid UTF-8 (what many writers store without a mark), otherwise
+// PDFDocEncoding. Control characters and unpaired surrogates are left out; line breaks and tabs become spaces.
+func decodeTextString(raw []byte) string {
+	cut := len(raw) > maxInfoTitleRawBytes
+	if cut {
+		raw = raw[:maxInfoTitleRawBytes]
 	}
 	var sb strings.Builder
 	sb.Grow(len(raw))
-	for _, c := range raw {
-		sb.WriteRune(rune(c))
+	write := func(r rune) {
+		switch {
+		case r == '\t' || r == '\n' || r == '\r' || r == '\f':
+			sb.WriteByte(' ')
+		case r < 0x20 || (r >= 0x7f && r < 0xa0) || r == 0xfeff || r == utf8.RuneError || (r >= 0xd800 && r <= 0xdfff):
+		default:
+			sb.WriteRune(r)
+		}
 	}
-	return strings.Join(strings.Fields(sb.String()), " ")
+	bigEndian := len(raw) >= 2 && raw[0] == 0xfe && raw[1] == 0xff
+	switch {
+	case bigEndian || (len(raw) >= 2 && raw[0] == 0xff && raw[1] == 0xfe):
+		unit := func(i int) rune {
+			if bigEndian {
+				return rune(raw[i])<<8 | rune(raw[i+1])
+			}
+			return rune(raw[i+1])<<8 | rune(raw[i])
+		}
+		for i := 2; i+1 < len(raw); i += 2 {
+			r := unit(i)
+			if r >= 0xd800 && r <= 0xdbff && i+3 < len(raw) {
+				if lo := unit(i + 2); lo >= 0xdc00 && lo <= 0xdfff {
+					r = 0x10000 + (r-0xd800)<<10 + (lo - 0xdc00)
+					i += 2
+				}
+			}
+			write(r)
+		}
+	case len(raw) >= 3 && raw[0] == 0xef && raw[1] == 0xbb && raw[2] == 0xbf:
+		for _, r := range string(raw[3:]) {
+			write(r)
+		}
+	default:
+		text := raw
+		if cut {
+			// The cut may have split a rune; that alone must not make the string read as PDFDocEncoding.
+			for n := 0; n < utf8.UTFMax-1 && len(text) > 0; n++ {
+				if r, size := utf8.DecodeLastRune(text); r != utf8.RuneError || size != 1 {
+					break
+				}
+				text = text[:len(text)-1]
+			}
+		}
+		if utf8.Valid(text) {
+			for _, r := range string(text) {
+				write(r)
+			}
+			break
+		}
+		for _, c := range raw {
+			write(pdfDocRune(c))
+		}
+	}
+	return sb.String()
+}
+
+// pdfDocHigh holds the PDFDocEncoding characters for the bytes 0x80 to 0xA0; 0x9F is not assigned.
+var pdfDocHigh = [...]rune{
+	0x2022, 0x2020, 0x2021, 0x2026, 0x2014, 0x2013, 0x0192, 0x2044, 0x2039, 0x203a, 0x2212, 0x2030, 0x201e, 0x201c, 0x201d, 0x2018,
+	0x2019, 0x201a, 0x2122, 0xfb01, 0xfb02, 0x0141, 0x0152, 0x0160, 0x0178, 0x017d, 0x0131, 0x0142, 0x0153, 0x0161, 0x017e, utf8.RuneError,
+	0x20ac,
+}
+
+// pdfDocLow holds the PDFDocEncoding accents for the bytes 0x18 to 0x1F.
+var pdfDocLow = [...]rune{0x02d8, 0x02c7, 0x02c6, 0x02d9, 0x02dd, 0x02db, 0x02da, 0x02dc}
+
+// pdfDocRune maps one PDFDocEncoding byte to its character. Other bytes are the same as in Latin-1.
+func pdfDocRune(c byte) rune {
+	switch {
+	case c >= 0x18 && c <= 0x1f:
+		return pdfDocLow[c-0x18]
+	case c >= 0x80 && c <= 0xa0:
+		return pdfDocHigh[c-0x80]
+	case c == 0xad:
+		return utf8.RuneError
+	}
+	return rune(c)
 }
 
 func readText(ctx context.Context, b []byte, maxPages int, pageBreak string) (text string, more bool, err error) {

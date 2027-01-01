@@ -78,7 +78,7 @@ interface ArtifactDocument {
 /** The text at `[start, end)` as callers may see it: a page that starts inside a Markdown fence opens it again. */
 function sliceOf(doc: ArtifactDocument, start: number, end: number): string {
   const slice = doc.text.slice(start, end);
-  return doc.format === 'markdown' ? cleanPage({ text: doc.text, checkpoints: doc.checkpoints ?? [] }, start, slice) : slice;
+  return doc.format === 'markdown' ? cleanPage({ text: doc.text, checkpoints: doc.checkpoints ?? [], isCutShort: doc.sourceTruncated }, start, slice) : slice;
 }
 
 interface Access {

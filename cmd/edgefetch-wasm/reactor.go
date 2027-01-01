@@ -435,13 +435,14 @@ func sanitizeSlice(payload json.RawMessage) (any, error) {
 		FullMD      string                            `json:"fullMd"`
 		SafeOffset  float64                           `json:"safeOffset"`
 		SliceInput  string                            `json:"sliceInput"`
+		Following   *string                           `json:"following"`
 		Checkpoints []extract.MarkdownSliceCheckpoint `json:"checkpoints"`
 	}
 	if err := json.Unmarshal(payload, &p); err != nil {
 		return nil, err
 	}
 	return map[string]any{
-		"out": extract.SanitizeMarkdownPageSliceUTF16(p.FullMD, max(0, clampInt32(p.SafeOffset)), p.SliceInput, false, p.Checkpoints),
+		"out": extract.SanitizeMarkdownPageSliceUTF16(p.FullMD, max(0, clampInt32(p.SafeOffset)), p.SliceInput, p.Following, false, p.Checkpoints),
 	}, nil
 }
 

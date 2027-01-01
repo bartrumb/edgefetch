@@ -1597,7 +1597,10 @@ func stashMarkdownInlineCodeSpansLinear(prose string, stash *[]string) string {
 			paraEnd = tickPos + nextSep
 		}
 		para := prose[paraStart:paraEnd]
-		if strings.IndexByte(para, '<') >= 0 || strings.IndexByte(para, '&') >= 0 || strings.Contains(para, ":::") {
+		// A backtick that a reader may take as part of a link title or label pairs differently there, so such a
+		// paragraph keeps no span out of the tag stripping below.
+		if (strings.IndexByte(para, '<') >= 0 || strings.IndexByte(para, '&') >= 0 || strings.Contains(para, ":::")) &&
+			!scanChunkCodeSpans(para).inLinkTail {
 			if modPara, paraChanged := stashMarkdownInlineCodeSpansPara(para, stash); paraChanged {
 				if !docChanged {
 					outDoc.Grow(nProse + 32)

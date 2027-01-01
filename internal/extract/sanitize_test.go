@@ -989,63 +989,12 @@ func stripSafeInlineCodeSpansForTest(prose string) string {
 			}
 		}
 		para := prose[pos:paraEnd]
-		if strings.IndexByte(para, '`') < 0 || isParagraphAmbiguousForCodeSpans(para) {
-			out.WriteString(para)
-		} else {
-			type btRun struct {
-				start, end, length int
-				escaped            bool
-			}
-			var runs []btRun
-			byLen := make(map[int][]int)
-			for i := 0; i < len(para); {
-				if para[i] != '`' {
-					i++
-					continue
-				}
-				end := i
-				for end < len(para) && para[end] == '`' {
-					end++
-				}
-				bs := 0
-				for k := i - 1; k >= 0 && para[k] == '\\'; k-- {
-					bs++
-				}
-				byLen[end-i] = append(byLen[end-i], len(runs))
-				runs = append(runs, btRun{start: i, end: end, length: end - i, escaped: bs%2 == 1})
-				i = end
-			}
-			cursors := make(map[int]int, len(byLen))
-			writePos := 0
-			for r := 0; r < len(runs); {
-				if runs[r].escaped {
-					r++
-					continue
-				}
-				idxs := byLen[runs[r].length]
-				cur := cursors[runs[r].length]
-				for cur < len(idxs) && idxs[cur] <= r {
-					cur++
-				}
-				cursors[runs[r].length] = cur
-				if cur >= len(idxs) {
-					r++
-					continue
-				}
-				closeIdx := idxs[cur]
-				cursors[runs[r].length] = cur + 1
-				spanText := para[runs[r].end:runs[closeIdx].start]
-				hasNL := strings.IndexByte(spanText, '\n') >= 0 || strings.IndexByte(spanText, '\r') >= 0
-				tableSplit := strings.IndexByte(spanText, '|') >= 0 && lineIsPipeTableAt(para, runs[r].start, runs[closeIdx].end)
-				if !hasNL && !tableSplit {
-					out.WriteString(para[writePos:runs[r].end])
-					out.WriteString(para[runs[closeIdx].start:runs[closeIdx].end])
-					writePos = runs[closeIdx].end
-				}
-				r = closeIdx + 1
-			}
-			out.WriteString(para[writePos:])
+		writePos := 0
+		for _, sp := range safeCodeSpansInChunk(para) {
+			out.WriteString(para[writePos:sp.openEnd])
+			writePos = sp.closeStart
 		}
+		out.WriteString(para[writePos:])
 		if sepEnd > paraEnd {
 			out.WriteString(prose[paraEnd:sepEnd])
 		}

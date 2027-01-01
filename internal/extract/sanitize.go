@@ -73,10 +73,9 @@ func SanitizeScrapedMarkdown(md string) string {
 // SanitizeMarkdown enforces the fail-closed Markdown sanitization contract:
 //   - Top-level CommonMark fenced code blocks (`0..3` spaces, zero tabs, zero open containers) preceded by a
 //     blank line or start of document keep raw content.
-//   - Outside those top-level fences and balanced single-line inline backtick code spans (paired across the
-//     paragraph per CommonMark §6.1, failing closed on any cross-line/unbalanced/ambiguous construct), EVERY
-//     residual `<` is escaped to `&lt;` and EVERY disallowed inline `](...)` or reference `[id]: ...` link
-//     destination is neutralized.
+//   - Outside those top-level fences and the inline code spans that every Markdown reader pairs the same way (see
+//     scanChunkCodeSpans; any other paragraph fails closed), EVERY residual `<` is escaped to `&lt;` and EVERY
+//     disallowed inline `](...)` or reference `[id]: ...` link destination is neutralized.
 //   - Runs in strictly O(N) linear time (<40ms on 7M `[` / 3.5M `](` / 2M `<`).
 func SanitizeMarkdown(md, baseURL string) string {
 	return SanitizeMarkdownWithOptions(md, baseURL, false)

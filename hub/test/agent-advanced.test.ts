@@ -1524,8 +1524,7 @@ test('agent jobs: storage, routing, every tool, webhooks, missing keys and cance
                     { id: 'tc2', type: 'function', function: { name: 'web_search', arguments: JSON.stringify({ query: 'edgefetch test', limit: 2 }) } },
                     { id: 'tc3', type: 'function', function: { name: 'search_jobs', arguments: JSON.stringify({ company: 'planetscale', title: 'Engineer', limit: 2, domains: ['boards.greenhouse.io'] }) } },
                     { id: 'tc4', type: 'function', function: { name: 'map_site', arguments: JSON.stringify({ url: 'https://example.com', limit: 5 }) } },
-                    { id: 'tc5', type: 'function', function: { name: 'interact_browser', arguments: JSON.stringify({ url: 'https://example.com/app', actions: [{ type: 'click', selector: '#go' }, { type: 'navigate', url: 'https://evil.test' }] }) } },
-                    { id: 'tc6', type: 'function', function: { name: 'search_collection', arguments: JSON.stringify({ query: 'Python', collectionId: 'col1' }) } },
+                      { id: 'tc5', type: 'function', function: { name: 'interact_browser', arguments: JSON.stringify({ url: 'https://example.com/app', actions: [{ type: 'click', selector: '#go' }, { type: 'navigate', url: 'https://evil.test' }] }) } },
                   ],
                 },
               },
@@ -1545,6 +1544,24 @@ test('agent jobs: storage, routing, every tool, webhooks, missing keys and cance
                   tool_calls: [
                     { id: 'tc7', type: 'function', function: { name: 'scrape_url', arguments: JSON.stringify({ url: 'https://registry.npmjs.org/once' }) } },
                     { id: 'tc8', type: 'function', function: { name: 'scrape_url', arguments: JSON.stringify({ url: 'https://example.com/blocked' }) } },
+                  ],
+                },
+              },
+            ],
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        );
+      }
+      if (llmTurn === 3) {
+        return new Response(
+          JSON.stringify({
+            choices: [
+              {
+                message: {
+                  role: 'assistant',
+                  content: null,
+                  tool_calls: [
+                    { id: 'tc6', type: 'function', function: { name: 'search_collection', arguments: JSON.stringify({ query: 'Python', collectionId: 'col1' }) } },
                   ],
                 },
               },
@@ -2040,7 +2057,6 @@ test('agent: rare paths', async () => {
                     tool_calls: [
                       { id: 'j1', type: 'function', function: { name: 'interact_browser', arguments: JSON.stringify({ url: 'https://fail-interact.example.com/app', actions: [null, { type: 123 }, { type: 'click', selector: '#b' }] }) } },
                       { id: 'j2', type: 'function', function: { name: 'search_jobs', arguments: JSON.stringify({ query: 'engineer' }) } },
-                      { id: 'j3', type: 'function', function: { name: 'search_collection', arguments: '{}' } },
                     ],
                   },
                 },
@@ -2058,6 +2074,42 @@ test('agent: rare paths', async () => {
     // Every tool failed and the budget is spent: there is nothing to answer from.
     assert.equal(errToolsRun2.status, 502);
     assert.match(errToolsRun2.kind === 'json' ? String((errToolsRun2.body as { error?: unknown }).error) : '', /^no_answer:/);
+
+    let scTurn = 0;
+    const emptyColRun = await startOrExecuteAgentCall({
+      payload: {
+        prompt: 'Empty search collection args',
+        maxPages: 1,
+        llm: { provider: 'openai', apiKey: 'sk-test', model: 'gpt-4o-mini' },
+      },
+      env: { SEARCH: searchDb as unknown as D1Database },
+      askNode: agentErrorOrCapturedNode,
+      tracer,
+      llmFetchFn: (async () => {
+        scTurn++;
+        if (scTurn === 1) {
+          return new Response(
+            JSON.stringify({
+              choices: [
+                {
+                  message: {
+                    role: 'assistant',
+                    content: null,
+                    tool_calls: [{ id: 'j3', type: 'function', function: { name: 'search_collection', arguments: '{}' } }],
+                  },
+                },
+              ],
+            }),
+            { status: 200, headers: { 'content-type': 'application/json' } },
+          );
+        }
+        return new Response(JSON.stringify({ choices: [{ message: { role: 'assistant', content: 'Ok' } }] }), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        });
+      }) as unknown as typeof fetch,
+    });
+    assert.equal(emptyColRun.status, 200);
 
     // Zero-key mode with schema (summary + sources) + non-Error string throw + SSE stream early cancel + cancelAgentRun on completed run
     const zeroKeySchemaRun = await startOrExecuteAgentCall({

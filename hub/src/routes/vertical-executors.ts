@@ -2,7 +2,7 @@
 import { findCompanyPlaces } from '../google-places';
 import { resolveOperatorUserAgent } from '../keyed-fetch';
 import { executeFederatedMcpQuery, type QueryMcpCallInput } from '../mcp-federation';
-import { mayCallServers } from '../oauth';
+import { getActiveCallerAuthContext, mayCallServers } from '../oauth';
 import { executeSalariesCall, type SalariesToolPayload } from '../salaries';
 import type { RouteContext } from './context';
 
@@ -71,10 +71,12 @@ export function makeVerticalExecutors(c: RouteContext, sourceLabel: string, call
   const { env, askNode, url, vaultStore, federationPolicyOpts, safePublicFetch } = c;
 
   // A connected Google Maps server is called for the caller, so that needs the scope for it.
+  const callerScopes = getActiveCallerAuthContext()?.scopes;
   const askConnected = mayCallServers()
     ? (input: QueryMcpCallInput) =>
         executeFederatedMcpQuery({
           userId: callerUserId,
+          ...(callerScopes !== undefined ? { scopes: callerScopes } : {}),
           input,
           vaultStore,
           ...federationPolicyOpts(),

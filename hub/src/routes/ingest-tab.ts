@@ -9,11 +9,53 @@ import { callCoreWasm } from '../wasm-bridge';
 import { callerRoute, refusal } from './caller-route';
 import type { RouteContext } from './context';
 
-const CORS = {
-  'access-control-allow-origin': '*',
-  'access-control-allow-methods': 'POST, OPTIONS',
-  'access-control-allow-headers': 'Authorization, Content-Type, X-API-Key, X-EdgeFetch-Clipper',
-};
+function parseAllowedExtensionIds(raw?: string): Set<string> {
+  const out = new Set<string>();
+  for (const part of (raw ?? '').split(/[\s,]+/)) {
+    const id = part.trim().toLowerCase();
+    if (id) out.add(id);
+  }
+  return out;
+}
+
+function isAllowedIngestOrigin(origin: string, allowedExtensionIds?: string): boolean {
+  let u: URL;
+  try {
+    u = new URL(origin);
+  } catch {
+    return false;
+  }
+  if (u.username || u.password || u.search || u.hash || (u.pathname && u.pathname !== '/')) return false;
+  // Reject explicit trailing path like "chrome-extension://id/" or "http://127.0.0.1:8787/"
+  if (origin.includes('?') || origin.includes('#') || origin.slice(`${u.protocol}//${u.host}`.length) !== '') return false;
+  if (u.protocol === 'chrome-extension:' || u.protocol === 'moz-extension:') {
+    if (!u.hostname || u.port) return false;
+    const allowed = parseAllowedExtensionIds(allowedExtensionIds);
+    return allowed.size === 0 || allowed.has(u.hostname.toLowerCase());
+  }
+  if (u.protocol === 'http:' || u.protocol === 'https:') {
+    const host = u.hostname.toLowerCase();
+    return host === '127.0.0.1' || host === 'localhost' || host === '::1' || host === '[::1]';
+  }
+  return false;
+}
+
+function ingestTabCors(request: Request, allowedExtensionIds?: string): Record<string, string> {
+  const headers: Record<string, string> = {
+    'access-control-allow-methods': 'POST, OPTIONS',
+    'access-control-allow-headers': 'Authorization, Content-Type, X-API-Key, Traceparent, X-EdgeFetch-Clipper',
+  };
+  const origin = (request.headers.get('origin') ?? '').trim();
+  if (!origin) {
+    headers['access-control-allow-origin'] = '*';
+    return headers;
+  }
+  headers.vary = 'Origin';
+  if (isAllowedIngestOrigin(origin, allowedExtensionIds)) {
+    headers['access-control-allow-origin'] = origin;
+  }
+  return headers;
+}
 
 interface TabRefusal {
   status: number;
@@ -44,7 +86,7 @@ interface TabFinished {
 }
 
 const ingest = callerRoute(
-  { path: '/v1/ingest-tab', methods: { POST: 'fetch' }, span: 'edgefetch.ingest_tab', maxBodyBytes: 4 * 1024 * 1024, ignoresCookies: true, cors: CORS },
+  { path: '/v1/ingest-tab', methods: { POST: 'fetch' }, span: 'edgefetch.ingest_tab', maxBodyBytes: 4 * 1024 * 1024, ignoresCookies: true },
   async ({ payload, userId, isPrivate }, { env }) => {
     const clipped = typeof payload.markdown === 'string' ? payload.markdown.trim() : '';
     const html = typeof payload.html === 'string' ? payload.html.trim() : '';
@@ -137,7 +179,13 @@ const ingest = callerRoute(
 
 export async function handleIngestTab(c: RouteContext): Promise<Response | null> {
   if (c.request.method === 'OPTIONS' && c.url.pathname === '/v1/ingest-tab') {
-    return new Response(null, { status: 204, headers: { ...CORS, 'cache-control': 'no-store' } });
+    const cors = ingestTabCors(c.request, c.env.EDGEFETCH_CLIPPER_EXTENSION_IDS);
+    return new Response(null, { status: 204, headers: { ...cors, 'cache-control': 'no-store' } });
   }
-  return ingest(c);
+  const res = await ingest(c);
+  if (!res) return null;
+  const cors = ingestTabCors(c.request, c.env.EDGEFETCH_CLIPPER_EXTENSION_IDS);
+  const headers = new Headers(res.headers);
+  for (const [k, v] of Object.entries(cors)) headers.set(k, v);
+  return new Response(res.body, { status: res.status, statusText: res.statusText, headers });
 }

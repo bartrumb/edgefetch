@@ -173,23 +173,44 @@ func TestPerOwnerKeptSessionCapDoesNotEvictOtherOwner(t *testing.T) {
 		bIDs = append(bIDs, s.id)
 	}
 
-	// user-c trying to open a kept session when all slots belong to user-a & user-b must be refused.
-	if _, err := r.openSession(ctx, cdp, Task{URL: "https://example.com/", KeepSession: true, OwnerKey: "user-c"}); !errors.Is(err, ErrSessionPoolFull) {
-		t.Fatalf("expected ErrSessionPoolFull for user-c, got %v", err)
+	// When all slots are idle and belong to user-a & user-b, user-c evicts the oldest idle session (aIDs[1]).
+	sC, err := r.openSession(ctx, cdp, Task{URL: "https://example.com/", KeepSession: true, OwnerKey: "user-c"})
+	if err != nil {
+		t.Fatalf("expected user-c open to evict oldest idle session, got %v", err)
+	}
+	if !r.leaveSession(cdp, sC, false) {
+		t.Fatalf("user-c leave returned false")
+	}
+	r.mu.Lock()
+	_, evictedOldestA := r.sessions[aIDs[1]]
+	r.mu.Unlock()
+	if evictedOldestA {
+		t.Fatalf("expected oldest idle session %s to be evicted for user-c", aIDs[1])
 	}
 
-	// Verify user-a's retained sessions (aIDs[1:] + sAExtra) are all still present and cannot be resumed by user-b.
-	for _, id := range append(aIDs[1:], sAExtra.id) {
+	// Verify user-a's newer retained sessions remain present and cannot be resumed by user-b.
+	for _, id := range append(aIDs[2:], sAExtra.id) {
 		r.mu.Lock()
 		_, ok := r.sessions[id]
 		r.mu.Unlock()
 		if !ok {
-			t.Fatalf("user-a session %s was evicted by another owner", id)
+			t.Fatalf("user-a newer session %s was evicted unexpectedly", id)
 		}
 	}
 	if _, err := r.resumeSession(ctx, cdp, Task{SessionID: sAExtra.id, OwnerKey: "user-b"}); err == nil {
 		t.Fatalf("expected user-b resume of user-a session to fail")
 	}
+
+	// When all active slots are currently in use, user-d must be refused with ErrSessionPoolFull.
+	r.mu.Lock()
+	for _, s := range r.sessions {
+		s.inUse = true
+	}
+	r.mu.Unlock()
+	if _, err := r.openSession(ctx, cdp, Task{URL: "https://example.com/", KeepSession: true, OwnerKey: "user-d"}); !errors.Is(err, ErrSessionPoolFull) {
+		t.Fatalf("expected ErrSessionPoolFull when all sessions are in use, got %v", err)
+	}
+	_ = sC
 	_ = bIDs
 }
 

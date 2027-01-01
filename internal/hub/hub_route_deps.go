@@ -57,6 +57,7 @@ func (w *hubWiring) routeDeps(bypassHosts []string) RouteDeps {
 	}
 	if s.colIndex != nil {
 		deps.IngestCollectionPage = s.ingestCollectionPage
+		deps.CheckCollectionQuota = s.checkCollectionQuota
 		deps.SearchCollection = s.searchCollection
 	}
 	// Web search works with or without a local collection index (a node answering forwarded requests has none).
@@ -212,6 +213,12 @@ func (s *Server) ingestCollectionPage(_ context.Context, doc CollectionDocInput)
 	stKey, disp := hubstore.ResolveCollectionKey(doc.OwnerID, isOwner, doc.CollectionID)
 	n, _ := s.colIndex.ReplacePageChunks(stKey, disp, doc.URL, doc.Title, doc.Markdown)
 	return n, nil
+}
+
+func (s *Server) checkCollectionQuota(ownerID, collectionID string, addChunks int, addBytes int64) bool {
+	isOwner := ownerID == "" || ownerID == "owner"
+	stKey, _ := hubstore.ResolveCollectionKey(ownerID, isOwner, collectionID)
+	return s.colIndex.CheckMemberQuota(stKey, addChunks, addBytes)
 }
 
 func (s *Server) searchCollection(_ context.Context, collectionID, query, ownerID string, limit int) ([]CollectionSearchHit, error) {

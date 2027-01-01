@@ -46,6 +46,8 @@ const (
 	MaxFailedCallbacks              = 10
 	MaxRegistrations                = 5
 	PendingClientProtectMs          = 15 * 60_000
+	ProtectedRecentOAuthClients     = 500
+	MaxStoredOAuthClients           = 4096
 	GlobalRegistrationWindowMs      = 60_000
 	MaxGlobalRegistrationsPerMinute = 1000
 	MaxRegistrationBodyBytes        = 16_384

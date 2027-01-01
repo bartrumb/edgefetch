@@ -1726,7 +1726,8 @@ test('tab ingest and the whole OAuth sign-in', async () => {
       },
     });
     assert.equal(preflightRes.status, 204);
-    assert.equal(preflightRes.headers.get('access-control-allow-origin'), '*');
+    assert.equal(preflightRes.headers.get('access-control-allow-origin'), 'chrome-extension://abcdefghijklmnopabcdefghijklmnop');
+    assert.equal(preflightRes.headers.get('vary'), 'Origin');
     assert.match(preflightRes.headers.get('access-control-allow-methods') ?? '', /POST/);
     assert.match(preflightRes.headers.get('access-control-allow-headers') ?? '', /Authorization/i);
 

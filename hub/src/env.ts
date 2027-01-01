@@ -24,6 +24,7 @@ export interface Env extends OptionalStorageBindings, OtelEnvConfig, BotAuthEnv,
   AGENT_TOKENS?: string;
   USER_AGENT?: string;
   ROBOTS_BYPASS_HOSTS?: string;
+  EDGEFETCH_CLIPPER_EXTENSION_IDS?: string;
   OAUTH_REDIRECT_ALLOWLIST?: string;
   SERPER_API_KEY?: string;
   BRAVE_API_KEY?: string;

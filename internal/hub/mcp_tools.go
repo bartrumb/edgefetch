@@ -14,6 +14,7 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/extract"
 	"github.com/bartrumb/edgefetch/v2/internal/mcpserver"
 	"github.com/bartrumb/edgefetch/v2/internal/otel"
+	"github.com/bartrumb/edgefetch/v2/internal/passages"
 	"github.com/bartrumb/edgefetch/v2/internal/websearch"
 )
 
@@ -119,7 +120,12 @@ func (h *RouteHandler) dispatchMCPTool(
 		if refusal := checkCollectionName(strField(args["collectionId"]), owner); refusal != nil {
 			return mcpReply(refusal.Status, refusal.Body())
 		}
-		hits := h.searchCollectionDocs(ctx, strField(args["collectionId"]), strField(args["query"]), owner, intField(args["limit"], 10, 1, 100))
+		var rawLimit *float64
+		if n := intField(args["limit"], 10, 1, 50); n > 0 {
+			f := float64(n)
+			rawLimit = &f
+		}
+		hits := h.searchCollectionDocs(ctx, strField(args["collectionId"]), strField(args["query"]), owner, passages.ClampSearchLimit(rawLimit))
 		return mcpReply(status, map[string]any{"via": "hub", "durationMs": time.Since(t0).Milliseconds(), "hits": hits})
 	case "fetch_url", "fetch_batch":
 		return h.fetchPagesForMCP(ctx, span, call.Name == "fetch_batch", args, hdr, p)

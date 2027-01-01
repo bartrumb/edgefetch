@@ -282,3 +282,37 @@ test('ingest-tab rate window, member search quota, webhook signing, connector st
   assert.equal(stepOut.maxPagesToStore, 2);
   assert.equal(stepOut.maxErrorsToStore, 50);
 });
+
+test('global registration failure bucket survives bucket spray and ingest-tab CORS restricts web origins', async () => {
+  const db = new DatabaseSync(':memory:');
+  db.exec(OAUTH_SQLITE_SCHEMA);
+  const store = createSqliteOAuthStore(makeSql(db), {});
+  const now = 1_700_000_000_000;
+  await store.recordAuthFailure('reg:__global__', now, 60_000, 1000);
+  for (let i = 0; i < 1200; i++) {
+    await store.recordAuthFailure(`ip:10.0.${Math.floor(i / 250)}.${i % 250}`, now, 600_000, 5);
+  }
+  const row = db.prepare("SELECT count FROM auth_failures WHERE bucket = 'reg:__global__'").get() as { count: number } | undefined;
+  assert.equal(row?.count, 1, 'reg:__global__ must survive auth_failures pruning');
+
+  const resWeb = await worker.fetch(
+    new Request('https://hub.example.com/v1/ingest-tab', {
+      method: 'OPTIONS',
+      headers: { origin: 'https://untrusted.example.org' },
+    }),
+    { CALLER_TOKEN: 't'.repeat(32) } as never,
+  );
+  assert.equal(resWeb.status, 204);
+  assert.equal(resWeb.headers.get('access-control-allow-origin'), null);
+  assert.equal(resWeb.headers.get('vary'), 'Origin');
+
+  const resExt = await worker.fetch(
+    new Request('https://hub.example.com/v1/ingest-tab', {
+      method: 'OPTIONS',
+      headers: { origin: 'chrome-extension://abcdefghijklmnopabcdefghijklmnop' },
+    }),
+    { CALLER_TOKEN: 't'.repeat(32), EDGEFETCH_CLIPPER_EXTENSION_IDS: 'abcdefghijklmnopabcdefghijklmnop' } as never,
+  );
+  assert.equal(resExt.status, 204);
+  assert.equal(resExt.headers.get('access-control-allow-origin'), 'chrome-extension://abcdefghijklmnopabcdefghijklmnop');
+});

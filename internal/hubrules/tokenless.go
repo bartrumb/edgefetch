@@ -67,6 +67,31 @@ func isBrowserExtensionOrigin(ou *url.URL, allowedIDs []string) bool {
 	return true
 }
 
+// IngestTabCORSHeaders returns CORS headers for /v1/ingest-tab: '*' when Origin is absent, or Origin reflection
+// (with Vary: Origin) solely for permitted browser extension origins or strict loopback http(s) origins.
+func IngestTabCORSHeaders(origin, allowedExtIDsRaw string) map[string]string {
+	out := map[string]string{
+		"Access-Control-Allow-Methods": "POST, OPTIONS",
+		"Access-Control-Allow-Headers": "Authorization, Content-Type, X-API-Key, Traceparent, X-EdgeFetch-Clipper",
+	}
+	trimmed := strings.TrimSpace(origin)
+	if trimmed == "" {
+		out["Access-Control-Allow-Origin"] = "*"
+		return out
+	}
+	out["Vary"] = "Origin"
+	allowedIDs := ParseAllowedExtensionIDs(allowedExtIDsRaw)
+	if IsBrowserExtensionOrigin(trimmed, allowedIDs) {
+		out["Access-Control-Allow-Origin"] = trimmed
+		return out
+	}
+	if u, err := url.Parse(trimmed); err == nil && (u.Scheme == "http" || u.Scheme == "https") &&
+		IsStrictLoopbackHostname(u.Hostname()) && u.User == nil && u.Path == "" && u.RawQuery == "" && u.Fragment == "" {
+		out["Access-Control-Allow-Origin"] = trimmed
+	}
+	return out
+}
+
 // IsStrictLoopbackHostname reports whether h is literally 127.0.0.1, localhost, or ::1 (optionally bracketed as [::1]).
 func IsStrictLoopbackHostname(h string) bool {
 	trimmed := strings.TrimSpace(h)

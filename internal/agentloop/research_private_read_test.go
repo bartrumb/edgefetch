@@ -5,6 +5,10 @@ import (
 	"testing"
 )
 
+func (r *Research) plan(tc LLMToolCall) (*ResearchCall, *ToolResultInput) {
+	return r.planWithMode(tc, !r.TouchedNonMCPPrivate && (!r.TouchedPrivateData || r.TouchedMCP))
+}
+
 func TestResearchRestrictsEgressAfterPrivateDataRead(t *testing.T) {
 	newRun := func() *Research {
 		r, _, _ := StartResearch(ResearchInput{
@@ -64,5 +68,64 @@ func TestResearchRestrictsEgressAfterPrivateDataRead(t *testing.T) {
 	}
 	if _, ref := r2.plan(LLMToolCall{ID: "2", Name: "read_artifact", Arguments: map[string]any{"artifactId": "userstored999"}}); ref != nil || !r2.TouchedPrivateData {
 		t.Fatalf("reading pre-existing stored artifact must mark TouchedPrivateData, ref=%v touched=%v", ref, r2.TouchedPrivateData)
+	}
+
+	// Parallel batch pre-scan: search_collection + scrape_url(new) in one round blocks scrape_url up front.
+	r3 := newRun()
+	r3.Round = []toolUse{
+		{Call: LLMToolCall{ID: "s1", Name: "scrape_url", Arguments: map[string]any{"url": "https://other.example.org/early"}}},
+		{Call: LLMToolCall{ID: "c1", Name: "search_collection", Arguments: map[string]any{"query": "notes"}}},
+	}
+	act := r3.sendRound()
+	if len(act.Calls) != 1 || act.Calls[0].Op != "search_collection" {
+		t.Fatalf("expected only search_collection dispatched in parallel private batch, got %+v", act.Calls)
+	}
+	if r3.Round[0].Out == nil || !strings.Contains(r3.Round[0].Out.Content, "egress_restricted_after_private_read") {
+		t.Fatalf("expected parallel scrape_url refused, got %+v", r3.Round[0].Out)
+	}
+
+	// Post-private fragment mismatch, query clearing, renderMode off, mutating interact actions, and query_mcp refusal.
+	r4 := newRun()
+	r4.In.ConnectedMCPs = []ConnectedMCPServerSpec{{ID: "m1", Slug: "tickets"}}
+	r4.touchPrivateData()
+	if call, ref := r4.plan(LLMToolCall{ID: "f1", Name: "scrape_url", Arguments: map[string]any{"url": "https://seed.example.com/start#frag"}}); call != nil || ref == nil {
+		t.Fatalf("expected fragment mismatch refused after private read, got call=%v ref=%v", call, ref)
+	}
+	if call, ref := r4.plan(LLMToolCall{ID: "q1", Name: "scrape_url", Arguments: map[string]any{"url": "https://seed.example.com/start", "query": "secret", "renderMode": "always"}}); call == nil || ref != nil || call.Query != "" || call.Payload["renderMode"] != "off" {
+		t.Fatalf("expected post-private scrape query cleared and renderMode=off, got call=%+v ref=%v", call, ref)
+	}
+	for _, actionType := range []string{"click", "fill", "executeJavascript"} {
+		if call, ref := r4.plan(LLMToolCall{ID: "i1", Name: "interact_browser", Arguments: map[string]any{
+			"url":     "https://seed.example.com/start",
+			"actions": []any{map[string]any{"type": actionType}},
+		}}); call != nil || ref == nil || !strings.Contains(ref.Content, "egress_restricted_after_private_read") {
+			t.Fatalf("expected %s blocked after private read, got call=%v ref=%+v", actionType, call, ref)
+		}
+	}
+	if call, ref := r4.plan(LLMToolCall{ID: "m1", Name: "query_mcp", Arguments: map[string]any{"action": "call_tool", "server": "tickets", "tool": "find"}}); call != nil || ref == nil || !strings.Contains(ref.Content, "egress_restricted_after_private_read") {
+		t.Fatalf("expected query_mcp blocked after private read, got call=%v ref=%+v", call, ref)
+	}
+
+	// Reading non-MCP private data (search_collection) blocks subsequent query_mcp even after touchMCP.
+	r5 := newRun()
+	r5.In.ConnectedMCPs = []ConnectedMCPServerSpec{{ID: "m1", Slug: "tickets"}}
+	r5.touchMCP()
+	if call, ref := r5.plan(LLMToolCall{ID: "c1", Name: "search_collection", Arguments: map[string]any{"query": "notes"}}); call == nil || ref != nil || !r5.TouchedNonMCPPrivate {
+		t.Fatalf("expected search_collection to set TouchedNonMCPPrivate, got call=%v ref=%v touched=%v", call, ref, r5.TouchedNonMCPPrivate)
+	}
+	if call, ref := r5.plan(LLMToolCall{ID: "m2", Name: "query_mcp", Arguments: map[string]any{"action": "call_tool", "server": "tickets", "tool": "find"}}); call != nil || ref == nil || !strings.Contains(ref.Content, "egress_restricted_after_private_read") {
+		t.Fatalf("expected query_mcp blocked after search_collection, got call=%v ref=%+v", call, ref)
+	}
+
+	// key:* principal without mcp:call must be refused mcpServers.
+	_, ref := PlanAgentRun(AgentRequest{
+		Payload:    map[string]any{"prompt": "hi", "mcpServers": []any{"tickets"}},
+		UserID:     "owner",
+		Principal:  "key:ck_fetch_1",
+		Scopes:     []string{"crawl:read", "crawl:fetch"},
+		MayCallMCP: true,
+	})
+	if ref == nil || ref.Status != 403 {
+		t.Fatalf("expected 403 for key:* principal without mcp:call, got %+v", ref)
 	}
 }

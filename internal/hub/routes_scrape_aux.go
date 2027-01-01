@@ -8,7 +8,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
-	"net/url"
 	"strings"
 	"time"
 
@@ -21,6 +20,7 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/hubrules"
 	"github.com/bartrumb/edgefetch/v2/internal/ingest"
 	"github.com/bartrumb/edgefetch/v2/internal/otel"
+	"github.com/bartrumb/edgefetch/v2/internal/passages"
 )
 
 func intAny(v any) int {
@@ -280,6 +280,7 @@ func (h *RouteHandler) ExecuteInteract(ctx context.Context, payload map[string]a
 		scOut["url"] = effURL
 	}
 	sessionAlive := false
+	var evictedToClose []interactSessionEntry
 	h.mem.mu.Lock()
 	if closeReq || (st != http.StatusOK && existing.backendSessionID == "" && retBackendSID == "") {
 		delete(h.mem.interactSessions, sessionID)
@@ -288,15 +289,18 @@ func (h *RouteHandler) ExecuteInteract(ctx context.Context, payload map[string]a
 			maxMemInteractSessions         = 1024
 			maxPerOwnerMemInteractSessions = 32
 		)
-		evictOldest := func(matchOwner string) bool {
+		evictOldest := func(matchQuotaOwner string) bool {
 			var oldestKey string
 			var oldestExp time.Time
 			for k, v := range h.mem.interactSessions {
 				if !v.expiresAt.IsZero() && now.After(v.expiresAt) {
+					if v.backendSessionID != "" {
+						evictedToClose = append(evictedToClose, v)
+					}
 					delete(h.mem.interactSessions, k)
 					continue
 				}
-				if matchOwner != "" && v.principalKey != matchOwner {
+				if matchQuotaOwner != "" && v.quotaOwnerKey != matchQuotaOwner {
 					continue
 				}
 				if oldestKey == "" || v.expiresAt.Before(oldestExp) {
@@ -307,6 +311,9 @@ func (h *RouteHandler) ExecuteInteract(ctx context.Context, payload map[string]a
 			if oldestKey == "" {
 				return false
 			}
+			if ev := h.mem.interactSessions[oldestKey]; ev.backendSessionID != "" {
+				evictedToClose = append(evictedToClose, ev)
+			}
 			delete(h.mem.interactSessions, oldestKey)
 			return true
 		}
@@ -315,19 +322,22 @@ func (h *RouteHandler) ExecuteInteract(ctx context.Context, payload map[string]a
 		if !already {
 			for k, v := range h.mem.interactSessions {
 				if !v.expiresAt.IsZero() && now.After(v.expiresAt) {
+					if v.backendSessionID != "" {
+						evictedToClose = append(evictedToClose, v)
+					}
 					delete(h.mem.interactSessions, k)
 				}
 			}
 			ownerCount := 0
 			for _, v := range h.mem.interactSessions {
-				if v.principalKey == principalKey {
+				if v.quotaOwnerKey == ownerID {
 					ownerCount++
 				}
 			}
-			for ownerCount >= maxPerOwnerMemInteractSessions && evictOldest(principalKey) {
+			for ownerCount >= maxPerOwnerMemInteractSessions && evictOldest(ownerID) {
 				ownerCount--
 			}
-			if len(h.mem.interactSessions) >= maxMemInteractSessions && !evictOldest(principalKey) {
+			if len(h.mem.interactSessions) >= maxMemInteractSessions && !evictOldest(ownerID) && !evictOldest("") {
 				canStore = false
 			}
 		}
@@ -337,6 +347,7 @@ func (h *RouteHandler) ExecuteInteract(ctx context.Context, payload map[string]a
 				backendSessionID: firstNonEmpty(retBackendSID, backendSID),
 				siteID:           actualSite,
 				principalKey:     principalKey,
+				quotaOwnerKey:    ownerID,
 				expiresAt:        now.Add(interactSessionTTL),
 			}
 			sessionAlive = true
@@ -345,6 +356,19 @@ func (h *RouteHandler) ExecuteInteract(ctx context.Context, payload map[string]a
 		delete(h.mem.interactSessions, sessionID)
 	}
 	h.mem.mu.Unlock()
+	for _, ev := range evictedToClose {
+		closeCtx, cancelClose := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+		_, _, _ = h.ExecuteScrape(closeCtx, ScrapeRequest{
+			URL: "", RenderMode: "always", Target: strField(payload["target"]), Site: ev.siteID,
+			skipRouteSpan: true,
+			interactSpec: &crawl.InteractSpec{
+				SessionID:    ev.backendSessionID,
+				OwnerKey:     ev.principalKey,
+				CloseSession: true,
+			},
+		}, hdr, firstNonEmpty(ev.quotaOwnerKey, ownerID))
+		cancelClose()
+	}
 	if keepReq && !sessionAlive && !closeReq && existing.backendSessionID == "" && retBackendSID != "" {
 		closeCtx, cancelClose := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 		_, _, _ = h.ExecuteScrape(closeCtx, ScrapeRequest{
@@ -404,22 +428,59 @@ func (h *RouteHandler) verifyOrMintInteractSession(rawSess, ownerID string) (str
 	return rawSess, constantTimeEquals(gotMAC, sign(id))
 }
 
-// HandleIngestTab serves `OPTIONS / POST /v1/ingest-tab`.
-func (h *RouteHandler) HandleIngestTab(w http.ResponseWriter, r *http.Request) {
-	origin := strings.TrimSpace(r.Header.Get("Origin"))
-	if origin == "" {
-		w.Header().Set("Access-Control-Allow-Origin", "*")
-	} else {
-		w.Header().Add("Vary", "Origin")
-		allowedIDs := hubrules.ParseAllowedExtensionIDs(h.getenv("EDGEFETCH_CLIPPER_EXTENSION_IDS"))
-		if hubrules.IsBrowserExtensionOrigin(origin, allowedIDs) {
-			w.Header().Set("Access-Control-Allow-Origin", origin)
-		} else if u, err := url.Parse(origin); err == nil && (u.Scheme == "http" || u.Scheme == "https") && hubrules.IsStrictLoopbackHostname(u.Hostname()) && u.User == nil && u.Path == "" && u.RawQuery == "" && u.Fragment == "" {
-			w.Header().Set("Access-Control-Allow-Origin", origin)
+// takeIngestTabRateSlot enforces per-caller /v1/ingest-tab rate limits matching hubrules.CallerConcurrencyLimits.
+func (h *RouteHandler) takeIngestTabRateSlot(ownerID string, now time.Time) bool {
+	limits := hubrules.CallerConcurrencyLimits()
+	window := time.Duration(limits.IngestTabWindowMs) * time.Millisecond
+	h.mem.mu.Lock()
+	defer h.mem.mu.Unlock()
+	if h.mem.ingestTabRates == nil {
+		h.mem.ingestTabRates = make(map[string]ingestTabRateWindow)
+	}
+	if len(h.mem.ingestTabRates) > 64 {
+		for k, v := range h.mem.ingestTabRates {
+			if !now.Before(v.resetAt) {
+				delete(h.mem.ingestTabRates, k)
+			}
 		}
 	}
-	w.Header().Set("Access-Control-Allow-Methods", "POST, OPTIONS")
-	w.Header().Set("Access-Control-Allow-Headers", "Authorization, Content-Type, X-API-Key, Traceparent, X-EdgeFetch-Clipper")
+	cur, ok := h.mem.ingestTabRates[ownerID]
+	if !ok || !now.Before(cur.resetAt) {
+		h.mem.ingestTabRates[ownerID] = ingestTabRateWindow{count: 1, resetAt: now.Add(window)}
+		return true
+	}
+	if cur.count >= limits.MaxIngestTabsPerMinute {
+		return false
+	}
+	cur.count++
+	h.mem.ingestTabRates[ownerID] = cur
+	return true
+}
+
+func (h *RouteHandler) checkMemberSearchQuota(ownerID, colID, markdown string) bool {
+	estChunks := max(1, (len(markdown)+1023)/1024)
+	estBytes := int64(len(markdown))
+	if h.deps.CheckCollectionQuota != nil {
+		return h.deps.CheckCollectionQuota(ownerID, colID, estChunks, estBytes)
+	}
+	limits := hubrules.CallerConcurrencyLimits()
+	key := ownerID + ":" + colID
+	h.mem.mu.RLock()
+	defer h.mem.mu.RUnlock()
+	var totalChunks int
+	var totalBytes int64
+	for _, doc := range h.mem.collections[key] {
+		totalChunks += max(1, (len(doc.Markdown)+1023)/1024)
+		totalBytes += int64(len(doc.Markdown))
+	}
+	return totalChunks+estChunks <= limits.MaxMemberSearchChunks && totalBytes+estBytes <= limits.MaxMemberSearchBytes
+}
+
+// HandleIngestTab serves `OPTIONS / POST /v1/ingest-tab`.
+func (h *RouteHandler) HandleIngestTab(w http.ResponseWriter, r *http.Request) {
+	for k, v := range hubrules.IngestTabCORSHeaders(r.Header.Get("Origin"), h.getenv("EDGEFETCH_CLIPPER_EXTENSION_IDS")) {
+		w.Header().Set(k, v)
+	}
 	if r.Method == http.MethodOptions {
 		w.WriteHeader(http.StatusNoContent)
 		return
@@ -499,6 +560,18 @@ func (h *RouteHandler) HandleIngestTab(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, statusOut, map[string]any{"ok": false, "error": "empty_content"})
 		return
 	}
+	if !h.takeIngestTabRateSlot(ownerID, time.Now()) {
+		statusOut = http.StatusTooManyRequests
+		w.Header().Set("Retry-After", hubrules.CallerConcurrencyLimits().DefaultRetryAfterSec)
+		writeJSON(w, statusOut, map[string]any{"ok": false, "error": "user_quota_exceeded", "message": "Too many tab ingests this minute; please retry shortly."})
+		return
+	}
+	if !h.checkMemberSearchQuota(ownerID, colID, md) {
+		statusOut = http.StatusTooManyRequests
+		w.Header().Set("Retry-After", hubrules.CallerConcurrencyLimits().DefaultRetryAfterSec)
+		writeJSON(w, statusOut, map[string]any{"ok": false, "error": "user_quota_exceeded", "message": "Member search storage quota reached."})
+		return
+	}
 	vis := firstNonEmpty(clip.Visibility, "public")
 	artID := h.persistArtifact(ctx, md, ownerID, vis)
 	chunks := h.ingestCollectionDoc(ctx, CollectionDocInput{
@@ -527,7 +600,7 @@ func (h *RouteHandler) HandleCollectionSearch(w http.ResponseWriter, r *http.Req
 	}
 
 	query := firstNonEmpty(r.URL.Query().Get("q"), r.URL.Query().Get("query"))
-	limit := intField(r.URL.Query().Get("limit"), 10, 1, 100)
+	limit := intField(r.URL.Query().Get("limit"), 10, 1, 50)
 	if r.Method == http.MethodPost {
 		buf, tooLarge, err := ReadBoundedBody(w, r, maxScrapeBodyBytes)
 		if tooLarge {
@@ -538,10 +611,12 @@ func (h *RouteHandler) HandleCollectionSearch(w http.ResponseWriter, r *http.Req
 			var body map[string]any
 			if json.Unmarshal(buf, &body) == nil {
 				query = firstNonEmpty(strField(body["query"]), strField(body["q"]), query)
-				limit = intField(body["limit"], limit, 1, 100)
+				limit = intField(body["limit"], limit, 1, 50)
 			}
 		}
 	}
+	limitF := float64(limit)
+	limit = passages.ClampSearchLimit(&limitF)
 	hits := h.searchCollectionDocs(ctx, collectionID, query, p.EffectiveOwnerID(), limit)
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "collectionId": collectionID, "query": query, "hits": hits})
 }

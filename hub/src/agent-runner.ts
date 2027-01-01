@@ -159,9 +159,11 @@ async function beginRun(params: AgentCallParams, plan: AgentPlan, caller: { user
   }
 
   const research = plan.research!;
+  const auth = getActiveCallerAuthContext();
   const mcps = await connectAgentMcps({
     wishes: plan.mcp!,
     userId,
+    ...(auth ? { scopes: auth.scopes } : {}),
     prompt: research.prompt,
     urls: research.seedUrls ?? [],
     vaultStore: params.vaultStore,

@@ -203,6 +203,7 @@ type Research struct {
 	HitBudget             bool     `json:"hitBudget,omitempty"`
 	TouchedMCP            bool     `json:"touchedMcp,omitempty"`
 	TouchedPrivateData    bool     `json:"touchedPrivateData,omitempty"`
+	TouchedNonMCPPrivate  bool     `json:"touchedNonMcpPrivate,omitempty"`
 	PrePrivateAllowedURLs []string `json:"prePrivateAllowedUrls,omitempty"`
 	SynthAt               int64    `json:"synthAt,omitempty"`
 
@@ -389,9 +390,46 @@ func (r *Research) startRound(calls []LLMToolCall) ResearchAction {
 	return r.sendRound()
 }
 
+func (r *Research) roundTouchesPrivateData() (anyPrivate, nonMCPPrivate bool) {
+	for i := range r.Round {
+		u := &r.Round[i]
+		if u.Out != nil {
+			continue
+		}
+		name := u.Call.Name
+		switch name {
+		case "search_collection":
+			if !r.In.StrictConstrainToURLs && r.In.HasSearchCollection {
+				anyPrivate, nonMCPPrivate = true, true
+			}
+		case "read_artifact", "search_artifact":
+			id := strings.ToLower(stringArg(u.Call.Arguments, "artifactId", "blobSha256"))
+			if !r.In.ZeroDataRetention && r.In.HasArtifacts &&
+				(!r.In.StrictConstrainToURLs || slices.Contains(r.Artifacts, artifactKey(id))) &&
+				!slices.Contains(r.Artifacts, artifactKey(id)) {
+				anyPrivate, nonMCPPrivate = true, true
+			}
+		default:
+			if (name == "query_mcp" || strings.HasPrefix(name, "mcp__")) && len(r.In.ConnectedMCPs) > 0 {
+				anyPrivate = true
+			}
+		}
+	}
+	return anyPrivate, nonMCPPrivate
+}
+
 // sendRound sends every call of the round that can go out now. Browser calls go one at a time: each depends on the
 // session the one before it left open.
 func (r *Research) sendRound() ResearchAction {
+	priorPrivate := r.TouchedPrivateData
+	batchPrivate, batchNonMCPPrivate := r.roundTouchesPrivateData()
+	if batchNonMCPPrivate {
+		r.TouchedNonMCPPrivate = true
+		r.touchPrivateData()
+	} else if batchPrivate && !priorPrivate {
+		r.touchMCP()
+	}
+	allowBatchMCP := !r.TouchedNonMCPPrivate && (!r.TouchedPrivateData || r.TouchedMCP)
 	browsing := false
 	var pages []map[string]any
 	for i := range r.Round {
@@ -399,7 +437,7 @@ func (r *Research) sendRound() ResearchAction {
 		if u.Out != nil || (browsing && u.Call.Name == "interact_browser") {
 			continue
 		}
-		if u.Sent, u.Out = r.plan(u.Call); u.Sent != nil {
+		if u.Sent, u.Out = r.planWithMode(u.Call, allowBatchMCP); u.Sent != nil {
 			browsing = browsing || u.Sent.Op == "interact"
 			if u.Sent.Op == "scrape" {
 				pages = append(pages, u.Sent.Payload)
@@ -547,8 +585,6 @@ func canonicalAllowedURL(raw string) string {
 	}
 	u.Scheme = scheme
 	u.Host = strings.ToLower(u.Host)
-	u.Fragment = ""
-	u.RawFragment = ""
 	if u.Path == "" {
 		u.Path = "/"
 	}

@@ -48,6 +48,7 @@ interface ServerQuestion {
 export async function connectAgentMcps(params: {
   wishes: McpWishes;
   userId: string;
+  scopes?: readonly string[];
   prompt: string;
   urls: string[];
   vaultStore: McpVaultStore | undefined;
@@ -102,6 +103,7 @@ export async function connectAgentMcps(params: {
 
   const access = () => ({
     userId,
+    ...(params.scopes !== undefined ? { scopes: params.scopes } : {}),
     allowedMcpTools: wishes.allowedTools,
     vaultStore: vaultStore!,
     vaultMasterKey: params.vaultMasterKey,

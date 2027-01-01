@@ -385,6 +385,12 @@ func ResolveEffectiveUserAgent(profile, host, fallback string) string {
 // ResolveEffectiveMinIntervalMs returns the effective pacing floor for a host in milliseconds.
 func ResolveEffectiveMinIntervalMs(reqMinIntervalMs int, host string) int {
 	hostDefault := ResolveHostPolicyDefaults(host).MinIntervalMs
+	cleanHost := strings.TrimSuffix(strings.ToLower(strings.TrimSpace(host)), ".")
+	if cleanHost != "" {
+		if adapterMin := ResolveAdapterPolicyForURL("https://" + cleanHost + "/").MinIntervalMs; adapterMin > hostDefault {
+			hostDefault = adapterMin
+		}
+	}
 	eff := reqMinIntervalMs
 	if eff < hostDefault {
 		eff = hostDefault

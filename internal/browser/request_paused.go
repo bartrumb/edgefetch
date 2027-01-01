@@ -228,6 +228,15 @@ func (s *retainedSession) handleOOPIFRequestPaused(cdp *cdpConn, childSID string
 			replyToPausedRequest(cdp, childSID, "Fetch.continueRequest", s.renderer.signedDocumentContinueParams(req.RequestID, req.Request.Method, req.Request.URL, req.Request.Headers))
 			return
 		}
+		if isSubresource && s.renderer != nil && s.renderer.CheckRobots != nil {
+			if err := s.checkPausedSubresourceRequest(req.Request.URL); err != nil {
+				replyToPausedRequest(cdp, childSID, "Fetch.failRequest", map[string]any{
+					"requestId":   req.RequestID,
+					"errorReason": "BlockedByClient",
+				})
+				return
+			}
+		}
 		replyToPausedRequest(cdp, childSID, "Fetch.continueRequest", map[string]any{
 			"requestId": req.RequestID,
 		})
@@ -264,10 +273,23 @@ func (s *retainedSession) handleRequestPaused(cdp *cdpConn, rawParams json.RawMe
 		go replyToPausedRequest(cdp, cdpSID, "Fetch.failRequest", map[string]any{"requestId": req.RequestID, "errorReason": "BlockedByClient"})
 		return
 	}
-	// When requests are paused only to block trackers, the rest pass. Document requests still go through the checks
-	// below, so a kept session notices a redirect through another origin.
+	// When requests are paused without custom headers to inject, enforce robots.txt on subresources before passing.
 	if isSubresource && !s.hasExtraHeaders && len(headers) == 0 && len(pending) == 0 {
+		checkRobots := s.renderer != nil && s.renderer.CheckRobots != nil
 		s.mu.Unlock()
+		if checkRobots {
+			go func() {
+				if err := s.checkPausedSubresourceRequest(req.Request.URL); err != nil {
+					replyToPausedRequest(cdp, cdpSID, "Fetch.failRequest", map[string]any{
+						"requestId":   req.RequestID,
+						"errorReason": "BlockedByClient",
+					})
+					return
+				}
+				replyToPausedRequest(cdp, cdpSID, "Fetch.continueRequest", map[string]any{"requestId": req.RequestID})
+			}()
+			return
+		}
 		go replyToPausedRequest(cdp, cdpSID, "Fetch.continueRequest", map[string]any{"requestId": req.RequestID})
 		return
 	}
@@ -310,6 +332,14 @@ func (s *retainedSession) handleRequestPaused(cdp *cdpConn, rawParams json.RawMe
 	go func() {
 		if req.isDoc {
 			if err := s.checkPausedDocumentRequest(req.Request.URL, req.isMainDoc); err != nil {
+				replyToPausedRequest(cdp, cdpSID, "Fetch.failRequest", map[string]any{
+					"requestId":   req.RequestID,
+					"errorReason": "BlockedByClient",
+				})
+				return
+			}
+		} else if isSubresource && s.renderer != nil && s.renderer.CheckRobots != nil {
+			if err := s.checkPausedSubresourceRequest(req.Request.URL); err != nil {
 				replyToPausedRequest(cdp, cdpSID, "Fetch.failRequest", map[string]any{
 					"requestId":   req.RequestID,
 					"errorReason": "BlockedByClient",

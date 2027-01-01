@@ -189,6 +189,8 @@ func TestRendererExecuteInteractAndChallengeStopOverCDP(t *testing.T) {
 				send(map[string]any{"id": req.ID, "result": map[string]any{"targetId": "tgt-1"}})
 			case "Target.attachToTarget":
 				send(map[string]any{"id": req.ID, "result": map[string]any{"sessionId": "sess-1"}})
+			case "Page.createIsolatedWorld":
+				send(map[string]any{"id": req.ID, "sessionId": req.SessionID, "result": map[string]any{"executionContextId": 42}})
 			case "Page.navigate":
 				send(map[string]any{"id": req.ID, "sessionId": req.SessionID, "result": map[string]any{"frameId": "frame-1"}})
 				send(map[string]any{
@@ -336,6 +338,8 @@ func TestRendererWaitsForAsyncXHRNetworkIdleOverCDP(t *testing.T) {
 				send(map[string]any{"id": req.ID, "result": map[string]any{"targetId": "tgt-spa"}})
 			case "Target.attachToTarget":
 				send(map[string]any{"id": req.ID, "result": map[string]any{"sessionId": "sess-spa"}})
+			case "Page.createIsolatedWorld":
+				send(map[string]any{"id": req.ID, "sessionId": req.SessionID, "result": map[string]any{"executionContextId": 42}})
 			case "Page.navigate":
 				send(map[string]any{"id": req.ID, "sessionId": req.SessionID, "result": map[string]any{"frameId": "f1"}})
 				// Main document returns 200 text/html, followed by an Image subresource (image/png) & 404 favicon in the SAME frameId!

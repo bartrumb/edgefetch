@@ -21,14 +21,14 @@ type retainedSession struct {
 	inUse                       bool // guarded by Renderer.mu
 	id                          string
 	ownerKey                    string
-	isolatedWorldID             int64
-	isolatedWorldFrame          string
+	isolatedWorlds              map[string]int64 // "<cdpSessionID>|<frameID>" -> isolated world executionContextId
 	browserContextID            string
 	targetID                    string
 	cdpSessionID                string
 	mainFrameID                 string
 	challengeGuardOn            bool              // Document responses are paused even though requests are not
 	docRequestGuardOn           bool              // Document requests are paused for pre-flight robots.txt checks
+	subresourceRobotsGuardOn    bool              // All requests are paused so subresources are checked against robots.txt
 	challenge                   *blockedChallenge // set once a top-level document was refused as a bot challenge
 	robotsBlockedErr            error             // set when a paused top-level Document request was refused by robots.txt/SSRF
 	viewportWidth               int

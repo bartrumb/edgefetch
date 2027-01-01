@@ -44,6 +44,8 @@ func TestValidateAdminRobotsBypassHostsAndMerge(t *testing.T) {
 		host    string
 		wantErr string
 	}{
+		// Bare "*" is rejected in favor of explicit hostnames or *.example.com domains.
+		{"*", "wildcard_not_allowed"},
 		{"*.*.example.com", "wildcard_not_allowed"},
 		{"example.*", "wildcard_not_allowed"},
 		{"*example.com", "wildcard_not_allowed"},
@@ -168,11 +170,13 @@ func TestValidateAdminRobotsBypassHostsAndMerge(t *testing.T) {
 	}
 }
 
-func TestRobotsBypassWildcardAllAndStrictRobotsOverride(t *testing.T) {
-	// Bare "*" is accepted and deduplicated alongside explicit domains.
-	got, hErr := ValidateAdminRobotsBypassHosts([]string{"*", "Example.com", "*"}, false)
-	if hErr != nil || strings.Join(got, ",") != "*,example.com" {
-		t.Fatalf("ValidateAdminRobotsBypassHosts wildcard *: got (%v, %+v), want ([* example.com], nil)", got, hErr)
+func TestRobotsBypassRejectsBareStarAndAllowsExplicitStrictRobots(t *testing.T) {
+	// Bare "*" is rejected so robots_bypass_hosts always names explicit hosts or *.domain entries.
+	if got, hErr := ValidateAdminRobotsBypassHosts([]string{"*"}, false); hErr == nil || hErr.Error != "wildcard_not_allowed" {
+		t.Fatalf("ValidateAdminRobotsBypassHosts wildcard *: got (%v, %+v), want error wildcard_not_allowed", got, hErr)
+	}
+	if got, hErr := ValidateAdminRobotsBypassHosts([]string{"*", "Example.com"}, false); hErr == nil || hErr.Error != "wildcard_not_allowed" {
+		t.Fatalf("ValidateAdminRobotsBypassHosts mixed *: got (%v, %+v), want error wildcard_not_allowed", got, hErr)
 	}
 
 	// Explicit strict_robots adapter hosts are accepted and canonicalized.
@@ -181,52 +185,35 @@ func TestRobotsBypassWildcardAllAndStrictRobotsOverride(t *testing.T) {
 		t.Fatalf("ValidateAdminRobotsBypassHosts strict_robots hosts: got (%v, %+v), want ([www.rei.com weather.gov], nil)", strictGot, hErr)
 	}
 
-	// NormalizeRobotsBypassHosts & SanitizeDispatchedRobotsBypassHosts preserve "*" while rejecting malformed wildcard shapes
-	// that would otherwise reduce to "*" after stripping "*." / dots / URL schemes.
-	if norm := NormalizeRobotsBypassHosts([]string{"*, none, localhost, docs.owned.com"}); strings.Join(norm, ",") != "*,docs.owned.com" {
-		t.Fatalf("NormalizeRobotsBypassHosts(*): got %v, want [* docs.owned.com]", norm)
+	// NormalizeRobotsBypassHosts & SanitizeDispatchedRobotsBypassHosts drop bare "*" and malformed wildcard shapes.
+	if norm := NormalizeRobotsBypassHosts([]string{"*, none, localhost, docs.owned.com"}); strings.Join(norm, ",") != "docs.owned.com" {
+		t.Fatalf("NormalizeRobotsBypassHosts(*): got %v, want [docs.owned.com]", norm)
 	}
-	for _, badWild := range []string{"*.*", "*..*", ".*", ".*.", "..*..", "*。*", "https://*/path", "https://*.*/path"} {
+	for _, badWild := range []string{"*", "*.*", "*..*", ".*", ".*.", "..*..", "*。*", "https://*/path", "https://*.*/path"} {
 		if norm := NormalizeRobotsBypassHosts([]string{badWild}); len(norm) != 0 {
-			t.Errorf("NormalizeRobotsBypassHosts(%q) = %v, want empty (must not escalate to *)", badWild, norm)
+			t.Errorf("NormalizeRobotsBypassHosts(%q) = %v, want empty", badWild, norm)
 		}
 		if disp := SanitizeDispatchedRobotsBypassHosts([]string{badWild}, false); len(disp) != 0 {
-			t.Errorf("SanitizeDispatchedRobotsBypassHosts(%q) = %v, want empty (must not escalate to *)", badWild, disp)
+			t.Errorf("SanitizeDispatchedRobotsBypassHosts(%q) = %v, want empty", badWild, disp)
 		}
 	}
-	if disp := SanitizeDispatchedRobotsBypassHosts([]string{"*", "127.0.0.1", "www.rei.com"}, false); strings.Join(disp, ",") != "*,www.rei.com" {
-		t.Fatalf("SanitizeDispatchedRobotsBypassHosts(*): got %v, want [* www.rei.com]", disp)
+	if disp := SanitizeDispatchedRobotsBypassHosts([]string{"*", "127.0.0.1", "www.rei.com"}, false); strings.Join(disp, ",") != "www.rei.com" {
+		t.Fatalf("SanitizeDispatchedRobotsBypassHosts(*): got %v, want [www.rei.com]", disp)
 	}
 
-	// "*" matches any external public non-suffix domain (including strict_robots and shared-hosting sites)
-	// while still refusing localhost, IP literals, internal/LAN suffixes, bare TLDs/suffixes, and userinfo confusion.
-	for _, allowed := range []string{
+	// Even if a stored/injected list contains "*", it matches nothing.
+	for _, candidate := range []string{
 		"https://example.com/a",
 		"https://www.rei.com/product/1",
 		"https://user.github.io/page",
 		"https://shop.myshopify.com/products",
 		"https://docs.owned-acme.test/x",
-	} {
-		if !IsRobotsBypassHostAllowed(allowed, []string{"*"}) {
-			t.Errorf("expected %q allowed under [*]", allowed)
-		}
-	}
-	for _, refused := range []string{
 		"https://localhost/a",
 		"https://127.0.0.1/a",
-		"https://169.254.169.254/latest/meta-data",
-		"https://[::1]/a",
-		"https://nas.local/a",
-		"https://printer.home.arpa/a",
-		"https://svc.internal/a",
-		"https://127.0.0.1.nip.io/a",
-		"https://com/a",
-		"https://co.uk/a",
-		"https://github.io/a",
 		"evil.com@sub.owned.example.com",
 	} {
-		if IsRobotsBypassHostAllowed(refused, []string{"*"}) {
-			t.Errorf("expected %q refused even under [*]", refused)
+		if IsRobotsBypassHostAllowed(candidate, []string{"*"}) {
+			t.Errorf("expected %q refused under [*]", candidate)
 		}
 	}
 
@@ -234,12 +221,12 @@ func TestRobotsBypassWildcardAllAndStrictRobotsOverride(t *testing.T) {
 	if !IsRobotsBypassHostAllowed("https://www.rei.com/product/1", []string{"rei.com"}) {
 		t.Fatal("expected explicit rei.com to override strict_robots")
 	}
-	decStrictAllowed := CheckCallRobotsBypassPolicy(`{"options":{"respectRobots":false},"requests":[{"url":"https://www.rei.com/product/1"}]}`, []string{"*"})
-	if !decStrictAllowed.OK || len(decStrictAllowed.BypassedHosts) != 1 || decStrictAllowed.BypassedHosts[0] != "www.rei.com" {
-		t.Fatalf("expected [*] to allow strict_robots call, got %+v", decStrictAllowed)
+	decStrictDenied := CheckCallRobotsBypassPolicy(`{"options":{"respectRobots":false},"requests":[{"url":"https://www.rei.com/product/1"}]}`, []string{"*"})
+	if decStrictDenied.OK || decStrictDenied.Error != "robots_required" {
+		t.Fatalf("expected [*] not to allow strict_robots call, got %+v", decStrictDenied)
 	}
-	decStrictDenied := CheckCallRobotsBypassPolicy(`{"options":{"respectRobots":false},"requests":[{"url":"https://www.rei.com/product/1"}]}`, []string{"example.com"})
-	if decStrictDenied.OK || decStrictDenied.Error != "robots_required" || !strings.Contains(decStrictDenied.Message, "strict-robots host") {
-		t.Fatalf("expected unallowlisted strict_robots host to fail with strict-robots host message, got %+v", decStrictDenied)
+	decExplicitDenied := CheckCallRobotsBypassPolicy(`{"options":{"respectRobots":false},"requests":[{"url":"https://www.rei.com/product/1"}]}`, []string{"example.com"})
+	if decExplicitDenied.OK || decExplicitDenied.Error != "robots_required" || !strings.Contains(decExplicitDenied.Message, "strict-robots host") {
+		t.Fatalf("expected unallowlisted strict_robots host to fail with strict-robots host message, got %+v", decExplicitDenied)
 	}
 }

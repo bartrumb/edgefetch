@@ -194,6 +194,8 @@ func TestAcceptance8_TwentyHeldOutRenderPagesMarkdownUnchangedAndBlockedCountRep
 				send(map[string]any{"id": rpc.ID, "sessionId": rpc.SessionID, "result": map[string]any{}})
 			case "Fetch.continueRequest", "Fetch.failRequest":
 				send(map[string]any{"id": rpc.ID, "sessionId": rpc.SessionID, "result": map[string]any{}})
+			case "Page.createIsolatedWorld":
+				send(map[string]any{"id": rpc.ID, "sessionId": rpc.SessionID, "result": map[string]any{"executionContextId": 42}})
 			case "Page.navigate":
 				var navP struct {
 					URL string `json:"url"`

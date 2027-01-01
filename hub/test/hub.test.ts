@@ -8805,11 +8805,67 @@ test('node processing: relayToNode picks only nodes on 2.9.4+, binds the reply t
   assert.equal(largeOut?.reply.status, 200);
   assert.equal(largeOut?.reply.bodyB64?.length, largeBodyB64.length);
 
-  // No reply in time: 504 relay_timeout, and the job is forgotten.
+  // No reply in time: 504 relay_timeout, socket is retired/closed, and the job is forgotten.
+  let closedCode = 0;
+  let closedReason = '';
+  const origClose = cur.close;
+  cur.close = (code?: number, reason?: string) => {
+    closedCode = code ?? 0;
+    closedReason = reason ?? '';
+    origClose?.call(cur, code, reason);
+  };
   const p3 = engine.relayToNode(envelope, { timeoutMs: 20 });
   const timedOut = await p3;
   assert.equal(timedOut?.reply.status, 504);
   assert.match(atob(timedOut!.reply.bodyB64!), /relay_timeout/);
+  assert.equal(closedCode, 1011);
+  assert.equal(closedReason, 'relay_timeout');
+  assert.ok((((cur.deserializeAttachment() as { lastJobAt?: number } | null)?.lastJobAt) ?? 0) > 0, 'recordSocketJob start must stamp lastJobAt');
+});
+
+test('relayToNode honors hostWindows cooldown on stickyHost and records start stamp', async () => {
+  const sockets: Array<HubSocketLike & { tags: string[]; sent: string[] }> = [];
+  const hostWindows = createMemoryHostWindowStore();
+  const affinities = createMemoryAffinityStore();
+  let clock = 1_796_200_000_000;
+  let n = 0;
+  const engine = createTestHubEngine({
+    getSockets: (tag) => (tag ? sockets.filter((s) => s.tags.includes(tag)) : sockets),
+    cooldowns: createMemoryCooldownStore(),
+    hostWindows,
+    affinities,
+    now: () => clock,
+    uuid: () => `00000000-0000-0000-0000-${String(++n).padStart(12, '0')}`,
+  });
+  const s1 = createAgentHubProtocolSocket(['site:node-a']);
+  const s2 = createAgentHubProtocolSocket(['site:node-b']);
+  sockets.push(s1, s2);
+  engine.registerAgent(s1, 'node-a', { arch: 'amd64', version: '2.9.34' });
+  engine.registerAgent(s2, 'node-b', { arch: 'amd64', version: '2.9.34' });
+  // Make node-b strictly fresher than node-a so only an ungated sticky bump would pick node-a.
+  engine.recordSocketJob(s1, s1.deserializeAttachment() as never, 'ok');
+  clock += 1_000;
+  affinities.setStickyHost('cool.example.com', 'node-a', clock + 60_000);
+  // Put cool.example.com on cooldown so sticky node-a does not jump ahead of fresher node-b.
+  hostWindows.setNextAllowed('cool.example.com', clock + 30_000);
+  const envelope = { method: 'POST', path: '/v1/scrape', headers: { 'content-type': 'application/json' }, bodyB64: btoa('{"url":"https://cool.example.com/"}') };
+  const pending = engine.relayToNode(envelope, { stickyHost: 'cool.example.com' });
+  await new Promise((r) => setImmediate(r));
+  const s1Relays = s1.sent.filter((m) => (JSON.parse(m) as { type?: string }).type === 'relay');
+  const s2Relays = s2.sent.filter((m) => (JSON.parse(m) as { type?: string }).type === 'relay');
+  assert.equal(s1Relays.length, 0, 'sticky node must not jump ahead during hostWindows cooldown');
+  assert.equal(s2Relays.length, 1);
+  const chosenSock = s2;
+  const chosenSite = 'node-b';
+  const relayMsg = JSON.parse(s2Relays[0]!) as { jobId: string; jobNonce: string };
+  assert.equal(
+    (chosenSock.deserializeAttachment() as { lastJobAt?: number } | null)?.lastJobAt,
+    clock,
+    'relay dispatch must stamp lastJobAt before awaiting reply',
+  );
+  engine.deliverRelayReply(relayMsg.jobId, relayMsg.jobNonce, chosenSite, { status: 200, headers: {}, bodyB64: btoa('{"ok":true}') });
+  const out = await pending;
+  assert.equal(out?.siteId, chosenSite);
 });
 
 test('fleet stats + 3-node LRU load distribution survive WebSocket reconnects and DO hibernation', async () => {

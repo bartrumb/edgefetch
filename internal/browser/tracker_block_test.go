@@ -90,6 +90,8 @@ func runMockCDPTrackerRender(
 				send(map[string]any{"id": rpc.ID, "result": map[string]any{"targetId": "tgt-trk"}})
 			case "Target.attachToTarget":
 				send(map[string]any{"id": rpc.ID, "result": map[string]any{"sessionId": "sess-trk"}})
+			case "Page.createIsolatedWorld":
+				send(map[string]any{"id": rpc.ID, "sessionId": rpc.SessionID, "result": map[string]any{"executionContextId": 42}})
 			case "Page.getFrameTree":
 				send(map[string]any{
 					"id":        rpc.ID,
@@ -425,6 +427,8 @@ func TestRetainedSessionCrossOriginBounceTaintsStep2HeadersWhenTrackerBlockingAc
 				send(map[string]any{"id": rpc.ID, "result": map[string]any{"targetId": "tgt-s4"}})
 			case "Target.attachToTarget":
 				send(map[string]any{"id": rpc.ID, "result": map[string]any{"sessionId": "sess-s4"}})
+			case "Page.createIsolatedWorld":
+				send(map[string]any{"id": rpc.ID, "sessionId": rpc.SessionID, "result": map[string]any{"executionContextId": 42}})
 			case "Page.getFrameTree":
 				send(map[string]any{
 					"id":        rpc.ID,

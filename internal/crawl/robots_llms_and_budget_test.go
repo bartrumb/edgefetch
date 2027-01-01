@@ -410,6 +410,8 @@ func newCrawlMockCDPServer(t *testing.T, pageURL, html string, jsEvalResult map[
 			case "Target.attachToTarget":
 				n := targetCounter.Add(1)
 				send(map[string]any{"id": req.ID, "result": map[string]any{"sessionId": fmt.Sprintf("sid-%d", n)}})
+			case "Page.createIsolatedWorld":
+				send(map[string]any{"id": req.ID, "sessionId": req.SessionID, "result": map[string]any{"executionContextId": 42}})
 			case "Page.getFrameTree":
 				send(map[string]any{"id": req.ID, "sessionId": req.SessionID, "result": map[string]any{
 					"frameTree": map[string]any{"frame": map[string]any{"id": "main-f", "loaderId": "l1", "url": pageURL}},

@@ -328,6 +328,10 @@ type clickSim struct {
 
 func (c *clickSim) handle(method string, p map[string]any) (any, error) {
 	switch method {
+	case "Page.getFrameTree":
+		return map[string]any{"frameTree": map[string]any{"frame": map[string]any{"id": "f-main", "url": "https://example.com/"}}}, nil
+	case "Page.createIsolatedWorld":
+		return map[string]any{"executionContextId": 42}, nil
 	case "DOM.resolveNode":
 		if bid, _ := p["backendNodeId"].(float64); bid == 404 {
 			return nil, errors.New("No node with given id found")

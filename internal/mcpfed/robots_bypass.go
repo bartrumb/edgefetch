@@ -449,7 +449,11 @@ func ValidateAdminRobotsBypassHost(raw string, allowPrivate bool) (string, *Robo
 		}
 	}
 	if raw == "*" {
-		return "*", nil
+		return "", &RobotsBypassError{
+			Status:  400,
+			Error:   "wildcard_not_allowed",
+			Message: "A bare * wildcard is not allowed; list explicit hostnames or *.example.com domains.",
+		}
 	}
 	raw = strings.TrimPrefix(raw, "*.")
 	if strings.ContainsRune(raw, '*') {
@@ -604,7 +608,7 @@ func normalizeLenientHostEntry(raw string) string {
 		return ""
 	}
 	if h == "*" {
-		return "*"
+		return ""
 	}
 	if strings.ContainsRune(h, '@') {
 		return ""
@@ -807,13 +811,7 @@ func IsRobotsBypassHostAllowed(hostOrURL string, allowlist []string) bool {
 	}
 	for _, rawAllowed := range allowlist {
 		allowed := normalizeLenientHostEntry(rawAllowed)
-		if allowed == "" {
-			continue
-		}
-		if allowed == "*" {
-			if publichost.Name(h) && !extract.IsPublicOrPrivateSuffix(h) {
-				return true
-			}
+		if allowed == "" || allowed == "*" {
 			continue
 		}
 		if h == allowed || strings.HasSuffix(h, "."+allowed) {

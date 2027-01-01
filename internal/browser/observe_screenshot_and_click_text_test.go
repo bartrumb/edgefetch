@@ -42,6 +42,14 @@ func TestObserveDoesNotTakeUnrequestedScreenshot(t *testing.T) {
 				res["targetId"] = "tgt-1"
 			case "Target.attachToTarget":
 				res["sessionId"] = "sess-1"
+			case "Page.getFrameTree":
+				res["frameTree"] = map[string]any{"frame": map[string]any{"id": "f-main", "url": "https://app.example.com/"}}
+			case "Page.createIsolatedWorld":
+				res["executionContextId"] = 42
+			case "Page.navigate":
+				res["frameId"] = "f-main"
+				ev, _ := json.Marshal(map[string]any{"sessionId": "sess-1", "method": "Page.loadEventFired", "params": map[string]any{}})
+				_ = conn.Write(r.Context(), websocket.MessageText, ev)
 			case "Page.captureScreenshot":
 				shotCalls.Add(1)
 				res["data"] = "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAACf/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AVN//2Q=="
@@ -106,6 +114,14 @@ func TestClickByTextResolvesVisibleInteractiveElement(t *testing.T) {
 				res["targetId"] = "tgt-1"
 			case "Target.attachToTarget":
 				res["sessionId"] = "sess-1"
+			case "Page.getFrameTree":
+				res["frameTree"] = map[string]any{"frame": map[string]any{"id": "f-main", "url": "https://app.example.com/"}}
+			case "Page.createIsolatedWorld":
+				res["executionContextId"] = 42
+			case "Page.navigate":
+				res["frameId"] = "f-main"
+				ev, _ := json.Marshal(map[string]any{"sessionId": "sess-1", "method": "Page.loadEventFired", "params": map[string]any{}})
+				_ = conn.Write(r.Context(), websocket.MessageText, ev)
 			case "Runtime.evaluate":
 				expr, _ := req.Params["expression"].(string)
 				switch {

@@ -329,7 +329,7 @@ func (st *actionStep) wait(ctx context.Context) error {
 		return sleepCtx(ctx, d)
 	}
 	st.result.DOMChanged = true
-	return waitForCSSSelector(ctx, st.cdp, st.sess.cdpSessionID, st.act.Selector, d)
+	return waitForCSSSelectorInSession(ctx, st.cdp, st.sess, st.sess.cdpSessionID, st.act.Selector, d)
 }
 
 func (st *actionStep) navigate(ctx context.Context) error {

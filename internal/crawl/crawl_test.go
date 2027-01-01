@@ -721,6 +721,8 @@ func TestRenderModeAutoPreChecksRobotsAndPDFExtraction(t *testing.T) {
 				send(map[string]any{"id": req.ID, "result": map[string]any{"targetId": "tgt-1"}})
 			case "Target.attachToTarget":
 				send(map[string]any{"id": req.ID, "result": map[string]any{"sessionId": "s-1"}})
+			case "Page.createIsolatedWorld":
+				send(map[string]any{"id": req.ID, "sessionId": req.SessionID, "result": map[string]any{"executionContextId": 42}})
 			case "Page.navigate":
 				cdpNavigations.Add(1)
 				send(map[string]any{"id": req.ID, "sessionId": req.SessionID, "result": map[string]any{"frameId": "f-1"}})
@@ -1537,6 +1539,8 @@ func TestExecuteCallWithTraceBrowserRenderAndBotAuthSpans(t *testing.T) {
 				send(map[string]any{"id": req.ID, "result": map[string]any{"targetId": "tgt-crawl"}})
 			case "Target.attachToTarget":
 				send(map[string]any{"id": req.ID, "result": map[string]any{"sessionId": "s-crawl"}})
+			case "Page.createIsolatedWorld":
+				send(map[string]any{"id": req.ID, "sessionId": req.SessionID, "result": map[string]any{"executionContextId": 42}})
 			case "Page.navigate":
 				send(map[string]any{"id": req.ID, "sessionId": req.SessionID, "result": map[string]any{"frameId": "f-crawl"}})
 				send(map[string]any{"sessionId": req.SessionID, "method": "Network.responseReceived", "params": map[string]any{"type": "Document", "frameId": "f-crawl", "response": map[string]any{"status": 200}}})
@@ -2571,12 +2575,12 @@ func TestCrawlerRobotsBypassWildcardAllAndStrictRobots(t *testing.T) {
 		_, _ = w.Write([]byte("<html><body><h1>Wildcard OK</h1></body></html>"))
 	}))
 
-	// 1. ValidateCallWithBypassHosts accepts "*" for any public domain (including strict_robots) while rejecting unallowlisted hosts.
+	// 1. ValidateCallWithBypassHosts rejects bare "*" and accepts explicit domains (including strict_robots).
 	if code, _, ok := ValidateCallWithBypassHosts(c, FetchCall{
 		Requests: []Request{{ID: "s1", URL: "https://www.rei.com/product/1", Kind: classify.KindPage}},
 		Options:  Options{RespectRobots: Bool(false)},
-	}, PublicHTTPS, []string{"*"}); !ok {
-		t.Fatalf("expected [*] extraBypassHosts to allow strict_robots host, got code=%q", code)
+	}, PublicHTTPS, []string{"*"}); ok || code != "robots_required" {
+		t.Fatalf("expected [*] extraBypassHosts to be rejected for strict_robots host, got ok=%v code=%q", ok, code)
 	}
 	if code, _, ok := ValidateCallWithBypassHosts(c, FetchCall{
 		Requests: []Request{{ID: "s2", URL: "https://www.rei.com/product/1", Kind: classify.KindPage}},
@@ -2591,21 +2595,21 @@ func TestCrawlerRobotsBypassWildcardAllAndStrictRobots(t *testing.T) {
 		t.Fatalf("expected unallowlisted strict_robots rejection, got ok=%v code=%q msg=%q", ok, code, msg)
 	}
 
-	// 2. "*" never matches localhost, IP literals, internal suffixes, or bare TLDs even directly on AllowsRobotsBypassWithHosts.
-	for _, bad := range []string{"localhost", "127.0.0.1", "nas.local", "printer.home.arpa", "svc.internal", "com", "co.uk"} {
-		if c.AllowsRobotsBypassWithHosts(bad, []string{"*"}) {
-			t.Errorf("expected AllowsRobotsBypassWithHosts(%q, [*]) = false", bad)
+	// 2. Bare "*" matches nothing — explicit hostnames or *.domain entries are required.
+	for _, host := range []string{"example.com", "www.rei.com", "localhost", "127.0.0.1", "nas.local", "printer.home.arpa", "svc.internal", "com", "co.uk"} {
+		if c.AllowsRobotsBypassWithHosts(host, []string{"*"}) {
+			t.Errorf("expected AllowsRobotsBypassWithHosts(%q, [*]) = false", host)
 		}
 	}
 
-	// 2b. Malformed wildcards must never reduce to "*" via SetRobotsBypassHosts, WithJobRobotsBypassHosts, or AllowsRobotsBypassWithHosts.
-	for _, badWild := range []string{"*.*", ".*", ".*.", "*..*", ".*..", "https://*/path", "https://*.*/path"} {
+	// 2b. Bare "*" and malformed wildcards must never escalate via SetRobotsBypassHosts, WithJobRobotsBypassHosts, or AllowsRobotsBypassWithHosts.
+	for _, badWild := range []string{"*", "*.*", ".*", ".*.", "*..*", ".*..", "https://*/path", "https://*.*/path"} {
 		if c.AllowsRobotsBypassWithHosts("example.com", []string{badWild}) {
 			t.Errorf("expected AllowsRobotsBypassWithHosts(example.com, [%q]) = false", badWild)
 		}
 		c.SetRobotsBypassHosts([]string{badWild})
 		if c.AllowsRobotsBypass("example.com") {
-			t.Errorf("expected SetRobotsBypassHosts([%q]) not to escalate to *", badWild)
+			t.Errorf("expected SetRobotsBypassHosts([%q]) not to allow bypass", badWild)
 		}
 		badCtx := WithJobRobotsBypassHosts(context.Background(), []string{badWild})
 		if len(jobRobotsBypassHostsFromContext(badCtx)) != 0 {
@@ -2614,24 +2618,24 @@ func TestCrawlerRobotsBypassWildcardAllAndStrictRobots(t *testing.T) {
 	}
 	c.SetRobotsBypassHosts(nil)
 
-	// 3. Per-job WithJobRobotsBypassHosts(ctx, ["*"]) bypasses /robots.txt across cross-domain redirect into strict_robots host.
-	ctx := WithJobRobotsBypassHosts(context.Background(), []string{"*"})
+	// 3. Per-job explicit WithJobRobotsBypassHosts bypasses /robots.txt across allowlisted domains including strict_robots host.
+	ctx := WithJobRobotsBypassHosts(context.Background(), []string{"start.example.com", "www.rei.com"})
 	rep := ExecuteCallWithTrace(ctx, c, FetchCall{
 		Options:  Options{RespectRobots: Bool(false), IncludeBody: true, PauseMs: 1},
 		Requests: []Request{{ID: "w1", URL: "http://start.example.com/go", Kind: classify.KindPage}},
 	}, nil, c.Logger(), nil)
 	if len(rep.Results) != 1 || rep.Results[0].Outcome != classify.OutcomeOK {
-		t.Fatalf("expected OutcomeOK under job [*], got %+v", rep.Results)
+		t.Fatalf("expected OutcomeOK under explicit job hosts, got %+v", rep.Results)
 	}
 	if got := robotsHits.Load(); got != 0 {
-		t.Fatalf("expected 0 /robots.txt fetches under [*], got %d", got)
+		t.Fatalf("expected 0 /robots.txt fetches under explicit job hosts, got %d", got)
 	}
 	if len(rep.Results[0].Trace) != 2 || rep.Results[0].Trace[0].Host != "start.example.com" || rep.Results[0].Trace[1].Host != "www.rei.com" {
-		t.Fatalf("unexpected wildcard redirect trace: %+v", rep.Results[0].Trace)
+		t.Fatalf("unexpected explicit redirect trace: %+v", rep.Results[0].Trace)
 	}
 
-	// 4. respectRobots: true still enforces /robots.txt even when SetRobotsBypassHosts(["*"]) is configured.
-	c.SetRobotsBypassHosts([]string{"*"})
+	// 4. respectRobots: true still enforces /robots.txt even when SetRobotsBypassHosts(["www.rei.com"]) is configured.
+	c.SetRobotsBypassHosts([]string{"www.rei.com"})
 	repTrue := ExecuteCallWithTrace(context.Background(), c, FetchCall{
 		Options:  Options{RespectRobots: Bool(true), IncludeBody: true, PauseMs: 1},
 		Requests: []Request{{ID: "w2", URL: "http://www.rei.com/product/1", Kind: classify.KindPage}},

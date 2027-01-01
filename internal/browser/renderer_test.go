@@ -115,6 +115,8 @@ func TestOriginScopedExtraHeadersViaCDPFetchAndWarmBrowserRecycle(t *testing.T) 
 			case "Target.attachToTarget":
 				send(map[string]any{"id": req.ID, "result": map[string]any{"sessionId": "s-1"}})
 
+			case "Page.createIsolatedWorld":
+				send(map[string]any{"id": req.ID, "sessionId": req.SessionID, "result": map[string]any{"executionContextId": 42}})
 			case "Page.navigate":
 				if fetchEnabled {
 					navID := req.ID
@@ -355,6 +357,8 @@ func TestOriginScopedHeadersStrictSchemeHostPortAndSandboxClassifier(t *testing.
 				if n >= 4 {
 					allDoneOnce.Do(func() { close(allDoneCh) })
 				}
+			case "Page.createIsolatedWorld":
+				send(map[string]any{"id": req.ID, "sessionId": req.SessionID, "result": map[string]any{"executionContextId": 42}})
 			case "Page.navigate":
 				navID := req.ID
 				navSID := req.SessionID
@@ -574,6 +578,8 @@ func TestResumedNavigateOriginScopingAndCrossOrigin302HeaderStripping(t *testing
 				default:
 					close(sig(p.RequestID))
 				}
+			case "Page.createIsolatedWorld":
+				send(map[string]any{"id": req.ID, "sessionId": req.SessionID, "result": map[string]any{"executionContextId": 42}})
 			case "Page.navigate":
 				var np struct {
 					URL string `json:"url"`
@@ -940,6 +946,8 @@ func TestMockRendererEmitsBrowserRenderChildSpan(t *testing.T) {
 				send(map[string]any{"id": req.ID, "result": map[string]any{"targetId": "tgt-otel"}})
 			case "Target.attachToTarget":
 				send(map[string]any{"id": req.ID, "result": map[string]any{"sessionId": "s-otel"}})
+			case "Page.createIsolatedWorld":
+				send(map[string]any{"id": req.ID, "sessionId": req.SessionID, "result": map[string]any{"executionContextId": 42}})
 			case "Page.navigate":
 				send(map[string]any{"id": req.ID, "sessionId": req.SessionID, "result": map[string]any{"frameId": "f-otel"}})
 				send(map[string]any{"sessionId": req.SessionID, "method": "Page.loadEventFired", "params": map[string]any{}})
@@ -1138,6 +1146,8 @@ func TestInitiatorProvenHeaderScopingAndRedirectChainProvenance(t *testing.T) {
 				default:
 					close(chFor(p.RequestID))
 				}
+			case "Page.createIsolatedWorld":
+				send(map[string]any{"id": req.ID, "sessionId": req.SessionID, "result": map[string]any{"executionContextId": 42}})
 			case "Page.navigate":
 				navID := req.ID
 				navSID := req.SessionID
@@ -1495,6 +1505,8 @@ func TestNestedSubframeDocumentRenavigationHeaderLeakMockCDP(t *testing.T) {
 				default:
 					close(chFor(p.RequestID))
 				}
+			case "Page.createIsolatedWorld":
+				send(map[string]any{"id": req.ID, "sessionId": req.SessionID, "result": map[string]any{"executionContextId": 42}})
 			case "Page.navigate":
 				navID := req.ID
 				navSID := req.SessionID

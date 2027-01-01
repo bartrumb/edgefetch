@@ -69,6 +69,8 @@ func chromeReporting(t *testing.T, event, timing int) string {
 				result["targetId"] = "target"
 			case "Target.attachToTarget":
 				result["sessionId"] = "session"
+			case "Page.createIsolatedWorld":
+				result["executionContextId"] = 42
 			case "Page.navigate":
 				result["frameId"], result["loaderId"] = "frame", "loader"
 			case "Runtime.evaluate":

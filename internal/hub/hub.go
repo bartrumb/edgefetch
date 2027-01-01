@@ -1503,6 +1503,16 @@ func (s *Server) DispatchOrFallback(
 		}
 		if !historySuppressed(ctx) {
 			s.recordFetches(target, via, status, reply)
+		} else if s.store != nil {
+			if bypassHost := crawl.BatchRobotsBypassHostFromResults(reply.Results); bypassHost != "" {
+				s.store.AppendEvents(hubevent.Event{
+					Level:    hubevent.Warn,
+					Category: "crawl",
+					Name:     "robots_bypass_used",
+					Summary:  "Owner-allowlisted robots.txt bypass used for " + strings.ReplaceAll(bypassHost, ",", ", "),
+					Details:  map[string]any{"hosts": bypassHost, "source": "", "via": via},
+				})
+			}
 		}
 		dispSpan.SetAttribute("crawler.via", via)
 		dispSpan.SetAttribute("http.response.status_code", status)

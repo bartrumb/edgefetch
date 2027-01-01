@@ -307,37 +307,11 @@ test('admin robots bypass list: roles, CSRF, validation, storage, and use for li
   const sixtyFive = Array.from({ length: 65 }, (_, i) => `h${i}.owned-acme.com`);
   assert.equal((await putAdmin(sixtyFive)).status, 400);
 
-  // 4b. Wildcard "*" is accepted by owner PUT, allows any external public domain (including strict_robots), and clearing restores enforcement.
+  // 4b. Bare wildcard "*" is rejected in favor of explicit hostnames or *.domain entries.
   const putWild = await putAdmin(['*']);
-  assert.equal(putWild.status, 200);
-  const putWildJson = (await putWild.json()) as { ok: boolean; adminHosts: string[]; effectiveHosts: string[] };
-  assert.equal(putWildJson.ok, true);
-  assert.deepEqual(putWildJson.adminHosts, ['*']);
-  assert.ok(putWildJson.effectiveHosts.includes('*'));
-  const wildAllowed = await call('/v1/scrape', {
-    method: 'POST',
-    headers: { authorization: `Bearer ${OWNER_SECRET}`, 'content-type': 'application/json' },
-    body: JSON.stringify({ url: 'https://staging.owned-acme.com/internal-guide', respectRobots: false }),
-  });
-  assert.equal(wildAllowed.status, 200);
-  // Direct /fetch path must also forward ["*"] to the worker node so cross-domain redirects succeed!
-  const wildFetchRedir = await call('/fetch', {
-    method: 'POST',
-    headers: { authorization: `Bearer ${OWNER_SECRET}`, 'content-type': 'application/json' },
-    body: JSON.stringify({
-      options: { respectRobots: false },
-      requests: [{ id: 'wild-redir', url: 'https://staging.owned-acme.com/redir-external', kind: 'page' }],
-    }),
-  });
-  assert.equal(wildFetchRedir.status, 200);
-  const wildFetchJson = (await wildFetchRedir.json()) as {
-    results?: Array<{ outcome?: string; trace?: Array<{ step?: string; host?: string }> }>;
-  };
-  assert.equal(wildFetchJson.results?.[0]?.outcome, 'ok');
-  assert.deepEqual(
-    (wildFetchJson.results?.[0]?.trace ?? []).filter((t) => t.step === 'robots_bypass').map((t) => t.host),
-    ['staging.owned-acme.com', 'thirdparty.example.com'],
-  );
+  assert.equal(putWild.status, 400);
+  const putWildJson = (await putWild.json()) as { error?: string };
+  assert.equal(putWildJson.error, 'wildcard_not_allowed');
   const clearWild = await putAdmin([]);
   assert.equal(clearWild.status, 200);
 

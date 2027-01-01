@@ -49,27 +49,35 @@ func fetchPatterns(withRequests, signDocs bool) []map[string]any {
 	return []map[string]any{doc}
 }
 
-// ensureChallengeGuard pauses Document responses (and Document requests when robots checks or signing are active)
-// on sessions that do not already intercept all requests.
+// ensureChallengeGuard pauses Document responses (and all requests when robots checks are active, or Document
+// requests when signing is active) on sessions that do not already intercept all requests.
 func (s *retainedSession) ensureChallengeGuard(ctx context.Context, cdp *cdpConn) error {
 	s.startEventObserver(cdp)
 	s.mu.Lock()
-	pauseDocReqs := s.renderer != nil && (s.renderer.signsDocuments() || s.renderer.CheckRobots != nil)
-	on := s.fetchEnabled || (s.challengeGuardOn && (!pauseDocReqs || s.docRequestGuardOn))
+	checkRobots := s.renderer != nil && s.renderer.CheckRobots != nil
+	pauseDocReqs := s.renderer != nil && (s.renderer.signsDocuments() || checkRobots)
+	withReqs := checkRobots
+	on := s.fetchEnabled || (s.challengeGuardOn && (!pauseDocReqs || s.docRequestGuardOn) && (!withReqs || s.subresourceRobotsGuardOn))
 	s.challengeGuardOn = true
 	cdpSID := s.cdpSessionID
 	if pauseDocReqs {
 		s.docRequestGuardOn = true
 	}
+	if withReqs {
+		s.subresourceRobotsGuardOn = true
+	}
 	s.mu.Unlock()
 	if on {
 		return nil
 	}
-	if err := cdp.call(ctx, cdpSID, "Fetch.enable", map[string]any{"patterns": fetchPatterns(false, pauseDocReqs)}, nil); err != nil {
+	if err := cdp.call(ctx, cdpSID, "Fetch.enable", map[string]any{"patterns": fetchPatterns(withReqs, pauseDocReqs)}, nil); err != nil {
 		s.mu.Lock()
 		s.challengeGuardOn = false
 		if pauseDocReqs {
 			s.docRequestGuardOn = false
+		}
+		if withReqs {
+			s.subresourceRobotsGuardOn = false
 		}
 		s.mu.Unlock()
 		return fmt.Errorf("enable CDP challenge guard: %w", err)
@@ -77,25 +85,26 @@ func (s *retainedSession) ensureChallengeGuard(ctx context.Context, cdp *cdpConn
 	return nil
 }
 
-// ensureActionDocumentRobotsGuard pauses Document requests during interactive actions so click/script navigations
-// are checked against robots.txt and SSRF rules before Chromium sends the request over the wire.
+// ensureActionDocumentRobotsGuard pauses requests during interactive actions so click/script navigations
+// and subresources are checked against robots.txt and SSRF rules before Chromium sends them over the wire.
 func (s *retainedSession) ensureActionDocumentRobotsGuard(ctx context.Context, cdp *cdpConn) error {
 	if s == nil || s.renderer == nil || s.renderer.CheckRobots == nil {
 		return nil
 	}
 	s.startEventObserver(cdp)
 	s.mu.Lock()
-	already := s.fetchEnabled || s.docRequestGuardOn
+	already := s.fetchEnabled || (s.docRequestGuardOn && s.subresourceRobotsGuardOn)
 	cdpSID := s.cdpSessionID
 	s.mu.Unlock()
 	if already {
 		return nil
 	}
-	if err := cdp.call(ctx, cdpSID, "Fetch.enable", map[string]any{"patterns": fetchPatterns(false, true)}, nil); err != nil {
+	if err := cdp.call(ctx, cdpSID, "Fetch.enable", map[string]any{"patterns": fetchPatterns(true, true)}, nil); err != nil {
 		return fmt.Errorf("enable CDP document robots guard: %w", err)
 	}
 	s.mu.Lock()
 	s.docRequestGuardOn = true
+	s.subresourceRobotsGuardOn = true
 	s.challengeGuardOn = true
 	s.mu.Unlock()
 	return nil
@@ -168,6 +177,36 @@ func (s *retainedSession) checkPausedDocumentRequest(rawURL string, isMainDoc bo
 		}
 		if isMainDoc {
 			s.setLastCheckedURL(u.String())
+		}
+	}
+	return nil
+}
+
+// checkPausedSubresourceRequest enforces SSRF and robots.txt on non-Document http/https subresources
+// without aborting the enclosing top-level page load.
+func (s *retainedSession) checkPausedSubresourceRequest(rawURL string) error {
+	if s == nil || s.renderer == nil {
+		return nil
+	}
+	cand := strings.TrimSpace(rawURL)
+	if cand == "" {
+		return nil
+	}
+	u, err := url.Parse(cand)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") {
+		return nil
+	}
+	if s.renderer.allow != nil {
+		if aErr := s.renderer.allow(u); aErr != nil {
+			return fmt.Errorf("subresource blocked by SSRF policy (%s): %w", politeness.SanitizeURL(u.String()), aErr)
+		}
+	}
+	if s.renderer.CheckRobots != nil {
+		checkCtx, cancel := context.WithTimeout(s.stepBaseContext(), 5*time.Second)
+		rErr := s.renderer.CheckRobots(checkCtx, u.String())
+		cancel()
+		if rErr != nil {
+			return fmt.Errorf("subresource disallowed by robots.txt: %w", rErr)
 		}
 	}
 	return nil

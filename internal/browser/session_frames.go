@@ -120,13 +120,13 @@ func (s *retainedSession) noteFrameNavigated(rawParams json.RawMessage) {
 		s.setFrameOriginLocked(ev.Frame.ID, urlOrigin)
 		s.setFrameTaintedLocked(ev.Frame.ID, true)
 		s.sawUninjectedSubdoc = true
+		s.clearIsolatedWorldLocked("", ev.Frame.ID)
 		s.dropElementRefsForFrameLocked(ev.Frame.ID)
 		s.mu.Unlock()
 		return
 	}
 	s.mainFrameID = ev.Frame.ID
-	s.isolatedWorldID = 0
-	s.isolatedWorldFrame = ""
+	s.clearIsolatedWorldLocked(s.cdpSessionID, "")
 	s.elementRefs = nil
 	if s.hasCommittedDoc || s.committedDocURL != "" {
 		s.stepRotated = true
@@ -271,6 +271,7 @@ func (s *retainedSession) noteFrameDetached(rawParams json.RawMessage) {
 	} else {
 		// Non-mainFrameID frames are already rejected by `paused.FrameID != s.mainFrameID`, so evict cleanly to bound memory.
 		delete(s.frameTainted, ev.FrameID)
+		s.clearIsolatedWorldLocked("", ev.FrameID)
 	}
 	s.mu.Unlock()
 }
@@ -282,8 +283,7 @@ func (s *retainedSession) taintFrameForNonCommittedNavigation(frameID string) {
 		s.setFrameTaintedLocked(frameID, true)
 	}
 	if frameID == "" || frameID == s.mainFrameID {
-		s.isolatedWorldID = 0
-		s.isolatedWorldFrame = ""
+		s.clearIsolatedWorldLocked(s.cdpSessionID, "")
 		s.awaitingHarnessCommit = false
 		s.pendingNavCrossOrigin = true
 		s.redirectedCrossOrigin = true

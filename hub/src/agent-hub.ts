@@ -692,7 +692,8 @@ export class AgentHubEngine {
       const stickyEntry = sticky ? bySite.get(sticky) : undefined;
       const cap = Math.max(1, stickyEntry?.att.maxJobs ?? 1);
       const load = (relaysBySite.get(sticky ?? '') ?? 0) + (sticky ? this.nodeSlots.claimed(sticky).length : 0);
-      if (sticky && stickyEntry && load < cap) {
+      const hostReady = this.hostWindows.getNextAllowed(opts.stickyHost, this.now()) <= this.now();
+      if (sticky && stickyEntry && load < cap && hostReady) {
         const idx = order.indexOf(sticky);
         if (idx > 0) {
           order.splice(idx, 1);
@@ -703,6 +704,7 @@ export class AgentHubEngine {
 
     for (let attempt = 0; attempt < order.length; attempt++) {
       const { ws, att } = bySite.get(order[attempt]!)!;
+      this.recordSocketJob(ws, att, 'start');
       const reply = await this.sendRelay(ws, att.siteId, envelope, opts);
       const { action, record } = callCoreWasm<{ action: 'retry' | 'return'; record: '' | 'ok' | 'err' }>('fleet_relay_judge', {
         status: reply.status,
@@ -725,6 +727,14 @@ export class AgentHubEngine {
     return new Promise<RelayReplyBody>((resolve) => {
       const timer = setTimeout(() => {
         this.pendingRelays.delete(jobId);
+        this.affinities.clearSite(siteId);
+        if (isOpenSocket(ws)) {
+          try {
+            ws.close(1011, 'relay_timeout');
+          } catch {
+            // socket already closed
+          }
+        }
         resolve(relayErrorReply(504, 'relay_timeout'));
       }, opts.timeoutMs ?? RELAY_TIMEOUT_MS);
       this.pendingRelays.set(jobId, {

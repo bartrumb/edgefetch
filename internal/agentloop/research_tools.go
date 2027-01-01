@@ -26,12 +26,8 @@ const (
 	artifactReadChars  = 65_536
 )
 
-// plan turns a tool call of the model into a request for the host, or into its result when nothing has to be asked or
+// planWithMode turns a tool call of the model into a request for the host, or into its result when nothing has to be asked or
 // the rules refuse it.
-func (r *Research) plan(tc LLMToolCall) (*ResearchCall, *ToolResultInput) {
-	return r.planWithMode(tc, !r.TouchedNonMCPPrivate && (!r.TouchedPrivateData || r.TouchedMCP))
-}
-
 func (r *Research) planWithMode(tc LLMToolCall, allowBatchMCP bool) (*ResearchCall, *ToolResultInput) {
 	call := &ResearchCall{Tool: tc.Name, KeepNothing: r.private()}
 	args := tc.Arguments

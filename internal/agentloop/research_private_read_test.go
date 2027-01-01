@@ -5,6 +5,10 @@ import (
 	"testing"
 )
 
+func (r *Research) plan(tc LLMToolCall) (*ResearchCall, *ToolResultInput) {
+	return r.planWithMode(tc, !r.TouchedNonMCPPrivate && (!r.TouchedPrivateData || r.TouchedMCP))
+}
+
 func TestResearchRestrictsEgressAfterPrivateDataRead(t *testing.T) {
 	newRun := func() *Research {
 		r, _, _ := StartResearch(ResearchInput{

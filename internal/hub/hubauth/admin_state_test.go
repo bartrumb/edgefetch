@@ -259,3 +259,26 @@ func TestAdminGrantsRevokeReturns500WhenStateSaveFails(t *testing.T) {
 		t.Fatalf("expected state_persist_failed error, got %v", out)
 	}
 }
+
+func TestAdminMcpTestRequiresOwnerForUnsavedURL(t *testing.T) {
+	called := false
+	m, err := NewManager(Config{
+		CallerToken: "owner-token-0123456789",
+		Callbacks: Callbacks{
+			TestConnector: func(_ context.Context, _ Principal, _ string, _ *ConnectedMcpServer) (map[string]any, int) {
+				called = true
+				return map[string]any{"ok": true}, http.StatusOK
+			},
+		},
+	})
+	if err != nil {
+		t.Fatalf("NewManager: %v", err)
+	}
+	member := verifiedSession{Principal: Principal{UserID: "member-1", IsOwner: false}}
+	code, out := askAdmin(t, m, member, func(w http.ResponseWriter, r *http.Request, s verifiedSession) {
+		m.HandleAdminMcpTest(w, r, s, "https://hub.example.com", true)
+	}, `{"remoteUrl":"https://remote.example.org/mcp"}`)
+	if code != http.StatusForbidden || out["error"] != "forbidden_role" || called {
+		t.Fatalf("member unsaved URL test: code=%d out=%v called=%v", code, out, called)
+	}
+}

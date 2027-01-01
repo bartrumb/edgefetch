@@ -12,7 +12,7 @@
  */
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
@@ -21,7 +21,9 @@ const execFileAsync = promisify(execFile);
 
 const BOT_BLOCK_SHELL_RE = /\b(?:access denied|request blocked|attention required|verify you are human|enable javascript and cookies|request for access|please complete the security check|too many requests|pardon our interruption|radware page|shieldsquare|captcha-delivery|datadome)\b/i;
 
-export const RAW_API_URL_RE = /(?:\/api\/|\.(?:json|xml|rss|atom|csv)(?:$|[?#])|^https?:\/\/(?:api\.|raw\.githubusercontent\.com\/))/i;
+export const RAW_API_URL_RE = /(?:\/api\/|\.(?:json|xml|rss|atom|csv)(?:$|[?#])|[?&]format=(?:json|xml|rss)(?:$|[&#])|^https?:\/\/(?:api\.|raw\.githubusercontent\.com\/))/i;
+
+const ROBOTS_5XX_RE = /robots_unreachable[^]*HTTP\s*5\d\d/i;
 
 const UPSTREAM_OUTAGE_PROBLEM_RE = /\b(?:http\s*50[234]|bad gateway|service unavailable|gateway timeout|timed out|timeout|connection reset|unexpected eof)\b/i;
 
@@ -44,6 +46,9 @@ export function isUpstreamOutage(body) {
   if (body.outcome === 'relay_busy') return false;
   const isOk = body.ok === true || body.outcome === 'ok';
   if (isOk) return false;
+  if (ROBOTS_5XX_RE.test(body.problem || '')) {
+    return true;
+  }
   if (
     body.blockedReason === 'robots' ||
     body.blocked?.reason === 'robots' ||
@@ -163,7 +168,13 @@ export function classify(meta, body, exampleUrl = '') {
   const probeText = `${body.title || ''}\n${md.slice(0, 1000)}`;
 
   if (/robots_unreachable/i.test(body.problem || '')) {
+    if (ROBOTS_5XX_RE.test(body.problem || '')) {
+      return 'broken';
+    }
     return 'blocked_by_site';
+  }
+  if (ROBOTS_5XX_RE.test(body.problem || '')) {
+    return true;
   }
   if (
     body.blockedReason === 'robots' ||
@@ -222,12 +233,16 @@ export function parseHeader(txt) {
   }
   const authMode = (/^auth_mode:\s*(\S+)/m.exec(txt) || [])[1] || '';
   const requiresPageKeyOptIn = /^requires_page_key_opt_in:\s*true/m.test(txt);
-  const mEx = /^exampleUrls:\s*\n((?:\s+-\s+.*\n?)+)/m.exec(txt);
+  const mEx = /^exampleUrls:[ \t]*\r?\n((?:(?:[ \t]+-[ \t]+.*|[ \t]*#.*|[ \t]*)\r?\n?)+)/m.exec(txt);
   const exampleUrls = mEx
-    ? [...mEx[1].matchAll(/^\s+-\s*["']?([^"'\n]+?)["']?\s*$/gm)].map((m) => m[1].trim()).filter((u) => u.startsWith('https://'))
+    ? [...mEx[1].matchAll(/^[ \t]+-[ \t]+["']?([^"'\r\n#]+?)["']?[ \t]*(?:#.*)?$/gm)]
+        .map((m) => m[1].trim())
+        .filter((u) => u.startsWith('https://'))
     : [];
+  const dslMatch = /^dsl:\s*(\d+)/m.exec(txt);
+  const dsl = dslMatch ? Number(dslMatch[1]) : 1;
   const hasHtmlRoutes = /^htmlRoutes:/m.test(txt);
-  return { id, validIds, authMode, requiresPageKeyOptIn, exampleUrls, hasHtmlRoutes };
+  return { id, validIds, authMode, dsl, requiresPageKeyOptIn, exampleUrls, hasHtmlRoutes };
 }
 
 function hasPlaceholderKey(rawUrl) {
@@ -272,6 +287,9 @@ if (isMain) {
     assert.deepEqual(pickProbeUrls(['https://example.com/items/1', 'https://example.com/items/2']), ['https://example.com/items/1']);
     assert.equal(classify(base, { ok: false, outcome: 'robots', problem: 'robots_disallowed' }), 'robots');
     assert.equal(classify(base, { ok: false, outcome: 'stop', problem: 'robots_unreachable: /robots.txt returned HTTP 609' }), 'blocked_by_site');
+    assert.equal(classify(base, { ok: false, outcome: 'stop', problem: 'robots_unreachable: /robots.txt returned HTTP 503' }), 'broken');
+    assert.equal(isUpstreamOutage({ ok: false, outcome: 'stop', problem: 'robots_unreachable: /robots.txt returned HTTP 503' }), true);
+    assert.equal(isUpstreamOutage({ ok: false, outcome: 'stop', problem: 'robots_unreachable: /robots.txt returned HTTP 609' }), false);
     assert.equal(classify(base, { ok: false, error: 'robots', blocked: { reason: 'robots' } }), 'robots');
     assert.equal(classify(base, { ok: false, error: 'challenge', blocked: { reason: 'challenge' } }), 'blocked_by_site');
     assert.equal(classify(base, { ok: false, error: 'rate_limited', blocked: { reason: 'rate_limited' } }), 'blocked_by_site');
@@ -359,7 +377,9 @@ if (isMain) {
     process.exit(2);
   }
 
+  const allowStaleCompiled = args.includes('--allow-stale-compiled');
   const adaptersRoot = resolve('internal/extract/adapters');
+  const compiledPath = resolve('internal/extract/manifests/compiled.json');
   const yamlFiles = [];
   function walk(dir) {
     for (const ent of readdirSync(dir, { withFileTypes: true })) {
@@ -370,6 +390,14 @@ if (isMain) {
   }
   walk(adaptersRoot);
   yamlFiles.sort();
+  if (!allowStaleCompiled && existsSync(compiledPath)) {
+    const compiledMtime = statSync(compiledPath).mtimeMs;
+    const staleFile = yamlFiles.find((p) => statSync(p).mtimeMs > compiledMtime + 1000);
+    if (staleFile) {
+      console.error(`Compiled manifest (${compiledPath}) is older than ${staleFile}. Run "node hub/scripts/compile-adapters.mjs" first (or pass --allow-stale-compiled).`);
+      process.exit(2);
+    }
+  }
 
   async function probe(url) {
     if (cliBin) {

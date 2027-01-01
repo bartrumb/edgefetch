@@ -57,6 +57,7 @@ export function sanitizeReportText(value) {
     .replace(/[\u0000-\u001f\u007f]+/g, ' ')
     .replace(/\s+/g, ' ')
     .trim()
+    .replace(/#/g, '&#35;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
     .replace(/@/g, '&#64;')
@@ -65,7 +66,10 @@ export function sanitizeReportText(value) {
     .replace(/\]/g, '&#93;')
     .replace(/\(/g, '&#40;')
     .replace(/\)/g, '&#41;')
-    .replace(/\|/g, '&#124;');
+    .replace(/\|/g, '&#124;')
+    .replace(/\b(https?):\/\//gi, '$1&#58;//')
+    .replace(/\bwww\./gi, 'www&#46;')
+    .replace(/\bGH-(\d+)\b/gi, 'GH&#45;$1');
 }
 
 function formatDetailLine(id, details) {
@@ -164,7 +168,7 @@ if (isMain) {
     assert.deepEqual(d.robots, ['r']);
     assert.deepEqual(d.blocked, ['w']);
     const md = renderMarkdownReport(d, 'https://example.invalid/run/1');
-    assert.ok(md.includes('`a` — to=broken, outcome=ok, status=200, extractorId=generic, title="Bad", workingFallbackUrl="https://example.com/ok"'));
+    assert.ok(md.includes('`a` — to=broken, outcome=ok, status=200, extractorId=generic, title="Bad", workingFallbackUrl="https&#58;//example.com/ok"'));
     assert.ok(md.includes('### Currently Broken (2 — 1 upstream 5xx/timeout outage)'));
     assert.ok(md.includes('`o` — to=broken, outcome=http_error, status=502, problem="HTTP 502" [upstream 5xx/timeout outage]'));
     assert.ok(md.includes('`w` — to=blocked_by_site, outcome=challenge, status=403, problem="Cloudflare challenge"'));
@@ -199,9 +203,11 @@ if (isMain) {
     assert.ok(!escapedMd.includes('@user'));
     assert.ok(!escapedMd.includes('![img](https://example.invalid/p)'));
     assert.ok(escapedMd.includes('&lt;!-- adapter-rot-state: {} --&gt; &#64;user'));
-    assert.ok(escapedMd.includes('!&#91;img&#93;&#40;https://example.invalid/p&#41; line2'));
+    assert.ok(escapedMd.includes('!&#91;img&#93;&#40;https&#58;//example.invalid/p&#41; line2'));
     assert.ok(escapedMd.includes('extractorId=bad&#96;id&#124;x'));
-    assert.ok(escapedMd.includes('workingFallbackUrl="https://example.com/ok"'));
+    assert.ok(escapedMd.includes('workingFallbackUrl="https&#58;//example.com/ok"'));
+    const refSafe = sanitizeReportText('See https://example.org/a www.example.org #12 org/repo#34 GH-56');
+    assert.ok(!refSafe.includes('https://') && !refSafe.includes('www.') && !refSafe.includes('#12') && !refSafe.includes('GH-56'));
     console.log('adapter-rot-report self-test passed');
     process.exit(0);
   }

@@ -52,9 +52,12 @@ export async function handleConnectorList(c: AdminSessionContext): Promise<Respo
 }
 
 export async function handleConnectorProbe(c: AdminSessionContext): Promise<Response | null> {
-  const { path, request, selfHost, safeFetch } = c;
+  const { path, request, selfHost, safeFetch, session } = c;
 
   if (path === '/admin/api/mcp/probe') {
+    if (session.role !== 'owner') {
+      return adminJson({ ok: false, error: 'forbidden_role', message: 'Only the hub owner can probe arbitrary MCP URLs.' }, 403);
+    }
     const read = await readAdminJsonObject(request, 16_384);
     if (!read.ok) return adminJson({ ok: false, error: read.error }, read.status);
     const body = read.value;

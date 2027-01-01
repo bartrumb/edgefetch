@@ -13,6 +13,7 @@ import {
   type ArtifactVisibility,
   MAX_ARTIFACT_CONTENT_BYTES,
   r2DerivedKey,
+  r2PhotoKey,
   r2PrivateDerivedKey,
   readVerifiedArtifactFromR2,
   SCRAPE_PIPELINE_VERSION,
@@ -111,6 +112,70 @@ function readRequest(id: string, page: { offset?: number | undefined; limit?: nu
   return out.refusal ? { ok: false, ...out.refusal } : out;
 }
 
+/**
+ * A search result's picture (`photo-cache.ts`): the caller's own first, and one that everybody may read unless they may
+ * not. `options` are R2's, for a part of the object or a copy the caller may already have.
+ */
+async function findPhoto(bucket: R2Bucket, sha: string, { userId, privateOnly }: Access, options?: R2GetOptions): Promise<R2Object | R2ObjectBody | null> {
+  const keys = [...(userId ? [r2PhotoKey(sha, userId)] : []), ...(privateOnly ? [] : [r2PhotoKey(sha)])];
+  for (const key of keys) {
+    const found = await bucket.get(key, options);
+    if (found) return found;
+  }
+  return null;
+}
+
+const PHOTO_TYPES: Record<string, string> = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/webp': 'webp', 'image/avif': 'avif' };
+
+/**
+ * `GET /v1/artifacts/<sha256>?format=image`: a search result's picture, as the site sent it. The bytes go from the bucket
+ * to the caller as they are read; nothing is held here. `Range` and `If-None-Match` are the bucket's to answer.
+ */
+export async function servePhoto(params: { request: Request; sha256: string; bucket?: R2Bucket; userId?: string }): Promise<Response> {
+  const { request, sha256, bucket, userId } = params;
+  const access = accessOf({ ...(userId ? { userId } : {}) });
+  const cacheControl = 'private, max-age=86400, immutable';
+  const missing = (): Response =>
+    Response.json({ ok: false, status: 404, via: 'hub', error: 'artifact_not_found', message: 'Picture was not found or has expired.' }, { status: 404, headers: { 'cache-control': 'no-store' } });
+  if (!bucket || !callCoreWasm<{ valid: boolean }>('storage_is_sha256', { sha256 }).valid) return missing();
+
+  const wantsRange = request.headers.has('range');
+  let found: R2Object | R2ObjectBody | null;
+  try {
+    found = await findPhoto(bucket, sha256, access, { onlyIf: request.headers, ...(wantsRange ? { range: request.headers } : {}) });
+  } catch {
+    // A range that the object does not have.
+    found = await findPhoto(bucket, sha256, access, { onlyIf: request.headers });
+  }
+  if (!found) return missing();
+  const contentType = found.httpMetadata?.contentType ?? '';
+  const headers = new Headers({
+    'content-type': Object.hasOwn(PHOTO_TYPES, contentType) ? contentType : 'application/octet-stream',
+    etag: found.httpEtag,
+    'accept-ranges': 'bytes',
+    'cache-control': cacheControl,
+    'x-content-type-options': 'nosniff',
+    'content-security-policy': "default-src 'none'; sandbox",
+    'content-disposition': `inline; filename="${sha256}.${PHOTO_TYPES[contentType] ?? 'bin'}"`,
+  });
+  // No body: the caller's copy is current, or its condition does not hold.
+  if (!('body' in found) || !found.body) return new Response(null, { status: request.headers.has('if-none-match') ? 304 : 412, headers });
+  const range = wantsRange ? found.range : undefined;
+  let offset = 0;
+  let length = found.size;
+  if (range && 'suffix' in range) {
+    length = Math.min(range.suffix, found.size);
+    offset = found.size - length;
+  } else if (range) {
+    offset = range.offset ?? 0;
+    length = Math.min(range.length ?? found.size - offset, found.size - offset);
+  }
+  const isPart = range !== undefined && length < found.size;
+  headers.set('content-length', String(length));
+  if (isPart) headers.set('content-range', `bytes ${offset}-${offset + length - 1}/${found.size}`);
+  return new Response(found.body, { status: isPart ? 206 : 200, headers });
+}
+
 const setLookupOf = (params: ArtifactLookup, sha: string): ArtifactSetLookup => ({
   bucket: params.bucket,
   sha,
@@ -203,25 +268,36 @@ async function loadDocument(params: ArtifactLookup, { kind, sha, notFound }: Art
     const doc = await findMarkdown(bucket, raw.contentSha256, access);
     if (doc) return { ok: true, doc: { blobSha256: id, ...doc } };
   }
-  if (isMarkdownId || (!raw.ok && raw.error === 'artifact_expired')) return notFound;
-  if (!raw.ok) return { ok: false, status: raw.status, via: 'hub', error: raw.error };
+  if (isMarkdownId) return notFound;
+  if (!raw.ok) {
+    // A search result's picture has the hash of its bytes for an ID, and is not gzipped.
+    const photo = await findPhoto(bucket, sha, access);
+    if (photo && 'body' in photo && photo.size <= MAX_ARTIFACT_CONTENT_BYTES) {
+      const bytes = await readCapped(photo.body, MAX_ARTIFACT_CONTENT_BYTES).catch(() => null);
+      if (bytes) return { ok: true, doc: rawDocument(sha, sha, 'stored', bytes) };
+    } else if (photo && 'body' in photo) {
+      await photo.body.cancel().catch(() => undefined);
+    }
+    if (raw.error === 'artifact_expired') return notFound;
+    return { ok: false, status: raw.status, via: 'hub', error: raw.error };
+  }
+  return { ok: true, doc: rawDocument(sha, raw.contentSha256, raw.retention, raw.bytes) };
+}
 
-  const { body: text, bodyEncoding } = encodeBodyForWire(raw.bytes);
-  const { contentSha256, retention } = raw;
-  const imageMimeType = sniffImageMime(raw.bytes) ?? undefined;
-  const imageBase64 = imageMimeType ? (bodyEncoding === 'base64' ? text : bytesToBase64(raw.bytes)) : undefined;
+/** A stored body as the text of a document, with the picture it is, if it is one. */
+function rawDocument(blobSha256: string, contentSha256: string, retention: ArtifactRetention, bytes: Uint8Array): ArtifactDocument {
+  const { body: text, bodyEncoding } = encodeBodyForWire(bytes);
+  const imageMimeType = sniffImageMime(bytes) ?? undefined;
+  const imageBase64 = imageMimeType ? (bodyEncoding === 'base64' ? text : bytesToBase64(bytes)) : undefined;
   return {
-    ok: true,
-    doc: {
-      blobSha256: sha,
-      contentSha256,
-      retention,
-      format: 'raw',
-      text,
-      totalBytes: raw.bytes.byteLength,
-      bodyEncoding,
-      ...(imageMimeType ? { imageMimeType, imageBase64 } : {}),
-    },
+    blobSha256,
+    contentSha256,
+    retention,
+    format: 'raw',
+    text,
+    totalBytes: bytes.byteLength,
+    bodyEncoding,
+    ...(imageMimeType ? { imageMimeType, imageBase64 } : {}),
   };
 }
 

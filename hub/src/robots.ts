@@ -10,8 +10,8 @@ const CACHE_TTL_DISTRESSED_MS = 60_000; // 60 seconds for 429, 5xx, mid-stream e
 const MAX_CACHE_ENTRIES = 512;
 
 export type RobotsVerdict =
-  | { allowed: true; crawlDelayMs?: number }
-  | { allowed: false; reason: string; dnsNotFound?: true; crawlDelayMs?: number };
+  | { allowed: true }
+  | { allowed: false; reason: string; dnsNotFound?: true };
 
 interface RobotsStep {
   ask?: true;
@@ -162,15 +162,12 @@ async function fetchRobotsForOrigin(
 type Progress = { redirects: number; received?: () => string };
 
 function checkRules(page: URL, userAgent: string, text: string, truncated = false): RobotsVerdict {
-  const verdict = callCoreWasmRaw<{ allowed: boolean; reason?: string; crawlDelayMs?: number }>(
+  const verdict = callCoreWasmRaw<{ allowed: boolean; reason?: string }>(
     'robots_check',
     { userAgent, path: page.pathname + page.search, pathname: page.pathname, truncated },
     text,
   );
-  const crawlDelayMs = typeof verdict.crawlDelayMs === 'number' && verdict.crawlDelayMs > 0 ? verdict.crawlDelayMs : undefined;
-  return verdict.allowed === true
-    ? { allowed: true, ...(crawlDelayMs ? { crawlDelayMs } : {}) }
-    : { allowed: false, reason: verdict.reason ?? '', ...(crawlDelayMs ? { crawlDelayMs } : {}) };
+  return verdict.allowed === true ? { allowed: true } : { allowed: false, reason: verdict.reason ?? '' };
 }
 
 async function readRobotsEntry(

@@ -137,6 +137,11 @@ export interface ArtifactDispatchPolicy {
   sets?: { maxBytes: number };
   /** Store sets in this user's private namespace. Never sent to the node. */
   setUserId?: string;
+  /**
+   * The bodies are pictures for search results: each is kept as it came, under the hash of its bytes, once it proves to
+   * be an image. `userId` is whose private storage they go to. Never sent to the node.
+   */
+  photo?: { userId?: string };
 }
 
 export interface AuthorizeArtifactUploadParams {
@@ -155,7 +160,7 @@ export interface AuthorizeArtifactUploadParams {
 }
 
 export type AuthorizeArtifactUploadResult =
-  | { ok: true; setUserId?: string }
+  | { ok: true; setUserId?: string; photo?: { userId?: string } }
   | { ok: false; status: number; error: string };
 
 /** `uploadclaim.Amount`: what one job uploaded, gzipped and unpacked. */
@@ -843,7 +848,7 @@ export class AgentHubEngine {
     const { ws, siteId, call, trace, timeoutMs, requestIds, artifactPolicy, robotsBypassHosts } = job;
     const jobId = this.uuid();
     const jobNonce = this.uuid();
-    const { setUserId: _setUserId, ...framePolicy } = artifactPolicy ?? {};
+    const { setUserId: _setUserId, photo: _photo, ...framePolicy } = artifactPolicy ?? {};
     const frameText = JSON.stringify({
       type: 'dispatch',
       jobId,
@@ -944,7 +949,7 @@ export class AgentHubEngine {
       return { ok: true, ...(policy?.setUserId !== undefined ? { setUserId: policy.setUserId } : {}) };
     }
     if (authorizedBlob) job.authorizedBlobs.add(authorizedBlob);
-    return { ok: true };
+    return { ok: true, ...(policy?.photo ? { photo: policy.photo } : {}) };
   }
 
   /** Takes a job off the list, so that it can be answered once. */

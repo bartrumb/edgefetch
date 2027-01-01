@@ -20,7 +20,7 @@ export function searchTool(c: RouteContext): NonNullable<McpServerDeps['executeS
       userId,
       askNode,
       selfHost: url.hostname,
-      ...(env.AGENT_HUB ? { dispatchFetch: (raw, trace) => dispatchAcrossShards(raw, trace) } : {}),
+      ...(env.AGENT_HUB ? { dispatchFetch: (raw, trace, policy) => dispatchAcrossShards(raw, trace, undefined, policy) } : {}),
     });
     return { status: out.status, body: { via: out.via, ...out.body } };
   };

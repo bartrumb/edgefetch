@@ -56,7 +56,7 @@ export function sanitizeStorageUserId(userId?: string): string {
 }
 
 interface StoredObject {
-  kind: 'artifact' | 'derived' | 'manifest' | 'set-block' | 'set-index' | 'catalog';
+  kind: 'artifact' | 'derived' | 'manifest' | 'set-block' | 'set-index' | 'catalog' | 'photo';
   sha256?: string;
   retention?: ArtifactRetention;
   version?: number;
@@ -71,6 +71,9 @@ export const storageKey = (object: StoredObject): string => callCoreWasm<{ key: 
 
 /** The key of a gzipped body, by the hash of its gzip bytes. */
 export const r2ArtifactKey = (retention: ArtifactRetention, sha256: string): string => storageKey({ kind: 'artifact', retention, sha256 });
+
+/** The key of a search result's picture, kept as it came under the hash of its bytes. `userId` makes it private to a user. */
+export const r2PhotoKey = (sha256: string, userId?: string): string => storageKey({ kind: 'photo', sha256, ...(userId ? { userId } : {}) });
 
 /** The key of the list of results a job hands to `IngestWorkflow`. */
 export const r2ManifestKey = (jobId: string): string => storageKey({ kind: 'manifest', jobId });

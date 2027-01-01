@@ -128,8 +128,22 @@ async function findPhoto(bucket: R2Bucket, sha: string, { userId, privateOnly }:
 const PHOTO_TYPES: Record<string, string> = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/webp': 'webp', 'image/avif': 'avif' };
 
 /**
+ * The one range a `Range` header asks for, as the bucket takes it. Anything else (several ranges, another unit) is no
+ * range, and the caller gets the whole picture, which a server may always answer.
+ */
+function askedRange(header: string | null): R2Range | undefined {
+  const asked = /^bytes=(\d{0,15})-(\d{0,15})$/.exec((header ?? '').trim());
+  if (!asked || (asked[1] === '' && asked[2] === '')) return undefined;
+  if (asked[1] === '') return Number(asked[2]) > 0 ? { suffix: Number(asked[2]) } : undefined;
+  const offset = Number(asked[1]);
+  if (asked[2] === '') return { offset };
+  return Number(asked[2]) >= offset ? { offset, length: Number(asked[2]) - offset + 1 } : undefined;
+}
+
+/**
  * `GET /v1/artifacts/<sha256>?format=image`: a search result's picture, as the site sent it. The bytes go from the bucket
- * to the caller as they are read; nothing is held here. `Range` and `If-None-Match` are the bucket's to answer.
+ * to the caller as they are read; nothing is held here. `If-None-Match` is the bucket's to answer. The range is read
+ * here, so that a part is never sent as if it were the whole picture, whatever the bucket reports back.
  */
 export async function servePhoto(params: { request: Request; sha256: string; bucket?: R2Bucket; userId?: string }): Promise<Response> {
   const { request, sha256, bucket, userId } = params;
@@ -139,12 +153,13 @@ export async function servePhoto(params: { request: Request; sha256: string; buc
     Response.json({ ok: false, status: 404, via: 'hub', error: 'artifact_not_found', message: 'Picture was not found or has expired.' }, { status: 404, headers: { 'cache-control': 'no-store' } });
   if (!bucket || !callCoreWasm<{ valid: boolean }>('storage_is_sha256', { sha256 }).valid) return missing();
 
-  const wantsRange = request.headers.has('range');
+  let range = askedRange(request.headers.get('range'));
   let found: R2Object | R2ObjectBody | null;
   try {
-    found = await findPhoto(bucket, sha256, access, { onlyIf: request.headers, ...(wantsRange ? { range: request.headers } : {}) });
+    found = await findPhoto(bucket, sha256, access, { onlyIf: request.headers, ...(range ? { range } : {}) });
   } catch {
     // A range that the object does not have.
+    range = undefined;
     found = await findPhoto(bucket, sha256, access, { onlyIf: request.headers });
   }
   if (!found) return missing();
@@ -158,17 +173,25 @@ export async function servePhoto(params: { request: Request; sha256: string; buc
     'content-security-policy': "default-src 'none'; sandbox",
     'content-disposition': `inline; filename="${sha256}.${PHOTO_TYPES[contentType] ?? 'bin'}"`,
   });
-  // No body: the caller's copy is current, or its condition does not hold.
-  if (!('body' in found) || !found.body) return new Response(null, { status: request.headers.has('if-none-match') ? 304 : 412, headers });
-  const range = wantsRange ? found.range : undefined;
+  // No body: the caller's copy is current (304), or a condition that it set for getting one does not hold (412).
+  if (!('body' in found) || !found.body) {
+    const mustMatch = request.headers.has('if-match') || request.headers.has('if-unmodified-since');
+    const hasCopy = request.headers.has('if-none-match') || request.headers.has('if-modified-since');
+    return new Response(null, { status: hasCopy && !mustMatch ? 304 : 412, headers });
+  }
   let offset = 0;
   let length = found.size;
   if (range && 'suffix' in range) {
     length = Math.min(range.suffix, found.size);
     offset = found.size - length;
   } else if (range) {
-    offset = range.offset ?? 0;
+    offset = Math.min(range.offset ?? 0, found.size);
     length = Math.min(range.length ?? found.size - offset, found.size - offset);
+  }
+  if (range && length <= 0) {
+    await found.body.cancel().catch(() => undefined);
+    headers.set('content-range', `bytes */${found.size}`);
+    return new Response(null, { status: 416, headers });
   }
   const isPart = range !== undefined && length < found.size;
   headers.set('content-length', String(length));

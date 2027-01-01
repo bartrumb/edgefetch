@@ -370,7 +370,15 @@ type PhotoReply struct {
 
 // ReadPhotoReply judges a node's result for a PhotoCall.
 func ReadPhotoReply(r PhotoNodeResult) PhotoReply {
-	skip := func(reason string) PhotoReply { return PhotoReply{State: "skip", Reason: reason} }
+	// A node uploads what the site sent before anybody judges the result: the picture of an error page, or one that
+	// was cut short. Its name goes with the refusal, so that the hub does not keep it.
+	uploaded := ""
+	if r.Artifact != nil && artifactset.IsSHA256(r.Artifact.ContentSHA256) {
+		uploaded = r.Artifact.ContentSHA256
+	}
+	skip := func(reason string) PhotoReply {
+		return PhotoReply{State: "skip", Reason: reason, ContentSHA256: uploaded}
+	}
 	etag, lastModified := strings.TrimSpace(r.ETag), strings.TrimSpace(r.LastModified)
 	problem := strings.ToLower(r.Problem)
 	if code, _, found := strings.Cut(problem, ":"); found {
@@ -418,8 +426,7 @@ func ReadPhotoReply(r PhotoNodeResult) PhotoReply {
 	case !artifactset.IsSHA256(r.Artifact.ContentSHA256):
 		return skip("storage_error")
 	case isDisallowedPhotoContentType(r.ContentType):
-		// The site calls it a page or a script, whatever its first bytes look like. The hash lets the hub remove the upload.
-		return PhotoReply{State: "skip", Reason: "not_image", ContentSHA256: r.Artifact.ContentSHA256}
+		return skip("not_image") // the site calls it a page or a script, whatever its first bytes look like
 	}
 	return PhotoReply{
 		State: "stored", ContentSHA256: r.Artifact.ContentSHA256, ContentBytes: r.Artifact.ContentBytes,

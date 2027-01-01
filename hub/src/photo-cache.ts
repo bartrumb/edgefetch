@@ -303,7 +303,7 @@ async function processOnePhoto(hit: Json, imageUrl: string, scope: PhotoScope): 
     return;
   }
   if (reply.state !== 'stored' || !reply.contentSha256) {
-    // A picture the node uploaded but whose result is refused (the site calls it a page) is not kept.
+    // A picture the node uploaded but whose result is refused (an error page, a cut body, what the site calls a page) is not kept.
     if (reply.contentSha256) await deleteUnreferencedPhotos(metaDb, bucket, [r2PhotoKey(reply.contentSha256, photoUserId)]).catch(() => 0);
     hit.photoSkipped = reply.reason || 'fetch_error';
     return;

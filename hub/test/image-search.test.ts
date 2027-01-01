@@ -133,7 +133,10 @@ function makeAvif(): Uint8Array {
   ]);
 }
 
-/** A bucket that checks a written object against its declared SHA-256, as R2 does, and answers ranges and conditions. */
+/**
+ * A bucket that checks a written object against its declared SHA-256, as R2 does, and answers ranges and conditions.
+ * Like the R2 of workerd's simulator, it does not say which range it returned when the range came as headers.
+ */
 function createCountingR2Bucket() {
   type Stored = { bytes: Uint8Array; customMetadata: Record<string, string>; httpMetadata: { contentType?: string }; httpEtag: string };
   const objects = new Map<string, Stored>();
@@ -144,16 +147,20 @@ function createCountingR2Bucket() {
       const hit = objects.get(key);
       return hit ? about(hit) : null;
     },
-    async get(key: string, options: { range?: Headers; onlyIf?: Headers } = {}) {
+    async get(key: string, options: { range?: Headers | { offset?: number; length?: number; suffix?: number }; onlyIf?: Headers } = {}) {
       const hit = objects.get(key);
       if (!hit) return null;
       if (options.onlyIf?.get('if-none-match') === hit.httpEtag) return about(hit);
-      const asked = /^bytes=(\d+)-(\d+)$/.exec(options.range?.get('range') ?? '');
-      const range = asked ? { offset: Number(asked[1]), length: Number(asked[2]) - Number(asked[1]) + 1 } : undefined;
-      const bytes = range ? hit.bytes.subarray(range.offset, range.offset + range.length) : hit.bytes;
+      if (options.onlyIf?.has('if-match') && options.onlyIf.get('if-match') !== hit.httpEtag) return about(hit);
+      const size = hit.bytes.byteLength;
+      const asHeader = options.range instanceof Headers ? /^bytes=(\d+)-(\d+)$/.exec(options.range.get('range') ?? '') : null;
+      const range = asHeader ? { offset: Number(asHeader[1]), length: Number(asHeader[2]) - Number(asHeader[1]) + 1 } : options.range instanceof Headers ? undefined : options.range;
+      const start = range?.suffix !== undefined ? Math.max(0, size - range.suffix) : (range?.offset ?? 0);
+      if (range && start >= size) throw new Error('get: The requested range is not satisfiable (10039)');
+      const bytes = hit.bytes.subarray(start, range?.suffix !== undefined ? size : start + (range?.length ?? size - start));
       return {
         ...about(hit),
-        ...(range ? { range } : {}),
+        ...(range && !(options.range instanceof Headers) ? { range } : {}),
         body: new Blob([bytes as BlobPart]).stream(),
         arrayBuffer: async () => bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength),
         text: async () => new TextDecoder().decode(bytes),
@@ -425,6 +432,23 @@ test('a node fetches a picture once; it is stored as it came, revalidated with i
   assert.deepEqual(new Uint8Array(await whole.arrayBuffer()), png2);
   const part = await get({ range: 'bytes=1-3' });
   assert.deepEqual([part.status, part.headers.get('content-range')], [206, `bytes 1-3/${png2.byteLength}`]);
+  // Every part says that it is one, so that no caller keeps it as the picture.
+  const size = png2.byteLength;
+  for (const [range, status, contentRange, length] of [
+    ['bytes=-4', 206, `bytes ${size - 4}-${size - 1}/${size}`, 4],
+    [`bytes=${size - 2}-`, 206, `bytes ${size - 2}-${size - 1}/${size}`, 2],
+    [`bytes=2-${size + 50}`, 206, `bytes 2-${size - 1}/${size}`, size - 2],
+    ['bytes=0-', 200, null, size],
+    [`bytes=${size + 5}-`, 200, null, size],
+    ['bytes=0-1,3-4', 200, null, size],
+    ['lines=1-2', 200, null, size],
+  ] as const) {
+    const res = await get({ range });
+    const body = new Uint8Array(await res.arrayBuffer());
+    assert.deepEqual([res.status, res.headers.get('content-range'), res.headers.get('content-length'), body.byteLength], [status, contentRange, String(length), length], range);
+  }
+  assert.equal((await get({ 'if-match': '"another"' })).status, 412);
+  assert.equal((await get({ 'if-match': '"another"', 'if-none-match': whole.headers.get('etag')! })).status, 412);
   assert.deepEqual(new Uint8Array(await part.arrayBuffer()), png2.subarray(1, 4));
   assert.equal((await get({ 'if-none-match': whole.headers.get('etag')! })).status, 304);
   assert.equal((await servePhoto({ request: new Request('https://hub.example.com/'), sha256: sha1, bucket: r2.bucket })).status, 404);
@@ -457,6 +481,7 @@ test('formats, one object for the same bytes at two addresses, robots.txt, and b
     '/fake-svg.png': [new TextEncoder().encode('<svg xmlns="http://www.w3.org/2000/svg"><rect width="1" height="1"/></svg>'), 'image/png'],
     '/fake-html.png': [new TextEncoder().encode('<!doctype html><html><body>not a png</body></html>'), 'image/png'],
     '/page.png': [makePng(2, 2, 0x44), 'text/html; charset=utf-8'],
+    '/gone.png': [makePng(3, 3, 0x55), 'image/png'],
   };
   const seen: string[] = [];
   const site: typeof fetch = async (input) => {
@@ -464,11 +489,12 @@ test('formats, one object for the same bytes at two addresses, robots.txt, and b
     seen.push(pathname);
     if (pathname === '/robots.txt') return new Response('User-agent: *\nDisallow: /blocked/\n', { status: 200 });
     const picture = pictures[pathname];
+    if (pathname === '/gone.png') return new Response(new Uint8Array(picture![0]), { status: 404, headers: { 'content-type': picture![1] } });
     return picture ? binaryResponse(picture[0], picture[1]) : new Response('not found', { status: 404 });
   };
   const node = connectPhotoNode(site, r2.bucket);
   const out = await executeSearchCall({
-    payload: { query: 'formats', searchType: 'images', maxResults: 10, providers: ['serper'] },
+    payload: { query: 'formats', searchType: 'images', maxResults: 11, providers: ['serper'] },
     env: { SERPER_API_KEY: 's'.repeat(16), ARTIFACTS: r2.bucket, META: metaDb },
     providerFetchFn: serperWith(Object.keys(pictures).map((path, n) => ({ title: path, link: `https://p${n}.example/`, imageUrl: `https://img.example${path}`, source: 'img.example' }))),
     dispatchFetch: node.dispatchFetch,
@@ -478,6 +504,7 @@ test('formats, one object for the same bytes at two addresses, robots.txt, and b
   assert.deepEqual(got, {
     '/dup-a.jpg': 'image/jpeg', '/dup-b.jpg': 'image/jpeg', '/anim.gif': 'image/gif', '/pic.webp': 'image/webp', '/pic.avif': 'image/avif',
     '/camera.jpg': 'image/jpeg', '/blocked/secret.png': 'robots_disallowed', '/fake-svg.png': 'not_image', '/fake-html.png': 'not_image', '/page.png': 'not_image',
+    '/gone.png': 'http_error',
   });
   assert.deepEqual([byPath.get('/camera.jpg')!.imageWidth, byPath.get('/camera.jpg')!.imageHeight], [768, 512]);
   assert.equal(seen.includes('/blocked/secret.png'), false, 'robots.txt disallows it, so the node must not request it');
@@ -485,6 +512,9 @@ test('formats, one object for the same bytes at two addresses, robots.txt, and b
   assert.equal(byPath.get('/dup-a.jpg')!.artifactId, byPath.get('/dup-b.jpg')!.artifactId);
   assert.deepEqual([byPath.get('/dup-a.jpg')!.photoCached, byPath.get('/dup-b.jpg')!.photoCached], [false, true]);
   assert.equal(r2.objects.size, 5);
+  // The picture of an error page was uploaded before the result was judged, and is removed again.
+  const errorPageKey = r2PhotoKey(createHash('sha256').update(pictures['/gone.png']![0]).digest('hex'));
+  assert.deepEqual([r2.putKeys.includes(errorPageKey), r2.objects.has(errorPageKey)], [true, false]);
   const written = r2.putKeys.filter((key) => key === r2PhotoKey(String(byPath.get('/dup-a.jpg')!.artifactId)));
   assert.equal(written.length, 1, 'the second address with the same bytes writes nothing');
   assert.ok([...r2.objects.keys()].every((key) => key.startsWith('photos/sha256/')));

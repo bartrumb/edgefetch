@@ -664,12 +664,52 @@ func buildResolvedTwinURL(route DeclarativeRouteSpec, u *url.URL, host string, p
 			}
 			return encodeURIComponent(val)
 		})
+		if hostTemplate, ok := templatedFetchHost(twin.FetchURL); ok && !resolvedHostKeepsFixedDomain(candidate, hostTemplate) {
+			return "", false
+		}
 		candidate = forwardTwinQueryParams(candidate, twin.ForwardQueryParams, u)
 	}
 	if !isSafePublicTwinURL(candidate) {
 		return "", false
 	}
 	return candidate, true
+}
+
+// templatedFetchHost returns the host part of an absolute fetchUrl template when placeholders other than {host} fill
+// it, as in https://{tenant}.api.example.com/v1.
+func templatedFetchHost(template string) (string, bool) {
+	rest, absolute := strings.CutPrefix(template, "https://")
+	if !absolute {
+		return "", false
+	}
+	if i := strings.IndexAny(rest, "/?#"); i >= 0 {
+		rest = rest[:i]
+	}
+	if rest == "{host}" || !strings.Contains(rest, "{") {
+		return "", false
+	}
+	return rest, true
+}
+
+// fixedDomainOfHostTemplate returns the text after the last placeholder of a host template when it is a domain the
+// placeholders can only prefix (".api.example.com"). A value decides the host only below that domain.
+func fixedDomainOfHostTemplate(hostTemplate string) (string, bool) {
+	tail := strings.ToLower(hostTemplate[strings.LastIndexByte(hostTemplate, '}')+1:])
+	if len(tail) < 2 || tail[0] != '.' || strings.ContainsAny(tail, ":@{") {
+		return "", false
+	}
+	return tail, true
+}
+
+// resolvedHostKeepsFixedDomain reports whether a URL built from a template with placeholders in its host still
+// names a host under the template's fixed domain. Without this a value holding "/" would end the host early.
+func resolvedHostKeepsFixedDomain(resolved, hostTemplate string) bool {
+	tail, ok := fixedDomainOfHostTemplate(hostTemplate)
+	if !ok {
+		return false
+	}
+	u, err := url.Parse(resolved)
+	return err == nil && strings.HasSuffix(strings.ToLower(u.Hostname()), tail)
 }
 
 // forwardTwinQueryParamsGo sets each forwarded query parameter that the page URL carries exactly once with a valid

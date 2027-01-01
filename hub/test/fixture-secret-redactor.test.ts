@@ -149,3 +149,71 @@ test('fixture-secret-redactor: catches and redacts Datadog RUM public client tok
   assert.equal(res.redacted.includes(ddToken), false);
   assert.equal(scanTextForSecrets(res.redacted).length, 0);
 });
+
+test('fixture-secret-redactor: matches a token class under any name or position it is stored at', () => {
+  // Synthetic values, built at runtime so static secret scanners never flag test source.
+  const hex32 = '0123456789abcdef'.repeat(2);
+  const hex40 = 'a1b2c3d4e5'.repeat(4);
+  const alnum = 'Ab1'.repeat(12);
+  const googleKey = 'AIza' + 'SyD1e2F3g4H5i6J7k8L9m0N1o2P3q4R5s6T';
+  const cases: Array<[string, string, string, string]> = [
+    ['storefront token under its usual name', `"storefrontAccessToken":"${hex32}"`, hex32, 'shopify_storefront_token'],
+    ['storefront token under accessToken', `{"accessToken":"${hex32}","betas":[]}`, hex32, 'named_credential_value'],
+    ['storefront token under an escaped name', `{\\"accessToken\\":\\"${hex32}\\"}`, hex32, 'named_credential_value'],
+    ['search key in a header', `"X-Algolia-API-Key":"${hex32}"`, hex32, 'algolia_api_key_header'],
+    ['search key in a query string', `https://x-dsn.algolia.net/1/indexes/i?x-algolia-application-id=APP&x-algolia-api-key=${hex32}`, hex32, 'credential_query_value'],
+    ['search key under searchKey', `{"indexName":"docs","searchKey":"${hex32}"}`, hex32, 'named_credential_value'],
+    ['key under an upper-case name', `{"LOCATION_CONTROL_API_KEY":"ge-${hex32.slice(0, 16)}"}`, `ge-${hex32.slice(0, 16)}`, 'named_credential_value'],
+    ['key in a single-quoted assignment', `window.cfg = { apiKey: '${alnum}' };`, alnum, 'named_credential_value'],
+    ['key under a name with an environment suffix', `{"apiKeyProduction":"${hex40}"}`, hex40, 'named_credential_value'],
+    ['key in JSON kept inside a JSON string, twice over', `{\\\"apiKey\\\":\\\"${hex40}\\\"}`, hex40, 'named_credential_value'],
+    ['short alphanumeric apiKey in a query string', `https://cdn.example.com/pixel?apiKey=${alnum.slice(0, 20)}`, alnum.slice(0, 20), 'credential_query_value'],
+    ['access_token in an HTML-escaped query string', `/rest/search?org=o&amp;access_token=xx${hex32}&amp;q=1`, `xx${hex32}`, 'credential_query_value'],
+    ['hex value under ?key=', `https://h.example.com/p?key=${hex32}`, hex32, 'hex_key_query_value'],
+    ['longer hex value under &key=', `https://h.example.com/p?a=1&key=${hex40}\\u0026b=2`, hex40, 'hex_key_query_value'],
+    ['hyphen sk key', `Bearer sk-${alnum}`, `sk-${alnum}`, 'sk_token'],
+    ['underscore live key', `sk_live_${alnum}`, alnum, 'prefixed_live_or_test_key'],
+    ['underscore test key with another first letter', `"pk_test_${alnum}"`, alnum, 'prefixed_live_or_test_key'],
+    ['Google key after a quote', `"${googleKey}"`, googleKey, 'google_api_key'],
+    ['Google key after an underscore', `key_${googleKey}`, googleKey, 'google_api_key'],
+    ['Google key after an equals sign', `?k=${googleKey}&v=3`, googleKey, 'google_api_key'],
+    ['map token', `pk.eyJ${'a'.repeat(40)}.${'b'.repeat(22)}`, 'a'.repeat(40), 'map_access_token'],
+  ];
+  for (const [name, text, secret, kind] of cases) {
+    const hits = scanTextForSecrets(text);
+    assert.equal(hits.length, 1, `${name}: one value, reported once`);
+    assert.equal(hits[0].kind, kind, name);
+    assert.equal(hits[0].preview.includes(secret.slice(0, 8)), false, `${name}: preview must not show the value`);
+    const res = redactFixtureSecrets(text);
+    assert.equal(res.totalRedacted, 1, name);
+    assert.equal(res.redacted.length, text.length, `${name}: same length`);
+    assert.equal(res.redacted.includes(secret), false, `${name}: value removed`);
+    assert.equal(scanTextForSecrets(res.redacted).length, 0, `${name}: nothing left to report`);
+    assert.equal(redactFixtureSecrets(res.redacted).redacted, res.redacted, `${name}: redacting twice changes nothing`);
+  }
+  // The name of the value stays readable, so a fixture still shows which field was replaced.
+  assert.equal(redactFixtureSecrets(`{"searchKey":"${hex32}"}`).redacted, `{"searchKey":"REDACTED${'0'.repeat(24)}"}`);
+  assert.equal(redactFixtureSecrets(`/p?key=${hex32}&x=1`).redacted, `/p?key=REDACTED${'0'.repeat(24)}&x=1`);
+});
+
+test('fixture-secret-redactor: leaves values that only share a name or a shape with a credential', () => {
+  const hex32 = '0123456789abcdef'.repeat(2);
+  const untouched = [
+    `{"id":"${hex32}","etag":"${hex32}"}`,
+    `https://h.example.com/p?id=${hex32}&hash=${hex32}`,
+    'https://h.example.com/p?key=summer-sale-2026-landing-page',
+    'https://h.example.com/p?token=abc123',
+    '{"apiKey":"YOUR_API_KEY_GOES_HERE_1234"}',
+    '{"apiKey":"your-api-key-goes-here"}',
+    '{"accessToken":"REDACTED000000000000000000000000"}',
+    '{"apiKey":"short1"}',
+    '{"apiKeyHelpText":"Paste the 32 character key from your dashboard"}',
+    '{"searchKeyword":"running shoes size 10 and a half"}',
+    `data:image/png;base64,${'Q'.repeat(20)}AIza${'B'.repeat(35)}`,
+    'task_live_demo sk_live_short',
+  ];
+  for (const text of untouched) {
+    assert.equal(scanTextForSecrets(text).length, 0, text.slice(0, 60));
+    assert.equal(redactFixtureSecrets(text).redacted, text);
+  }
+});

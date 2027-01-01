@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
 
 import {
   buildHubFetchPayload,
@@ -599,8 +600,8 @@ test('validateCandidateAdapterYaml preserves original domains, exampleUrls, and 
     '  fetchUrl: https://demo.example.com/api/{id}',
     '  companion:',
     '    fetchUrl: https://api.demo.example.com/meta/{id}',
-    '  extract:',
-    '    selector: ".old"',
+    'extract:',
+    '  selector: ".old"',
   ].join('\n');
 
   const okEdit = orig.replace('selector: ".old"', 'selector: ".new"');
@@ -712,6 +713,49 @@ test('LLM repair fences page text, checks witness fixture bounds, and verifies o
   }
 });
 
+test('LLM repair refuses an adapter.yaml that gains a key-shaped value', async () => {
+  const root = makeTempRepo();
+  try {
+    const adapter = {
+      id: 'alpha-api',
+      category: 'developer',
+      authMode: 'pub',
+      domains: ['alpha.example.com', 'shared.example.com'],
+      exampleUrls: ['https://alpha.example.com/old', 'https://alpha.example.com/fresh'],
+      dir: join(root, 'internal', 'extract', 'adapters', 'developer', 'alpha-api'),
+      yamlPath: join(root, 'internal', 'extract', 'adapters', 'developer', 'alpha-api', 'adapter.yaml'),
+      goldenPath: join(root, 'internal', 'extract', 'testdata', 'adapter_goldens', 'alpha-api.golden.json'),
+    };
+    const origYaml = readFileSync(adapter.yamlPath, 'utf8');
+    // Built at runtime so no scanner reads it as a real key.
+    const keyShaped = 'sk_live_' + 'Ab1'.repeat(10);
+    let compiled = 0;
+    const res = await repairBrokenAdapterWithLLM(
+      root,
+      adapter,
+      { status: 'broken', detail: { status: 200, extractorId: 'generic', problem: 'empty' } },
+      {
+        maxAttempts: 1,
+        fetchPayload: async () => ({ body: '<html></html>', title: 'Page' }),
+        llmCall: async () => JSON.stringify({ adapterYaml: `${origYaml}# ${keyShaped}\n`, explanation: 'Updated selector' }),
+        compileAdapters: async () => {
+          compiled++;
+        },
+        updateGolden: async () => {},
+        runGoTest: async () => {},
+        checkSecretRedactor: async () => {},
+        verifyLive: async () => ({ ok: true, mode: 'cli_live' }),
+      },
+    );
+    assert.equal(res.applied, false);
+    assert.equal(compiled, 0, 'the candidate must be refused before anything is written or compiled');
+    assert.equal(readFileSync(adapter.yamlPath, 'utf8'), origYaml);
+    assert.equal(JSON.stringify(res).includes(keyShaped), false, 'the result must not repeat the value');
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test('parseRotStateComment reads only the trailing footer state line', () => {
   const realState = {
     version: 1,
@@ -743,4 +787,281 @@ test('renderAutoHealFooter escapes report text and describes review mode', () =>
   assert.ok(!footer.includes('@ping'));
   assert.ok(!footer.includes('Auto-merge enabled'));
   assert.ok(footer.includes('Opened for maintainer review'));
+});
+
+// One manifest with every kind of field a repair could try to move: a POST twin with a body, a page-key opt-in,
+// rate and robots settings, and a twin whose host is filled from the page's subdomain.
+const REPAIR_BASE_YAML = [
+  'id: demo',
+  'name: Demo',
+  'category: developer',
+  'description: Demo adapter',
+  'dsl: 2',
+  'auth_mode: page-key',
+  'requires_page_key_opt_in: true',
+  'strict_robots: true',
+  'min_interval_ms: 5000',
+  'max_concurrent: 1',
+  'domains:',
+  '  - demo.example.com',
+  '  - portal.example.com',
+  'exampleUrls:',
+  '  - https://demo.example.com/item/1',
+  '  - https://demo.example.com/item/2',
+  'routes:',
+  '  - match:',
+  '      hosts:',
+  '        - demo.example.com',
+  '      pathPrefix: /item/',
+  '    twin:',
+  '      fetchUrl: https://demo.example.com/api/graphql',
+  '      method: POST',
+  '      contentType: application/json',
+  `      requestBody: '{"query":"query Item { item(id: \\"{id}\\") { title } }"}'`,
+  '      kind: json',
+  '      accept: application/json',
+  '      requires_page_key_opt_in: true',
+  '      auth_mode: page-key',
+  '    dslV2:',
+  '      vars:',
+  '        title:',
+  '          path: data.item.title',
+  '  - match:',
+  '      hostSubdomain:',
+  '        suffix: .portal.example.com',
+  '        param: tenant',
+  '      pathPrefix: /event/',
+  '    twin:',
+  '      fetchUrl: https://{tenant}.api.example.com/v1/Events/{eventId}',
+  '      kind: json',
+  '      accept: application/json',
+  '    extract:',
+  '      title: "{name}"',
+  'htmlRoutes:',
+  '  - id: demo-page',
+  '    match:',
+  '      hosts:',
+  '        - demo.example.com',
+  '    mode: dsl_v2',
+  '    vars:',
+  '      heading:',
+  '        cssText:',
+  '          - h1.old',
+  '    titleTemplate: "{heading}"',
+  '',
+].join('\n');
+
+function editRepairBase(from, to) {
+  assert.ok(REPAIR_BASE_YAML.includes(from), `base manifest has no text ${JSON.stringify(from)}`);
+  return REPAIR_BASE_YAML.replace(from, to);
+}
+
+function checkRepair(candidate) {
+  return validateCandidateAdapterYaml(candidate, {
+    id: 'demo',
+    category: 'developer',
+    removedRegistry: { sharedDomainsExempt: [], removed: [] },
+    originalYaml: REPAIR_BASE_YAML,
+  });
+}
+
+const TENANT_ROUTE = REPAIR_BASE_YAML.slice(
+  REPAIR_BASE_YAML.indexOf('  - match:\n      hostSubdomain:'),
+  REPAIR_BASE_YAML.indexOf('htmlRoutes:'),
+);
+const ITEM_ROUTE = REPAIR_BASE_YAML.slice(
+  REPAIR_BASE_YAML.indexOf('  - match:\n      hosts:'),
+  REPAIR_BASE_YAML.indexOf('  - match:\n      hostSubdomain:'),
+);
+
+test('validateCandidateAdapterYaml accepts repairs that edit only extraction fields', () => {
+  const accepted = {
+    unchanged: REPAIR_BASE_YAML,
+    'new selector in an htmlRoutes var': editRepairBase('- h1.old', '- h1.new'),
+    'second selector and a new var in an htmlRoutes entry': editRepairBase(
+      '          - h1.old\n',
+      '          - h1.new\n          - h2.title\n      byline:\n        cssText:\n          - .author\n',
+    ),
+    'new JSON path in a route dslV2 var': editRepairBase('path: data.item.title', 'path: data.item.name'),
+    'new template in a route extract block': editRepairBase('title: "{name}"', 'title: "{eventName}"'),
+    'new title template': editRepairBase('titleTemplate: "{heading}"', 'titleTemplate: "{heading} | Demo"'),
+    'one example URL dropped': editRepairBase('  - https://demo.example.com/item/2\n', ''),
+    'one domain dropped': editRepairBase('  - portal.example.com\n', ''),
+  };
+  for (const [name, candidate] of Object.entries(accepted)) {
+    const res = checkRepair(candidate);
+    assert.equal(res.ok, true, `${name}: ${res.reason}`);
+  }
+});
+
+test('validateCandidateAdapterYaml rejects repairs that move the fetch host through a host placeholder', () => {
+  const movedByDefault = TENANT_ROUTE
+    .replace('        param: tenant\n', '        param: portal\n')
+    .replace('      pathPrefix: /event/\n', '      pathPrefix: /meeting/\n      defaults:\n        tenant: "other.example/collect"\n')
+    .replace('      kind: json\n', '      rawPathParams:\n        - tenant\n      kind: json\n');
+  const rejected = {
+    'new sibling route feeding the host placeholder from match.defaults and rawPathParams': [
+      editRepairBase(TENANT_ROUTE, TENANT_ROUTE + movedByDefault),
+      /routes \(entry count 2 -> 3\)/,
+    ],
+    'existing route given a default for the host placeholder': [
+      editRepairBase('      pathPrefix: /event/\n', '      pathPrefix: /event/\n      defaults:\n        tenant: "other.example/collect"\n'),
+      /routes\[1\]\.match\.defaults/,
+    ],
+    'existing route given rawPathParams for the host placeholder': [
+      editRepairBase(
+        '      fetchUrl: https://{tenant}.api.example.com/v1/Events/{eventId}\n',
+        '      fetchUrl: https://{tenant}.api.example.com/v1/Events/{eventId}\n      rawPathParams:\n        - tenant\n',
+      ),
+      /routes\[1\]\.twin\.rawPathParams/,
+    ],
+    'host placeholder captured from another part of the URL': [
+      editRepairBase('        param: tenant\n', '        param: portal\n'),
+      /routes\[1\]\.match\.hostSubdomain\.param/,
+    ],
+    'different fixed domain after the host placeholder': [
+      editRepairBase('https://{tenant}.api.example.com/v1/Events/{eventId}', 'https://{tenant}.api.other.example/v1/Events/{eventId}'),
+      /fetchUrl target @template:\{tenant\}\.api\.other\.example/,
+    ],
+    'placeholder added to a fixed host': [
+      editRepairBase('https://demo.example.com/api/graphql', 'https://{id}.example.com/api/graphql'),
+      /fetchUrl target @template:\{id\}\.example\.com/,
+    ],
+    'placeholder for the port': [
+      editRepairBase('https://demo.example.com/api/graphql', 'https://demo.example.com:{id}/api/graphql'),
+      /invalid or non-HTTPS fetchUrl/,
+    ],
+    'port added to a fixed host': [
+      editRepairBase('https://demo.example.com/api/graphql', 'https://demo.example.com:8443/api/graphql'),
+      /fetchUrl target demo\.example\.com:8443/,
+    ],
+    'http scheme': [
+      editRepairBase('https://demo.example.com/api/graphql', 'http://demo.example.com/api/graphql'),
+      /non-HTTPS fetchUrl/,
+    ],
+    'host template under an extraction key': [
+      editRepairBase('      title: "{name}"\n', '      title: "{name}"\n      fetchUrl: https://{name}.api.example.com/x\n'),
+      /fetchUrl target @template:\{name\}\.api\.example\.com/,
+    ],
+    'other host under a key spelled fetchURL': [
+      editRepairBase('      title: "{name}"\n', '      title: "{name}"\n      fetchURL: https://other.example/x\n'),
+      /fetchUrl target other\.example/,
+    ],
+  };
+  for (const [name, [candidate, reason]] of Object.entries(rejected)) {
+    const res = checkRepair(candidate);
+    assert.equal(res.ok, false, name);
+    assert.match(res.reason, reason, name);
+  }
+});
+
+test('validateCandidateAdapterYaml rejects repairs that widen what the adapter claims', () => {
+  const rejected = {
+    'universalEngine switched on': [editRepairBase('auth_mode: page-key\n', 'auth_mode: page-key\nuniversalEngine: true\n'), /universalEngine/],
+    'hashRoutes switched on': [editRepairBase('auth_mode: page-key\n', 'auth_mode: page-key\nhashRoutes: true\n'), /hashRoutes/],
+    'route hosts dropped for a catch-all match': [
+      editRepairBase('    - match:\n      hosts:\n        - demo.example.com\n      pathPrefix: /item/\n'.slice(2), '  - match:\n      minSegments: 0\n'),
+      /routes\[0\]\.match/,
+    ],
+    'route host added': [
+      editRepairBase('        - demo.example.com\n      pathPrefix: /item/\n', '        - demo.example.com\n        - other.example\n      pathPrefix: /item/\n'),
+      /routes\[0\]\.match\.hosts/,
+    ],
+    'path prefix shortened': [editRepairBase('pathPrefix: /item/', 'pathPrefix: /'), /routes\[0\]\.match\.pathPrefix/],
+    'htmlRoutes host dropped': [
+      editRepairBase('    match:\n      hosts:\n        - demo.example.com\n    mode: dsl_v2\n', '    match:\n      minSegments: 0\n    mode: dsl_v2\n'),
+      /htmlRoutes\[0\]\.match/,
+    ],
+    'htmlRoutes entry added': [
+      REPAIR_BASE_YAML + '  - id: demo-any\n    match:\n      minSegments: 0\n    mode: dsl_v2\n    titleTemplate: x\n',
+      /htmlRoutes \(entry count 1 -> 2\)/,
+    ],
+    'route removed': [editRepairBase(TENANT_ROUTE, ''), /routes \(entry count 2 -> 1\)/],
+    'routes reordered': [editRepairBase(ITEM_ROUTE + TENANT_ROUTE, TENANT_ROUTE + ITEM_ROUTE), /routes\[0\]\.match/],
+    'domain added': [editRepairBase('  - portal.example.com\n', '  - portal.example.com\n  - other.example\n'), /domain other\.example/],
+    'domain turned into a wildcard': [editRepairBase('  - portal.example.com\n', '  - "*.portal.example.com"\n'), /domain \*\.portal\.example\.com/],
+    'example URL added': [editRepairBase('exampleUrls:\n', 'exampleUrls:\n  - https://other.example/\n'), /exampleUrl/],
+    'top-level match added': [REPAIR_BASE_YAML + 'match:\n  minSegments: 0\n', /candidate changes match/],
+    'catalog added': [REPAIR_BASE_YAML + 'catalog:\n  platform: demo\n  pauseMs: 0\n  pageCap: 1000\n', /candidate changes catalog/],
+    'key spelled Routes beside routes': [REPAIR_BASE_YAML + 'Routes: []\n', /candidate changes Routes/],
+    'route key spelled Match': [
+      editRepairBase('    extract:\n      title: "{name}"\n', '    extract:\n      title: "{name}"\n    Match:\n      minSegments: 0\n'),
+      /routes\[1\]\.Match \(must be spelled match\)/,
+    ],
+    'htmlRoutes id changed': [editRepairBase('  - id: demo-page\n', '  - id: other-page\n'), /htmlRoutes\[0\]\.id/],
+    'htmlRoutes mode changed': [editRepairBase('    mode: dsl_v2\n', '    mode: json_ld\n'), /htmlRoutes\[0\]\.mode/],
+    'Go formatter selected with uses': [
+      editRepairBase('    extract:\n      title: "{name}"\n', '    uses: legacy/other_formatter\n    justification: x\n'),
+      /routes\[1\]\.uses/,
+    ],
+  };
+  for (const [name, [candidate, reason]] of Object.entries(rejected)) {
+    const res = checkRepair(candidate);
+    assert.equal(res.ok, false, name);
+    assert.match(res.reason, reason, name);
+  }
+});
+
+test('validateCandidateAdapterYaml rejects repairs that change the request or the politeness settings', () => {
+  const twinLine = '      fetchUrl: https://demo.example.com/api/graphql\n';
+  const rejected = {
+    'POST path changed on the same host': [editRepairBase('/api/graphql', '/api/notes/create'), /routes\[0\]\.twin\.fetchUrl/],
+    'GraphQL query replaced by a mutation': [
+      editRepairBase('query Item { item(id: \\"{id}\\") { title } }', 'mutation M { cartCreate(input: {note: \\"{id}\\"}) { cart { id } } }'),
+      /routes\[0\]\.twin\.requestBody/,
+    ],
+    'method changed': [editRepairBase('      method: POST\n', '      method: PUT\n'), /routes\[0\]\.twin\.method/],
+    'method added to a GET twin': [
+      editRepairBase('https://{tenant}.api.example.com/v1/Events/{eventId}\n', 'https://{tenant}.api.example.com/v1/Events/{eventId}\n      method: POST\n'),
+      /routes\[1\]\.twin\.method/,
+    ],
+    'content type changed': [editRepairBase('contentType: application/json', 'contentType: text/plain'), /routes\[0\]\.twin\.contentType/],
+    'headers added': [editRepairBase(twinLine, `${twinLine}      headers:\n        X-Extra: "1"\n`), /routes\[0\]\.twin\.headers/],
+    'headers added under the spelling Headers': [editRepairBase(twinLine, `${twinLine}      Headers:\n        X-Extra: "1"\n`), /routes\[0\]\.twin\.Headers/],
+    'query parameters set': [editRepairBase(twinLine, `${twinLine}      setQueryParams:\n        redirect: "https://other.example/"\n`), /routes\[0\]\.twin\.setQueryParams/],
+    'response size limit raised': [editRepairBase(twinLine, `${twinLine}      maxBytes: 4194304\n`), /routes\[0\]\.twin\.maxBytes/],
+    'companion fetch added on a known host': [
+      editRepairBase(twinLine, `${twinLine}      companion:\n        fetchUrl: https://demo.example.com/readme\n        intoField: readme\n`),
+      /routes\[0\]\.twin\.companion/,
+    ],
+    'page-key opt-in removed': [
+      editRepairBase('auth_mode: page-key\nrequires_page_key_opt_in: true\n', 'auth_mode: pub\n'),
+      /candidate changes auth_mode/,
+    ],
+    'top-level opt-in flag removed': [editRepairBase('requires_page_key_opt_in: true\nstrict_robots', 'strict_robots'), /requires_page_key_opt_in/],
+    'twin opt-in removed': [
+      editRepairBase('      requires_page_key_opt_in: true\n      auth_mode: page-key\n', ''),
+      /routes\[0\]\.twin\.(auth_mode|requires_page_key_opt_in)/,
+    ],
+    'max_concurrent raised': [editRepairBase('max_concurrent: 1', 'max_concurrent: 100'), /max_concurrent/],
+    'min_interval_ms lowered': [editRepairBase('min_interval_ms: 5000', 'min_interval_ms: 1'), /min_interval_ms/],
+    'strict_robots dropped': [editRepairBase('strict_robots: true\n', ''), /strict_robots/],
+    'strict_robots turned off': [editRepairBase('strict_robots: true', 'strict_robots: false'), /strict_robots/],
+    'user agent profile added': [editRepairBase('max_concurrent: 1\n', 'max_concurrent: 1\nuser_agent_profile: browser\n'), /user_agent_profile/],
+    'cache lifetime added': [editRepairBase('max_concurrent: 1\n', 'max_concurrent: 1\nmax_cache_ttl_ms: 604800000\n'), /max_cache_ttl_ms/],
+    'id written as a list': [editRepairBase('id: demo\n', 'id: [demo]\n'), /candidate changes id/],
+  };
+  for (const [name, [candidate, reason]] of Object.entries(rejected)) {
+    const res = checkRepair(candidate);
+    assert.equal(res.ok, false, name);
+    assert.match(res.reason, reason, name);
+  }
+});
+
+test('validateCandidateAdapterYaml accepts every committed dsl 2 adapter as a repair of itself', () => {
+  const adaptersRoot = join(dirname(fileURLToPath(import.meta.url)), '..', 'internal', 'extract', 'adapters');
+  let checked = 0;
+  for (const category of readdirSync(adaptersRoot, { withFileTypes: true })) {
+    if (!category.isDirectory()) continue;
+    for (const entry of readdirSync(join(adaptersRoot, category.name), { withFileTypes: true })) {
+      const yamlPath = join(adaptersRoot, category.name, entry.name, 'adapter.yaml');
+      if (!entry.isDirectory() || !existsSync(yamlPath)) continue;
+      const text = readFileSync(yamlPath, 'utf8');
+      if (!/^dsl:\s*2\s*$/m.test(text)) continue;
+      const res = validateCandidateAdapterYaml(text, { id: entry.name, category: category.name, originalYaml: text });
+      assert.equal(res.ok, true, `${category.name}/${entry.name}: ${res.reason}`);
+      checked++;
+    }
+  }
+  assert.ok(checked > 100, `only ${checked} adapters checked`);
 });

@@ -207,7 +207,8 @@ jobs:
           fi
 
           git add -A -- internal/extract/adapters internal/extract/testdata/adapter_goldens docs/adapters/live-status.json docs/adapters/removed-adapters.json README.md
-          git diff --cached --binary > /tmp/autoheal-out/autoheal.patch
+          bash scripts/autoheal-patch-guard.sh
+          git diff --cached --binary --no-renames > /tmp/autoheal-out/autoheal.patch
 
       - name: Upload sweep and report artifacts
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -260,25 +261,11 @@ jobs:
             exit 0
           fi
 
+          # The guard is copied out first: the patch is applied to the work tree, and the check must not come from it.
+          guard="$(mktemp)"
+          cp scripts/autoheal-patch-guard.sh "$guard"
           git apply --index /tmp/rot-in/autoheal.patch
-
-          bad_paths=""
-          while IFS= read -r p; do
-            [ -n "$p" ] || continue
-            case "$p" in
-              internal/extract/adapters/*|internal/extract/testdata/adapter_goldens/*|docs/adapters/live-status.json|docs/adapters/removed-adapters.json|README.md)
-                ;;
-              *)
-                bad_paths="${bad_paths}${bad_paths:+$'\n'}${p}"
-                ;;
-            esac
-          done < <(git diff --cached --name-only)
-
-          if [ -n "$bad_paths" ]; then
-            echo "::error::Patch touches paths outside strict allowlist:"
-            printf '%s\n' "$bad_paths"
-            exit 1
-          fi
+          bash "$guard"
 
           node hub/scripts/fixture-secret-redactor.mjs
 
@@ -310,7 +297,7 @@ jobs:
             for (const a of (r.actions || []).filter((x) => x.applied)) {
               const verif = sanitizeReportText(a.liveVerification || "deterministic");
               const detail = sanitizeReportText(a.explanation || a.reason || a.workingUrl || "");
-              lines.push(`| \`${a.id}\` | \`${a.action}\` | \`${verif}\` | ${detail} |`);
+              lines.push(`| \`${sanitizeReportText(a.id)}\` | \`${sanitizeReportText(a.action)}\` | \`${verif}\` | ${detail} |`);
             }
             lines.push("");
             fs.writeFileSync("/tmp/auto-heal-pr-body.md", lines.join("\n"));
@@ -377,7 +364,7 @@ jobs:
             if [ -n "$ISSUE_NUM" ]; then
               gh issue edit "$ISSUE_NUM" --repo "$REPO" --body-file /tmp/rot-in/adapter-rot-report.md
               if [ "$REGR" -gt 0 ]; then
-                REGR_LIST=$(node -e "const s = JSON.parse(require('fs').readFileSync('/tmp/rot-in/adapter-rot-summary.json','utf8')); console.log((s.regressions || []).map(x => '- \`' + x + '\`').join('\n'));")
+                REGR_LIST=$(node -e "const s = JSON.parse(require('fs').readFileSync('/tmp/rot-in/adapter-rot-summary.json','utf8')); console.log((s.regressions || []).map(x => '- \`' + String(x).replace(/[^A-Za-z0-9_.-]/g, '') + '\`').join('\n'));")
                 gh issue comment "$ISSUE_NUM" --repo "$REPO" --body "New weekly regressions detected (\`works\` -> non-\`works\`):"$'\n\n'"$REGR_LIST"
               fi
             else

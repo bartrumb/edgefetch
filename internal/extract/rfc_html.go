@@ -19,7 +19,8 @@ func extractXML2RFCMarkdown(rawHTML, baseURL, docTitle string) (title, md string
 	body, inWrapper := rfcBody(rawHTML)
 	r := &rfcReader{html: body, baseURL: baseURL, inWrapper: inWrapper, seenLinks: make(map[string]bool)}
 	r.out.Grow(len(body) / 2)
-	scanHTMLTagsLinear(body, r.onTag, maxHTMLScanChars, false)
+	// Comments are scanned as one tag each, so that markup inside a comment is not read as the document's.
+	scanHTMLTagsLinear(body, r.onTag, maxHTMLScanChars, true)
 	if !r.stopped && r.pos < len(body) && !inWrapper {
 		r.onText(body[r.pos:])
 	}
@@ -134,6 +135,9 @@ func (r *rfcReader) onTag(tag scannedTag) bool {
 		r.onText(r.html[r.pos:tag.index])
 	}
 	r.pos = tag.end
+	if tag.isDeclaration {
+		return true
+	}
 
 	name := tag.tagNameLower
 	opens := !tag.isClosing && !fullDocVoidHTMLTags[name] && !tag.isSelfClosing
@@ -149,7 +153,8 @@ func (r *rfcReader) onTag(tag scannedTag) bool {
 		}
 	}
 	switch {
-	case tag.isClosing && (name == "body" || name == "html"):
+	case tag.isClosing && (name == "body" || name == "html") && r.skipDepth == 0 && !r.inPre:
+		// Inside <pre> or a skipped element (an SVG, say) such a tag is content, not the end of the page.
 		r.stopped = true
 		return false
 	case r.skipDepth > 0:

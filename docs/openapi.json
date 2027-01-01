@@ -725,7 +725,7 @@
         ],
         "operationId": "getArtifact",
         "summary": "Read or page a stored artifact from R2",
-        "description": "Streams or pages a content-addressed R2 artifact (`64`-char hex `blobSha256`, `md:<sha256>` derived Markdown, or `set:<sha256>` for a large download stored in blocks) using character `offset` and `limit`.",
+        "description": "Streams or pages a content-addressed R2 artifact (`64`-char hex `blobSha256`, `md:<sha256>` derived Markdown, or `set:<sha256>` for a large download stored in blocks) using character `offset` and `limit`. Pass `content` for the form of the text and `format=json` for a JSON page; the SDKs send `content=raw&format=json`.",
         "security": [
           {
             "bearerAuth": []
@@ -747,12 +747,28 @@
             }
           },
           {
-            "name": "format",
+            "name": "content",
             "in": "query",
             "required": false,
+            "description": "Form of the text: `raw` for the stored bytes as text, `markdown` for the derived Markdown. Omit it for the form the artifact was stored in. It wins over a form given in `format`. Any other value is `400 invalid_content`.",
             "schema": {
               "type": "string",
               "enum": [
+                "raw",
+                "markdown"
+              ]
+            }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "required": false,
+            "description": "Encoding of the reply: `json` for an `ArtifactPageResponse`, `text` (the default) for the page as plain text with its paging in `X-Artifact-*` headers. The self-hosted hub always replies with JSON. `raw` and `markdown` are accepted as an older way to set `content`. Any other value is `400 invalid_format`.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "json",
+                "text",
                 "raw",
                 "markdown"
               ]
@@ -807,28 +823,22 @@
         ],
         "responses": {
           "200": {
-            "description": "Artifact slice or raw stream.",
+            "description": "One page of the artifact: JSON when `format=json` or `Accept: application/json` is sent (and always from the self-hosted hub), otherwise plain text.",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ArtifactPageResponse"
                 }
               },
-              "text/markdown": {
+              "text/plain": {
                 "schema": {
                   "type": "string"
-                }
-              },
-              "application/octet-stream": {
-                "schema": {
-                  "type": "string",
-                  "format": "binary"
                 }
               }
             }
           },
           "400": {
-            "description": "Malformed JSON body or invalid request parameters.",
+            "description": "Malformed artifact ID, or a `content` or `format` value outside its list (`invalid_content`, `invalid_format`).",
             "content": {
               "application/json": {
                 "schema": {
@@ -6724,15 +6734,36 @@
       },
       "ArtifactPageResponse": {
         "type": "object",
+        "description": "One page of a stored artifact. Both hubs send the required fields; the others depend on the hub and the artifact.",
+        "required": [
+          "ok",
+          "blobSha256",
+          "content",
+          "format",
+          "offset",
+          "nextOffset",
+          "hasMore",
+          "totalChars"
+        ],
         "properties": {
           "ok": {
             "type": "boolean"
           },
           "blobSha256": {
-            "type": "string"
+            "type": "string",
+            "description": "The artifact ID that was read."
           },
           "content": {
-            "type": "string"
+            "type": "string",
+            "description": "The text of this page."
+          },
+          "format": {
+            "type": "string",
+            "enum": [
+              "raw",
+              "markdown"
+            ],
+            "description": "The form of `content` that was served, which is `raw` when Markdown was asked for but none is stored (see `formatFallback`)."
           },
           "offset": {
             "type": "integer"
@@ -6749,9 +6780,90 @@
           "totalChars": {
             "type": "integer"
           },
+          "totalBytes": {
+            "type": "integer"
+          },
+          "bodyEncoding": {
+            "type": "string",
+            "enum": [
+              "utf-8",
+              "base64"
+            ]
+          },
+          "requestedFormat": {
+            "type": "string",
+            "enum": [
+              "markdown"
+            ],
+            "description": "Present with `formatFallback` when Markdown was asked for and the raw text was served."
+          },
+          "formatFallback": {
+            "type": "string",
+            "enum": [
+              "raw_no_derived_markdown"
+            ]
+          },
+          "requestedOffset": {
+            "type": "integer",
+            "description": "The offset asked for, when it lay past the end and was moved (`offsetClamped`)."
+          },
+          "offsetClamped": {
+            "type": "boolean"
+          },
+          "syntheticFences": {
+            "type": "boolean",
+            "description": "True when a code fence was opened or closed at a page edge to keep the Markdown page valid."
+          },
           "sourceTruncated": {
             "type": "boolean",
             "description": "True when the stored Markdown is over 4 MB: only its start can be read or searched as Markdown. The raw artifact is complete."
+          },
+          "visibility": {
+            "type": "string",
+            "enum": [
+              "private"
+            ],
+            "description": "Present when the page was read from the caller's private storage."
+          },
+          "contentSha256": {
+            "type": "string",
+            "description": "Cloudflare hub only."
+          },
+          "retention": {
+            "type": "string",
+            "enum": [
+              "transient",
+              "stored"
+            ],
+            "description": "Cloudflare hub only."
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Cloudflare hub only: the page size that was applied."
+          },
+          "mimeType": {
+            "type": "string",
+            "description": "Cloudflare hub only: the type of a stored image."
+          },
+          "id": {
+            "type": "string",
+            "description": "Self-hosted hub only: same value as `blobSha256`."
+          },
+          "artifactId": {
+            "type": "string",
+            "description": "Self-hosted hub only: same value as `blobSha256`."
+          },
+          "markdown": {
+            "type": "string",
+            "description": "Self-hosted hub only: a copy of `content` when `format` is `markdown`."
+          },
+          "returnedChars": {
+            "type": "integer",
+            "description": "Self-hosted hub only."
+          },
+          "truncated": {
+            "type": "boolean",
+            "description": "Self-hosted hub only: same value as `hasMore`."
           }
         }
       },

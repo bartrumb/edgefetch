@@ -622,26 +622,26 @@ func TestGoHubOpenAPISpecAndHostSanitization(t *testing.T) {
 		}
 	}
 
-	// 3. Untrusted plain-HTTP Host header falls back strictly to https://edgefetch.dev (Host poisoning prevention).
-	poisonReq, _ := http.NewRequest(http.MethodGet, ts.URL+"/openapi.json", nil)
-	poisonReq.Host = "evil.attacker.example:8080"
-	poisonReq.Header.Set("Accept", "application/openapi+json")
-	poisonResp, err := http.DefaultClient.Do(poisonReq)
+	// 3. A Host the hub does not know gets the same origin as the OAuth metadata of that request, never another site's.
+	foreignReq, _ := http.NewRequest(http.MethodGet, ts.URL+"/openapi.json", nil)
+	foreignReq.Host = "hub.selfhost.example:8080"
+	foreignReq.Header.Set("Accept", "application/openapi+json")
+	foreignResp, err := http.DefaultClient.Do(foreignReq)
 	if err != nil {
-		t.Fatalf("poisoned Host GET /openapi.json failed: %v", err)
+		t.Fatalf("GET /openapi.json with another Host failed: %v", err)
 	}
-	if !strings.HasPrefix(poisonResp.Header.Get("Content-Type"), "application/openapi+json") {
-		t.Fatalf("expected application/openapi+json content-type, got %q", poisonResp.Header.Get("Content-Type"))
+	if !strings.HasPrefix(foreignResp.Header.Get("Content-Type"), "application/openapi+json") {
+		t.Fatalf("expected application/openapi+json content-type, got %q", foreignResp.Header.Get("Content-Type"))
 	}
-	var poisonSpec struct {
+	var foreignSpec struct {
 		Servers []struct {
 			URL string `json:"url"`
 		} `json:"servers"`
 	}
-	_ = json.NewDecoder(poisonResp.Body).Decode(&poisonSpec)
-	_ = poisonResp.Body.Close()
-	if len(poisonSpec.Servers) != 1 || poisonSpec.Servers[0].URL != "https://edgefetch.dev" {
-		t.Fatalf("expected poisoned Host to fall back to https://edgefetch.dev, got %+v", poisonSpec.Servers)
+	_ = json.NewDecoder(foreignResp.Body).Decode(&foreignSpec)
+	_ = foreignResp.Body.Close()
+	if len(foreignSpec.Servers) != 1 || foreignSpec.Servers[0].URL != "http://hub.selfhost.example:8080" {
+		t.Fatalf("expected the request's own origin as server, got %+v", foreignSpec.Servers)
 	}
 }
 

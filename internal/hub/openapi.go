@@ -3,10 +3,7 @@ package hub
 import (
 	"encoding/json"
 	"io"
-	"net"
 	"net/http"
-	"net/url"
-	"regexp"
 	"strings"
 	"sync"
 
@@ -14,39 +11,8 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/agent"
 )
 
-const defaultGoOpenAPIOrigin = "https://edgefetch.dev"
-
-var reStrictOpenAPIHost = regexp.MustCompile(`^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*|\[::1\])(?::[1-9]\d{0,4})?$`)
-
-func sanitizeGoOpenAPIOriginWithConfigured(r *http.Request, configuredOrigin string) string {
-	if orig := strings.TrimRight(strings.TrimSpace(configuredOrigin), "/"); orig != "" {
-		if u, err := url.Parse(orig); err == nil && (u.Scheme == "https" || u.Scheme == "http") && u.Host != "" && u.User == nil {
-			return u.Scheme + "://" + u.Host
-		}
-	}
-	rawHost := strings.ToLower(strings.TrimSpace(r.Host))
-	if rawHost == "" && r.URL != nil {
-		rawHost = strings.ToLower(strings.TrimSpace(r.URL.Host))
-	}
-	if rawHost == "" || !reStrictOpenAPIHost.MatchString(rawHost) {
-		return defaultGoOpenAPIOrigin
-	}
-	hostPart, _, splitErr := net.SplitHostPort(rawHost)
-	if splitErr != nil {
-		hostPart = rawHost
-	}
-	scheme := "http"
-	if r.TLS != nil {
-		scheme = "https"
-	} else if !isLoopbackHostnameOnly(hostPart) {
-		return defaultGoOpenAPIOrigin
-	}
-	u, err := url.Parse(scheme + "://" + rawHost)
-	if err != nil || u.Host == "" || u.User != nil {
-		return defaultGoOpenAPIOrigin
-	}
-	return u.Scheme + "://" + u.Host
-}
+// publishedOpenAPIOrigin is the address docs/openapi.json is written with. A hub never serves it as its own.
+const publishedOpenAPIOrigin = "https://edgefetch.dev"
 
 func resolveGoOpenAPIContentType(acceptHeader string) string {
 	accept := strings.ToLower(acceptHeader)
@@ -80,7 +46,7 @@ var hubOpenAPITemplate = sync.OnceValue(func() string {
 	schemes := spec["components"].(map[string]any)["securitySchemes"].(map[string]any)
 	flow := schemes["oauth2Pkce"].(map[string]any)["flows"].(map[string]any)["authorizationCode"].(map[string]any)
 	for _, key := range []string{"authorizationUrl", "tokenUrl", "refreshUrl"} {
-		flow[key] = strings.Replace(flow[key].(string), defaultGoOpenAPIOrigin, openAPIOriginPlaceholder, 1)
+		flow[key] = strings.Replace(flow[key].(string), publishedOpenAPIOrigin, openAPIOriginPlaceholder, 1)
 	}
 	var b strings.Builder
 	enc := json.NewEncoder(&b)
@@ -92,7 +58,23 @@ var hubOpenAPITemplate = sync.OnceValue(func() string {
 	return b.String()
 })
 
-func (s *Server) handleOpenAPI(w http.ResponseWriter, r *http.Request) {
+// openAPIForOrigin is the hub's description with origin as its address. Callers pass the origin the request was
+// resolved to, so the description and the OAuth metadata of one hub name the same address. Without an origin the
+// addresses are relative to wherever the description was fetched from.
+func openAPIForOrigin(origin string) string {
+	tmpl := hubOpenAPITemplate()
+	if origin == "" {
+		tmpl = strings.ReplaceAll(tmpl, `"`+openAPIOriginPlaceholder+`"`, `"/"`)
+		return strings.ReplaceAll(tmpl, openAPIOriginPlaceholder, "")
+	}
+	quoted, err := json.Marshal(origin)
+	if err != nil {
+		return openAPIForOrigin("")
+	}
+	return strings.ReplaceAll(tmpl, openAPIOriginPlaceholder, string(quoted[1:len(quoted)-1]))
+}
+
+func (s *Server) handleOpenAPI(w http.ResponseWriter, r *http.Request, origin string) {
 	w.Header().Set("Access-Control-Allow-Origin", "*")
 	w.Header().Set("Access-Control-Allow-Methods", "GET, HEAD, OPTIONS")
 	w.Header().Set("Access-Control-Allow-Headers", "Accept, Authorization, Content-Type, X-API-Key")
@@ -109,8 +91,7 @@ func (s *Server) handleOpenAPI(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	origin := sanitizeGoOpenAPIOriginWithConfigured(r, firstNonEmpty(s.configuredOrigin, s.cfg.PublicOrigin))
-	body := strings.ReplaceAll(hubOpenAPITemplate(), openAPIOriginPlaceholder, origin)
+	body := openAPIForOrigin(origin)
 
 	w.Header().Set("Content-Type", resolveGoOpenAPIContentType(r.Header.Get("Accept")))
 	w.Header().Set("Cache-Control", "public, max-age=300")

@@ -22,6 +22,7 @@ import (
 	"github.com/bartrumb/edgefetch/v2/internal/errorreport"
 	"github.com/bartrumb/edgefetch/v2/internal/hub"
 	"github.com/bartrumb/edgefetch/v2/internal/hub/hubauth"
+	"github.com/bartrumb/edgefetch/v2/internal/hubrules"
 	"github.com/bartrumb/edgefetch/v2/internal/mcpfed"
 	"github.com/bartrumb/edgefetch/v2/internal/otel"
 	"github.com/bartrumb/edgefetch/v2/internal/socks5"
@@ -39,6 +40,7 @@ type serverRun struct {
 	log             *slog.Logger
 
 	addr, callerToken string
+	publicOrigin      string
 	allowUnauth       bool
 	userAgent         string
 	agentCfg          agent.Config // only set when an agent runs as well
@@ -62,7 +64,7 @@ type serverRun struct {
 // run returns the exit code of the process. Everything that can be wrong with the settings is checked before it listens.
 func (r *serverRun) run(ctx context.Context) int {
 	defer r.close()
-	if !r.readAddress() || !r.readUserAgent() || !r.readCrawlPolicy() || !r.startCrawler() || !r.readHubTokens() {
+	if !r.readAddress() || !r.readUserAgent() || !r.readCrawlPolicy() || !r.startCrawler() || !r.readHubTokens() || !r.readPublicOrigin() {
 		return 2
 	}
 	ln, err := r.listen()
@@ -247,6 +249,22 @@ func (r *serverRun) readHubTokens() bool {
 	return true
 }
 
+// readPublicOrigin reads the hub's public address. A value that is not an origin stops the start, because the hub
+// would otherwise publish sign-in and API addresses the operator did not mean.
+func (r *serverRun) readPublicOrigin() bool {
+	raw := strings.TrimSpace(r.deps.getenv("EDGEFETCH_PUBLIC_ORIGIN"))
+	if !r.modes.hub || raw == "" {
+		return true
+	}
+	origin, _, _ := hubrules.ParsePublicOrigin(raw)
+	if origin == "" {
+		r.log.Error("hub_public_origin_config", slog.String("error", "EDGEFETCH_PUBLIC_ORIGIN must be an http:// or https:// origin with a valid host and port, such as https://hub.example.com"))
+		return false
+	}
+	r.publicOrigin = origin
+	return true
+}
+
 func (r *serverRun) listen() (net.Listener, error) {
 	ln, err := net.Listen("tcp", r.addr)
 	if err != nil || !r.modes.hub {
@@ -350,7 +368,7 @@ func (r *serverRun) hubConfig(boundAddr net.Addr) hub.Config {
 		DataDir:            r.hubDataDir(),
 		SessionSecret:      r.deps.firstEnv("EDGEFETCH_SESSION_SECRET", "SESSION_SECRET"),
 		VaultMasterKey:     r.deps.firstEnv("EDGEFETCH_VAULT_MASTER_KEY", "VAULT_MASTER_KEY"),
-		PublicOrigin:       strings.TrimSpace(getenv("EDGEFETCH_PUBLIC_ORIGIN")),
+		PublicOrigin:       r.publicOrigin,
 		TrustProxy:         isTruthyEnv(getenv("EDGEFETCH_TRUST_PROXY")),
 		TrustFly:           isTruthyEnv(getenv("EDGEFETCH_TRUST_FLY_CLIENT_IP")),
 		DisableOAuth:       r.addon != nil,

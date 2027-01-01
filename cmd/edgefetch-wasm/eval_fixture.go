@@ -10,14 +10,17 @@ import (
 
 // adapterFixtureEvalInput describes a single live-manifest evaluation request (zero network I/O, fixtures only).
 type adapterFixtureEvalInput struct {
-	ManifestJSON      string `json:"manifestJson,omitempty"`
-	ManifestYAML      string `json:"manifestYaml,omitempty"`
-	URL               string `json:"url"`
-	FinalURL          string `json:"finalUrl,omitempty"`
-	Status            int    `json:"status,omitempty"`
-	ContentType       string `json:"contentType,omitempty"`
-	Body              string `json:"body"`
-	CurrentMD         string `json:"currentMd,omitempty"`
+	ManifestJSON string `json:"manifestJson,omitempty"`
+	ManifestYAML string `json:"manifestYaml,omitempty"`
+	URL          string `json:"url"`
+	FinalURL     string `json:"finalUrl,omitempty"`
+	Status       int    `json:"status,omitempty"`
+	ContentType  string `json:"contentType,omitempty"`
+	Body         string `json:"body"`
+	CurrentMD    string `json:"currentMd,omitempty"`
+	// OnlyMainContent asks for the document a default scrape returns, with the page's own text below a thin card.
+	// Fixture checks leave it unset and compare the adapter's own output.
+	OnlyMainContent   bool   `json:"onlyMainContent,omitempty"`
 	Mode              string `json:"mode,omitempty"` // "", "auto", "twin", "html"
 	AllowPageKeyTwins *bool  `json:"allowPageKeyTwins,omitempty"`
 }
@@ -263,8 +266,15 @@ func evalAdapterFixture(in adapterFixtureEvalInput, htmlToMD func(frag, base str
 		out.MatchedRoute = "html"
 		out.ExtractorID = res.ExtractorID
 		doc := postFetchToFormattedDoc(res)
-		if doc != nil && strings.TrimSpace(in.CurrentMD) != "" {
-			doc.Markdown = extract.AppendPageTextToThinSiteMarkdown(doc.Markdown, in.CurrentMD)
+		if doc != nil {
+			// The page's Markdown is the caller's when it sent one, and is otherwise read from the body as a scrape does.
+			hasPageMD := strings.TrimSpace(in.CurrentMD) != ""
+			doc.Markdown = extract.SiteMarkdownWithPageText(doc.Markdown, in.OnlyMainContent || hasPageMD, m.CompleteOutput, func() string {
+				if hasPageMD {
+					return in.CurrentMD
+				}
+				return extract.MainContentMarkdown(in.Body, htmlEvalURL)
+			})
 		}
 		out.Doc = doc
 		return true

@@ -178,3 +178,32 @@ func TestServerModeAllowUnauthenticatedSupportsContainerHostAndBlocksBrowserHead
 		t.Fatalf("container text/plain POST = %d, want 415", got)
 	}
 }
+
+func TestHubRefusesToStartWithPublicOriginThatIsNotAnOrigin(t *testing.T) {
+	read := func(value string, hub bool) (*serverRun, bool, string) {
+		var logged strings.Builder
+		sr := &serverRun{
+			deps:  mainDeps{getenv: func(k string) string { return map[string]string{"EDGEFETCH_PUBLIC_ORIGIN": value}[k] }},
+			modes: runtimeModes{hub: hub},
+			log:   slog.New(slog.NewTextHandler(&logged, nil)),
+		}
+		return sr, sr.readPublicOrigin(), logged.String()
+	}
+	for _, bad := range []string{`https://hub.example.org"x`, "https://<script>", "https://hub.example.org:99999", "https://user:pw@hub.example.org", "ftp://hub.example.org", "hub.example.org"} {
+		if _, ok, logged := read(bad, true); ok || !strings.Contains(logged, "hub_public_origin_config") {
+			t.Errorf("EDGEFETCH_PUBLIC_ORIGIN=%q: accepted=%v log=%q, want a refused start that names the setting", bad, ok, logged)
+		}
+	}
+	for value, want := range map[string]string{
+		"":                                    "",
+		" HTTPS://Hub.Example.org:443/base/ ": "https://hub.example.org",
+		"http://127.0.0.1:8787":               "http://127.0.0.1:8787",
+	} {
+		if sr, ok, _ := read(value, true); !ok || sr.publicOrigin != want {
+			t.Errorf("EDGEFETCH_PUBLIC_ORIGIN=%q: accepted=%v origin=%q, want %q", value, ok, sr.publicOrigin, want)
+		}
+	}
+	if _, ok, _ := read("not an origin", false); !ok {
+		t.Error("a crawl server does not use the setting and must not refuse to start over it")
+	}
+}

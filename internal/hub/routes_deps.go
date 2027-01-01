@@ -506,8 +506,11 @@ func (h *RouteHandler) publicOriginOf(r *http.Request) string {
 			return orig
 		}
 	}
-	if orig := firstNonEmpty(h.deps.PublicOrigin, h.getenv("EDGEFETCH_PUBLIC_ORIGIN")); orig != "" {
-		return strings.TrimRight(orig, "/")
+	if orig := strings.TrimRight(h.deps.PublicOrigin, "/"); orig != "" {
+		return orig
+	}
+	if orig, _, _ := hubrules.ParsePublicOrigin(h.getenv("EDGEFETCH_PUBLIC_ORIGIN")); orig != "" {
+		return orig
 	}
 	if r == nil {
 		return "http://127.0.0.1"
@@ -584,6 +587,8 @@ func (h *RouteHandler) readArtifact(ctx context.Context, req ArtifactSliceReques
 	if _, _, ok := artifactpage.ReadID(req.ArtifactID); !ok {
 		return nil, artifactpage.InvalidID.Status, artifactpage.InvalidID.Code
 	}
+	// Only the form of text is kept, so that the page is labelled with what was served and never with what was asked.
+	req.Format = artifactpage.StoredForm(req.Format)
 	if set, isSet := h.openSet(ctx, req); isSet {
 		if set == nil {
 			return nil, http.StatusNotFound, "artifact_not_found"
@@ -593,7 +598,7 @@ func (h *RouteHandler) readArtifact(ctx context.Context, req ArtifactSliceReques
 			return nil, http.StatusNotFound, "artifact_not_found"
 		}
 		pg := &ArtifactSlicePage{ArtifactID: set.ID, Content: text, Format: "raw", TotalChars: set.Index.Bytes, ReturnedChars: len(text), Offset: start}
-		if strings.EqualFold(strings.TrimSpace(req.Format), "markdown") {
+		if req.Format == "markdown" {
 			pg.RequestedFormat = "markdown"
 			pg.FormatFallback = "raw_no_derived_markdown"
 		}
@@ -620,23 +625,21 @@ func (h *RouteHandler) readArtifact(ctx context.Context, req ArtifactSliceReques
 	}
 	md := ent.content
 	cut := artifactpage.Cut(len(md), req.Offset, artifactpage.Limit(req.Limit), func(i int) bool { return !utf8.RuneStart(md[i]) })
-	reqFmt := req.Format
-	if strings.EqualFold(strings.TrimSpace(reqFmt), "json") {
-		reqFmt = ""
-	}
-	fmtOut := firstNonEmpty(reqFmt, "markdown")
+	fmtOut := "markdown"
 	var outReqFmt, fmtFallback string
 	if ent.raw {
 		fmtOut = "raw"
-		if strings.EqualFold(strings.TrimSpace(reqFmt), "markdown") {
+		if req.Format == "markdown" {
 			outReqFmt = "markdown"
 			fmtFallback = "raw_no_derived_markdown"
 		}
+	} else if req.Format == "raw" {
+		fmtOut = "raw"
 	}
 	rawSlice := md[cut.Start:cut.End]
 	sliceText := rawSlice
 	syntheticFences := false
-	if !ent.raw && !strings.EqualFold(fmtOut, "raw") {
+	if fmtOut != "raw" {
 		sliceText = extract.SanitizeMarkdownPageSlice(md, cut.Start, rawSlice, false, nil)
 		syntheticFences = extract.HasSyntheticFences(rawSlice, sliceText)
 	}
@@ -808,18 +811,18 @@ func (h *RouteHandler) HandleArtifactByID(w http.ResponseWriter, r *http.Request
 	if !p.IsTrueOwner() && p.EffectiveOwnerID() != "owner" {
 		vis = "private"
 	}
-	reqFmt := strings.TrimSpace(q.Get("content"))
-	if reqFmt == "" {
-		if f := strings.TrimSpace(q.Get("format")); !strings.EqualFold(f, "json") {
-			reqFmt = f
-		}
+	choice, refusal := artifactpage.ReadContentChoice(q.Get("content"), q.Get("format"))
+	if refusal != nil {
+		statusOut = refusal.Status
+		writeJSON(w, refusal.Status, map[string]any{"ok": false, "error": refusal.Code, "message": refusal.Message})
+		return
 	}
 	req := ArtifactSliceRequest{
 		ArtifactID:    strings.TrimSpace(artifactID),
 		OwnerID:       p.EffectiveOwnerID(),
 		Visibility:    vis,
 		CallerIsOwner: p.IsTrueOwner(),
-		Format:        reqFmt,
+		Format:        choice.Form,
 		Offset:        offset,
 		Limit:         limit,
 	}
@@ -854,6 +857,7 @@ func (h *RouteHandler) HandleArtifactByID(w http.ResponseWriter, r *http.Request
 		"ok":            true,
 		"id":            pg.ArtifactID,
 		"artifactId":    pg.ArtifactID,
+		"blobSha256":    pg.ArtifactID,
 		"content":       pg.Content,
 		"format":        pg.Format,
 		"offset":        pg.Offset,

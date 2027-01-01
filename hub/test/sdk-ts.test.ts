@@ -5,6 +5,7 @@ import {
   EdgeFetchError,
   type EdgeFetchRequestOptions,
 } from '../../sdk/ts/edgefetch-client.ts';
+import openApiDocument from '../openapi.json';
 import { capturedFixtureResponse } from './helpers/captured-fixtures.ts';
 import hubWorker from './helpers/worker-with-node.ts';
 import { createLocalFetchBinding, LocalAgentHubCoordinator } from './stubs/cf-storage-mocks.ts';
@@ -590,4 +591,50 @@ test('EdgeFetchClient default globalThis.fetch does not pass the client instance
   } finally {
     globalThis.fetch = originalFetch;
   }
+});
+
+test('the artifact URLs the SDK sends use only parameters and values that openapi.json declares', async () => {
+  const { calls, fetchFn } = makeSdkWireProtocolRecorder(() => makeJsonResponse(200, { ok: true }));
+  const client = new EdgeFetchClient({ token: 'tok-spec', baseUrl: 'https://hub.example.com', fetchFn });
+  await client.readArtifact('a'.repeat(64));
+  await client.readArtifact('a'.repeat(64), 128, 256, 'markdown');
+  await client.readArtifact('a'.repeat(64), 0, 10, 'raw');
+
+  const declared = new Map<string, { enum?: string[] }>();
+  for (const param of openApiDocument.paths['/v1/artifacts/{blobSha256}'].get.parameters) {
+    if (param.in === 'query') declared.set(param.name, param.schema as { enum?: string[] });
+  }
+  assert.deepEqual(declared.get('content')?.enum, ['raw', 'markdown']);
+  assert.deepEqual(declared.get('format')?.enum, ['json', 'text', 'raw', 'markdown']);
+  assert.equal(calls.length, 3);
+  for (const call of calls) {
+    for (const [name, value] of new URL(call.url).searchParams) {
+      const schema = declared.get(name);
+      assert.ok(schema, `${call.url}: openapi.json does not declare the query parameter ${name}`);
+      if (schema.enum) assert.ok(schema.enum.includes(value), `${call.url}: ${name}=${value} is outside ${schema.enum.join('|')}`);
+    }
+  }
+});
+
+test('interact and catalog accept the parameters their handlers read', async () => {
+  const { calls, fetchFn } = makeSdkWireProtocolRecorder(() => makeJsonResponse(200, { ok: true }));
+  const client = new EdgeFetchClient({ token: 'tok-params', baseUrl: 'https://hub.example.com', fetchFn });
+  await client.interact({ url: 'https://video.example.com/watch', formats: ['transcript', 'rawHtml'], maxChars: 2000, blockTrackers: true });
+  await client.catalog({ catalogId: 'cat_1', offset: 50, limit: 5 });
+  await client.catalog({ url: 'https://shop.example.com', collection: 'sale' });
+  // @ts-expect-error a top-level transcript flag is read by no hub; formats: ['transcript'] is the switch
+  await client.interact({ url: 'https://video.example.com/watch', transcript: true });
+  // @ts-expect-error a catalog call names a shop by url or a run by catalogId
+  await client.catalog({ maxPages: 2 });
+
+  const interactFormats = openApiDocument.components.schemas.InteractRequest.properties.formats.items.enum;
+  assert.deepEqual(interactFormats, ['markdown', 'html', 'rawHtml', 'screenshot', 'transcript']);
+  assert.deepEqual(JSON.parse(calls[0]!.body!), {
+    url: 'https://video.example.com/watch',
+    formats: ['transcript', 'rawHtml'],
+    maxChars: 2000,
+    blockTrackers: true,
+  });
+  assert.deepEqual(JSON.parse(calls[1]!.body!), { catalogId: 'cat_1', offset: 50, limit: 5 });
+  assert.deepEqual(JSON.parse(calls[2]!.body!), { url: 'https://shop.example.com', collection: 'sale' });
 });

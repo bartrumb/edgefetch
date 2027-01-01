@@ -109,11 +109,35 @@ func TestTableHeavyProductCardKeepsStorefrontDetails(t *testing.T) {
 		strings.Repeat("Our responsibly-sourced Merino wool upper provides a cozy fit that is soft and itch-free on the inside and durable on the outside. ", 8) +
 		"\n\n[Varsity](/products/a) [Slide](/products/b) [Cruiser](/products/c)"
 
-	got := AppendPageTextToThinSiteMarkdown(siteMD, pageMD)
+	got := appendPageTextToThinSiteMarkdown(siteMD, pageMD)
 	if !strings.Contains(got, pageTextHeading) || !strings.Contains(got, "Merino wool upper") {
 		t.Fatalf("expected storefront details appended below variant table:\n%s", got)
 	}
 	if strings.Contains(got, "/products/a") {
 		t.Fatalf("expected link-heavy cross-sell block excluded:\n%s", got)
+	}
+}
+
+func TestSiteMarkdownWithPageTextLeavesTheCardAloneWhenAScrapeWould(t *testing.T) {
+	card := "# Widget\n\nA short card."
+	page := "# Widget\n\n" + strings.TrimSpace(strings.Repeat("detailed paragraph prose for testing ", 50))
+	pageRead := 0
+	pageMarkdown := func() string { pageRead++; return page }
+
+	if got := SiteMarkdownWithPageText(card, true, false, pageMarkdown); !strings.Contains(got, pageTextHeading) || pageRead != 1 {
+		t.Fatalf("thin card: page text missing or page read %d times:\n%s", pageRead, got)
+	}
+	pageRead = 0
+	for name, got := range map[string]string{
+		"more than the main content was asked for": SiteMarkdownWithPageText(card, false, false, pageMarkdown),
+		"the adapter's output is complete":         SiteMarkdownWithPageText(card, true, true, pageMarkdown),
+		"the card is long":                         SiteMarkdownWithPageText(card+strings.Repeat(" x", maxThinSiteMarkdownBytes), true, false, pageMarkdown),
+	} {
+		if strings.Contains(got, pageTextHeading) {
+			t.Errorf("%s: page text was added", name)
+		}
+	}
+	if pageRead != 0 {
+		t.Errorf("the page was read %d times for cards that are left alone", pageRead)
 	}
 }

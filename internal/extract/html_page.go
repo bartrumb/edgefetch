@@ -241,13 +241,13 @@ func (p *htmlPage) useSiteResult(res *DeclarativePostFetchResult) {
 		p.links = mergePageLinks(res.Links, p.links)
 	}
 
-	if p.opts.OnlyMainContent && len(p.md) <= maxThinSiteMarkdownBytes && !adapterOutputIsComplete(res.ExtractorID) {
+	p.md = SiteMarkdownWithPageText(p.md, p.opts.OnlyMainContent, adapterOutputIsComplete(res.ExtractorID), func() string {
 		// The generic pass also sets the links and images; only its text is wanted here.
-		siteMD, links, images := p.md, p.links, p.images
+		links, images := p.links, p.images
 		p.buildGenericBody()
-		p.md = appendPageTextToThinSiteMarkdown(siteMD, p.md)
 		p.links, p.images = links, images
-	}
+		return p.md
+	})
 }
 
 // collectLinksAndImages fills links and images from the page without building its Markdown.

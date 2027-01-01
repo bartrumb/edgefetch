@@ -117,3 +117,63 @@ func TestOpenHTTPAndDownloadHeaders(t *testing.T) {
 		t.Fatalf("hdrs=%+v", hdrs)
 	}
 }
+
+func TestReadContentChoice(t *testing.T) {
+	for _, tc := range []struct {
+		content, format string
+		form            string
+		json            bool
+	}{
+		{"", "", "", false},
+		{"", "text", "", false},
+		{"", "json", "", true},
+		{"", "raw", "raw", false},
+		{"", "markdown", "markdown", false},
+		{"raw", "json", "raw", true},
+		{"markdown", "json", "markdown", true},
+		{"raw", "markdown", "raw", false},
+		{"markdown", "raw", "markdown", false},
+		{" raw ", " json ", "raw", true},
+	} {
+		got, refusal := ReadContentChoice(tc.content, tc.format)
+		if refusal != nil || got.Form != tc.form || got.JSON != tc.json {
+			t.Errorf("content=%q format=%q: %+v refusal=%v, want form %q json %v", tc.content, tc.format, got, refusal, tc.form, tc.json)
+		}
+	}
+	for _, tc := range []struct{ content, format, code string }{
+		{"json", "", "invalid_content"},
+		{"RAW", "", "invalid_content"},
+		{"text", "markdown", "invalid_content"},
+		{"", "RAW", "invalid_format"},
+		{"", "html", "invalid_format"},
+		{"raw", "yaml", "invalid_format"},
+	} {
+		if _, refusal := ReadContentChoice(tc.content, tc.format); refusal == nil || refusal.Code != tc.code || refusal.Status != 400 {
+			t.Errorf("content=%q format=%q: refusal=%+v, want 400 %s", tc.content, tc.format, refusal, tc.code)
+		}
+	}
+}
+
+func TestOpenHTTPRefusesUnknownContentAndFormat(t *testing.T) {
+	sha := strings.Repeat("a", 64)
+	for query, code := range map[string]map[string]string{
+		"invalid_content": {"content": "RAW", "format": "json"},
+		"invalid_format":  {"format": "yaml"},
+	} {
+		plan := OpenHTTP(HTTPRequest{BlobSHA256: sha, Query: code, UserID: "gh_9", HasBucket: true})
+		if plan.OK || plan.Status != 400 || plan.Body["error"] != query || plan.Body["message"] == "" || plan.Body["visibility"] != "private" {
+			t.Errorf("query %v: plan=%+v, want a private 400 %s with a message", code, plan, query)
+		}
+	}
+	if plan := OpenHTTP(HTTPRequest{BlobSHA256: sha, Query: map[string]string{"format": "text"}, HasBucket: true}); !plan.OK || plan.Format != "" || plan.WantsJSON {
+		t.Errorf("format=text plan=%+v, want the stored form as text", plan)
+	}
+}
+
+func TestStoredForm(t *testing.T) {
+	for in, want := range map[string]string{"raw": "raw", " Markdown ": "markdown", "json": "", "image": "", "": ""} {
+		if got := StoredForm(in); got != want {
+			t.Errorf("StoredForm(%q) = %q, want %q", in, got, want)
+		}
+	}
+}

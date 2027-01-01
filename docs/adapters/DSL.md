@@ -410,7 +410,7 @@ Each field below writes a named value into the root. Variables can also read the
 | `jsonLd` | Up to 4 named arrays of JSON-LD nodes by `types`. `exactTypes`, `nested`, `resolveRefs`, `expandItemLists`, `microdata`. 60 nodes by default, 100 at most. |
 | `jsonLdTypes` | Short form: the first node of these types, read with `jsonLdPaths`. |
 | `jsObjects` | Up to 4 objects from inline scripts. `locate` lists up to 4 anchors. 250000 bytes by default, 1500000 at most. `nextFlight` reads Next.js flight data. |
-| `nuxtData` | Up to 4 objects from a Nuxt payload. |
+| `nuxtData` | Up to 4 objects from a Nuxt payload. At most 256 keys of one object are read, and an entry that refers to itself reads as empty. A payload that needs more than 200000 values to unpack gives no objects. |
 | `embeddedBalancedKey` | The JSON object that follows this key in the page source. |
 | `cleanPreset` | Converts the page as a document: `html_document`, `mediawiki`, `ietf_rfc`, `jsr_io`. Collections, variables and sections do not apply. |
 | `reactSuspense` | Moves streamed React fragments into place before reading. |

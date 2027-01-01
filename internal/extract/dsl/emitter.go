@@ -13,6 +13,7 @@ import (
 	stdhtml "html"
 	"math"
 	"net/url"
+	"sort"
 	"strconv"
 	"strings"
 	"unicode"
@@ -1132,7 +1133,18 @@ func detectFenceLang(filePath string) (string, bool) {
 	return ext, false
 }
 
+// maxMarkdownTitleLeadBlocks is how many blocks (paragraphs, lists, code fences) may come before the H1 that names a
+// Markdown document: enough for a logo, badges and a short introduction.
+const maxMarkdownTitleLeadBlocks = 8
+
+// firstMarkdownH1 returns the text of the level-1 ATX heading that titles a Markdown document, or "". The heading
+// counts only near the top: a line inside a code fence is not a heading, and an H1 that comes after another heading
+// (ATX or setext) or after more than maxMarkdownTitleLeadBlocks blocks is a section, not the title.
 func firstMarkdownH1(s string) string {
+	var fenceChar byte
+	fenceLen := 0
+	blocks := 0
+	inBlock := false
 	pos := 0
 	for pos < len(s) {
 		nl := strings.IndexByte(s[pos:], '\n')
@@ -1142,17 +1154,68 @@ func firstMarkdownH1(s string) string {
 			line = s[pos : pos+nl]
 			nextPos = pos + nl + 1
 		}
-		if strings.HasPrefix(line, "## ") || strings.HasPrefix(line, "### ") {
+		pos = nextPos
+		if fenceLen > 0 {
+			if isFenceCloseLine(line, fenceChar, fenceLen) {
+				fenceChar, fenceLen = 0, 0
+				inBlock = false
+			}
+			continue
+		}
+		text := strings.TrimRight(line, " \t\r")
+		if text == "" {
+			inBlock = false
+			continue
+		}
+		if ch, n := parseFenceMarker(line); n > 0 {
+			fenceChar, fenceLen = ch, n
+			blocks++
+			inBlock = true
+		} else if level, heading := atxHeadingLine(text); level > 0 {
+			if level == 1 && heading != "" {
+				return heading
+			}
+			if level > 1 {
+				return ""
+			}
+			inBlock = false
+		} else if inBlock && isSetextUnderline(text) {
+			return ""
+		} else if !inBlock {
+			blocks++
+			inBlock = true
+		}
+		if blocks > maxMarkdownTitleLeadBlocks {
 			return ""
 		}
-		if strings.HasPrefix(line, "# ") {
-			if h := strings.TrimSpace(line[2:]); h != "" {
-				return h
-			}
-		}
-		pos = nextPos
 	}
 	return ""
+}
+
+// atxHeadingLine reports the level (1..6) and text of an ATX heading line, or 0 when line is not one.
+func atxHeadingLine(line string) (int, string) {
+	i := 0
+	for i < len(line) && i < 3 && line[i] == ' ' {
+		i++
+	}
+	level := 0
+	for i < len(line) && line[i] == '#' {
+		level++
+		i++
+	}
+	if level == 0 || level > 6 || (i < len(line) && line[i] != ' ' && line[i] != '\t') {
+		return 0, ""
+	}
+	return level, strings.TrimSpace(line[i:])
+}
+
+// isSetextUnderline reports whether line is a run of '=' or '-' that turns the paragraph line above it into a heading.
+func isSetextUnderline(line string) bool {
+	line = strings.TrimSpace(line)
+	if line == "" || (line[0] != '=' && line[0] != '-') {
+		return false
+	}
+	return strings.Trim(line, line[:1]) == ""
 }
 
 // convertMarkdownBodyHTML runs the host's ConvertMarkdownHTML hook over a Markdown document body (README / model
@@ -1333,6 +1396,35 @@ func SanitizeRecordKey(k string) string {
 	return clean
 }
 
+// recordKey is a key of a record as the route wrote it, and as SanitizeRecordKey leaves it.
+type recordKey struct{ raw, clean string }
+
+// recordKeysForCleaning lists the keys of rec in the order their values are cleaned. Two keys can get the same name
+// only when cleaning changes both of them (a changed key always gives way to a key that already has its name). So
+// the unchanged keys come first, in any order, and the changed ones follow in sorted order: the same key is then kept
+// on every run, and the keys of an ordinary record, where cleaning changes nothing, are not sorted.
+func recordKeysForCleaning(rec map[string]any) []recordKey {
+	keys := make([]recordKey, 0, len(rec))
+	changed := 0
+	for k := range rec {
+		ck := SanitizeRecordKey(k)
+		if ck != k {
+			changed++
+		}
+		keys = append(keys, recordKey{raw: k, clean: ck})
+	}
+	if changed > 1 {
+		sort.Slice(keys, func(i, j int) bool {
+			ci, cj := keys[i].raw != keys[i].clean, keys[j].raw != keys[j].clean
+			if ci != cj {
+				return cj
+			}
+			return ci && keys[i].raw < keys[j].raw
+		})
+	}
+	return keys
+}
+
 func estimateRecordBytes(v any) int {
 	switch tv := v.(type) {
 	case string:
@@ -1383,13 +1475,9 @@ func sanitizeEmittedDocument(doc *Document, hooks *SanitizerHooks) (*Document, b
 	totalRecBytes := 0
 	keepRecords := len(doc.Records)
 	for ri, rec := range doc.Records {
-		keys := make([]string, 0, len(rec))
-		for k := range rec {
-			keys = append(keys, k)
-		}
-		for _, k := range keys {
+		for _, key := range recordKeysForCleaning(rec) {
+			k, ck := key.raw, key.clean
 			v := rec[k]
-			ck := SanitizeRecordKey(k)
 			if ck == "" {
 				delete(rec, k)
 				continue
@@ -1454,7 +1542,13 @@ func sanitizeEmittedDocument(doc *Document, hooks *SanitizerHooks) (*Document, b
 		totalRecBytes += recBytes
 	}
 	if keepRecords < len(doc.Records) {
+		// The answer must say that it holds fewer records than the route produced.
 		doc.Records = doc.Records[:keepRecords]
+		cut := true
+		doc.Truncated = &cut
+		if doc.Returned == nil || *doc.Returned > keepRecords {
+			doc.Returned = &keepRecords
+		}
 	}
 	if doc.Pagination != nil && doc.Pagination.NextURL != "" {
 		cleanNext := strings.TrimSpace(doc.Pagination.NextURL)

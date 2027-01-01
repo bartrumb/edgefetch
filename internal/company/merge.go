@@ -116,8 +116,8 @@ func (m *merger) readPages() {
 			continue
 		}
 		m.pages = append(m.pages, page)
-		if m.org == nil && page.HTML != "" {
-			m.org = findOrganization(page.HTML, m.domain)
+		if page.HTML != "" {
+			m.org = fillMissingOrgFields(m.org, findOrganization(page.HTML, m.domain))
 		}
 	}
 	if len(m.pages) > 0 {
@@ -126,6 +126,36 @@ func (m *merger) readPages() {
 	if m.baseURL == "" && m.domain != "" {
 		m.baseURL = "https://" + m.domain + "/"
 	}
+}
+
+// fillMissingOrgFields adds to org the fields that only a later page's Organization object states. A homepage often
+// names the company and leaves its founding date, address and profiles to the about page.
+func fillMissingOrgFields(org, later map[string]any) map[string]any {
+	if org == nil || later == nil {
+		if org == nil {
+			return later
+		}
+		return org
+	}
+	for k, v := range later {
+		switch have := org[k].(type) {
+		case nil:
+			org[k] = v
+		case string:
+			if strings.TrimSpace(have) == "" {
+				org[k] = v
+			}
+		case []any:
+			if len(have) == 0 {
+				org[k] = v
+			}
+		case map[string]any:
+			if len(have) == 0 {
+				org[k] = v
+			}
+		}
+	}
+	return org
 }
 
 func (m *merger) readWikidata() {

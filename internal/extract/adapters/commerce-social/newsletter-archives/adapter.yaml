@@ -1012,6 +1012,7 @@ htmlRoutes:
           - title
           - titleOk
           - ldOrBody
+          - richWhole
       source:
         kind: html
         html:
@@ -1470,9 +1471,6 @@ htmlRoutes:
             - .gh-content
           steps:
             - op: stripLeadingH1
-            - op: truncate
-              maxChars: 12000
-              ellipsis: ""
           markdownFormatted: true
         sp120_0:
           coalesceVars:
@@ -1488,9 +1486,6 @@ htmlRoutes:
             - .post-content
           steps:
             - op: stripLeadingH1
-            - op: truncate
-              maxChars: 12000
-              ellipsis: ""
           markdownFormatted: true
         sp120_1:
           coalesceVars:
@@ -1506,9 +1501,6 @@ htmlRoutes:
             - .newsletter-body
           steps:
             - op: stripLeadingH1
-            - op: truncate
-              maxChars: 12000
-              ellipsis: ""
           markdownFormatted: true
         sp120_2:
           coalesceVars:
@@ -1614,7 +1606,7 @@ htmlRoutes:
                 not: true
             - op: truncate
               maxChars: 12000
-              ellipsis: ""
+              ellipsis: …
         selText:
           coalesceVars:
             - selPick
@@ -1644,6 +1636,40 @@ htmlRoutes:
             - sp120_1
             - sp120_2
           markdownFormatted: true
+        richPick:
+          coalesceVars:
+            - sp120_0
+            - sp120_1
+            - sp120_2
+            - sp0
+            - sp1
+            - sp2
+        richNonAscii:
+          coalesceVars:
+            - richPick
+          steps:
+            - op: regex
+              mode: replace
+              pattern: "[\\x00-\\x7F]+"
+              to: ""
+        richWhole:
+          literal: "1"
+          steps:
+            - op: when
+              when:
+                any:
+                  - var: richPick
+                    op: lenGte
+                    num: 58000
+                  - all:
+                      - var: richPick
+                        op: lenGte
+                        num: 15000
+                      - var: richNonAscii
+                        op: lenGte
+                        num: 1500
+                not: true
+              else: ""
         richNotTitle:
           coalesceVars:
             - richBody

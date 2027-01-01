@@ -896,13 +896,9 @@ func sanitizeRecordArray(arr []any) []any {
 // nulls stay. It reports whether any non-null value survives. Recursion depth is bounded by MaxRecordObjectDepth.
 func sanitizeRecordObject(o map[string]any) bool {
 	hasValue := false
-	keys := make([]string, 0, len(o))
-	for k := range o {
-		keys = append(keys, k)
-	}
-	for _, k := range keys {
+	for _, key := range recordKeysForCleaning(o) {
+		k, ck := key.raw, key.clean
 		v := o[k]
-		ck := SanitizeRecordKey(k)
 		if ck == "" {
 			delete(o, k)
 			continue

@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"unicode/utf8"
 )
 
 const helvetica = "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>"
@@ -273,6 +274,66 @@ func TestInfoTitle(t *testing.T) {
 	if got := InfoTitle(context.Background(), utf16PDF); got != "Form W-9" {
 		t.Fatalf("utf16 title: got %q", got)
 	}
+}
+
+func infoTitlePDF(title string) []byte {
+	return []byte("%PDF-1.4\n1 0 obj << /Title " + title + " >> endobj\n3 0 obj (Form W-9 by reference) endobj\ntrailer << /Root 2 0 R /Info 1 0 R >>\n%%EOF")
+}
+
+func TestInfoTitleDecodesEveryTextStringEncoding(t *testing.T) {
+	for name, tc := range map[string]struct{ raw, want string }{
+		"UTF-16BE":                     {"<FEFF0046006F0072006D00200057002D0039>", "Form W-9"},
+		"UTF-16LE":                     {"<FFFE46006F0072006D00200057002D003900>", "Form W-9"},
+		"UTF-16BE surrogate pair":      {"<FEFFD83DDE000020004100200042>", "\U0001F600 A B"},
+		"UTF-16LE surrogate pair":      {"<FFFE3DD800DE2000410020004200>", "\U0001F600 A B"},
+		"UTF-16 unpaired high":         {"<FEFFD83D00410020004200>", "A B"},
+		"UTF-16 unpaired low":          {"<FEFFDC000041002000420020>", "A B"},
+		"UTF-16 odd length":            {"<FEFF00410020004200>", "A B"},
+		"UTF-8 with mark":              {"<EFBBBF466F726D20572D39>", "Form W-9"},
+		"UTF-8 without mark":           {"<436166C3A9204D656E75>", "Caf\u00e9 Menu"},
+		"PDFDocEncoding punctuation":   {"<8041208542208D438E>", "\u2022A \u2013B \u201cC\u201d"},
+		"PDFDocEncoding Latin-1 range": {"(Caf\\351 \\101\\102 x)", "Caf\u00e9 AB x"},
+		"PDFDocEncoding euro":          {"<A0203130>", "\u20ac 10"},
+		"PDFDocEncoding unassigned":    {"<419F42AD43E9>", "ABC\u00e9"},
+		"control characters":           {"(A\\000B \\033[31mred\\007 x)", "AB [31mred x"},
+		"C1 control in UTF-16":         {"<FEFF0041009B00420020004300>", "AB C"},
+		"line breaks and tabs":         {"(Line one\\n\\nLine\\ttwo)", "Line one Line two"},
+		"mark inside the text":         {"<FEFF0041FEFF00420020004300>", "AB C"},
+		"indirect string":              {"3 0 R", "Form W-9 by reference"},
+	} {
+		if got := InfoTitle(context.Background(), infoTitlePDF(tc.raw)); got != tc.want {
+			t.Errorf("%s: got %q, want %q", name, got, tc.want)
+		}
+	}
+}
+
+func TestInfoTitleCutsLongTitlesOnARuneBoundary(t *testing.T) {
+	// An odd number of leading bytes puts both the raw cut and the output cut inside a two-byte rune.
+	got := InfoTitle(context.Background(), infoTitlePDF("(a"+strings.Repeat("\u00e9", 3000)+" tail)"))
+	if !utf8.ValidString(got) || len(got) > maxInfoTitleBytes || len(got) < maxInfoTitleBytes-utf8.UTFMax {
+		t.Fatalf("got %d bytes, valid=%v", len(got), utf8.ValidString(got))
+	}
+	if got != "a"+strings.Repeat("\u00e9", (maxInfoTitleBytes-1)/2) {
+		t.Fatalf("a long UTF-8 title must stay UTF-8, got %q...", got[:24])
+	}
+}
+
+func FuzzInfoTitle(f *testing.F) {
+	f.Add([]byte("Form W-9"))
+	f.Add([]byte{0xfe, 0xff, 0xd8, 0x3d})
+	f.Add([]byte{0xff, 0xfe, 0x41})
+	f.Add([]byte{0xef, 0xbb, 0xbf, 0xc3})
+	f.Fuzz(func(t *testing.T, raw []byte) {
+		got := decodeTextString(raw)
+		if !utf8.ValidString(got) {
+			t.Fatalf("decoded title is not UTF-8: %q", got)
+		}
+		for _, r := range got {
+			if r < 0x20 || (r >= 0x7f && r < 0xa0) {
+				t.Fatalf("decoded title holds control character %U", r)
+			}
+		}
+	})
 }
 
 func FuzzText(f *testing.F) {

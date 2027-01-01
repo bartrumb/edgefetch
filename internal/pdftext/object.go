@@ -61,6 +61,22 @@ func (p *parseBudget) ok() bool {
 	return true
 }
 
+// chargeSteps spends n steps at once, for work that is not one token.
+func (p *parseBudget) chargeSteps(n int) bool {
+	if p == nil || n <= 0 {
+		return true
+	}
+	if p.stopped {
+		return false
+	}
+	p.steps += n
+	if p.steps > maxParseSteps {
+		p.stopped = true
+		return false
+	}
+	return true
+}
+
 func (p *parseBudget) chargeRetained(n int) bool {
 	if p == nil || n <= 0 {
 		return true

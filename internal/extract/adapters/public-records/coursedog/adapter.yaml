@@ -319,13 +319,12 @@ htmlRoutes:
             keyPaths:
               - id
               - displayName
-          limit: 30
+          limit: 200
         allCatalogEntries:
           concat:
             - nuxtCourses
             - domCatalogLinks
-            - nuxtDepts
-          limit: 30
+          limit: 55
         cleanParas:
           arrayPath: paras
           filter:
@@ -341,7 +340,7 @@ htmlRoutes:
         _prefilter:
           regexExtract:
             source: markup
-            pattern: (?i)(<(?:script|link|img|iframe|meta)\b[^>]{0,300}\b(?:src|href|content)=["'][^"']*\.coursedog\.com)
+            pattern: (?i)(<(?:script|link)\b[^>]{0,300}\b(?:src|href)=["']https://[a-z0-9.-]{1,80}\.coursedog\.com/[^"'\s]{0,120}/_nuxt/)
             group: 1
         siteNameMeta:
           metaKeys:
@@ -473,6 +472,16 @@ htmlRoutes:
           steps:
             - op: plainField
               maxChars: 600
+        descBody:
+          coalesceVars:
+            - desc
+          steps:
+            - op: when
+              when:
+                op: equals
+                valueVar: finalTitle
+                ignoreCase: true
+                not: true
         srcUrl:
           template: "{requestUrl}"
         paraBody:
@@ -496,9 +505,40 @@ htmlRoutes:
                 op: gt
                 num: 0
               else: ""
+        deptCountNonZero:
+          lenOf: nuxtDepts
+          steps:
+            - op: when
+              when:
+                op: gt
+                num: 0
+              else: ""
+        courseCount:
+          lenOf: nuxtCourses
+        deptCount:
+          lenOf: nuxtDepts
+        courseCapNote:
+          literal: This list stops at 30 courses; the page may hold more.
+          steps:
+            - op: when
+              when:
+                var: courseCount
+                op: gt
+                num: 29
+              else: ""
+        deptCapNote:
+          literal: This list stops at 200 departments; the catalog may hold more.
+          steps:
+            - op: when
+              when:
+                var: deptCount
+                op: gt
+                num: 199
+              else: ""
         hasContent:
           coalesceVars:
             - entryCountNonZero
+            - deptCountNonZero
             - paraBody
       emit:
         titleTemplate: "{finalTitle}"
@@ -512,7 +552,7 @@ htmlRoutes:
           - label: Source
             template: "{srcUrl}"
             whenVar: srcUrl
-        bodyVar: desc
+        bodyVar: descBody
         sections:
           - heading: Catalog Entries
             arrayPath: allCatalogEntries
@@ -527,7 +567,6 @@ htmlRoutes:
                 paths:
                   - code
                   - courseNumber
-                  - id
                 pathTypes:
                   - string
                 steps:
@@ -538,7 +577,6 @@ htmlRoutes:
                   - longName
                   - name
                   - title
-                  - displayName
                 pathTypes:
                   - string
                 steps:
@@ -624,5 +662,45 @@ htmlRoutes:
               title: "{nm}"
               description: "{d}"
               url: "{u}"
+          - textVar: courseCapNote
+            whenVar: courseCapNote
+          - heading: Departments
+            arrayPath: nuxtDepts
+            listStyle: bullet
+            itemVars:
+              deptCode:
+                paths:
+                  - id
+                pathTypes:
+                  - string
+                steps:
+                  - op: plainField
+                    maxChars: 32
+              nm:
+                paths:
+                  - displayName
+                  - name
+                pathTypes:
+                  - string
+                steps:
+                  - op: plainField
+                    maxChars: 200
+              d:
+                paths:
+                  - catalogDescription
+                pathTypes:
+                  - string
+                steps:
+                  - op: plainField
+                    maxChars: 600
+            requireItemVar: nm
+            itemTemplate: "**{deptCode}** — {nm}"
+            recordFields:
+              kind: department
+              departmentCode: "{deptCode}"
+              title: "{nm}"
+              description: "{d}"
+          - textVar: deptCapNote
+            whenVar: deptCapNote
           - heading: Overview
             textVar: paraBody

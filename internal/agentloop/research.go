@@ -76,6 +76,9 @@ type ResearchCall struct {
 	Query string `json:"query,omitempty"`
 	// KeepNothing asks the host not to store the reply.
 	KeepNothing bool `json:"keepNothing,omitempty"`
+	// OnlyServers, when set, lists the IDs of the connected servers that may read the page instead of the host. The
+	// run holds private data then, and an empty list means that no server may.
+	OnlyServers *[]string `json:"onlyServers,omitempty"`
 }
 
 // ResearchReply is the outcome of one ResearchCall: the operation's own status and body, or MCP when a connected
@@ -198,12 +201,15 @@ type Research struct {
 	Evidence []AgentEvidenceItem `json:"evidence,omitempty"`
 	Session  *browserSession     `json:"session,omitempty"`
 	// Artifacts are the stored pages of this run: the only ones it may read when constrained to its URLs.
-	Artifacts             []string `json:"artifacts,omitempty"`
-	Answer                string   `json:"answer,omitempty"`
-	HitBudget             bool     `json:"hitBudget,omitempty"`
-	TouchedMCP            bool     `json:"touchedMcp,omitempty"`
-	TouchedPrivateData    bool     `json:"touchedPrivateData,omitempty"`
-	TouchedNonMCPPrivate  bool     `json:"touchedNonMcpPrivate,omitempty"`
+	Artifacts            []string `json:"artifacts,omitempty"`
+	Answer               string   `json:"answer,omitempty"`
+	HitBudget            bool     `json:"hitBudget,omitempty"`
+	TouchedMCP           bool     `json:"touchedMcp,omitempty"`
+	TouchedPrivateData   bool     `json:"touchedPrivateData,omitempty"`
+	TouchedNonMCPPrivate bool     `json:"touchedNonMcpPrivate,omitempty"`
+	// MCPServersRead holds the IDs of the connected servers whose data the run holds. Once it has any, only these
+	// servers may be called: what one server said must not reach another.
+	MCPServersRead        []string `json:"mcpServersRead,omitempty"`
 	PrePrivateAllowedURLs []string `json:"prePrivateAllowedUrls,omitempty"`
 	SynthAt               int64    `json:"synthAt,omitempty"`
 
@@ -289,8 +295,30 @@ func (r *Research) resumeThread() (priorID, memory string) {
 	}
 	r.Record.ThreadID = prior.ThreadID
 	r.Record.Sources = append(r.Record.Sources, prior.Sources...)
-	if prior.Visibility == "private" || len(prior.RoutedMCPs) > 0 || strings.Contains(strings.ToLower(prior.ThreadMemory), "untrusted_mcp") {
+	switch prior.PrivateRead {
+	case PrivateReadServers:
 		r.touchMCP()
+		for _, id := range prior.PrivateMCPServers {
+			if id != "" && !slices.Contains(r.MCPServersRead, id) {
+				r.MCPServersRead = append(r.MCPServersRead, id)
+			}
+		}
+	case PrivateReadNone:
+		if prior.Visibility == "private" || len(prior.RoutedMCPs) > 0 {
+			r.touchMCP()
+		}
+	case "":
+		// A record from before PrivateRead existed does not say what its findings hold.
+		if prior.Visibility == "private" || strings.Contains(strings.ToLower(prior.ThreadMemory), "untrusted_mcp") {
+			r.TouchedNonMCPPrivate = true
+			r.touchPrivateData()
+		} else if len(prior.RoutedMCPs) > 0 {
+			r.touchMCP()
+		}
+	default:
+		// The findings hold a collection or an artifact, so no connected server may be called either.
+		r.TouchedNonMCPPrivate = true
+		r.touchPrivateData()
 	}
 	if prior.ThreadMemory == "" {
 		return "", ""
@@ -628,6 +656,52 @@ func (r *Research) touchPrivateData() {
 func (r *Research) touchMCP() {
 	r.TouchedMCP = true
 	r.touchPrivateData()
+}
+
+// connectedServerID gives the ID of the server of the run that a selector names, the one AskServers picks for it.
+func (r *Research) connectedServerID(selector string) string {
+	for _, server := range r.In.ConnectedMCPs {
+		if DoesMCPServerSelectorMatchRow(selector, server.ID, server.Slug) {
+			if server.ID != "" {
+				return server.ID
+			}
+			return strings.ToLower(server.Slug)
+		}
+	}
+	return ""
+}
+
+// noteServerRead records which connected server the text of an answer came from. Text of a server that the run cannot
+// name counts as private data of another kind, after which no server may be called.
+func (r *Research) noteServerRead(call ResearchCall, answer *ResearchMCPAnswer) {
+	selector := ""
+	if call.Op == "query_mcp" {
+		if stringArg(call.Payload, "action") == "list_connected" {
+			return
+		}
+		selector = stringArg(call.Payload, "server")
+	} else if answer.Evidence != nil {
+		selector = answer.Evidence.MCPServer
+	}
+	id := r.connectedServerID(selector)
+	if id == "" {
+		r.TouchedNonMCPPrivate = true
+		return
+	}
+	if !slices.Contains(r.MCPServersRead, id) {
+		r.MCPServersRead = append(r.MCPServersRead, id)
+	}
+}
+
+// privateRead says for the record what private data the run holds.
+func (r *Research) privateRead() (kind string, servers []string) {
+	switch {
+	case r.TouchedNonMCPPrivate || (r.TouchedPrivateData && !r.TouchedMCP):
+		return PrivateReadAny, nil
+	case len(r.MCPServersRead) > 0:
+		return PrivateReadServers, append([]string{}, r.MCPServersRead...)
+	}
+	return PrivateReadNone, nil
 }
 
 func (r *Research) route(id string) {

@@ -234,6 +234,7 @@ func (r *Research) finish(status AgentStatus, reason AgentStopReason) ResearchAc
 	r.Record.Status, r.Record.StopReason, r.Record.UpdatedAt, r.Record.FinishedAt = status, reason, now, &now
 	if !r.Record.ZeroDataRetention {
 		r.Record.ThreadMemory = r.threadMemory()
+		r.Record.PrivateRead, r.Record.PrivateMCPServers = r.privateRead()
 	}
 	// Only the record is still needed.
 	r.Messages, r.Tools, r.Round, r.Queue, r.Evidence = nil, nil, nil, nil, nil

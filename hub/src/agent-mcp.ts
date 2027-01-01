@@ -25,8 +25,8 @@ export interface AgentMcps {
   /** The slugs of those that match the prompt or its URLs. */
   routed: string[];
   query(args: Record<string, unknown>): Promise<AgentMcpAnswer>;
-  /** Reads a page with a connected server that covers it, or returns null. */
-  scrape(url: string, query?: string): Promise<AgentMcpAnswer | null>;
+  /** Reads a page with a connected server that covers it, or returns null. `onlyServers` limits which may, by ID. */
+  scrape(url: string, query?: string, onlyServers?: string[]): Promise<AgentMcpAnswer | null>;
 }
 
 /** `agentloop.MCPWishes`: what the request asks of connected servers. */
@@ -89,14 +89,15 @@ export async function connectAgentMcps(params: {
     return callCoreWasmRaw<AgentMcpAnswer>('agent_mcp_answered', { server, call, status }, JSON.stringify(body));
   };
 
-  const scrape = async (url: string, pageQuery?: string): Promise<AgentMcpAnswer | null> => {
-    if (servers.length === 0) return null;
+  const scrape = async (url: string, pageQuery?: string, onlyServers?: string[]): Promise<AgentMcpAnswer | null> => {
+    const pageServers = onlyServers ? servers.filter((s) => onlyServers.includes(s.id)) : servers;
+    if (pageServers.length === 0) return null;
     const out = await tryScrapeViaConnectedMcp({
       ...access(),
       targetUrl: url,
       ...(pageQuery ? { query: pageQuery } : {}),
       preferMcp: wishes.preferMcp,
-      allowedServerIds: new Set(servers.map((s) => s.id)),
+      allowedServerIds: new Set(pageServers.map((s) => s.id)),
     });
     return out && callCoreWasm<AgentMcpAnswer>('agent_mcp_page', { url, page: out.body });
   };

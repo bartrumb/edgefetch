@@ -342,6 +342,15 @@ write.
   a model sees them. Do not pass a remote string through because it looks like a label.
 - `mcpServers` selects by exact ID or slug. Prefix matching would let someone register a similar name and receive
   calls.
+- Once an agent run holds private data, what it may still send out is fixed (`planWithMode` in
+  `internal/agentloop/research_tools.go`). After a collection or a stored artifact was read: no web search, no connected
+  server, and only the pages the run knew before. After a connected server answered: the same, except that this server
+  stays callable. Another server is refused, even one the request enabled, because text from the first could tell the
+  model to pass its data on. Servers asked in the same round, before any of them answered, all stay callable. In a
+  browser session the run may open a page it knew before and read it, and nothing else: a page can observe every pointer
+  move, scroll and pause.
+- The record of a run says what private data its findings hold (`privateRead`, `privateMcpServers`), and a follow-up
+  run on the thread starts with those limits. A private record that does not say is treated as holding a collection.
 - Tool results are cut to fit the model's context. `search_artifact` is given a smaller limit than the general cap. If
   it were not, the cut could remove matches that the next-page cursor already counts as delivered.
 

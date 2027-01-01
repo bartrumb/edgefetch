@@ -204,6 +204,8 @@ func TestWhatAResultMeansForTheNextNode(t *testing.T) {
 		{"no time left", Request{}, func(r *Reply) { r.DeadlineAt = r.Now + 500 }, `{"status":0,"outcome":"error","problem":"dial tcp"}`, Verdict{Unpin: true, HostWaitMs: 1_000}},
 		{"session lives on one node", session, nil, `{"status":0,"outcome":"error","problem":"dial tcp"}`, Verdict{HostWaitMs: 1_000}},
 		{"robots.txt", Request{}, nil, `{"status":0,"outcome":"error","problem":"refused by robots.txt"}`, Verdict{HostWaitMs: 1_000}},
+		{"request the node refuses to run", Request{}, nil, `{"status":0,"outcome":"error","problem":"bad_kind: request 0: accept \"image/png\" is not allowed for kind text"}`, Verdict{HostWaitMs: 1_000}},
+		{"address the node refuses", Request{}, nil, `{"status":0,"outcome":"error","problem":"bad_url: request 0: host is not public"}`, Verdict{HostWaitMs: 1_000}},
 		{"action does not fit", Request{}, nil, `{"status":0,"outcome":"error","problem":"interact action 2: selector \"#a\" was not found"}`, Verdict{HostWaitMs: 1_000}},
 		{"private address", Request{}, nil, `{"status":0,"outcome":"error","problem":"refusing connection to non-public IP 10.0.0.1"}`, Verdict{HostWaitMs: 1_000}},
 		{"slow source of an adapter", Request{ID: "twin-x"}, nil, `{"status":0,"outcome":"error","problem":"context deadline exceeded"}`, Verdict{HostWaitMs: 1_000}},

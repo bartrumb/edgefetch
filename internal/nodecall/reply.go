@@ -261,10 +261,10 @@ func (a answer) verdict(request Request, limits Limits) Verdict {
 	return Verdict{Unpin: true, TryAnother: !limits.OnlyThisNode && limits.PauseMs <= left}
 }
 
-// sameOnEveryNode finds errors that any node would give: a rule of the site, an invalid request, or an action that does
-// not fit the page.
+// sameOnEveryNode finds errors that any node would give: a rule of the site, an invalid request (also one that the
+// node refused to run: crawl.ValidateCallWithBypassHosts), or an action that does not fit the page.
 var sameOnEveryNode = sync.OnceValue(func() *regexp.Regexp {
-	return regexp.MustCompile(`(?i)robots\.txt|interact action \d+|selector_not_found|\bselector\b[\s\S]{0,120}\bnot found\b|invalid_|validation|unsupported protocol|refusing connection to non-public ip`)
+	return regexp.MustCompile(`(?i)^(?:bad_requests|bad_kind|bad_url|robots_required):|robots\.txt|interact action \d+|selector_not_found|\bselector\b[\s\S]{0,120}\bnot found\b|invalid_|validation|unsupported protocol|refusing connection to non-public ip`)
 })
 
 // isNodeFailure reports that the node got no answer from the site and another node might. A browser session lives on one

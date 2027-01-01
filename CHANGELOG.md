@@ -4,6 +4,8 @@ All notable changes to EdgeFetch are documented in this file. This project adher
 
 ## [Unreleased]
 
+## [2.9.35] - 2027-01-01
+
 ### Fixed
 - **Image photo cache parity, strict structural validation & robots.txt handling (`internal/websearch/`, `internal/hub/hub_route_deps.go`, `internal/hub/hubstore/photo_cache.go`, `hub/src/photo-cache.ts`, `hub/src/robots.ts`).** Enforces structural header checks for PNG, JPEG, GIF, WebP, and AVIF photos (rejecting `text/html` origin responses and unverified brand claims), restricts photo fetches to HTTPS on port 443 with no scheme downgrades, aligns Go Hub photo caching with the Worker (`12` hits max, `24 h` TTL, total wall-clock budget, `noCache`/`maxAgeMs`, operator `User-Agent`, and per-hit skip reasons), and aligns Worker `/robots.txt` redirect and read-error behavior with Go (#792).
 - **Browser subresource `robots.txt` checks, isolated DOM queries & explicit bypass hosts (`internal/browser/`, `internal/mcpfed/robots_bypass.go`).** Pauses all browser subresource requests with a bounded deadline to check `robots.txt` before bytes leave Chromium, moves interactive hit-testing and text target lookup into the isolated world, and requires explicit hostnames or `*.domain` patterns in `robots_bypass_hosts` (#793).

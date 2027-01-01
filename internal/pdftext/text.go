@@ -227,9 +227,12 @@ type reader struct {
 	file  *file
 	ctx   context.Context
 	fonts map[any]*font
-	out   strings.Builder
-	line  line
-	ops   int
+	// fontOrder holds the keys of fonts in the order they were cached; fontOldest is the next one to leave.
+	fontOrder  []any
+	fontOldest int
+	out        strings.Builder
+	line       line
+	ops        int
 }
 
 const maxOps = 20_000_000
@@ -383,7 +386,15 @@ func (r *reader) run(content []byte, res dict, st state, depth int) {
 	}
 }
 
-const maxCachedFonts = 256
+const (
+	maxCachedFonts = 256
+	// fontBuildSteps is what building one font costs the parse budget. A font is rebuilt when it has left the cache,
+	// so a page that keeps selecting more fonts than the cache holds runs out of budget instead of out of time.
+	fontBuildSteps = 128
+)
+
+// noFontDict is the cache key of every font reference that is neither an object reference nor a dictionary.
+type noFontDict struct{}
 
 func (r *reader) font(v any) *font {
 	var key any
@@ -396,15 +407,24 @@ func (r *reader) font(v any) *font {
 		}
 		key = reflect.ValueOf(t).Pointer()
 	default:
-		return r.file.font(v)
+		key = noFontDict{}
 	}
 	if ft, ok := r.fonts[key]; ok {
 		return ft
 	}
-	ft := r.file.font(v)
-	if len(r.fonts) < maxCachedFonts {
-		r.fonts[key] = ft
+	if !r.file.budget.chargeSteps(fontBuildSteps) {
+		return nil
 	}
+	ft := r.file.font(v)
+	if len(r.fontOrder) < maxCachedFonts {
+		r.fontOrder = append(r.fontOrder, key)
+	} else {
+		// Full: the font cached longest makes room.
+		delete(r.fonts, r.fontOrder[r.fontOldest])
+		r.fontOrder[r.fontOldest] = key
+		r.fontOldest = (r.fontOldest + 1) % maxCachedFonts
+	}
+	r.fonts[key] = ft
 	return ft
 }
 

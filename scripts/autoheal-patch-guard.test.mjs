@@ -112,3 +112,13 @@ test('patch guard rejects other file types and modes inside the adapter tree', (
     assert.ok(res.out.includes(`${rel} (file mode ${mode})`), res.out);
   }
 });
+
+test('patch guard fails when the staged changes cannot be read', (t) => {
+  const { root } = makeRepo(t);
+  const res = spawnSync('bash', [guardScript], {
+    cwd: root,
+    encoding: 'utf8',
+    env: { ...process.env, GIT_DIR: join(root, 'no-such-git-dir') },
+  });
+  assert.notEqual(res.status, 0, `${res.stdout}${res.stderr}`);
+});

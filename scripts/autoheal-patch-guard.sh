@@ -15,6 +15,11 @@ note() {
   bad="${bad}${bad:+$'\n'}$1"
 }
 
+# The list is written to a file first: a failing git command must stop the check, not leave it with nothing to read.
+staged="$(mktemp)"
+trap 'rm -f "$staged"' EXIT
+git diff --cached --no-renames --raw -z >"$staged"
+
 while IFS= read -r -d '' meta && IFS= read -r -d '' path; do
   read -r _ new_mode _ _ status <<<"${meta#:}"
   case "$status" in
@@ -40,7 +45,7 @@ while IFS= read -r -d '' meta && IFS= read -r -d '' path; do
       note "$path (change type $status)"
       ;;
   esac
-done < <(git diff --cached --no-renames --raw -z)
+done <"$staged"
 
 if [ -n "$bad" ]; then
   echo "::error::Adapter auto-heal patch touches paths outside the strict allowlist:"

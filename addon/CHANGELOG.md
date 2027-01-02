@@ -4,6 +4,11 @@ All notable changes to EdgeFetch are documented in this file. This project adher
 
 ## [Unreleased]
 
+## [2.9.37] - 2027-01-02
+
+### Changed
+- check each release after it ships, run release-only checks on release pull requests, and script the cut and tag steps (#813)
+
 ## [2.9.36] - 2027-01-01
 
 ### Fixed

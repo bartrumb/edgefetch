@@ -1,0 +1,85 @@
+name: Verify published release
+
+# A green release run says its jobs exited 0, not that the release reached its users. scripts/verify-release.mjs reads
+# the public results: the release assets and their Ed25519 signatures, the annotated tag, the GHCR images and their
+# floating tags, the MCP registry entry, and the targets that follow later (add-on images, edgefetch.dev, the Homebrew
+# tap). A target that is merely behind is a warning until its grace period ends and an error after it.
+#
+# Three triggers:
+#   - workflow_run: right after a tag's release workflow succeeds. The release it publishes is created with
+#     GITHUB_TOKEN, which starts no `release` event workflows, but workflow_run does fire.
+#   - schedule: once a day for the latest release. This is the run that turns a target still behind after its grace
+#     period into a failure.
+#   - workflow_dispatch: any tag, by hand.
+#
+# Read-only: it checks out the default branch for the script and the pinned public key, and calls public endpoints.
+# The worker-node check needs a hub address and token, which this workflow does not have, so it reports `skip` here.
+
+on:
+  workflow_run:
+    workflows: ['Release Binaries & Multi-Arch Container Images']
+    types: [completed]
+  schedule:
+    - cron: '23 7 * * *'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to verify (vX.Y.Z); empty verifies the latest release'
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verify-release-${{ github.event_name }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    name: Verify published release
+    # For a tag push, workflow_run.head_branch holds the tag name. Manual runs of the release workflow build nothing.
+    if: >-
+      github.repository == 'bartrumb/edgefetch' &&
+      (github.event_name != 'workflow_run' ||
+       (github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.event == 'push' &&
+        startsWith(github.event.workflow_run.head_branch, 'v')))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+      - name: Verify the release and everything built from it
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          RELEASE_RUN_TAG: ${{ github.event.workflow_run.head_branch }}
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          tag=""
+          case "$EVENT_NAME" in
+            workflow_run) tag="$RELEASE_RUN_TAG" ;;
+            workflow_dispatch) tag="$INPUT_TAG" ;;
+          esac
+          if [ -z "$tag" ]; then
+            node scripts/verify-release.mjs
+            exit 0
+          fi
+          if ! [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            if [ "$EVENT_NAME" = "workflow_run" ]; then
+              # A pre-release tag (vX.Y.Z-rc1) also runs the release workflow; this check covers full releases only.
+              echo "::notice::The release run was not for a vX.Y.Z tag; nothing to verify."
+              exit 0
+            fi
+            echo "::error::The tag input must look like vX.Y.Z."
+            exit 1
+          fi
+          node scripts/verify-release.mjs --tag "$tag"

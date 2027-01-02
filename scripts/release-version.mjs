@@ -11,9 +11,10 @@
 //       own "version", never dependency pins) and adds a changelog section, then syncs
 //       addon/CHANGELOG.md. Entries already written under `## [Unreleased]` become the new section and Unreleased is
 //       left empty; only an empty Unreleased gets a section drafted from commit subjects. It does not commit, tag,
-//       push, or deploy: pushing the `v*` tag stays a manual maintainer step (tags are admin-only and trigger the
-//       signed release + production hub deploy). Before tagging, run `bash scripts/release-preflight.sh` on the
-//       release commit. Tests: `node --test scripts/release-version.test.mjs`.
+//       push, or deploy. `bash scripts/release-cut.sh` runs it and opens the release pull request; after the merge,
+//       `bash scripts/release-tag.sh` checks the commit and pushes the `v*` tag, which stays a maintainer step (tags
+//       are admin-only and trigger the signed release + production hub deploy). docs/RELEASING.md has the whole
+//       process. Tests: `node --test scripts/release-version.test.mjs`.
 
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';

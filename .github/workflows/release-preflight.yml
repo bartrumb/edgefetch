@@ -1,0 +1,53 @@
+name: Release preflight
+
+# A tag can fail after a green pull request. PR CI builds 64-bit targets only and skips some checks by changed path, so
+# it misses a constant that overflows on the 32-bit GoReleaser targets (v2.8.29), stale generated files, a benchmark
+# page still stamped with the old version, and version markers that drifted apart. This workflow runs those checks
+# (scripts/release-preflight.sh --release-only) in two places:
+#   - on every pull request from a release/ branch, so the release pull request cannot merge without them;
+#   - on demand: scripts/release-tag.sh starts it on main and waits for it before it pushes a `v*` tag, which leaves a
+#     record that the checks passed on the exact commit that was tagged.
+# It is read-only. Opening the release pull request and pushing the tag stay with the maintainer (a pull request opened
+# with GITHUB_TOKEN starts no checks, and `v*` tags are admin-only).
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-preflight-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  release-preflight:
+    name: release-preflight
+    # Fork pull requests are left to CI: a release/ branch only means a release when it is in this repository.
+    if: >-
+      github.repository == 'bartrumb/edgefetch' &&
+      (github.event_name == 'workflow_dispatch' ||
+       (startsWith(github.head_ref, 'release/') &&
+        github.event.pull_request.head.repo.full_name == github.repository))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: '1.27.x'
+          check-latest: true
+          cache: true
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: hub/package-lock.json
+      - name: Run the release-only checks (prints the end of each failing step's log)
+        run: bash scripts/release-preflight.sh --release-only --logs "$RUNNER_TEMP/release-preflight"

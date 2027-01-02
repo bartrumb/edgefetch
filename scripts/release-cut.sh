@@ -21,9 +21,10 @@
 # of bench/real-pages.mjs). The "Release preflight" check on the pull request then fails until REAL-PAGES.md is
 # re-stamped on the branch by hand.
 #
-# The benchmark exits 3 and writes nothing when a page gets no answer from the site (a transport error: DNS, connect,
+# The benchmark exits 3 and writes nothing when a page gets no answer from the site (a transport error: connect, TLS,
 # timeout), because that is a failed measurement and not a result. This script then stops before it commits or pushes.
-# Fix the connection and run it again, or pass --no-bench.
+# Fix the cause and run it again, or pass --no-bench. A page the site answered with an HTTP error status or refused in
+# robots.txt is a result and does not stop the release.
 #
 # The script drafts the changelog; it does not review it. Checking every bullet against the code stays with the
 # maintainer (AGENTS.md rule 10), as do merging the pull request and tagging (scripts/release-tag.sh).

@@ -11,7 +11,15 @@ import { dirname, join } from 'node:path';
 import { after, before, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
-import { TRANSPORT_ERROR_OUTCOME, keyPhrasesCell, readScrapeRun, transportErrorRows } from './compare/fetch/text.mjs';
+import {
+  ERROR_OUTCOME,
+  ROBOTS_REFUSAL_PREFIXES,
+  isRobotsRefusal,
+  isTransportError,
+  keyPhrasesCell,
+  readScrapeRun,
+  transportErrorRows,
+} from './compare/fetch/text.mjs';
 
 const run = promisify(execFile);
 const here = dirname(fileURLToPath(import.meta.url));
@@ -27,10 +35,19 @@ if (args[0] === '--version') {
   if (path === '/answered') {
     console.log(JSON.stringify({ outcome: 'ok', markdown: '# Stub Page\\n\\nThe Chosen Phrase is here.', extractorId: 'stub' }));
   } else if (path === '/rate-limited') {
-    console.log(JSON.stringify({ outcome: 'rate_limited', problem: 'HTTP 429 (Retry-After: 60)' }));
+    console.log(JSON.stringify({ outcome: 'rate_limited', status: 429, problem: 'HTTP 429 (Retry-After: 60)' }));
     process.exitCode = 1;
   } else if (path === '/unreachable') {
-    console.log(JSON.stringify({ outcome: 'error', problem: 'dial tcp: i/o timeout' }));
+    console.log(JSON.stringify({ outcome: 'error', status: 0, problem: 'dial tcp: i/o timeout' }));
+    process.exitCode = 1;
+  } else if (path === '/server-error') {
+    console.log(JSON.stringify({ outcome: 'error', status: 500, problem: 'HTTP 500' }));
+    process.exitCode = 1;
+  } else if (path === '/robots-disallowed') {
+    console.log(JSON.stringify({ outcome: 'error', status: 0, problem: 'robots.txt disallowed /robots-disallowed' }));
+    process.exitCode = 1;
+  } else if (path === '/ai-input-no') {
+    console.log(JSON.stringify({ outcome: 'error', status: 0, problem: 'disallowed by /robots.txt Content-Signal: ai-input=no' }));
     process.exitCode = 1;
   } else {
     process.exitCode = 2;
@@ -140,6 +157,34 @@ test('--write still publishes a page the site refused: rate_limited is a result'
   assert.ok(!r.stderr.includes('got no answer from the site'), r.stderr);
 });
 
+test('--write still publishes outcome "error" when the site answered: an HTTP error status or a robots.txt refusal', async () => {
+  const pages = [
+    page('answered-page', '/answered'),
+    page('server-error-page', '/server-error'),
+    page('robots-page', '/robots-disallowed'),
+    page('content-signal-page', '/ai-input-no'),
+  ];
+  const r = await runRealPages('site-answered-error', pages, { write: true });
+  assert.equal(r.code, 0, r.stderr);
+  assert.ok(!r.stderr.includes('got no answer from the site'), r.stderr);
+  const written = readFileSync(r.outPath, 'utf8');
+  assert.notEqual(written, previousReport);
+  const rowOf = (id) => written.split('\n').find((line) => line.startsWith(`| [${id}]`)) ?? '';
+  assert.ok(rowOf('server-error-page').includes('| no: error (HTTP 500) |'), written);
+  assert.ok(rowOf('robots-page').includes('| no: error (robots.txt) |'), written);
+  assert.ok(rowOf('content-signal-page').includes('| no: error (robots.txt) |'), written);
+  // The cell release-preflight.sh fails a committed file for must not appear in a table of site answers.
+  assert.ok(!written.includes('| no: error |'), written);
+});
+
+test('a transport error still stops the run when another page ended in an error the site answered', async () => {
+  const pages = [page('server-error-page', '/server-error'), page('unreachable-page', '/unreachable')];
+  const r = await runRealPages('mixed-errors', pages, { write: true });
+  assert.equal(r.code, 3, r.stderr);
+  assert.equal(readFileSync(r.outPath, 'utf8'), previousReport);
+  assert.deepEqual(refusedLines(r.stderr), [`  unreachable-page  ${origin}/unreachable  dial tcp: i/o timeout`]);
+});
+
 test('without --write the table is still printed and the exit code is 3; release-preflight greps for its error cell', async () => {
   const r = await runRealPages('print-only', [page('unreachable-page', '/unreachable')], { write: false });
   assert.equal(r.code, 3, r.stderr);
@@ -156,7 +201,13 @@ test('without --write the table is still printed and the exit code is 3; release
 
 test('keyPhrasesCell renders a transport error as "no: error" and a site answer by its outcome', () => {
   const gold = { gold: ['a', 'b'] };
-  assert.equal(keyPhrasesCell({ outcome: TRANSPORT_ERROR_OUTCOME, matched: 0, page: gold }), 'no: error');
+  assert.equal(keyPhrasesCell({ outcome: ERROR_OUTCOME, matched: 0, page: gold }), 'no: error');
+  assert.equal(keyPhrasesCell({ outcome: ERROR_OUTCOME, status: 0, problem: 'dial tcp: i/o timeout', matched: 0, page: gold }), 'no: error');
+  assert.equal(keyPhrasesCell({ outcome: ERROR_OUTCOME, status: 500, problem: 'HTTP 500', matched: 0, page: gold }), 'no: error (HTTP 500)');
+  assert.equal(
+    keyPhrasesCell({ outcome: ERROR_OUTCOME, status: 0, problem: 'robots.txt disallowed /private', matched: 0, page: gold }),
+    'no: error (robots.txt)',
+  );
   assert.equal(keyPhrasesCell({ outcome: 'rate_limited', matched: 0, page: gold }), 'no: rate_limited');
   assert.equal(keyPhrasesCell({ outcome: 'ok', matched: 1, page: gold }), '1 / 2');
 });
@@ -188,7 +239,46 @@ test('readScrapeRun keeps what the command reported and calls a run with no usab
   }
 });
 
-test('transportErrorRows lists only rows with outcome "error", with a reason for each', () => {
+test('isTransportError is true only for outcome "error" with no HTTP status and no robots.txt refusal', () => {
+  const error = (fields) => ({ outcome: ERROR_OUTCOME, ...fields });
+  // No answer: the crawler reports status 0, and a run that printed no result has no status at all.
+  assert.equal(isTransportError(error({ status: 0, problem: 'dial tcp: i/o timeout' })), true);
+  assert.equal(isTransportError(error({ problem: 'the edgefetch command printed no JSON result and exited with 2' })), true);
+  assert.equal(isTransportError(readScrapeRun('', { code: 2 })), true);
+  // robots.txt itself could not be read: nothing was learned about the page.
+  assert.equal(isTransportError(error({ status: 0, problem: 'robots_unreachable: dial tcp: i/o timeout' })), true);
+  assert.equal(
+    isTransportError(error({ status: 0, problem: 'robots_unreachable: robots.txt disallowed redirect target: x' })),
+    true,
+  );
+  // The site answered.
+  for (const status of [400, 401, 405, 451, 500, 502, 504]) {
+    assert.equal(isTransportError(error({ status, problem: `HTTP ${status}` })), false, String(status));
+  }
+  assert.equal(isTransportError(error({ status: 0, problem: 'robots.txt disallowed /private' })), false);
+  assert.equal(isTransportError(error({ status: 0, problem: 'disallowed by /robots.txt Content-Signal: ai-input=no' })), false);
+  // Every other outcome is a result whatever its status.
+  for (const outcome of ['ok', 'rate_limited', 'challenge', 'stop', 'not_found', 'gone', 'dns_not_found']) {
+    assert.equal(isTransportError({ outcome, status: 0, problem: '' }), false, outcome);
+  }
+});
+
+test('the robots.txt refusal reasons are the ones the crawler writes', () => {
+  // isRobotsRefusal matches the start of `problem`. If internal/crawl/robots.go rewords its reasons, a robots.txt
+  // refusal would be taken for a transport error and stop every release, so the wording is pinned to the Go source.
+  const robotsSource = readFileSync(join(here, '..', 'internal', 'crawl', 'robots.go'), 'utf8');
+  assert.ok(robotsSource.includes('reason:  "robots.txt disallowed " + u.Path'), 'robots.go no longer writes "robots.txt disallowed <path>"');
+  assert.ok(
+    robotsSource.includes('reason:  "disallowed by /robots.txt Content-Signal: ai-input=no"'),
+    'robots.go no longer writes "disallowed by /robots.txt Content-Signal: ai-input=no"',
+  );
+  assert.deepEqual(ROBOTS_REFUSAL_PREFIXES, ['robots.txt disallowed ', 'disallowed by /robots.txt']);
+  assert.equal(isRobotsRefusal({ problem: 'robots.txt disallowed /a' }), true);
+  assert.equal(isRobotsRefusal({ problem: 'dial tcp: i/o timeout' }), false);
+  assert.equal(isRobotsRefusal({}), false);
+});
+
+test('transportErrorRows lists only the transport errors, with a reason for each', () => {
   const rows = [
     { outcome: 'ok', problem: '', page: { id: 'a', url: 'https://a.example/' } },
     { outcome: 'error', problem: 'dial tcp: i/o timeout', page: { id: 'b', url: 'https://b.example/' } },
@@ -196,6 +286,8 @@ test('transportErrorRows lists only rows with outcome "error", with a reason for
     { outcome: 'challenge', problem: 'WAF', page: { id: 'd', url: 'https://d.example/' } },
     { outcome: 'not_found', problem: 'HTTP 404', page: { id: 'e', url: 'https://e.example/' } },
     { outcome: 'error', problem: '', page: { id: 'f', url: 'https://f.example/' } },
+    { outcome: 'error', status: 500, problem: 'HTTP 500', page: { id: 'g', url: 'https://g.example/' } },
+    { outcome: 'error', status: 0, problem: 'robots.txt disallowed /h', page: { id: 'h', url: 'https://h.example/' } },
   ];
   assert.deepEqual(transportErrorRows(rows), [
     { id: 'b', url: 'https://b.example/', reason: 'dial tcp: i/o timeout' },

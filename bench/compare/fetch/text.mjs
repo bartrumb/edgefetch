@@ -36,17 +36,41 @@ export function estimateTokens(text) {
 }
 
 /**
- * The outcome EdgeFetch reports when the request never got an answer from the site (DNS, connect, TLS, timeout). It is
- * a failed measurement, not a result: every other outcome (`rate_limited`, `challenge`, `not_found`, ...) is what the
- * site answered.
+ * The outcome `edgefetch scrape` reports for every failure that has no outcome of its own. That covers two different
+ * things: the request never got an answer (connect, TLS, timeout: `status` is 0), and the site did answer, with an HTTP
+ * status outside 2xx that has no named outcome (`HTTP 500`, `HTTP 401`, ...) or with a robots.txt rule.
  */
-export const TRANSPORT_ERROR_OUTCOME = 'error';
+export const ERROR_OUTCOME = 'error';
+
+/**
+ * How `problem` starts when the site's robots.txt told EdgeFetch not to read the page (internal/crawl/robots.go). The
+ * request for the page is then never sent, so `status` is 0, but the refusal is the site's answer. A robots.txt that
+ * could not be read starts with `robots_unreachable:` instead and is not in this list.
+ */
+export const ROBOTS_REFUSAL_PREFIXES = ['robots.txt disallowed ', 'disallowed by /robots.txt'];
+
+const httpStatus = (row) => (Number.isInteger(row.status) && row.status > 0 ? row.status : 0);
+
+/** True when the site's robots.txt refused the page. */
+export function isRobotsRefusal(row) {
+  const problem = String(row.problem ?? '');
+  return ROBOTS_REFUSAL_PREFIXES.some((prefix) => problem.startsWith(prefix));
+}
+
+/**
+ * True when the row records no answer from the site: outcome `error`, no HTTP status, and no robots.txt refusal. That
+ * is a failed measurement, not a result. Every other row is what the site answered, and stays in the table. The
+ * crawler uses the same test for a dead request (`res.Status == 0 && res.Outcome == classify.OutcomeError`).
+ */
+export function isTransportError(row) {
+  return row.outcome === ERROR_OUTCOME && httpStatus(row) === 0 && !isRobotsRefusal(row);
+}
 
 /**
  * Turns one `edgefetch scrape --json` run into its result object. `runError` is what `execFile` rejected with, or
  * null. The command prints its result and exits 1 when a page was refused, so a non-zero exit alone means nothing.
  * A run that printed no JSON, printed JSON without an outcome, or was killed tells us nothing about the site either,
- * so it is reported as a transport error with the reason in `problem`.
+ * so it is reported as outcome `error` with no status (a transport error) and the reason in `problem`.
  */
 export function readScrapeRun(stdout, runError) {
   let parsed = null;
@@ -65,21 +89,23 @@ export function readScrapeRun(stdout, runError) {
         ? `was killed (${runError.signal || 'no signal name'})`
         : `exited with ${runError.code ?? 'an unknown status'}`;
   }
-  return { outcome: TRANSPORT_ERROR_OUTCOME, problem: `the edgefetch command ${printed} and ${ended}` };
+  return { outcome: ERROR_OUTCOME, problem: `the edgefetch command ${printed} and ${ended}` };
 }
 
 /** Rows that ended in a transport error, as `{ id, url, reason }` for the refusal message. */
 export function transportErrorRows(rows) {
   return rows
-    .filter((r) => r.outcome === TRANSPORT_ERROR_OUTCOME)
+    .filter(isTransportError)
     .map((r) => ({ id: r.page.id, url: r.page.url, reason: r.problem || 'the command gave no reason' }));
 }
 
 /**
- * The "Key Phrases Matched" cell of a row. scripts/release-preflight.sh greps the committed REAL-PAGES.md for the
- * text this returns on a transport error (`no: error`), so change both together.
+ * The "Key Phrases Matched" cell of a row. A transport error reads exactly `no: error`; scripts/release-preflight.sh
+ * greps the committed REAL-PAGES.md for that cell, so change both together. An `error` the site answered names the
+ * answer in brackets, so that grep does not match it.
  */
 export function keyPhrasesCell(row) {
-  if (row.outcome !== 'ok') return `no: ${row.outcome}`;
-  return `${row.matched} / ${row.page.gold.length}`;
+  if (row.outcome === 'ok') return `${row.matched} / ${row.page.gold.length}`;
+  if (row.outcome !== ERROR_OUTCOME || isTransportError(row)) return `no: ${row.outcome}`;
+  return isRobotsRefusal(row) ? 'no: error (robots.txt)' : `no: error (HTTP ${httpStatus(row)})`;
 }

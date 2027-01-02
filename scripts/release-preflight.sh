@@ -101,10 +101,11 @@ step telemetry-collector node --test telemetry/test/collector.test.ts
 # The published benchmark page names the version it measured; a release that does not rerun it ships the old numbers
 # under the new version. The version comes from addon/config.yaml, as in release-version.mjs. A row whose request got
 # no answer from the site is a failed measurement: bench/real-pages.mjs refuses to write one, and this catches a file
-# that carries one anyway. bench/real-pages.test.mjs pins the cell text grepped for here.
+# that carries one anyway. bench/real-pages.test.mjs pins the cell text grepped for here, and that a row the site
+# answered with an HTTP error status or a robots.txt refusal ("no: error (HTTP 500)") does not match it.
 step real-pages-stamp bash -c 'set -e
   if grep -F "| no: error |" bench/REAL-PAGES.md; then
-    echo "bench/REAL-PAGES.md records the transport errors above as results. Rerun the whole benchmark on a working connection:"
+    echo "bench/REAL-PAGES.md records the transport errors above as results. Those requests got no answer from the site. Find the cause, then rerun the whole benchmark:"
     echo "node bench/real-pages.mjs --bin <path to edgefetch> --write"
     exit 1
   fi

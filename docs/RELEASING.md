@@ -27,8 +27,9 @@ request may not carry generated files, so `release-cut.sh` stops and asks for th
 3. builds `edgefetch` from the bumped tree and runs `node bench/real-pages.mjs --write`, so `bench/REAL-PAGES.md`
    carries the new version and today's numbers. The benchmark reads 22 live pages and needs `@mozilla/readability` and
    `linkedom`; the script prints the install command when they are missing. When a page gets no answer from the site
-   (a transport error such as a DNS failure or a timeout), the benchmark names the pages, exits 3 and writes nothing,
-   and the script stops with nothing pushed: fix the connection and run it again. `--no-bench` skips this step, and
+   (a transport error such as a refused connection or a timeout), the benchmark names the pages, exits 3 and writes
+   nothing, and the script stops with nothing pushed: fix the cause and run it again. A page the site answered with an
+   HTTP error status, or refused in `robots.txt`, is a result and stays in the table. `--no-bench` skips this step, and
    the `release-preflight` check then fails until you re-stamp the file on the branch;
 4. runs `node scripts/release-version.mjs check`, commits as `chore(release): vX.Y.Z`, pushes `release/vX.Y.Z` and
    opens the pull request.

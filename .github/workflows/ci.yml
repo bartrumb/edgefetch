@@ -542,7 +542,7 @@ jobs:
       - name: Test the release version tooling (bump must not touch dependency pins; changelog layout)
         if: needs.changes.outputs.regen_only != 'true'
         working-directory: .
-        run: node --test scripts/release-version.test.mjs
+        run: node --test scripts/release-version.test.mjs scripts/verify-release.test.mjs
       - name: Test the adapter repair validator, health report escaping and auto-heal patch guard
         if: needs.changes.outputs.regen_only != 'true'
         working-directory: .

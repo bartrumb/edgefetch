@@ -26,8 +26,11 @@ request may not carry generated files, so `release-cut.sh` stops and asks for th
    changelog section (from `## [Unreleased]` when it has entries, otherwise from commit subjects);
 3. builds `edgefetch` from the bumped tree and runs `node bench/real-pages.mjs --write`, so `bench/REAL-PAGES.md`
    carries the new version and today's numbers. The benchmark reads 22 live pages and needs `@mozilla/readability` and
-   `linkedom`; the script prints the install command when they are missing. `--no-bench` skips this step, and the
-   `release-preflight` check then fails until you re-stamp the file on the branch;
+   `linkedom`; the script prints the install command when they are missing. When a page gets no answer from the site
+   (a transport error such as a refused connection or a timeout), the benchmark names the pages, exits 3 and writes
+   nothing, and the script stops with nothing pushed: fix the cause and run it again. A page the site answered with an
+   HTTP error status, or refused in `robots.txt`, is a result and stays in the table. `--no-bench` skips this step, and
+   the `release-preflight` check then fails until you re-stamp the file on the branch;
 4. runs `node scripts/release-version.mjs check`, commits as `chore(release): vX.Y.Z`, pushes `release/vX.Y.Z` and
    opens the pull request.
 
@@ -50,8 +53,8 @@ waits for it, confirms `main` has not moved, asks you to type the tag name, and 
 
 PR CI builds 64-bit targets only and skips some jobs by changed path. The "Release preflight" workflow
 (`bash scripts/release-preflight.sh --release-only`) runs what CI does not: generated files are fresh, every version
-marker agrees, `bench/REAL-PAGES.md` is stamped with the new version, and the code builds for all ten GoReleaser
-targets, including 32-bit `linux/arm` and `linux/mipsle`. It runs on every pull request from a `release/` branch and
+marker agrees, `bench/REAL-PAGES.md` is stamped with the new version and records no transport error as a result, and
+the code builds for all ten GoReleaser targets, including 32-bit `linux/arm` and `linux/mipsle`. It runs on every pull request from a `release/` branch and
 again, on the exact commit, when `release-tag.sh` starts it. Run without `--release-only`, the same script also runs
 the CI gates locally (about 45 minutes).
 

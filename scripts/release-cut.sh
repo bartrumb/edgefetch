@@ -21,6 +21,11 @@
 # of bench/real-pages.mjs). The "Release preflight" check on the pull request then fails until REAL-PAGES.md is
 # re-stamped on the branch by hand.
 #
+# The benchmark exits 3 and writes nothing when a page gets no answer from the site (a transport error: connect, TLS,
+# timeout), because that is a failed measurement and not a result. This script then stops before it commits or pushes.
+# Fix the cause and run it again, or pass --no-bench. A page the site answered with an HTTP error status or refused in
+# robots.txt is a result and does not stop the release.
+#
 # The script drafts the changelog; it does not review it. Checking every bullet against the code stays with the
 # maintainer (AGENTS.md rule 10), as do merging the pull request and tagging (scripts/release-tag.sh).
 set -euo pipefail
@@ -146,6 +151,9 @@ if [ "$bench" = 1 ]; then
   rc=0
   node bench/real-pages.mjs --bin "$bin" --write || rc=$?
   if [ "$rc" = 2 ]; then readability_hint; fi
+  if [ "$rc" = 3 ]; then
+    die "the benchmark got no answer from the pages listed above (transport errors are not results), so bench/REAL-PAGES.md was not written; nothing was pushed. Fix the cause and rerun, or pass --no-bench and re-stamp the file on the release branch."
+  fi
   if [ "$rc" != 0 ]; then die "bench/real-pages.mjs failed (exit ${rc}); nothing was pushed."; fi
   grep -Fq "edgefetch ${version}," bench/REAL-PAGES.md ||
     die "bench/REAL-PAGES.md is not stamped \"edgefetch ${version},\" after the benchmark; nothing was pushed."

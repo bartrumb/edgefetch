@@ -539,10 +539,11 @@ jobs:
         # Same lockstep release.yml enforces at tag time, checked on every PR so a bump can't drift before tagging.
         # Fix drift with: node scripts/release-version.mjs bump <patch|minor|major|X.Y.Z>
         run: node scripts/release-version.mjs check
-      - name: Test the release version tooling (bump must not touch dependency pins; changelog layout)
+      - name: Test the release tooling (bump must not touch dependency pins; changelog layout; benchmark refuses transport errors)
         if: needs.changes.outputs.regen_only != 'true'
         working-directory: .
-        run: node --test scripts/release-version.test.mjs scripts/verify-release.test.mjs
+        # Runs on docs-only changes too, which is what a bench/-only pull request is.
+        run: node --test scripts/release-version.test.mjs scripts/verify-release.test.mjs bench/real-pages.test.mjs
       - name: Test the adapter repair validator, health report escaping and auto-heal patch guard
         if: needs.changes.outputs.regen_only != 'true'
         working-directory: .

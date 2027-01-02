@@ -7,7 +7,8 @@
 # overflowed on 32-bit GoReleaser targets; v2.9.2's first release PR: the version bump rewrote a dependency pin). This
 # runs the release-only checks plus the CI gates in one place and prints one line per step:
 #
-#   generated files fresh, version lockstep, release-version.mjs tests, the bench/REAL-PAGES.md version stamp,
+#   generated files fresh, version lockstep, release-version.mjs tests, the bench/real-pages.mjs tests, the
+#   bench/REAL-PAGES.md version stamp and that it records no transport error as a result,
 #   hub budget/adapter/PSL checks and the hostile-input adapter test, telemetry collector test,
 #   `go build` for every GoReleaser target (incl. linux/arm v7 and linux/mipsle softfloat) and 32-bit `go vet`,
 #   gofmt, go vet, the CI-pinned staticcheck and govulncheck, `go test -race`,
@@ -90,6 +91,7 @@ step generated-fresh bash -c 'before=$(git status --porcelain); bash scripts/gen
   if [ "$before" != "$after" ]; then echo "generate.sh changed files; commit them on the release branch:"; diff <(echo "$before") <(echo "$after"); exit 1; fi'
 step version-lockstep node scripts/release-version.mjs check
 step release-version-test node --test scripts/release-version.test.mjs
+step real-pages-test node --test bench/real-pages.test.mjs
 step changelog-witness-test node --test scripts/changelog-witness-guard.test.mjs
 step changelog-addon-copy cmp CHANGELOG.md addon/CHANGELOG.md
 step fallback-roots-check node scripts/update-fallback-roots.mjs --check
@@ -97,8 +99,15 @@ step hub-static-checks bash -c 'cd hub && npm run adapter:check && npm run psl:c
 step adapter-hostile-input bash -c 'cd hub && npm run adapter:test'
 step telemetry-collector node --test telemetry/test/collector.test.ts
 # The published benchmark page names the version it measured; a release that does not rerun it ships the old numbers
-# under the new version. The version comes from addon/config.yaml, as in release-version.mjs.
+# under the new version. The version comes from addon/config.yaml, as in release-version.mjs. A row whose request got
+# no answer from the site is a failed measurement: bench/real-pages.mjs refuses to write one, and this catches a file
+# that carries one anyway. bench/real-pages.test.mjs pins the cell text grepped for here.
 step real-pages-stamp bash -c 'set -e
+  if grep -F "| no: error |" bench/REAL-PAGES.md; then
+    echo "bench/REAL-PAGES.md records the transport errors above as results. Rerun the whole benchmark on a working connection:"
+    echo "node bench/real-pages.mjs --bin <path to edgefetch> --write"
+    exit 1
+  fi
   version="$(node --input-type=module -e "import { currentVersion } from \"./scripts/release-version.mjs\"; console.log(currentVersion())")"
   if grep -Fq "edgefetch ${version}," bench/REAL-PAGES.md; then echo "bench/REAL-PAGES.md is stamped edgefetch ${version}"; exit 0; fi
   echo "bench/REAL-PAGES.md is not stamped \"edgefetch ${version},\"; its stamp line is:"
